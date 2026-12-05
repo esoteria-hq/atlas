@@ -21,7 +21,7 @@ import { useReachNow } from "../../../store/reach";
 import { useAddedHere } from "../added-here";
 import type { Area } from "../areas";
 import { useChatStores } from "../../session";
-import { type AreaView, useArea } from "../use-area";
+import { type AreaView, MOST_NEEDS, useArea } from "../use-area";
 import {
   type BoardProps,
   type BoardReads,
@@ -57,8 +57,13 @@ function restOfDay(now: number): [number, number] {
   return [start, new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime()];
 }
 
-/** What the board reads, from the queries the window already has (each kept by the page copy). */
-export function useBoardReads({ area, view }: AreaBoardProps): BoardReads {
+/** What the board reads, from the queries the window already has (each kept by the page copy).
+ * Only the board on screen (`drawn`) asks the money apps; any other reader, the page judging day
+ * one under the first-run screen among them, sees the picture that board read. */
+export function useBoardReads(
+  { area, view }: AreaBoardProps,
+  { drawn = false }: { drawn?: boolean } = {},
+): BoardReads {
   const engine = useEngine();
   const now = useNow(60_000);
   const chats = useStore(useChatStores().sessions.$sessions).sessions.filter(
@@ -75,9 +80,9 @@ export function useBoardReads({ area, view }: AreaBoardProps): BoardReads {
   const meetingsRead = useMeetings(from, to, area.id === "operations" || area.id === "sales").data;
   // Atlas's open items are Operations' alone, read only while it is open.
   const openRead = useOpenItems(area.id === "operations").data;
-  // The money apps are read only on Finance, and only with one connected.
+  // The money apps are read only where Finance's Money is drawn, and only with one connected.
   const pictureRead = useFinancePicture(
-    area.id === "finance" && ofCategory(view.connected, "finance").length > 0,
+    drawn && area.id === "finance" && ofCategory(view.connected, "finance").length > 0,
   );
   // The lists Atlas fills are Sales' alone; a failed read leaves only the sheets on `Lists`.
   const prospectLists = useProspectLists(area.id === "sales").data ?? null;
@@ -112,7 +117,8 @@ export function useBoardReads({ area, view }: AreaBoardProps): BoardReads {
     notConnected: view.notConnected,
     money: view.money,
     meetings: meetingsRead && meetingsRead.calendar === "connected" ? meetingsRead.meetings : null,
-    going: goingOutOf(view.needs, area.id),
+    // Needs you on the same page shows the first of them; Going out lists the rest.
+    going: goingOutOf(view.needs.slice(MOST_NEEDS), area.id),
     open: openRead ?? null,
     picture: pictureOf(pictureRead),
     prospectLists,
@@ -153,7 +159,7 @@ function useArrived(shelves: BoardShelves, reads: BoardReads): ReadonlySet<strin
 }
 
 export function AreaBoard(props: AreaBoardProps) {
-  const reads = useBoardReads(props);
+  const reads = useBoardReads(props, { drawn: true });
   const shelves = boardShelves(reads);
   const arrived = useArrived(shelves, reads);
   const offline = useReachNow() === "offline";

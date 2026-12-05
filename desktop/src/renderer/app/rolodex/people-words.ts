@@ -3,6 +3,7 @@
 // going cold, when something is due, money, and a name, first name, initials and company as a
 // face says them; shared by the Rolodex, its pages and the pages that name people.
 import { preciseMoney } from "../../../shared/money";
+import { inSentence } from "../../lib/time";
 import type { Person } from "../../api/people";
 
 const DAY_MS = 86_400_000;
@@ -32,8 +33,7 @@ export function dayLabel(iso: string | null | undefined, now: number): string {
 
 /** A day inside a sentence: "today", "yesterday", "Sep 3". */
 export function dayWord(iso: string | null | undefined, now: number): string {
-  const label = dayLabel(iso, now);
-  return label === "Today" || label === "Yesterday" ? label.toLowerCase() : label;
+  return inSentence(dayLabel(iso, now));
 }
 
 /** A step's day in words: "due today", "due tomorrow", "overdue since Sep 20", "due Sep 30". */

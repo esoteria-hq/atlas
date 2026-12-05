@@ -5,7 +5,7 @@
 // the item; the head is for the eye, since each row's label and description say every column.
 import type { OpenItemView } from "../../../../contract/generated";
 import { ROVING_ROW } from "../../../components/use-roving-list";
-import { dayKeyOf, dayLabelOf, daysFrom } from "../../../lib/time";
+import { dayKeyOf, dayLabelOf, daysFrom, inSentence } from "../../../lib/time";
 import { cn } from "../../../lib/utils";
 import { OPEN } from "./board-words";
 
@@ -41,10 +41,7 @@ function dayWords(at: number, now: number): string {
 
 /** When Atlas looks again, inside a sentence: a check already due is today's. */
 function againWords(at: number, now: number): string {
-  const days = daysFrom(at, now);
-  if (days <= 0) return OPEN.lookAgain(OPEN.todayWord);
-  if (days === 1) return OPEN.lookAgain(OPEN.tomorrowWord);
-  return OPEN.lookAgain(dayWords(at, now));
+  return OPEN.lookAgain(inSentence(daysFrom(at, now) <= 0 ? OPEN.today : dayWords(at, now)));
 }
 
 export function OpenLine({
@@ -64,7 +61,7 @@ export function OpenLine({
     deadline === null
       ? null
       : daysFrom(deadline, now) < 0
-        ? OPEN.wasDue(dayWords(deadline, now))
+        ? OPEN.wasDue(inSentence(dayWords(deadline, now)))
         : dayWords(deadline, now);
   const again = item.next_check === null ? null : againWords(item.next_check * 1000, now);
   return (

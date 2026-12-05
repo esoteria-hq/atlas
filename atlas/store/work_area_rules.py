@@ -146,13 +146,7 @@ def _hosted_category(database: sqlite3.Connection, connection_id: str | None) ->
         "SELECT preset_id FROM custom_mcp WHERE connection_id = ?", (connection_id,)
     ).fetchone()
     preset = next((p for p in hosted_mcp_catalog.presets() if row and p.id == row[0]), None)
-    if preset is None:
-        return None
-    return (
-        work_areas.HOSTED_APP_CATEGORIES.get(preset.id)
-        or work_areas.HOSTED_APP_CATEGORIES.get(preset.service_id)
-        or work_areas.HOSTED_CATALOG_CATEGORIES.get(preset.category)
-    )
+    return work_areas.hosted_category(preset) if preset else None
 
 
 def _provider_named(named: str) -> str | None:

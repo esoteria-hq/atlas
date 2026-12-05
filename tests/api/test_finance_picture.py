@@ -122,15 +122,38 @@ def test_the_picture_reads_each_app_and_keeps_each_currency_apart(
 
     assert amounts(picture["cash"]) == {"USD": 731250, "EUR": 90000}
     assert picture["cash"]["apps"] == ["Stripe"]
-    assert amounts(picture["owed_to_you"]) == {"USD": 500000 + 150050 + 200000, "JPY": 120000}
-    assert picture["owed_to_you"]["apps"] == ["Stripe", "QuickBooks"]
-    assert amounts(picture["overdue"]) == {"USD": 500000 + 150050}
     assert amounts(picture["spent_this_month"]) == {"USD": 100000 + 332125}
     assert picture["spent_this_month"]["apps"] == ["QuickBooks"]
     assert picture["read_at"] == clock().timestamp()
     assert picture["failed"] == []
     [report] = [r for r in fake_quickbooks.reads if r.path.endswith("/ProfitAndLoss")]
     assert (report.query["start_date"], report.query["end_date"]) == ("2026-10-01", "2026-10-09")
+
+
+def test_with_books_connected_what_is_owed_and_overdue_is_the_books_alone(
+    rpc: Rpc, fake_stripe: FakeStripe
+) -> None:
+    picture = rpc.call("finance.picture")
+
+    assert amounts(picture["owed_to_you"]) == {"USD": 150050 + 200000}, (
+        "a Stripe invoice synced into the books counts once, as the books say it"
+    )
+    assert picture["owed_to_you"]["apps"] == ["QuickBooks"]
+    assert amounts(picture["overdue"]) == {"USD": 150050}
+    assert picture["overdue"]["apps"] == ["QuickBooks"]
+    assert [r for r in fake_stripe.requests if r.path == "/v1/invoices"] == []
+
+
+def test_with_no_books_connected_stripes_open_invoices_are_owed_and_overdue(
+    rpc: Rpc, fake_stripe: FakeStripe
+) -> None:
+    switch_finance(stripe=True, quickbooks=False)
+
+    picture = rpc.call("finance.picture")
+
+    assert amounts(picture["owed_to_you"]) == {"USD": 500000, "JPY": 120000}
+    assert picture["owed_to_you"]["apps"] == ["Stripe"]
+    assert amounts(picture["overdue"]) == {"USD": 500000}
     [listed] = [r for r in fake_stripe.requests if r.path == "/v1/invoices"]
     assert listed.params["status"] == "open"
 
@@ -158,8 +181,10 @@ def test_an_app_refusing_one_read_leaves_all_of_its_figures_out(
 
     assert picture["failed"] == ["QuickBooks"]
     assert picture["spent_this_month"] == {"amounts": [], "apps": []}
-    assert amounts(picture["owed_to_you"]) == {"USD": 500000, "JPY": 120000}
-    assert picture["owed_to_you"]["apps"] == ["Stripe"]
+    assert picture["owed_to_you"] == {"amounts": [], "apps": []}, (
+        "Stripe's invoices never stand in for the books that didn't answer"
+    )
+    assert amounts(picture["cash"]) == {"USD": 731250, "EUR": 90000}
 
 
 def test_nothing_owed_is_said_by_the_apps_that_answered(
@@ -172,7 +197,7 @@ def test_nothing_owed_is_said_by_the_apps_that_answered(
 
     picture = rpc.call("finance.picture")
 
-    assert picture["overdue"] == {"amounts": [], "apps": ["Stripe", "QuickBooks"]}
+    assert picture["overdue"] == {"amounts": [], "apps": ["QuickBooks"]}
 
 
 def test_nothing_is_kept_so_each_ask_reads_the_apps_again_and_none_before(
@@ -221,6 +246,101 @@ def test_xeros_unpaid_sales_invoices_are_owed_and_overdue_from_the_day_after_the
     assert amounts(picture["owed_to_you"]) == {"AUD": 150050 + 30000}
     assert amounts(picture["overdue"]) == {"AUD": 150050}
     assert picture["overdue"]["apps"] == ["Xero"]
+    assert picture["failed"] == []
+
+
+def test_each_amount_names_the_apps_that_gave_its_currency(
+    rpc: Rpc, browser: TestClient, fake_xero: FakeXero
+) -> None:
+    switch_finance(stripe=True, quickbooks=True, xero=True)
+    books = Organisation("e5e5e5e5-0000-4000-8000-0000000e5o72", "Esoteria Pty", currency="AUD")
+    maya = XeroUser("xero-maya", "maya@example.com", "Maya", "Patel")
+    fake_xero.add_organisation(books)
+    fake_xero.add_user(maya, books.tenant_id)
+    for number, currency, owed in (("1", "AUD", 1500.5), ("2", "USD", 300)):
+        fake_xero.add(books.tenant_id, "Invoices", {
+            "InvoiceID": f"1a1a1a1a-0000-4000-8000-00000000001{number}",
+            "Type": "ACCREC", "Status": "AUTHORISED", "CurrencyCode": currency,
+            "AmountDue": owed, "DueDateString": "2026-11-30T00:00:00",
+        })  # fmt: skip
+    url = rpc.call("connection.start", {"provider": "xero"})["url"]
+    browser.get("/oauth/callback", params=fake_xero.returned(url, maya, books))
+
+    picture = rpc.call("finance.picture")
+
+    assert picture["owed_to_you"]["amounts"] == [
+        {
+            "currency": "USD",
+            "amount_minor": 150050 + 200000 + 30000,
+            "apps": ["QuickBooks", "Xero"],
+        },
+        {"currency": "AUD", "amount_minor": 150050, "apps": ["Xero"]},
+    ]
+    assert picture["owed_to_you"]["apps"] == ["QuickBooks", "Xero"]
+    assert [a["apps"] for a in picture["cash"]["amounts"]] == [["Stripe"], ["Stripe"]]
+
+
+def test_the_books_unpaid_invoices_are_read_page_after_page(
+    rpc: Rpc, fake_quickbooks: FakeQuickBooks
+) -> None:
+    for number in range(250):
+        fake_quickbooks.add(
+            BOOKS.realm, "Invoice", books_invoice(f"2{number:03}", 10, "2026-11-30")
+        )
+
+    picture = rpc.call("finance.picture")
+
+    assert amounts(picture["owed_to_you"]) == {"USD": 250 * 1000 + 150050 + 200000}
+    assert picture["cut"] == []
+
+
+def test_stripes_open_invoices_are_read_page_after_page(rpc: Rpc, fake_stripe: FakeStripe) -> None:
+    switch_finance(stripe=True, quickbooks=False)
+    for number in range(120):
+        fake_stripe.add(
+            ACME.id, "invoices", stripe_invoice(f"in_{number}", "usd", 1000, NEXT_MONTH)
+        )
+
+    picture = rpc.call("finance.picture")
+
+    assert amounts(picture["owed_to_you"]) == {"USD": 500000 + 120 * 1000, "JPY": 120000}
+    assert picture["cut"] == []
+
+
+def test_xeros_unpaid_invoices_are_read_page_after_page(
+    rpc: Rpc, browser: TestClient, fake_xero: FakeXero
+) -> None:
+    switch_finance(xero=True)
+    books = Organisation("e5e5e5e5-0000-4000-8000-0000000e5o73", "Esoteria Ltd", currency="NZD")
+    maya = XeroUser("xero-maya", "maya@example.com", "Maya", "Patel")
+    fake_xero.add_organisation(books)
+    fake_xero.add_user(maya, books.tenant_id)
+    for number in range(130):
+        fake_xero.add(books.tenant_id, "Invoices", {
+            "InvoiceID": f"1a1a1a1a-0000-4000-8000-000000000{number:03}",
+            "Type": "ACCREC", "Status": "AUTHORISED", "CurrencyCode": "NZD",
+            "AmountDue": 10, "DueDateString": "2026-11-30T00:00:00",
+        })  # fmt: skip
+    url = rpc.call("connection.start", {"provider": "xero"})["url"]
+    browser.get("/oauth/callback", params=fake_xero.returned(url, maya, books))
+
+    picture = rpc.call("finance.picture")
+
+    assert amounts(picture["owed_to_you"]) == {"NZD": 130 * 1000}
+    assert picture["cut"] == []
+
+
+def test_past_the_bound_the_picture_says_it_read_only_the_newest_invoices(
+    rpc: Rpc, fake_quickbooks: FakeQuickBooks
+) -> None:
+    for number in range(1050):
+        newer = {**books_invoice(f"3{number:04}", 10, "2026-11-30"), "TxnDate": "2026-10-05"}
+        fake_quickbooks.add(BOOKS.realm, "Invoice", newer)
+
+    picture = rpc.call("finance.picture")
+
+    assert amounts(picture["owed_to_you"]) == {"USD": 1000 * 1000}
+    assert picture["cut"] == ["QuickBooks"]
     assert picture["failed"] == []
 
 

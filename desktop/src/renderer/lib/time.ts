@@ -86,6 +86,11 @@ export function weekdayDateOf(at: number | Date): string {
     .replace(",", "");
 }
 
+/** A day's word as a sentence says it: "today", "tomorrow" and "yesterday" lowercase, any other
+ * as it is ("Was due yesterday", "Was due Mon Sep 28"). */
+export const inSentence = (day: string): string =>
+  /^(Today|Tomorrow|Yesterday)$/.test(day) ? day.toLowerCase() : day;
+
 /** A day (YYYY-MM-DD) beside `today`: "Tomorrow", "Yesterday", else "Mon Sep 28". */
 export function dayLabelOf(day: string, today: string): string {
   const [y, m, d] = today.split("-").map(Number);

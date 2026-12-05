@@ -330,11 +330,14 @@ const LATER = {
       state: "read",
       again: false,
       picture: {
-        cash: { amounts: [{ currency: "USD", amount_minor: 41_230_000 }], apps: ["Stripe"] },
+        cash: {
+          amounts: [{ currency: "USD", amount_minor: 41_230_000, apps: ["Stripe"] }],
+          apps: ["Stripe"],
+        },
         owed_to_you: {
           amounts: [
-            { currency: "USD", amount_minor: 3_650_000 },
-            { currency: "EUR", amount_minor: 420_000 },
+            { currency: "USD", amount_minor: 3_650_000, apps: ["Stripe"] },
+            { currency: "EUR", amount_minor: 420_000, apps: ["Stripe"] },
           ],
           apps: ["Stripe"],
         },
@@ -342,6 +345,7 @@ const LATER = {
         spent_this_month: { amounts: [], apps: [] },
         read_at: hoursAgo(0.2),
         failed: ["QuickBooks"],
+        cut: [],
       },
     },
   }),

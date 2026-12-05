@@ -54,13 +54,11 @@ import { CARD_WIDTH, Noticed } from "./Noticed";
 import { StartGallery } from "./StartGallery";
 import { subjectOf } from "./starter-subject";
 import { useAreaBrief } from "./area-brief";
-import { useArea } from "./use-area";
+import { MOST_NEEDS, useArea } from "./use-area";
 import { useStartOrder } from "./use-start-order";
 import { WorkLine } from "./WorkLine";
 import { accountSentences, ALL_DONE, FIRST_RUN, allOf, SECTION, workOf } from "./work-words";
 
-/** The most need rows an area page shows (R159). */
-const MOST_NEEDS = 2;
 /** The most acts `Done` shows. */
 const MOST_DONE = 3;
 

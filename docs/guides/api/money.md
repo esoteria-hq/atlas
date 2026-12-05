@@ -6,11 +6,18 @@ Finance's money picture (`finance.picture`). Moved from `atlas/api/AGENTS.md`.
 - Finance's money picture (`finance_picture.py`, `registry_finance.py`): `finance.picture {}`
   runs each connected money app's catalogue reads at once (Stripe's balance and open invoices,
   QuickBooks' unpaid invoices and this month's profit and loss, Xero's unpaid invoices; the app
-  table `READS`) and answers `{cash, owed_to_you, overdue, spent_this_month, read_at, failed}`.
-  Each figure is `{amounts, apps}`: one amount per currency, summed across apps and never across
+  table `READS`) and answers `{cash, owed_to_you, overdue, spent_this_month, read_at, failed,
+  cut}`. Unpaid invoices are read page after page (Stripe after the last id, QuickBooks from a
+  start position, Xero by page), up to 1,000 an app; an app with more is named in `cut`, its owed
+  and overdue holding only its newest 1,000.
+  Each figure is `{amounts, apps}`: one amount per currency (`{currency, amount_minor, apps}`,
+  its `apps` those whose answers hold that currency), summed across apps and never across
   currencies, and the apps that answered for it, so `apps` with no `amounts` means none (nothing
-  overdue). Overdue is past its due moment (Stripe) or due day (the books), in the user's time
-  zone; spent is the profit and loss's cost of sales, expenses and other expenses from the
+  overdue). Owed and overdue are the books' alone while QuickBooks or Xero is connected, so a
+  Stripe invoice synced into them counts once; Stripe's open invoices count only with no books
+  connected (`Read.ceded_to`), and never stand in for books that didn't answer. Cash and spend
+  keep their apps. Overdue is past its due moment (Stripe) or due day (the books), in the user's
+  time zone; spent is the profit and loss's cost of sales, expenses and other expenses from the
   month's first day to today. An app with any read failing, or answering in a shape the picture
   can't read, leaves all its figures out and is named in `failed`. Nothing is kept, and only the
   user's ask reads it: Finance calls it when it opens and on the user's refresh, never on a

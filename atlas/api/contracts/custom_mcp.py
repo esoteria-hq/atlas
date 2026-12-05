@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.api.contracts.events import JsonValue
 from atlas.api.contracts.request_keys import Keyed
+from atlas.work_areas import AppCategory
 
 type McpAuth = Literal["anonymous", "bearer", "oauth"]
 
@@ -106,6 +107,9 @@ class McpPresetView(BaseModel):
     url: str
     auth: McpAuth
     category: str
+    # The business category Connectors files it under and its cards' area follows
+    # (`work_areas.hosted_category`), so the two never disagree.
+    business: AppCategory
     about: str
     advertised_scopes: list[str]
     offered: bool

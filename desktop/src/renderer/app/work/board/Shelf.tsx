@@ -26,6 +26,7 @@ export function Shelf<T>({
   table,
   whole = false,
   action,
+  onAll,
   children,
 }: {
   /** The shelf's key, for tests, the captures and its fold (`campaigns`). */
@@ -46,6 +47,9 @@ export function Shelf<T>({
   /** A quiet link of the shelf's own at the label's right end, before `All N` (Money's
    * `Read again`). */
   action?: ReactNode;
+  /** Told when `All N` opens the rest here (true) and `Fewer` folds them (false), for a shelf
+   * whose rest is read only then. */
+  onAll?: (open: boolean) => void;
   children: (item: T, index: number) => ReactNode;
 }) {
   const [grid, columns] = useColumns();
@@ -75,7 +79,14 @@ export function Shelf<T>({
           <span className="ml-auto flex items-baseline gap-4">
             {action}
             {!more ? null : all === "here" ? (
-              <button type="button" onClick={() => setOpen(!open)} className={LINK}>
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(!open);
+                  onAll?.(!open);
+                }}
+                className={LINK}
+              >
                 {open ? FEWER : allOf(held)}
               </button>
             ) : (

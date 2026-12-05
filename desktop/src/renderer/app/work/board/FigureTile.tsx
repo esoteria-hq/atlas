@@ -3,9 +3,9 @@
 // book's colour, one tile a book and a currency, never added across currencies; its foot says
 // `in play` or `realized this month`, as the account does, and it opens What Atlas did. Finance's
 // money picture (`finance.picture`: cash, owed to you, overdue, spent this month) is ink, one tile
-// a figure and a currency, its foot saying when it was read and from which apps, and opens
-// nothing; while it is read, each of its four is a quiet placeholder. Hours are never money; no
-// price of Atlas is ever shown.
+// a figure and a currency, its foot saying when it was read and which apps gave that currency,
+// and opens nothing; while it is read, each of its four is a quiet placeholder. Hours are never
+// money; no price of Atlas is ever shown.
 import type { ReactNode } from "react";
 import type { FinancePicture } from "../../../../contract/generated";
 import { minorMoney, preciseMoney } from "../../../../shared/money";
@@ -70,10 +70,16 @@ export function picturesOf(read: PictureRead | null): Figure[] {
     if (apps.length === 0) return [];
     if (amounts.length === 0)
       return [{ id: `picture:${key}`, picture: key, seen: { state: "none", apps, readAt } }];
-    return amounts.map(({ currency, amount_minor }) => ({
-      id: `picture:${key}:${currency}`,
+    return amounts.map((amount) => ({
+      id: `picture:${key}:${amount.currency}`,
       picture: key,
-      seen: { state: "amount", minor: amount_minor, currency, apps, readAt },
+      seen: {
+        state: "amount",
+        minor: amount.amount_minor,
+        currency: amount.currency,
+        apps: amount.apps,
+        readAt,
+      },
     }));
   });
 }

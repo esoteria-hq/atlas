@@ -2962,6 +2962,20 @@ export interface McpPresetView {
   url: string;
   auth: McpAuth;
   category: string;
+  business:
+    | "communication"
+    | "sales"
+    | "marketing"
+    | "finance"
+    | "productivity"
+    | "support"
+    | "operations"
+    | "hr"
+    | "research"
+    | "data"
+    | "design"
+    | "engineering"
+    | "automation";
   about: string;
   advertised_scopes: string[];
   offered: boolean;
@@ -3858,9 +3872,11 @@ export interface FeedRemoveParams {
 
 export type FinancePictureParams = Record<string, never>;
 
+/** A figure's amount in one currency, and the apps whose answers hold it. */
 export interface PictureAmount {
   currency: string;
   amount_minor: number;
+  apps: string[];
 }
 
 /** One figure: an amount per currency, never added across currencies, and the apps it was read */
@@ -3876,6 +3892,7 @@ export interface FinancePicture {
   spent_this_month: PictureFigure;
   read_at: number;
   failed: string[];
+  cut: string[];
 }
 
 // atlas.api.contracts.financial: Prepared-card financial assessments and the two canonical Home totals.

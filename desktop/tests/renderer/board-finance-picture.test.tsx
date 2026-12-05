@@ -16,20 +16,27 @@ afterEach(() => {
 });
 
 const PICTURE: FinancePicture = {
-  cash: { amounts: [{ currency: "USD", amount_minor: 7_312_500 }], apps: ["Stripe"] },
-  owed_to_you: { amounts: [{ currency: "USD", amount_minor: 500_000 }], apps: ["Stripe"] },
+  cash: {
+    amounts: [{ currency: "USD", amount_minor: 7_312_500, apps: ["Stripe"] }],
+    apps: ["Stripe"],
+  },
+  owed_to_you: {
+    amounts: [{ currency: "USD", amount_minor: 500_000, apps: ["Stripe"] }],
+    apps: ["Stripe"],
+  },
   overdue: { amounts: [], apps: ["Stripe"] },
   spent_this_month: { amounts: [], apps: [] },
   read_at: 1_794_000_000,
   failed: [],
+  cut: [],
 };
 
 const main = () => screen.getByRole("main");
 const reads = (engine: FakeEngine) =>
   engine.calls.filter((method) => method === "finance.picture").length;
 
-function withStripe(picture: FinancePicture | null = PICTURE): FakeEngine {
-  const engine = engineWith();
+function withStripe(picture: FinancePicture | null = PICTURE, { mail = true } = {}): FakeEngine {
+  const engine = engineWith({ mail });
   engine.connectorEntries.push(STRIPE);
   engine.connections.push(
     connectionView("stripe-1", { provider: "stripe", address: "billing@esoteria.ai" }),
@@ -84,6 +91,23 @@ it("never reads them on another area", async () => {
   await open(stripe, "Sales");
   await within(main()).findByText("Atlas has nothing to show here yet.");
   expect(reads(stripe)).toBe(0);
+});
+
+it("never reads them while the profile is on the first-run screen, where Money isn't drawn", async () => {
+  const engine = withStripe(PICTURE, { mail: false });
+  engine.discovery = {
+    state: "waiting",
+    started_at: null,
+    window_after: null,
+    first_card_at: null,
+    target_at: null,
+    findings: [],
+    accounts: [],
+  };
+  await open(engine, "Finance");
+  await waitFor(() => expect(main().querySelector("[data-first-run]")).not.toBeNull());
+  await act(() => new Promise((done) => setTimeout(done, 200)));
+  expect(reads(engine)).toBe(0);
 });
 
 it("never reads them on Finance with no money app connected", async () => {
