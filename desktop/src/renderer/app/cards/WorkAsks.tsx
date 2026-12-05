@@ -48,7 +48,6 @@ export function WorkAsks({ work }: { work: ExecutionCard }) {
   );
 }
 
-/** What a task of the work and its helpers wait on, read with them. */
 function TaskWaits({
   work,
   root,
