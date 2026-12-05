@@ -15,7 +15,17 @@ import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { useOffline } from "../../store/reach";
 import { SettingsFrame } from "./SettingsPage";
-import { Group, NOTE, NotReady, notSaved, OffNote, Row, ROWS, VALUE } from "./settings-parts";
+import {
+  Group,
+  NOTE,
+  NotReady,
+  notSaved,
+  OffNote,
+  Row,
+  ROWS,
+  useOneChange,
+  VALUE,
+} from "./settings-parts";
 
 const FIELD =
   "h-8 min-w-0 rounded-[10px] bg-paper-3 px-3 text-meta text-ink tabular-nums outline-none placeholder:text-ink-3 focus-visible:outline-2 focus-visible:outline-ink disabled:opacity-60";
@@ -37,20 +47,17 @@ export const NOTHING_NOTICED =
 
 type Change = ReturnType<typeof useBringingChange>;
 
-function useOneChange() {
+function useOneBringingChange() {
   const change = useBringingChange();
-  const offline = useOffline();
-  const [busy, setBusy] = useState(false);
+  const { one, locked } = useOneChange();
   const run: Change = async (method, params) => {
-    setBusy(true);
-    const done = await attempt(change(method, params));
-    setBusy(false);
+    const done = await one(change(method, params));
     if (!done.ok) {
       toast(notSaved(done.error, { refusals: true }));
       throw done.error;
     }
   };
-  return { run, locked: busy || offline };
+  return { run, locked };
 }
 
 export function BringingTab() {
@@ -70,7 +77,7 @@ export function BringingTab() {
 }
 
 function BringingGroups({ page }: { page: BringingPage }) {
-  const { run, locked } = useOneChange();
+  const { run, locked } = useOneBringingChange();
   const tried = (made: Promise<void>) => void attempt(made);
   return (
     <>

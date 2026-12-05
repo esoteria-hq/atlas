@@ -10,7 +10,8 @@ import { Icon, type IconName } from "../../components/icon";
 import { ReadFailed, Skeleton } from "../../components/page";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
-import { attempt } from "../../lib/attempt";
+import { type Attempt, attempt } from "../../lib/attempt";
+import { useOffline } from "../../store/reach";
 
 export type SettingsTab =
   | "account"
@@ -80,6 +81,22 @@ export function notSaved(
   { otherwise = NOT_SAVED, refusals = false }: { otherwise?: string; refusals?: boolean } = {},
 ): string {
   return failureWords(error, otherwise, { refusals });
+}
+
+/**
+ * One change at a time across a part of Settings: `locked` from a press until its change lands, and
+ * while Atlas can't be reached, so a second press can't land on top of the first and flicker it.
+ */
+export function useOneChange() {
+  const offline = useOffline();
+  const [busy, setBusy] = useState(false);
+  async function one<T>(change: Promise<T>): Promise<Attempt<T>> {
+    setBusy(true);
+    const done = await attempt(change);
+    setBusy(false);
+    return done;
+  }
+  return { one, locked: busy || offline };
 }
 
 export interface KeptSwitch {
