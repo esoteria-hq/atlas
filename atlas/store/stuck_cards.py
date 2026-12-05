@@ -342,7 +342,7 @@ def asking_to_connect(database: sqlite3.Connection, connector: str, *, besides: 
     return str(row[0]) if row else None
 
 
-def withdraw(database: sqlite3.Connection, key: str) -> None:
+def release(database: sqlite3.Connection, key: str) -> None:
     """The work `key` names goes again by itself: its stuck card leaves, notification and all, and
     a Stop the user gave it no longer holds."""
     with transaction(database):
@@ -359,7 +359,7 @@ def withdraw(database: sqlite3.Connection, key: str) -> None:
 def stopped(database: sqlite3.Connection, task_ids: list[str], now: float) -> None:
     """The user stopped this work: no card stays stuck by it, and each card it kept stuck leaves
     their view, notifications settled; a card with no run of its own raises no stuck card for its
-    thing until it goes well again (`withdraw`)."""
+    thing until it goes well again (`release`)."""
     marks = ",".join("?" for _ in task_ids)
     with transaction(database):
         for card_id, origin, key in database.execute(

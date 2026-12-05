@@ -98,7 +98,7 @@ def recipients(kind: CardKind, payload: JsonObject, account: str = "") -> list[s
     whole = [_whole_number(each) for each in reached]
     once: dict[str, str] = {}
     for each in reached:
-        once.setdefault(_same_one(each, whole), each)
+        once.setdefault(_person_key(each, whole), each)
     return list(once.values())
 
 
@@ -142,10 +142,16 @@ def one_address(written: str) -> bool:
     return _ONE_ADDRESS.fullmatch(address.strip()) is not None
 
 
-def _same_one(reached: str, whole: list[str | None]) -> str:
+def _person_key(reached: str, whole: list[str | None]) -> str:
+    """What counts `reached` once among the card's `whole` numbers."""
     digits = re.sub(r"\D", "", reached)
     if "@" in reached or len(digits) < 7:
         return reached.lower()
+    return _number_key(reached, digits, whole)
+
+
+def _number_key(reached: str, digits: str, whole: list[str | None]) -> str:
+    """A number with its country is itself; one without is the one whole number it ends."""
     if (own := _whole_number(reached)) is not None:
         return own
     ending = [number for number in dict.fromkeys(whole) if number and number.endswith(digits[-10:])]

@@ -423,23 +423,15 @@ def sealing_key(database: sqlite3.Connection) -> bytes:
 
 
 def _vault_key(database: sqlite3.Connection, server_key: bytes) -> bytes:
-    row = database.execute("SELECT vault_id, key_check FROM vault_key").fetchone()
-    if row is not None:
-        key = _derived(server_key, str(row[0]))
-        if _opens_check(key, cast(bytes, row[1])):
-            return key
-        if _holds_entries(database):
-            raise VaultUnavailable(_cant_open(), cause=_NOT_ITS_KEY)
+    if (key := _stored_key(database, server_key)) is not None:
+        return key
     vault_id = secrets.token_hex(16)
     key = _derived(server_key, vault_id)
     nonce = secrets.token_bytes(_NONCE)
     check = nonce + AESGCM(key).encrypt(nonce, _KEY_CHECK, b"vault-key-check")
     with transaction(database):
-        current = database.execute("SELECT vault_id, key_check FROM vault_key").fetchone()
-        if current != row:
-            return _vault_key(database, server_key)
-        if row is not None and _holds_entries(database):
-            raise VaultUnavailable(_cant_open(), cause=_NOT_ITS_KEY)
+        if (made := _stored_key(database, server_key)) is not None:
+            return made
         database.execute(
             "INSERT INTO vault_key (only, vault_id, key_check) VALUES (1, ?, ?) "
             "ON CONFLICT (only) DO UPDATE SET vault_id = excluded.vault_id, "
@@ -447,6 +439,20 @@ def _vault_key(database: sqlite3.Connection, server_key: bytes) -> bytes:
             (vault_id, check),
         )
     return key
+
+
+def _stored_key(database: sqlite3.Connection, server_key: bytes) -> bytes | None:
+    """The key the stored check opens with; None with no check, or one an empty Vault can replace.
+    Raises VaultUnavailable when `server_key` doesn't open a Vault holding entries."""
+    row = database.execute("SELECT vault_id, key_check FROM vault_key").fetchone()
+    if row is None:
+        return None
+    key = _derived(server_key, str(row[0]))
+    if _opens_check(key, cast(bytes, row[1])):
+        return key
+    if _holds_entries(database):
+        raise VaultUnavailable(_cant_open(), cause=_NOT_ITS_KEY)
+    return None
 
 
 def _derived(server_key: bytes, vault_id: str) -> bytes:

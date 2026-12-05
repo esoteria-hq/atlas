@@ -557,10 +557,7 @@ def withdraw_if_moved_on(database: sqlite3.Connection, task_id: str, now: float)
         return False
     from atlas.store import execution_attention
 
-    try:
-        execution_attention.withdraw(database, task_id, now, MOVED_ON)
-    except ValueError:
-        return False
+    execution_attention.withdraw(database, task_id, now, MOVED_ON)
     return True
 
 

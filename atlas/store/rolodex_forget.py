@@ -5,8 +5,10 @@ of anyone else
 (docs/adr/2026-11-16-a-forget-takes-what-names-them-and-nothing-of-anyone-else.md)."""
 
 import ctypes
+import datetime
 import os
 import re
+import sqlite3
 import sys
 import tempfile
 from bisect import bisect_right
@@ -593,8 +595,7 @@ def _message_without(data: bytes, what: _Forgotten) -> bytes:
 
 def _forget_the_rolodex(forgetting: Forgetting) -> None:
     database = forgetting.database
-    with suppress(Refused):
-        carry_over(database, today=forgetting.today)
+    _carry_over_who_is_left_out(database, forgetting.today)
     forgetting.kept_left_out = forget_everything()
     rolodex_forgotten.forget_all(database)
     rolodex_envelopes.forget_all(database)
@@ -603,6 +604,13 @@ def _forget_the_rolodex(forgetting: Forgetting) -> None:
     rolodex_notes.forget_all(database)
     rolodex_uploads.forget_all()
     forget_old_tables(database)
+
+
+def _carry_over_who_is_left_out(database: sqlite3.Connection, today: datetime.date) -> None:
+    """The old tables' Left out goes onto pages before the tables go. A log that refuses the
+    carry-over's mark loses nothing: every page is written before it."""
+    with suppress(Refused):
+        carry_over(database, today=today)
 
 
 FORGETTING = (Step("Rolodex", Phase.AFTER_THE_SESSIONS, _forget_the_rolodex),)

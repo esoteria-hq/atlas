@@ -199,7 +199,7 @@ def test_stop_on_a_card_with_no_run_of_its_own_takes_it_off_until_its_thing_goes
     assert raised() == card
     assert rpc.call("execution.get", {"task_id": card})["card"]["stuck_reason"] is None
     with closing(connect()) as database:
-        stuck_cards.withdraw(database, key)
+        stuck_cards.release(database, key)
     again = raised()
     assert again != card
     assert rpc.call("execution.get", {"task_id": again})["card"]["stuck_reason"] == words

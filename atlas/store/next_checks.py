@@ -73,6 +73,11 @@ def observation(item: open_items.Item, now: float) -> Observation:
     )
 
 
+def next_firing_after(check_at: float) -> float:
+    """The first check time that fires again: a check time fires once (`observation`)."""
+    return check_at + 1
+
+
 def current(database: sqlite3.Connection, found: Observation) -> bool:
     return no_longer_due(database, found) is None
 
@@ -190,7 +195,7 @@ def completed(database: sqlite3.Connection, task_id: str, now: float) -> None:
     checks raised goes."""
     _rearm(database, task_id, now, failed=False)
     if (item := _item_of(database, task_id)) is not None:
-        stuck_cards.withdraw(database, STUCK + item.id)
+        stuck_cards.release(database, STUCK + item.id)
 
 
 def failed(database: sqlite3.Connection, task_id: str, now: float) -> bool:

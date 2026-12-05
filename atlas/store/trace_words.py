@@ -18,7 +18,7 @@ def register(database: sqlite3.Connection) -> None:
 
 
 _LIKE = "LIKE ? ESCAPE '\\'"
-_EMPTY_OUTPUT = json.dumps(
+_OUTPUT_KEYS = json.dumps(
     {
         "text": "",
         "tool_calls": [],
@@ -39,7 +39,7 @@ def answer_holding(column: str, words: str) -> tuple[str, list[object]]:
     """A clause true when `column`, a model call's stored output, holds `words` in a value, and
     the values it binds."""
     loose = _loose(words)
-    whole = "" if words.lower() in _EMPTY_OUTPUT else f"{column} {_LIKE} AND "
+    whole = "" if _in_every_outputs_keys(words) else f"{column} {_LIKE} AND "
     found = (
         f"{whole}EXISTS (SELECT 1 FROM json_tree({column}) WHERE type = 'text'"
         # SQLite writes a tool call's path `$.tool_calls[0]` or `$."tool_calls"[0]`, by version.
@@ -49,6 +49,12 @@ def answer_holding(column: str, words: str) -> tuple[str, list[object]]:
         _confirmed(found, f"{_ANSWER_HOLDS}({column}, ?)"),
         [*([loose] * (2 if whole else 1)), words],
     )
+
+
+def _in_every_outputs_keys(words: str) -> bool:
+    """Whether every stored output holds `words` in its keys, so matching the output whole tells
+    no call from another."""
+    return words.lower() in _OUTPUT_KEYS
 
 
 def _confirmed(found: str, confirm: str) -> str:

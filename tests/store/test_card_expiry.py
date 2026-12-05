@@ -237,6 +237,16 @@ def test_an_expired_question_stops_its_work() -> None:
         assert work is not None and work.status == "stopped"
 
 
+def test_withdrawing_a_card_no_longer_kept_takes_nothing_off_and_stops_nothing() -> None:
+    card, _ = waiting_card("answer")
+    with closing(connect()) as database:
+        database.execute("DELETE FROM execution_cards WHERE task_id=?", (card,))
+
+        assert execution_attention.withdraw(database, card, END, "Its Open item closed.") == []
+        work = tasks.find(database, card)
+        assert work is not None and work.status == "waiting"
+
+
 @pytest.mark.parametrize("waits_on", ["answer", "approval", "blocked"])
 def test_bring_back_on_an_expired_card_runs_its_items_check_now(waits_on: str) -> None:
     card, item = waiting_card(waits_on)
