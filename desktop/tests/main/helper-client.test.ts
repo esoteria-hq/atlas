@@ -140,6 +140,16 @@ describe("the helper client", () => {
     expect(hung.killed).toBe(true);
   });
 
+  it("waits out the helper's 10 s for an app it opens, which an ARM PC's first launch can take 6 s of", async () => {
+    const { client, current } = startClient();
+    const opening = client.request({ cmd: "app-resolve", name: "Notepad", launch: true });
+
+    vi.advanceTimersByTime(11_000);
+    expect(current().killed).toBe(false);
+    current().reply({ ok: true, launched: true });
+    await expect(opening).resolves.toMatchObject({ ok: true, launched: true });
+  });
+
   it("waits as long as the rep might take over a permission prompt the request showed", async () => {
     const { client, current } = startClient();
     const asking = client.request({ cmd: "permissions", request: "input_monitoring" });

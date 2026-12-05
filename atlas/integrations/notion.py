@@ -1,11 +1,13 @@
 """Notion public OAuth: selected pages, workspace identity and rotating server-side tokens."""
 
+from collections.abc import Mapping
 from typing import Any
 from urllib.parse import urlencode
 
 import httpx
 
 from atlas.integrations.json_shapes import json_object
+from atlas.integrations.keys import KeyAccount, KeyRefused
 from atlas.integrations.oauth import Account, OAuthApp, OAuthError, SignedOut
 from atlas.integrations.tokens import Tokens
 from atlas.workspace import Workspace
@@ -85,6 +87,33 @@ async def refresh(app: OAuthApp, http: httpx.AsyncClient, tokens: Tokens, *, now
             raise SignedOut(error.error) from error
         raise
     return _tokens(answer, now, tokens.account)
+
+
+async def check_key(http: httpx.AsyncClient, auth: Mapping[str, str]) -> KeyAccount:
+    """Which workspace an internal integration's secret carried in `auth` is in, as the
+    integration it is: it reads only the pages shared with it. Raises KeyRefused in the user's
+    words."""
+    try:
+        response = await http.get(API + "users/me", headers={**auth, "Notion-Version": VERSION})
+    except httpx.HTTPError as error:
+        raise KeyRefused("Notion didn't answer. Nothing was saved; try again.") from error
+    if response.status_code == 401:
+        raise KeyRefused(
+            "Notion didn't take that secret. Copy your integration's secret again and paste it"
+            " here."
+        )
+    me = json_object(response.json()) if response.is_success else {}
+    bot = json_object(me.get("bot"))
+    member = me.get("id")
+    if not isinstance(member, str) or not member or me.get("type") != "bot":
+        raise KeyRefused("Notion didn't say which integration that secret is. Try again.")
+    name = str(me.get("name") or "Notion integration")
+    workspace = Workspace(
+        str(bot.get("workspace_id") or member), str(bot.get("workspace_name") or "Notion"), ""
+    )
+    # An integration has a name and no email, so no address.
+    found = Account("", name, workspace, member)
+    return KeyAccount(key=found.key, name=name, workspace=workspace, scopes=("Notion",))
 
 
 async def revoke(app: OAuthApp, http: httpx.AsyncClient, tokens: Tokens) -> None:

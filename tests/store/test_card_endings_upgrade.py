@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from atlas.api.chat_approvals import INTERRUPTED
-from atlas.api.expired_cards import EXPIRED, UNANSWERED_APP, UNANSWERED_ON_THE_MAC
+from atlas.api.expired_cards import EXPIRED, UNANSWERED_ON_THE_MAC
 from atlas.store import approvals, sessions
 from atlas.store.card_outcomes import Cancelled, Expired, endings
 from atlas.store.db import MIGRATIONS, migrate, open_database
@@ -31,7 +31,8 @@ def test_a_card_withdrawn_before_the_upgrade_keeps_why_after_it(tmp_path: Path) 
         problems = {
             "expired": EXPIRED.format(tool="crm_change"),
             "mac": UNANSWERED_ON_THE_MAC,
-            "app": UNANSWERED_APP.format(app="Numbers"),
+            # The release before's words; today's name the user's computer.
+            "app": "The request to use Numbers on the user's Mac went unanswered, so nothing ran.",
             "cancelled": INTERRUPTED.format(tool="crm_change"),
             "withdrawn": "Atlas stopped this work.",
             "expired after": EXPIRED.format(tool="crm_change"),

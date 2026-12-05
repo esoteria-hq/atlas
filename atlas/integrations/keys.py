@@ -6,6 +6,9 @@ key the provider refused, in words for the rep. The key itself is kept as the co
 
 from dataclasses import dataclass, field
 
+from atlas.crm_account import CrmAccount
+from atlas.workspace import Workspace
+
 
 @dataclass(frozen=True)
 class Guess:
@@ -22,13 +25,18 @@ class KeyAccount:
     id; Clay's workspace and user), the name it goes by, its address where the provider gives one
     (else empty), Atlas's guesses at the connection's settings, by setting id, and what the rep
     should know of a setting given with the key that the provider didn't confirm (Clay's research
-    function it can't find), which never refuses the key; None when nothing."""
+    function it can't find), which never refuses the key; None when nothing. A key pasted in
+    place of a sign-in (Linear's) is the account the sign-in would be: in its workspace or CRM
+    account, with the scopes the sign-in asks for, so every tool reaches it alike."""
 
     key: str
     name: str
     address: str = ""
     guesses: dict[str, Guess] = field(default_factory=dict[str, Guess])
     notice: str | None = None
+    workspace: Workspace | None = None
+    crm: CrmAccount | None = None
+    scopes: tuple[str, ...] = ()
 
 
 class KeyRefused(Exception):

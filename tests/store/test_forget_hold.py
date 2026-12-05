@@ -11,7 +11,7 @@ import pytest
 
 from atlas.store import forget_hold, jobs, memory_upkeep
 from atlas.store.db import connect
-from tests.waits import HANG_GUARD, quiet_for
+from tests.waits import HANG_GUARD, quiet_for, until
 
 
 def _a_run_going(database: sqlite3.Connection) -> jobs.Claim:
@@ -42,11 +42,12 @@ def test_a_live_forget_holds_every_process_cuts_off_the_run_and_releases_on_erro
 # Work asking whether it may start, as `free` asks (the lock file's lock, shared), held until it
 # is told to go on.
 _ASKING = (
-    "import fcntl, os, sys\n"
+    "import sys\n"
     "from atlas import paths\n"
+    "from atlas.file_locks import LockFile\n"
     "paths.forget_everything_lock().parent.mkdir(parents=True, exist_ok=True)\n"
-    "lock = os.open(paths.forget_everything_lock(), os.O_RDWR | os.O_CREAT, 0o600)\n"
-    "fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)\n"
+    "lock = LockFile(paths.forget_everything_lock())\n"
+    "assert lock.take('shared', wait=False)\n"
     "print('asking', flush=True)\n"
     "sys.stdin.readline()\n"
 )
@@ -107,7 +108,8 @@ def test_a_crashed_forget_releases_its_hold() -> None:
             assert not forget_hold.free()
             child.terminate()
             child.wait(timeout=HANG_GUARD)
-            assert forget_hold.free()
+            # Windows lets go of a dead process's lock a moment after the process ends.
+            until(forget_hold.free)
             assert jobs.claim_due_job(database, now=5000, leases={memory_upkeep.JOB: 300})
         finally:
             if child.poll() is None:

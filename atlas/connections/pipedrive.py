@@ -57,9 +57,9 @@ class _PipedriveReading:
             found = await _paced(
                 line,
                 "read",
-                lambda token: pipedrive.changed(
+                lambda auth: pipedrive.changed(
                     http,
-                    token,
+                    auth,
                     address,
                     name,
                     since=since,
@@ -91,7 +91,7 @@ class _PipedriveReading:
         object = next(o for o in pipedrive_records.OBJECTS if o.name == name)
         http, address = line.http, crm_address(line, "Pipedrive")
         found = await _paced(
-            line, "read", lambda token: pipedrive.by_ids(http, token, address, name, ids)
+            line, "read", lambda auth: pipedrive.by_ids(http, auth, address, name, ids)
         )
         return await _records(line, address, object, found, rep=rep)
 
@@ -105,7 +105,7 @@ class _PipedriveReading:
         found = await _paced(
             line,
             pipedrive.SEARCH,
-            lambda token: pipedrive.search_persons(http, token, address, term, limit=limit),
+            lambda auth: pipedrive.search_persons(http, auth, address, term, limit=limit),
         )
         people = {f.id: f for f in (pipedrive_records.searched(f, rep=rep) for f in found)}
         if len(people) < limit:
@@ -121,7 +121,7 @@ class _PipedriveChanging:
         found = await _paced(
             line,
             pipedrive.SEARCH,
-            lambda token: pipedrive.persons_by_email(line.http, token, address, email),
+            lambda auth: pipedrive.persons_by_email(line.http, auth, address, email),
         )
         return [("person", identifier) for identifier in found]
 
@@ -131,7 +131,7 @@ class _PipedriveChanging:
         body = crm_contacts.fields("pipedrive", fields, rep)
         address = crm_address(line, "Pipedrive")
         identifier = await _paced(
-            line, "write", lambda token: pipedrive.create_person(line.http, token, address, body)
+            line, "write", lambda auth: pipedrive.create_person(line.http, auth, address, body)
         )
         return "person", identifier
 
@@ -141,14 +141,14 @@ class _PipedriveChanging:
         found = await _paced(
             line,
             "read",
-            lambda token: pipedrive.by_ids(http, token, address, object.name, [crm_id]),
+            lambda auth: pipedrive.by_ids(http, auth, address, object.name, [crm_id]),
         )
         if not found and object.name in pipedrive.ARCHIVED:
             archived = await _paced(
                 line,
                 "read",
-                lambda token: pipedrive.by_ids(
-                    http, token, address, object.name, [crm_id], archived=True
+                lambda auth: pipedrive.by_ids(
+                    http, auth, address, object.name, [crm_id], archived=True
                 ),
             )
             if archived:
@@ -163,12 +163,12 @@ class _PipedriveChanging:
         stages: dict[str, Stage] = {}
         if object.kind == "deal":
             stages = await _paced(
-                line, "read", lambda token: pipedrive.deal_stages(http, token, address)
+                line, "read", lambda auth: pipedrive.deal_stages(http, auth, address)
             )
         owner, owner_name = pipedrive_changes.owner(found[0]), ""
         if owner and owner != rep:
             owner_name = await _paced(
-                line, "read", lambda token: pipedrive.user_name(http, token, address, owner)
+                line, "read", lambda auth: pipedrive.user_name(http, auth, address, owner)
             )
         return pipedrive_changes.editable(
             object, found[0], rep=rep, stages=stages, owner_name=owner_name
@@ -181,14 +181,14 @@ class _PipedriveChanging:
         await _paced(
             line,
             "write",
-            lambda token: pipedrive.update(http, token, address, name, record.record.id, body),
+            lambda auth: pipedrive.update(http, auth, address, name, record.record.id, body),
         )
 
     async def add_note(self, line: Line, record: CrmEditable, words: str, *, rep: str) -> str:
         http, address = line.http, crm_address(line, "Pipedrive")
         body = pipedrive_changes.note(record, words)
         return await _paced(
-            line, "write", lambda token: pipedrive.add_note(http, token, address, body)
+            line, "write", lambda auth: pipedrive.add_note(http, auth, address, body)
         )
 
 
@@ -201,14 +201,14 @@ async def _notes(
         return await _paced(
             line,
             "read",
-            lambda token: pipedrive.notes_back(
-                http, token, address, since=since, until=until, start=start
+            lambda auth: pipedrive.notes_back(
+                http, auth, address, since=since, until=until, start=start
             ),
         )
     return await _paced(
         line,
         "read",
-        lambda token: pipedrive.notes_since(http, token, address, since=since, start=start),
+        lambda auth: pipedrive.notes_since(http, auth, address, since=since, start=start),
     )
 
 
@@ -221,8 +221,8 @@ async def _at_organizations(
     organizations = await _paced(
         line,
         pipedrive.SEARCH,
-        lambda token: pipedrive.search_organizations(
-            http, token, address, term, limit=_ORGANIZATIONS
+        lambda auth: pipedrive.search_organizations(
+            http, auth, address, term, limit=_ORGANIZATIONS
         ),
     )
     people: list[CrmPerson] = []
@@ -233,7 +233,7 @@ async def _at_organizations(
         listed = await _paced(
             line,
             "read",
-            lambda token, at=org_id: pipedrive.persons_at(http, token, address, at, limit=limit),
+            lambda auth, at=org_id: pipedrive.persons_at(http, auth, address, at, limit=limit),
         )
         people += [pipedrive_records.at_organization(f, company, rep=rep) for f in listed]
     return people
@@ -247,18 +247,16 @@ async def _records(
     stages: dict[str, Stage] = {}
     if object.kind == "deal" and found:
         http = line.http
-        stages = await _paced(
-            line, "read", lambda token: pipedrive.deal_stages(http, token, address)
-        )
+        stages = await _paced(line, "read", lambda auth: pipedrive.deal_stages(http, auth, address))
     read = (pipedrive_records.record(object, f, rep=rep, stages=stages) for f in found)
     return [record for record in read if record is not None]
 
 
-async def _paced[T](line: Line, kind: str, request: Callable[[str], Awaitable[T]]) -> T:
-    """`request` made with a fresh token, once a request of `kind` keeps within Pipedrive's
-    limits."""
+async def _paced[T](line: Line, kind: str, request: Callable[[pipedrive.Auth], Awaitable[T]]) -> T:
+    """`request` made with the headers carrying a fresh token, once a request of `kind` keeps
+    within Pipedrive's limits."""
     await line.keep_within(pipedrive.LIMITS, kind)
-    return await line.call(request)
+    return await line.call(lambda token: request(line.presents(token)))
 
 
 CLIENTS = Clients(

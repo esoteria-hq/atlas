@@ -3,7 +3,7 @@
 // and its card's status (`macStatus`), in red while macOS keeps Atlas out. Then what Atlas does
 // there; while macOS keeps it out, macOS access with the fix (`MacFix`: Open settings, with Reopen
 // Atlas beside it for an app that takes hold only once Atlas reopens, else Check again once the
-// settings are open); Files' folders, each left in or out; Commands' Execution on this computer;
+// settings are open); Files' folders, each left in or out; Commands' Execution on this Mac;
 // and What Atlas reads, with whether macOS lets it in. Off a Mac (Commands on Windows) nothing
 // names macOS. Its foot turns the app on, or off with an ordinary key: turning it on again undoes
 // it. Turning it on or off closes the panel with a toast, as connecting does; one macOS still

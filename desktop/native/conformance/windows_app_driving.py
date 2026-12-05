@@ -1,9 +1,10 @@
 """Drive an app in the background with the Windows helper's app-* commands, as ../contract.md says.
 
 The app is windows-app-fixture/, built here with the .NET SDK: a window behind every other that
-never activates. Notepad is launched once by `app-resolve` and closed. Without the .NET SDK the
-checks say so and skip the fixture. Posted keys and clicks land after the helper answers, so their
-effects are read back until they show, for up to two seconds.
+never activates; `window-text` reads it too (`windows_window_text.py`). Notepad is launched by
+`app-resolve` twice, by the name the Start menu shows and by its executable, and closed each time.
+Without the .NET SDK the checks say so and skip the fixture. Posted keys and clicks land after the
+helper answers, so their effects are read back until they show, for up to two seconds.
 """
 
 from __future__ import annotations
@@ -23,12 +24,18 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import IO, Any, cast
 
+import windows_window_text
 from mac_app_driving import CANVAS, REPLY_SECONDS, Report, find, is_app, jpeg_size, middle
 
 HERE = Path(__file__).resolve().parent
 FIXTURE = HERE / "windows-app-fixture" / "AtlasAppFixture.csproj"
 NOTEPAD = "notepad.exe"
+NOTEPAD_NAME = "Notepad"
 SETTLE_SECONDS = 2.0
+# How long the freshly built fixture may take to show its window: on GitHub's windows-11-arm image
+# 20261127.230.1 it took longer than REPLY_SECONDS (helpers run 47358351429), as Notepad's first
+# launch there did.
+STARTS_SECONDS = 60
 EVENTS = {"ok": True, "via": "events"}
 AX = {"ok": True, "via": "ax"}
 AX_PRESS = {"ok": True, "via": "ax_press"}
@@ -128,6 +135,7 @@ def checks(binary: str) -> int:
                 drive(session, report, pid)
                 session.watch = None
                 session.foreground = None
+            windows_window_text.web_browsers(session, report, lambda: fixture(short_folder=True))
         launch_notepad(session, report)
     finally:
         session.close()
@@ -145,6 +153,40 @@ def launch_notepad(session: Session, report: Report) -> None:
         absent == {"ok": False, "error": "app_not_running"},
         absent,
     )
+    by_name = session.ask({"cmd": "app-resolve", "name": NOTEPAD_NAME})
+    report.check(
+        "app-resolve finds an installed app by the name the Start menu shows",
+        by_name == {"ok": False, "error": "app_not_running"},
+        by_name,
+    )
+    began = time.monotonic()
+    opened = session.ask({"cmd": "app-resolve", "name": NOTEPAD_NAME, "launch": True})
+    took: dict[str, Any] = {"answer": opened, "seconds": round(time.monotonic() - began, 1)}
+    if opened.get("ok") is not True:
+        # A launch past the helper's 10 s answers automation_failed and may still open: how long
+        # Notepad took tells a slow cold start from a launch that failed.
+        late = notepad_pid(session, began + 60)
+        took["notepad_showed_after"] = late and round(time.monotonic() - began, 1)
+        if late:
+            os.kill(late, signal.SIGTERM)
+            eventually(lambda: running_pids(session), lambda pids: late not in pids)
+    if opened.get("ok") is True:
+        pid = opened["app"]["pid"]
+        listed = session.ask({"cmd": "app-list"}).get("apps", [])
+        names = [opened["app"].get("name"), *[a.get("name") for a in listed if a.get("pid") == pid]]
+        report.check(
+            "app-resolve and app-list name an app as the Start menu does",
+            names == [NOTEPAD_NAME, NOTEPAD_NAME]
+            and str(opened["app"].get("bundle_id")).lower() == NOTEPAD,
+            {"resolved": opened, "listed": names[1:]},
+        )
+        os.kill(pid, signal.SIGTERM)
+        eventually(lambda: running_pids(session), lambda pids: pid not in pids)
+    report.check(
+        "app-resolve launches an app it found by name",
+        opened.get("ok") is True and opened.get("launched") is True,
+        took,
+    )
     launched = session.ask({"cmd": "app-resolve", "bundle_id": NOTEPAD, "launch": True})
     report.check(
         "app-resolve launches an app without bringing it to the front",
@@ -158,8 +200,27 @@ def launch_notepad(session: Session, report: Report) -> None:
         os.kill(launched["app"]["pid"], signal.SIGTERM)
 
 
+def notepad_pid(session: Session, deadline: float) -> int | None:
+    """Notepad's pid once app-list shows it, or None by the deadline."""
+    while time.monotonic() < deadline:
+        for app in session.ask({"cmd": "app-list"}).get("apps", []):
+            if str(app.get("bundle_id", "")).lower() == NOTEPAD:
+                return cast(int, app["pid"])
+        time.sleep(0.5)
+    return None
+
+
+def running_pids(session: Session) -> set[int]:
+    return {app.get("pid") for app in session.ask({"cmd": "app-list"}).get("apps", [])}
+
+
 class fixture:
-    """The fixture app, built and running; its pid while inside the block."""
+    """The fixture app, built and running; its pid while inside the block. `short_folder` runs it
+    from its folder's 8.3 short name, as GitHub's Windows runner does (its temp folder is under
+    RUNNER~1)."""
+
+    def __init__(self, short_folder: bool = False) -> None:
+        self.short_folder = short_folder
 
     def __enter__(self) -> int:
         self.folder = tempfile.TemporaryDirectory(
@@ -170,20 +231,33 @@ class fixture:
             check=True,
             capture_output=True,
         )
+        folder = self.folder.name
+        if self.short_folder:
+            folder = windows_window_text.powershell(
+                "(New-Object -ComObject Scripting.FileSystemObject).GetFolder("
+                f"'{folder.replace("'", "''")}').ShortPath"
+            ).strip()
+        self.exe = os.path.join(folder, "AtlasAppFixture.exe")
         self.process = subprocess.Popen(
-            [os.path.join(self.folder.name, "AtlasAppFixture.exe")],
+            [self.exe],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
         )
+        began = time.monotonic()
         try:
             self.lines = lines_of(cast(IO[bytes], self.process.stdout))
             self.activated: list[str] = []
-            while (line := self.lines.get(timeout=REPLY_SECONDS).decode().strip()) != "ready":
+            while (
+                line := self.lines.get(timeout=max(0.0, began + STARTS_SECONDS - time.monotonic()))
+                .decode()
+                .strip()
+            ) != "ready":
                 if line.startswith("activated "):
                     self.activated.append(line.removeprefix("activated "))
         except queue.Empty:
             self.__exit__()
             raise RuntimeError("the fixture app never showed its window") from None
+        print(f"the fixture app showed its window in {time.monotonic() - began:.1f} s", flush=True)
         return self.process.pid
 
     def begin(self, label: str) -> None:
@@ -237,7 +311,15 @@ def drive(session: Session, report: Report, pid: int) -> None:
         and resolved.get("launched") is False,
         resolved,
     )
-    state = session.ask({"cmd": "app-state", "pid": pid})
+    mismatched = session.ask({"cmd": "app-state", "pid": pid, "expected_bundle_id": NOTEPAD})
+    report.check(
+        "app-state refuses a PID belonging to a different app",
+        mismatched == {"ok": False, "error": "app_changed"},
+        mismatched,
+    )
+    state = session.ask(
+        {"cmd": "app-state", "pid": pid, "expected_bundle_id": "atlasappfixture.exe"}
+    )
     window = state.get("window", {})
     report.check(
         "app-state gives the window, its canvas scale and a snapshot",
@@ -270,6 +352,7 @@ def drive(session: Session, report: Report, pid: int) -> None:
     report.check(
         "app-state never reads a password field", "fixture-password" not in json.dumps(state)
     )
+    windows_window_text.window_text(session, report, pid, state)
     target = {"pid": pid, "window": window["id"]}
     typing(session, report, pid, target, {"snapshot": state["snapshot"]}, field, secret)
     text_selection(session, report, pid, target)
@@ -278,6 +361,7 @@ def drive(session: Session, report: Report, pid: int) -> None:
     horizontal_scroll(session, report, pid, target)
     picture(session, report, target)
     refusals(session, report, pid, target, state)
+    windows_window_text.window_text_cap(session, report, pid, target)
     after = session.ask({"cmd": "frontmost"})
     report.check(
         "the app stayed in the background throughout",

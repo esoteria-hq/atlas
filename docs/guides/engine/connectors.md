@@ -146,6 +146,11 @@ require registered-app setup and reconnect. See
 
 ## Linear and Figma
 
+Linear, GitHub, Figma, Pipedrive and Notion connect by a sign-in or a key the user pastes; how a
+vendor takes its key is data on its entry (`NativeConnector.pasted_key`), and requests take their
+headers from the connection (`Line.presents`), so an integration's request functions take the
+headers (`auth`) rather than a token (`docs/guides/api/connections.md`, Pasted keys).
+
 Linear GraphQL and Figma REST are on-demand providers, with leaf transports under integrations,
 connection clients and explicit tools; neither is in a Rolodex reading's toolset. Durable write intents
 reconcile uncertain Linear mutations; Figma comment ambiguity refuses a repeat. Native MCP

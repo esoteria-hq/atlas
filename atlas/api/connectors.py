@@ -265,12 +265,13 @@ def connector_view(
     """`connector`'s tile, with the user's `connections` to it, on a server that can sign in to it
     or not (`signs_in`: its client ID and secret are in the key file, or the user saved their
     `own_app`). A sign-in connector is offered only where the server can sign in to it; a key
-    connector always is, and so is one taking either (Stripe), as a key connector where the server
-    can't sign in to it (Esoteria's Stripe App isn't in the key file). An admin link goes through
+    connector always is, and so is one taking either (Stripe, Linear), as a key connector where the
+    server can't sign in to it and offers no own app (Esoteria's Stripe App isn't in the key
+    file). An admin link goes through
     Esoteria's app alone: the user's own app returns to their own computer."""
     connects_by: ConnectsBy = (
         "key"
-        if connector.connects_by == "sign_in_or_key" and not signs_in
+        if connector.connects_by == "sign_in_or_key" and not signs_in and own_app is None
         else connector.connects_by
     )
     return _CONNECTOR_VIEW.validate_python(

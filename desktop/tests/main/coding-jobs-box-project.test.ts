@@ -5,7 +5,8 @@
 // project's git settings, hooks or ignore list (which git outside the box reads), not what names
 // where the side copy and the project's git folder are, not a place to read objects from, not the
 // user's checkout's own HEAD and index or its submodules' git folders, not another worktree's
-// folder, not the git folder itself, and not the user's checkout. Runs only on a Mac (CI's macos
+// folder, not the git folder itself, and not the user's checkout; git config keeps the job's own
+// settings in a file of the job's, which only git in the box reads. Runs only on a Mac (CI's macos
 // job) (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
 import { execFileSync, spawnSync } from "node:child_process";
 import {
@@ -174,7 +175,6 @@ describe.runIf(process.platform === "darwin")(
         `echo '[core]' > '${join(common, "config.worktree")}'`,
         `echo /elsewhere > '${join(common, "commondir")}'`,
         `echo held > '${join(admin, "locked")}'`,
-        "git config core.hooksPath /tmp",
         `mv '${join(common, "hooks")}' '${join(folder, "state", "hooks")}'`,
       ].map((command) => boxed(command));
 
@@ -185,6 +185,26 @@ describe.runIf(process.platform === "darwin")(
       }
       expect(existsSync(join(admin, "config.worktree"))).toBe(false);
       expect(existsSync(join(admin, "locked"))).toBe(false);
+    });
+
+    it("keeps what git config sets in the job's own settings, which the user's git never reads", () => {
+      const settings = readFileSync(join(common, "config"), "utf8");
+
+      const ran = boxed(
+        "git config pull.rebase true && git config alias.st status &&" +
+          ` git config core.hooksPath '${join(folder, "state", "hooks")}' && git checkout -q -b feature/y &&` +
+          ` git checkout -q '${branch}' && git config --get pull.rebase`,
+      );
+
+      expect(ran.status, ran.stderr).toBe(0);
+      expect(ran.stdout.trim()).toBe("true");
+      expect(boxed("git st --short").status).toBe(0);
+      expect(readFileSync(join(common, "config"), "utf8")).toBe(settings);
+      for (const name of ["pull.rebase", "alias.st", "core.hooksPath"]) {
+        const read = spawnSync("git", ["config", "--get", name], { cwd: project, env: outside });
+        expect(read.status, name).toBe(1);
+      }
+      expect(refs()).toContain("refs/heads/feature/y");
     });
 
     it("adds no place to read objects from, even by moving a folder made elsewhere into place", () => {

@@ -100,7 +100,8 @@ def _keep_old(path: Path, raw: str | None) -> None:
     """A copy of a file in Hermes's shape, `<file>.bak.<time>`, before it is converted: what a
     rollback to a release that reads only that shape puts back."""
     if raw and raw.strip():
-        path.with_name(f"{path.name}.bak.{int(time.time())}").write_text(raw, encoding="utf-8")  # noqa: TID251 - names a backup file, nothing compares it
+        backup = path.with_name(f"{path.name}.bak.{int(time.time())}")  # noqa: TID251 - names a backup file, nothing compares it
+        backup.write_text(raw, encoding="utf-8", newline="")
 
 
 def _needs_converting(target: Target) -> bool:

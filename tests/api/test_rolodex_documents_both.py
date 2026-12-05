@@ -141,6 +141,39 @@ def test_beside_a_mac_a_reading_after_the_computers_were_away_names_both(
     assert ended("first_fill") == ["completed"], "the documents aren't read back again"
 
 
+def test_beside_a_mac_its_documents_are_read_when_it_comes_back(
+    rpc: Rpc,
+    client: TestClient,
+    browser: TestClient,
+    fake_google: FakeGoogle,
+    fake_openai: FakeOpenAI,
+    clock: MovableClock,
+) -> None:
+    # The computer Atlas runs on never goes away, so a reading that ran while the Mac was away
+    # still owes the Mac's documents.
+    files_computer.engine_reads_on("linux", beside_a_mac=True)
+    config.save_rep_timezone("UTC")
+    _fill_done(fake_openai, DONE_WHAT, DOCUMENTS_DONE)
+    with mac_on_the_line(client, "mac_files"):
+        connect_crm("dana@example.com")
+        wait_until(lambda: ended("first_fill") == ["completed"])
+    with mac_on_the_line(
+        client, "mac_files", device_id=ENGINE_DEVICE_ID, name="framework", platform="linux"
+    ):
+        fake_openai.reply("No documents tonight: mail only.")
+        clock.now = datetime(2026, 10, 9, 21, 0, tzinfo=UTC)
+        wait_until(lambda: ended("nightly") == ["completed"])
+        quiet()
+
+        fake_openai.reply("Read the new documents.")
+        with mac_on_the_line(client, "mac_files"):
+            wait_until(lambda: ended("documents") == ["completed"])
+
+    back = readings(fake_openai)[-1]
+    assert "one of the user's computers was away when the last reading ran and is back" in back
+    assert ON_EACH in back
+
+
 def test_beside_a_mac_a_changed_document_is_on_one_of_the_users_computers(
     rpc: Rpc,
     client: TestClient,

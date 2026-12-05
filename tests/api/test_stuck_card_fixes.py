@@ -496,7 +496,14 @@ def test_with_no_fix_that_would_help_the_work_goes_out_as_a_result_not_a_try_aga
         },
     )["routine"]
     fake_openai.reply(
-        ToolCall("PublishResultCard", {**_STUCK, **_need("connect", connector="github")})
+        ToolCall(
+            "PublishResultCard",
+            {
+                **_STUCK,
+                "stuck_reason": "Connect Fireflies so Atlas can read the call's notes.",
+                **_need("connect", connector="fireflies"),
+            },
+        )
     )
     fake_openai.reply(ToolCall("PublishResultCard", _STUCK))
     result = {key: value for key, value in _STUCK.items() if key != "stuck_reason"}

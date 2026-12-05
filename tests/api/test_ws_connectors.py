@@ -56,7 +56,7 @@ def test_a_server_holding_every_client_offers_every_connector_on_its_shelf(
     assert [(c["id"], c["shelf"], c["connects_by"], c["offered"]) for c in on_a_full_server] == [
         ("hubspot", "crm", "sign_in", True),
         ("salesforce", "crm", "sign_in", True),
-        ("pipedrive", "crm", "sign_in", True),
+        ("pipedrive", "crm", "sign_in_or_key", True),
         # The apps table's, on each shelf after Atlas's own.
         ("attio", "crm", "sign_in", True),
         ("close", "crm", "sign_in", True),
@@ -111,8 +111,8 @@ def test_a_server_holding_every_client_offers_every_connector_on_its_shelf(
         # are switched off until their vendors let Atlas in (Intercom, Fireflies).
         ("calendly", "mail_and_calendar", "sign_in", True),
         ("slack", "chat", "sign_in", True),
-        ("figma", "docs", "sign_in", True),
-        ("notion", "docs", "sign_in", True),
+        ("figma", "docs", "sign_in_or_key", True),
+        ("notion", "docs", "sign_in_or_key", True),
         # Dropbox, Canva and Asana sign in as Esoteria's apps there, whose clients the key file
         # holds.
         ("dropbox", "docs", "sign_in", True),
@@ -127,8 +127,8 @@ def test_a_server_holding_every_client_offers_every_connector_on_its_shelf(
         ("todoist", "projects", "sign_in", True),
         ("airtable", "projects", "sign_in", True),
         ("zoho_desk", "projects", "sign_in", True),
-        ("linear", "code", "sign_in", True),
-        ("github", "code", "sign_in", True),
+        ("linear", "code", "sign_in_or_key", True),
+        ("github", "code", "sign_in_or_key", True),
     ]
 
 
@@ -153,14 +153,14 @@ def test_every_connector_says_what_it_is_for_in_a_line_of_its_own(
         assert what.lower() != connector["reads"].lower(), connector["id"]
         assert "\u2014" not in what and not what.endswith("."), connector["id"]
     assert by_id(on_a_full_server, "notion")["what"] == "Only the pages you share"
-    assert by_id(on_a_full_server, "github")["what"] == "Only the repositories you pick"
+    assert by_id(on_a_full_server, "github")["what"] == "Repositories, pull requests and issues"
 
 
 def test_githubs_tile_says_atlas_reads_its_work_and_what_waits_on_a_card(
     on_a_full_server: list[Json],
 ) -> None:
     github = by_id(on_a_full_server, "github")
-    assert github["reads"] == "pull requests, issues, code and CI in the repositories you pick"
+    assert github["reads"] == "pull requests, issues, code and CI in the repositories you give it"
     assert github["may_draft"] == (
         "Issues and labels; pull requests and comments after you approve. Code changes go to"
         " coding jobs"
@@ -321,7 +321,8 @@ def test_a_connector_whose_client_secret_is_missing_is_listed_as_not_offered_her
     assert [(c["id"], c["offered"]) for c in connectors] == [
         ("hubspot", False),
         ("salesforce", False),
-        ("pipedrive", False),
+        # Linear, GitHub, Figma, Pipedrive and Notion take a key the user pastes instead.
+        ("pipedrive", True),
         # Apollo and the apps that sign in through their MCP servers need no client of
         # Esoteria's: each profile registers itself there.
         ("attio", True),
@@ -377,8 +378,8 @@ def test_a_connector_whose_client_secret_is_missing_is_listed_as_not_offered_her
         ("microsoft", True),
         ("calendly", True),
         ("slack", False),
-        ("figma", False),
-        ("notion", False),
+        ("figma", True),
+        ("notion", True),
         # Dropbox's MCP server registers only clients it trusts: unavailable until the key file
         # holds the one Esoteria registers there.
         ("dropbox", False),
@@ -396,8 +397,8 @@ def test_a_connector_whose_client_secret_is_missing_is_listed_as_not_offered_her
         ("todoist", True),
         ("airtable", True),
         ("zoho_desk", False),
-        ("linear", False),
-        ("github", False),
+        ("linear", True),
+        ("github", True),
     ]
 
 

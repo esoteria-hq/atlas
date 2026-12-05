@@ -52,6 +52,19 @@ def test_a_new_page_is_kept_and_its_change_is_one_commit() -> None:
     ]
 
 
+def test_a_page_written_and_written_again_reads_back_as_written_and_history_keeps_it() -> None:
+    write([Change("people/priya-shah.md", PRIYA)], by="atlas", why="reading")
+    again = PRIYA.replace("VP Sales", "Head of Sales")
+    write([Change("people/priya-shah.md", again, version_of(PRIYA))], by="atlas", why="reading")
+
+    page = read("people/priya-shah.md")
+    assert page is not None
+    assert page.text == again
+    assert page.top is not None and page.top.name == "Priya Shah"
+    kept = rolodex_pages.git(paths.rolodex_dir(), "rev-parse", "HEAD:people/priya-shah.md")
+    assert kept.strip() == page.version == version_of(again)
+
+
 def test_a_file_holding_carriage_returns_reads_back_as_written_and_its_change_undoes() -> None:
     # A write keeps `\n` alone; a file an older release wrote can still hold "\r\n".
     note = "raw/2026/10/gm-1.md"

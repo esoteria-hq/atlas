@@ -1,12 +1,13 @@
 // Setting Atlas up on this computer runs the app's copy of scripts/install.sh with `--no-app
-// --machine`, follows its step lines, and ends done or failed with its exit code
-// (main/self-hosting/installer.ts). A stand-in installer prints the real one's lines.
+// --machine` (install.ps1 with `-NoApp -Machine` on Windows), follows its step lines, and ends
+// done or failed with its exit code (main/self-hosting/installer.ts). A stand-in installer prints
+// the real one's lines.
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { SetUp } from "../../src/shared/self-hosting";
-import { installer } from "../../src/main/self-hosting/installer";
+import { installer, installerCommand, installerPath } from "../../src/main/self-hosting/installer";
 
 /** A stand-in for scripts/install.sh: it notes its arguments and environment, prints `lines` (each
  * after a beat, as the real one's steps take time), then exits with `code`. */
@@ -51,7 +52,7 @@ describe("setting Atlas up on this computer", () => {
   it("runs the installer with --no-app --machine in the user's environment, and follows each step to done", async () => {
     const fake = standIn({ lines: MACHINE_LINES, code: 0 });
     const seen: SetUp[] = [];
-    const setUp = installer({ script: fake.script, environment, log: () => undefined });
+    const setUp = installer({ script: () => fake.script, environment, log: () => undefined });
     setUp.onChange((state) => seen.push(state));
 
     expect(setUp.state()).toEqual({ phase: "idle" });
@@ -77,7 +78,7 @@ describe("setting Atlas up on this computer", () => {
   it("passes where the code comes from when a developer's run names it", async () => {
     const fake = standIn({ lines: [], code: 0 });
     const setUp = installer({
-      script: fake.script,
+      script: () => fake.script,
       environment,
       from: "/Users/ada/code/atlas",
       log: () => undefined,
@@ -91,7 +92,7 @@ describe("setting Atlas up on this computer", () => {
   it("requests the fully qualified release tag for a packaged app", async () => {
     const fake = standIn({ lines: [], code: 0 });
     const setUp = installer({
-      script: fake.script,
+      script: () => fake.script,
       environment,
       releaseVersion: "0.1.10",
       log: () => undefined,
@@ -111,7 +112,7 @@ describe("setting Atlas up on this computer", () => {
   ])("ends failed with exit code %i, its words kept for the log", async (code, line) => {
     const fake = standIn({ lines: ["step\tuv\tGetting uv 0.11.2", line], code });
     const logged: string[] = [];
-    const setUp = installer({ script: fake.script, environment, log: (l) => logged.push(l) });
+    const setUp = installer({ script: () => fake.script, environment, log: (l) => logged.push(l) });
 
     expect(await setUp.run()).toEqual({ phase: "failed", code });
     expect(logged.join("\n")).toContain(line);
@@ -125,7 +126,7 @@ describe("setting Atlas up on this computer", () => {
       ],
       code: 10,
     });
-    const setUp = installer({ script: fake.script, environment, log: () => undefined });
+    const setUp = installer({ script: () => fake.script, environment, log: () => undefined });
 
     expect(await setUp.run()).toEqual({
       phase: "done",
@@ -142,7 +143,7 @@ describe("setting Atlas up on this computer", () => {
     const command =
       "cd /tmp && curl -fLO https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb && sudo apt update && sudo apt install -y ./google-chrome-stable_current_amd64.deb";
     const fake = standIn({ lines: [`failed\t10\t${says}\t${command}`], code: 10 });
-    const setUp = installer({ script: fake.script, environment, log: () => undefined });
+    const setUp = installer({ script: () => fake.script, environment, log: () => undefined });
 
     expect(await setUp.run()).toEqual({ phase: "done", browser: { says, command } });
   });
@@ -150,13 +151,7 @@ describe("setting Atlas up on this computer", () => {
   it("Try again after a failure runs the installer afresh", async () => {
     const failing = standIn({ lines: ["failed\t6\tno code"], code: 6 });
     let script = failing.script;
-    const setUp = installer({
-      get script() {
-        return script;
-      },
-      environment,
-      log: () => undefined,
-    });
+    const setUp = installer({ script: () => script, environment, log: () => undefined });
     expect(await setUp.run()).toEqual({ phase: "failed", code: 6 });
 
     script = standIn({ lines: MACHINE_LINES, code: 0 }).script;
@@ -166,7 +161,7 @@ describe("setting Atlas up on this computer", () => {
 
   it("a second ask while it runs joins the same run, and the app is busy meanwhile", async () => {
     const fake = standIn({ lines: ["step\tuv\tGetting uv"], code: 0, hold: "sleep 0.3" });
-    const setUp = installer({ script: fake.script, environment, log: () => undefined });
+    const setUp = installer({ script: () => fake.script, environment, log: () => undefined });
 
     const first = setUp.run();
     const second = setUp.run();
@@ -178,7 +173,7 @@ describe("setting Atlas up on this computer", () => {
 
   it("quitting stops it, and it ends failed with no code", async () => {
     const fake = standIn({ lines: ["step\tpackages\tInstalling"], code: 0, hold: "sleep 30" });
-    const setUp = installer({ script: fake.script, environment, log: () => undefined });
+    const setUp = installer({ script: () => fake.script, environment, log: () => undefined });
     const running = setUp.run();
     await new Promise((resolve) => setTimeout(resolve, 200));
 
@@ -187,14 +182,108 @@ describe("setting Atlas up on this computer", () => {
     expect(await running).toEqual({ phase: "failed", code: null });
   });
 
-  it("an installer that can't start ends failed with no code", async () => {
+  it.skipIf(process.platform === "win32")(
+    "an installer whose program isn't on this computer ends failed with no code",
+    async () => {
+      const setUp = installer({
+        platform: "win32",
+        script: () => "C:\\nowhere\\install.ps1",
+        environment,
+        log: () => undefined,
+      });
+
+      expect(await setUp.run()).toEqual({ phase: "failed", code: null });
+    },
+  );
+
+  it("an installer the app couldn't write out ends failed with no code, and the log says why", async () => {
+    const logged: string[] = [];
     const setUp = installer({
-      script: "/nonexistent/install.sh",
-      bash: "/nonexistent/bash",
+      script: () => {
+        throw new Error("EACCES: permission denied");
+      },
       environment,
-      log: () => undefined,
+      log: (line) => logged.push(line),
     });
 
     expect(await setUp.run()).toEqual({ phase: "failed", code: null });
+    expect(logged.join("\n")).toContain("EACCES: permission denied");
+    expect(setUp.busy()).toBe(false);
+  });
+});
+
+describe("the installer's command line on each computer", () => {
+  it("on a Mac or Linux, bash runs install.sh with its flags", () => {
+    expect(
+      installerCommand("darwin", "/Applications/Atlas.app/Contents/Resources/install.sh", {
+        ref: "refs/tags/desktop-v0.1.10",
+      }),
+    ).toEqual({
+      program: "/bin/bash",
+      args: [
+        "/Applications/Atlas.app/Contents/Resources/install.sh",
+        "--no-app",
+        "--machine",
+        "--ref",
+        "refs/tags/desktop-v0.1.10",
+      ],
+    });
+  });
+
+  it("on Windows, Windows PowerShell runs install.ps1 with -NoApp -Machine, whatever the PC's policy for scripts", () => {
+    const script = "C:\\Users\\ada\\AppData\\Roaming\\Atlas\\install.ps1";
+    const start = [
+      "-NoProfile",
+      "-NonInteractive",
+      "-ExecutionPolicy",
+      "Bypass",
+      "-File",
+      script,
+      "-NoApp",
+      "-Machine",
+    ];
+
+    expect(installerCommand("win32", script, {})).toEqual({
+      program: "powershell.exe",
+      args: start,
+    });
+    expect(installerCommand("win32", script, { from: "C:\\code\\atlas" }).args).toEqual([
+      ...start,
+      "-From",
+      "C:\\code\\atlas",
+    ]);
+    expect(installerCommand("win32", script, { ref: "refs/tags/desktop-v0.1.10" }).args).toEqual([
+      ...start,
+      "-Ref",
+      "refs/tags/desktop-v0.1.10",
+    ]);
+  });
+});
+
+describe("the installer the app carries", () => {
+  // The release carries it in its resources, where Windows's uninstaller runs it too
+  // (scripts/windows-release.mjs); a development run uses the repository's.
+  const app = { resources: "/Atlas/resources", appPath: "/code/atlas/desktop" };
+
+  it("is install.ps1 in a packaged Windows app's resources", () => {
+    expect(installerPath({ ...app, platform: "win32", packaged: true })).toBe(
+      join("/Atlas/resources", "install.ps1"),
+    );
+  });
+
+  it("is install.sh in a packaged Mac or Linux app's resources", () => {
+    for (const platform of ["darwin", "linux"] as const)
+      expect(installerPath({ ...app, platform, packaged: true })).toBe(
+        join("/Atlas/resources", "install.sh"),
+      );
+  });
+
+  it("is the repository's in development", () => {
+    expect(installerPath({ ...app, platform: "win32", packaged: false })).toBe(
+      join("/code/atlas/scripts", "install.ps1"),
+    );
+    expect(installerPath({ ...app, platform: "darwin", packaged: false })).toBe(
+      join("/code/atlas/scripts", "install.sh"),
+    );
   });
 });

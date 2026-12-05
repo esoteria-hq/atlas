@@ -65,7 +65,7 @@ class Connection:
         doesn't say who signed in), the user's account there ("Your Streak account"); a custom
         connection, by the name the user gave it ("Company CRM")."""
         if self.workspace:
-            return f"{self.address} in {self.workspace.name}"
+            return f"{self.address or self.name} in {self.workspace.name}"
         if self.crm:
             return f"{self.address} in {PROVIDER_NAMES[self.provider]} ({self.crm.name})"
         provider = self.app_name

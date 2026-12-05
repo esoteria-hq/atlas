@@ -25,7 +25,7 @@ from atlas.memory import forget as memory_forget
 from atlas.memory import your_voice
 from atlas.proactive.schedules import clock_zone
 from atlas.store import forget_for_next_tester, forget_hold, lessons_review, memory_upkeep
-from atlas.store.forget_everything import forget_everything
+from atlas.store.forget_everything import LeftOnDisk, forget_everything, off_the_disk
 
 
 class Learning(Protocol):
@@ -48,8 +48,12 @@ class Engine(routines.RunConnection, Protocol):
 
 
 class NotForgotten(RuntimeError):
-    """Forget everything didn't run, or stopped before its end; the message says why for the
-    user."""
+    """Forget everything didn't run, so nothing changed; the message says why for the user."""
+
+
+class NotFinished(RuntimeError):
+    """Forget everything forgot every row but left their old bytes on the disk; the message says
+    so for the user. Running it again finishes it."""
 
 
 async def forget(engine: Engine) -> RepForgetResult:
@@ -57,15 +61,17 @@ async def forget(engine: Engine) -> RepForgetResult:
     first (USER.md, MEMORY.md, their drift copies and the log), so one that can't be read leaves
     everything as it was; then Your voice; then every store's words, in the store
     (`store.forget_everything`, each table's fate in `store.forget_everything_tables`), the engine
-    stopping the work they name; last, every session left has its frozen prompt built again, so
-    none keeps a copy of the memory or the Rolodex's index. Running it again ends the same. No
+    stopping the work they name; then every session left has its frozen prompt built again, so
+    none keeps a copy of the memory or the Rolodex's index; last, the forgotten bytes come off
+    the disk (`store.forget_everything.off_the_disk`). Running it again ends the same. No
     new work starts while it runs (`holding`, in every process of the profile): what comes
     meanwhile waits and starts once it ends, a keyed request among it
     (`RequestsGoing.forgetting`); every background loop of `engine` is stopped where it waits
     until it ends (`BackgroundLoops.paused`), and Your voice's learning going is stopped; the
     memory upkeep's pass waiting on its model is cut off, keeps nothing, and is due again after.
     Raises NotForgotten when another Forget everything holds the profile, the loops wouldn't stop
-    or the memory can't be read."""
+    or the memory can't be read; NotFinished when the forgotten bytes couldn't come off the
+    disk."""
     with ExitStack() as held:
         # Taken off the event loop: it may wait a moment for work asking whether it may start.
         await asyncio.to_thread(held.enter_context, holding())
@@ -119,6 +125,13 @@ async def _forget(engine: Engine, *, next_tester: bool) -> RepForgetResult:
         also=forget_for_next_tester.FORGETTING if next_tester else (),
     )
     engine.agent.rebuild_prompts()
+    try:
+        await asyncio.to_thread(off_the_disk)
+    except LeftOnDisk as error:
+        raise NotFinished(
+            "Atlas forgot everything, but couldn't yet wipe the old copies off this computer's "
+            "disk. Run Forget everything again to finish."
+        ) from error
     return RepForgetResult(
         sessions=forgot.sessions, memory=held or voice, kept_left_out=forgot.kept_left_out
     )

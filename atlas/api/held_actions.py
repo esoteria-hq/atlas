@@ -15,13 +15,14 @@ from atlas.api import draft_mode, kind_views
 from atlas.api.held_policies import ALLOW, ALWAYS_ON_THE_FLOOR, KindPolicy, computer_of
 from atlas.approvals import approvals
 from atlas.card_kinds import CardKind
+from atlas.connector_tiles import mac_app_tile
 from atlas.store import mac_execution
 from atlas.store.approvals import Card
 
 ALWAYS_ALLOW = "Always allow"
 NEVER_ALLOWED = (
-    "The user chose Never allow for commands on this computer, so nothing ran, and none will until"
-    " they change Execution on this computer in Settings."
+    "The user chose Never allow for commands on that computer, so nothing ran, and none will until"
+    f" Execution is changed in the Commands drawer ({mac_app_tile('Commands')})."
 )
 
 

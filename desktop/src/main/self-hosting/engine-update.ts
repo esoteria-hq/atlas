@@ -7,7 +7,7 @@
 // deploy. A failed run keeps its exit code for the window and leaves the next launch to try again;
 // a finished one is remembered for this app's version.
 import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, win32 } from "node:path";
 import { isDesktopVersion } from "../../shared/client-version";
 import { isRecord, readJson } from "../../shared/narrow";
 import type { EngineUpdate, SetUp } from "../../shared/self-hosting";
@@ -179,11 +179,17 @@ export function installedHere({
   return connection.serverUrl === `http://127.0.0.1:${port}`;
 }
 
-/** Where the installer keeps Atlas's code and settings, as it finds the place itself. */
-export function installDirOf(env: Readonly<Record<string, string | undefined>>, home: string) {
-  return (
-    env["ATLAS_INSTALL_DIR"] || join(env["XDG_DATA_HOME"] || join(home, ".local", "share"), "atlas")
-  );
+/** Where the installer keeps Atlas's code and settings, as it finds the place itself: install.sh
+ * in the user's data folder, install.ps1 in their local app data. */
+export function installDirOf(
+  env: Readonly<Record<string, string | undefined>>,
+  home: string,
+  platform: NodeJS.Platform,
+) {
+  if (env["ATLAS_INSTALL_DIR"]) return env["ATLAS_INSTALL_DIR"];
+  if (platform === "win32")
+    return win32.join(env["LOCALAPPDATA"] || win32.join(home, "AppData", "Local"), "atlas");
+  return join(env["XDG_DATA_HOME"] || join(home, ".local", "share"), "atlas");
 }
 
 /** The app version an update last finished for, kept in the profile beside the app's own update

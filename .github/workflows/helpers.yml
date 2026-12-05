@@ -13,8 +13,13 @@ on:
     # Marking a PR ready runs its checks; turning it back into a draft cancels the run in progress.
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     paths: ["desktop/native/**", ".github/workflows/helpers.yml"]
+  # Checks a branch's helpers without a PR, as a release branch needs before its dry run.
+  workflow_dispatch:
 
 # A PR's newer push replaces its older run; main runs every commit to the end.
+permissions:
+  contents: read
+
 concurrency:
   group: native-helpers-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -48,7 +53,25 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
-      - run: dotnet publish desktop/native/windows/AtlasHelper.csproj -c Release -o desktop/native/windows/bin/publish
-      - run: python desktop/native/conformance/run.py desktop/native/windows/bin/publish/atlas-helper.exe
+      # Published as scripts/package-desktop.mjs publishes it, and checked alone in a folder, as
+      # the app carries it.
+      - run: dotnet publish desktop/native/windows/AtlasHelper.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o desktop/native/windows/bin/publish
+      - run: New-Item -ItemType Directory desktop/native/windows/bin/carried; Copy-Item desktop/native/windows/bin/publish/atlas-helper.exe desktop/native/windows/bin/carried
+      - run: python desktop/native/conformance/run.py desktop/native/windows/bin/carried/atlas-helper.exe
       - run: dotnet run --project desktop/native/conformance/windows-shortcuts/AtlasShortcutChecks.csproj
         id: tested
+
+  # The ARM helper an ARM PC's release carries, on an ARM PC: an x64 runner can't run it. A merge
+  # candidate requires the x64 one alone, so the queue never waits on the scarcer ARM runners.
+  windows-arm:
+    if: ${{ !github.event.pull_request.draft && github.event_name != 'merge_group' }}
+    runs-on: windows-11-arm
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet publish desktop/native/windows/AtlasHelper.csproj -c Release -r win-arm64 --self-contained true -p:PublishSingleFile=true -o desktop/native/windows/bin/publish
+      - run: New-Item -ItemType Directory desktop/native/windows/bin/carried; Copy-Item desktop/native/windows/bin/publish/atlas-helper.exe desktop/native/windows/bin/carried
+      - run: python desktop/native/conformance/run.py desktop/native/windows/bin/carried/atlas-helper.exe
+      - run: dotnet run --project desktop/native/conformance/windows-shortcuts/AtlasShortcutChecks.csproj

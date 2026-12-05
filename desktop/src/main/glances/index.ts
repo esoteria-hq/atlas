@@ -1,4 +1,4 @@
-// Glances on this Mac, wired to main: the watcher (watcher.ts) over the helper, told each focus
+// Glances on this Mac or PC, wired to main: the watcher (watcher.ts) over the helper, told each focus
 // event and click and each change of this Device's Glances switch (device/index.ts), its
 // Accessibility read from the helper, and the user's connected accounts read from the engine
 // (app-accounts.ts); the outbox (outbox.ts) in $ATLAS_HOME/glance-outbox, sent

@@ -6,6 +6,7 @@ import { isRecord } from "../../shared/narrow";
 import { HelperClient, type HelperClientOptions } from "./client";
 import { type Grants, grantsFrom } from "./commands";
 import { verifyHelper } from "../verify-run";
+import { helperEnvironment } from "./unpacking";
 
 /** Packaged apps carry the helper in Resources; in development it's the local build. */
 export function helperPath(): string {
@@ -26,7 +27,14 @@ export function startHelper(
   ports: Pick<HelperClientOptions, "onKeyEvent" | "onFocusEvent" | "onInterrupted">,
 ): HelperClient {
   const client = new HelperClient({
-    spawn: () => spawn(runningHelperPath(), [], { stdio: ["pipe", "pipe", "inherit"] }),
+    // The Windows helper is a console program: unhidden, it opens a console window, which
+    // Narrator then moves focus into.
+    spawn: () =>
+      spawn(runningHelperPath(), [], {
+        stdio: ["pipe", "pipe", "inherit"],
+        windowsHide: true,
+        env: helperEnvironment(),
+      }),
     ...ports,
   });
   client.start();
@@ -41,7 +49,7 @@ export function grantsNow(automationOf: readonly string[] = []): Promise<Grants 
     execFile(
       helperPath(),
       ["permissions-now", ...automationOf],
-      { timeout: 5_000, maxBuffer: 64 * 1024 },
+      { timeout: 5_000, maxBuffer: 64 * 1024, windowsHide: true, env: helperEnvironment() },
       (error, stdout) => {
         if (error) return resolve(null);
         try {

@@ -30,6 +30,11 @@ sign-on, quoting Navan's words), the page and Settings (`problem`) say so with t
 admin does it at; a Microsoft admin's own return lands here too and is thanked. An account the
 provider won't let connect at all (a Salesforce org whose plan has no API access) is refused with
 the provider's words for the rep, and nothing is stored.
+
+Through a desktop app of Esoteria's that signs in by code (GitHub's, `DeviceFlow`), nothing comes
+back: the start answers the code the user types on the vendor's page, and the engine asks the
+vendor, as often as it says, until they have entered it, the code runs out or they say no
+(`DeviceSignIn`). A new start for the provider stops asking about the last code.
 """
 
 import logging
@@ -37,6 +42,7 @@ import sqlite3
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime
+from typing import Literal
 from urllib.parse import urlencode, urlsplit
 
 import httpx
@@ -44,9 +50,10 @@ from fastapi import FastAPI, Query
 from fastapi.responses import HTMLResponse
 
 from atlas import sign_in_return
+from atlas.api.contracts.connections import ConnectionStartResult, DeviceCodeView
 from atlas.apps import ApiRoute, address_asked, app_named, switched_off
 from atlas.config import finance_switched_on
-from atlas.integrations import microsoft, navan, oauth
+from atlas.integrations import device_flow, microsoft, navan, oauth
 from atlas.integrations.keys import KeyRefused
 from atlas.integrations.mcp_apps import AddressRefused, own_address
 from atlas.integrations.oauth import Account, OAuthApp
@@ -61,7 +68,8 @@ from atlas.integrations.providers import (
 )
 from atlas.integrations.public_address import NotPublic, host_refusal
 from atlas.integrations.tokens import Tokens, save_tokens
-from atlas.native_connectors import Loopback, ReturnThrough
+from atlas.native_connectors import DeviceFlow, Loopback, ReturnThrough
+from atlas.one_off_tasks import OneOffTasks
 from atlas.sign_in_return import Page, SignInReturn
 from atlas.store.admin_links import use_admin_link
 from atlas.store.connections import (
@@ -154,6 +162,30 @@ class Started:
 
     url: str
     sign_in_host: str | None = None
+    # The code the user types at `url`, for a sign-in by code; None for any other.
+    device: device_flow.DeviceCode | None = None
+
+    def result(self) -> ConnectionStartResult:
+        """As `connection.start` answers it."""
+        code = self.device
+        device = (
+            DeviceCodeView(user_code=code.user_code, expires_at=code.expires_at) if code else None
+        )
+        return ConnectionStartResult(url=self.url, sign_in_host=self.sign_in_host, device=device)
+
+
+# Where a sign-in by code stands: waiting for the user to enter the code, then once and for good
+# connected, run out or refused.
+type DeviceState = Literal["waiting", "connected", "expired", "refused"]
+
+
+@dataclass
+class DeviceSignIn:
+    """A sign-in by code: the code the user was shown, and where it stands."""
+
+    provider: str
+    code: device_flow.DeviceCode
+    state: DeviceState = "waiting"
 
 
 @dataclass(frozen=True)
@@ -205,8 +237,12 @@ class SignIns:
         profile: str,
         clock: Callable[[], datetime],
         on_connected: Callable[[str], None] = lambda _connection_id: None,
+        one_offs: OneOffTasks | None = None,
     ) -> None:
         self._database = database
+        self._one_offs = one_offs or OneOffTasks()
+        # The sign-in by code each provider was last started with.
+        self._by_code: dict[str, DeviceSignIn] = {}
         self._on_connected = on_connected
         self._providers = providers
         self._profile = profile
@@ -245,6 +281,10 @@ class SignIns:
         at, kept = _asked_first(provider_name, name, settings or {})
         self._forget_expired()
         self.problem = None
+        built_in = self._providers.built_in(provider_name)
+        through_it = self._providers.client_source(provider_name) == "built_in"
+        if through_it and built_in is not None and isinstance(built_in.returns, DeviceFlow):
+            return await self._start_by_code(provider_name, provider, built_in.returns)
         state = sign_in_return.mint_state(self._profile, back.port)
         challenge = oauth.pkce()
         redirect_uri = back.address
@@ -280,6 +320,78 @@ class SignIns:
             admin_link,
         )
         return Started(url, host)
+
+    async def _start_by_code(self, name: str, provider: Provider, flow: DeviceFlow) -> Started:
+        """A code from the vendor for the user to enter, and the engine asking about it beside
+        the request. Raises CantStart when the vendor refused or didn't answer."""
+        said = PROVIDER_NAMES.get(name, name)
+        try:
+            code = await device_flow.start(
+                provider.app,
+                provider.http,
+                code_url=flow.code_url,
+                scopes=flow.scopes,
+                now=self._now(),
+            )
+        except oauth.OAuthError as refused:
+            logger.warning("%s refused a code to sign in with: %s", name, refused.error)
+            raise CantStart(f"{said} refused to let Atlas sign in ({refused.error}).") from refused
+        except httpx.HTTPError as error:
+            logger.warning("%s didn't answer a sign-in's start: %s", name, error)
+            raise CantStart(f"{said} didn't answer, so Atlas can't sign in. Try again.") from error
+        sign_in = self._by_code[name] = DeviceSignIn(name, code)
+        self._one_offs.spawn("device_sign_in", self._follow(sign_in, provider))
+        return Started(code.verification_uri, device=code)
+
+    async def _follow(self, sign_in: DeviceSignIn, provider: Provider) -> None:
+        """Ask the vendor about `sign_in`'s code until it ends, waiting between asks as long as
+        the vendor says, while it is still the provider's last; a vendor that doesn't answer is
+        asked again after the wait. Once it gave tokens the code is spent, so only whose they
+        are is asked again, until the code would have run out."""
+        code, wait = sign_in.code, sign_in.code.interval
+        given: Tokens | None = None
+        while True:
+            await self._providers.wait(wait)
+            if self._by_code.get(sign_in.provider) is not sign_in:
+                return
+            if self._now() >= code.expires_at:
+                return self._ended(sign_in, device_flow.Ended("expired", "expired_token"))
+            try:
+                if given is None:
+                    answer = await device_flow.ask(provider.app, provider.http, code, interval=wait)
+                    match answer:
+                        case device_flow.Pending(interval):
+                            wait = interval
+                            continue
+                        case device_flow.Ended():
+                            return self._ended(sign_in, answer)
+                        case Tokens():
+                            given = answer
+                signed_in = await account(provider, given)
+                connection = self._keep(sign_in.provider, signed_in, given, admin_link=False)
+                sign_in.state = "connected"
+                return self._connected(connection.id, sign_in.provider, signed_in)
+            except (httpx.HTTPError, oauth.OAuthError) as error:
+                logger.warning("%s didn't answer about a code: %s", sign_in.provider, error)
+
+    def _ended(self, sign_in: DeviceSignIn, ended: device_flow.Ended) -> None:
+        name = PROVIDER_NAMES.get(sign_in.provider, sign_in.provider)
+        logger.info("a %s sign-in by code ended unconnected: %s", sign_in.provider, ended.error)
+        sign_in.state = ended.why
+        match ended.why, ended.error:
+            case "expired", _:
+                text = (
+                    f"Not connected: the code ran out before it was entered on {name}. Press"
+                    " Connect for a new one."
+                )
+            case "refused", "access_denied":
+                text = (
+                    f"Not connected: you said no on {name}'s page. You can connect from Atlas any"
+                    " time."
+                )
+            case _:
+                text = f"Not connected: {name} refused ({ended.error}). Try again from Atlas."
+        self.problem = SignInProblem(sign_in.provider, text)
 
     async def finish(self, returned: Returned) -> Page:
         """Connect the account the browser came back with; the page to show either way."""

@@ -74,6 +74,19 @@ static JsonObject Handle(string line)
             case "capture":
                 var blocked = Blocklist.Parse(request["blocked"]);
                 return blocked is null ? Failure("bad_request") : Capture.Take(blocked);
+            case "window-text":
+                var never = Blocklist.Parse(request["blocked"]);
+                int? reading = null;
+                if (request["pid"] is { } named)
+                {
+                    if (named is not JsonValue number || !number.TryGetValue<int>(out var pid)) return Failure("bad_request");
+                    reading = pid;
+                }
+                return never is null ? Failure("bad_request") : WindowText.Read(reading, never);
+            case "watch-focus":
+                return request["on"] is JsonValue watch && watch.TryGetValue<bool>(out var watching)
+                    ? FocusWatch.Turn(watching)
+                    : Failure("bad_request");
             case var driving when AppCommands.Names.Contains(driving): return AppCommands.Handle(driving, request);
             default: return Failure("unknown_command");
         }

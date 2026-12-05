@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Literal
 
 from pydantic import SecretStr
 
+from atlas import paths
 from atlas.harness import subscription_choice
 from atlas.harness.events import MessageComplete, RunEvent
 from atlas.harness.model_errors import YourKeyNeeded
@@ -79,9 +80,11 @@ SIGN_IN_WORDS: dict[SignIn, str] = {
 logger = logging.getLogger(__name__)
 
 # Where Claude Code's installers put `claude` when it isn't on the engine's PATH: the native
-# installer, the old local install, npm's own folder, Homebrew and /usr/local.
+# installer (`claude.exe` on a PC, which it leaves off the PATH), the old local install, npm's own
+# folder, Homebrew and /usr/local.
 INSTALL_PLACES = (
     "~/.local/bin/claude",
+    "~/.local/bin/claude.exe",
     "~/.claude/local/claude",
     "~/.npm-global/bin/claude",
     "/opt/homebrew/bin/claude",
@@ -213,13 +216,15 @@ def users_claude() -> Path | None:
 
 def environment(token: SecretStr | None = None) -> dict[str, str]:
     """What the user's Claude Code is started with over the engine's environment, which the Agent
-    SDK hands it whole (it can't remove a variable): every variable but `_CLAUDE_SEES` emptied,
-    the engine's keys (the models', the apps' sign-ins, the Vault's) among them, and an Anthropic
-    key always; signed in with `token`, from `claude setup-token`, when the user pasted one."""
+    SDK hands it whole (it can't remove a variable): every variable but `_CLAUDE_SEES` (and on a PC
+    Windows's own folders) emptied, the engine's keys (the models', the apps' sign-ins, the
+    Vault's) among them, and an Anthropic key always; signed in with `token`, from `claude
+    setup-token`, when the user pasted one."""
+    sees = _CLAUDE_SEES.union(paths.windows_own())
     hidden = {
         name: ""
         for name in os.environ
-        if name not in _CLAUDE_SEES and not name.startswith(_CLAUDE_SEES_ALL_OF)
+        if name not in sees and not name.startswith(_CLAUDE_SEES_ALL_OF)
     }
     signed = {"CLAUDE_CODE_OAUTH_TOKEN": token.get_secret_value()} if token else {}
     return {**hidden, **dict.fromkeys(_NEVER, ""), **signed}

@@ -6,10 +6,11 @@ import os
 import shutil
 import stat
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
-from atlas import paths
+from atlas import paths, process_families
 
 # Macros never run: every conversion's profile holds the highest macro security.
 _SETTINGS = (
@@ -18,10 +19,15 @@ _SETTINGS = (
     '<prop oor:name="MacroSecurityLevel" oor:op="fuse"><value>3</value></prop>'
     "</item></oor:items>"
 )
+# Whose kept profile it is, where users share one temporary folder. On Windows each user's own
+# (%LOCALAPPDATA%\Temp) is closed to the others.
+_USER = "" if sys.platform == "win32" else f"{os.getuid()}-"
 
 
-def convert(source: Path, suffix: str, root: Path) -> Path:
-    executable = shutil.which("libreoffice") or shutil.which("soffice")
+def convert(source: Path, suffix: str, root: Path, *, office: str | None = None) -> Path:
+    """`source` converted to `suffix` in `root` by `office`, the LibreOffice program; by default
+    the one on this process's PATH, which in a worker is the engine's program path."""
+    executable = office or shutil.which("libreoffice") or shutil.which("soffice")
     if not executable:
         raise ValueError("LibreOffice is unavailable for conversion or recalculation.")
     destination = Path(tempfile.mkdtemp(prefix="converted-" + suffix, dir=root))
@@ -38,7 +44,7 @@ def convert(source: Path, suffix: str, root: Path) -> Path:
 
 
 def _run(executable: str, profile: Path, source: Path, suffix: str, destination: Path) -> bool:
-    result = subprocess.run(
+    result = process_families.run(
         [
             executable,
             "-env:UserInstallation=" + profile.as_uri(),
@@ -49,10 +55,7 @@ def _run(executable: str, profile: Path, source: Path, suffix: str, destination:
             str(destination),
             str(source),
         ],
-        capture_output=True,
         timeout=40,
-        check=False,
-        env=paths.program_environment(),
     )
     return not result.returncode and (destination / (source.stem + "." + suffix)).is_file()
 
@@ -66,7 +69,7 @@ def _started_profile(executable: str) -> Path | None:
     installed = os.stat(os.path.realpath(executable))
     key = f"{os.path.realpath(executable)}:{installed.st_size}:{installed.st_mtime_ns}"
     kept = Path(tempfile.gettempdir()) / (
-        f"atlas-office-profile-{os.getuid()}-{hashlib.sha256(key.encode()).hexdigest()[:16]}"
+        f"atlas-office-profile-{_USER}{hashlib.sha256(key.encode()).hexdigest()[:16]}"
     )
     if _only_ours(kept):
         return kept
@@ -90,11 +93,17 @@ def _started_profile(executable: str) -> Path | None:
 
 
 def _only_ours(path: Path) -> bool:
-    """A real folder of this user's that no one else may read or change."""
+    """A real folder of this user's that no one else may read or change, and this process can
+    read: under UAC, one an administrator's process made is closed to the user's normal rights."""
     try:
         status = path.lstat()
+        with os.scandir(path):
+            pass
     except OSError:
         return False
+    if sys.platform == "win32":
+        reparse = status.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT
+        return stat.S_ISDIR(status.st_mode) and not reparse
     return (
         stat.S_ISDIR(status.st_mode) and status.st_uid == os.getuid() and not status.st_mode & 0o077
     )

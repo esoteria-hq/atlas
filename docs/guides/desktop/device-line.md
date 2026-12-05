@@ -173,7 +173,7 @@ their own environment (`/bin/zsh -l -c`, or `powershell.exe -NoProfile -NonInter
 on Windows, where Commands is the one switch) in the folder named (home by default), in the
 foreground until they end or their seconds pass, or as a background job whose output is kept for a
 check; running jobs make the device line busy, so an update never installs over one, and the line
-stopping stops them all. The Commands drawer shows its Execution on this computer
+stopping stops them all. The Commands drawer shows its Execution on this Mac (on Windows, this computer)
 (`app/connectors/ExecutionSetting.tsx`: Ask every time, Always allow, Never allow, read and set
 through `mac_execution.*` for this computer), and a command's card has Never beside Always allow
 (`card.never_allow`, the `never` decision).
@@ -193,13 +193,15 @@ ensurepip runs it from its wheel; no `sudo`; no Unix socket but its own and macO
 resolver's, so no daemon such as Docker's works for it outside the box, and no app opened through
 Launch Services; headless Chrome runs with `--no-sandbox`; proven by
 `tests/main/coding-jobs-box.test.ts` on a Mac) with a short list of the
-user's environment read once from their login shell (`boxEnvironment`) and a temporary folder
+user's environment read once from their login shell (`boxEnvironment`), its git settings in a
+file of its own that git outside the box never reads, and a temporary folder
 of the job's own, `/private/tmp/atlas-<12 hex of its id>` (`jobTemp`: short enough for a Unix
 socket in it, which a folder in the job's would not be), made private before each start of its
 coding agent, the start refused when a link or another's or an open folder is already there, and
 removed once the job's run ends or Atlas quits, then, once done, the
-job's own Work branch pushed (leased on Atlas's last push of it, so a rewritten branch goes and
-someone else's push is kept; `.github/` changes too) and its pull request opened with `gh pr create` when `gh` is signed in (else the branch is pushed and the end
+branch it ended on pushed (its Work branch unless it made or renamed another, `ended-on.ts`;
+leased on Atlas's last push of it, so a rewritten branch goes, and any other branch only made or
+moved forward, so someone else's push is kept; `.github/` changes too) and its pull request opened with `gh pr create` when `gh` is signed in (else the branch is pushed and the end
 says no pull request was opened). Stop (taken with Commands off), a day's time limit and quitting
 end its process group and any process it left working in its folder or its temporary folder
 (`strays.ts`); a follow-up
@@ -331,7 +333,12 @@ and `screen_recording_denied` keep their codes and name the permission (and, as 
 does, mark the tile as needing it), a stale snapshot is `changed`, a password field `off_limits`.
 Its tile, off until switched on, is checked each read through the Helper's `permissions`
 (Accessibility and Screen Recording both) and opens Accessibility's pane when switched on without
-them; it shows on a Mac only until the Windows Helper builds the commands.
+them. On Windows it shows too: the Windows Helper answers both as allowed, since UI Automation
+asks no permission, and Windows's own failures have words of their own (`elevated_window`, an
+app running as administrator, is `off_limits`; `modifiers_unsupported` is `bad_request`;
+`automation_failed` is `failed`). A test fails any error the contract lists for an `app-*`
+command that `REFUSALS` has no words for. On a PC its tile says "this PC" and names Windows
+apps (`ON_WINDOWS` in `api/local-connectors.ts`).
 `spotlight.ts`'s `anywhereSpotlight` asks for each of the user's words as text in quotes only
 (`kMDItemTextContent == "acme*"cdw || kMDItemFSName == "*acme*"cd`), a kind as its content types
 (`kMDItemContentTypeTree`: `com.adobe.pdf`, `public.presentation`, `public.spreadsheet` or
@@ -387,7 +394,13 @@ its browser reaches sites by, from `computer.update`'s `route` (`screen-words.ts
 awake), and follows it as the engine tells the session of each change
 (`tests/renderer/screen.test.tsx`).
 
-## Glances (Mac)
+## Glances (Mac and Windows)
+
+A PC has Glances too, off until the user switches it on in Settings › Privacy › On this PC: a new
+PC starts without `mac_glances` and is never switched on by itself, until the developer has
+checked by hand that private browser windows are skipped (decided 2026-12-03). Windows asks for
+no Accessibility, so the helper's grants read true there and nothing waits. The rest of this
+section holds for both.
 
 `main/glances/` (`.scratch/glances/spec.md`): while this Mac's Glances switch (`mac_glances`,
 on unless the user turns it off in Settings › Privacy › On this Mac, through

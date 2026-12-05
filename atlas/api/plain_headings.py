@@ -7,6 +7,7 @@ action asks instead, naming the app and the change (`permission_title`)."""
 from collections.abc import Callable
 from email.utils import parseaddr
 
+from atlas import files_computer
 from atlas.api.contracts.approval_money import AppLaunch
 from atlas.api.contracts.approvals import ApprovalCard
 from atlas.approvals.rule_changes import HEADINGS
@@ -53,7 +54,11 @@ def permission_title(card: ApprovalCard, does: str) -> str:
     # "Update Acme pilot" reads "update Acme pilot"; a name ("HubSpot", "CRM") keeps its case.
     if first[:1].isupper() and first[1:].islower():
         does = f"{first.lower()} {rest}".strip()
-    named = app and any(word in does.lower() for word in app.lower().split() if len(word) > 2)
+    # A computer's own word names it however short: "your PC" needs no "in PC".
+    computer = app in files_computer.WORDS.values()
+    named = app and any(
+        word in does.lower() for word in app.lower().split() if computer or len(word) > 2
+    )
     return f"Allow Atlas to {does}{f' in {app}' if app and not named else ''}?"
 
 

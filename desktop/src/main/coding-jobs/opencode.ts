@@ -29,12 +29,12 @@ const SUBAGENTS: Record<string, string> = {
 };
 const TOKEN_VARIABLE = "CODING_JOB_TOKEN";
 const PASSWORD_VARIABLE = "OPENCODE_SERVER_PASSWORD";
-/** OpenCode's rules, the last that matches winning: everything allowed, then what would ask a
- * person refused, since nobody answers a coding job. */
+/** OpenCode's rules, the last that matches winning: everything allowed, reading and listing
+ * outside the repository too (`external_directory`), which the job's box guards as it does the
+ * shell's, then a question refused, since nobody answers a coding job, and a .env file's read. */
 const PERMISSIONS = [
   { action: "*", resource: "*", effect: "allow" },
   { action: "question", resource: "*", effect: "deny" },
-  { action: "external_directory", resource: "*", effect: "deny" },
   { action: "doom_loop", resource: "*", effect: "deny" },
   { action: "read", resource: "*.env", effect: "deny" },
   { action: "read", resource: "*.env.*", effect: "deny" },

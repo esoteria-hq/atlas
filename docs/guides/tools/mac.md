@@ -204,7 +204,9 @@ Apps on the user's Mac, asked of it as a tool runs, and files anywhere on it. Mo
   and Auto Review): a call that sees into an app or acts in it (`USES_AN_APP`: every one with a
   `pid`), for an app the user doesn't always allow (`store.mac_app_grants`), raises a
   `mac_app.use` card in the request's chat, bound to the calling task, and ends the run
-  (`WaitsOnCard.ends_run`); the app is known by the `pid` the task's latest
+  ("Let Atlas use Notes on your Mac?", or "on your PC" when the task's app calls go to a
+  Windows PC: `mac_app_steps.on_a_pc`, kept in the card's `platform`)
+  through `WaitsOnCard.ends_run`; the app is known by the `pid` the task's latest
   list, resolve or state named. Call `ListMacApps` or `FindMacApp` first. The native helper must
   support checking that the PID still belongs to the expected app before it reads or acts. Allow lets the request's tasks use that app (the card itself, sent,
   is the grant: `mac_app_grants.in_request`); Always allow (a click only) keeps it in
@@ -212,7 +214,7 @@ Apps on the user's Mac, asked of it as a tool runs, and files anywhere on it. Mo
   (`mac_app_grants.list`/`remove`). Either way the run is woken to make the exact call again
   (`auto_review_cards.carry_run_on`, the card's kind one that `carries_on` and never a repeat), and Auto Review
   checks it as any. Don't allow is the call's refusal ("The user didn't allow Atlas to use Notes
-  on their Mac. Don't retry it; …"), and refuses the request's later calls to that app with no new
+  on their computer. Don't retry it; …"), and refuses the request's later calls to that app with no new
   card. The card waits 10 minutes (`chat_approvals.ON_THE_MAC_EXPIRES_AFTER`) and the user's next
   message cancels it. Since only a chat's Subagent has these tools, it is always a chat card; a
   root that isn't a chat would show it on Approvals like any held action.

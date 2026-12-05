@@ -10,6 +10,8 @@ from contextlib import suppress
 from pathlib import Path
 from typing import cast
 
+from cloud_computer.file_flags import NOFOLLOW, sync_folder
+
 
 def page_note(data_dir: Path) -> Path:
     """Where the browser on `data_dir` notes the page its next start reopens."""
@@ -21,7 +23,7 @@ def checkpoint(path: Path, url: str | None) -> None:
         return
     # A fixed name: a copy left by a crash is simply overwritten by the next checkpoint.
     staged = path.with_name(f".{path.name}.tmp")
-    descriptor = os.open(staged, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+    descriptor = os.open(staged, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | NOFOLLOW, 0o600)
     try:
         with os.fdopen(descriptor, "w") as stream:
             json.dump({"url": url}, stream)
@@ -32,11 +34,7 @@ def checkpoint(path: Path, url: str | None) -> None:
         with suppress(OSError):
             staged.unlink()
         raise
-    folder = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
-    try:
-        os.fsync(folder)
-    finally:
-        os.close(folder)
+    sync_folder(path.parent)
 
 
 def saved_url(path: Path) -> str:

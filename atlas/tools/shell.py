@@ -584,8 +584,8 @@ def _offered(_toolset: str) -> JsonObject:
 
 
 def _ran_on(arguments: JsonObject) -> Words | None:
-    """A command on one of the user's computers, which only a Mac app runs: the Mac, named as
-    the computer Files reads while no Mac app runs commands."""
+    """A command on one of the user's computers: the Mac while a Mac app runs commands, else the
+    computer Files reads, a PC where a Windows app runs them."""
     if text(arguments, "machineId") is None:
         return None
     computer = "Mac" if files_computer.commands_on_a_mac() else files_computer.word()

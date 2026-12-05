@@ -7,6 +7,8 @@ from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from pathlib import Path
 
+from cloud_computer.file_flags import NOFOLLOW
+
 
 class SleepHeld(Exception):
     """Idle shutdown rejected this request before any work was admitted."""
@@ -75,7 +77,7 @@ class Activity:
             return False
         if self._sleep_file is not None:
             descriptor = os.open(
-                self._sleep_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600
+                self._sleep_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | NOFOLLOW, 0o600
             )
             with os.fdopen(descriptor, "w") as file:
                 file.write("prepared\n")

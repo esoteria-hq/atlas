@@ -1,6 +1,7 @@
 """A desktop promotion rejects partial builds, corrupt payloads and Linux feeds Esoteria's release
 key didn't sign before publishing anything, and writes each always-newest download (the Mac's DMG,
-each Linux AppImage) last."""
+each Linux AppImage, Windows's installer) last, to the release bucket or to a folder laid out as
+the bucket is."""
 
 import base64
 import hashlib
@@ -47,7 +48,8 @@ def sha512(content: bytes) -> str:
 def staged(root: Path) -> None:
     """A release as the build leaves it: each update payload in its channel manifest with its
     blockmap, and the Mac's DMG, stapled after the build, named with its digest in release.json.
-    The Linux AppImages are release builds with no code signature, as Linux has none."""
+    The Linux AppImages are release builds with no code signature, as Linux has none; the Windows
+    installer is signed."""
     for target in TARGETS.values():
         platform, arch = target.platform, target.arch
         directory = root / f"{platform}-{arch}"
@@ -65,7 +67,7 @@ def staged(root: Path) -> None:
             "platform": platform,
             "arch": arch,
             "release": True,
-            "signed": target.signed,
+            "signed": platform != "linux",
         }
         if platform == "darwin":
             dmg = f"Atlas-0.5.0-{COMMIT[:12]}-{platform}-{arch}.dmg"
@@ -78,8 +80,8 @@ def staged(root: Path) -> None:
 def test_complete_release_orders_all_payloads_before_channel_manifests(tmp_path: Path) -> None:
     staged(tmp_path)
     plan = plan_release(tmp_path, COMMIT, tuple(TARGETS.values()))
-    assert len(plan.payloads) == 9  # each update or installer with its blockmap, and the DMG
-    assert len(plan.manifests) == 4
+    assert len(plan.payloads) == 11  # each update or installer with its blockmap, and the DMG
+    assert len(plan.manifests) == 5
 
 
 def test_a_release_is_the_one_mac_app_and_its_newest_installer_is_named_for_good(
@@ -165,14 +167,67 @@ def test_wrong_payload_cannot_be_promoted(tmp_path: Path) -> None:
         plan_release(tmp_path, COMMIT)
 
 
-def test_unsigned_smoke_build_is_not_promotable(tmp_path: Path) -> None:
+def _stamp(root: Path, build: str, **changes: object) -> None:
+    stamp = root / build / "release.json"
+    stamp.write_text(json.dumps(json.loads(stamp.read_text()) | changes))
+
+
+def test_an_unsigned_mac_build_is_not_promotable(tmp_path: Path) -> None:
     staged(tmp_path)
-    stamp = tmp_path / "win32-x64" / "release.json"
-    value = json.loads(stamp.read_text())
-    value["signed"] = False
-    stamp.write_text(json.dumps(value))
+    _stamp(tmp_path, "darwin-universal", signed=False)
     with pytest.raises(ValueError, match="signed"):
         plan_release(tmp_path, COMMIT, tuple(TARGETS.values()))
+
+
+def test_an_unsigned_windows_release_is_promotable_as_its_stamp_says(tmp_path: Path) -> None:
+    # Windows ships unsigned until there is a certificate (scripts/windows-release.mjs).
+    staged(tmp_path)
+    _stamp(tmp_path, "win32-x64", signed=False)
+
+    plan = plan_release(tmp_path, COMMIT, (TARGETS["win32-x64"],))
+
+    assert [upload.key for upload in plan.manifests] == ["stable/win32/x64/latest.yml"]
+
+
+def test_a_windows_smoke_build_is_not_promotable(tmp_path: Path) -> None:
+    staged(tmp_path)
+    _stamp(tmp_path, "win32-x64", release=False, signed=False)
+    with pytest.raises(ValueError, match="release build"):
+        plan_release(tmp_path, COMMIT, (TARGETS["win32-x64"],))
+
+
+def test_a_windows_release_is_its_installer_with_its_feed_and_newest_download(
+    tmp_path: Path,
+) -> None:
+    staged(tmp_path)
+
+    plan = plan_release(tmp_path, COMMIT, (TARGETS["win32-x64"],))
+
+    name = f"Atlas-0.5.0-{COMMIT[:12]}-win32-x64.exe"
+    assert [upload.key for upload in plan.payloads] == [
+        f"stable/win32/x64/{name}",
+        f"stable/win32/x64/{name}.blockmap",
+    ]
+    assert [upload.key for upload in plan.manifests] == ["stable/win32/x64/latest.yml"]
+    [newest] = plan.latest
+    assert (newest.key, newest.path.name) == ("stable/win32/x64/Atlas-latest.exe", name)
+
+
+def test_each_windows_chip_is_its_own_installer_with_its_own_feed_and_newest_download(
+    tmp_path: Path,
+) -> None:
+    staged(tmp_path)
+
+    plan = plan_release(tmp_path, COMMIT, (TARGETS["win32-x64"], TARGETS["win32-arm64"]))
+
+    assert [upload.key for upload in plan.manifests] == [
+        "stable/win32/x64/latest.yml",
+        "stable/win32/arm64/latest.yml",
+    ]
+    assert [(upload.key, upload.path.name) for upload in plan.latest] == [
+        ("stable/win32/x64/Atlas-latest.exe", f"Atlas-0.5.0-{COMMIT[:12]}-win32-x64.exe"),
+        ("stable/win32/arm64/Atlas-latest.exe", f"Atlas-0.5.0-{COMMIT[:12]}-win32-arm64.exe"),
+    ]
 
 
 def test_a_linux_smoke_build_is_not_promotable(tmp_path: Path) -> None:
@@ -220,7 +275,7 @@ def test_each_newest_download_is_sent_with_its_own_type_and_name(
         return subprocess.CompletedProcess(command, 0, "{}", "")
 
     monkeypatch.setattr(subprocess, "run", request)
-    targets = (TARGETS["darwin-universal"], TARGETS["linux-x64"])
+    targets = (TARGETS["darwin-universal"], TARGETS["linux-x64"], TARGETS["win32-x64"])
     publish(plan_release(tmp_path, COMMIT, targets), "test-bucket", "")
 
     def header(key: str, flag: str) -> str:
@@ -229,10 +284,13 @@ def test_each_newest_download_is_sent_with_its_own_type_and_name(
 
     dmg = "stable/darwin/universal/Atlas-latest.dmg"
     appimage = "stable/linux/x64/Atlas-latest.AppImage"
+    exe = "stable/win32/x64/Atlas-latest.exe"
     assert header(dmg, "--content-type") == "application/x-apple-diskimage"
     assert header(dmg, "--content-disposition") == 'attachment; filename="Atlas.dmg"'
     assert header(appimage, "--content-type") == "application/vnd.appimage"
     assert header(appimage, "--content-disposition") == 'attachment; filename="Atlas.AppImage"'
+    assert header(exe, "--content-type") == "application/vnd.microsoft.portable-executable"
+    assert header(exe, "--content-disposition") == 'attachment; filename="Atlas.exe"'
 
 
 def test_failed_upload_never_promotes_a_channel(
@@ -384,3 +442,72 @@ def test_the_committed_key_file_holds_only_ed25519_public_keys() -> None:
     from scripts.publish_desktop import release_keys
 
     release_keys((Path(__file__).parents[2] / "desktop/build/linux-update-keys.pem").read_text())
+
+
+def test_a_release_published_to_a_folder_is_laid_out_as_the_bucket_is(tmp_path: Path) -> None:
+    from scripts.publish_desktop import publish_to_folder
+
+    (tmp_path / "staged").mkdir()
+    staged(tmp_path / "staged")
+    plan = plan_release(tmp_path / "staged", COMMIT, (TARGETS["win32-x64"],))
+
+    publish_to_folder(plan, tmp_path / "feed", "atlas")
+
+    feed = tmp_path / "feed" / "atlas"
+    published = sorted(str(path.relative_to(feed)) for path in feed.rglob("*") if path.is_file())
+    name = f"Atlas-0.5.0-{COMMIT[:12]}-win32-x64.exe"
+    assert published == [
+        f"stable/win32/x64/{name}",
+        f"stable/win32/x64/{name}.blockmap",
+        "stable/win32/x64/Atlas-latest.exe",
+        "stable/win32/x64/latest.yml",
+    ]
+    manifest = tmp_path / "staged" / "win32-x64" / "latest.yml"
+    assert (feed / "stable/win32/x64/latest.yml").read_bytes() == manifest.read_bytes()
+
+
+def test_a_folder_keeps_the_rules_of_the_bucket(tmp_path: Path) -> None:
+    from scripts.publish_desktop import publish_to_folder
+
+    (tmp_path / "staged").mkdir()
+    staged(tmp_path / "staged")
+    targets = (TARGETS["win32-x64"],)
+    publish_to_folder(plan_release(tmp_path / "staged", COMMIT, targets), tmp_path / "feed", "")
+    feed = tmp_path / "feed" / "stable" / "win32" / "x64"
+    payload = feed / f"Atlas-0.5.0-{COMMIT[:12]}-win32-x64.exe"
+
+    payload.write_bytes(b"other bytes")
+    with pytest.raises(ValueError, match="different bytes"):
+        publish_to_folder(plan_release(tmp_path / "staged", COMMIT, targets), tmp_path / "feed", "")
+
+    payload.unlink()
+    (feed / "latest.yml").write_text(yaml.safe_dump({"version": "0.6.0", "releaseName": "b" * 40}))
+    with pytest.raises(ValueError, match="downgrade"):
+        publish_to_folder(plan_release(tmp_path / "staged", COMMIT, targets), tmp_path / "feed", "")
+    assert not payload.exists()
+
+
+def test_a_linux_feed_published_to_a_folder_carries_its_signature_beside_it(
+    tmp_path: Path,
+) -> None:
+    from scripts.publish_desktop import publish_to_folder
+
+    (tmp_path / "staged").mkdir()
+    staged(tmp_path / "staged")
+    plan = plan_release(tmp_path / "staged", COMMIT, (TARGETS["linux-x64"],))
+
+    publish_to_folder(plan, tmp_path / "feed", "")
+
+    published = tmp_path / "feed" / "stable" / "linux" / "x64"
+    feed = (published / "latest-linux.yml").read_bytes()
+    signature = base64.b64decode((published / "latest-linux.yml.sig").read_text())
+    RELEASE_KEY.public_key().verify(signature, feed)
+    assert sorted(path.name for path in published.iterdir()) == sorted(
+        [
+            f"Atlas-0.5.0-{COMMIT[:12]}-linux-x64.AppImage",
+            f"Atlas-0.5.0-{COMMIT[:12]}-linux-x64.AppImage.blockmap",
+            "Atlas-latest.AppImage",
+            "latest-linux.yml",
+            "latest-linux.yml.sig",
+        ]
+    )

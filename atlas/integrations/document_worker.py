@@ -3,7 +3,6 @@
 import base64
 import io
 import json
-import resource
 import subprocess
 import sys
 import tempfile
@@ -210,10 +209,14 @@ def main() -> None:
     try:
         request: dict[str, Any] = json.loads(sys.stdin.buffer.read(150 * 1024 * 1024))
         limits = request["limits"]
-        if sys.platform == "linux":
-            memory = int(limits["memory_mb"] * 1024 * 1024)
-            resource.setrlimit(resource.RLIMIT_AS, (memory, memory))
-        resource.setrlimit(resource.RLIMIT_FSIZE, (64 * 1024 * 1024, 64 * 1024 * 1024))
+        # On Windows the worker's job holds its memory (`process_families`).
+        if sys.platform != "win32":
+            import resource
+
+            if sys.platform == "linux":
+                memory = int(limits["memory_mb"] * 1024 * 1024)
+                resource.setrlimit(resource.RLIMIT_AS, (memory, memory))
+            resource.setrlimit(resource.RLIMIT_FSIZE, (64 * 1024 * 1024, 64 * 1024 * 1024))
         spec = DocumentSpec.model_validate(request["spec"])
         source = base64.b64decode(request["source"], validate=True)
         if len(source) > limits["input_mb"] * 1024 * 1024:

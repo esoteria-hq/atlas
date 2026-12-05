@@ -43,6 +43,9 @@ PR_CHECKS_RUN_WHEN = {
         "${{ github.event_name == 'merge_group' && needs.changes.outputs.mac-commands == 'true' }}"
     ),
     ("ci.yml", "native-helpers"): "${{ github.event_name == 'merge_group' }}",
+    ("helpers.yml", "windows-arm"): (
+        "${{ !github.event.pull_request.draft && github.event_name != 'merge_group' }}"
+    ),
     ("pr-evidence.yml", "evidence"): f"${{{{ {OPEN_PR} }}}}",
     ("pr-evidence.yml", "move-uploads"): (
         f"${{{{ !cancelled() && github.event_name == 'pull_request' && {OPEN_PR} }}}}"
@@ -552,12 +555,14 @@ def test_the_desktop_names_the_one_bun_the_repo_pins() -> None:
     assert desktop["packageManager"] == f"bun@{pinned}"
 
 
-# Linux checks kept on GitHub's machines, each for the reason its workflow gives.
+# Checks kept on GitHub's machines that name them otherwise, each for the reason its workflow gives.
 ON_GITHUB = {
     ("cloud-computer.yml", "conformance"): "ubuntu-22.04",
     ("cloud-computer.yml", "coding-conformance"): "ubuntu-22.04",
     # Each chip on its own GitHub machine (tests/scripts/test_docker_image_workflows.py).
     ("docker-image.yml", "build"): "${{ matrix.runner }}",
+    # Each PC chip on its own GitHub machine, x64 and ARM (windows-engine.yml).
+    ("windows-engine.yml", "engine"): "${{ matrix.runner }}",
 }
 
 
@@ -652,7 +657,7 @@ def test_the_queue_calls_the_native_helper_workflow() -> None:
     assert call["uses"] == "./.github/workflows/helpers.yml"
     assert "needs" not in call
     assert "workflow_call" in triggers(workflow)
-    assert set(jobs_of(workflow)) == {"mac", "windows"}
+    assert set(jobs_of(workflow)) == {"mac", "windows", "windows-arm"}
 
 
 def test_the_nightly_try_of_opencodes_next_build_blocks_nothing_and_stays_cheap() -> None:
@@ -716,3 +721,11 @@ def test_the_small_jobs_run_on_our_machine_and_a_forks_on_githubs() -> None:
     for workflow, name in ON_OWN_FIRST:
         assert jobs_of(WORKFLOWS / workflow)[name]["runs-on"] == SMALL_JOBS_RUN_ON, (workflow, name)
     assert "github.event.pull_request.head.repo.fork" in SMALL_JOBS_RUN_ON
+
+
+@pytest.mark.parametrize("name", ["helpers.yml", "windows-engine.yml"])
+def test_the_windows_check_workflows_read_the_repository_and_write_nothing(name: str) -> None:
+    workflow = yaml.safe_load((WORKFLOWS / name).read_text())
+
+    assert workflow["permissions"] == {"contents": "read"}
+    assert all("permissions" not in job for job in workflow["jobs"].values())

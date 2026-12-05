@@ -22,6 +22,8 @@ from typing import Literal
 
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
+from cloud_computer.file_flags import NOFOLLOW
+
 
 class ControlHeld(Exception):
     """The rep's protected hold prevents automation."""
@@ -126,9 +128,7 @@ class Control:
         if self._state_file:
             self._state_file.parent.mkdir(parents=True, exist_ok=True)
             temporary = self._state_file.with_suffix(".tmp")
-            descriptor = os.open(
-                temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600
-            )
+            descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | NOFOLLOW, 0o600)
             with os.fdopen(descriptor, "w") as file:
                 json.dump({"holder": holder, "epoch": self._epoch}, file)
                 file.flush()

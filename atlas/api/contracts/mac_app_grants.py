@@ -1,5 +1,8 @@
-"""Settings › Auto-review › Apps on your Mac: the apps the user pressed Always allow for on a card
-asking to use an app on their Mac, which Atlas uses without asking, each removable."""
+"""Settings › Auto-review › Apps on your Mac (or PC): the apps the user pressed Always allow for
+on a card asking to use an app on their computer, which Atlas uses without asking, each
+removable."""
+
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -18,6 +21,10 @@ class MacAppGrant(BaseModel):
     granted_at: float
 
 
+# The computer whose apps Apps drives, as "your …" names it (`files_computer.apps_computer`).
+type AppsComputer = Literal["Mac", "PC", "computer"]
+
+
 class MacAppGrantsListParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -28,6 +35,9 @@ class MacAppGrantsResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     apps: list[MacAppGrant]
+    # Whose apps they are; None while no Mac or Windows app is the user's (Linux), where Settings
+    # shows no apps.
+    computer: AppsComputer | None
 
 
 class MacAppGrantsRemoveParams(Keyed):

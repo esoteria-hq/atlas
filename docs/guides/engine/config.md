@@ -113,6 +113,13 @@
   `atlas` that isn't the link is there and removed by `--uninstall`. When the login shell's
   startup files don't put `~/.local/bin` on `PATH`, one guarded line does, in zsh's
   `~/.zprofile` or the first of bash's `~/.bash_profile`, `~/.bash_login` and `~/.profile`.
+  On Windows `scripts/install.ps1` keeps the same files in `%LOCALAPPDATA%\atlas`, the code
+  fetched as GitHub's zip of the ref or copied from a folder, with a git of its own (MinGit) for
+  the Rolodex, and runs the engine and Atlas's Chrome as two Scheduled Tasks of the user's own
+  through `scripts/windows_service.py`, which gives the program `keys.env`, Python's UTF-8 mode
+  and, for the engine, that git first on its PATH, and starts it again when it ends; their
+  logs are in `logs\` there
+  (docs/adr/2026-12-03-a-self-hosted-atlas-installs-on-windows-with-one-command.md).
   The official Mac download's key file also holds Esoteria's built-in apps for Google,
   Microsoft and Slack, `GOOGLE_DESKTOP_CLIENT_ID`, `GOOGLE_DESKTOP_CLIENT_SECRET`,
   `MS_DESKTOP_CLIENT_ID` and `SLACK_DESKTOP_CLIENT_ID` (the last two public clients, so no
@@ -121,6 +128,8 @@
   (`NativeConnector.built_in`;
   docs/adr/2026-12-04-a-self-hosted-atlas-connects-google-and-microsoft-through-esoterias-built-in-app.md,
   docs/adr/2026-12-04-a-self-hosted-atlas-connects-slack-through-esoterias-built-in-app.md).
+  The Windows download carries none, so `install.ps1` keeps none and a Windows Atlas connects
+  through the user's own app.
 
 - The outbound watchdog's `outbound_check:` (`integrations.outbound_watchdog.outbound_check()`,
   read as `atlas serve` and `atlas worker` start, and only under a unit with `WatchdogSec=`):

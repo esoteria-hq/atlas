@@ -12,7 +12,7 @@ from typing import Any, cast
 
 import yaml
 
-from atlas import config, paths
+from atlas import config, no_follow, paths
 from atlas.instruction_security import instruction_problem
 from atlas.skills import security
 from atlas.tool_names import current_names
@@ -473,25 +473,15 @@ def string_list(value: object) -> tuple[str, ...]:
 def read_member(root: Path, name: str) -> bytes:
     """Open every package component without following links, including concurrent changes."""
     safe_file(root, name)
-    descriptor = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-    try:
-        parts = Path(name).parts
-        for part in parts[:-1]:
-            child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=descriptor)
-            os.close(descriptor)
-            descriptor = child
-        child = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=descriptor)
-        with os.fdopen(child, "rb") as stream:
-            import stat
+    with os.fdopen(no_follow.open_within(root, name), "rb") as stream:
+        import stat
 
-            if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
-                raise ValueError("Choose a regular skill file.")
-            content = stream.read(MAX_FILE + 1)
-        if len(content) > MAX_FILE:
-            raise ValueError("This skill file exceeds the size limit.")
-        return content
-    finally:
-        os.close(descriptor)
+        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+            raise ValueError("Choose a regular skill file.")
+        content = stream.read(MAX_FILE + 1)
+    if len(content) > MAX_FILE:
+        raise ValueError("This skill file exceeds the size limit.")
+    return content
 
 
 def package_version(root: Path) -> str:

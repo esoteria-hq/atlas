@@ -79,6 +79,8 @@ class _Group:
     # Needs the run's browser (its cloud computer's, or Atlas's Chrome), or a whole cloud
     # computer.
     cloud: Literal["browser", "whole"] | None = None
+    # Whether the run's tools reach it at all, as they were offered (None: always).
+    offered: Callable[[], bool] | None = None
 
 
 def _tools(*names: str) -> frozenset[str]:
@@ -214,6 +216,8 @@ _GROUPS: tuple[_Group, ...] = (
         "any app's data on a Mac",
         _tools("Shell"),
         needs=OnTheMac("mac_commands", macs_only=True),
+        # Shell takes a Mac's machineId only while a Mac app runs its commands.
+        offered=files_computer.commands_on_a_mac,
     ),
     _Group(
         "commands that change the user's computer",
@@ -364,6 +368,8 @@ def _macs_away(context: ToolContext) -> str:
 def _shown(group: _Group, names: frozenset[str], context: ToolContext | None) -> _Shown | None:
     in_run = group.tools & names
     if not in_run or (group.with_any and not group.with_any & names):
+        return None
+    if group.offered is not None and not group.offered():
         return None
     if group.cloud:
         computer = context.cloud_computer if context is not None else None

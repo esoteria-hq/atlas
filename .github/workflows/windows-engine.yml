@@ -1,0 +1,204 @@
+name: windows-engine
+# The engine on native Windows: its packages install from the lockfile, `atlas serve` starts on a
+# new profile and answers /health, then the engine tests that hold on Windows pass, the Windows
+# installer's among them. The list grows as each part of Atlas comes to Windows. pytest runs
+# directly, since scripts/check is bash. The installer is also read by PowerShell's parser on Linux.
+# A PR runs them on an x64 PC. Run by hand or by the desktop release, they run on an ARM PC too
+# (about 27 minutes to the x64 PC's 9), where the engine is the same x64 program under Windows 11's
+# emulation, as install.ps1 installs it (docs/adr/2026-12-04-an-arm-pc-runs-atlas-native-and-its-engine-as-x64.md),
+# and each PC also installs Atlas for real.
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit to check, by default the run's own
+        required: false
+        type: string
+  pull_request:
+    # Marking a PR ready runs its checks; turning it back into a draft cancels the run in progress.
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+    paths:
+      - "atlas/**"
+      - "tests/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - "scripts/install.ps1"
+      - "scripts/windows_service.py"
+      - ".github/workflows/windows-engine.yml"
+
+# A PR's newer push replaces its older run.
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  engine:
+    if: ${{ !github.event.pull_request.draft }} # a draft PR isn't checked until it's ready
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(github.event_name == 'pull_request' && '["windows-latest"]' || '["windows-latest", "windows-11-arm"]') }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ matrix.runner == 'windows-11-arm' && 50 || 30 }}
+    env:
+      # The engine reads and writes its text files in the default encoding, which is UTF-8 only
+      # in Python's UTF-8 mode on Windows.
+      PYTHONUTF8: "1"
+      # The x64 Python on every PC, as install.ps1 names it ($Python).
+      UV_PYTHON: cpython-3.12-windows-x86_64-none
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39
+      - run: uv sync --locked
+      - name: the engine's Python is x64
+        run: |
+          $built = .venv\Scripts\python.exe -c "import sysconfig; print(sysconfig.get_platform())"
+          "the engine's Python is built for $built, on a $env:PROCESSOR_ARCHITECTURE runner"
+          if ($built -ne "win-amd64") { throw "the engine's Python is built for $built, not x64" }
+      - name: atlas serve answers /health
+        run: |
+          $env:ATLAS_HOME = Join-Path $env:RUNNER_TEMP "atlas-home"
+          "windows-ci" | .venv\Scripts\atlas.exe token set
+          $logs = Join-Path $env:RUNNER_TEMP "serve"
+          $engine = Start-Process .venv\Scripts\atlas.exe -ArgumentList "serve", "--port", "8700" `
+            -RedirectStandardOutput "$logs.out" -RedirectStandardError "$logs.err" -NoNewWindow -PassThru
+          $deadline = (Get-Date).AddMinutes(5)
+          try {
+            while ($true) {
+              try {
+                $health = Invoke-RestMethod http://127.0.0.1:8700/health -Headers @{ Authorization = "Bearer windows-ci" }
+                $health | ConvertTo-Json -Depth 5
+                break
+              } catch {}
+              if ($engine.HasExited) { throw "atlas serve stopped with exit code $($engine.ExitCode)" }
+              if ((Get-Date) -gt $deadline) { throw "atlas serve didn't answer /health in five minutes" }
+              Start-Sleep -Seconds 1
+            }
+          } finally {
+            # uv's launcher holds the engine in a job object, so the engine goes with it.
+            Stop-Process -Id $engine.Id -Force
+            Get-Content "$logs.out", "$logs.err"
+          }
+      # install.ps1 picks an installed Google Chrome first, and PowerShell is told the real Program
+      # Files whatever the installer's tests say, so the runner's own is moved aside for them.
+      - name: the runner's Google Chrome moved aside
+        run: |
+          foreach ($folder in "$env:ProgramFiles\Google\Chrome", "${env:ProgramFiles(x86)}\Google\Chrome") {
+            if (Test-Path $folder) { Rename-Item $folder "$folder-aside"; "moved $folder aside" }
+          }
+      # Known to fail on Windows: the page renderer's tests need Poppler, which the runner lacks;
+      # Docker's mounted /documents is a Linux container's, its tests spell POSIX paths; and a
+      # file rewritten at its size with its modified time set back keeps its fingerprint, since
+      # st_ctime on Windows is when the file was made. The local files' link tests make symbolic
+      # links, which the runner's account, an administrator, may. pytest's own temporary folder is
+      # under AppData, where the engine reads nothing, so the tests make their homes elsewhere.
+      - name: engine tests that hold on Windows
+        run: >
+          uv run pytest -p no:cacheprovider -rs "--basetemp=$env:RUNNER_TEMP\pytest"
+          tests/test_file_locks.py
+          tests/test_no_follow.py
+          tests/test_config.py
+          tests/memory
+          tests/scripts/test_install_ps1.py
+          tests/scripts/test_windows_service.py
+          tests/test_child_processes.py
+          tests/integrations/test_document_office.py
+          tests/integrations/test_document_worker_family.py
+          tests/integrations/test_worker_memory_caps.py
+          tests/integrations/test_file_text.py
+          tests/integrations/test_file_parse.py
+          tests/integrations/test_document_titles.py
+          tests/integrations/test_document_font_size.py
+          tests/integrations/test_canvas_compiler.py
+          tests/integrations/test_git_scratch.py
+          tests/api/test_ws_message_files.py
+          tests/store/test_forget_hold.py
+          tests/store/test_rolodex_pages.py
+          tests/store/test_rolodex_pages_whole.py
+          tests/store/test_rolodex_half_made.py
+          tests/store/test_rolodex_held.py
+          tests/store/test_rolodex_page_checks.py
+          tests/store/test_rolodex_forget.py
+          tests/store/test_rolodex_forget_handles.py
+          tests/store/test_rolodex_forget_history.py
+          tests/store/test_rolodex_forget_other_pages.py
+          tests/store/test_rolodex_forget_reach.py
+          tests/store/test_rolodex_forgotten.py
+          tests/store/test_rolodex_forgotten_beyond_people.py
+          tests/tools/test_rolodex_forget_asks.py
+          tests/tools/test_rolodex_forget_held.py
+          tests/tools/test_rolodex_forget_keeps_out.py
+          tests/devices/test_local_folders.py
+          tests/devices/test_windows_folders.py
+          tests/devices/test_one_files_owner.py
+          tests/api/test_engine_files.py
+          tests/api/test_engine_file_search.py
+          tests/api/test_engine_device.py
+          tests/tools/test_own_work_engine_folders.py
+          --deselect tests/integrations/test_file_text.py::test_a_page_renders_as_a_jpeg_whose_long_side_is_what_the_model_takes
+          --deselect tests/integrations/test_file_text.py::test_a_page_the_pdf_doesnt_have_is_refused_with_a_reason
+          --deselect tests/devices/test_local_folders.py::test_the_mounted_documents_are_where_atlas_documents_names_them
+          --deselect "tests/api/test_engine_files.py::test_secrets_anywhere_in_an_open_folder_are_never_listed_searched_read_or_changed[mounted]"
+          --deselect tests/api/test_engine_files.py::test_files_read_refuses_a_file_that_changed_while_it_was_read
+      # Everything it downloads, Chrome for Testing among it: minutes and hundreds of megabytes, so
+      # only when run by hand or by the release, whether or not the tests passed.
+      - name: install.ps1 installs Atlas for real, then removes it
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
+        run: |
+          $env:ATLAS_HOME = Join-Path $env:RUNNER_TEMP "installed-home"
+          $dir = "$env:LOCALAPPDATA\atlas"
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install.ps1 -From $PWD -NoApp -Machine
+          $code = $LASTEXITCODE
+          if (Test-Path "$dir\install.log") { Get-Content "$dir\install.log" -Tail 40 }
+          if ($code -ne 0) { throw "install.ps1 exited $code" }
+          $built = & "$dir\code\.venv\Scripts\python.exe" -c "import sysconfig; print(sysconfig.get_platform())"
+          $chrome = ([xml](Get-Content -Raw "$dir\tasks\chrome.xml")).Task.Actions.Exec.Arguments -replace '.*--chrome ', ''
+          "installed engine's Python: $built; Atlas's Chrome: $chrome"
+          if ($built -ne "win-amd64") { throw "the installed engine's Python is built for $built, not x64" }
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install.ps1 -Uninstall -Machine
+          if ($LASTEXITCODE -ne 0) { throw "install.ps1 -Uninstall exited $LASTEXITCODE" }
+
+  # scripts/install.ps1 runs in Windows PowerShell 5.1, which reads a file without a BOM in the
+  # PC's own code page and knows none of PowerShell 7's newer syntax; pwsh 7 parses it here.
+  installer:
+    if: ${{ !github.event.pull_request.draft }} # a draft PR isn't checked until it's ready
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+      - name: the Windows installer parses, in ASCII, with Windows PowerShell 5.1's syntax
+        run: |
+          $file = "scripts/install.ps1"
+          $tokens = $null; $errors = $null
+          $ast = [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$tokens, [ref]$errors)
+          $problems = @($errors | ForEach-Object { "line $($_.Extent.StartLineNumber): $($_.Message)" })
+          $language = "System.Management.Automation.Language"
+          $newer = $ast.FindAll({
+              param($node)
+              $node -is "$language.TernaryExpressionAst" -or $node -is "$language.PipelineChainAst" -or
+              ($node -is "$language.BinaryExpressionAst" -and "$($node.Operator)" -eq "QuestionQuestion") -or
+              ($node -is "$language.AssignmentStatementAst" -and "$($node.Operator)" -eq "QuestionQuestionEquals") -or
+              ($node -is "$language.MemberExpressionAst" -and $node.NullConditional)
+            }, $true)
+          $problems += @($newer | ForEach-Object { "line $($_.Extent.StartLineNumber): PowerShell 7 only: $($_.Extent.Text)" })
+          $lines = [IO.File]::ReadAllLines((Resolve-Path $file))
+          for ($i = 0; $i -lt $lines.Count; $i++) {
+            if ($lines[$i] -match '[^\x00-\x7F]') { $problems += "line $($i + 1): not ASCII" }
+          }
+          $problems
+          if ($problems.Count -gt 0) { exit 1 }
+          "$file parses for Windows PowerShell 5.1"

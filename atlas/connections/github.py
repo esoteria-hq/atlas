@@ -23,6 +23,11 @@ async def request(line: Reach, method: str, path: str, body: dict[str, Any] | No
 
 
 async def available(line: Reach) -> list[dict[str, Any]]:
+    """The repositories the connection reaches: through the GitHub App, those it is installed
+    on that the user can see; with a token of the user's own, which carries GitHub's OAuth scopes
+    as the App's never does (a pasted one, or Esoteria's OAuth app's), the user's own."""
+    if line.connection.scopes:
+        return await _own(line)
     result: list[dict[str, Any]] = []
     for page in range(1, 11):
         body = await request(line, "GET", f"/user/installations?per_page=100&page={page}")
@@ -43,6 +48,19 @@ async def available(line: Reach) -> list[dict[str, Any]]:
         if len(installations) < 100:
             return list({int(r["id"]): r for r in result}.values())
     raise ProviderError("failed", "GitHub installation listing exceeded its bound.")
+
+
+async def _own(line: Reach) -> list[dict[str, Any]]:
+    result: list[dict[str, Any]] = []
+    for page in range(1, 11):
+        repos = cast(
+            list[dict[str, Any]],
+            await request(line, "GET", f"/user/repos?per_page=100&page={page}"),
+        )
+        result.extend(repos)
+        if len(repos) < 100:
+            return list({int(r["id"]): r for r in result}.values())
+    raise ProviderError("failed", "GitHub repository listing exceeded its bound.")
 
 
 async def repository(line: Reach, repository_id: int) -> dict[str, Any]:

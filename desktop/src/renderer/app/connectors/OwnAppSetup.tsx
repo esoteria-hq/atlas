@@ -3,8 +3,9 @@
 // a link to its page, the return address and scopes to copy into it, and its client ID and secret
 // to save; once saved, which app the sign-in goes through, with Change while nothing is connected.
 // Where Esoteria's desktop app signs in (the Mac download), the same setup folded under "Use your
-// own … app instead", and Change hands back to Atlas's app. The secret is masked as it is typed and
-// never shown again.
+// own … app instead", and Change hands back to Atlas's app; for an app that also takes a pasted
+// key (Linear), folded the same way under the key. The secret is masked as it is typed and never
+// shown again.
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { reason } from "../../api";
@@ -25,7 +26,17 @@ import { TypedField } from "./TypedField";
 const CLIENT_ID: KeyField = { id: "client_id", label: "Client ID" };
 const CLIENT_SECRET: KeyField = { id: "client_secret", label: "Client secret", secret: true };
 
-export function OwnAppSetup({ c, app }: { c: Connector; app: OwnClientApp }) {
+/** The own app's setup: the whole drawer where it is the only way in, else (`folded`) an
+ * alternative under the Connect or the key that already works. */
+export function OwnAppSetup({
+  c,
+  app,
+  folded = false,
+}: {
+  c: Connector;
+  app: OwnClientApp;
+  folded?: boolean;
+}) {
   const sources = useSources();
   const queries = useQueryClient();
   const [clientId, setClientId] = useState("");
@@ -51,7 +62,9 @@ export function OwnAppSetup({ c, app }: { c: Connector; app: OwnClientApp }) {
       <p className="m-0 text-body">
         {app.builtIn
           ? `To sign in through an app of your own instead of Atlas's, make it once in your ${c.name} account, then paste its client ID and secret here.`
-          : `This Atlas signs in to ${c.name} through an app of your own, made in your ${c.name} account. Make it once, then paste its client ID and secret here.`}
+          : folded
+            ? `To sign in to ${c.name} instead of pasting a key, make an app of your own once in your ${c.name} account, then paste its client ID and secret here.`
+            : `This Atlas signs in to ${c.name} through an app of your own, made in your ${c.name} account. Make it once, then paste its client ID and secret here.`}
       </p>
       <ol
         aria-label={`Making your ${c.name} app`}
@@ -107,15 +120,15 @@ export function OwnAppSetup({ c, app }: { c: Connector; app: OwnClientApp }) {
   );
 }
 
-/** Where Esoteria's desktop app signs in: the own app's steps, folded away under the Connect that
- * already works, for a user Atlas's app can't take (Google's cap on an unverified app) or whose
- * company wants its own. */
+/** The own app's steps, folded away under what already connects: the Connect where Esoteria's
+ * desktop app signs in, for a user Atlas's app can't take (Google's cap on an unverified app) or
+ * whose company wants its own; or the key, where only the user's own app could sign in. */
 export function OwnAppInstead({ c, app }: { c: Connector; app: OwnClientApp }) {
   return (
     <details className="text-meta text-ink-2">
       <summary className="cursor-pointer">Use your own {c.name} app instead</summary>
       <div className="pt-3">
-        <OwnAppSetup c={c} app={app} />
+        <OwnAppSetup c={c} app={app} folded />
       </div>
     </details>
   );

@@ -3,9 +3,9 @@
 import os
 import tempfile
 
-os.environ.setdefault(
+os.environ.setdefault(  # Windows has no user ID, but a temporary folder of each user's own
     "BROWSER_USE_CONFIG_DIR",
-    os.path.join(tempfile.gettempdir(), f"atlas-cloud-computer-{os.getuid()}"),
+    os.path.join(tempfile.gettempdir(), f"atlas-cloud-computer-{getattr(os, 'getuid', int)()}"),
 )
 os.environ["ANONYMIZED_TELEMETRY"] = "false"
 os.environ["BROWSER_USE_CLOUD_SYNC"] = "false"

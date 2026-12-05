@@ -80,8 +80,17 @@ export interface PastedKeys {
   asks?: ConnectorAsk[];
 }
 
+/** The key a connector that signs in takes instead (Linear's API key, Stripe's restricted key):
+ * in view beside Connect where only an admin may sign in, so anyone else connects by it; else
+ * folded under Connect. */
+export interface KeyInstead {
+  keys: PastedKeys;
+  shown: "beside" | "folded";
+}
+
 /** How a connector connects: a sign-in in the rep's browser (or, for one that takes either, a key
- * pasted instead: Stripe's restricted key), or keys Atlas checks before keeping. */
+ * pasted instead), or keys Atlas checks before keeping (with, for one Atlas could sign in to only
+ * through the user's own app, that app to set up instead). */
 export type HowItConnects =
   | {
       kind: "signIn";
@@ -100,7 +109,7 @@ export type HowItConnects =
        * own address (n8n) asks that address. */
       fields?: KeyField[];
       /** The key the rep may paste instead of signing in; absent where only the sign-in works. */
-      orKey?: PastedKeys | null;
+      orKey?: KeyInstead | null;
       /** Only an admin may sign in (Stripe's app): the rep can send their admin a link to sign
        * in with instead (`inviteAdmin`). */
       adminInvite?: boolean;
@@ -110,7 +119,13 @@ export type HowItConnects =
        * (`connectOwnApp`). */
       ownApp?: OwnApp | null;
     }
-  | ({ kind: "key" } & PastedKeys);
+  | ({
+      kind: "key";
+      /** The user's own app to sign in through instead, folded under the key: on an Atlas that
+       * can sign in to the connector only through one, before it is saved (a Self-hosted
+       * Atlas's Linear). */
+      ownApp?: OwnApp | null;
+    } & PastedKeys);
 
 /** The app a user registers with a provider in their own account, for an Atlas with no app of
  * Esoteria's there: one whose client Atlas signs in through, or one whose token the user pastes. */
@@ -139,6 +154,12 @@ export interface OwnClientApp {
  * is saved in its place (a pasted token is a connection of its own, so it never is). */
 export function signsInBuiltIn(app: OwnApp): boolean {
   return app.builtIn && (app.kind === "token" || app.clientId === null);
+}
+
+/** Whether Connect signs in at once: no own app is asked for, Esoteria's desktop app signs in, or
+ * the user's own app's client is saved. */
+export function signsInNow(app: OwnApp | null): boolean {
+  return !app || signsInBuiltIn(app) || (app.kind === "client" && app.clientId !== null);
 }
 
 /** An own app made from Atlas's manifest, for a provider whose sign-in can't come back to this
@@ -242,6 +263,15 @@ export interface SignInProblem {
 /** A link the rep sends their admin, who opens it to sign in for them: it works once, until
  * `expiresAt` (milliseconds). */
 export interface AdminLink {
+  url: string;
+  expiresAt: number;
+}
+
+/** The code a sign-in asks the user to type on the provider's page instead of a page that signs
+ * them in (GitHub's, through Esoteria's desktop app): that page, and until when the code works
+ * (milliseconds). */
+export interface SignInCode {
+  userCode: string;
   url: string;
   expiresAt: number;
 }

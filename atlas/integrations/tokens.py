@@ -7,7 +7,6 @@ the profile's own user can read it (`write_private`, which a profile's own sign-
 are kept by too). Secrets are never put in the database, logs or the wire.
 """
 
-import fcntl
 import json
 import logging
 import os
@@ -20,6 +19,7 @@ from typing import cast
 from atlas import paths
 from atlas.credential_values import remember
 from atlas.crm_account import CrmAccount
+from atlas.file_locks import LockFile
 from atlas.integrations.oauth_account import Account
 from atlas.workspace import Workspace
 
@@ -93,23 +93,21 @@ class TokensLock:
 
     def __init__(self, connection_id: str) -> None:
         self._path = paths.credentials_dir() / f"{connection_id}.lock"
-        self._held: int | None = None
+        self._held: LockFile | None = None
 
     def take(self) -> bool:
         """Hold the lock if no other process does; whether it is now held. Never waits."""
         _credentials_folder()
-        held = os.open(self._path, os.O_RDWR | os.O_CREAT, 0o600)
-        try:
-            fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            os.close(held)
+        held = LockFile(self._path)
+        if not held.take(wait=False):
+            held.close()
             return False
         self._held = held
         return True
 
     def release(self) -> None:
         if self._held is not None:
-            os.close(self._held)
+            self._held.close()
             self._held = None
 
 

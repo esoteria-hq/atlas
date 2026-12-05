@@ -36,8 +36,11 @@ async function descendants(root: number): Promise<number[]> {
 
 function ps(args: string[]): Promise<string> {
   return new Promise((resolve) => {
-    execFile("/bin/ps", args, { maxBuffer: 64 * 1024 * 1024 }, (_error, stdout) =>
-      resolve(stdout ?? ""),
+    execFile(
+      "/bin/ps",
+      args,
+      { maxBuffer: 64 * 1024 * 1024, windowsHide: true },
+      (_error, stdout) => resolve(stdout ?? ""),
     );
   });
 }

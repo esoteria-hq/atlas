@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from cloud_computer.async_cleanup import finish_cleanup
+from cloud_computer.file_flags import sync_folder
 
 Cookie = dict[str, Any]
 Items = dict[str, str]
@@ -318,11 +319,7 @@ def _save(path: Path, text: str) -> None:
     except BaseException:
         Path(temporary).unlink(missing_ok=True)
         raise
-    folder = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
-    try:
-        os.fsync(folder)
-    finally:
-        os.close(folder)
+    sync_folder(path.parent)
 
 
 def _remove_unfinished_writes(folder: Path) -> None:

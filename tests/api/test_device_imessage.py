@@ -176,7 +176,7 @@ def test_with_imessage_switched_on_for_no_mac_atlas_says_where_to_switch_it_on(
     rpc.events_until_complete()
 
     assert (
-        "iMessage isn't switched on for any of the user's Macs"
+        "iMessage isn't switched on for any of the user's computers"
         in (tool_output(fake_openai)["error"])
     )
 

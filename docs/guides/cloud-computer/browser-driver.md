@@ -77,7 +77,10 @@ connections from the browser/service UID.
   minutes, its caches deleted with it, and a page a Secure Form waits on kept (`this-computer.md`).
 
 - `chrome.py` passes only allowlisted runtime variables into Chrome, including task display and
-  clock settings. Arbitrary service variables and service credentials are not inherited.
+  clock settings, and on Windows the system folder and the user's own (`SYSTEMROOT`, without
+  which Chrome can't reach the network). What differs by platform (these, the flags only a Mac or
+  Linux reads, the user agent's platform) is one table, `_PLATFORMS`, and
+  `tests/test_chrome_on_each_platform.py` checks each platform's command line and environment. Arbitrary service variables and service credentials are not inherited.
   `tests/test_process_credentials.py` checks the actual child process and normal page reading;
   the terminal companion checks child-process environment isolation. The engine's value matcher
   stays on the engine; no provider secret is sent here for redaction.

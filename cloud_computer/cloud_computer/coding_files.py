@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from cloud_computer.file_flags import NOFOLLOW
 from cloud_computer.files import FileRefusal, Files, NoSuchFile, opened_folder
 
 # The home folder's folder a job's files are kept in, beside its repository.
@@ -55,7 +56,7 @@ _DOCUMENTS = frozenset(
 )
 # The most of any one text a transcript line keeps.
 _MOST_CHARS = 20_000
-_NOT_FOLLOWED = os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
+_NOT_FOLLOWED = NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
 
 
 @dataclass(frozen=True)

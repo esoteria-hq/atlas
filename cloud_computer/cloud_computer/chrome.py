@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import sys
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +35,13 @@ _CHROME_CANDIDATES = (
     "chromium",
     "chromium-browser",
 )
+# On Windows, Google Chrome for everyone (64-bit, then 32-bit) or for this user only, under the
+# folder each variable names. Chrome for Testing is never installed: the installer names it.
+_WINDOWS_CHROMES = (
+    ("PROGRAMFILES", Path("Google", "Chrome", "Application", "chrome.exe")),
+    ("PROGRAMFILES(X86)", Path("Google", "Chrome", "Application", "chrome.exe")),
+    ("LOCALAPPDATA", Path("Google", "Chrome", "Application", "chrome.exe")),
+)
 _FLAGS = (
     "--remote-debugging-address=127.0.0.1",
     "--remote-debugging-port=0",
@@ -41,7 +49,6 @@ _FLAGS = (
     "--no-default-browser-check",
     "--disable-sync",
     "--disable-save-password-bubble",
-    "--disable-dev-shm-usage",
     # The cloud computer's screen (spec: The machine); headless Chrome is the same size.
     "--window-size=1920,1200",
     # Sites wall off a browser that announces it is automated, as they walled off Old Atlas's
@@ -54,8 +61,6 @@ _FLAGS = (
     # window the user sees; this keeps its work and extension loading over the socket (seen in
     # Chrome 158 on macOS, ESO-621).
     "--test-type",
-    # Cookies are kept with Chrome's own key, never in a system keychain that would ask a person.
-    "--use-mock-keychain" if sys.platform == "darwin" else "--password-store=basic",
     # Each task keeps its own profile on the data disk, where an unbounded cache per task grows.
     "--disk-cache-size=67108864",
     # Chrome otherwise downloads its components (speech, suggestion models, safety lists) into
@@ -139,6 +144,43 @@ _RUNTIME_ENVIRONMENT = frozenset(
 )
 
 
+@dataclass(frozen=True, slots=True)
+class _Platform:
+    """What Chrome is given that differs by the platform it runs on: `flags` only it reads,
+    `environment` it needs there beside the runtime's, and `user_agent`, the platform token
+    Chrome's reduced user agent fixes for every Chrome there."""
+
+    flags: tuple[str, ...]
+    environment: frozenset[str]
+    user_agent: str
+
+
+# Cookies are kept with Chrome's own key, never in a system keychain that would ask a person;
+# Windows keeps them with the user's own (DPAPI), which asks nothing.
+_PLATFORMS = {
+    "darwin": _Platform(
+        ("--disable-dev-shm-usage", "--use-mock-keychain"),
+        frozenset(),
+        "Macintosh; Intel Mac OS X 10_15_7",
+    ),
+    "linux": _Platform(
+        ("--disable-dev-shm-usage", "--password-store=basic"), frozenset(), "X11; Linux x86_64"
+    ),
+    # Chrome can't reach the network without SystemRoot, and keeps its own files in the user's.
+    "win32": _Platform(
+        (),
+        frozenset(
+            {"SYSTEMROOT", "LOCALAPPDATA", "APPDATA", "USERPROFILE", "TEMP", "TMP", "PROGRAMFILES"}
+        ),
+        "Windows NT 10.0; Win64; x64",
+    ),
+}
+
+
+def _on(platform: str) -> _Platform:
+    return _PLATFORMS.get(platform, _PLATFORMS["linux"])
+
+
 def drop_caches(profile_dir: Path) -> None:
     """Delete Chrome's caches from a profile no Chrome has open."""
     for name in _CACHES:
@@ -156,11 +198,6 @@ class ChromeError(Exception):
     """Chrome can't be found or didn't start; the message says which, for an admin."""
 
 
-# Chrome's reduced user agent names only the platform, by a fixed token, and the major version:
-# what every Chrome on that platform says, a headless one excepted.
-_PLATFORM_TOKENS = {"darwin": "Macintosh; Intel Mac OS X 10_15_7", "linux": "X11; Linux x86_64"}
-
-
 def reduced_user_agent(executable: Path, *, platform: str = sys.platform) -> str:
     """The user agent a person's Chrome of `executable`'s major version sends on `platform`.
     Headless Chrome names itself `HeadlessChrome`, which DuckDuckGo, Brave and Google met with a
@@ -174,17 +211,22 @@ def reduced_user_agent(executable: Path, *, platform: str = sys.platform) -> str
     found = re.search(r"(\d+)\.\d+\.\d+\.\d+", said)
     if found is None:
         raise ChromeError(f"{executable} didn't say its version: {said.strip()!r}")
-    token = _PLATFORM_TOKENS.get(platform, _PLATFORM_TOKENS["linux"])
     return (
-        f"Mozilla/5.0 ({token}) AppleWebKit/537.36 (KHTML, like Gecko) "
+        f"Mozilla/5.0 ({_on(platform).user_agent}) AppleWebKit/537.36 (KHTML, like Gecko) "
         f"Chrome/{found.group(1)}.0.0.0 Safari/537.36"
     )
 
 
-def find_chrome(executable: Path | None = None) -> Path:
-    """`executable` if given, otherwise the first installed Chrome or Chromium."""
+def find_chrome(executable: Path | None = None, *, platform: str = sys.platform) -> Path:
+    """`executable` if given, otherwise the first Chrome or Chromium installed on `platform`."""
     if executable is not None:
         return executable
+    if platform == "win32":
+        for variable, place in _WINDOWS_CHROMES:
+            folder = os.environ.get(variable)
+            if folder and (Path(folder) / place).is_file():
+                return Path(folder) / place
+        raise ChromeError("No Google Chrome is installed on this computer.")
     for candidate in _CHROME_CANDIDATES:
         found = shutil.which(candidate) or (candidate if Path(candidate).is_file() else None)
         if found:
@@ -260,24 +302,10 @@ class Chrome:
         await asyncio.to_thread(drop_caches, self._profile_dir)
         port_file = self._profile_dir / "DevToolsActivePort"
         port_file.unlink(missing_ok=True)
-        arguments = [
-            f"--user-data-dir={self._profile_dir}",
-            *_FLAGS,
-            *self._proxy_flags,
-            *([f"--accept-lang={self._languages}"] if self._languages else []),
-            *([f"--user-agent={self._user_agent}"] if self._user_agent else []),
-        ]
-        if self._headless:
-            arguments.append("--headless=new")
+        arguments, environment = self.command()
         self._process = await asyncio.create_subprocess_exec(
-            *launch_arguments(
-                [str(find_chrome(self._executable)), *arguments, "about:blank"], self._group
-            ),
-            env={
-                name: value
-                for name, value in {**os.environ, **self._environment}.items()
-                if name in _RUNTIME_ENVIRONMENT
-            },
+            *launch_arguments(arguments, self._group),
+            env=environment,
             stdout=asyncio.subprocess.DEVNULL,
             stderr=asyncio.subprocess.DEVNULL,
         )
@@ -291,6 +319,29 @@ class Chrome:
             [each for each in extension_folders(EXTENSIONS) if extension_id(each) not in left_out]
         )
         return f"http://127.0.0.1:{port}"
+
+    def command(self, platform: str = sys.platform) -> tuple[list[str], dict[str, str]]:
+        """The command line and environment this Chrome starts with on `platform`: only the
+        runtime's settings cross into it, never the service's credentials."""
+        on = _on(platform)
+        arguments = [
+            str(find_chrome(self._executable, platform=platform)),
+            f"--user-data-dir={self._profile_dir}",
+            *_FLAGS,
+            *on.flags,
+            *self._proxy_flags,
+            *([f"--accept-lang={self._languages}"] if self._languages else []),
+            *([f"--user-agent={self._user_agent}"] if self._user_agent else []),
+            *(["--headless=new"] if self._headless else []),
+            "about:blank",
+        ]
+        allowed = _RUNTIME_ENVIRONMENT | on.environment
+        environment = {
+            name: value
+            for name, value in {**os.environ, **self._environment}.items()
+            if name in allowed
+        }
+        return arguments, environment
 
     async def load_extension(self, ext_id: str) -> bool:
         """Load the image's extension `ext_id` into this running Chrome, if it isn't already;

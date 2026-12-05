@@ -19,7 +19,7 @@ from dataclasses import dataclass
 
 from atlas import files_computer
 from atlas.devices import local_folders
-from atlas.devices.devices import Devices
+from atlas.devices.devices import ENGINE_DEVICE_ID, Devices
 from atlas.tools.on_the_mac import ask_mac
 from atlas.tools.registry import ToolContext, tool_error
 
@@ -37,8 +37,8 @@ _FOLDERS = {
 _AS_SWITCHED_ON = "Desktop, Documents, Downloads and iCloud Drive, as each is switched on"
 _OWN_REACH = (
     "Not read: {path} isn't in the folders the user leaves on for Files. Work Atlas starts on its"
-    " own reads only those folders ({folders}); the rest of the Mac only when the user asks. Leave"
-    " it, or ask the user in Atlas's chat."
+    " own reads only those folders ({folders}); the rest of the computer only when the user asks."
+    " Leave it, or ask the user in Atlas's chat."
 )
 _SEARCH_A_FOLDER = (
     "Not searched: work Atlas starts on its own searches only the folders the user leaves on for"
@@ -79,10 +79,12 @@ def open_folders(context: ToolContext, device_id: str | None) -> OpenFolders | N
     mac = next((d for d in devices.files_open() if device_id in (None, d.device_id)), None)
     if mac is None or mac.files_open is None:
         return None
+    # The engine's own Device's folders are where its computer keeps them, OneDrive's included.
+    own = mac.device_id == ENGINE_DEVICE_ID
     return OpenFolders(
         mac.device_id,
         [
-            _FOLDERS.get(folder) or local_folders.shown(folder)
+            (None if own else _FOLDERS.get(folder)) or local_folders.shown(folder)
             for folder in dict.fromkeys((*_FOLDERS, *local_folders.NAMES))
             if folder in mac.files_open
         ],

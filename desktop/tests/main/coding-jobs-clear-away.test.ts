@@ -134,6 +134,36 @@ describe("a finished Project folder job's side copy when Atlas starts", { timeou
     expect(worktrees(project)).toHaveLength(2);
   });
 
+  it("follows the branch its job renamed its Work branch to: kept while that is unmerged, gone once it is merged", async () => {
+    const { project, side, restarted } = await finished("branch-renamed", "none");
+
+    await restarted();
+    expect(existsSync(join(side, "fixed.txt"))).toBe(true);
+
+    git(project, "merge", "--quiet", "--ff-only", "feature/renamed");
+    await restarted();
+    expect(existsSync(side)).toBe(false);
+    expect(worktrees(project)).toHaveLength(1);
+    expect(git(project, "rev-parse", "--verify", "feature/renamed")).toBe(
+      git(project, "rev-parse", "main"),
+    );
+  });
+
+  it("is made again by a follow-up on the branch its job ended on", async () => {
+    const { project, side, reopen, ended } = await finished("branch-renamed", "none");
+    git(project, "merge", "--quiet", "--ff-only", "feature/renamed");
+    const again = reopen();
+    await again.clearAway();
+    expect(existsSync(side)).toBe(false);
+
+    await again.handlers["coding.reply"]({ job_id: JOB, prompt: "Fix mobile too" });
+    await until(() => ended.length === 2);
+
+    expect(ended[1]).toMatchObject({ state: "done", branch: "feature/renamed" });
+    expect(git(side, "rev-parse", "--abbrev-ref", "HEAD")).toBe("feature/renamed");
+    expect(git(project, "log", "--format=%s", "main..feature/renamed")).toBe("Fix the login loop");
+  });
+
   it("goes when the job committed nothing, what it left uncommitted with it", async () => {
     const { project, side, restarted } = await finished("leftover", "none");
     expect(existsSync(join(side, "half-done.txt"))).toBe(true);

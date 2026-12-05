@@ -1,15 +1,18 @@
-// Setting Atlas up on this computer: the app's own copy of scripts/install.sh, run as a person
-// would paste it but with `--no-app` (the app is here already) and `--machine`, whose
-// tab-separated lines (`step <id> <words>`, `note`, `next`, `done`, `failed <code> <words>`) say
-// how far it got (docs/adr/2026-11-29-a-self-hosted-atlas-installs-with-one-command.md). One run at
-// a time: a second ask joins the one going. While it runs the app counts as busy, so an update
-// never installs over it, and quitting stops it; the installer takes its lock back from a run
-// that was stopped.
+// Setting Atlas up on this computer: the app's own copy of scripts/install.sh (install.ps1 on
+// Windows), run as a person would paste it but with `--no-app` (the app is here already) and
+// `--machine`, whose tab-separated lines (`step <id> <words>`, `note`, `next`, `done`,
+// `failed <code> <words>`) say how far it got
+// (docs/adr/2026-11-29-a-self-hosted-atlas-installs-with-one-command.md). One run at a time: a
+// second ask joins the one going. While it runs the app counts as busy, so an update never
+// installs over it, and quitting stops it; the installer takes its lock back from a run that was
+// stopped.
 import { type ChildProcess, spawn } from "node:child_process";
+import { join } from "node:path";
 import { createInterface } from "node:readline";
 import type { NoBrowser, SetUp } from "../../shared/self-hosting";
 import type { Environment } from "../login-environment";
 import type { EsoteriaApps } from "./esoteria-apps";
+import { killTreeNow } from "../mac-commands/shell";
 
 /** The installer's exit code for an Atlas installed and running whose own Chrome didn't start
  * (scripts/install.sh, its head): setting up is done, with the installer's words for why (its
@@ -18,9 +21,55 @@ import type { EsoteriaApps } from "./esoteria-apps";
 const CHROME_DIDNT_START = 10;
 const NO_BROWSER_WORDS = "Atlas's Chrome didn't start, so Atlas can't browse the web yet.";
 
+/** Where the installer gets Atlas's code: a developer's source, or a packaged app's release tag. */
+export interface InstallerFlags {
+  readonly from?: string;
+  readonly ref?: string;
+}
+
+/** How this computer runs its installer, with the app's flags in that installer's spelling: bash
+ * runs install.sh; Windows PowerShell runs install.ps1, which Bypass lets run whatever the PC's
+ * policy for scripts is. */
+export function installerCommand(
+  platform: NodeJS.Platform,
+  script: string,
+  { from, ref }: InstallerFlags,
+): { program: string; args: string[] } {
+  if (platform === "win32") {
+    const args = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script];
+    args.push("-NoApp", "-Machine");
+    if (from) args.push("-From", from);
+    if (ref) args.push("-Ref", ref);
+    return { program: "powershell.exe", args };
+  }
+  const args = [script, "--no-app", "--machine"];
+  if (from) args.push("--from", from);
+  if (ref) args.push("--ref", ref);
+  return { program: "/bin/bash", args };
+}
+
+/** Where the app finds this computer's installer: in its resources once packaged
+ * (scripts/package-desktop.mjs puts it there, where Windows's uninstaller runs it too), the
+ * repository's in development. */
+export function installerPath({
+  platform,
+  packaged,
+  resources,
+  appPath,
+}: {
+  platform: NodeJS.Platform;
+  packaged: boolean;
+  resources: string;
+  appPath: string;
+}): string {
+  const name = platform === "win32" ? "install.ps1" : "install.sh";
+  return packaged ? join(resources, name) : join(appPath, "..", "scripts", name);
+}
+
 export interface InstallerPorts {
-  /** The installer: the app's own copy of scripts/install.sh. */
-  readonly script: string;
+  /** The installer, ready for a run: the app's own copy of scripts/install.sh, or install.ps1 on
+   * Windows. */
+  script(): string;
   /** What it runs with: the user's environment with a full PATH, and the app's ATLAS_HOME. */
   environment(): Promise<Environment>;
   /** The IDs of Esoteria's desktop apps the build carries, added to its environment alone (not the
@@ -32,8 +81,9 @@ export interface InstallerPorts {
   readonly releaseVersion?: string;
   /** The desktop's log: what the installer said, which the user never reads. */
   log(line: string): void;
-  /** The bash it runs under; macOS's own when not given. */
-  readonly bash?: string;
+  /** This computer, which picks the installer's program and how a run is stopped; the one the
+   * app runs on when not given. */
+  readonly platform?: NodeJS.Platform;
 }
 
 export interface Installer {
@@ -49,6 +99,7 @@ export interface Installer {
 }
 
 export function installer(ports: InstallerPorts): Installer {
+  const platform = ports.platform ?? process.platform;
   let state: SetUp = { phase: "idle" };
   let going: Promise<SetUp> | null = null;
   let child: ChildProcess | null = null;
@@ -60,16 +111,27 @@ export function installer(ports: InstallerPorts): Installer {
 
   const start = async (): Promise<SetUp> => {
     move({ phase: "running", step: null });
-    const args = [ports.script, "--no-app", "--machine"];
-    if (ports.from) args.push("--from", ports.from);
-    if (ports.releaseVersion) args.push("--ref", `refs/tags/desktop-v${ports.releaseVersion}`);
+    let script: string;
+    try {
+      script = ports.script();
+    } catch (error) {
+      ports.log(`[self-hosting] the installer couldn't be written out: ${String(error)}`);
+      move({ phase: "failed", code: null });
+      return state;
+    }
+    const { program, args } = installerCommand(platform, script, {
+      from: ports.from,
+      ref: ports.releaseVersion && `refs/tags/desktop-v${ports.releaseVersion}`,
+    });
     const env: Environment = { ...(await ports.environment()), ...ports.apps };
     return new Promise<SetUp>((resolve) => {
-      const running = spawn(ports.bash ?? "/bin/bash", args, {
+      const running = spawn(program, args, {
         env,
-        cwd: env["HOME"],
-        // Its own process group, so stopping it stops what it started (uv, git, curl).
-        detached: true,
+        cwd: env["HOME"] ?? env["USERPROFILE"],
+        // Its own process group on a Mac or Linux, so stopping it stops what it started (uv, git,
+        // curl); Windows stops its process tree by its pid.
+        detached: platform !== "win32",
+        windowsHide: true,
         stdio: ["ignore", "pipe", "pipe"],
       });
       child = running;
@@ -123,6 +185,10 @@ export function installer(ports: InstallerPorts): Installer {
     stopAll: () => {
       const pid = child?.pid;
       if (pid === undefined) return;
+      if (platform === "win32") {
+        killTreeNow(platform)(pid);
+        return;
+      }
       try {
         process.kill(-pid, "SIGTERM");
       } catch {

@@ -25,6 +25,8 @@ export type HelperRequest = { cmd: string } & Record<string, unknown>;
 const REQUEST_TIMEOUT_MS = 5_000;
 /** A permissions request that shows a prompt can hold the helper while the prompt is up. */
 const PROMPT_TIMEOUT_MS = 120_000;
+/** Past the helper's own 10 s for an app it opens to show its window (contract.md, Windows). */
+const LAUNCH_TIMEOUT_MS = 12_000;
 const FIRST_RESTART_MS = 1_000;
 const LONGEST_RESTART_MS = 30_000;
 
@@ -37,7 +39,8 @@ interface Pending {
  * Keeps one helper running. A helper that exits fails every request it owed with
  * `helper_exited`, and one that isn't on this computer at all (or can't be run) with
  * `helper_missing`, as does every request until a helper runs; one that leaves a request
- * unanswered for 5 s (two minutes for one that shows a permission prompt) is killed and fails them
+ * unanswered for 5 s (12 s for one that opens an app, two minutes for one that shows a permission
+ * prompt) is killed and fails them
  * with `helper_timeout` (replies carry no ids, so a late one would answer the wrong request).
  * Either way it is respawned after a backoff, and `keys` is armed again, with the latest requested chords, including a rollback requested while it was down; so is `watch-focus`, when it was last turned on.
  */
@@ -128,7 +131,8 @@ export class HelperClient {
     // A request that shows one of macOS's prompts waits as long as the user might take over it.
     const prompts =
       (request.cmd === "permissions" || request.cmd === "contacts-access") && request["request"];
-    const wait = prompts ? PROMPT_TIMEOUT_MS : REQUEST_TIMEOUT_MS;
+    const launches = request.cmd === "app-resolve" && request["launch"];
+    const wait = prompts ? PROMPT_TIMEOUT_MS : launches ? LAUNCH_TIMEOUT_MS : REQUEST_TIMEOUT_MS;
     const timer = setTimeout(() => this.retire(child, "helper_timeout"), wait);
     this.pending.push({ onReply, timer });
     child.stdin?.write(JSON.stringify(request) + "\n");

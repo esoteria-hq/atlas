@@ -75,6 +75,12 @@ case "$FAKE_AGENT" in
   links) ln -s "$FAKE_OUTSIDE/kept" escape && ln -s "$FAKE_OUTSIDE/kept" ../state/escape
     echo "$prompt" > fixed.txt && git add fixed.txt && git commit -qm "Fix the login loop";;
   leftover) echo "$prompt" > half-done.txt;;
+  branch-new) git checkout -q -b feature/x && echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
+  on-main) git checkout -q main && echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
+  branch-follow) git checkout -q -b feature/x origin/feature/x && echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
+  branch-renamed) echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop"
+    [ "$(git rev-parse --abbrev-ref HEAD)" = feature/renamed ] || git branch -m feature/renamed;;
+  detached) echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop" && git checkout -q --detach;;
   push-main) echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop"
     git push -q origin HEAD:refs/heads/main 2> ../state/push.txt; echo "pushed=$?" >> ../state/push.txt;;
   *) echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
@@ -370,6 +376,17 @@ export function mac(
     ended,
     commands,
   };
+}
+
+/** A branch the user pushed to the test's GitHub from a clone of their own, a commit past `main`:
+ * its commit. */
+export function pushedByTheUser(scratch: string, github: string, branch: string): string {
+  const theirs = mkdtempSync(join(scratch, "theirs-"));
+  git(scratch, "clone", "--quiet", github, theirs);
+  git(theirs, "checkout", "--quiet", "-b", branch);
+  git(theirs, "commit", "--quiet", "--allow-empty", "-m", "The user's own");
+  git(theirs, "push", "--quiet", "origin", branch);
+  return git(github, "rev-parse", `refs/heads/${branch}`);
 }
 
 /** The user's Project folder in the test's home, and the files git keeps of it that a job never

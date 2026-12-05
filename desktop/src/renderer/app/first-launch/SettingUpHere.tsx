@@ -44,7 +44,7 @@ export function SettingUpHere() {
         <h1 className="m-0 font-display text-page font-normal">
           Setting up Atlas on this {computer}
         </h1>
-        <p className="m-0 text-body text-ink-2">About a minute, once. You can leave this open.</p>
+        <p className="m-0 text-body text-ink-2">A few minutes, once. You can leave this open.</p>
       </div>
       {failure ? (
         <div className="flex max-w-[52ch] flex-col items-center gap-4">

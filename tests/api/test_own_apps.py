@@ -116,7 +116,7 @@ def test_a_connector_with_no_own_app_steps_offers_none(rpc: Rpc) -> None:
     connectors = rpc.call("connector.list")["connectors"]
 
     github = next(c for c in connectors if c["id"] == "github")
-    assert github["own_app"] is None
+    assert github.get("own_app") is None
     with pytest.raises(RpcError) as refused:
         _save(rpc, "github")
     assert "GitHub" in refused.value.message
