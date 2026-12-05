@@ -275,6 +275,38 @@ def first_fill(database: sqlite3.Connection, devices: Devices | None) -> rolodex
     )
 
 
+@dataclass(frozen=True)
+class _Standing:
+    """What a tick that may start a reading found: the sources owed a first fill (those it reads
+    back itself in `read_by_it`), the connections the Rolodex reads, what is left of the first
+    fill's limit and the day's, whether the first fill's limit pays for a reading (`filling`) and
+    whether its next may start now with the batch it is handed (`fill_next`)."""
+
+    now: float
+    local: datetime
+    day: str
+    reading_time: str
+    read: list[Connection]
+    owed: list[Owed]
+    read_by_it: list[Owed]
+    least: float
+    fill_left: float | None
+    day_left: float | None
+    filling: bool
+    fill_next: bool
+    batch: list[Person]
+
+    @property
+    def hour_carries_fill(self) -> bool:
+        """The first fill's limit can't pay for a reading while a source read from its envelopes
+        still owes one, so the hour's reading reads whoever waits."""
+        return not self.filling and any(each.from_envelopes for each in self.owed)
+
+    @property
+    def fill_owes_documents(self) -> bool:
+        return any(each.source == _documents() for each in self.owed)
+
+
 class RolodexReadings:
     """The readings tick, a step of each pass (`api.own_work`)."""
 
@@ -289,24 +321,44 @@ class RolodexReadings:
         self._documents_changed = False
 
     def tick(self, now: float) -> None:
-        """Start the reading that is due, if any and none is at work."""
-        database = self._database
+        """Start the reading that is due, if any and none is at work: the stages in this order,
+        until one says the tick stops."""
         local = datetime.fromtimestamp(now, ZoneInfo(clock_zone(None)))
-        if not self._carried:
-            ensure_folder()
-            with contextlib.suppress(Refused):
-                upgrade_rules()
-                carry_over(database, today=local.date())
-                self._carried = True
+        self._carry_over_once(local)
+        if not self._land_ended_readings(local):
+            return
+        self._refresh_touches(now)
+        standing = self._standing(now, local)
+        self._ask_documents_changed(local, standing.fill_owes_documents)
+        if not self._start_daily(standing):
+            return
+        if not self._start_first_fill(standing):
+            return
+        self._start_glances(standing)
+
+    def _carry_over_once(self, local: datetime) -> None:
+        if self._carried:
+            return
+        ensure_folder()
+        with contextlib.suppress(Refused):
+            upgrade_rules()
+            carry_over(self._database, today=local.date())
+            self._carried = True
+
+    def _land_ended_readings(self, local: datetime) -> bool:
+        """Land each ended reading's changes once its check allows, say in log.md how each one
+        that stopped short ended, and settle the batches of those that landed. Whether the tick
+        goes on: not while a reading waits on its check or one is at work."""
         waiting = self._checks.tick(local)
         held = self._checks.held()
         self._note_stopped(local, held)
-        if batches.settle_ended(database, held, self._checks.clashed):
+        if batches.settle_ended(self._database, held, self._checks.clashed):
             self._touches_owed = True
         self._checks.settled()
-        if waiting or rolodex_readings.at_work(database):
-            return
-        self._refresh_touches(now)
+        return not waiting and not rolodex_readings.at_work(self._database)
+
+    def _standing(self, now: float, local: datetime) -> _Standing:
+        database = self._database
         read = [
             each
             for each in list_connections(database)
@@ -318,8 +370,8 @@ class RolodexReadings:
         owed = owed_fills(database, self._devices)
         least = least_reserved(config.language_model().model, RUN_ANSWER_TOKENS)
         spent = rolodex_readings.spent(database, "first_fill")
-        left = rolodex_readings.left_of(settings.first_fill_usd, spent)
-        filling = bool(owed) and rolodex_readings.pays(database, left, least, "first_fill")
+        fill_left = rolodex_readings.left_of(settings.first_fill_usd, spent)
+        filling = bool(owed) and rolodex_readings.pays(database, fill_left, least, "first_fill")
         day_spent = rolodex_readings.spent(database, *DAILY, day=day)
         day_left = rolodex_readings.left_of(settings.daily_usd, day_spent)
         settling = self._devices is not None and self._devices.files_changing(_FOLDERS_SETTLE)
@@ -335,35 +387,83 @@ class RolodexReadings:
         )
         batch = batches.next_batch(database) if fill_next else []
         read_by_it = [each for each in owed if not each.from_envelopes]
-        fill_next = fill_next and bool(batch or read_by_it)
-        self._ask_documents_changed(local, owed)
-        due = self._due(local, settings.reading_time, owed, filling, read, fill_next=fill_next)
-        if due is not None and rolodex_readings.pays(database, day_left, least, *DAILY, day=day):
-            kind, words, uploads, batch, folders = due
-            reading = self._start(kind, day_left, words, day, now, uploads, folders=folders)
-            if reading is not None:
-                batches.give(database, reading, batch)
-                if kind == "documents":
-                    self._documents_changed = False
-            return
-        if fill_next:
-            words = _first_fill_words(
-                local.date(),
-                read_by_it,
-                batches.batch_words(database, batch),
-                rolodex_computers.on_each(database),
-            )
-            begun = _owed_as_begun(owed, to_read.waiting(database))
-            documents = any(each.source == _documents() for each in owed)
-            folders = rolodex_folders.open_now(self._devices) if documents else None
-            reading = self._start("first_fill", left, words, day, now, owed=begun, folders=folders)
-            if reading is not None:
-                batches.give(database, reading, batch)
-            return
-        new = when_due.glances_due(database, local)
+        return _Standing(
+            now=now,
+            local=local,
+            day=day,
+            reading_time=settings.reading_time,
+            read=read,
+            owed=owed,
+            read_by_it=read_by_it,
+            least=least,
+            fill_left=fill_left,
+            day_left=day_left,
+            filling=filling,
+            fill_next=fill_next and bool(batch or read_by_it),
+            batch=batch,
+        )
+
+    def _start_daily(self, standing: _Standing) -> bool:
+        """Start the first reading due of those the day's limit pays for. Whether the tick goes
+        on: only when none is due or the day's limit can't pay for it."""
+        database = self._database
+        due = self._daily_due(standing)
+        left, day = standing.day_left, standing.day
+        if due is None or not rolodex_readings.pays(
+            database, left, standing.least, *DAILY, day=day
+        ):
+            return True
+        kind, words, uploads, batch, folders = due
+        reading = self._start(kind, left, words, day, standing.now, uploads, folders=folders)
+        if reading is not None:
+            batches.give(database, reading, batch)
+            if kind == "documents":
+                self._documents_changed = False
+        return False
+
+    def _start_first_fill(self, standing: _Standing) -> bool:
+        """Start the first fill's next reading, on its own limit. Whether the tick goes on: only
+        when it may not start now."""
+        if not standing.fill_next:
+            return True
+        database = self._database
+        words = _first_fill_words(
+            standing.local.date(),
+            standing.read_by_it,
+            batches.batch_words(database, standing.batch),
+            rolodex_computers.on_each(database),
+        )
+        begun = _owed_as_begun(standing.owed, to_read.waiting(database))
+        folders = rolodex_folders.open_now(self._devices) if standing.fill_owes_documents else None
+        reading = self._start(
+            "first_fill",
+            standing.fill_left,
+            words,
+            standing.day,
+            standing.now,
+            owed=begun,
+            folders=folders,
+        )
+        if reading is not None:
+            batches.give(database, reading, standing.batch)
+        return False
+
+    def _start_glances(self, standing: _Standing) -> None:
+        """Start a reading of Glances, which no limit caps, so it comes after every reading a limit
+        pays for and a backlog of Glances holds none of them up."""
+        local = standing.local
+        new = when_due.glances_due(self._database, local)
         if new is not None:
             words = _glances_words(local, new.glances)
-            self._start("glances", None, words, day, now, glances_to=new.read_to, notes=False)
+            self._start(
+                "glances",
+                None,
+                words,
+                standing.day,
+                standing.now,
+                glances_to=new.read_to,
+                notes=False,
+            )
 
     def _refresh_touches(self, now: float) -> None:
         query = "SELECT coalesce(max(rowid), 0) FROM rolodex_items"
@@ -386,31 +486,30 @@ class RolodexReadings:
                     write([Change(LOG, log.text + heading, log.version)], by="atlas", why=said)
                     rolodex_readings.noted(self._database, reading)
 
-    def _due(
-        self,
-        local: datetime,
-        reading_time: str,
-        owed: list[Owed],
-        filling: bool,
-        read: list[Connection],
-        *,
-        fill_next: bool,
+    def _daily_due(
+        self, standing: _Standing
     ) -> (
         tuple[ReadingKind, str, tuple[tuple[str, int], ...], list[Person], list[str] | None] | None
     ):
+        """The first due of the hour's reading, one of files handed in and one of the documents,
+        with the people and the folders it is handed."""
         database = self._database
-        fill_left = not filling and any(each.from_envelopes for each in owed)
+        local, reading_time, read = standing.local, standing.reading_time, standing.read
         hourly = when_due.hour_due(
-            database, local, reading_time, read, fill_next=fill_next, fill_left=fill_left
+            database,
+            local,
+            reading_time,
+            read,
+            fill_next=standing.fill_next,
+            fill_left=standing.hour_carries_fill,
         )
         if hourly is not None:
             slack = [each for each in read if how_read(each.provider) == "from_connecting"]
-            read_by_it = [each for each in owed if not each.from_envelopes]
             batch = batches.next_batch(database, hourly=True)
             words = _hourly_words(
                 local,
-                read_by_it,
-                filling=filling,
+                standing.read_by_it,
+                filling=standing.filling,
                 slack=slack if hourly else [],
                 days=hourly,
                 reading_time=reading_time,
@@ -430,21 +529,20 @@ class RolodexReadings:
         if handed_in:
             uploads = tuple((u.id, u.lines) for u in handed_in)
             return "upload", _upload_words(handed_in), uploads, [], None
-        documents_filling = any(each.source == _documents() for each in owed)
-        if self._documents_open() and not documents_filling:
+        if self._documents_open() and not standing.fill_owes_documents:
             each = rolodex_computers.on_each(self._database)
             if self._mac_on_line() and rolodex_readings.documents_owed(self._database):
                 return "documents", _documents_words() + each, (), [], None
             if self._documents_changed:
                 return "documents", _changed_words() + each, (), [], None
-            unread = self._folders_unread(local.timestamp(), owed)
+            unread = self._folders_unread(local.timestamp())
             if unread:
                 back_to = _years_back(local.date(), _DOCUMENT_YEARS)
                 words = rolodex_folders.words(unread, back_to) + each
                 return "documents", words, (), [], unread
         return None
 
-    def _ask_documents_changed(self, local: datetime, owed: list[Owed]) -> None:
+    def _ask_documents_changed(self, local: datetime, fill_owes_documents: bool) -> None:
         hour = local.replace(minute=0, second=0, microsecond=0).timestamp()
         since = rolodex_readings.documents_last_read(self._database)
         if (
@@ -454,7 +552,7 @@ class RolodexReadings:
             or self._documents_changed
             or (self._asking is not None and not self._asking.done())
             or not self._documents_open()
-            or any(each.source == _documents() for each in owed)
+            or fill_owes_documents
         ):
             return
         self._documents_asked = hour
@@ -494,12 +592,10 @@ class RolodexReadings:
     def _mac_on_line(self) -> bool:
         return self._devices is not None and rolodex_computers.mac_on_line(self._devices)
 
-    def _folders_unread(self, now: float, owed: list[Owed]) -> list[str]:
+    def _folders_unread(self, now: float) -> list[str]:
         opened = rolodex_folders.open_now(self._devices)
-        if (
-            not opened
-            or any(each.source == _documents() for each in owed)
-            or (self._devices is not None and self._devices.files_changing(_FOLDERS_SETTLE))
+        if not opened or (
+            self._devices is not None and self._devices.files_changing(_FOLDERS_SETTLE)
         ):
             return []
         return rolodex_folders.unread(self._database, opened, now)
