@@ -6,6 +6,7 @@ from contextlib import closing
 from datetime import UTC, timedelta
 from typing import Any
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -14,7 +15,7 @@ from atlas.api.google_observers import position_key
 from atlas.integrations import google_channel_bindings as channels
 from atlas.store import db, source_wakes
 from tests.api.model_calls import wait_calls
-from tests.api.rpc import Rpc
+from tests.api.rpc import Rpc, RpcError
 from tests.api.test_google_events import ROUTE as GOOGLE_ROUTE
 from tests.api.test_google_events import configured as google_configured
 from tests.api.test_graph_events import configured as graph_configured
@@ -108,6 +109,54 @@ def test_whole_drive_coverage_accepts_an_exact_file_change_routine(
     wait_calls(rpc, fake_openai, 2)
 
     assert "buyer approved phase two" in str(fake_openai.requests[-1]["input"])
+
+
+def test_a_drive_file_routine_saves_again_unchanged_while_google_is_unreachable(
+    rpc: Rpc,
+    browser: TestClient,
+    fake_google: FakeGoogle,
+    fake_openai: FakeOpenAI,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    account = google_configured(rpc, browser, fake_google, fake_openai, "drive", ["my-drive"])
+    fake_google.drive("rep@acme.com").add(  # allow-word: rep
+        DriveFile("proposal-id", "Proposal", "application/vnd.google-apps.document")
+    )
+
+    def on(resource: str, name: str) -> dict[str, Any]:
+        return {
+            "name": name,
+            "instruction": "Prepare the next step when this proposal changes.",
+            "enabled": False,
+            "trigger": {
+                "kind": "event",
+                "source": "google.drive",
+                "connection_id": account,
+                "resource": resource,
+            },
+        }
+
+    saved = rpc.call("routine.save", on("proposal-id", "Proposal changed"))["routine"]
+
+    async def unreachable(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("Google is unreachable", request=request)
+
+    monkeypatch.setattr(fake_google, "handle_async_request", unreachable)
+    renamed = rpc.call(
+        "routine.save",
+        {
+            **on("proposal-id", "The proposal changed"),
+            "id": saved["id"],
+            "expected_revision": saved["revision"],
+        },
+    )["routine"]
+    with pytest.raises(RpcError) as refused:
+        rpc.call("routine.save", on("pricing-id", "Pricing changed"))
+
+    assert renamed["name"] == "The proposal changed"
+    assert refused.value.message.startswith(
+        "Atlas couldn't look at the file in Google Drive just now"
+    )
 
 
 def test_outlook_meetings_beyond_the_first_calendar_page_still_wake_before_start(
