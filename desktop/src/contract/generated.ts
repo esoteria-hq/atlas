@@ -1045,7 +1045,7 @@ export interface ArtifactVerification {
 
 /** A published file's Drive file, the rep's own file in their Atlas folder. */
 export interface DriveFileView {
-  provider: MailProvider;
+  provider: AccountProvider;
   account: string;
   app: string;
   link: string;
@@ -1156,7 +1156,7 @@ export interface ArtifactSheetsResult {
 
 /** Where a saved file is in the rep's drive: whose, and its link. */
 export interface DrivePlaceView {
-  provider: MailProvider;
+  provider: AccountProvider;
   url: string;
 }
 
@@ -5082,7 +5082,7 @@ export type WhyMeetingUnwritten = WhyUnwritten | "failed";
 
 export interface CalendarAccount {
   id: string;
-  provider: MailProvider;
+  provider: AccountProvider;
   address: string;
 }
 

@@ -6,9 +6,9 @@ from uuid import UUID, uuid4
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from atlas.api.contracts.account import AccountProvider
 from atlas.api.contracts.approvals import ApprovalCard, DecisionBy
 from atlas.api.contracts.compose import OnScreen
-from atlas.api.contracts.rep import MailProvider
 from atlas.api.contracts.request_keys import Keyed
 
 
@@ -26,7 +26,7 @@ type WhyMeetingUnwritten = WhyUnwritten | Literal["failed"]
 
 class CalendarAccount(Wire):
     id: str
-    provider: MailProvider
+    provider: AccountProvider
     address: str
 
 
