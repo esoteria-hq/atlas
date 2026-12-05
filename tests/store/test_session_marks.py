@@ -107,3 +107,52 @@ def test_a_chat_turn_that_answered_with_a_card_waiting_still_needs_the_user() ->
         approval_attention.back_now(database, card.id, 5)
         approvals.dismiss(database, card.id, now=6, by="pressed")
         assert chat_turns.marks(database, now=7) == {}
+
+
+def _email_card(database: sqlite3.Connection, call: str) -> str:
+    from atlas.store import approvals
+
+    return approvals.create_card(
+        database,
+        session_id="one",
+        tool_call_id=call,
+        connection_id=None,
+        account="rep@acme.com",
+        kind="email.send",
+        payload={"to": ["priya@acme.com"], "subject": "Hi", "body": "Hi"},
+        summary="Email to priya@acme.com: Hi",
+        now=2,
+    ).id
+
+
+def test_a_chat_with_one_card_set_aside_and_another_waiting_still_needs_the_user() -> None:
+    from atlas.store import approval_attention
+
+    with closing(connect()) as database:
+        sessions.create_session(database, "one", source="chat", model="gpt-6-luna", now=1)
+        sessions.add_message(database, "one", sessions.Message("user", "Email Priya"), now=1)
+        job = _job(database)
+        aside = _email_card(database, "call-1")
+        _email_card(database, "call-2")
+        tasks.finish(database, job, "waiting", now=2, wait_reason="approval")
+
+        approval_attention.set_aside(database, aside, until=10_000)
+
+        assert chat_turns.marks(database, now=5) == {"one": "needs_you"}
+
+
+def test_a_chat_turn_that_answered_with_its_card_going_out_is_working() -> None:
+    from atlas.store import action_reviews, approvals
+
+    with closing(connect()) as database:
+        sessions.create_session(database, "one", source="chat", model="gpt-6-luna", now=1)
+        sessions.add_message(database, "one", sessions.Message("user", "Email Priya"), now=1)
+        job = _job(database)
+        card = _email_card(database, "call-1")
+        action_reviews.bind(database, card, job)
+        tasks.finish(database, job, "completed", now=2)
+        found = approvals.find_card(database, card)
+        assert found is not None
+
+        assert approvals.start_sending(database, card, found.payload, now=3, by="pressed")
+        assert chat_turns.marks(database, now=5) == {"one": "working"}
