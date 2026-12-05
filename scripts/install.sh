@@ -1546,29 +1546,32 @@ start_chrome_service() {
 }
 
 # What port $1's /activity answers this profile's key: 200 from its own Atlas's Chrome, another
-# code from anything else there (another user's Atlas's Chrome refuses it), 000 with nothing there.
+# code from anything else there (another user's Atlas's Chrome refuses it; 000 from a program that
+# answers no HTTP within 5 s), nothing when nothing listens there (curl's 7).
 chrome_answer() {
-  curl -s -o /dev/null -w '%{http_code}' \
+  chrome_status=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 \
     -H "Authorization: Bearer $(cat "$atlas_home/credentials/atlas-chrome.key" 2>/dev/null)" \
-    "http://127.0.0.1:$1/activity" 2>/dev/null
+    "http://127.0.0.1:$1/activity" 2>/dev/null)
+  [ $? = 7 ] || printf '%s' "$chrome_status"
 }
 
 # Sets chrome_port to where Atlas's Chrome listens: the port this install chose before, else
-# $CHROME_PORT, or, while that is the engine's port or something but this profile's own Chrome
-# answers there (another user's Atlas on this computer), the next one, remembered in the settings.
+# $CHROME_PORT, or, while that is the engine's port or any program but this profile's own Chrome
+# listens there (another user's Atlas's Chrome among them), the next one, remembered in the
+# settings.
 choose_chrome_port() {
   wanted=${saved_chrome_port:-$CHROME_PORT}
   chrome_port=$wanted
   while [ "$chrome_port" -lt $((wanted + 100)) ]; do
     if [ "$chrome_port" != "$port" ]; then
-      case "$(chrome_answer "$chrome_port")" in "" | 000 | 200) break ;; esac
+      case "$(chrome_answer "$chrome_port")" in "" | 200) break ;; esac
     fi
     chrome_port=$((chrome_port + 1))
   done
   if [ "$wanted" = "$port" ]; then
     say_note "Atlas's engine has port $wanted, so Atlas's Chrome listens on $chrome_port."
   elif [ "$chrome_port" != "$wanted" ]; then
-    say_note "Another Atlas on this computer has port $wanted, so this one's Chrome listens on $chrome_port."
+    say_note "Another program on this computer has port $wanted, so Atlas's Chrome listens on $chrome_port."
   fi
 }
 
