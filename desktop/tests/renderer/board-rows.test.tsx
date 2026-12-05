@@ -98,6 +98,20 @@ describe("Operations' Still open", () => {
     expect(rows).toHaveLength(2);
   });
 
+  it("opens every open item on All, reading past the first page", async () => {
+    const engine = engineWith();
+    engine.openItems.items = Array.from({ length: 63 }, (_, i) =>
+      openItem(`item-${i}`, `Open item ${i + 1}`),
+    );
+    const { user } = await open(engine, "Operations");
+    const shelf = await screen.findByRole("region", { name: /^Still open/ });
+    await user.click(within(shelf).getByRole("button", { name: "All 63" }));
+    await waitFor(() =>
+      expect(within(shelf).getAllByRole("button", { name: /^Open item/ })).toHaveLength(63),
+    );
+    expect(within(shelf).getByRole("button", { name: "Open item 63" })).toBeVisible();
+  });
+
   it("draws nothing while the read fails, and the page still draws", async () => {
     const failing = engineWith();
     failing.openItems.items = [LEASE];
