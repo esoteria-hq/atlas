@@ -27,6 +27,7 @@ COPIED = (
     "scripts/affected_tests.py",
     "scripts/formal.py",
     "scripts/shard_parts.py",
+    "scripts/prompt_sources.py",
     "scripts/suppressions.py",
     "scripts/user_facing_words.py",
     "scripts/workaround_comments.py",
