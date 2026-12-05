@@ -48,7 +48,11 @@ extend-exclude = ["coding_agent/skills"]
 # PGH003 and PGH004: a suppression names the rule it silences; RUF100: and that rule still fires.
 select = [
   "E", "F", "I", "B", "UP", "SIM", "BLE", "ASYNC", "D100", "D104", "PGH003", "PGH004", "RUF100",
+  "TID251",
 ]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"atlas".msg = "the service and its tests never import the engine: share a shape through wire.json or an example file both sides read, as tests/tunnel_frames.json is"
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["D100", "D104"]
@@ -119,3 +123,6 @@ name = "The service never imports the engine"
 type = "forbidden"
 source_modules = ["cloud_computer"]
 forbidden_modules = ["atlas"]
+broken_contract_guidance = """\
+Fix: share a shape through wire.json or an example file both sides read, as \
+tests/tunnel_frames.json is, never by importing the engine."""
