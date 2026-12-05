@@ -136,6 +136,7 @@ def decided_cards(database: sqlite3.Connection) -> list[Entry]:
                 yes=_words(kind, payload).yes(payload),
                 task_id=str(task_id) if task_id else None,
                 undo=undo,
+                session_id=session_id,
             )
         )
     return entries

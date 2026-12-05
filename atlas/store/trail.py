@@ -124,6 +124,8 @@ class Entry:
     # The task whose work it was, where the store knows it; a Wake-up's end reads its Results by
     # it (`wake_up_ends`).
     task_id: str | None = None
+    # The session it was done or made in, where the store knows it: its work area is that chat's.
+    session_id: str | None = None
     # The user's Undo of it: offered while it can be pressed, undone once it took; None for
     # anything with no Undo (a skill the review saved itself has one, `trail_cards`).
     undo: Undo | None = None
@@ -369,6 +371,7 @@ def files(database: sqlite3.Connection) -> list[Entry]:
                 detail=f"{kind} · from “{title}”" if title else kind,
                 origin="file",
                 link=Link("file", file.id),
+                session_id=file.session_id,
             )
         )
     return entries
@@ -424,6 +427,7 @@ def drafts(database: sqlite3.Connection) -> list[Entry]:
             origin="email_draft",
             link=Link("session", draft.session_id),
             by=By("asked"),
+            session_id=draft.session_id,
         )
         for draft in saved_drafts.all_saved(database)
     ]

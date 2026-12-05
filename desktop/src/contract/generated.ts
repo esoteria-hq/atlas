@@ -870,6 +870,7 @@ export interface ApprovalCard {
   financial?: FinancialView | null;
   id: string;
   session_id: string;
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
   content_revision?: number;
   state_revision?: number;
   review_problem?: string | null;
@@ -1042,6 +1043,7 @@ export interface ArtifactView {
   task_id: string;
   session_id: string;
   root_session_id?: string | null;
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
   reply_id: number | null;
   name: string;
   kind: ArtifactKind;
@@ -1396,6 +1398,7 @@ export interface DocumentSummary {
   page?: boolean;
   routine_id?: string | null;
   session_id?: string | null;
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
   sources?: DocumentSource[];
   more_sources?: number;
 }
@@ -1419,6 +1422,7 @@ export interface Document {
   page?: boolean;
   routine_id?: string | null;
   session_id?: string | null;
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
   sources?: DocumentSource[];
   more_sources?: number;
   body: string;
@@ -1675,6 +1679,7 @@ export interface CampaignView {
   status: string;
   origin_task_id: string;
   session_id: string;
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
   plan: CampaignPlanView;
   skill_versions: { [key: string]: string };
   progress: CampaignProgressView;
@@ -3649,6 +3654,7 @@ export type OpenItemTracking = "active" | "paused" | "stopped";
 /** The work behind Atlas cards: its result card's heading (`title`) */
 export interface ExecutionCard {
   financial?: FinancialView | null;
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
   needs_you?: boolean;
   urgency?: "now" | "today" | "whenever" | null;
   ends?: CardEnd | null;
@@ -7265,8 +7271,11 @@ export interface SecureFormResult {
 
 // atlas.api.contracts.sessions: WebSocket methods for live sessions: session.create, .resume, .interrupt and prompt.submit.
 
+/** A new chat; one started from an area page says the `area`, and the `starter` (its skill's */
 export interface SessionCreateParams {
   request_key?: string | null;
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
+  starter?: string | null;
 }
 
 /** The session's events are numbered from 1 in `epoch`, its numbering. */
@@ -7606,6 +7615,7 @@ export interface SessionListEntry {
   preview: string;
   last_activity_at: number;
   last_reply_at: number | null;
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
 }
 
 /** The rep's chat sessions, most recently active first. */
@@ -7842,6 +7852,7 @@ export interface TaskView {
   steps?: TaskStepView[];
   id: string;
   session_id: string;
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
   instruction: string;
   parent_id: string | null;
   subagent_type?: string | null;
@@ -8104,6 +8115,7 @@ export interface TrailRecord {
   covers?: number;
   yes_word?: string | null;
   undo?: TrailUndo | null;
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
 }
 
 /** `before`: the `next` of the page read before (an opaque cursor); null reads the newest page, */
