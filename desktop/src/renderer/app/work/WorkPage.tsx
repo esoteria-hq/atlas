@@ -1,5 +1,6 @@
 // An area's page (FIX-SPEC-AREAS 5, A-R1 to A-R4; the Work redesign): Make's page filled with the
-// user's own work. Over both columns: the title; the account (`WorkLine`, its words and money
+// user's own work. Over both columns: the title, `Tune` at its right end once the area's brief is
+// read (its card opens at the head of the work); the account (`WorkLine`, its words and money
 // unchanged, without a cue); the box, the page's one invitation. Then two columns. The left is the
 // work: `Needs you` (two rows at most), `Atlas noticed`, `Under way`, the board (the area's own
 // shelves, app/work/board/) and `Done`. The right is what to do next: `Start something`, the page's
@@ -24,6 +25,7 @@ import { useRoutineSuggestions } from "../../api/routines";
 import { useSkills } from "../../api/skills";
 import { WithoutLight } from "../../components/lit-card";
 import { Page, ReadFailed, Skeleton } from "../../components/page";
+import { Button } from "../../components/ui/button";
 import { useRovingList } from "../../components/use-roving-list";
 import { bringIntoView, wholeInView } from "../../lib/scroll-into-view";
 import { nextFrame } from "../../lib/timers";
@@ -52,14 +54,14 @@ import {
 } from "./board";
 import { SHELF } from "./board/board-words";
 import { nextFor } from "./next-moves";
-import { CARD_WIDTH, Noticed } from "./Noticed";
+import { CARD_WIDTH, Noticed, TuneCard } from "./Noticed";
 import { StartGallery } from "./StartGallery";
 import { subjectOf } from "./starter-subject";
 import { useAreaBrief } from "./area-brief";
 import { MOST_NEEDS, useArea } from "./use-area";
 import { useStartOrder } from "./use-start-order";
 import { WorkLine } from "./WorkLine";
-import { accountSentences, ALL_DONE, FIRST_RUN, allOf, SECTION, workOf } from "./work-words";
+import { accountSentences, ALL_DONE, FIRST_RUN, allOf, SECTION, TUNE, workOf } from "./work-words";
 
 /** The most acts `Done` shows. */
 const MOST_DONE = 3;
@@ -111,6 +113,8 @@ function AreaPage({ area }: { area: Area }) {
   const columns = useGridColumns(measure);
   const field = useRef<HTMLTextAreaElement>(null);
   const [box, setBox] = useState<BoxState>(EMPTY_BOX);
+  const [tuning, setTuning] = useState(false);
+  const tuneKey = useRef<HTMLButtonElement>(null);
   const startHere = useStartHere(area);
   const chats = useStore(useChatStores().sessions.$sessions).sessions;
   const boardReads = useBoardReads({ area, view });
@@ -248,7 +252,24 @@ function AreaPage({ area }: { area: Area }) {
     />
   );
   return (
-    <Page title={area.label} measure="wide">
+    <Page
+      title={area.label}
+      measure="wide"
+      right={
+        brief && (
+          <Button
+            ref={tuneKey}
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-expanded={tuning}
+            onClick={() => setTuning((was) => !was)}
+          >
+            {TUNE.key}
+          </Button>
+        )
+      }
+    >
       <WorkLine
         area={area}
         sentences={sentences}
@@ -309,7 +330,16 @@ function AreaPage({ area }: { area: Area }) {
               aria-hidden="true"
               className="pointer-events-none absolute inset-x-0 top-0 m-0 grid h-0 list-none grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-4 overflow-hidden p-0"
             />
-            <Noticed area={area} openings={openings} columns={columns} brief={brief} />
+            {tuning && brief && (
+              <TuneCard
+                brief={brief}
+                onClose={() => {
+                  setTuning(false);
+                  tuneKey.current?.focus({ preventScroll: true });
+                }}
+              />
+            )}
+            <Noticed area={area} openings={openings} columns={columns} />
             <UnderWay running={shelves.underWay} progress={boardReads.progress} />
             <AreaBoard area={area} view={view} />
           </div>

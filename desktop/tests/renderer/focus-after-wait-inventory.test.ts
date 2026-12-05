@@ -33,7 +33,8 @@
 // them in their own key handlers, the areas shown first with no wait: 74 then 75 (the account
 // menu's key keeps the shared `MenuChoice` line). The area page's `All N` under the box goes with
 // its line of starts, and its two presses into the gallery with it: 73. An opened file's Ask about
-// this puts focus in Make's box on its press: 75.
+// this puts focus in Make's box on its press: 75. An area's Tune, beside its title, takes focus
+// back as its card closes, on the layer's own close: 76.
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { expect, it } from "vitest";
@@ -232,6 +233,7 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
   ["app/work/WorkPage.tsx", "?.focus({ preventScroll: true }),", FRAME],
   ["app/work/WorkPage.tsx", "el.focus({ preventScroll: true });", FRAME],
   ["app/work/WorkPage.tsx", "if (focusFree(main)) into.focus({ preventScroll: true });", RULE],
+  ["app/work/WorkPage.tsx", "tuneKey.current?.focus({ preventScroll: true });", PRESS],
   ["app/work/start.ts", "box.focus({ preventScroll: true });", RULE],
   ["components/card-details.tsx", "back.current?.focus();", PRESS],
   [
@@ -281,7 +283,7 @@ const listed = FOCUS_CALLS.map(([file, call]) => `${file}: ${call}`).sort();
 it("every .focus( in the renderer is behind the one rule or named and counted here", () => {
   const found = calls(/\.focus\(/);
   expect(found).toEqual(listed);
-  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(75);
+  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(76);
   expect(found.filter((call) => call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(7);
 });
 

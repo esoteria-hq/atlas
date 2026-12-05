@@ -9,8 +9,8 @@
 // under the label, the tile not drawn while it is open: the sentence once as the heading, `Not now`
 // and `Add routine` (the black key). `Not now` retires it at once, before the engine answers.
 // The words are all the engine's: the desktop writes no suggestion (A-R8).
-// `Tune` is drawn once what the user asked the area to bring them is read (`useAreaBrief`): with
-// nothing noticed, the label and `Tune` alone, so the user can still say what to bring here.
+// With nothing noticed it is not drawn at all; `Tune`, which says what to bring here, stands beside
+// the page's title (WorkPage.tsx), so an empty heading never holds it.
 import { useStore } from "@nanostores/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useRef, useState } from "react";
@@ -64,42 +64,24 @@ export function Noticed({
   area,
   openings,
   columns,
-  brief = null,
 }: {
   area: Area;
   /** The area's openings in the engine's order (`nextFor`'s opening, then waiting). */
   openings: readonly RoutineSuggestion[];
   /** How many tiles fit a row of the page's grid. */
   columns: number;
-  brief?: AreaBrief | null;
 }) {
   const [settled, setSettled] = useState<readonly string[]>([]);
   const [open, setOpen] = useState<string | null>(null);
-  const [tuning, setTuning] = useState(false);
   const shown = openings.filter((one) => !settled.includes(one.id)).slice(0, MOST_NOTICED);
-  // With no evidence and no Tune the shelf is not drawn, and nothing fills in for it (A-R7).
-  if (!shown.length && !brief) return null;
+  // With no evidence the shelf is not drawn, and nothing fills in for it (A-R7).
+  if (!shown.length) return null;
   const opened = shown.find((one) => one.id === open) ?? null;
   // Two columns where four or more fit; else the whole row, one over the other.
   const span = columns >= 4 ? "col-span-2" : "col-span-full";
   return (
     <section aria-label={SECTION.noticed} data-noticed="" className="flex flex-col gap-3">
-      {/* Tune sits beside the heading, not in it, so the section is named by its label alone. */}
-      <div className={cn("flex items-center justify-between gap-2", CARD_WIDTH)}>
-        <SectionLabel as="h2">{SECTION.noticed}</SectionLabel>
-        {brief && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            aria-expanded={tuning}
-            onClick={() => setTuning((was) => !was)}
-          >
-            {TUNE.key}
-          </Button>
-        )}
-      </div>
-      {tuning && brief && <TuneCard brief={brief} onClose={() => setTuning(false)} />}
+      <SectionLabel as="h2">{SECTION.noticed}</SectionLabel>
       {opened && (
         <OpeningCard
           key={opened.id}
@@ -119,21 +101,19 @@ export function Noticed({
           }}
         />
       )}
-      {shown.length > 0 && (
-        <ul className={GRID}>
-          {shown
-            .filter((one) => one.id !== open)
-            .map((one) => (
-              <NoticedTile
-                key={one.id}
-                area={area}
-                opening={one}
-                span={span}
-                onOpen={() => setOpen(one.id)}
-              />
-            ))}
-        </ul>
-      )}
+      <ul className={GRID}>
+        {shown
+          .filter((one) => one.id !== open)
+          .map((one) => (
+            <NoticedTile
+              key={one.id}
+              area={area}
+              opening={one}
+              span={span}
+              onOpen={() => setOpen(one.id)}
+            />
+          ))}
+      </ul>
     </section>
   );
 }
@@ -302,8 +282,10 @@ export function TuneCard({ brief, onClose }: { brief: AreaBrief; onClose: () => 
     onClose();
   };
   return (
-    <div className={cn("my-2", CARD_WIDTH)} data-tune-card="">
-      <OpenLayer onClose={onClose}>
+    // The layer holds the card's own element: CardFrame takes no ref, and a layer without one
+    // never hears Escape.
+    <OpenLayer onClose={onClose}>
+      <div className={cn("my-2", CARD_WIDTH)} data-tune-card="">
         <CardFrame id="tune" label={TUNE.heading} lit={false}>
           <CardHeading>{TUNE.heading}</CardHeading>
           <form onSubmit={save} className="flex flex-col gap-3">
@@ -323,7 +305,7 @@ export function TuneCard({ brief, onClose }: { brief: AreaBrief; onClose: () => 
             </div>
           </form>
         </CardFrame>
-      </OpenLayer>
-    </div>
+      </div>
+    </OpenLayer>
   );
 }
