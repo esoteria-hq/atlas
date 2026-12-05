@@ -1,6 +1,4 @@
-// The browsers and computers signed in to the rep's Account, as the gateway lists them
-// (window.atlas.account), each matched to the computer it is on the device line: signed out one
-// one by one, each sign-out also forgetting that computer in the engine; never all at once.
+// The browsers and computers signed in to the user's Account, signed out one by one, never all at once.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { AccountView } from "../../src/contract/generated";
@@ -85,7 +83,6 @@ describe("Devices signed in to the Account", () => {
     expect(screen.getByRole("article", { name: "Studio" })).toHaveTextContent("This device");
     expect(screen.getByRole("article", { name: "Chrome on a Mac" })).toHaveTextContent("Browser");
     expect(screen.getByRole("article", { name: "ThinkPad" })).toHaveTextContent("Windows PC");
-    // A computer still on the key it was set up with is listed, with no sign-out of its own.
     const old = screen.getByRole("article", { name: "Old iMac" });
     expect(within(old).queryByRole("button", { name: /Sign out/ })).toBeNull();
     expect(

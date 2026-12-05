@@ -1,5 +1,4 @@
-// The world file-cards.test.tsx draws on: the files Atlas published for the Acme chat, the chat
-// opened with an answer naming them, and how a test finds a file's card and the side pane.
+// The world file-cards.test.tsx draws on: the Acme chat's published files, and how a test finds their cards.
 import { screen, waitFor, within } from "@testing-library/react";
 import type { ArtifactView } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
@@ -20,13 +19,12 @@ export const PROPOSAL: ArtifactView = {
   source_path: "work/Acme proposal.pdf",
 };
 
-/** The Acme session, its answer `answer`, with `files` published for it. */
+/** The Acme session, its answer `answer`, with `files` published for it, each file's bytes its name's words. */
 export async function openAcme(
   answer: string,
   files: ArtifactView[] = [PROPOSAL],
   engine = new FakeEngine(),
 ) {
-  // Each file's bytes are its name's words; a file's size says how many there are.
   for (const file of files) {
     engine.publishedFiles.set(file.id, file);
     engine.publishedBytes.set(file.id, new TextEncoder().encode(`bytes of ${file.name}`));
@@ -89,7 +87,6 @@ export const knownCard = (name: string) =>
     within(found).getByRole("button", { name: /^(Open preview|Hide)$/ });
     return found;
   });
-/** Opens `name` from its card, once the card knows its file. */
 export const openPreview = async (user: { click: (e: Element) => Promise<void> }, name: string) =>
   user.click(within(await knownCard(name)).getByRole("button", { name: "Open preview" }));
 export const pane = () => screen.queryByRole("complementary", { name: "Preview" });

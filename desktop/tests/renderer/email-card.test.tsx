@@ -1,6 +1,4 @@
-// An email card shows the email as it will arrive: its marks drawn, its links short and opening in
-// the browser, the email a reply answers (whole in the card, its pictures only once asked), the
-// files it carries as chips that open, and, once sent after the rep's edits, what they changed.
+// An email card shows the email as it will arrive: its marks, short links, the email it answers, its files.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard, EmailDraft, EmailReplyingTo } from "../../src/contract/generated";
@@ -129,12 +127,9 @@ describe("an email card", () => {
     expect(answering).toHaveTextContent("Could you send the proposal again before Thursday?");
 
     await user.click(within(answering).getByRole("button", { name: "Show their email" }));
-    // Whole, in the card under who sent it, in place of its opening words; nothing opens beside.
     const frame = await within(answering).findByTitle("Pilot");
     expect(frame.tagName).toBe("IFRAME");
-    // Nothing in it runs; its links may open, which Atlas hands to the browser.
     expect(frame).toHaveAttribute("sandbox", "allow-popups");
-    // The earlier mail it quotes is folded away until asked.
     expect(computer.sealedPages).toEqual([
       "<p>Could you send the proposal again?</p><img src='PICTURE'>",
     ]);
@@ -154,7 +149,6 @@ describe("an email card", () => {
     expect(within(answering).queryByTitle("Pilot")).toBeNull();
     expect(answering).toHaveTextContent("before Thursday?");
 
-    // Shown again, it asks main for an address of its own: main keeps only its newest pages.
     const served = computer.sealedPages.length;
     await user.click(within(answering).getByRole("button", { name: "Show their email" }));
     expect(await within(answering).findByTitle("Pilot")).toHaveAttribute(
@@ -177,7 +171,6 @@ describe("an email card", () => {
       message("m1", "Priya Shah <priya@acme.com>", "Is the pilot still on?"),
       message("m2", "Rowan <rowan@example.com>", "Yes, plan attached.", true),
       message("m3", "Priya Shah <priya@acme.com>", "Could you send the proposal again?"),
-      // The user's unsent draft reached nobody: it never reads as an email they sent.
       message("m4", "Rowan <rowan@example.com>", "Here it is again.", true, true),
     ]);
     const whole = (page: string) => ({
@@ -209,7 +202,6 @@ describe("an email card", () => {
       expect.stringMatching(/^Priya Shah/),
       expect.stringContaining("Your unsent draftHere it is again."),
     ]);
-    // The email the reply answers is open; the others are a line each until opened.
     await waitFor(() => expect(computer.sealedPages).toEqual(["<p>the newest</p>"]));
     await user.click(within(thread).getByRole("button", { name: /^Priya Shah/, expanded: false }));
     await waitFor(() => expect(computer.sealedPages.at(-1)).toBe("<p>the first</p>"));
@@ -302,7 +294,6 @@ describe("an email card", () => {
     const chips = within(card()).getByRole("list", { name: "Attached" });
     expect(chips).toHaveTextContent("Acme proposal.pdf");
     expect(chips).toHaveTextContent("248 KB");
-    // A Drive file's size isn't known before it goes: the chip says where it comes from.
     expect(chips).toHaveTextContent("Signed order.docxFrom your files");
 
     await user.click(within(chips).getByRole("button", { name: "Open Acme proposal.pdf" }));
@@ -349,7 +340,6 @@ describe("an email card", () => {
       email_before: DRAFT,
     });
 
-    // No status line: only what they changed, a tap away.
     await openSettled(card());
     expect(card()).not.toHaveTextContent(/after your edits|Sent\./);
     const changed = within(card()).getByRole("region", { name: "What you changed" });
@@ -383,7 +373,6 @@ describe("an email card", () => {
     });
 
     expect(within(card()).getByRole("combobox", { name: "To" })).toHaveValue("priya@acme.com");
-    // With no Cc yet, its Cc waits behind Add Cc.
     expect(within(card()).queryByRole("combobox", { name: "Cc" })).toBeNull();
     expect(within(card()).getByRole("button", { name: "Add Cc" })).toBeVisible();
     expect(within(card()).getByRole("textbox", { name: "Subject" })).toHaveValue("Re: Pilot");
@@ -448,7 +437,6 @@ describe("an email card", () => {
 
     await user.click(within(card()).getByRole("textbox", { name: "Body" }));
     await user.type(within(card()).getByRole("textbox", { name: "Body" }), " Thanks!");
-    // Off a chat the card has four keys, so Save draft waits behind More (FIX-SPEC-R5 R4).
     await pickMore(user, card(), "Save draft");
 
     await waitFor(() =>
@@ -465,7 +453,6 @@ describe("an email card", () => {
 describe("an email card's To and Cc", () => {
   const NEW_EMAIL: ApprovalCard = { ...REPLY, email: { ...DRAFT, to: [], thread_id: null } };
 
-  /** The user's Rolodex: Taylor Kim, Taylor Reed and Priya Shah, and a company named Taylor. */
   function withPeople(): FakeEngine {
     const engine = new FakeEngine();
     for (const [path, name, emails] of [

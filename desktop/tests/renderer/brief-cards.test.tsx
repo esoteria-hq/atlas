@@ -1,6 +1,4 @@
-// A finished brief is a document, never a result card: Home lists it under "Atlas wrote" and it
-// opens in Documents' reader, with Open the meeting for a meeting's brief. Only a stuck brief has a
-// card, and it carries no money.
+// A finished brief is a document, never a result card; only a stuck brief has a card.
 import { screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { ExecutionCard } from "../../src/contract/generated";
@@ -45,7 +43,6 @@ it("a finished brief is a document, not a result: under Atlas wrote, opening in 
   morningBrief(engine);
   const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
   const wrote = within(await screen.findByRole("region", { name: "Today" }));
-  // Titled only by its kind, it is headed by its day.
   await user.click(
     wrote.getByRole("button", {
       name: /^[A-Z][a-z]+day, .*, unread$/,
@@ -54,7 +51,6 @@ it("a finished brief is a document, not a result: under Atlas wrote, opening in 
   );
   expect((await screen.findAllByText(/Priya signs Thursday/)).length).toBeGreaterThan(0);
   expect(engine.calls).toContain("document.get");
-  // No result card says it again, on Home or on Approvals.
   expect(screen.queryByRole("region", { name: "Results" })).toBeNull();
   await railTo(user, /^Needs you/);
   await screen.findByRole("heading", { level: 1, name: "Needs you" });
@@ -70,9 +66,7 @@ it("a morning brief is headed by its headline on Home's raised row and in the re
   Object.assign(doc, { title: headline });
   const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
 
-  // R136: its printed title, then `, unread`; its kind in its description.
   const row = await screen.findByRole("button", { name: `${headline}, unread` });
-  // Unread at rest: the resting card, not the keyboard's raise (R134).
   expect(row).toHaveClass("unread-rest");
   expect(row).toHaveTextContent(new RegExp(`^${headline}`));
   expect(row).toHaveAccessibleDescription(/^Morning brief/);
@@ -90,7 +84,6 @@ it("a post-meeting brief is a document whose reader opens the meeting", async ()
   Object.assign(work, { routine_id: "brief:post", title: "Post-meeting brief: Acme renewal" });
   Object.assign(doc, {
     kind: "post",
-    // The engine lists it without the kind its card already says.
     title: "Acme renewal",
     meeting_id: "acme-renewal",
     starts_at: new Date(Date.now() - 3600_000).toISOString(),
@@ -102,7 +95,6 @@ it("a post-meeting brief is a document whose reader opens the meeting", async ()
   expect(await screen.findByRole("button", { name: "Open the meeting" })).toBeVisible();
 });
 
-/** The morning brief's work stuck (its only card), with what the engine says of it. */
 function briefSays(engine: FakeEngine, says: Partial<ExecutionCard>) {
   morningBrief(engine);
   Object.assign(engine.executions.get("brief-task") ?? {}, {
@@ -163,8 +155,6 @@ it("a brief's run never shows its Markdown on Approvals or in its routine's runs
   if (!run) throw new Error("Expected the brief's run");
   expect(runWords("brief:morning", run)).toBe("First move");
   expect(runWords("pipeline", { ...run, result: "Three quiet deals." })).toBe("Three quiet deals.");
-  // A run with nothing to say yet says nothing: its row already names its status (live 2026-11-03
-  // a sheet read "Running: running").
   for (const status of ["running", "ready", "completed"] as const)
     expect(runWords("pipeline", { ...run, status, result: "" })).toBe("");
 });

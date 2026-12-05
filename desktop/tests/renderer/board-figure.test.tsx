@@ -1,7 +1,4 @@
-// Figure tiles (FIX-SPEC-AREAS 4.2, A-R16): Grow in cobalt, Save in oxblood, each with its book's dot
-// and word; a balance in ink with neither; two currencies are two tiles, never added. The three
-// balances wait on `finance.picture` (areas ask 6, V34) and draw nothing without it (round 6's
-// round 6's Now, carried over).
+// Figure tiles: Grow in cobalt, Save in oxblood, a balance in ink; two currencies are two tiles.
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { boardShelves, BoardView } from "../../src/renderer/app/work/board";

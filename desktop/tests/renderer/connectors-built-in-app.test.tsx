@@ -1,6 +1,4 @@
-// Connecting Google on a downloaded Atlas that carries Esoteria's desktop app: the drawer offers
-// Connect at once, as hosted Atlas does, with the user's own app tucked under "Use your own Google
-// app instead"; an own app saved there signs in instead, and Change hands back to Atlas's app.
+// Connecting Google on a downloaded Atlas that carries Esoteria's desktop app: Connect at once.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";

@@ -1,8 +1,4 @@
-// Always allow next time on an expired chat card
-// (`.scratch/card-parity/issues/06-always-allow-next-time.md`): an Auto Review card that expired in
-// a chat with a rule offers it on its settled line; the click saves the rule, runs nothing, and the
-// key turns into "Saved to your Allow rules". A failed save says so and the key stays. Words from
-// the design page.
+// Always allow next time on an expired chat card: the click saves the rule and runs nothing.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -51,7 +47,6 @@ const REVIEWED: ApprovalCard = {
   },
 };
 
-/** Atlas raises `card` in a chat and it expires there, as `settled` says; the card's region. */
 async function expiredInChat(settled: Partial<ApprovalCard>, engine = new FakeEngine()) {
   const opened = await openSessionPage(engine);
   await opened.user.type(opened.messageBox(), "Move Acme along{Enter}");
@@ -69,7 +64,6 @@ async function expiredInChat(settled: Partial<ApprovalCard>, engine = new FakeEn
       ...settled,
     };
     engine.cards.set(REVIEWED.id, now);
-    // Nobody answered it in the 30 minutes a chat card waits.
     engine.kept.set(REVIEWED.id, { drafts: null, ending: { kind: "expired", waited: 1800 } });
     engine.publish(run.sessionId, "approval.update", { card: structuredClone(now) });
   });
@@ -101,7 +95,6 @@ describe("an expired chat card that came with a rule", () => {
         by: "pressed",
       }),
     ]);
-    // Nothing ran: the card stays expired.
     expect(engine.cards.get(REVIEWED.id)?.status).toBe("dismissed");
     expect(shown.getByText("Expired")).toBeVisible();
   });

@@ -1,7 +1,4 @@
-// The capsule's second pass, its look (FIX-SPEC-PILL-2 batch 3; RULINGS-PILL P28 to P46 as
-// FIX-SPEC-PILL-2 amends them): the meeting offer whole and in the card's grammar, the held answer
-// opaque, the bar the bead under a sheet, the check-in 36px, the unasked card unlit with the
-// window's quiet key, the confirm under its keys, and the light's one table.
+// The capsule's look: the meeting offer, the held answer, the bar, the check-in, the unasked card, the light.
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";

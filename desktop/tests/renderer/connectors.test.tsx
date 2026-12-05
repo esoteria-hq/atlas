@@ -1,7 +1,4 @@
-// Connectors, adding apps (old Atlas views/atlas/ConnectorsScreen.tsx, ConnectorsSheet.tsx,
-// ConnectorsPanels*.tsx): at the foot of the rail, what Atlas can reach by kind on Add an app, found
-// by a word, each Connect opening a drawer that says what Atlas will read, may draft and never
-// does before the rep signs in or pastes a key. The Calendar and the built-in routines lead here.
+// Connectors, adding apps: what Atlas can reach by kind on Add an app, found by a word, each Connect's drawer.
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Routine } from "../../src/renderer/api/routines";
@@ -61,8 +58,6 @@ afterEach(() => vi.useRealTimers());
 describe("Connectors: adding apps", () => {
   it("sits at the foot of the rail, and says what is connected and what there is to add", async () => {
     await openConnectors();
-    // The line says it; no counts above it say it again (round 8). Connected and Add an app are
-    // both on the page (ESO-429).
     expect(await screen.findByText("1 connected. Nothing needs you.")).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "At a glance" })).toBeNull();
     expect(screen.getByRole("region", { name: "Connected" })).toBeInTheDocument();
@@ -75,15 +70,12 @@ describe("Connectors: adding apps", () => {
     const mark = await screen.findByRole("article", { name: "Apollo" });
     expect(mark).not.toHaveTextContent(/\bAP\b/);
     expect(mark.querySelector("[data-letter-mark]")).toHaveTextContent(/^A$/);
-    // A tile with a logo keeps it: no letter.
     expect(tile("Google")).not.toHaveTextContent(/\bGO\b/);
     expect(tile("Google").querySelector("[data-letter-mark]")).toBeNull();
   });
 
   it("shelves what Atlas can connect by kind; a switched-off app shows only to a search, saying why", async () => {
     const { user } = await openConnectors();
-    // The kinds are section keys always in sight (ESO-429), All first. Each counts what can be
-    // connected now: Microsoft 365, switched off, is in no count and has no tile (ESO-530).
     expect(await shownKind()).toBe("All");
     expect(
       within(screen.getByRole("tablist", { name: "Sections" }))
@@ -119,7 +111,6 @@ describe("Connectors: adding apps", () => {
       note: "Lark is switched off. It isn't available to connect yet.",
     });
     const { user } = await openConnectors(new FakeConnectors([GOOGLE, lark], SHELVES));
-    // Engineering holds nothing to connect, so it is no section key and draws no tile.
     expect(
       within(await screen.findByRole("tablist", { name: "Sections" }))
         .getAllByRole("tab")
@@ -158,7 +149,6 @@ describe("Connectors: adding apps", () => {
 
   it("a word finds a tool on any shelf, and says which", async () => {
     const { user } = await openConnectors();
-    // R50: three words in every state; the tiles name the apps.
     expect(screen.getByRole("searchbox", { name: "Search connectors" })).toHaveAttribute(
       "placeholder",
       "Find an app",
@@ -170,8 +160,6 @@ describe("Connectors: adding apps", () => {
     expect(within(tile("HubSpot")).queryByText("Sales")).toBeNull();
     await user.clear(screen.getByRole("searchbox", { name: "Search connectors" }));
     await user.type(screen.getByRole("searchbox", { name: "Search connectors" }), "zebra");
-    // One line (R29): the search's own words, no hint under it; the box's placeholder names
-    // tools this search can find.
     expect(screen.getByRole("heading", { name: "No app called “zebra”." })).toBeInTheDocument();
     expect(screen.queryByText(/^Try a tool's name/)).toBeNull();
   });
@@ -196,7 +184,6 @@ describe("Connectors: adding apps", () => {
       within(drawer).getByText("Gmail, Calendar, Drive, Docs, Sheets, Contacts"),
     ).toBeVisible();
     expect(within(drawer).getByText("Replies and invites")).toBeVisible();
-    // The floor, which no rule lifts; a send the user asked for may go without a card now.
     expect(
       within(drawer).getByText(
         "Before it pays or buys, deletes for good, changes who has access, launches a campaign, or sends to more than 10 people or with an attachment or a link to a private file",
@@ -312,7 +299,6 @@ describe("Connectors: adding apps", () => {
       note: "stopped accepting Atlas's sign-in on Oct 7",
     };
     const { user, fake } = await openConnectors(new FakeConnectors([stopped, GONG], SHELVES));
-    // The line counts it; its banner says what stopped, the engine's own words its title (R78).
     expect(await screen.findByText("2 connected, and 1 needs you.")).toBeInTheDocument();
     const banner = screen.getByRole("region", { name: "Google stopped working" });
     expect(banner).toHaveTextContent(/Google stopped working\. Atlas can't read Gmail/);
@@ -330,7 +316,6 @@ describe("Connectors: adding apps", () => {
     const fake = new FakeConnectors([GOOGLE, GONG], SHELVES);
     fake.failing = true;
     const { user } = await openConnectors(fake);
-    // Said once, where the tiles would be (R29).
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Atlas couldn't read your connectors. Nothing was changed.",
     );
@@ -378,7 +363,6 @@ describe("Connectors: adding apps", () => {
       sources: { ...routines.sources, ...new FakeConnectors([GOOGLE, HUBSPOT], SHELVES).sources },
     });
     await railTo(user, "Routines");
-    // Atlas's own routines are rows at the foot; one waiting on a tool opens where its Connect is.
     await user.click(await screen.findByRole("button", { name: /^Deal watch/ }));
     await user.click(
       within(screen.getByRole("dialog", { name: "Built-in routines" })).getByRole("button", {

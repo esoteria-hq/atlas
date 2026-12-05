@@ -1,5 +1,4 @@
-// Each area's board (FIX-SPEC-AREAS 6; RULINGS-AREAS S-9, A-R23): its shelves in its own order, an
-// area with nothing on its board draws nothing, and `useBoardHolds` says whether any tile is drawn.
+// Each area's board: its shelves in its own order, nothing drawn when empty, and `useBoardHolds`.
 import { describe, expect, it } from "vitest";
 import {
   boardHolds,
@@ -25,7 +24,6 @@ import {
 
 const ON = (id: string, shelf: string) => connector(id, id, shelf);
 
-/** Reads that feed every shelf `areaId` can draw today. */
 function fullReads(areaId: AreaId): BoardReads {
   const chat = `chat-${areaId}`;
   return emptyReads(areaId, {
@@ -152,7 +150,6 @@ describe("useBoardHolds (A-R23)", () => {
   });
 
   it("is false for a tile only another area draws", () => {
-    // A campaign is Sales' alone; Marketing has no campaign shelf.
     expect(boardHolds(emptyReads("marketing", { campaigns: [campaign("c1")] }))).toBe(false);
   });
 });

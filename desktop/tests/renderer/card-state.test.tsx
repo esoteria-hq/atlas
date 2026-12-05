@@ -1,11 +1,4 @@
-// Every card says how it stands in the pill at the right of its top line
-// (.scratch/home-today-output/issues/05-card-state-in-the-pill.md, the canvas board "Card state in
-// the top-right pill"): its worth while it waits (none in a chat), a grey clock while Atlas works
-// on it, a green tick and the outcome once done, a dark-red alert and one line of why once it
-// failed or paused, with the fix as its main key when the reason has one (a done card says its
-// worth after a dot off a chat, Answer without a figure; a failed or paused one its state alone:
-// `pillSays`), and grey once it closed without going.
-// No card keeps a full-width status box under its keys.
+// Every card says how it stands in the pill at the right of its top line; no full-width status box.
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard, Worth } from "../../src/contract/generated";
@@ -19,7 +12,6 @@ import { moreItems, openMainWindow, railTo, cardOf, actOf } from "./open-main-wi
 import { engineDoes, messageBox } from "./open-session";
 import { atMidday } from "./midday";
 
-// Its work is seeded minutes ago and read back as today's: at midnight it would be yesterday's.
 atMidday();
 
 const GROW: Worth = {
@@ -64,13 +56,11 @@ const BASE: ApprovalCard = {
   no_word: "Dismiss",
 };
 
-/** A kind as the engine sends it, with the words its pill says in each state. */
 interface Kind {
   card: ApprovalCard;
   working: string;
   done: string;
   failed: string;
-  /** The connector whose lost connection is the fix for its failure. */
   app: string;
 }
 
@@ -188,10 +178,8 @@ const KINDS = { email: EMAIL, Slack: SLACK, calendar: CALENDAR, money: MONEY };
 
 const REASON = "The provider refused it.";
 
-/** The engine's own line for a send it knows failed (`stopped_on`), said above its reason. */
 const STOPPED = "This didn't go through, and nothing changed.";
 
-/** The card's one state pill, which sits in its top line. */
 function pillOf(card: HTMLElement) {
   const pills = card.querySelectorAll<HTMLElement>("[data-card-state]");
   expect(pills).toHaveLength(1);
@@ -200,7 +188,6 @@ function pillOf(card: HTMLElement) {
     words: pill.textContent,
     tone: pill.dataset.cardState,
     icon: pill.querySelector("[data-icon]")?.getAttribute("data-icon"),
-    /** Whether the pill comes before the heading: on the top line. */
     onTopLine:
       !!within(card).queryByRole("heading") &&
       !!(
@@ -210,9 +197,7 @@ function pillOf(card: HTMLElement) {
   };
 }
 
-/** Nothing under the card's keys: the old full-width status box sat there. */
 function nothingUnderKeys(card: HTMLElement) {
-  // A card's folded fields (Details, FIX-SPEC-R5 R8) are not a status under its keys.
   const shown = card.cloneNode(true) as HTMLElement;
   for (const toggle of shown.querySelectorAll("button[aria-controls]")) {
     if (toggle.textContent !== "Details") continue;
@@ -229,13 +214,9 @@ function nothingUnderKeys(card: HTMLElement) {
   expect(after.trim()).toBe("");
 }
 
-/** How many times `words` show on the card. */
 const times = (card: HTMLElement, words: string) =>
   (card.textContent ?? "").split(words).length - 1;
 
-/** `card` raised in a chat; the engine then puts it in each state with `settle`. */
-/** An engine where the user's mailbox and Slack are connected, as they were when Atlas drafted these
- * cards: a failed card then has no lost app to offer, and keeps Try again. */
 function connectedEngine(): FakeEngine {
   const engine = new FakeEngine();
   engine.connect("rowan@example.com");
@@ -270,7 +251,6 @@ async function inChat(card: ApprovalCard) {
   return { engine, page, region, settle };
 }
 
-/** `card` on Needs you, in the state `now` sets. */
 async function onNeedsYou(
   card: ApprovalCard,
   now: Partial<ApprovalCard> = {},
@@ -282,7 +262,6 @@ async function onNeedsYou(
   return { engine, page };
 }
 
-/** The row for `card` in Needs you's Action updates, once the user decided it. */
 async function updateRow(card: ApprovalCard) {
   const updates = await screen.findByRole("region", { name: cardOf("Action updates") });
   return within(updates).getByRole("listitem", { name: card.heading });
@@ -346,7 +325,6 @@ describe.each(Object.entries(KINDS))("the %s card", (_, kind) => {
         decided_at: Date.now() / 1000,
       });
       const row = await updateRow(card);
-      // R95: a settled state is a word in the third ink, no pill and no mark.
       expect(pillOf(row)).toMatchObject({
         words: `${kind.done} · $22,500 Grow`,
         tone: "success",
@@ -389,7 +367,6 @@ describe.each(Object.entries(KINDS))("the %s card", (_, kind) => {
       expect(keys.at(-1)).toHaveAttribute("data-variant", "yes");
     });
 
-    // ESO-654: a text whose Mac wasn't reachable said only the engine's line, never why.
     it("on Needs you says the engine's line under the heading, then the reason, once", async () => {
       await onNeedsYou(card, { ...stuck, stopped_on: STOPPED });
       const shown = await screen.findByRole("region", { name: cardOf(card.summary) });
@@ -568,14 +545,11 @@ describe("a failure whose reason has a fix", () => {
       fix: "Reconnect",
     });
     expect(lostAppOf(EMAIL.card, [{ ...google, status: "need" }, slack])?.app.name).toBe("Google");
-    // Another mailbox's lost sign-in isn't this card's.
     expect(
       lostAppOf(EMAIL.card, [{ ...google, status: "need", account: "dana@acme.com" }]),
     ).toBeNull();
   });
 
-  // Live 2026-11-06: a Slack post failed because Slack was no longer connected at all, and the
-  // card offered only Try again, which can't work until Slack is back.
   it("offers Connect for an app with no connection left, never Try again alone", () => {
     const slackTile: Connector = {
       id: "slack",
@@ -600,7 +574,6 @@ describe("a failure whose reason has a fix", () => {
       app: { name: "Slack" },
       fix: "Connect",
     });
-    // A mailbox still connected is no lost app.
     expect(lostAppOf(EMAIL.card, [google, slackTile])).toBeNull();
   });
 });
@@ -617,8 +590,6 @@ describe("a reason longer than one line", () => {
 });
 
 describe("Atlas's paused work", () => {
-  // Paused is a state, not a failure: ink with the pause mark; the warning colour is for what did
-  // not go (Fable 2026-11-13, V-P3 widened).
   it("says Paused in an ink pill with the pause mark, its reason one line under the heading", async () => {
     const engine = new FakeEngine();
     atlasWork(
@@ -676,9 +647,6 @@ describe("a Result on Home", () => {
       const output = await screen.findByRole("region", { name: cardOf("Today") });
       const row = await within(output).findByRole("button", { name: actOf(text) });
       await user.click(row);
-      // Opened, the row grows (no second card): the row is what says it went, with the mark What
-      // Atlas did draws for the same act (R105: an ink disc for what went out, never green) and
-      // its Grow, Save or Answer tag.
       expect(row).toHaveAttribute("aria-expanded", "true");
       expect(within(output).queryByRole("region", { name: cardOf(text) })).toBeNull();
       const mark = within(row).getByRole("img", { name: "Done" });
@@ -709,7 +677,6 @@ describe("a Result on Home", () => {
     const output = await screen.findByRole("region", { name: cardOf("Today") });
     const row = await within(output).findByRole("button", { name: actOf(text) });
     await user.click(row);
-    // Its row says the yes that went through in its own words, never a fixed Booked.
     expect(row).toHaveTextContent(/^Accepted “Fabrikam intro”/);
     expect(row).not.toHaveTextContent("Booked");
   });

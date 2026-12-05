@@ -1,5 +1,4 @@
-// A campaign in the chat's task progress: one line saying what it may do, for how many people and
-// what it has confirmed sent, with what holds it up; its own Stop stops the job and its campaign.
+// A campaign in the chat's task progress: one line of what it may do and has sent, and its own Stop.
 import { screen, within, waitFor } from "@testing-library/react";
 import { expect, it } from "vitest";
 import userEvent from "@testing-library/user-event";
@@ -76,9 +75,7 @@ it("says a campaign in one line, counting only confirmed sends, with what holds 
     "Campaign Founder outreach · drafts only · 200 people · 8 sent · 2 replied",
   );
   expect(within(campaign).getByText("Resolve three missing email addresses.")).toBeInTheDocument();
-  // Accepted isn't sent, and the engine's words stay out.
   expect(campaign).not.toHaveTextContent(/accepted|revision|confirmed delivered/);
-  // Escape stops Atlas's own work but never a campaign, so the campaign's line has its own Stop.
   await userEvent.click(within(campaign).getByRole("button", { name: "Stop campaign" }));
   await waitFor(() => expect(engine.requests.some((r) => r.method === "task.stop")).toBe(true));
 });

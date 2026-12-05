@@ -1,8 +1,4 @@
-// The chat's Cloud computer entry: a chat that used the cloud computer, by Atlas's
-// own browsing or a helper it handed browsing to, has an entry at its top that opens the Screen in
-// the side pane, after the Screen was closed and after a reload too; it says whether the computer
-// is sleeping, waking up or awake, and is lit while Atlas or a helper is on it. Opening it only
-// watches: nothing wakes the computer. The reply itself carries no compact computer card.
+// The chat's Cloud computer entry: it opens the Screen, says the computer's state, and never wakes it.
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { ComputerLifecycle } from "../../src/contract/generated";
@@ -17,20 +13,15 @@ afterEach(() => {
 
 const PRICING = "https://acme.com/pricing";
 const BUSY = /Atlas is using its cloud computer right now/;
-/** The engine's Status line phrase while Atlas or a helper is on the cloud computer. */
 const ON_IT = "is on its cloud computer";
-/** Words Atlas set itself with SetStatus while on the cloud computer. */
 const OWN_WORDS = "is checking the pricing page";
-/** The orb under the reply while Atlas works, with what the Status line says beside it. */
 const statusLine = () => within(sessionLog()).queryByRole("status", { name: /^Atlas / });
 
 const entry = () => screen.getByRole("button", { name: "Cloud computer" });
 const noEntry = () => screen.queryByRole("button", { name: "Cloud computer" });
 const screenPane = () => screen.queryByRole("complementary", { name: "Screen" });
-/** The compact status card replies used to carry under Atlas's own browsing. */
 const compactCard = () => within(sessionLog()).queryByRole("group", { name: "Cloud computer" });
 
-/** The hand-off Atlas makes: a `Task` to a computerUse helper, which browses on its computer. */
 const HAND_OFF = {
   subagent_type: "computerUse",
   description: "Acme's pricing",
@@ -38,7 +29,6 @@ const HAND_OFF = {
   run_in_background: false,
 };
 
-/** What woke the cloud computer or took it from Atlas: none of it should come from watching. */
 const woke = (engine: FakeEngine) =>
   engine.requests.filter(
     (request) =>
@@ -48,7 +38,6 @@ const woke = (engine: FakeEngine) =>
         !("wake" in request.params && request.params.wake === false)),
   );
 
-/** The engine's word on the cloud computer for the run's chat, at `lifecycle`. */
 const told = (engine: FakeEngine, run: FakeRun, lifecycle: ComputerLifecycle) =>
   engineDoes(() =>
     engine.publish(run.sessionId, "computer.update", {
@@ -62,8 +51,6 @@ const told = (engine: FakeEngine, run: FakeRun, lifecycle: ComputerLifecycle) =>
     }),
   );
 
-/** A chat whose reply hands browsing to a computerUse helper; the helper browses (the Screen
- * opens on its own beside the chat). The run, still going, is returned. */
 async function handedOff(engine: FakeEngine) {
   const page = await openSessionPage(engine);
   await page.user.type(page.messageBox(), "Open Acme's pricing{Enter}");
@@ -124,7 +111,6 @@ it("is lit exactly while the engine says a step on the cloud computer runs, and 
   await engineDoes(() => run.status(OWN_WORDS));
   expect(noEntry()).toBeNull();
 
-  // Atlas's own words stay; no step or computer word has reached the chat: the flag alone.
   await engineDoes(() => run.status(OWN_WORDS, true));
   await wait(800);
   expect(statusLine()).toHaveTextContent("Checking the pricing page");
@@ -137,7 +123,6 @@ it("is lit exactly while the engine says a step on the cloud computer runs, and 
   expect(entry()).toHaveAccessibleDescription(BUSY);
   await wait(100);
   expect(entry()).not.toHaveAccessibleDescription(BUSY);
-  // It used the computer: the entry stays.
   expect(entry()).toBeInTheDocument();
 });
 
@@ -160,7 +145,6 @@ it("is lit while the helper is on the computer, and not once it has finished", a
 
   vi.useFakeTimers();
   await finished(run);
-  // It stays lit 2.5 s after its computer stops: still lit just before, not just after.
   await wait(2_450);
   expect(entry()).toHaveAccessibleDescription(BUSY);
   await wait(100);
@@ -170,8 +154,6 @@ it("is lit while the helper is on the computer, and not once it has finished", a
 it("a helper started in the background keeps it lit while that helper runs, after its hand-off step ended", async () => {
   const engine = new FakeEngine();
   const { run } = await handedOff(engine);
-  // The hand-off returns at once; the helper keeps browsing on its own (the entry stays
-  // lit while a computerUse helper runs).
   const job = (id: string, status: "waiting" | "running" | "completed", helper: boolean) => ({
     steps: [],
     id,
@@ -215,8 +197,6 @@ it("an old chat whose cloud computer sleeps says Sleeping after a reload, before
   await openFromRail("Acme pricing");
 
   await waitFor(() => expect(entry()).toHaveTextContent("Sleeping"));
-  // The stage the engine held, without its page: the Screen doesn't open by itself, and the
-  // entry alone says the stage (no hidden-Screen note beside it).
   expect(screenPane()).toBeNull();
   expect(screen.queryByRole("status", { name: "The cloud computer" })).toBeNull();
   expect(screen.queryByText("The cloud computer")).toBeNull();
@@ -241,7 +221,6 @@ it("can't be used: its description and tooltip say why, in the engine's words", 
   expect(entry()).toHaveAccessibleDescription(new RegExp(why));
   await finished(run);
   await waitFor(() => expect(entry()).toHaveAttribute("title", why), { timeout: 4_000 });
-  // No longer lit: its description names only what is drawn.
   const ids = entry().getAttribute("aria-describedby")?.split(" ") ?? [];
   expect(ids).toHaveLength(2);
   for (const id of ids) expect(document.getElementById(id)).not.toBeNull();

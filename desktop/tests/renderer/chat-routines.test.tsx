@@ -1,6 +1,5 @@
-// A routine Atlas saved in a chat shows no card there (the user, 2026-11-06,
-// docs/adr/2026-11-06-cards-say-each-thing-once.md): Atlas's own words confirm it, and Routines
-// shows it with its controls. Saving needs no yes (docs/adr/2026-10-29-routines-save-without-a-yes.md).
+// A routine Atlas saved in a chat shows no card there (docs/adr/2026-11-06-cards-say-each-thing-once.md).
+// Saving needs no yes (docs/adr/2026-10-29-routines-save-without-a-yes.md).
 import { act, screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { RoutineView } from "../../src/contract/generated";

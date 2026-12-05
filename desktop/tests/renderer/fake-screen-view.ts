@@ -1,6 +1,4 @@
-// The Screen's drawing stood in for in every renderer test (dom-setup.ts mocks screen-view with
-// this): jsdom can't draw a remote screen. Each view the Screen opened is kept, with the address
-// and token it was asked to draw from, whether it takes the rep's input, and whether it let go.
+// The Screen's drawing stood in for in every renderer test, since jsdom can't draw a remote screen.
 import type { ScreenView } from "../../src/renderer/app/screen/screen-view";
 
 export interface Drawn {

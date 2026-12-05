@@ -1,7 +1,4 @@
-// The capsule (old Atlas AssistPill.tsx): the orb saying what Atlas is doing in every view and
-// holding still while parked, the waking wave, a notice's line, the open and the exit, and the
-// sheet with the rep's live words, Compose's steps, its answer written out as markdown with ✕,
-// Copy and select-to-copy, the line saying a card waits in Approvals, and its questions.
+// The capsule: the orb saying what Atlas is doing, the waking wave, notices, and the sheet with its answer.
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { CapsuleView } from "../../src/preload/bridge";
@@ -130,7 +127,6 @@ describe("the capsule's Compose views", () => {
     const status = () => document.querySelector(".capsule-line[aria-label='What Atlas is doing']");
 
     capsule.view({ kind: "working", going: true, line: null });
-    // Plain work: the moving orb alone in its closed bar; no words at all.
     expect(status()).toBeNull();
     expect(document.querySelector(".capsule")).toHaveTextContent(/^$/);
     expect(document.querySelector(".capsule")).toHaveAttribute("data-closed");
@@ -153,7 +149,6 @@ describe("the capsule's Compose views", () => {
       act(() => vi.advanceTimersByTime(200));
       expect(early).toBeNull();
       expect(cap()).toHaveTextContent("esc");
-      // Thinking (not yet going) never shows it.
       capsule.view({ kind: "working", going: false, line: "Reconnecting to Atlas" });
       act(() => vi.advanceTimersByTime(3_000));
       expect(cap()).toBeNull();
@@ -168,7 +163,6 @@ describe("the capsule's Compose views", () => {
 
     await waitFor(() => expect(article()).toHaveTextContent("Hi Sam, Thursday works."));
     expect(within(article()).getByText("Sam").tagName).toBe("STRONG");
-    // The foot, not a header: Tab and where it types, then Copy and close; no "Esc closes".
     const foot = document.querySelector(".sheet-foot");
     expect(foot).toHaveTextContent(/^Tabputs it in$/);
     expect(document.querySelector(".sheet-head")).toBeNull();
@@ -228,7 +222,6 @@ describe("the capsule's Compose views", () => {
     capsule.view(drafted());
     const yes = screen.getByRole("button", { name: "Book" });
     yes.focus();
-    // As the browser sends a held Return: each keydown presses the button unless it was refused.
     const returnDown = (isRepeat: boolean) => {
       if (fireEvent.keyDown(yes, { key: "Enter", code: "Enter", repeat: isRepeat })) yes.click();
     };
@@ -253,7 +246,6 @@ describe("the capsule's Compose views", () => {
 
     expect(screen.queryByRole("button", { name: "Spend credits" })).toBeNull();
     expect(screen.queryByText(/say “Spend credits”/)).toBeNull();
-    // The invitation prints the key's own words (P44).
     expect(screen.getByText("and say “Not now”")).toBeInTheDocument();
     await capsule.user.click(screen.getByRole("button", { name: "Open in Needs you" }));
     await capsule.user.click(screen.getByRole("button", { name: "Not now" }));
@@ -374,7 +366,6 @@ describe("the capsule's orb", () => {
       said.push(orb().getAttribute("data-state"));
     }
 
-    // Done is idle: an answer or questions standing, a notice (ORB-SPEC: plum is never at rest).
     expect(said).toEqual(["listening", "thinking", "working", "idle", "idle", "idle"]);
     expect(orb()).toHaveAccessibleName("Atlas is done");
   });

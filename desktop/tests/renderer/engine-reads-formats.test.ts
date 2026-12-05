@@ -1,5 +1,4 @@
-// The side pane shows the older and unusual formats from the engine's words of them
-// (.scratch/files-and-documents/issues/06-read-old-and-unusual-formats.md).
+// The side pane shows the older and unusual formats from the engine's words of them.
 import { describe, expect, it } from "vitest";
 import { shownOf } from "../../src/renderer/api/engine-reads";
 

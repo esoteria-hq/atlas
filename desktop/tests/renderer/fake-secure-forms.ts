@@ -1,11 +1,4 @@
-// The fake engine's Secure Forms, as atlas/api/secure_forms.py carries them out, kept as asked
-// cards (`fake-asked-cards.ts`): a run asks for one (`ask`, published as `secure_form.card`); Submit fills every field (each value the desktop
-// sent kept in `received`, as the engine holds it in memory only), keeps a login in the Vault or
-// uses it once as the user chose (`saved`), and carries the chat on, settling it once. Cancel sends
-// `secure_form.dismiss`, which settles it declined and carries the chat on; the engine still
-// answers `secure_form.on_screen`, which the desktop no longer sends; `decline` settles a form
-// declined from elsewhere. A background run's form is also on its
-// work's card (`ExecutionCard.secure_forms`), which a settling changes too.
+// The fake engine's Secure Forms, as atlas/api/secure_forms.py carries them out, kept as asked cards.
 import {
   RPC_ERROR_CODES,
   type SecureForm,

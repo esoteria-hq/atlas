@@ -1,7 +1,4 @@
-// A connected account's Manage page lists its actions: every row with its toggle
-// and its level, all on Auto-review at first, Drafts off on Gmail's Send email, a row that only
-// reads with its toggle alone; each change saved as the engine keeps it. A custom MCP server's
-// tools are these rows too, in place of its old checkboxes.
+// A connected account's Manage page lists its actions, each with its toggle and level, saved by the engine.
 import { screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { connector, FakeConnectors } from "./fake-connectors";

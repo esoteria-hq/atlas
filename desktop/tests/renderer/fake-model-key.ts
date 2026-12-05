@@ -1,14 +1,6 @@
 // The fake engine's Settings › Model, as atlas/api/model_key_handlers.py carries it out: a key in
-// `takes` is kept (the key itself only in `saved`, as the engine seals it), any other is refused in
-// the provider's name; a save with no key keeps the one saved for the same provider (a model
-// server's only at the same address), or is refused; Remove goes back to Atlas's key, or to waiting
-// for one on the own-key plan.
-// The Claude subscription is chosen once the user's Claude Code (`claude`) is found signed in, or a
-// token in `takesTokens` is pasted (kept only in `token`); the ChatGPT subscription once their
-// Codex (`codex`) is found signed in with ChatGPT, named when it isn't the version Atlas was
-// proven with (`codexNote`). Choosing one leaves the other; saving a key or leaving switches back.
-// The user's own model server is kept once one of `servers` answers at its address with the model,
-// its `/v1` address and `serverNotes` beside it; any other is refused in the engine's words.
+// `takes` is kept, any other refused in the provider's name; a save with no key keeps the one saved
+// for the same provider, or is refused.
 import {
   type ModelKeyView,
   type ModelPlan,
@@ -26,9 +18,7 @@ type Method =
   | "model_key.use_subscription"
   | "model_key.leave_subscription";
 
-/** What the check finds of the user's own Claude Code. */
 type ClaudeCode = "signed-in" | "signed-out" | "missing";
-/** What the check finds of the user's own Codex. */
 type Codex = "signed-in" | "signed-out" | "api-key" | "missing";
 
 const NOT_INSTALLED =
@@ -109,11 +99,13 @@ export class FakeModelKey {
   /** The key kept, as the engine seals it (empty for a model server that asks none); null when none is. */
   saved: string | null = null;
   plan: ModelPlan | null = null;
+  /** What the check finds of the user's own Claude Code. */
   claude: ClaudeCode = "signed-in";
   /** The tokens from `claude setup-token` Claude takes. */
   readonly takesTokens = new Set<string>();
   /** The sign-in token kept, as the engine seals it; null when none is. */
   token: string | null = null;
+  /** What the check finds of the user's own Codex. */
   codex: Codex = "signed-in";
   /** What Settings says of the user's Codex when it isn't the version Atlas was proven with. */
   codexNote: string | null = null;

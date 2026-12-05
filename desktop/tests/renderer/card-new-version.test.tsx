@@ -1,7 +1,4 @@
-// A waiting card takes a new version of its draft live: an untouched card shows it at once (a stale
-// Send is refused and the engine then tells the window the card as it stands); a card holding the
-// user's unsent edits keeps them and asks which to keep; and "make it shorter" on edited words
-// rewrites those words, the new version then shown with Undo.
+// A waiting card takes a new version of its draft live; a card holding the user's edits asks which to keep.
 import { screen, within } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -26,7 +23,6 @@ async function openWith(engine: FakeEngine) {
   return { ...page, card };
 }
 
-/** The card as the engine changed it, in another window or by Atlas: its next revision. */
 function newVersion(engine: FakeEngine, body = ATLAS_VERSION): ApprovalCard {
   const now = engine.cards.get(PRICING_DRAFT.id);
   if (!now?.email) throw new Error("This fixture must contain an email.");

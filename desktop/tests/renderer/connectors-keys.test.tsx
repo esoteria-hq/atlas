@@ -1,10 +1,4 @@
-// Connecting with a key, through the engine (connection.add_key, connection.update): the key drawer
-// says where the key is and opens that page, shows the engine's refused words, then asks what the
-// connector asks once the key is good, pre-filled with Atlas's guess; Manage changes the answer;
-// and a key connection that stopped working is named on the health line. Clay's drawer asks for
-// its research function beside the key, and a function Clay couldn't find is said on its tile. The
-// apps of the apps table that take a key sit on their shelves: Nutshell's drawer asks the rep's
-// login email beside its key, Icypeas's and Coresignal's the key alone.
+// Connecting with a key through the engine: the key drawer, refused words, the connector's questions.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { KeyProvider } from "../../src/contract/generated";
@@ -77,7 +71,6 @@ describe("Connecting with a key", () => {
 
   it("a key connector a newer Atlas lists, which this app doesn't name, still sends its key for the engine to decide", async () => {
     const engine = new FakeEngine();
-    // Tests may cast their fixtures: a newer server's connector id this build's contract lacks.
     const lemlist = { ...INSTANTLY, id: "lemlist", name: "Lemlist" } as unknown as typeof INSTANTLY;
     engine.connectorEntries = [lemlist, ...engine.connectorEntries];
     const page = await openConnectors(engine);

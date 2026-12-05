@@ -1,5 +1,4 @@
-// Unread documents that land while the Documents list is open are said once to a screen reader
-// through a polite live region; the ones the list opened with never are. Nothing changes on screen.
+// Unread documents that land while Documents is open are said once to a screen reader, never shown.
 import { act, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { DocSummary, DocumentsList } from "../../src/renderer/api/documents";
@@ -47,12 +46,10 @@ describe("documents landing while the list is open", () => {
     rerender(<List documents={[doc("b", "Pipeline check"), doc("a", "Your Friday brief")]} />);
     expect(live()).toHaveTextContent("New, unread: Morning brief, Pipeline check");
 
-    // The next read of the same list changes nothing, so nothing is said again.
     rerender(<List documents={[doc("b", "Pipeline check"), doc("a", "Your Friday brief")]} />);
     expect(live()).toHaveTextContent("New, unread: Morning brief, Pipeline check");
   });
 
-  // Like the toast it stands beside, the words go once said, so they never stay in the page.
   it("clears an arrival once it has been said", () => {
     vi.useFakeTimers();
     try {

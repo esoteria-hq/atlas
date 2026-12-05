@@ -1,7 +1,4 @@
-// The cost card, in the chat and on the Approvals page: what Atlas would spend the rep's credits
-// on (the list, the estimate and the balance on one line), a click on its words to change how many
-// only, then what came back and the credits spent (never a status line); and one that runs an app's
-// action (the app, the action, what it runs on, the estimate and the balance), with no Edit.
+// The cost card in the chat and on Approvals: what Atlas would spend credits on, then what it spent.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type {
@@ -229,8 +226,6 @@ describe("the cost card", () => {
     const { user } = await openMainWindow({ engine });
     await railTo(user, /^Needs you/);
 
-    // Every waiting card is open on the page (no row to expand): its header names the app alone
-    // and what it does, then exactly what would go out.
     await screen.findByRole("region", { name: SPEND.summary });
     expect(card()).toHaveTextContent(/^Apollo/);
     expect(card()).not.toHaveTextContent("Apollo · Credits");
@@ -346,7 +341,6 @@ describe("the cost card for an app action", () => {
     const { user } = await openMainWindow({ engine });
     await railTo(user, /^Needs you/);
 
-    // Every waiting card is open on Approvals (brand v5): no row to press first.
     await screen.findByRole("region", { name: APP_SPEND.summary });
     expect(appCard()).toHaveTextContent("Estimate up to 1 credit");
     await user.click(within(appCard()).getByRole("button", { name: "Spend credits" }));

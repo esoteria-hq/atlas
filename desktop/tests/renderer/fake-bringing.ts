@@ -1,7 +1,4 @@
-// Settings › What Atlas brings you as the engine serves it (bringing.*): the page a test seeds, and
-// every change made on it the way the engine makes it, answering the whole page. Each change is
-// kept in `changes` with its params, so a test reads what the page asked for. A lesson removed or
-// corrected that isn't there is refused, as the engine does, in the page's words.
+// Settings › What Atlas brings you as the engine serves it (bringing.*), each change kept in `changes`.
 import type { BringingPage, RpcMethods } from "../../src/contract/generated";
 
 type Method =

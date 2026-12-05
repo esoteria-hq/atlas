@@ -1,7 +1,4 @@
-// What Atlas reaches without a sign-in (browsing through this Mac, the Obsidian vault, a public
-// research source and the RSS and Atom feeds) opens the same Manage panel every other connector
-// does: the head with the mark, name and status; What Atlas can do; its own settings in their
-// group; What Atlas reads; and its foot. Each one's own settings still work from it.
+// What Atlas reaches without a sign-in opens the same Manage panel every other connector does.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -10,7 +7,6 @@ import { openMainWindow, pickKind, railTo } from "./open-main-window";
 
 const group = (panel: HTMLElement, name: string) => within(panel).getByRole("region", { name });
 
-/** The panel's head: its name and status under it. */
 function head(panel: HTMLElement): HTMLElement {
   const title = within(panel).getByRole("heading", { level: 2 });
   if (!title.parentElement) throw new Error("The panel's title has no head around it.");

@@ -1,5 +1,4 @@
-// The fake engine's Auto Review rules (auto_review.*): none until a test or the user adds them, kept as the engine keeps them (spaces collapsed, the same words in one
-// list kept once, 20 at most in each list, a rule saved here from Settings, each list oldest first).
+// The fake engine's Auto Review rules (auto_review.*), kept as the engine keeps them, 20 at most a list.
 import type {
   AutoReviewRule,
   AutoReviewRuleKind,

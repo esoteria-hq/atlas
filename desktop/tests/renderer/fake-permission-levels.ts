@@ -1,7 +1,4 @@
-// The fake engine's connected accounts' actions (permission_levels.*): none for an account until a
-// test gives it some, each kept as the engine keeps it (a level only on a row that changes
-// something, Drafts off only on a row that makes drafts, a custom MCP tool switched on only with
-// the revision the page showed).
+// The fake engine's connected accounts' actions (permission_levels.*), kept as the engine keeps them.
 import type { ConnectorActionView, PermissionLevelsView } from "../../src/contract/generated";
 import type { FakeEngine } from "./fake-engine";
 

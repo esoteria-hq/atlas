@@ -1,6 +1,4 @@
-// The keys main keeps on this computer, as window.atlas.keys serves them: what the rep chose, what
-// main refuses, whether Settings is pressing a new chord, and whether the keys work (their health,
-// tried again or the globe key fixed from Settings).
+// The keys main keeps on this computer, as window.atlas.keys serves them, and whether they work.
 import type { AtlasBridge } from "../../src/preload/bridge";
 import { HEALTHY, type KeysHealth } from "../../src/shared/key-health";
 import { DEFAULT_KEYS, type KeyChoices } from "../../src/shared/keys";

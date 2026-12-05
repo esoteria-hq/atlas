@@ -1,7 +1,4 @@
-// While the capsule holds the words over Atlas's window (questions stand there), the window prints
-// no say line and no page cue, because a word said then goes to the capsule (FIX-SPEC-PILL-2
-// P-R199 c). Main tells the page; the page marks its root; one rule hides the say lines with
-// `visibility: hidden`, so nothing moves. The window's light and keys are untouched.
+// While the capsule holds the words over Atlas's window, the window prints no say line and no page cue.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";

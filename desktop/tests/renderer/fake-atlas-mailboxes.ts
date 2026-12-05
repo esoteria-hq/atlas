@@ -1,7 +1,4 @@
-// The fake engine's Atlas mailboxes (atlas_mailbox.list): none until a test lists some; and a
-// waiting Quote card's months for them (approval.quote_months), its mailbox and domain lines and
-// the total priced again for those months, as the engine does (a mailbox each month, a domain
-// each year they reach), the card still waiting and approval.update to every socket.
+// The fake engine's Atlas mailboxes (atlas_mailbox.list) and a waiting Quote card's months for them.
 import type { AtlasMailbox, QuoteMonthsParams, SalesQuote } from "../../src/contract/generated";
 import { RPC_ERROR_CODES } from "../../src/contract/generated";
 import type { FakeEngine } from "./fake-engine";
@@ -39,7 +36,6 @@ export class FakeAtlasMailboxes {
     };
 }
 
-/** The quote with its Atlas mailboxes kept for `months`. */
 function forMonths(quote: SalesQuote, months: number): SalesQuote {
   const lines = quote.lines.map((line) => {
     if (!line.per) return line;

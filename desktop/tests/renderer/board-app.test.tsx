@@ -1,8 +1,4 @@
-// App tiles (FIX-SPEC-AREAS 4.2, 6; round 6's money app rows, carried over, A-R22, S-18): a connected
-// app says its state in the Connectors page's own words, `Atlas reads this` when raised, wears the
-// pause mark when it needs the user and opens Connectors on that app; with no money app connected,
-// Finance's `Money apps` is led by the not-connected ones as connect tiles. And an unread read is
-// marked unread (as round 6's Marketing rows did).
+// App tiles: a connected app's state in the Connectors page's words, and Finance's connect tiles.
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -74,7 +70,6 @@ describe("an app tile", () => {
       "connect",
       "connect",
     ]);
-    // A connect tile carries no Connect key: its press opens the connect steps.
     expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
   });
 
@@ -91,7 +86,6 @@ describe("an app tile", () => {
     expect(tile).toHaveTextContent("Connect");
     expect(tile).toHaveTextContent("Bank accounts, balances and transactions, read-only");
     expect(tile.textContent).not.toMatch(/Unlocks/);
-    // The tile is the one key: the word invites, the press opens the connect steps.
     expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
   });
 
@@ -127,7 +121,6 @@ describe("an app's own mark (the end review)", () => {
       connector("instantly", "Instantly", "outreach", "off"),
       connector("agentmail", "AgentMail", "outreach", "off"),
       { ...connector("stripe", "Stripe", "finance"), monogram: "St" },
-      // An app on this Mac wears its glyph, as on the Connectors page (ESO-179).
       { ...connector("apple_mail", "Mail", "mail_and_calendar", "off"), glyph: "mail" as const },
     ];
     const { container } = draw(
@@ -147,7 +140,6 @@ describe("an app's own mark (the end review)", () => {
     expect(stripe.querySelector("[data-app-monogram]")).toBeNull();
     const mail = screen.getByRole("button", { name: "Mail" });
     expect(mail.querySelector('[data-icon="mail"]')).not.toBeNull();
-    // At 40 px on the board, a mark has a size, not a share (V-R26, V-R28).
     for (const mark of container.querySelectorAll(
       "[data-app-monogram], [data-app-logo], [data-app-glyph]",
     ))

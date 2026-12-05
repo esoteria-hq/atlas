@@ -1,7 +1,4 @@
-// The fake engine's methods about what a chat shows and shares, as the engine answers them: MCP App
-// cards and their calls, shares of a published file, Canvases (their live sources and pictures),
-// Docs and their saves, and each computer's Execution setting. What these read and change stays on
-// the engine (`mcpApps`, `shares`, `canvases`, `docs`, `computers` and the rest).
+// The fake engine's methods about what a chat shows and shares, over the engine's fields.
 import type { ShareView } from "../../src/contract/generated";
 import type { FakeEngine } from "./fake-engine";
 
@@ -19,7 +16,6 @@ type PageMethod =
   | "share.list"
   | "share.revoke";
 
-/** These methods over `engine`'s fields. */
 export function pageHandlers(engine: FakeEngine): Pick<FakeEngine["handlers"], PageMethod> {
   return {
     "mcp_app.list": ({ session_id }, { answer }) => {

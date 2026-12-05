@@ -62,7 +62,6 @@ const RENEWAL: ApprovalCard = {
   proposed_at: NOW - 600,
 };
 
-/** Each element the window watches, with the callback that tells it what is in view. */
 const watched = new Map<Element, IntersectionObserverCallback>();
 let focused = true;
 
@@ -88,7 +87,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** `share` of the element shows in an 800 px page; 0 takes it out of view. */
 async function inView(element: Element, share: number) {
   const callback = watched.get(element);
   expect(callback, "the element is watched").toBeDefined();

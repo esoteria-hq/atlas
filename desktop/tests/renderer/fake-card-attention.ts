@@ -1,11 +1,4 @@
-// The fake engine's card attention, as atlas/api/card_attention.py keeps it: Not now sets an Atlas
-// card or an approval card aside until 8am the next morning (this computer's, standing in for the
-// rep's time zone) and answers when; Dismiss removes an Atlas card for good, taking the approval
-// cards its work prepared along (every socket hears them go); What Atlas did lists what the rep
-// dismissed (`trail.dismissed`) and Bring back returns it (`trail.bring_back`), an Atlas card with
-// the approval cards its Dismiss took; the user's reason on a Dismiss of Atlas's own work is kept
-// (`trail.dismiss_reason`, `reasons`), and Stop bringing these is a rule (`rules`). `morningCame` is
-// the recovery loop at 8am.
+// The fake engine's card attention (atlas/api/card_attention.py): Not now until 8am, Dismiss, Bring back.
 import {
   RPC_ERROR_CODES,
   type ApprovalCard,
@@ -25,7 +18,6 @@ export function nextMorning(now = Date.now() / 1000): number {
   return morning.getTime() / 1000;
 }
 
-/** The Open item's tracking after Pause, Stop or Resume; null for any other action. */
 function trackingAfter(action: CardAttentionAction): OpenItemTracking | null {
   switch (action) {
     case "pause_tracking":
@@ -45,7 +37,7 @@ const refused = (message: string): RpcFailure["error"] => ({
 });
 
 export class FakeCardAttention {
-  /** What the rep dismissed, newest first. */
+  /** What the user dismissed, newest first. */
   dismissed: DismissedCard[] = [];
   /** False: Bring back answers not accepted, the card left as it was. */
   bringsBack = true;
@@ -55,12 +47,10 @@ export class FakeCardAttention {
   rules: string[] = [];
   /** The failed cards the user took off: they take a reason, and What Atlas did lists none. */
   readonly failedOff = new Set<string>();
-  /** The approval cards each Atlas card's Dismiss took along, by its id. */
   private readonly taken = new Map<string, string[]>();
 
   constructor(private readonly engine: FakeEngine) {}
 
-  /** Whether the card is set aside now. */
   static aside(card: { set_aside_until?: number | null }): boolean {
     return !!card.set_aside_until && card.set_aside_until > Date.now() / 1000;
   }
@@ -89,7 +79,7 @@ export class FakeCardAttention {
     }
   }
 
-  /** The approval card was dismissed by the rep: listed on its own, or (`withCard`) taken along
+  /** The approval card was dismissed by the user: listed on its own, or (`withCard`) taken along
    * by that Atlas card's Dismiss, unlisted, to come back with it. */
   dismissedApproval(card: ApprovalCard, withCard?: string): void {
     if (withCard) this.taken.set(withCard, [...(this.taken.get(withCard) ?? []), card.id]);
@@ -154,7 +144,6 @@ export class FakeCardAttention {
     "execution.attention" | "trail.dismissed" | "trail.bring_back" | "trail.dismiss_reason"
   > = {
     "execution.attention": ({ task_id, action }, { answer, refuse }) => {
-      // Refused as atlas/store/execution_attention.py refuses, in its words.
       const work = this.engine.executions.get(task_id);
       if (!work || !this.engine.tasks.has(task_id))
         return refuse(refused("This card is no longer kept."));
@@ -172,7 +161,6 @@ export class FakeCardAttention {
         this.rules.push(`Stop bringing me cards like "${work.title}".`);
         return answer({ accepted: true, until_at: null });
       }
-      // Its Open item's tracking, refused as atlas/api/card_attention.py refuses.
       const tracking = trackingAfter(action);
       if (tracking) {
         if (!work.tracking)
@@ -180,8 +168,6 @@ export class FakeCardAttention {
         work.tracking = tracking;
         return answer({ accepted: true, until_at: null });
       }
-      // Dismiss on a stuck card, or one whose work waits for the rep's answer or fix, stops that
-      // work first; work waiting on its approval cards goes on (execution_attention.to_stop).
       const asks = work.task.status === "waiting" && work.task.wait_reason !== "approval";
       if (work.stuck_reason || asks) this.stopWork(task_id);
       this.dismissWork(task_id);
@@ -189,7 +175,6 @@ export class FakeCardAttention {
     },
     "trail.dismissed": (_params, { answer }) => answer({ cards: structuredClone(this.dismissed) }),
     "trail.dismiss_reason": ({ card, ids, reason }, { answer, refuse }) => {
-      // Refused as atlas/api/card_attention.py refuses, in its words: for every card, or none.
       const works = new Set<string>();
       for (const id of ids) {
         const off =
@@ -211,8 +196,6 @@ export class FakeCardAttention {
     },
     "trail.bring_back": ({ card, id }, { answer, refuse }) => {
       if (!this.bringsBack) return answer({ accepted: false, brought: "card" });
-      // As the engine: work its Dismiss stopped holds nothing to show, so its Open item's check
-      // runs instead and the card stays in history.
       const work = card === "atlas" ? this.engine.executions.get(id) : undefined;
       const stopped = !!work && work.task.status === "stopped" && !work.stuck_reason;
       const why = this.bringBack(card, id);

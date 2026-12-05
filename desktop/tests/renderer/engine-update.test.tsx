@@ -1,7 +1,4 @@
-// Updating Atlas on this Mac after the app updated itself
-// (docs/adr/2026-12-01-an-updated-mac-app-updates-the-self-hosted-atlas-it-runs-on.md): while main
-// runs the installer again the window is held under the first launch's checklist, saying so in
-// plain words; a failure says what went wrong with Try again and Not now; otherwise nothing shows.
+// Updating the Self-hosted Atlas after the Mac app updated (docs/adr/2026-12-01-an-updated-mac-app-updates-the-self-hosted-atlas-it-runs-on.md).
 import { act, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ServerConnection } from "../../src/preload/bridge";
@@ -26,7 +23,6 @@ async function openOnThisMac(fake = new FakeSelfHosting()) {
   return { ...page, fake };
 }
 
-/** Main tells the window how the update goes; the screen shows it a tick later. */
 const tell = (fake: FakeSelfHosting, state: EngineUpdate) =>
   act(async () => {
     fake.updates(state);

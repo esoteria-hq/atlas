@@ -1,7 +1,4 @@
-// Connecting GitHub on a downloaded Atlas that carries Esoteria's desktop GitHub app: Connect shows
-// the code to type on GitHub's page, to copy, and opens that page only when the user asks; the
-// drawer closes once GitHub says yes, says GitHub's no in plain words, and stops waiting when the
-// code runs out.
+// Connecting GitHub with a device code: the code to type on GitHub's page, its yes, its no, its expiry.
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -78,7 +75,6 @@ describe("Connectors → GitHub's code", () => {
     const { drawer } = await connectGitHub(engine);
     await within(drawer).findByLabelText("Code for GitHub");
 
-    // The code lasts a second here, as GitHub's runs out: Atlas gives up then.
     await waitFor(() =>
       expect(statuses()).toContain(
         "Atlas stopped waiting for that sign-in. Nothing changed; press Connect to try again.",

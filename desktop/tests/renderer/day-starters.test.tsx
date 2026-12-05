@@ -1,7 +1,4 @@
-// The day's starters Atlas writes ahead (`starters.today`; .scratch/personal-suggestions/spec.md,
-// decisions 6 and 7): a new chat offers them, Home's door line and an empty Needs you say the first,
-// and a list's Atlas line offers the page's top suggestion; each falls back to today's fixed lines
-// while Atlas has written none.
+// The day's starters Atlas writes ahead: a new chat offers them, and Home and lists say the first.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { StartersTodayResult } from "../../src/contract/generated";
@@ -271,7 +268,6 @@ describe("a list's Atlas line offers the page's top suggestion", () => {
     await waitFor(() =>
       expect(cueNow()).toHaveTextContent(/and ask\s*“Check Priya got the answers”$/),
     );
-    // A list sends no subject: the engine finds the people its lines name.
     expect(suggests.asked[0]?.subject).toBeUndefined();
 
     await user.click(screen.getByRole("button", { name: "“Check Priya got the answers”" }));
@@ -289,7 +285,6 @@ describe("a list's Atlas line offers the page's top suggestion", () => {
   });
 });
 
-/** Reports kept as the window makes them. */
 function reported() {
   const shown: { place: unknown; labels: readonly string[] }[] = [];
   const picked: { place: unknown; chip: AskChip; how: string }[] = [];

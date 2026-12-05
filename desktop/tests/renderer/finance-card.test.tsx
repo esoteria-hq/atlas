@@ -1,6 +1,4 @@
-// The Finance card, in the chat and on the Approvals page: a change in one of the rep's money apps
-// (a memo on a Brex expense), with the change and what its heading doesn't already say; its yes
-// or Deny only, then what the app says, or why nothing was changed.
+// The Finance card in the chat and on Approvals: a change in one of the user's money apps, then its result.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard, FinanceChange } from "../../src/contract/generated";
@@ -145,7 +143,6 @@ describe("the Finance card", () => {
     const { user } = await openMainWindow({ engine });
     await railTo(user, /^Needs you/);
 
-    // Every waiting card is open on Approvals (brand v5), its app in its head.
     const open = await screen.findByRole("region", { name: CARD.summary });
     expect(open).toHaveTextContent(/^Brex/);
     expect(card()).toHaveTextContent("New memo Dinner with Acme");

@@ -1,8 +1,4 @@
-// Focus after a wait takes one rule (A-HELD-3 (4), `focusFree` in `app/shell/keep-place.ts`):
-// a place that puts focus somewhere once a read lands, a frame passes or a timer runs takes it only
-// from nothing, the body, `main`, or what held focus as the wait began. An arrival's wait began at
-// the page change (keep-place's note); a wait the user's own press began notes at that press.
-// Each test moves focus during the wait, and each failed before its place took the rule.
+// Focus after a wait takes one rule (`focusFree` in `app/shell/keep-place.ts`): only from nothing or what held it.
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient } from "@tanstack/react-query";
 import type userEvent from "@testing-library/user-event";
@@ -16,17 +12,14 @@ import { calendar, NOW, panel, RECORD, rolodex, sources, toAcme } from "./meetin
 import { openMainWindow, railTo, shownCard } from "./open-main-window";
 import { sessionLog } from "./open-session";
 
-/** One animation frame, after the ones already asked for. */
 const frame = () => act(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
 const frames = async (n: number) => {
   for (let i = 0; i < n; i++) await frame();
 };
 
-/** The Acme chat in the rail, and every start's skill. */
 function withAcme() {
   const engine = new FakeEngine();
   engine.skills.entries = AREAS.flatMap((area) => area.starters.map((s) => engineSkill(s.skill)));
-  // The fake engine's own identifier for the user. allow-word: rep
   engine.rep.mailbox = { provider: "google", address: "jordan@acme.com" } as never; // allow-word: rep
   engine.seed(
     "acme",
@@ -44,7 +37,6 @@ const railRow = (name: string) =>
 
 const submits = (engine: FakeEngine) => engine.calls.filter((call) => call === "prompt.submit");
 
-/** Return on the Acme row opens that chat, its box empty, and sends nothing more. */
 async function returnOpensAcme(
   engine: FakeEngine,
   user: ReturnType<typeof userEvent.setup>,
@@ -56,15 +48,12 @@ async function returnOpensAcme(
   expect(screen.getByRole("textbox", { name: "Message Atlas" })).toHaveValue("");
 }
 
-// Group (a): the places that land in a box where Return sends.
-
 it("a new chat learning its id takes no focus: a rail chat row the user moved to keeps it", async () => {
   const engine = withAcme();
   const { user } = await openMainWindow({ engine });
   await user.click(screen.getByRole("button", { name: "Start a new chat" }));
   const box = await screen.findByRole("textbox", { name: "Message Atlas" });
   await user.type(box, "And Globex?");
-  // The new chat's id is held: the engine has not answered yet.
   const made: (() => void)[] = [];
   const create = engine.handlers["session.create"];
   engine.handlers["session.create"] = (params, exchange) =>
@@ -85,13 +74,9 @@ it("a new chat learning its id takes no focus: a rail chat row the user moved to
 it("an unfinished start's box, looked for each frame, leaves focus on a rail chat row moved to meanwhile, from the command menu", async () => {
   const engine = withAcme();
   const { user } = await openMainWindow({ engine });
-  // Chosen in the command menu (⌘K), the start opens a new chat with its words in the box; the
-  // box is looked for each frame (start.ts). Before the next frame the user moves to the rail's
-  // chat row.
   await user.keyboard("{Meta>}k{/Meta}");
   const search = screen.getByRole("dialog", { name: "Search" });
   await user.type(within(search).getByRole("combobox", { name: "Search" }), "People to sell to");
-  // The first match is the start itself (`starter:prospecting`); its words are "Find me ".
   const [option] = await within(search).findAllByRole("option", { name: /People to sell to/ });
   if (!option) throw new Error("no People to sell to in the menu");
   expect(option).toHaveAttribute("id", "palette-option-starter:prospecting");
@@ -115,7 +100,6 @@ it("a chat chosen from the folded rail's menu leaves focus on a rail key moved t
   await user.keyboard("{ArrowDown}{ArrowDown}");
   expect(within(menu).getByRole("menuitem", { name: "Acme" })).toHaveFocus();
   fireEvent.keyDown(within(menu).getByRole("menuitem", { name: "Acme" }), { key: "Enter" });
-  // Before the composer's frame, the user moves on to the rail's Calendar key.
   const calendar = railRow("Calendar");
   act(() => calendar.focus());
   await frames(3);
@@ -123,7 +107,6 @@ it("a chat chosen from the folded rail's menu leaves focus on a rail key moved t
   expect(document.activeElement).toBe(calendar);
 });
 
-/** Opens the main window with a hold on its query cache, so a test can make a read land again. */
 async function openWithReads(options: Parameters<typeof openMainWindow>[0]) {
   const clients = vi.spyOn(QueryClient.prototype, "mount");
   const opened = await openMainWindow(options);
@@ -156,8 +139,6 @@ it("a question's own words box takes focus once per Something else, never again 
   expect(card.getByRole("textbox", { name: "Your answer" })).toHaveFocus();
   const row = railRow("Calendar");
   act(() => row.focus());
-  // Set aside from elsewhere and brought back: the card's read lands twice and its box is drawn
-  // anew, focus still on the rail.
   asideUntil = Date.now() / 1000 + 3600;
   await act(() => queries.invalidateQueries());
   await waitFor(() => expect(card.queryByRole("textbox", { name: "Your answer" })).toBeNull());
@@ -185,7 +166,6 @@ describe("a meeting's write-up", () => {
     expect(writeUp.getByRole("textbox", { name: "Which deck?" })).toHaveFocus();
     const row = railRow("Calendar");
     act(() => row.focus());
-    // The write-up is read again with the promise's words changed: its card is drawn anew.
     const yours = RECORD.yours.map((c) =>
       c.index === 1 ? { ...c, task: "Share the pilot results deck again" } : c,
     );

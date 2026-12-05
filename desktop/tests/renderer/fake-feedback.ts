@@ -1,6 +1,4 @@
-// The fake engine's Tell us (feedback.send): the notes the user sent, kept in order as the engine
-// keeps them; words that are only spaces refused as the engine refuses them, and `refusal` set
-// refuses every note with that reason, as an engine that can't keep it.
+// The fake engine's Tell us (feedback.send): the notes the user sent, kept and refused as the engine does.
 import { RPC_ERROR_CODES } from "../../src/contract/generated";
 import type { FakeEngine } from "./fake-engine";
 

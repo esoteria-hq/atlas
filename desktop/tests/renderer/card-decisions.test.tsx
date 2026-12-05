@@ -1,6 +1,4 @@
-// A card's decisions answer for themselves: a refused Not now or Dismiss says the engine's
-// reason on the card and leaves it as it was, and a suggestion's Add routine waits out the shared
-// five-second Undo before it goes.
+// A card's decisions answer for themselves: a refused Not now or Dismiss says the engine's reason.
 import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
@@ -21,17 +19,14 @@ it.each(["Not now", "Dismiss"])(
     owner.task.status = "completed";
     const { user } = await openMainWindow({ engine });
     const card = within(await shownCard("Pricing follow-up"));
-    // The engine let the work go meanwhile: the card's decision is refused.
     engine.tasks.delete("pricing-review");
 
-    // The card's own key comes after the keys of the approval card its work prepared.
     const own = () => card.getAllByRole("button", { name: key }).at(-1) as HTMLElement;
     await card.findAllByRole("button", { name: key });
     await user.click(own());
 
     expect(await card.findByRole("alert")).toHaveTextContent("This card is no longer kept.");
     expect(own()).toBeEnabled();
-    // Still there, open under its row on Home.
     expect(screen.getByRole("button", { name: actOf("Pricing follow-up") })).toHaveAttribute(
       "aria-expanded",
       "true",

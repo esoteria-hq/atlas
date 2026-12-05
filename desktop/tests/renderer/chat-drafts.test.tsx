@@ -1,5 +1,4 @@
-// Unsent drafts: they leave with the user who signs out and with the chat deleted, and they come
-// back with the window an update restart reopens.
+// Unsent drafts leave with the user who signs out and with a deleted chat, and survive an update restart.
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { DraftSnapshot } from "../../src/preload/drafts";
@@ -9,7 +8,6 @@ import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo, signIn } from "./open-main-window";
 import { openFromRail, sessionLog } from "./open-session";
 
-/** The main window with Acme's session open: the user asked (message 1), Atlas answered. */
 async function openAcme(
   fake = new FakeChatExtras(),
   more: Parameters<typeof openMainWindow>[0] = {},
@@ -54,7 +52,6 @@ function memoryDrafts(saved: DraftSnapshot = {}) {
   return { saved, drafts };
 }
 
-/** Acme's box holding unsent words and a file, both on disk. */
 async function draftInAcme(page: Awaited<ReturnType<typeof openAcme>>, saved: DraftSnapshot) {
   await page.user.type(screen.getByRole("textbox", { name: "Message Atlas" }), "Acme's secret.");
   await page.user.upload(

@@ -1,9 +1,4 @@
-// A first launch on a Mac that can run Atlas itself
-// (docs/adr/2026-12-05-welcome-has-one-key-and-onboarding-offers-the-mail.md): Welcome's one key,
-// Get started, Setting up Atlas on this Mac as the installer goes (its
-// failures in plain words, Try again), then, opened again on the engine it set up, onboarding's
-// Which AI should Atlas use? (a plan, an AI key, or the user's own model) and setting up a plan
-// whose program is missing, before Let Atlas in.
+// A first launch on a Mac that can run Atlas itself (docs/adr/2026-12-05-welcome-has-one-key-and-onboarding-offers-the-mail.md).
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ServerConnection } from "../../src/preload/bridge";
@@ -17,7 +12,6 @@ import { main, openMainWindow, signIn, statuses } from "./open-main-window";
 
 const heading = (name: string) => screen.findByRole("heading", { level: 1, name });
 
-/** A Mac never set up: Welcome, with main's self-hosting behind it. */
 async function welcome({ platform = "darwin", fake = new FakeSelfHosting() } = {}) {
   const page = await openMainWindow({
     server: null,
@@ -36,7 +30,6 @@ const SELF_HOSTED: ServerConnection = {
   selfHosted: true,
 };
 
-/** Atlas opened again on the engine the installer set up: not onboarded, and no AI yet. */
 async function openedOnThisMac(fake = new FakeSelfHosting(), platform = "darwin") {
   const engine = new FakeEngine();
   engine.modelKey.noKeyFile();
@@ -52,8 +45,6 @@ async function openedOnThisMac(fake = new FakeSelfHosting(), platform = "darwin"
   return { ...page, fake, engine, computer };
 }
 
-/** Main tells the window how far setting up got; the screen shows it on the query cache's next
- * notice, a tick later. */
 const tell = (fake: FakeSelfHosting, state: SetUp) =>
   act(async () => {
     fake.says(state);
@@ -249,8 +240,6 @@ describe("Setting up Atlas on this Mac", () => {
     },
   );
 
-  // Driven 2026-11-30, run 2026-11-30-04-34-48-5572: the window said "Atlas is back." as it first
-  // reached the engine the installer had just started.
   it("reaching the engine it just set up says nothing of Atlas being back, and stays put", async () => {
     vi.useFakeTimers();
     const fake = new FakeSelfHosting();
@@ -266,7 +255,6 @@ describe("Setting up Atlas on this Mac", () => {
     window.atlas.connection = async () => SELF_HOSTED;
     signIn.verdict = "signed-in";
     act(() => fake.says({ phase: "done" }));
-    // The window's socket redials on its own, up to a minute apart; a toast shows for seconds.
     const said = new Set<string>();
     for (let second = 0; second < 65; second += 1) {
       await act(() => vi.advanceTimersByTimeAsync(1_000));
@@ -621,7 +609,6 @@ describe("the whole first launch", () => {
     await user.click(screen.getByRole("button", { name: "Next" }));
     expect(reopen).toHaveBeenCalledTimes(1);
 
-    // Opened again: main connects to the engine the installer set up.
     cleanup();
     const { engine } = await openedOnThisMac(fake);
     expect(await heading("Which AI should Atlas use?")).toBeVisible();

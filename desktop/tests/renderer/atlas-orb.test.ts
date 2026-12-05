@@ -1,11 +1,8 @@
-// The one orb engine on a page (Apple HIG audit 6a to 6c): one animation frame draws every running
-// orb, each exactly as it would draw alone; an orb told to settle eases to rest and stops asking for
-// frames; Reduce Motion and the screen's pixel ratio are followed while the page is open.
+// The one orb engine on a page: one animation frame draws every running orb, each as it would alone.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Engine = typeof import("../../src/renderer/components/orb/atlas-orb.js");
 
-/** A canvas whose drawing is written down: every dot as x, y, radius and colour, per frame. */
 function fakeCanvas(side: number) {
   const frames: string[][] = [];
   let fill = "";
@@ -29,7 +26,6 @@ function fakeCanvas(side: number) {
   return { canvas: canvas as unknown as HTMLCanvasElement, frames };
 }
 
-/** The browser's clock, frames, media queries and pixel ratio, turned by hand. */
 function fakeScreen() {
   let now = 1000;
   let nextId = 0;
@@ -72,9 +68,7 @@ function fakeScreen() {
   };
   return {
     asked,
-    /** Frames waiting to be drawn: zero when nothing on the page is moving. */
     pending: () => waiting.size,
-    /** Moves the clock one 60 Hz frame and draws whatever asked for it. */
     frame() {
       now += 1000 / 60;
       const due = [...waiting.values()];
@@ -102,7 +96,7 @@ let engine: Engine;
 
 beforeEach(async () => {
   screen = fakeScreen();
-  vi.resetModules(); // the ticker and the watches are the page's: a fresh page per test
+  vi.resetModules();
   engine = await import("../../src/renderer/components/orb/atlas-orb.js");
 });
 
@@ -157,9 +151,9 @@ describe("settling", () => {
     screen.frames(60);
 
     orb.settle();
-    screen.frames(12); // 200 ms: still easing
+    screen.frames(12);
     expect(screen.pending()).toBe(1);
-    screen.frames(8); // past 300 ms
+    screen.frames(8);
     expect(screen.pending()).toBe(0);
 
     const still = drawn.frames.length;
@@ -178,7 +172,6 @@ describe("settling", () => {
     screen.frames(60);
     orb.settle();
     screen.frames(20);
-    // A frame's picture in one number that turns with the sphere: its dots' x weighted by size.
     const picture = (frame: string[]) =>
       frame.reduce((sum, dot) => {
         const [x = 0, , r = 0] = dot.split(",").map(Number);
@@ -197,7 +190,7 @@ describe("settling", () => {
     screen.frames(10);
     orb.setState("idle");
     orb.settle();
-    screen.frames(24); // 400 ms: the light is at rest but the 0.7 s blend is not done
+    screen.frames(24);
     expect(screen.pending()).toBe(1);
     screen.frames(24);
     expect(screen.pending()).toBe(0);

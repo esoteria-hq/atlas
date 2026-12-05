@@ -1,6 +1,4 @@
-// A chat's approval card notifies like any other (spec decision 12), except while that chat is on
-// screen in a focused window: the window claims with that chat as the one it shows, and the
-// engine settles its notice unshown. Unfocused, or on another page, the banner shows.
+// A chat's approval card notifies like any other, except while that chat is on screen in a focused window.
 import { afterEach, expect, it, vi } from "vitest";
 import { eventually } from "./eventually";
 import type { TaskNotification } from "../../src/contract/generated";
@@ -20,8 +18,6 @@ const NOTICE: TaskNotification = {
   created_at: 1_800_000_000,
 };
 
-/** The window, focused or not, on the Acme chat or elsewhere, and the banners main was asked to
- * show once Acme's card asks for a yes. */
 async function bannersFor(focused: boolean, onTheChat: boolean) {
   vi.spyOn(document, "hasFocus").mockReturnValue(focused);
   const engine = new FakeEngine();
@@ -43,7 +39,6 @@ async function bannersFor(focused: boolean, onTheChat: boolean) {
   if (onTheChat) await openFromRail("Acme contract");
   else await railTo(user, /^Needs you/);
   engine.notices.push(structuredClone(NOTICE));
-  // The window claims its notices every five seconds.
   await eventually(() => expect(engine.notices).toEqual([]), { timeout: 8000 });
   return shown;
 }

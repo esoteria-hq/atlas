@@ -1,5 +1,4 @@
-// R133: a line Atlas writes as one string marks the meetings' names and clock times in it as the
-// user's content (`data-content`), and leaves its own words unmarked.
+// A line Atlas writes as one string marks meeting names and clock times in it as the user's content.
 import { render } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { withContent } from "../../src/renderer/components/content-words";

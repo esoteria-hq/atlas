@@ -1,6 +1,4 @@
-// Fixtures for the area board's tests (FIX-SPEC-AREAS 10, Builder B): the reads a board is drawn
-// from, each as small as the rules read, and one way to draw a board or a tile over them. Demo
-// data only (Jordan Avery's world: Acme, Contoso, Globex, Fabrikam, Wingtip).
+// Fixtures for the area board's tests: the reads a board is drawn from, and one way to draw it.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -14,7 +12,6 @@ import type { StartedHere } from "../../src/renderer/app/work/started-here";
 import { createJoined, JoinedContext } from "../../src/renderer/store/joined";
 import { createNavigator, type Navigator, NavigatorContext } from "../../src/renderer/store/nav";
 
-/** 2026-11-13 15:00 UTC, in ms. */
 export const NOW = Date.UTC(2026, 10, 13, 15, 0);
 const SECONDS = NOW / 1000;
 
@@ -137,7 +134,6 @@ export function started(
   };
 }
 
-/** A board's reads with nothing in them, for `areaId`. */
 export function emptyReads(areaId: AreaId, extra: Partial<BoardReads> = {}): BoardReads {
   return {
     area: area(areaId),
@@ -186,7 +182,6 @@ export function fakeSources(
   return { sources, asked };
 }
 
-/** Draws `node` over a query client, the given sources and a navigator. */
 export function draw(
   node: ReactNode,
   {
@@ -206,7 +201,6 @@ export function draw(
     </QueryClientProvider>
   );
   const drawn = render(wrapped(node));
-  /** Draws `next` in its place, over the same client, sources and navigator. */
   const redraw = (next: ReactNode) => drawn.rerender(wrapped(next));
   return { ...drawn, redraw, client, navigator };
 }
@@ -215,13 +209,12 @@ export function draw(
 export const shelvesDrawn = (container: HTMLElement) =>
   [...container.querySelectorAll("[data-shelf]")].map((shelf) => shelf.getAttribute("data-shelf"));
 
-/** `value`, failing the test where it is missing. */
 export function must<T>(value: T | null | undefined): T {
   if (value === null || value === undefined) throw new Error("expected a value");
   return value;
 }
 
-/** Sources whose `name` read is held until the test releases or refuses it (M-21); every other read
+/** Sources whose `name` read is held until the test releases or refuses it; every other read
  * as `base` answers it. */
 export function holding(name: string, base = fakeSources()) {
   let release: (value: unknown) => void = () => undefined;
@@ -242,8 +235,7 @@ export function holding(name: string, base = fakeSources()) {
   return { sources, asked: base.asked, release, refuse };
 }
 
-/** Whether anything matching `selector` was ever in `container`, from now on: what is there now,
- * and every node added after, kept even if it was taken out again (M-21's "never in the DOM"). */
+/** Whether anything matching `selector` was ever in `container` from now on, even if taken out again. */
 export function everDrawn(container: Element, selector: string) {
   let seen = container.querySelector(selector) !== null;
   const look = (records: MutationRecord[]) => {

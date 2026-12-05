@@ -1,6 +1,4 @@
-// A custom connector's card and a Mac app's card open the same Manage panel a built-in app's does:
-// the head with the mark, name and status; its groups; and its foot, with Disconnect in red (a Mac
-// app's Turn off is an ordinary key). Everything their old drawers did still works from it.
+// A custom connector's and a Mac app's card open the same Manage panel a built-in app's does.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { McpConnectionView } from "../../src/contract/generated";
@@ -154,7 +152,6 @@ describe("a custom connector's Manage panel", () => {
     await user.click(within(panel()).getByRole("button", { name: "Save name" }));
     await waitFor(() => expect(calls).toEqual(["update Sales Tools"]));
 
-    // Live 2026-11-26 (ESO-538) the panel closed, so the user never saw the new name land.
     const renamed = await screen.findByRole("dialog", { name: "Sales Tools" });
     expect(within(renamed).getByLabelText("Connection name")).toHaveValue("Sales Tools");
     expect(within(renamed).queryByRole("button", { name: "Save name" })).toBeNull();
@@ -209,7 +206,6 @@ describe("a custom connector's Manage panel", () => {
   });
 });
 
-/** This computer with one app on it. */
 function aMac(
   connector: "apple_notes" | "imessage" | "mac_commands" | "mac_apps",
   refused = false,

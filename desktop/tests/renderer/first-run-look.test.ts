@@ -1,6 +1,4 @@
-// The first run says what the look is for (FIX-SPEC-PILL P19), and Screen Recording cannot be
-// skipped on a Mac: the row is not optional, so the first run cannot finish with it off unless
-// this computer cannot read it.
+// The first run says what the look is for, and Screen Recording cannot be skipped on a Mac.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -16,7 +14,6 @@ describe("the first run's Screen Recording row (P19)", () => {
     expect(row).toBeDefined();
     expect(row?.optional).toBeUndefined();
     expect(row?.body.split(/\s+/).length).toBeLessThanOrEqual(24);
-    // The key is the user's own, through compose-key's helpers, never typed in.
     const source = readFileSync(
       join(__dirname, "../../src/renderer/app/onboarding/grant-rows.ts"),
       "utf8",

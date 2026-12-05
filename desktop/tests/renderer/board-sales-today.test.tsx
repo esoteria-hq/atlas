@@ -1,5 +1,4 @@
-// Sales' `Today` (A-R25): today's meetings with at least one prospect or client from the Rolodex,
-// first on Sales' board; a meeting with neither is not drawn; with none, no shelf.
+// Sales' `Today`: today's meetings with a prospect or client from the Rolodex, first on Sales' board.
 import { describe, expect, it } from "vitest";
 import { boardShelves, BoardView } from "../../src/renderer/app/work/board";
 import { withPipeline } from "../../src/renderer/app/work/board/board-data";

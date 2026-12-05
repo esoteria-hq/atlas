@@ -1,5 +1,4 @@
-// The work behind Atlas cards, as the engine lists it (`execution.list`), for full-window tests:
-// a routine's run or Atlas's own work with its task, seeded into the fake engine.
+// The work behind Atlas cards, as the engine lists it (`execution.list`), seeded into the fake engine.
 import type { ArtifactView, ExecutionCard, TaskView } from "../../src/contract/generated";
 import type { FakeEngine } from "./fake-engine";
 
@@ -31,7 +30,6 @@ export function atlasWork(
     id,
     routine_id: null,
     origin: { kind: "event", id: `${id}-change` },
-    // Made now, so a finished one is today's on Home.
     scheduled_at: Math.floor(Date.now() / 1000),
     task: run,
     files: [],

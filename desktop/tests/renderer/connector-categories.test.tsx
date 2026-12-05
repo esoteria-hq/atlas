@@ -61,8 +61,6 @@ it("combines CRM, prospecting and hosted sales apps under one Sales category", a
 
 it("counts only what can be connected; a search by category finds a hosted app that is switched off", async () => {
   const { user } = await openCatalog();
-  // Daloopa, Finance's one app, is switched off, so Finance is no section key; Buffer, switched
-  // off too, is not in Marketing's count (ESO-530).
   const keys = within(await screen.findByRole("tablist", { name: "Sections" }));
   expect(keys.queryByRole("tab", { name: /^Finance/ })).toBeNull();
   await pickKind(user, "Marketing 1");
@@ -73,7 +71,6 @@ it("counts only what can be connected; a search by category finds a hosted app t
   await user.type(search, "finance");
   const daloopa = screen.getByRole("article", { name: "Daloopa" });
   expect(within(daloopa).queryByText("Connection and permissions")).toBeNull();
-  // An app this Atlas can't connect says why, in a grey line (ESO-429).
   expect(within(daloopa).getByText("Not switched on")).toBeVisible();
   expect(within(daloopa).queryByRole("button")).toBeNull();
   expect(screen.queryByRole("article", { name: "HubSpot" })).toBeNull();

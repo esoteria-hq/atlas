@@ -1,7 +1,4 @@
-// Connecting Google through the user's own app, on an Atlas with no app of Esoteria's there (a
-// Self-hosted Atlas): Google's tile shows, its drawer gives the steps, the provider's page, the
-// return address to copy and the app's client ID and secret to save; then the usual Connect, its
-// hint about the user's own app; and Change while nothing is connected.
+// Connecting Google through the user's own app on a Self-hosted Atlas: the steps, the return address, the keys.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
