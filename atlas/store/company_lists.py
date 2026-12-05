@@ -1,5 +1,5 @@
-"""Company lists: the companies Atlas's own lookups found for the rep, kept as a named list so the
-people at them are found next by the list's id or name, never passing through the model."""
+"""Company lists: the companies Atlas's own lookups found for the user, kept as a named list so the
+people at them are found next by the list's id or name."""
 
 import json
 import secrets
@@ -13,10 +13,6 @@ from atlas.store.db import transaction
 
 @dataclass(frozen=True)
 class ListedCompany:
-    """One company found, as a row holds it: its LinkedIn page (which people searches take), web
-    address (a domain), industry, employee range, headquarters and, when a hiring search found
-    it, how many matching jobs it posts."""
-
     name: str
     linkedin: str = ""
     website: str = ""
@@ -28,7 +24,6 @@ class ListedCompany:
 
 @dataclass(frozen=True)
 class CompanyRow:
-    # Its place in the list, from 1.
     row: int
     company: ListedCompany
 
@@ -39,7 +34,6 @@ class CompanyList:
     name: str
     ask: str
     created_at: float
-    # How many companies it holds.
     size: int
 
 

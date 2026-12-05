@@ -1,9 +1,5 @@
 """A paid call that isn't a model's reply (a picture made, a voice memo's speech), recorded as a
-traced call of its kind (`trace_calls`, `traces.begin`) under the run it was made in, else as a
-side call, so a run's Trace (`atlas trace show`), `atlas cost` and the spend alarm (`run_metrics`,
-which sums `trace_calls.cost_usd`) count what it cost. It records and never charges: the task's
-spending is settled apart, as before (`allowances.settle`). A failure also leaves a WARNING line,
-stamped with the run it was in (`log_lines`)."""
+traced call of its kind under the run it was made in, else as a side call."""
 
 import logging
 import sqlite3
@@ -17,15 +13,11 @@ from atlas.store.usage import Usage
 logger = logging.getLogger(__name__)
 
 type PaidKind = Literal["image", "speech"]
-# Every PaidKind: a traced call of one of them isn't a model call, so a run's own total leaves it
-# out (`run_record`) and a Rerun refuses it (`rerun`).
 KINDS: frozenset[str] = frozenset(get_args(PaidKind.__value__))
 
 
 @dataclass(frozen=True)
 class PaidCall:
-    """A paid call being recorded, for `answered`, `failed` or `cut`."""
-
     begun: traces.Begun | None
     kind: PaidKind
     provider: str
@@ -40,13 +32,9 @@ def begin(
     words: str,
     now: float,
 ) -> PaidCall:
-    """Record a call to `provider`'s `model` about to be sent what `words` say (scrubbed as a
-    Trace's input is), under the run the code is in, else as a side call in `database`. A side
-    call has no session and outlives the chat it served, so its `words` describe what was sent
-    (a memo's length and voice), never the user's own words; a call in a run goes with its
-    session, as its run's tool arguments do, so it may keep them (a picture's description)."""
-    # This call's cost is recorded here, never by `usage.record_usage`: the model call before it
-    # stays the one a usage record labels.
+    """Record a call to `provider`'s `model` about to be sent what `words` say, under the run the
+    code is in, else as a side call. A side call outlives its chat, so its `words` must never be
+    the user's own."""
     labelled = traced_call.last.get()
     begun = traces.begin(
         database,
@@ -67,7 +55,7 @@ def begin(
 
 
 def answered(call: PaidCall, *, made: str, usage: Usage, now: float) -> None:
-    """It answered `made` (what came back, in a few words), at the cost `usage` carries."""
+    """`made` says what came back, in a few words."""
     traces.ended(
         call.begun,
         status="answered",
@@ -81,8 +69,7 @@ def answered(call: PaidCall, *, made: str, usage: Usage, now: float) -> None:
 def failed(
     call: PaidCall, *, status: int | None, message: str, cost_usd: float, now: float
 ) -> None:
-    """It failed with the provider's `status` (None when no answer came) and `message`: a
-    WARNING line says so, and the call is recorded failed at `cost_usd`."""
+    """`status` is None when no answer came; a WARNING line says so too."""
     said = trace_texts.scrubbed(message)
     logger.warning(
         "%s %s failed: %s, %s",
@@ -103,8 +90,7 @@ def failed(
 
 
 def cut(call: PaidCall, *, now: float) -> None:
-    """It was cut short (a Stop, the engine stopping): whether it was charged isn't known, so it
-    is recorded at no cost, as a model call cut short is."""
+    """Recorded at no cost: whether a call cut short was charged isn't known."""
     traces.ended(
         call.begun,
         status="cut",

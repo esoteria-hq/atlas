@@ -1,19 +1,5 @@
-"""Atlas mailboxes on a Sales quote (`.scratch/stackless/spec.md`, Atlas mailboxes): its Atlas
-mailboxes and Mailbox domains lines, priced by the supplier's free price check of the exact order,
-never guessed and never by the model. Offered only while the price list prices a mailbox month
-and a domain year and the Profile's Atlas-supplied Instantly workspace is connected
-(`available`).
-
-The rep's plan says how many mailboxes and for how many months. Atlas takes pre-warmed domains
-for sale, in the supplier's order, of the products priced a mailbox a month, until their
-mailboxes (which come with each domain, made already) come to that many, and checks the price of
-exactly that order (`offer`); when the check fails Atlas says it can't quote mailboxes now. Each
-line's price each is the supplier's plus the price list's markup (none while Stackless is
-tested): a mailbox for each month paid, a domain for each year those months reach into
-(`periods`). The quote keeps the check (`mailboxes.check`: when, the domains, the mailboxes and
-the prices it gave). The card's months buttons and the rep's words change the months and the total
-with them (`with_months`), the check standing; another number of mailboxes, or a quote gone
-stale, is checked afresh (`for_revision`)."""
+"""Atlas mailboxes on a Sales quote: its Atlas mailboxes and Mailbox domains lines, priced by the
+supplier's free price check of the exact order, never guessed and never by the model."""
 
 import math
 from collections.abc import Mapping
@@ -42,7 +28,6 @@ CANT_QUOTE = (
 
 
 def available(using: Using, prices: config.PriceList | None, now: float) -> bool:
-    """Whether Atlas mailboxes can be quoted now."""
     today = datetime.fromtimestamp(now, UTC).date()
     priced = prices is not None and all(
         prices.price(unit, today) is not None for unit in (MAILBOX_MONTH, DOMAIN_YEAR)
@@ -53,9 +38,8 @@ def available(using: Using, prices: config.PriceList | None, now: float) -> bool
 async def offer(
     using: Using, count: object, months: object, prices: config.PriceList | None, now: float
 ) -> JsonObject:
-    """The quote's mailbox part (its lines, and `mailboxes`: months, domains and the check) for
-    `count` mailboxes over `months`, priced by the price check of the exact order. Raises
-    QuoteRefused, for the model, when Atlas can't quote them."""
+    """The quote's mailbox part for `count` mailboxes over `months`, priced by the price check of
+    the exact order. Raises QuoteRefused, for the model, when Atlas can't quote them."""
     wanted = _whole(count, "Ask for a whole number of Atlas mailboxes, 1 or more.")
     paid = paid_months(months)
     reach = atlas_supplied(using)
@@ -81,9 +65,8 @@ async def offer(
 
 
 def with_months(payload: JsonObject, months: object) -> JsonObject:
-    """The quote with its Atlas mailboxes kept for `months`, each checked line and the maximum
-    priced again for them, the price check standing. Raises QuoteRefused for a quote without
-    mailboxes or months that aren't a whole number, 1 or more (`paid_months`)."""
+    """The quote with its Atlas mailboxes kept for `months`, the price check standing. Raises
+    QuoteRefused for a quote without mailboxes or months that aren't a whole number, 1 or more."""
     if not payload.get("mailboxes"):
         raise QuoteRefused("This quote buys no Atlas mailboxes.")
     paid = paid_months(months)
@@ -105,10 +88,9 @@ async def for_revision(
     prices: config.PriceList | None,
     now: float,
 ) -> JsonObject | None:
-    """The mailbox part of the revision `plan` (`sales_quotes.plan_of`, as the rep's words changed
-    it) makes of the quote it `was`: None when it buys none (0 mailboxes); the same mailboxes for
-    the plan's months, the check standing, while their number is unchanged and the quote isn't
-    stale; else checked afresh. Raises QuoteRefused, for the rep."""
+    """The mailbox part of the revised quote: None when it buys none; the same mailboxes, the
+    check standing, while their number is unchanged and the quote isn't stale; else checked
+    afresh. Raises QuoteRefused, for the user."""
     wanted = plan.get("mailboxes")
     if not was.get("mailboxes") or not wanted:
         return None
@@ -124,9 +106,6 @@ async def for_revision(
 
 
 async def _exact_order(reach: Reach, wanted: int) -> Order:
-    """The price check of the first pre-warmed domains for sale whose mailboxes come to `wanted`
-    or more. Raises QuoteRefused when too few are for sale, ProviderError and httpx errors when
-    the supplier doesn't answer."""
     listed = await reach.call(lambda key: instantly_orders.pre_warmed(reach.http, key))
     for_sale = [d.domain for d in listed if d.account_type in instantly_orders.PER_MAILBOX]
     if not for_sale:
@@ -160,7 +139,6 @@ async def _checked(reach: Reach, domains: list[str]) -> Order:
 def _lines(
     check: JsonObject, months: int, prices: config.PriceList, today: date
 ) -> list[JsonObject]:
-    """The quote's Atlas mailboxes and Mailbox domains lines from the price check."""
     mailbox, domain = prices.price(MAILBOX_MONTH, today), prices.price(DOMAIN_YEAR, today)
     assert mailbox is not None and domain is not None
     made = [
@@ -185,7 +163,6 @@ def _lines(
 
 
 def _for(line: JsonObject, months: int) -> JsonObject:
-    """A checked line priced for `months`: a mailbox each month, a domain each year they reach."""
     periods = months if line["per"] == "month" else math.ceil(months / 12)
     return {
         **line,
@@ -195,8 +172,8 @@ def _for(line: JsonObject, months: int) -> JsonObject:
 
 
 def paid_months(months: object) -> int:
-    """The months Atlas mailboxes are paid for, bought or renewed: any whole number, 1 or more,
-    which only the Atlas balance bounds. Raises QuoteRefused, for the model and the rep."""
+    """Raises QuoteRefused, for the model and the user, for anything but a whole number, 1 or
+    more."""
     return _whole(months, "Keep Atlas mailboxes for a whole number of months, 1 or more.")
 
 

@@ -13,8 +13,8 @@ type InputKind = Literal["typed", "spoken"]
 
 
 def rep_instructions(database: sqlite3.Connection, task: Task) -> list[str]:
-    """The rep's directions, oldest first; a task stored before they were recorded has its
-    instruction, unless Atlas's own words started it (a wake-up's), which are none."""
+    """The user's directions, oldest first; a task stored before they were recorded has its
+    instruction, unless Atlas's own words started it."""
     rows = database.execute(
         "SELECT instruction FROM task_authority WHERE task_id=? ORDER BY id", (task.id,)
     ).fetchall()
@@ -24,7 +24,6 @@ def rep_instructions(database: sqlite3.Connection, task: Task) -> list[str]:
 
 
 def _from_atlas(database: sqlite3.Connection, task: Task) -> bool:
-    """Whether Atlas's own words started `task`, not the user's."""
     row = database.execute(
         "SELECT 1 FROM messages WHERE id=? AND json_extract(display_metadata,'$.from_atlas')",
         (task.message_id,),
@@ -44,17 +43,14 @@ class Direction:
 def user_directions(
     database: sqlite3.Connection, task: Task, *, began_with_theirs: bool
 ) -> list[Direction]:
-    """The user's own authenticated directions for `task`, oldest first: its authority rows
-    (their request, corrections, answers, Continue). Unless the task began with the user's words
-    (`began_with_theirs`: their chat or Compose request, their follow-up on a card), the
-    instruction it began with is Atlas's or a routine's and is left out. Such a task with no rows
-    has its instruction alone."""
+    """The user's own authenticated directions for `task`, oldest first. Unless the task began
+    with the user's words (`began_with_theirs`), the instruction it began with is left out; such a
+    task with no rows has its instruction alone."""
     rows = database.execute(
         "SELECT instruction,created_at,input_kind FROM task_authority WHERE task_id=? ORDER BY id",
         (task.id,),
     ).fetchall()
     if not rows:
-        # Atlas's own words (a click on a chat card waking it) are never the user's direction.
         theirs = began_with_theirs and not _from_atlas(database, task)
         return [Direction(task.instruction, task.created_at, "spoken")] if theirs else []
     directions = [Direction(text, at, kind) for text, at, kind in rows]

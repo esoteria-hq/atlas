@@ -1,19 +1,5 @@
 """The Trail's receipts of the calls Auto Review checked as they ran (`store.reviewed_calls`),
-worded for What Atlas did with what let each go: one line for each run's typing and clicking on a
-website or in an app on the cloud computer, however many steps it took ("Acted on crm.test on the
-cloud computer · 2 steps"), and one for each routine or skill saved, routine resumed or run now,
-and Subagent started or steered.
-
-Atlas's own steps on its cloud computer, its commands, its deletes there and the pages it only
-opened, are its working, read inside the work they belong to, never a line here: live 2026-11-07
-a profile's What Atlas did and Today's output were 16 "Ran commands on the cloud computer" and an
-"Acted on github.com" that only opened pages, and "acted in your name 18 times" counted them, with
-nothing sent anywhere. A step's words stay in that run's own activity list.
-Only what acted on a website or app
-with nobody deciding it is a Result in Home's Today's output (`went_without_card`): a routine or
-skill saved, a Subagent launch, is Atlas's own work, and what the user allowed on its card is
-theirs. A coding job's launch keeps no record here: the job is its own (`trail_coding_jobs`). No
-network and no model."""
+worded for What Atlas did with what let each go."""
 
 import sqlite3
 from dataclasses import replace
@@ -32,16 +18,11 @@ from atlas.store.skill_review import shown_name
 from atlas.store.trail import By, Entry, Link, place_of_session, places
 from atlas.tool_names import current_name
 
-# A receipt's record is this and the id of its first call.
 REVIEWED = "reviewed:"
 
 _CLOUD_COMPUTER = "the cloud computer"
-# Sessions where the user asked for the work themselves.
 _ASKED_IN = frozenset({"chat", "compose"})
-# Atlas's working steps on its cloud computer, never a line of their own: its commands, a delete
-# in its own workspace, a page it only opened.
 _WORKING_STEPS = COMMAND_TOOLS | {DELETE_TOOL, "OpenUrl"}
-# A saved routine set going again, as its receipt records it (`tools.reviewed_receipts`).
 _ROUTINE_STARTED = {
     "UpdateRoutine:update": "Updated",
     "UpdateRoutine:resume": "Resumed",
@@ -85,7 +66,6 @@ def receipts(database: sqlite3.Connection) -> list[Entry]:
             )
         )
     for call in calls:
-        # A coding job's launch is its own record (`trail_coding_jobs`), with how the job stands.
         if on_the_cloud_computer(call.tool) or current_name(call.tool) == "CodingAgent":
             continue
         link = place_of_session(pages, sources.get(call.session_id), call.session_id).link
@@ -102,14 +82,11 @@ def receipts(database: sqlite3.Connection) -> list[Entry]:
                 call, text=text, origin="routine_saved", link=Link("routines"), result=False
             )
         elif current_name(call.tool) == "UpdateSkill":
-            # The app never shows skills: what Atlas saved is how it does a job.
             text = (
                 f"Learned how to do “{shown_name(call.about)}”"
                 if call.about
                 else "Learned how to do something new"
             )
-            # Done for the user like the weekly review's: it opens its receipt, which leads to
-            # the chat.
             entry = replace(
                 _entry(call, text=text, origin="skill_saved", link=link, result=False), done=True
             )
@@ -125,9 +102,6 @@ def receipts(database: sqlite3.Connection) -> list[Entry]:
             text = f"Started on “{call.about}”" if call.about else "Started on part of the work"
             entry = _entry(call, text=text, origin="subagent", link=link, result=False)
         entries.append(entry)
-    # In the user's own chat or Compose press, what Auto Review let go went because they asked
-    # (the reviewer lets through what the user asked for); only work
-    # Atlas started itself says Auto Review let it go.
     asked = {REVIEWED + call.id for call in calls if sources.get(call.session_id) in _ASKED_IN}
     return [
         replace(entry, by=By("asked"))
@@ -138,14 +112,10 @@ def receipts(database: sqlite3.Connection) -> list[Entry]:
 
 
 def _acts_on_a_site_or_app(tool: str) -> bool:
-    """Whether calls of `tool` type or click on a website or in an app on the cloud computer,
-    which may change something there; never one of its working steps."""
     return on_the_cloud_computer(tool) and current_name(tool) not in _WORKING_STEPS
 
 
 def _recorded(tool: str) -> str:
-    """A receipt's call as it is recorded now: its tool, and a routine's way after a colon, the
-    tool by the name it has now when a receipt kept before a rename names it by an old one."""
     name, colon, way = tool.partition(":")
     return current_name(name) + colon + way
 
@@ -181,8 +151,6 @@ def _by(let_go: LetGo) -> By:
 
 
 def _undecided(let_go: LetGo) -> bool:
-    """Whether it went with no card of its own: Auto Review, a rule or an Allow once earlier in
-    the turn let it go, not the user's Allow on its card."""
     return let_go.by != "yes"
 
 
@@ -191,5 +159,4 @@ def _host(url: str | None) -> str | None:
 
 
 def _and(words: list[str]) -> str:
-    """ "a", "a and b", "a, b and c"."""
     return words[0] if len(words) == 1 else f"{', '.join(words[:-1])} and {words[-1]}"

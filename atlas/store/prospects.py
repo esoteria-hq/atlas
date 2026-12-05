@@ -1,7 +1,5 @@
-"""Prospect lists: the people Atlas found for the rep to reach, kept as a named list every later
-step takes by its id, read a page at a time, its rows dropped or kept by the rep's word. Someone
-the rep left out (`atlas.store.left_out`) is never kept on one: left out after the list was made,
-their row is dropped (`drop_left_out`) before any spend or send."""
+"""Prospect lists: the people Atlas found for the user to reach, kept as a named list every later
+step takes by its id."""
 
 import json
 import re
@@ -17,12 +15,9 @@ from atlas.store.left_out import LeftOutPerson, left_out_people
 
 @dataclass(frozen=True)
 class Prospect:
-    """One person found, as a row holds them."""
-
     name: str
     title: str = ""
     company: str = ""
-    # The company's web address, as a domain.
     website: str = ""
     place: str = ""
     linkedin: str = ""
@@ -30,16 +25,12 @@ class Prospect:
     email: str = ""
     email_status: str = ""
     provider_record_id: str = ""
-    # Looked up only when the rep asks; its status where it came from, or 'not_found'.
     phone: str = ""
     phone_status: str = ""
 
 
 @dataclass(frozen=True)
 class Research:
-    """What research answered about a row's company: the rep's question, the answer, why, and
-    where the answer came from."""
-
     question: str
     answer: str
     why: str = ""
@@ -48,9 +39,6 @@ class Research:
 
 @dataclass(frozen=True)
 class ProspectRow:
-    """A row of a list: its place in the list (from 1), the person, whether it is kept, and its
-    research answer once it has one."""
-
     row: int
     prospect: Prospect
     kept: bool
@@ -64,7 +52,6 @@ class ProspectList:
     ask: str
     source: str
     created_at: float
-    # How many rows it has, and how many of them are kept.
     size: int
     kept: int
 
@@ -72,19 +59,16 @@ class ProspectList:
 @dataclass(frozen=True)
 class Made:
     list: ProspectList
-    # How many people found were someone the rep left out, so never kept.
     left_out: int
 
 
 @dataclass(frozen=True)
 class RowsPage:
     rows: list[ProspectRow]
-    # How many rows the filter matches in all.
     total: int
 
 
 _PROSPECT_COLUMNS = tuple(field.name for field in fields(Prospect))
-# A row as `_row` reads it.
 _ROW = (
     f"row, kept, {', '.join(_PROSPECT_COLUMNS)}, research_question, research_answer,"
     " research_why, research_source"
@@ -105,7 +89,7 @@ def make_list(
     research: Sequence[Research | None] | None = None,
 ) -> Made:
     """A new list named `name` (with a number after it when another list has that name already)
-    holding `people` in order, every row kept, but for anyone the rep left out: they are never
+    holding `people` in order, every row kept, but for anyone the user left out: they are never
     put on it, and `Made.left_out` counts them."""
     left_out = left_out_people(database)
     if research is not None and len(research) != len(people):
@@ -168,7 +152,6 @@ def prospect_lists(database: sqlite3.Connection) -> list[ProspectList]:
 
 
 def _unused_name(database: sqlite3.Connection, name: str) -> str:
-    """`name`, or with the first number after it that no list's name has, ignoring case."""
     taken = {str(row[0]).casefold() for row in database.execute("SELECT name FROM prospect_lists")}
     unused, n = name, 1
     while unused.casefold() in taken:
@@ -217,8 +200,8 @@ def list_rows(
 def rows_without_email(
     database: sqlite3.Connection, list_id: str, *, rows: Sequence[int] = ()
 ) -> list[ProspectRow]:
-    """The kept rows no app has been asked for an email yet, in list order: what a spend on
-    emails covers. A row an app found no email for keeps that app's word and isn't asked again."""
+    """The kept rows no app has been asked for an email yet, in list order; a row an app found no
+    email for isn't asked again."""
     found = database.execute(
         f"SELECT {_ROW} FROM prospect_rows WHERE list_id = ? AND kept = 1"
         " AND email = '' AND email_status = '' ORDER BY row",
@@ -235,10 +218,9 @@ def rows_without_email(
 def write_emails(
     database: sqlite3.Connection, list_id: str, found: Sequence[tuple[int, Prospect]]
 ) -> None:
-    """Write each (row, the person as the app found them) onto the list, together: their email
-    and the app's word on it (`email_status`), and their whole name, LinkedIn, place and company
-    web address over the row's where the app gave them. A name with a part still hidden ("We***r")
-    never replaces the row's."""
+    """Write each (row, the person as the app found them) onto the list, together, over the
+    row's fields where the app gave them; a name with a part still hidden ("We***r") never
+    replaces the row's."""
     with transaction(database):
         database.executemany(
             "UPDATE prospect_rows SET email = ?, email_status = ?,"
@@ -319,10 +301,9 @@ def write_research(
 
 @dataclass(frozen=True)
 class Choice:
-    """Which rows of a list the rep means: those numbered in `rows` or named in `names` (when
-    either is given; a name an app hid part of, "Anna W***r", is named by any name it could be)
-    that match every rule given. A rule's words match a row when any of them is
-    in its field, ignoring case; `answer_is` when its research answer is one of them."""
+    """Which rows of a list the user means: those numbered in `rows` or named in `names` (when
+    either is given) that match every rule given; a name an app hid part of is named by any name
+    it could be."""
 
     rows: tuple[int, ...] = ()
     names: tuple[str, ...] = ()
@@ -330,8 +311,6 @@ class Choice:
     company_has: tuple[str, ...] = ()
     place_has: tuple[str, ...] = ()
     has_email: bool | None = None
-    # Research answers, such as "yes": a row matches when its answer is one of them or starts
-    # with one as a word ("Yes, since 2021"), ignoring case.
     answer_is: tuple[str, ...] = ()
 
     def is_empty(self) -> bool:
@@ -356,17 +335,14 @@ type Action = Literal["drop", "keep", "keep_only"]
 
 @dataclass(frozen=True)
 class Chosen:
-    # How many rows the choice meant, and how many of the list's rows changed.
     matched: int
     changed: int
-    # How many rows to keep were someone the rep left out, so stayed dropped.
     left_out: int = 0
 
 
 def choose(database: sqlite3.Connection, list_id: str, choice: Choice, action: Action) -> Chosen:
     """Drop the rows `choice` means, keep them, or keep only them and drop the rest; a row of
-    someone the rep left out is never kept. Raises ValueError for an empty choice, which would
-    mean every row."""
+    someone the user left out is never kept. Raises ValueError for an empty choice."""
     if choice.is_empty():
         raise ValueError("Say which rows: by number, name or a rule.")
     every = {row.row: row for row in list_rows(database, list_id, kept=None, limit=-1).rows}
@@ -388,8 +364,8 @@ def choose(database: sqlite3.Connection, list_id: str, choice: Choice, action: A
 
 
 def drop_left_out(database: sqlite3.Connection, list_id: str) -> list[int]:
-    """Drop the list's kept rows of anyone the rep left out since they were found, before
-    anything is spent on or sent to them; the rows dropped, by number."""
+    """Drop the list's kept rows of anyone the user left out since they were found; the rows
+    dropped, by number. Call before anything is spent on or sent to them."""
     left_out = left_out_people(database)
     kept = list_rows(database, list_id, kept=True, limit=-1).rows
     dropped = [row.row for row in kept if is_left_out(row.prospect, left_out)]
@@ -402,9 +378,8 @@ def drop_left_out(database: sqlite3.Connection, list_id: str) -> list[int]:
 
 
 def is_left_out(person: Prospect, left_out: Sequence[LeftOutPerson]) -> bool:
-    """Whether someone found is someone the rep left out: the same email, or the same name at the
-    same company (named alike, or at the web address of their email). A name an app hid part of
-    ("Anna W***r") is the same as any name it could be."""
+    """Whether someone found is someone the user left out: the same email, or the same name at
+    the same company; a name an app hid part of is the same as any name it could be."""
     return any(_is(person, known) for known in left_out)
 
 

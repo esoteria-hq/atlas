@@ -1,8 +1,5 @@
 """Atlas picking its own work up again after it lost its place (a checkpoint it couldn't save),
-which is never the user's to fix: it resumes from its last good checkpoint by itself, waiting
-longer each time, and after `TRIES` lets go. Atlas's own work (a Wake-up, a round, an Open item's
-check) stops quietly, a check coming round again later; work the user asked for (a chat, Compose,
-a brief, their routine) ends failed where they look for it, a chat saying so in the chat."""
+which is never the user's to fix."""
 
 import sqlite3
 from typing import Any
@@ -10,21 +7,17 @@ from typing import Any
 from atlas.store import next_checks, notifications, sessions, stuck_cards, tasks
 from atlas.store.db import transaction
 
-# The wait of work that lost its place (`waits.WAIT_MEANINGS`: Atlas at work).
 LOST_PLACE = "checkpoint"
 TRIES = 3
-# Seconds before the first try; each later one waits four times as long (about 20 minutes in all).
+# Seconds before the first try; each later one waits four times as long.
 FIRST_WAIT = 60.0
-# Work that lost its place this long before Atlas first saw it (before this was deployed) is let
-# go rather than started again: nobody is waiting on it any more.
 STALE_AFTER = 86400.0
-# What the user reads where they asked, when Atlas lets their work go.
 GAVE_UP = "Atlas lost its place on this and couldn't pick it up again. Ask again to start over."
 
 
 def resume_due(database: sqlite3.Connection, now: float) -> None:
-    """Each pass: resume the work that lost its place once its wait is over, or let it go after
-    its tries. A task's tries count across its life; the user's Continue starts them afresh."""
+    """Resume the work that lost its place once its wait is over, or let it go after its tries. A
+    task's tries count across its life; the user's Continue starts them afresh."""
     for task_id, paused_at, attempts, next_at in _lost_place(database):
         if attempts is None and now - paused_at >= STALE_AFTER:
             _let_go(database, task_id, now)
@@ -49,7 +42,6 @@ def due(database: sqlite3.Connection, now: float) -> list[str]:
 
 
 def _lost_place(database: sqlite3.Connection) -> list[tuple[Any, ...]]:
-    """Each task that lost its place, as (id, paused at, tries so far, next try at)."""
     return database.execute(
         "SELECT t.id,t.updated_at,r.attempts,r.next_at FROM tasks t "
         "LEFT JOIN task_resumes r ON r.task_id=t.id "
@@ -68,9 +60,6 @@ def _plan(database: sqlite3.Connection, task_id: str, attempts: int, next_at: fl
 
 
 def _resume(database: sqlite3.Connection, task_id: str, attempts: int, now: float) -> None:
-    """Ready again from its last good checkpoint, at the back of the queue, its closing call's
-    tries afresh, and counted as try `attempts`; unlike the user's Continue, its quiet choice and
-    its loop guard's counts stay as they are."""
     with transaction(database):
         database.execute("DELETE FROM task_checkpoint_attempts WHERE task_id=?", (task_id,))
         database.execute("DELETE FROM compaction_attempts WHERE task_id=?", (task_id,))
@@ -80,7 +69,6 @@ def _resume(database: sqlite3.Connection, task_id: str, attempts: int, now: floa
             "WHERE id=? AND status='waiting' AND wait_reason=?",
             (now, task_id, LOST_PLACE),
         )
-        # A stuck card from before Atlas picked such work up itself goes with it.
         stuck_cards.clear(database, [task_id])
         _plan(database, task_id, attempts, now + FIRST_WAIT * 4**attempts)
 
@@ -105,11 +93,8 @@ def _let_go(database: sqlite3.Connection, task_id: str, now: float) -> None:
 
 
 def _atlas_own(database: sqlite3.Connection, root: tasks.Task) -> bool:
-    """Whether the work is Atlas's own (a Wake-up, a round or an Open item's check), which
-    nobody asked for or waits on; else the user's (a chat, Compose, a brief, their routine)."""
     if root.trigger == "round":
         return True
-    # A Wake-up's card names no routine; a brief's or a routine run's names its routine.
     wake_up = database.execute(
         "SELECT 1 FROM execution_cards WHERE task_id=? AND routine_id IS NULL", (root.id,)
     ).fetchone()

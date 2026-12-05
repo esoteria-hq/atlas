@@ -1,10 +1,5 @@
 """A Rolodex reading's held copy: its changes kept apart from the Rolodex until its check ends
-(docs/adr/2026-11-25-a-rolodex-readings-changes-are-checked-before-they-land.md). The copy is a
-git worktree of the Rolodex on a branch of its own (`held/<reading's task>`) with its own page
-index; inside `held` every read and write of the Rolodex goes to it (`paths.ROLODEX_HELD`), so a
-chat never sees it. `apply` lays its commits onto the Rolodex one at a time through
-`rolodex_pages.write`, every guardrail checked again against the Rolodex as it is then, and
-`drop` throws it away; Forget and Forget everything drop every copy first (`drop_all`)."""
+(docs/adr/2026-11-25-a-rolodex-readings-changes-are-checked-before-they-land.md)."""
 
 import shutil
 import sqlite3
@@ -39,9 +34,6 @@ from atlas.store.rolodex_pages import (
 from atlas.store.tasks import Task
 
 _BRANCH = "held/"
-# The files whose lines two sides add are both kept when they change the same place: log.md's
-# headings and index.md's lines. A page changed in the same place on both sides keeps the
-# Rolodex's words.
 _UNION = frozenset({LOG, INDEX})
 
 
@@ -50,8 +42,7 @@ type How = Literal["made", "changed", "deleted"]
 
 @dataclass(frozen=True)
 class FileChange:
-    """One file a reading changed: its path, whether it made, changed or deleted it, and the
-    change as a unified diff."""
+    """One file a reading changed; `diff` is a unified diff."""
 
     path: str
     how: How
@@ -60,9 +51,8 @@ class FileChange:
 
 @dataclass(frozen=True)
 class Applied:
-    """What applying a held copy did: the commits written onto the Rolodex; each file a change
-    outside the reading changed in the same place, kept as the Rolodex had it; and each file a
-    guardrail refused, left out."""
+    """`kept_real`: files changed in the same place outside the reading, kept as the Rolodex had
+    them; `refused`: files a guardrail refused, left out."""
 
     commits: list[Commit]
     kept_real: list[str]
@@ -70,7 +60,6 @@ class Applied:
 
 
 def folder(reading: str) -> Path:
-    """The held copy's folder: a worktree of the Rolodex."""
     return paths.rolodex_held_dir() / reading
 
 
@@ -87,14 +76,11 @@ def _made() -> bool:
 
 
 def readings() -> list[str]:
-    """The readings (their tasks) with a held copy, by its folder: a directory listing, cheap
-    enough for every pass."""
     root = paths.rolodex_held_dir()
     return sorted(each.name for each in root.iterdir() if each.is_dir()) if root.is_dir() else []
 
 
 def _branches() -> list[str]:
-    """The readings with a held branch, a folder or not: a copy whose folder went leaves one."""
     if not _made():
         return []
     listed = git(_real(), "branch", "--list", "--format=%(refname:short)", _BRANCH + "*")
@@ -102,8 +88,7 @@ def _branches() -> list[str]:
 
 
 def hold(reading: str) -> Path:
-    """Make the reading's held copy from the Rolodex as it is now, with the Rolodex's index
-    copied in so its first search reads no page again; one already made stays as it is."""
+    """Make the reading's held copy from the Rolodex as it is now; one already made stays."""
     real = pages.ensure_folder()
     there = folder(reading)
     with one_change_at_a_time():
@@ -120,8 +105,7 @@ def hold(reading: str) -> Path:
 
 @contextmanager
 def held(reading: str) -> Generator[None]:
-    """Every read and write of the Rolodex inside goes to `reading`'s held copy, made first when
-    it has none (a Forget dropped it, or the reading began before copies were held)."""
+    """Every Rolodex read and write inside goes to `reading`'s held copy, made first if missing."""
     if not (folder(reading) / ".git").exists():
         hold(reading)
     token = paths.ROLODEX_HELD.set((folder(reading), _index(reading)))
@@ -132,8 +116,7 @@ def held(reading: str) -> Generator[None]:
 
 
 def of_run(database: sqlite3.Connection, task: Task | None) -> AbstractContextManager[None]:
-    """Where a run's reads and writes of the Rolodex go: a reading's held copy for the reading and
-    its check (`rolodex_readings.held_by`), the Rolodex itself for every other run."""
+    """A reading's held copy for the reading and its check; the Rolodex for every other run."""
     reading = task and rolodex_readings.held_by(database, task.id, task.toolset)
     return nullcontext() if reading is None else held(reading)
 
@@ -167,9 +150,7 @@ def drop(reading: str) -> None:
 
 
 def drop_all() -> None:
-    """Throw every held copy away: a Forget's first step, so no copy keeps forgotten words or
-    stands on history the forget writes again. A reading at work makes a fresh copy at its next
-    call; its people are read again by the next reading."""
+    """Throw every held copy away; a Forget runs this first, so no copy keeps forgotten words."""
     with one_change_at_a_time():
         for reading in {*readings(), *_branches()}:
             drop(reading)
@@ -195,13 +176,9 @@ def changes(reading: str) -> list[FileChange]:
 
 
 def apply(reading: str) -> Applied:
-    """Lay each commit of the held copy onto the Rolodex, in order, as `write` makes changes,
-    keeping who made it, its ask and its reading, then drop the copy. The lock is held
-    throughout, so no reader sees part of it. Per file, a three-way merge from the file before
-    that commit: a change outside the reading in the same place keeps the Rolodex's words (the
-    page is read again by the next reading), log.md and index.md keep both sides' lines. A
-    commit a guardrail refuses is written a file at a time, and only the files refused are left
-    out (a person the user forgot meanwhile)."""
+    """Lay each of the held copy's commits onto the Rolodex in order, then drop the copy, the lock
+    held throughout. A change outside the reading in the same place keeps the Rolodex's words; a
+    file a guardrail refuses is left out."""
     real = _real()
     done: list[Commit] = []
     kept_real: list[str] = []
@@ -220,8 +197,6 @@ def apply(reading: str) -> Applied:
 
 
 def _merged(real: Path, commit: str) -> tuple[list[Change], list[str]]:
-    """The changes that lay `commit` onto the Rolodex as it is now, and the files it changed
-    that the Rolodex changed in the same place."""
     names = git(real, "diff-tree", "--no-commit-id", "--name-only", "--no-renames", "-r", commit)
     changes: list[Change] = []
     clashed: list[str] = []
@@ -242,8 +217,6 @@ def _merged(real: Path, commit: str) -> tuple[list[Change], list[str]]:
 def _written(
     real: Path, commit: str, changes: list[Change], reading: str
 ) -> tuple[list[Commit], list[str]]:
-    """Write `changes` as `commit`'s change; refused whole, a file at a time (source notes first,
-    so a quote finds its note), leaving out each file refused."""
     why = git(real, "show", "-s", "--format=%s", commit).strip()
     trailers = {key: _trailer(real, commit, key) for key in (BY, USERS_WORD, ASK, READING)}
 
@@ -275,8 +248,6 @@ def _written(
 def _three_way(
     real: Path, path: str, base: str | None, ours: str | None, theirs: str | None
 ) -> str | None:
-    """base → theirs laid onto ours; None when they change the same place, or one side made or
-    deleted the file the other changed."""
     if base is None or ours is None or theirs is None:
         return None
     with tempfile.TemporaryDirectory() as scratch:

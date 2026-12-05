@@ -1,10 +1,5 @@
-"""Provider clients for mail, calendar, files (and Drive files in the rep's Atlas folder), people,
-Slack, Notion and CRM reads and changes, and Apollo's, Instantly's and Clay's own (Apollo: a tool
-on Atlas's allow-list; Instantly and Clay: a request to its API), an app of the apps table's (its
-actions, and running one), and a finance provider's (an action of its catalogue). Each connection
-chooses its provider's set once, so individual operations never branch on provider identity. A set
-has no client for work that provider does not offer.
-"""
+"""Provider clients for each kind of work a connection does: mail, calendar, files, people,
+Slack, Notion, CRM, and an app's or a finance provider's own."""
 
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -75,14 +70,12 @@ class Mail(Protocol):
     async def send(self, line: Line, email: Outgoing) -> str: ...
 
     async def find_sent(self, line: Line, stamp: str, *, since: float, until: float) -> str | None:
-        """The id `send` gave the email carrying `stamp` (its card's id), sent from `since` to
-        `until` (Unix seconds); None when it isn't in the account's sent mail. Raises
-        ProviderError when the provider can't say."""
+        """None when it isn't in the account's sent mail from `since` to `until` (Unix seconds).
+        Raises ProviderError when the provider can't say."""
         ...
 
     async def link(self, line: Line, message_id: str) -> str | None:
-        """Where a message `send` sent opens in the provider's own mail app, its thread around
-        it; None when the provider gives no way to."""
+        """None when the provider gives no way to open it in its own mail app."""
         ...
 
     async def save_draft(
@@ -96,20 +89,15 @@ class Mail(Protocol):
     async def attachment(self, line: Line, message_id: str, attachment_id: str) -> bytes: ...
 
     async def signature(self, line: Line) -> str:
-        """The rep's signature for the account (HTML), as their mail service keeps it; "" when
-        they have none or the service doesn't say."""
+        """HTML; "" when the user has none or the service doesn't say."""
         ...
 
 
 class MailReading(Protocol):
-    """Reading a mailbox into the Rolodex: the rep's own addresses there, the marker changes
-    are read since, every message's headers a page at a time, newest first, those received since
-    a marker, and one message's. `now` is the run's time, in Unix seconds."""
+    """Pages are newest first. `now` is the run's time, in Unix seconds."""
 
     @property
-    def per_minute(self) -> int:
-        """How many messages Atlas reads a minute, within the provider's quota."""
-        ...
+    def per_minute(self) -> int: ...
 
     async def own_addresses(self, line: Line) -> list[str]: ...
 
@@ -144,13 +132,11 @@ class Calendar(Protocol):
         notify: bool,
         stamp: str | None = None,
     ) -> str:
-        """The new event's id. With `stamp` (its card's id) the event carries it, and making it
-        again with the same stamp makes no second event."""
+        """Making it again with the same `stamp` makes no second event."""
         ...
 
     async def find_created(self, line: Line, calendar_id: str, stamp: str) -> str | None:
-        """The id of the event `create` made with `stamp`; None when there is none. Raises
-        ProviderError when the provider can't say."""
+        """None when there is none. Raises ProviderError when the provider can't say."""
         ...
 
     async def update(
@@ -165,9 +151,7 @@ class Calendar(Protocol):
 
 
 class CalendarReading(Protocol):
-    """Reading a calendar into the Rolodex: a marker its changes are read since, which follows
-    the meetings in a window; every meeting in a window, each occurrence of a repeating event on
-    its own; and those changed since a marker. Times are Unix seconds."""
+    """Each occurrence of a repeating event is its own meeting. Times are Unix seconds."""
 
     async def marker(self, line: Line, *, since: float, until: float) -> str: ...
 
@@ -184,18 +168,10 @@ class CalendarReading(Protocol):
 
 
 class CrmReading(Protocol):
-    """Reading a CRM into the Rolodex: what it reads, in the order it is read (each object its
-    own read position, `crm:<name>`: people's companies before them, people before the deals
-    they are on, all of them before the activity on them); a page of an object's records last
-    changed from `since` to `until` (None: up to now), newest first for a first read and oldest
-    first for what changed since; records by id (the people and companies on the rep's deals);
-    and people by words, for a live lookup. The rep's own people, companies and deals are read,
-    and of the activity only the rep's own meetings, calls and emails (a teammate's are left out
-    anyway) and the notes on the records read in (`on`: a teammate's note on them is kept), as
-    narrowly as the CRM's API lets a query ask; `rep` is the rep's own user there
-    (`CrmAccount.user`), whose records are the rep's, and where the account's API is, when that
-    differs by account, is the line's `crm.address` (Salesforce's My Domain, Pipedrive's company
-    address; empty for HubSpot). Times are Unix seconds."""
+    """Objects are read in order: people's companies before them, people before the deals they
+    are on, all before the activity on them. A page is newest first for a first read, oldest first
+    for what changed since. `rep` is the user's own user there (`CrmAccount.user`). Times are Unix
+    seconds."""
 
     @property
     def objects(self) -> tuple[CrmObject, ...]: ...
@@ -220,17 +196,13 @@ class CrmReading(Protocol):
     async def search(
         self, line: Line, words: str, *, rep: str, limit: int
     ) -> list[tuple[CrmObject, CrmPerson]]:
-        """The people the CRM's own search finds for `words` (a name, an address), whoever owns
-        them, at most `limit` of each object's, each with the object it is a record of."""
+        """Whoever owns them, at most `limit` of each object's."""
         ...
 
 
 class CrmChanging(Protocol):
-    """Changing a person or deal in a CRM, only ever for a change the rep approved: the record as
-    a change reads it now (`word` is the CRM's word for its object, "deal"; `rep` the rep's own
-    user there, whose records are the rep's), its fields written in one request, and a note added
-    to it, whose id the CRM gave. Raises ProviderError, with the CRM's own words when it refuses
-    a change."""
+    """Only ever for a change the user approved; `rep` is the user's own user there. Raises
+    ProviderError, with the CRM's own words when it refuses a change."""
 
     async def find_by_email(self, line: Line, email: str) -> list[tuple[str, str]]: ...
 
@@ -257,119 +229,91 @@ class Files(Protocol):
     async def download(self, line: Line, file_id: str) -> bytes: ...
 
     async def native_text(self, line: Line, found: FileItem, *, sheet: str | None) -> str | None:
-        """The words of a file only the provider's own apps open (`sheet`: one sheet of a
-        spreadsheet); None for any other file."""
+        """None for any file but one only the provider's own apps open; `sheet` picks one sheet
+        of a spreadsheet."""
         ...
 
     async def native_pdf(self, line: Line, found: FileItem) -> bytes | None:
-        """A file only the provider's own apps open, as PDF; None for any other file."""
+        """None for any file but one only the provider's own apps open."""
         ...
 
     async def only_the_rep_sees(self, line: Line, file_id: str) -> bool:
-        """Whether nobody but the rep can see the file, as the provider says now; False when it
-        can't say."""
+        """False when the provider can't say."""
         ...
 
-    async def save(self, line: Line, name: str, mime_type: str, content: bytes) -> str:
-        """`content` as a new file in the rep's drive; its link."""
-        ...
+    async def save(self, line: Line, name: str, mime_type: str, content: bytes) -> str: ...
 
 
-# The kinds of Office file that become Drive files
-# (docs/adr/2026-10-21-office-files-live-in-the-reps-drive.md).
+# Office files become Drive files (docs/adr/2026-10-21-office-files-live-in-the-reps-drive.md)
 type OfficeKind = Office
-# The name of the folder Drive files are placed in, when Atlas makes it.
 ATLAS_FOLDER = "Atlas"
-# A spreadsheet's sheets in its order: each sheet's title and its rows of cells as they show.
 type Sheets = Sequence[tuple[str, Sequence[Sequence[str]]]]
 
 
 @dataclass(frozen=True)
 class OfficeFile:
-    """An Office file to place: its name with its ending (`report.xlsx`), its kind and type."""
-
     name: str
     office: OfficeKind
     mime_type: str
     content: bytes
-    # Made the drive's own kind of file (a Google Sheet, Doc or Slides file) only when the user
-    # asked for one; else kept the Office file it is (.scratch/files-and-documents/issues/23).
     native: bool = False
 
 
-class ChangedSince(Exception):
-    """The Drive file isn't what Atlas last wrote any more: someone changed it since."""
+class ChangedSince(Exception): ...
 
 
 class Replacing(Protocol):
     async def replace(self, line: Line, file_id: str, file: OfficeFile, version: str) -> FileItem:
-        """`file` as the new content of the Drive file `file_id`, which keeps its id, link, name
-        and place, in one call the drive refuses once the file is no longer at `version`
-        (`FileItem.version`). Raises ChangedSince."""
+        """Keeps the file's id, link, name and place. Raises ChangedSince once the file is no
+        longer at `version`."""
         ...
 
 
 class DriveFiles(Protocol):
-    """Drive files in the rep's Atlas folder, as the provider's own kind of file. Each call raises
-    ProviderError."""
+    """Each call raises ProviderError."""
 
-    def kind(self, office: OfficeKind) -> DriveFileKind:
-        """What an Office file of kind `office` becomes there."""
-        ...
+    def kind(self, office: OfficeKind) -> DriveFileKind: ...
 
-    def most_bytes(self, office: OfficeKind) -> int:
-        """The biggest Office file of kind `office` the drive takes as a Drive file, in bytes."""
-        ...
+    def most_bytes(self, office: OfficeKind) -> int: ...
 
     async def atlas_folder(self, line: Line, recorded: str | None) -> str:
-        """The Atlas folder's id: `recorded` while that folder is still in the drive and out of
-        the trash, wherever the rep moved it and whatever they named it; else a new folder named
-        Atlas at the top of the drive."""
+        """`recorded` while that folder is still in the drive and out of the trash, wherever the
+        user moved it; else a new folder named Atlas at the top of the drive."""
         ...
 
     async def private(self, line: Line, folder: str) -> bool:
-        """Whether only the rep sees the folder `folder`, and so a file placed in it: shared with
-        nobody, theirs, and not in a shared drive."""
+        """True only for a folder shared with nobody, the user's, and not in a shared drive."""
         ...
 
     async def place(self, line: Line, folder: str | None, file: OfficeFile) -> FileItem:
-        """`file` as a new Drive file in `folder`, or at the top of the drive (None)."""
+        """`folder` None places it at the top of the drive."""
         ...
 
     @property
     def replacing(self) -> Replacing | None:
-        """The drive's own replace that it refuses once the file changed, or None where it has
-        none: a new version then becomes a Drive file of its own, since checking first and saving
-        after could write over an edit the user made in between
+        """None where the drive has no replace it refuses once the file changed
         (docs/adr/2026-10-29-files-atlas-makes-stay-in-atlas.md)."""
         ...
 
     async def converted(self, line: Line, file_id: str, office: OfficeKind) -> Outline | None:
-        """What the Drive file `file_id` holds now that the provider converted it from an Office
-        file of kind `office`; None where files are kept as they are, so nothing was lost."""
+        """None where files are kept as they are, so nothing was lost."""
         ...
 
     async def live(self, line: Line, file_id: str) -> bool:
-        """Whether the Drive file `file_id` is still in the drive, out of the trash or recycle
-        bin, wherever the rep moved it."""
+        """True while the file is in the drive, out of the trash or recycle bin, wherever the
+        user moved it."""
         ...
 
     async def current(self, line: Line, file_id: str, office: OfficeKind) -> bytes:
-        """The Drive file `file_id` as the Office file of kind `office` it is now, with the rep's
-        edits: a Google file exported as one."""
+        """With the user's edits: a Google file exported as one."""
         ...
 
-    async def original(self, line: Line, file_id: str) -> bytes:
-        """The Drive file `file_id`'s own bytes as they are now: an Office file kept as it is."""
-        ...
+    async def original(self, line: Line, file_id: str) -> bytes: ...
 
-    async def pages(self, line: Line, file_id: str) -> bytes:
-        """The Drive file `file_id` as it is now, as a PDF of its pages."""
-        ...
+    async def pages(self, line: Line, file_id: str) -> bytes: ...
 
     async def sheets(self, line: Line, file_id: str, name: str) -> Sheets:
-        """The sheets of the spreadsheet Drive file `file_id`, placed as `name`, as its cells show
-        now. Raises ValueError for a workbook that can't be read."""
+        """Raises ValueError for a workbook that can't be read."""
         ...
 
 
@@ -464,30 +408,24 @@ class Slack(Protocol):
 
 class Apollo(Protocol):
     async def call(self, line: Line, tool: ApolloTool, arguments: dict[str, Any]) -> dict[str, Any]:
-        """The Apollo tool Atlas calls `tool`, as the rep: what it answered. A tool off Atlas's
-        allow-list is refused before any request (`atlas.integrations.apollo.TOOLS`)."""
+        """A tool off Atlas's allow-list is refused before any request
+        (`atlas.integrations.apollo.TOOLS`)."""
         ...
 
 
 class AppActions(Protocol):
-    """An app of the apps table's own work ("apps"), the same whether Atlas reaches the app
-    through its MCP server or its API: what it can do, and doing one of those."""
-
     async def actions(self, line: Line) -> list[AppAction]:
-        """Every action the app has, as it says now. Raises ProviderError, httpx errors when the
-        app doesn't answer."""
+        """Raises ProviderError, or httpx errors when the app doesn't answer."""
         ...
 
     async def run(self, line: Line, action: str, arguments: dict[str, Any]) -> dict[str, Any]:
-        """The app's answer to `action` with `arguments`, as the rep; whether Atlas may run it is
-        the caller's to decide. Raises ProviderError, httpx errors when the app doesn't
-        answer."""
+        """Whether Atlas may run it is the caller's to decide. Raises ProviderError, or httpx
+        errors when the app doesn't answer."""
         ...
 
     async def waits_on_card(self, line: Line, action: str, arguments: dict[str, Any]) -> bool:
-        """Whether the change `action` with `arguments` waits on the user's exact click whatever
-        their request covers (the app's `seen_by_others`; GitHub's own rules too), asked before
-        its card is made. Raises ProviderError for a call never sent, saying nothing was."""
+        """Whether the change waits on the user's exact click whatever their request covers;
+        asked before its card is made. Raises ProviderError for a call never sent."""
         ...
 
 
@@ -501,9 +439,8 @@ class Instantly(Protocol):
         params: dict[str, Any] | None = None,
         body: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """Instantly's answer to `method` `path` (under its API v2, such as "/campaigns") with
-        the rep's key, once Instantly's limits let it go. Raises ProviderError, httpx errors
-        when Instantly doesn't answer."""
+        """`path` is under Instantly's API v2 ("/campaigns"); sent once Instantly's limits let
+        it go. Raises ProviderError, or httpx errors when Instantly doesn't answer."""
         ...
 
 
@@ -517,9 +454,9 @@ class Clay(Protocol):
         params: dict[str, Any] | None = None,
         body: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """Clay's answer to `method` `path` (under its public API v0, such as
-        "/credits/balance") with the rep's key. Raises ProviderError (`needs_reconnect` only
-        for a 401, or a 403 on `/me`), httpx errors when Clay doesn't answer."""
+        """`path` is under Clay's public API v0 ("/credits/balance"). Raises ProviderError
+        (`needs_reconnect` only for a 401, or a 403 on `/me`), or httpx errors when Clay doesn't
+        answer."""
         ...
 
 
@@ -558,15 +495,10 @@ class Linear(Protocol):
 
 
 class Finance(Protocol):
-    """A finance provider's work, over Atlas's catalogue of its actions (`catalogue`, the
-    allow-list): `read` runs one of its reads; `change` one of its changes, only ever one the rep
-    approved on a Finance card, `once` its card's id, which a provider that takes one (Stripe's
-    Idempotency-Key) is given so that a request sent again is done once; `current` re-reads what a
-    change depends on (its action's `guard`, given the change's arguments it takes, or its
-    `guard_arguments`) just before the change executes. Each answers
-    what the provider said, its amounts as Atlas's money (`money.money`). An action off the
-    catalogue, or of the other kind, is refused as `not_allowed` before any request. Raises
-    ProviderError, httpx errors when the provider doesn't answer."""
+    """`change` runs only a change the user approved; `once` is its card's id, given to a
+    provider that takes one (Stripe's Idempotency-Key) so a request sent again is done once. An
+    action off the catalogue, or of the other kind, is refused as `not_allowed` before any
+    request. Raises ProviderError, or httpx errors when the provider doesn't answer."""
 
     @property
     def catalogue(self) -> Catalogue: ...
@@ -640,7 +572,7 @@ class PublicX(Protocol):
         start: datetime | None,
         end: datetime | None,
     ) -> dict[str, Any]:
-        """One page of posts from `start` (inclusive) to `end` (exclusive)."""
+        """`start` inclusive, `end` exclusive."""
         ...
 
     async def read(self, line: ResearchLine, kind: str, value: str) -> dict[str, Any]: ...
@@ -697,17 +629,12 @@ class ScrapeCreators(Protocol):
 
 @dataclass(frozen=True)
 class Clients:
-    # Each kind of work the provider does, by the name of the product that does it there, as the
-    # rep sees it on the provider's consent page and in Settings.
     products: dict[str, str]
     mail: Mail | None = None
-    # Reading its mail into the Rolodex; None where Atlas doesn't read it.
     mail_reading: MailReading | None = None
     calendar: Calendar | None = None
-    # Reading its calendar into the Rolodex; None where Atlas doesn't read it.
     calendar_reading: CalendarReading | None = None
     files: Files | None = None
-    # Placing Drive files; None where Atlas places none.
     drive_files: DriveFiles | None = None
     contacts: Contacts | None = None
     slack: Slack | None = None
@@ -722,18 +649,13 @@ class Clients:
     notion: Notion | None = None
     linear: Linear | None = None
     figma: Figma | None = None
-    # A finance provider's catalogue of actions; None for any provider that isn't one.
     finance: Finance | None = None
-    # Reading a CRM into the Rolodex; None for any provider that isn't a CRM.
     crm_reading: CrmReading | None = None
-    # Changing a CRM's record the rep approved a change to; None for any that isn't a CRM.
     crm_changing: CrmChanging | None = None
 
 
 def crm_address(line: Line, crm: str) -> str:
-    """Where the line's CRM account's API is reached (Salesforce's or Pipedrive's address for the
-    account; `crm` names the CRM). Raises ProviderError (`needs_reconnect`) when the connection
-    doesn't say."""
+    """Raises ProviderError (`needs_reconnect`) when the connection doesn't say."""
     account = line.crm
     if account is None or not account.address:
         raise ProviderError(
@@ -743,8 +665,7 @@ def crm_address(line: Line, crm: str) -> str:
 
 
 def needed[C](client: C | None, line: Line) -> C:
-    """`client`, which a connection reached for its kind of work always has; one named by id or
-    account whose provider doesn't do that work is refused. Raises ProviderError."""
+    """Raises ProviderError when the connection's provider doesn't do that work."""
     if client is None:
         raise ProviderError("not_allowed", f"Atlas can't do that in {line.account}.")
     return client

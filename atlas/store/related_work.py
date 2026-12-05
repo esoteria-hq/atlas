@@ -1,8 +1,5 @@
-"""What already waits about a conversation thread (an email or Slack thread, keyed as
-`card_threads` keys it) or the people on it, whichever run made it: the cards still waiting for the
-user that reply on the thread or write to those people, and the open Open items citing the thread
-or naming them. A run hears it as plain facts where it reads the thread or
-proposes a reply, so a later answer builds on the earlier one instead of contradicting it."""
+"""What already waits about a conversation thread (an email or Slack thread) or the people on it,
+whichever run made it."""
 
 import json
 import sqlite3
@@ -17,7 +14,6 @@ from atlas.store.approvals import Card, JsonObject
 from atlas.store.card_recipients import recipients
 from atlas.store.card_threads import thread_of
 
-# How much of a waiting card's words the facts carry; the card itself holds the rest.
 WORDS_CHARS = 1_500
 
 
@@ -66,8 +62,6 @@ def about(
 
 
 def card_facts(card: Card, zone: ZoneInfo | None) -> JsonObject:
-    """One waiting card as the facts name it: its id, kind, summary, when Atlas proposed it, who
-    it reaches, its thread and its words."""
     words = str(card.payload.get("body") or card.payload.get("text") or "")
     if len(words) > WORDS_CHARS:
         words = words[:WORDS_CHARS] + "… (the card holds the rest)"
@@ -97,7 +91,6 @@ def _cites(item: open_items.Item, connection_id: str | None, thread: str | None)
     if thread is None:
         return False
     sources = cast(list[object], json.loads(item.sources_json or "[]"))
-    # Any source naming the thread: the observed `mail.thread`, or one the model cited.
     return any(
         source.get("resource") == thread
         and source.get("connection_id") in (connection_id, None, "")

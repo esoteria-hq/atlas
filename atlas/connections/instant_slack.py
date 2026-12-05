@@ -1,6 +1,5 @@
-"""Slack telling Atlas of a change: the route broker lists the rep's DMs and channels, confirmed
-with their own sign-in, behind the Slack app's one Events URL, and the profile keeps the same
-list to verify each event against. Joining or leaving a conversation sets it up again."""
+"""Slack telling Atlas of a change: the route broker lists the user's DMs and channels behind the
+Slack app's one Events URL."""
 
 import logging
 
@@ -32,7 +31,6 @@ async def refresh(reach: Reach, broker: RouteBroker) -> None:
         previous
         and previous.workspace_id == member.workspace_id
         and previous.secret == secret
-        # A binding saved before member ids were kept names none.
         and previous.user_id in {"", member.user_id}
     )
     revision = (
@@ -43,8 +41,7 @@ async def refresh(reach: Reach, broker: RouteBroker) -> None:
         )
         + 1
     )
-    # A DM can't be left, so the same member's DM already kept stays: Slack's listing may not
-    # show a new DM yet, or may have been fetched before it existed (`slack_events.keep_channel`).
+    # A DM can't be left, and Slack's listing may not show a new one yet, so a kept DM stays.
     same_member = previous is not None and same_identity and previous.user_id == member.user_id
     kept_dms = tuple(
         channel
@@ -66,5 +63,5 @@ async def refresh(reach: Reach, broker: RouteBroker) -> None:
 
 
 async def remove(reach: Reach, broker: RouteBroker) -> None:
-    """Nothing to stop at Slack: its one Events URL serves every rep; forgetting the routes is
-    what stops this rep's events."""
+    """Nothing to stop at Slack: its one Events URL serves every user; forgetting the routes is
+    what stops this user's events."""

@@ -1,9 +1,5 @@
-"""Searching the rep's Slack in one connected workspace: the messages Slack's search finds, made
-readable, with names for member and channel codes (`slack_directory`: looked up for one call
-only, as Slack's terms allow no lasting copies). Where it was written becomes one of the forms
-Slack documents for `search.messages`: `in:#name` for a channel or group DM, `in:<@U…>` for a DM
-(docs.slack.dev/reference/methods/search.messages). A channel id names one workspace's channel, so
-a workspace without it isn't searched (NotHere)."""
+"""Searching the user's Slack in one connected workspace: the messages Slack's search finds, made
+readable."""
 
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -17,17 +13,12 @@ from atlas.integrations.slack_text import moment
 from atlas.integrations.slack_web import SlackMatch, is_channel_id, is_member_id
 
 
-class NotHere(LookupError):
-    """The channel asked for by id isn't in this workspace, or the rep can't see it; the message
-    says which, in Slack's words."""
+class NotHere(LookupError): ...
 
 
 @dataclass(frozen=True)
 class Wanted:
-    """What to search for: words (Slack's modifiers allowed), and who wrote it (an email, a
-    member id or a handle), where (a channel's name or id, or a person's `@handle` or member id
-    for the rep's DM with them), and the days after and before which it was written (neither day
-    included, as in Slack)."""
+    """Neither the day after nor the day before is included, as in Slack's search."""
 
     words: str | None = None
     person: str | None = None
@@ -39,8 +30,6 @@ class Wanted:
 @dataclass(frozen=True)
 class FoundMessage:
     channel_id: str
-    # The channel as the rep reads it: `#acme-deal`, `DM with Priya Rao`, `Group DM with Priya
-    # Rao, Sam Lee` (everyone in it but the rep).
     channel: str
     shared: bool
     author: str
@@ -50,21 +39,18 @@ class FoundMessage:
     thread_ts: str | None
     files: list[tuple[str, str]]
     link: str
-    # The user wrote it (`Directory.by_the_user`).
     by_the_user: bool = False
 
 
 @dataclass(frozen=True)
 class Found:
     messages: list[FoundMessage]
-    # How many messages match in the workspace, of which `messages` are the newest.
     total: int
 
 
 async def search(reach: Reach, wanted: Wanted, *, limit: int) -> Found:
-    """The newest `limit` messages matching `wanted` in the workspace; none when the person
-    asked for by email, or the one whose DM is asked for, isn't in it. Raises NotHere,
-    slack_finds.Unclear, slack_finds.CutShort and ProviderError."""
+    """The newest `limit` matches; none when the person asked for isn't in the workspace. Raises
+    NotHere, slack_finds.Unclear, slack_finds.CutShort and ProviderError."""
     slack = reach.slack()
     author = await _author(reach, slack, wanted.person)
     where = await _where(reach, slack, wanted.channel)
@@ -81,8 +67,6 @@ async def search(reach: Reach, wanted: Wanted, *, limit: int) -> Found:
 
 
 async def _author(reach: Reach, slack: Slack, person: str | None) -> str | None:
-    """Slack's `from:` modifier for `person` (empty for nobody); None when they are given by an
-    email nobody in the workspace has."""
     if person is None:
         return ""
     if is_member_id(person):
@@ -99,7 +83,6 @@ async def _author(reach: Reach, slack: Slack, person: str | None) -> str | None:
 
 
 def _query(wanted: Wanted, author: str, where: str) -> str:
-    """Slack's search query: the words, then its modifiers."""
     parts = [wanted.words or "", author, where]
     if wanted.after:
         parts.append(f"after:{wanted.after.isoformat()}")
@@ -109,9 +92,8 @@ def _query(wanted: Wanted, author: str, where: str) -> str:
 
 
 async def _where(reach: Reach, slack: Slack, place: str | None) -> str | None:
-    """Slack's `in:` modifier for a channel's name or id, or a person's @handle or member id for
-    the rep's DM with them (empty for anywhere); None when nobody there has the handle. Raises
-    NotHere for a channel id the workspace doesn't have."""
+    """Slack's `in:` forms: `in:#name` for a channel, `in:<@U…>` for a DM
+    (docs.slack.dev/reference/methods/search.messages)."""
     if place is None:
         return ""
     if is_member_id(place):

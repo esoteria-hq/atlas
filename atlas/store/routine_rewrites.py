@@ -1,6 +1,5 @@
 """The routines saved before the routine rework, each waiting to be rewritten once into the four
-fields (`api.routine_rewrites`): listed by their migration, settled once rewritten or kept as they
-were, and tried at most `MOST_TRIES` times."""
+fields."""
 
 import sqlite3
 from typing import Literal
@@ -9,7 +8,6 @@ from atlas.store.db import transaction
 
 type Outcome = Literal["rewritten", "kept"]
 
-# A routine whose rewrite failed this many times stays as it was.
 MOST_TRIES = 3
 
 

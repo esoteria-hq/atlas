@@ -23,9 +23,8 @@ async def request(line: Reach, method: str, path: str, body: dict[str, Any] | No
 
 
 async def available(line: Reach) -> list[dict[str, Any]]:
-    """The repositories the connection reaches: through the GitHub App, those it is installed
-    on that the user can see; with a token of the user's own, which carries GitHub's OAuth scopes
-    as the App's never does (a pasted one, or Esoteria's OAuth app's), the user's own."""
+    """Through the GitHub App, those it is installed on that the user can see; with a token of the
+    user's own, which carries GitHub's OAuth scopes as an App's never does, the user's own."""
     if line.connection.scopes:
         return await _own(line)
     result: list[dict[str, Any]] = []
@@ -64,7 +63,6 @@ async def _own(line: Reach) -> list[dict[str, Any]]:
 
 
 async def repository(line: Reach, repository_id: int) -> dict[str, Any]:
-    # Re-read selection and provider availability on every operation, including reconciliation.
     if repository_id not in store.selected(line.using.database, line.connection.id):
         raise ProviderError("not_allowed", "This repository is not selected in Settings.")
     for repo in await available(line):

@@ -1,12 +1,6 @@
 """Saved results: the whole text of a long tool result, request or report, kept in its session's
 own folder under `paths.saved_dir()` so Atlas can read or search any part of it later in that
-session.
-
-A saved result is wrapped at `LINE_CHARS` a line, at a space where there is one, so every
-character sits on a line that can be read. Only a session's own folder is ever read, by a name
-this module made; a saved result lives as long as its session and goes with it. A search by
-pattern stops after `PATTERN_SECONDS`, so no pattern can hold the engine.
-"""
+session."""
 
 import hashlib
 import os
@@ -31,21 +25,16 @@ from atlas.source_refs import (
 from atlas.text_security import redact
 
 LINE_CHARS = 2_000
-# A result longer than this keeps its start, with a last line saying how much more there was.
 STORED_CHARS = 4_000_000
-# How long one search may take, over every saved result it looks in.
 PATTERN_SECONDS = 2.0
-# More places than this in one search are not counted.
 MOST_HITS = 1_000
 _NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,80}")
 
 
-class NotSaved(Exception):
-    """Nothing of that name is saved in the session; the message says so in words for the model."""
+class NotSaved(Exception): ...
 
 
-class BadPattern(Exception):
-    """A pattern that isn't one, or took too long; the message says so in words for the model."""
+class BadPattern(Exception): ...
 
 
 @dataclass(frozen=True)
@@ -75,8 +64,7 @@ def save(
     now: float,
 ) -> Saved:
     """Save `text` as a session's result named after `title`: the same title and text name the
-    same file, so an earlier result's name and lines never change under it. Raises OSError when
-    the disk refuses."""
+    same file. Raises OSError when the disk refuses."""
     text, title = redact(text), redact(title)
     if len(text) > STORED_CHARS:
         left = len(text) - STORED_CHARS
@@ -86,12 +74,10 @@ def save(
         )
     references = current_sources()
     provenance = sources_json(references) if references else ""
-    # Distinct sources cannot silently reuse each other's immutable retained identity.
     identity = text + ("\0" + provenance if provenance else "")
     saved = Saved(_name(title, identity), tuple(wrapped(text)))
     folder = _folder(session_id)
     if (folder / f"{saved.name}.txt").is_file():
-        # The same title and text: already saved, word for word.
         return saved
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     if provenance:
@@ -106,7 +92,6 @@ def save(
 
 
 def names(session_id: str) -> list[str]:
-    """The session's saved results, by name."""
     folder = _folder(session_id)
     if not folder.is_dir():
         return []
@@ -135,9 +120,8 @@ def search(
     seconds: float = PATTERN_SECONDS,
 ) -> list[Hit]:
     """Every place the regular expression `pattern` (case ignored) matches in the session's saved
-    results, or those named in `within`, in order; a match may run across lines. Raises NotSaved
-    for a name the session has nothing saved as, and BadPattern for a pattern that isn't one or a
-    search that took over `seconds`."""
+    results, or those named in `within`, in order. Raises NotSaved for a name the session has
+    nothing saved as, and BadPattern for a bad pattern or a search over `seconds`."""
     named = within if within is not None else names(session_id)
     return search_texts(((each, lines(session_id, each)) for each in named), pattern, seconds)
 
@@ -158,12 +142,10 @@ def search_texts(
 
 
 def forget(session_id: str) -> None:
-    """Delete the session's saved results."""
     shutil.rmtree(_folder(session_id), ignore_errors=True)
 
 
 def _folder(session_id: str) -> Path:
-    # A digest, so no session id can name a folder outside saved/.
     return paths.saved_dir() / hashlib.sha256(session_id.encode()).hexdigest()[:32]
 
 

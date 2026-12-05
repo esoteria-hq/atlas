@@ -1,10 +1,5 @@
-"""Each person's page's Touches section, kept by code (.scratch/rolodex-every-person/spec.md,
-decision 5): every email thread and meeting with them, from the envelopes of the user's mail and
-calendar (`rolodex_envelopes`), newest first, a line each; a meeting held under one title more
-than once is one line with how many times; a thread or meeting whose line would name anything
-the user forgot (a line, a person by full name or handle, a company: `rolodex_forgotten.naming`)
-gets none. Code writes it; a page the model writes keeps it
-(`rolodex_pages.write`)."""
+"""Each person's page's Touches section, kept by code: every email thread and meeting with them,
+newest first, a line each."""
 
 import logging
 import sqlite3
@@ -21,7 +16,6 @@ from atlas.store.rolodex_pages import Change, Refused
 from atlas.store.rolodex_top_block import normal_handle
 
 logger = logging.getLogger(__name__)
-# History's words for the change, the user's own (the section's name is the engine's).
 _WHY = "Listed the latest emails and meetings"
 
 
@@ -57,7 +51,6 @@ def refresh(database: sqlite3.Connection) -> int:
         return len(changes)
     except Refused:
         pass
-    # One page refused holds up no other: each is written on its own.
     written = 0
     for change in changes:
         try:
@@ -96,7 +89,6 @@ def _lines(
         )
     by_title: dict[str, list[float]] = defaultdict(list)
     for subject, at in database.execute(
-        # One meeting on two of the user's calendars is one meeting.
         f"SELECT DISTINCT i.subject, i.at {on} AND i.kind = 'meeting' ORDER BY i.at DESC",
         tuple(handles),
     ):
@@ -121,5 +113,4 @@ def _name(database: sqlite3.Connection, address: str) -> str:
 
 
 def _day(at: float) -> str:
-    """The day `at` falls on, on the user's clock."""
     return datetime.fromtimestamp(at, config.rep_timezone() or UTC).date().isoformat()

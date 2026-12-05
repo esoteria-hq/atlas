@@ -9,20 +9,14 @@ from atlas.store import execution_cards, routine_automation
 from atlas.store.db import transaction
 from atlas.store.forgetting import Phase, Step
 
-# A trigger's timing: when a routine runs, which a change to leaves its memory as it is.
 _TIMING = frozenset({"cron", "at", "timezone", "research_poll_seconds"})
 
 
 def watched(trigger: dict[str, Any]) -> dict[str, Any]:
-    """What a trigger (`RoutineTrigger`) watches, without when it runs: its kind, the app event
-    it starts on, the pages and feeds it reads."""
     return {key: value for key, value in trigger.items() if key not in _TIMING}
 
 
 def scope(instruction: str, watched: dict[str, Any]) -> str:
-    """The memory scope of a routine with this instruction and this watched part of its trigger
-    (`watched`)."""
-    # The empty list held the routine's Projects, now dropped; kept so stored scopes still match.
     definition: list[object] = [instruction, watched, []]
     return hashlib.sha256(json.dumps(definition, sort_keys=True).encode()).hexdigest()
 
@@ -48,8 +42,7 @@ def ensure(database: sqlite3.Connection, routine_id: str, memory_scope: str) -> 
 
 
 def new_baseline(database: sqlite3.Connection, routine_id: str) -> None:
-    """The routine's watched sources are read afresh, so its next comparison records a baseline
-    instead of comparing with what an old source read."""
+    """The routine's watched sources are read afresh: its next comparison records a baseline."""
     database.execute(
         "UPDATE routine_memory SET observed_snapshot=NULL,handled_snapshot=NULL WHERE routine_id=?",
         (routine_id,),
@@ -95,8 +88,7 @@ def adopt_history(database: sqlite3.Connection, routine_id: str, memory_scope: s
 
 def read(database: sqlite3.Connection, routine_id: str) -> dict[str, Any]:
     """The routine's memory in its current scope: its last useful result and progress, and its
-    latest unfinished runs, each with how it stands, when it ran (`at`) and its result, which
-    for a failed run says why it failed, so a run sees a failure repeating."""
+    latest unfinished runs, each with how it stands, when it ran (`at`) and its result."""
     row = database.execute(
         "SELECT previous_result,previous_task_id,last_success_at,progress_json,scope "
         "FROM routine_memory WHERE routine_id=?",
@@ -219,8 +211,7 @@ def recorded(
     database: sqlite3.Connection, routine_id: str, task_id: str
 ) -> tuple[dict[str, Any], bool]:
     """What runs before the one doing `task_id` recorded, as its first message carries it, and
-    whether it was shortened: progress past 32 entries, an unfinished run's past 8, notes and
-    unfinished results past 1,000 characters (`UpdateRoutineProgress` reads them whole)."""
+    whether it was shortened (`UpdateRoutineProgress` reads them whole)."""
     memory = read(database, routine_id)
     memory["unfinished"] = [each for each in memory["unfinished"] if each["task_id"] != task_id]
     whole = json.dumps(memory)
@@ -303,9 +294,8 @@ def summary(database: sqlite3.Connection, routine_id: str) -> dict[str, Any]:
 
 
 def forget_all(database: sqlite3.Connection) -> None:
-    """Forget what every routine remembers (its last useful result, its progress, what it saw and
-    handled) and every run's staged progress: the user's Forget everything. Each routine keeps
-    its scope, so its next run starts afresh instead of adopting its old results again."""
+    """Forget what every routine remembers and every run's staged progress; each routine keeps its
+    scope, so its next run starts afresh instead of adopting its old results again."""
     with transaction(database):
         database.execute(
             "UPDATE routine_memory SET previous_result='',previous_task_id=NULL,"
@@ -314,7 +304,6 @@ def forget_all(database: sqlite3.Connection) -> None:
         database.execute("DELETE FROM routine_progress")
 
 
-# Before the sessions: a Wake-up's staged progress names its card and would hold its task.
 FORGETTING = (
     Step(
         "routine memory",

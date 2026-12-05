@@ -1,5 +1,4 @@
-"""The session's Notepad: pages of Atlas's own notes, kept as rows in the profile's database and
-read or replaced whole, each write moving the page's revision
+"""The session's Notepad: pages of Atlas's own notes, kept as rows in the profile's database
 (docs/adr/2026-10-14-the-notepad-lives-on-the-server.md)."""
 
 import re
@@ -11,8 +10,6 @@ from atlas.store import saved_results
 from atlas.store.db import transaction
 from atlas.text_security import redact
 
-# The folder the Notepad shows as, and a page's name in it: lowercase letters, digits and dashes,
-# as saved results are named.
 FOLDER = "notepad/"
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,80}")
 
@@ -40,7 +37,6 @@ class Page:
 
 
 def page(database: sqlite3.Connection, session_id: str, name: str) -> Page | None:
-    """The session's page called `name`, or None when it has none."""
     row = database.execute(
         "SELECT name,text,revision,source_refs FROM notepad_pages WHERE session_id=? AND name=?",
         (session_id, name),
@@ -53,12 +49,11 @@ def page(database: sqlite3.Connection, session_id: str, name: str) -> Page | Non
 
 
 def path(name: str) -> str:
-    """The path a page shows as: `notepad/<name>.md`."""
     return f"{FOLDER}{name}.md"
 
 
 def sizes(database: sqlite3.Connection, session_id: str) -> list[dict[str, object]]:
-    """Each of the session's pages by the path it shows as, with its size in UTF-8 bytes."""
+    """Each page by the path it shows as, with its size in UTF-8 bytes."""
     rows = database.execute(
         "SELECT name,length(CAST(text AS BLOB)) FROM notepad_pages WHERE session_id=?"
         " ORDER BY name",
@@ -76,7 +71,6 @@ def last_read(database: sqlite3.Connection, task_id: str, name: str) -> int | No
 
 
 def record_read(database: sqlite3.Connection, task_id: str, name: str, revision: int) -> None:
-    """Record that the task read the page whole, or wrote it, at `revision`."""
     with transaction(database):
         database.execute(
             "INSERT INTO notepad_reads (task_id,name,revision) VALUES (?,?,?)"
@@ -86,7 +80,6 @@ def record_read(database: sqlite3.Connection, task_id: str, name: str, revision:
 
 
 def names(database: sqlite3.Connection, session_id: str) -> list[str]:
-    """The session's pages, by name."""
     rows = database.execute(
         "SELECT name FROM notepad_pages WHERE session_id=? ORDER BY name", (session_id,)
     ).fetchall()
@@ -104,10 +97,8 @@ def write(
     expected: int | None,
     source_refs: tuple[SourceRef, ...] = (),
 ) -> Page:
-    """Make the page or replace it whole, recognizable credentials redacted; its revision moves
-    either way. `expected` is the revision the writer last saw, None when it saw no page. Raises
-    Changed when the page isn't at `expected`, and TooLarge when the session's pages would then
-    hold more than `most_bytes`; either changes nothing."""
+    """Credentials redacted; the revision moves either way. `expected` is the revision the writer
+    last saw, None when it saw no page. Raises Changed or TooLarge, either changing nothing."""
     text = redact(text)
     with transaction(database):
         current = page(database, session_id, name)

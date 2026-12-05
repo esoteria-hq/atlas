@@ -136,10 +136,8 @@ def summary(database: sqlite3.Connection, plan: Plan, campaign_id: str = "") -> 
 
 
 def finished(database: sqlite3.Connection, plan: Plan, campaign_id: str) -> bool:
-    """Whether the campaign has no outreach or preparation left: Instantly reports its owned
-    campaign completed, or every selected person, as many as the plan asks for, has each
-    requirement done (each step sent, or they replied, bounced or opted out). CRM record-keeping
-    goes on after; work still unknown or waiting on the rep is never finished."""
+    """True when Instantly reports its owned campaign completed or every selected person has each
+    requirement done; work still unknown or waiting on the user never is."""
     from atlas.store import campaign_providers
 
     if database.execute(

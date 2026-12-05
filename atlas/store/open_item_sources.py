@@ -1,7 +1,4 @@
-"""Exact source references are bounded evidence for matching, never authority. An item keeps
-`MOST`: its first, the source it was founded on, and the newest after it. A repeating problem
-(every red CI run) gathers one a run, and a 31st pushes out the oldest after the first instead of
-refusing the write (`pushed_out` names it)."""
+"""Exact source references are bounded evidence for matching, never authority."""
 
 import json
 import sqlite3
@@ -21,8 +18,7 @@ _FIELDS = {
 
 
 def normalize(value: object) -> list[dict[str, str]]:
-    """Each source once, where it first appears: the first and the newest after it, `MOST` in
-    all."""
+    """Each source once: the first and the newest after it, `MOST` in all."""
     unique = _unique(value)
     return unique if len(unique) <= MOST else [unique[0], *unique[1 - MOST :]]
 
@@ -57,9 +53,8 @@ def _unique(value: object) -> list[dict[str, str]]:
 
 
 def observed(database: sqlite3.Connection, task_id: str) -> list[dict[str, str]]:
-    """The sources the changes whose work `task_id` is name, as an item cites them: the change
-    that started it, then each that joined it before it started (`observations.waiting_wake_up`);
-    [] for other work."""
+    """The sources the changes whose work `task_id` is name, as an item cites them, the starting
+    change first; [] for other work."""
     task = tasks.find(database, task_id)
     if task is None:
         return []
@@ -91,11 +86,9 @@ def observed(database: sqlite3.Connection, task_id: str) -> list[dict[str, str]]
 def of_change(
     source: str, connection: str, resource: str, version: str, context: dict[str, Any]
 ) -> list[dict[str, str]]:
-    """The source a change names, as an item cites it, with no task needed: an email as its thread
-    (`mail.thread`; an Outlook email stays its message, `graph.mail`), anything else as itself;
-    [] for a signed webhook, which has provenance but no connected app account, and for first
-    discovery's batch, whose threads only its task knows (`observed`), and for an item's own Next
-    check, which names the item outright."""
+    """The source a change names, as an item cites it: an email as its thread (an Outlook email
+    as its message), anything else as itself; [] for a signed webhook, first discovery's batch and
+    an item's own Next check."""
     if not connection or source in ("connection.discovery", "atlas.check"):
         return []
     if source == "mail.changed":

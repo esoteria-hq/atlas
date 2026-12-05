@@ -1,5 +1,4 @@
-"""Research units and cost estimates recorded atomically; unknown reads retain both. Each charge
-names the run it was made in (`runs.current`), for `atlas cost` and `atlas trace show`."""
+"""Research units and cost estimates recorded atomically; unknown reads retain both."""
 
 import json
 import sqlite3

@@ -1,7 +1,4 @@
-"""Making a campaign in Instantly and putting people in it, through a connection: the workspace's
-sending accounts, a campaign's status, a new campaign in Instantly's shape (Instantly makes
-every new campaign a draft, which sends nothing until it is activated), and leads added 1,000 a
-call, each call skipping anyone already anywhere in the workspace."""
+"""Making a campaign in Instantly and putting people in it, through a connection."""
 
 import html
 from collections.abc import Sequence
@@ -18,11 +15,8 @@ from atlas.store.prospects import Prospect
 
 type Json = dict[str, Any]
 
-# The most leads Instantly takes in one call.
 PER_CALL = 1_000
-# The most sending accounts read, a page of 100 at a time.
 _ACCOUNT_PAGES = 10
-# Instantly's sending accounts' statuses, in the rep's words.
 _ACCOUNT_STATUSES = {
     1: "active",
     2: "paused",
@@ -31,7 +25,6 @@ _ACCOUNT_STATUSES = {
     -2: "soft bounce error",
     -3: "sending error",
 }
-# Instantly's counts of the leads it didn't add, by its name for each reason.
 NOT_ADDED = (
     "skipped_count",
     "duplicated_leads",
@@ -39,7 +32,6 @@ NOT_ADDED = (
     "invalid_email_count",
     "in_blocklist",
 )
-# Why Instantly didn't add a lead, by its count's name (`NOT_ADDED`), in the rep's words.
 WHY_NOT_ADDED = {
     "skipped_count": "already in a campaign or list in the workspace",
     "duplicated_leads": "already in this campaign",
@@ -54,14 +46,13 @@ DAYS = ("sun", "mon", "tue", "wed", "thu", "fri", "sat")
 @dataclass(frozen=True)
 class SendingAccount:
     email: str
-    # Its status in words ("active", "paused", "connection error").
     status: str
 
 
 @dataclass(frozen=True)
 class Email:
-    """One email of a sequence: its subject (empty on a follow-up sent in the same thread), its
-    words as plain text, and the days Instantly waits after it before the next."""
+    """One email of a sequence: `subject` is empty on a follow-up in the same thread, and Instantly
+    waits `then_wait_days` after it before the next."""
 
     subject: str
     text: str
@@ -70,11 +61,9 @@ class Email:
 
 @dataclass(frozen=True)
 class Schedule:
-    # Days of the week by their first three letters ("mon").
     days: tuple[str, ...]
     start: str
     end: str
-    # One of Instantly's zones (`integrations.instantly_zones.ZONES`).
     zone: str
 
 
@@ -91,24 +80,17 @@ class Draft:
 @dataclass(frozen=True)
 class Made:
     id: str
-    # Its status in words, as Instantly gave it ("draft").
     status: str
 
 
 @dataclass
 class Added:
-    """What adding leads did so far: how many Instantly added, its count of those it didn't by
-    its reason (`NOT_ADDED`), and the places, in the leads given, of the ones it didn't."""
-
     added: int = 0
     not_added: dict[str, int] = field(default_factory=dict[str, int])
     left: list[int] = field(default_factory=list[int])
 
 
 class AddingStopped(Exception):
-    """Adding leads stopped part way: `added` says what was done before, `cause` why (a
-    ProviderError, or an httpx error when Instantly didn't answer)."""
-
     def __init__(self, added: Added, cause: Exception) -> None:
         super().__init__(str(cause))
         self.added = added
@@ -116,8 +98,7 @@ class AddingStopped(Exception):
 
 
 async def sending_accounts(reach: Reach) -> list[SendingAccount]:
-    """The workspace's sending accounts, in Instantly's order. Raises ProviderError, httpx
-    errors."""
+    """In Instantly's order. Raises ProviderError, httpx errors."""
     found: list[SendingAccount] = []
     cursor: str | None = None
     for _ in range(_ACCOUNT_PAGES):
@@ -134,23 +115,21 @@ async def sending_accounts(reach: Reach) -> list[SendingAccount]:
 
 
 async def make_campaign(reach: Reach, draft: Draft) -> Made:
-    """A new campaign made from `draft`; Instantly makes it a draft, sending nothing. Raises
-    ProviderError, httpx errors."""
+    """Instantly makes it a draft, sending nothing. Raises ProviderError, httpx errors."""
     made = await reach.instantly().request(reach, "POST", "/campaigns", body=_campaign(draft))
     return Made(str(made.get("id") or ""), status_words(status_code(made.get("status"))))
 
 
 async def campaign_status(reach: Reach, campaign_id: str) -> tuple[str, int | None]:
-    """The campaign's name and Instantly's number for its status (0 draft, 1 active, 2
-    paused, ...; None when Instantly didn't say). Raises ProviderError (`not_found`), httpx
+    """The status is None when Instantly didn't say. Raises ProviderError (`not_found`), httpx
     errors."""
     found = await reach.instantly().request(reach, "GET", f"/campaigns/{campaign_id}")
     return str(found.get("name") or campaign_id), status_code(found.get("status"))
 
 
 async def add_leads(reach: Reach, campaign_id: str, leads: Sequence[Json]) -> Added:
-    """Add `leads` to the campaign, `PER_CALL` a call, skipping anyone already anywhere in the
-    workspace. Raises AddingStopped with what was done when a call fails."""
+    """Instantly skips anyone already anywhere in the workspace. Raises AddingStopped with what
+    was done when a call fails."""
     added = Added()
     for start in range(0, len(leads), PER_CALL):
         some = leads[start : start + PER_CALL]
@@ -164,9 +143,8 @@ async def add_leads(reach: Reach, campaign_id: str, leads: Sequence[Json]) -> Ad
 
 
 def lead(prospect: Prospect) -> Json:
-    """A prospect row as Instantly's lead: its email, names, company and web address, and job
-    title, leaving out what the row doesn't know: a last name an app hid part of ("We***r") is
-    not known, so `{{lastName}}` stays empty rather than showing it."""
+    """A last name an app hid part of ("We***r") is left out, so `{{lastName}}` stays empty
+    rather than showing it."""
     first, _, last = prospect.name.strip().partition(" ")
     fields = {
         "email": prospect.email.strip(),
@@ -180,7 +158,6 @@ def lead(prospect: Prospect) -> Json:
 
 
 def prospect_of(lead: Json) -> Prospect:
-    """An Instantly lead as a prospect, enough to tell whether the rep left them out."""
 
     def field(name: str) -> str:
         value = lead.get(name)
@@ -193,7 +170,6 @@ def prospect_of(lead: Json) -> Prospect:
 
 
 def count_added(added: Added, answer: Json, start: int, sent: int) -> None:
-    """Count what one `/leads/add` answer says into `added`: `sent` leads given from `start`."""
     added.added += _number(answer, "leads_uploaded")
     for reason in NOT_ADDED:
         if _number(answer, reason):
@@ -234,13 +210,11 @@ def _campaign(draft: Draft) -> Json:
 
 
 def as_html(text: str) -> str:
-    """Plain words as an email body Instantly sends: escaped, each line break a `<br/>`."""
     lines = text.replace("\r\n", "\n").strip().split("\n")
     return "<br/>".join(html.escape(line.rstrip(), quote=False) for line in lines)
 
 
 def _account_status(status: object) -> str:
-    """A sending account's status Instantly gave, in the rep's words."""
     known = _ACCOUNT_STATUSES.get(status) if isinstance(status, int) else None
     return known or f"status {status}"
 

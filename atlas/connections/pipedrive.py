@@ -1,9 +1,5 @@
-"""Pipedrive's clients: reading the rep's Pipedrive into the Rolodex (`crm_reading`, its deals
-from the list of live deals and the list of archived ones in turn, its persons searched by words
-for a live lookup too), changing a deal or person the rep approved a change to (`crm_changing`,
-an archived deal refused as read-only), and none of the kinds email, calendars, files, people
-and Slack go through. Every request goes to the CRM account's address and keeps within
-Pipedrive's limits (`pipedrive.LIMITS`) before it goes (`_paced`)."""
+"""Pipedrive's clients: reading the user's Pipedrive into the Rolodex and changing a deal or
+person the user approved a change to."""
 
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
@@ -29,7 +25,6 @@ from atlas.integrations.crm_types import (
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.pipedrive import ListPage, Stage
 
-# The most organizations a lookup by words lists the people of: the best few Pipedrive finds.
 _ORGANIZATIONS = 5
 
 
@@ -195,7 +190,6 @@ class _PipedriveChanging:
 async def _notes(
     line: Line, address: str, since: float, until: float | None, newest_first: bool, start: int
 ) -> ListPage:
-    """A first read's page of notes, newest first; or what changed since, oldest first."""
     http = line.http
     if newest_first:
         return await _paced(
@@ -215,8 +209,7 @@ async def _notes(
 async def _at_organizations(
     line: Line, address: str, term: str, *, rep: str, limit: int
 ) -> list[CrmPerson]:
-    """The people of the organizations Pipedrive's search finds by `term` in their names, the
-    best few first, at most `limit`: its persons search never reads an organization's name."""
+    """Pipedrive's persons search never reads an organization's name, so this searches those."""
     http = line.http
     organizations = await _paced(
         line,
@@ -242,8 +235,6 @@ async def _at_organizations(
 async def _records(
     line: Line, address: str, object: CrmObject, found: list[dict[str, Any]], *, rep: str
 ) -> list[CrmRecord]:
-    """Pipedrive's records of `object` as every CRM's are read, with the pipelines' stages read
-    beside a page of deals."""
     stages: dict[str, Stage] = {}
     if object.kind == "deal" and found:
         http = line.http
@@ -253,8 +244,6 @@ async def _records(
 
 
 async def _paced[T](line: Line, kind: str, request: Callable[[pipedrive.Auth], Awaitable[T]]) -> T:
-    """`request` made with the headers carrying a fresh token, once a request of `kind` keeps
-    within Pipedrive's limits."""
     await line.keep_within(pipedrive.LIMITS, kind)
     return await line.call(lambda token: request(line.presents(token)))
 

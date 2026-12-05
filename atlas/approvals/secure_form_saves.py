@@ -27,9 +27,6 @@ _AGAIN = "Don't offer to save it again."
 
 @dataclass(frozen=True)
 class LoginSaveResult:
-    """What became of a login form's values: `saving` and, when saved, the Vault login's id; and
-    the words the run is told."""
-
     saving: Saving
     words: str
     entry_id: str | None = None
@@ -45,22 +42,17 @@ class LoginSaveResult:
 
 
 def offers_saving(form: SecureForm) -> bool:
-    """Whether the card offers Save to Vault: a login form with a username and password, while
-    the Vault can be opened."""
     return form.login and login_parts(form.fields) is not None and vault.available()
 
 
-# What will become of a login form's values once they are typed: the login to save, or what the
-# run is told of using them once.
 type LoginSave = LoginDetails | LoginSaveResult
 
 
 def planned(
     form: SecureForm, values: Mapping[str, PrivateValue], chosen: Saving
 ) -> LoginSave | None:
-    """What keeping the login the user typed as they chose will do, settled before the page is
-    filled; None for a form that isn't a login. A form that doesn't offer saving, whose passwords
-    differ, or whose username the Vault can't take, is used once and says why."""
+    """Settled before the page is filled; None for a form that isn't a login. A login the Vault
+    can't take is used once, saying why."""
     if not form.login:
         return None
     parts = login_parts(form.fields)
@@ -84,7 +76,7 @@ def planned(
             created_by="secure_form",
         )
     except ValidationError:
-        # Its words would quote the value, so only what is wrong is said.
+        # Pydantic's error words would quote the value, so only what is wrong is said.
         return LoginSaveResult(
             "once",
             "Use once: the Vault keeps a username of 1 to 320 characters and a password of up to "
@@ -122,8 +114,6 @@ def kept(
 def _saved(
     database: sqlite3.Connection, login: LoginDetails, session_id: str, now: float
 ) -> tuple[vault.VaultEntry, bool]:
-    """A new login, or the one already saved for this site and username; and whether its saved
-    password differed, so the typed one is held for the chat `session_id` until it works."""
     for entry in vault.entries(database):
         saved = entry.details
         if (

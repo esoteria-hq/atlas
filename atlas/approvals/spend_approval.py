@@ -1,15 +1,6 @@
-"""The floor under every card that spends money or credits (a purchase, a credit spend, a Sales
-quote's Pay and start, a Finance card that moves money: `MOVES_MONEY`;
-`.scratch/approvals-auto-review/issues/11-purchases-need-a-passkey.md`,
-`docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md`): what it pays (the shop,
-the exact amount, the payment method), and its yes only with the user's press plus a signature
-from the passkey they registered on that computer, over a one-time challenge the engine issued for
-exactly that card, revision and charge. No rule, permission level or Auto Review decision reaches
-past it: a scoped run (`by` None) and a spoken approve never pay.
-
-A challenge is canonical JSON bytes the passkey signs as they are: es256 (a Mac's Secure Enclave
-P-256 key, an X9.62 DER signature) or rs256 (Windows Hello's RSA key, PKCS#1 v1.5), each over
-SHA-256."""
+"""The floor under every card that spends money or credits: its yes needs the user's press plus
+their passkey's signature over a one-time challenge for exactly that card, revision and charge
+(docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md)."""
 
 import base64
 import json
@@ -30,7 +21,8 @@ from atlas.store import passkeys
 from atlas.store.approvals import Card, DecidedBy, JsonObject
 from atlas.store.site_buttons import site_amount, site_cancels, site_pays
 
-# Long enough for Touch ID and a second try, short enough that a signature is of this moment.
+# Seconds: long enough for Touch ID and a second try, short enough that a signature is of this
+# moment.
 CHALLENGE_LASTS = 300.0
 NOT_SIGNED = "Your passkey didn't sign this purchase, so nothing was paid. Approve it again."
 CHANGED = "This purchase changed since you approved it, so nothing was paid. Approve it again."
@@ -38,16 +30,11 @@ ONLY_YOURS = "Only your Approve, with your passkey, pays for this."
 NOT_KNOWN = "Not known"
 UNREAD = "Atlas couldn't read how much this pays, so you can pay it on the page yourself."
 
-# The Finance card changes (`finance.write`) that move money or change what a customer pays: a
-# refund, and a subscription cancelled or moved to another price. Every other change (a customer,
-# a draft invoice, a memo) moves none and goes on the user's click alone.
 MOVES_MONEY = frozenset({"refund", "subscription_cancel", "subscription_price_change"})
 
 
 @dataclass(frozen=True)
 class Charge:
-    """What a card pays, as its card shows it and its challenge names it."""
-
     shop: str
     amount: str
     method: str
@@ -55,29 +42,22 @@ class Charge:
 
 @dataclass(frozen=True)
 class PasskeyAssertion:
-    """The desktop's answer to a challenge: which one, and the passkey's signature over it."""
-
     challenge_id: str
     signature: bytes
 
 
 class NeedsAPasskey(CardRefused):
-    """A pressed Approve on a card that spends, without the passkey's signature: nothing changes,
-    and the desktop asks for the passkey."""
-
     def __init__(self) -> None:
         super().__init__("Approve this with your passkey.")
 
 
 class NoPasskey(CardRefused):
-    """The computer asking has no passkey yet: it registers one first."""
-
     def __init__(self) -> None:
         super().__init__("No passkeys yet. Add one to approve purchases from this computer.")
 
 
 def charge_of(kind: CardKind, payload: JsonObject) -> Charge | None:
-    """What a card of `kind` showing `payload` pays; None for a card that spends nothing."""
+    """None for a card that spends nothing."""
     match kind:
         case "finance.buy":
             amount = cast(JsonObject, payload["amount"])
@@ -90,7 +70,6 @@ def charge_of(kind: CardKind, payload: JsonObject) -> Charge | None:
             maximum = sales_quotes.dollars(int(payload["maximum"]))
             return Charge("Atlas", f"Up to {maximum}", "Your Atlas balance")
         case "tool.action" if _effect_kind(payload) == "spend":
-            # An app or MCP call its effect check read as spending; the amount is the app's.
             account = str(cast(JsonObject, payload["context"]).get("account") or "The app")
             return Charge(account, NOT_KNOWN, f"Your {account} account")
         case "browser.send" if site_pays(payload):
@@ -106,14 +85,12 @@ def charge_of(kind: CardKind, payload: JsonObject) -> Charge | None:
 
 
 def refusal(kind: CardKind, payload: JsonObject) -> str | None:
-    """Why a yes on a card of `kind` showing `payload` is refused whoever presses it, for its card
-    to say before any press (`challenge` and `check` refuse it); None when it can go."""
+    """Why a yes is refused whoever presses it, for the card to say before any press; None when
+    it can go."""
     return UNREAD if _unread(kind, payload) else None
 
 
 def _unread(kind: CardKind, payload: JsonObject) -> bool:
-    """A website's Pay whose button and page name no one amount: a passkey's yes would sign no
-    amount the user saw, so nothing pays it. A cancel ("Cancel subscription") pays none."""
     return kind == "browser.send" and site_amount(payload) is None and not site_cancels(payload)
 
 
@@ -143,9 +120,8 @@ def challenge(
     device_id: str,
     now: float,
 ) -> passkeys.Challenge:
-    """A one-time challenge for `device_id`'s passkey to sign before `card` (showing `payload`,
-    with the user's edits) pays. Raises NoPasskey when that computer has none yet, and
-    CardRefused for a card that spends nothing or a website's Pay of no amount Atlas could read."""
+    """Raises NoPasskey when that computer has none yet, and CardRefused for a card that spends
+    nothing or a website's Pay of no amount Atlas could read."""
     charge = charge_of(card.kind, payload)
     if charge is None:
         raise CardRefused("This card doesn't pay for anything.")
@@ -182,10 +158,9 @@ def check(
     by: DecidedBy | None,
     now: float,
 ) -> None:
-    """Refuse a yes on a card that spends unless the user pressed it and `passkey` signs, with
-    the computer's registered key, an untaken challenge for this card, revision and charge (as
-    `payload` has it). Takes the challenge, so it is good once (the caller's transaction gives it
-    back if the yes fails after). A card that spends nothing passes."""
+    """Refuses a yes unless the user pressed it and `passkey` signs an untaken challenge for this
+    card, revision and charge. Takes the challenge, so it is good once; the caller's transaction
+    gives it back if the yes fails after. A card that spends nothing passes."""
     charge = charge_of(card.kind, payload)
     if charge is None:
         return
@@ -210,8 +185,8 @@ def check(
 
 
 def fits(public_key: bytes, algorithm: str) -> bool:
-    """Whether `public_key` (DER SubjectPublicKeyInfo) is a key `algorithm` signs with: a P-256
-    key for es256, an RSA key of at least 2048 bits for rs256."""
+    """`public_key` is DER SubjectPublicKeyInfo: a P-256 key for es256, an RSA key of at least
+    2048 bits for rs256."""
     try:
         key = serialization.load_der_public_key(public_key)
     except ValueError:
@@ -238,5 +213,5 @@ def _signed(registered: passkeys.Passkey, message: bytes, signature: bytes) -> b
 
 
 def decoded(value: str) -> bytes:
-    """Base64 from the wire; ValueError for anything else."""
+    """Raises ValueError for anything but base64."""
     return base64.b64decode(value, validate=True)

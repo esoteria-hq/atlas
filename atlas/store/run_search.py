@@ -1,23 +1,18 @@
 """Finding runs for an Admin's `atlas trace list`: by when they started, their session, trigger
-or toolset, whether they failed, and words their Trace holds, read in SQL so a profile with
-thousands of runs and a gigabyte of Traces answers without loading them; and the job runs and
-side calls that hold the words."""
+or toolset, whether they failed, and words their Trace holds."""
 
 import sqlite3
 from dataclasses import dataclass
 
 from atlas.store import run_marks, runs, trace_words
 
-# Shorter session ids than this name too many sessions to be worth looking up by.
 SHORTEST_SESSION_PREFIX = 8
 
 
 @dataclass(frozen=True)
 class Search:
-    """What the runs must match; None or False matches any. `since` is inclusive, `until` not.
-    `words` are matched case-insensitively in what the user wrote to start the run or sent while
-    it went, in what its model calls answered and called, and in its tool calls' arguments and
-    results (`trace_words`)."""
+    """What the runs must match; None or False matches any. `since` is inclusive, `until` not;
+    `words` match case-insensitively."""
 
     trigger: str | None = None
     toolset: str | None = None
@@ -32,8 +27,7 @@ def found(
     database: sqlite3.Connection, search: Search, *, limit: int, from_start: bool
 ) -> list[runs.Run]:
     """Up to `limit` matching runs: the earliest, oldest first, with `from_start`; else the
-    latest, newest first. A search by words reads only the runs the other terms leave, so a
-    window keeps it fast."""
+    latest, newest first."""
     trace_words.register(database)
     clauses, args = _clauses(search)
     where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
@@ -47,7 +41,6 @@ def found(
 
 
 def counted(database: sqlite3.Connection, search: Search) -> int:
-    """How many runs match `search`."""
     trace_words.register(database)
     clauses, args = _clauses(search)
     where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
@@ -104,8 +97,7 @@ def jobs_holding(database: sqlite3.Connection, words: str) -> set[int]:
 
 
 def side_calls_holding(database: sqlite3.Connection, words: str) -> set[str]:
-    """The ids of the side calls (made outside any run or job) that hold `words` in what they
-    answered."""
+    """The ids of the side calls (made outside any run or job) whose answers hold `words`."""
     trace_words.register(database)
     held, args = trace_words.answer_holding("output", words)
     rows = database.execute(
@@ -116,10 +108,6 @@ def side_calls_holding(database: sqlite3.Connection, words: str) -> set[str]:
 
 
 def _holding(words: str) -> tuple[str, list[object]]:
-    """A clause true of a run whose Trace holds `words`: in what the user wrote to start it or
-    sent while it went (a correction steered into it), in what its model calls answered, or in
-    its tool calls' arguments or results. A tool call's arguments are searched whole, names and
-    all, since `to` or `subject` is part of what an Admin looks for there."""
     said, said_args = trace_words.text_holding("messages.content", words)
     answered, answered_args = trace_words.answer_holding("trace_calls.output", words)
     called, called_args = trace_words.text_holding("trace_tool_calls.arguments", words)
@@ -127,7 +115,6 @@ def _holding(words: str) -> tuple[str, list[object]]:
     clause = (
         "(EXISTS (SELECT 1 FROM messages WHERE messages.id = json_extract(runs.start,"
         f" '$.message_id') AND messages.role = 'user' AND {said})"
-        # `user_messages_by_time`: only the messages sent while the run went are read.
         " OR EXISTS (SELECT 1 FROM messages WHERE messages.session_id = runs.session_id"
         " AND messages.role = 'user' AND messages.created_at >= runs.started_at"
         " AND messages.created_at <= coalesce(runs.ended_at, 9e999)"

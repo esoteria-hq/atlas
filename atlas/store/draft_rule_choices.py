@@ -1,6 +1,4 @@
-"""A draft card's Allow these recipients, chosen with the user's Send: the rule that Send carried
-and what became of it ("on_send" until the send settles, then "added", "not_sent" or
-"not_saved"). Only the send's outcome moves it on, once."""
+"""A draft card's Allow these recipients, chosen with the user's Send, and what became of it."""
 
 import sqlite3
 from typing import Literal
@@ -11,7 +9,6 @@ type RuleOutcome = Literal["on_send", "added", "not_sent", "not_saved"]
 
 
 def choose(database: sqlite3.Connection, card_id: str, rule: str, *, now: float) -> None:
-    """The user's Send on `card_id` carries `rule`, to be settled once the send does."""
     with transaction(database):
         database.execute(
             "INSERT INTO draft_rule_choices(card_id, rule, outcome, chosen_at)"

@@ -1,7 +1,5 @@
-"""The rep's Devices as last seen on the device line: each one's name, platform, the apps switched
-on there, when it was last seen, the zone its clock was last in, the gateway Device it last
-signed in as, and whether the cloud computer's browsing goes through it (`mac_route`); and each
-website Device's browser clock (`website_clocks`)."""
+"""The user's Devices as last seen on the device line, and each website Device's browser clock
+(`website_clocks`)."""
 
 import json
 import sqlite3
@@ -30,7 +28,6 @@ def seen(
     connectors: Collection[str],
     now: float,
 ) -> None:
-    """Record the Device as it says it is now."""
     with transaction(database):
         database.execute(
             "INSERT INTO devices (id, name, platform, connectors, last_seen) VALUES (?, ?, ?, ?, ?)"
@@ -51,13 +48,11 @@ def signed_in(database: sqlite3.Connection, device_id: str, signed_in_as: str | 
 
 
 def mac_route_switched(database: sqlite3.Connection, device_id: str, on: bool) -> None:
-    """The Device said the cloud computer's browsing goes through it, or no longer does."""
     with transaction(database):
         database.execute("UPDATE devices SET mac_route = ? WHERE id = ?", (int(on), device_id))
 
 
 def mac_route_on(database: sqlite3.Connection) -> bool:
-    """Whether any Device last said the cloud computer's browsing goes through it."""
     return database.execute("SELECT 1 FROM devices WHERE mac_route = 1").fetchone() is not None
 
 

@@ -1,7 +1,5 @@
-"""Finding people in Apollo: a search in Atlas's words turned into Apollo's people search filters,
-asked a page at a time until enough people are found, each read as a prospect. Free: Apollo's
-people search spends no credits and gives no emails, and only part of each last name ("We***r"),
-the company's name and flags for the rest; bulk match (`apollo_emails`) gives the whole person."""
+"""Finding people in Apollo: a search in Atlas's words turned into Apollo's people search
+filters."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -12,10 +10,9 @@ from atlas.connections.reach import Reach
 from atlas.integrations.json_shapes import json_list, json_object
 from atlas.store.prospects import Prospect
 
-# The most people Apollo gives a page, and the last page it gives (100 × 500 = 50,000 people).
 PER_PAGE = 100
 LAST_PAGE = 500
-# The top of a company size range the rep left open: Apollo reads a range only with both ends.
+# Apollo reads a company size range only with both ends; this closes one the user left open.
 MOST_EMPLOYEES = 1_000_000
 
 
@@ -38,7 +35,6 @@ class PeopleSearch:
         return self == PeopleSearch()
 
     def filters(self) -> dict[str, Any]:
-        """Apollo's people search filters for this search, without paging."""
         filters: dict[str, Any] = {}
         if self.titles:
             filters["person_titles"] = list(self.titles)
@@ -62,15 +58,12 @@ class PeopleSearch:
 
 @dataclass(frozen=True)
 class Found:
-    """The people found, in Apollo's order, and how many Apollo says match in all."""
-
     people: list[Prospect]
     total: int
 
 
 async def find_people(reach: Reach, search: PeopleSearch, *, wanted: int) -> Found:
-    """Up to `wanted` people matching `search`, Apollo's pages asked in turn until there are
-    enough or Apollo has no more. Raises ProviderError, httpx errors when Apollo doesn't answer."""
+    """Raises ProviderError, or httpx errors when Apollo doesn't answer."""
     per_page = min(wanted, PER_PAGE)
     people: list[Prospect] = []
     seen: set[str] = set()
@@ -91,9 +84,8 @@ async def find_people(reach: Reach, search: PeopleSearch, *, wanted: int) -> Fou
 
 
 def prospect_of(person: dict[str, Any]) -> Prospect:
-    """A person as people search or bulk match gives them. A last name Apollo hid stays hidden
-    in the name ("Anna We***r"), never taken for the real one; Apollo's `has_*` flags are not
-    values, so what only they speak of stays empty."""
+    """A last name Apollo hid stays hidden ("Anna We***r"), never taken for the real one;
+    Apollo's `has_*` flags are not values, so what only they speak of stays empty."""
     organization = json_object(person.get("organization"))
     last = _text(person, "last_name") or _text(person, "last_name_obfuscated")
     place = (_text(person, part) for part in ("city", "state", "country"))

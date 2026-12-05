@@ -56,7 +56,7 @@ def parents_to_wake(database: sqlite3.Connection) -> list[str]:
 
 
 def reporting(database: sqlite3.Connection, task_id: str) -> bool:
-    """Whether this task was woken to tell the rep about a finished Subagent batch."""
+    """Whether this task was woken to tell the user about a finished Subagent batch."""
     row = database.execute("SELECT reporting FROM tasks WHERE id=?", (task_id,)).fetchone()
     return bool(row and row[0])
 

@@ -54,7 +54,6 @@ class _Notion:
         return await line.call(lambda token: notion_api.request(line.http, token, "GET", path))
 
     async def title(self, line: Line, page: str) -> str:
-        """The page's title, from its own read; empty when it has none."""
         path = f"pages/{notion_api.item_id(page)}"
         answer = await line.call(lambda token: notion_api.request(line.http, token, "GET", path))
         for value in json_object(answer.get("properties")).values():

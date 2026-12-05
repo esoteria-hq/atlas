@@ -1,9 +1,4 @@
-"""The files the rep sends with a chat message, kept with the session in `message_files/`
-(`paths.message_files_dir()`): sent in chunks before the message goes (`start`, `write`,
-`finish`, checked by size and SHA-256), then named by the stored rep message they came with
-(`attach`). An audio file's transcript is kept with it once made (`keep_transcript`). Deleting the
-session deletes them, transcripts too (`delete_session`); one no message carries a day on goes on
-the engine's next look for jobs (`drop_abandoned`)."""
+"""The files the user sends with a chat message, kept with the session in `message_files/`."""
 
 import hashlib
 import mimetypes
@@ -17,18 +12,13 @@ from pathlib import Path
 from atlas import file_kinds, paths
 from atlas.store.db import transaction
 
-# Any file but a picture, audio or video: a data export or a scanned contract runs big.
 MAX_BYTES = 250 * 1024 * 1024
 MAX_PICTURE_BYTES = 25 * 1024 * 1024
-# A call's recording runs long: an hour of it is near 60 MB as MP3, far more as WAV.
 MAX_AUDIO_BYTES = 200 * 1024 * 1024
-# An hour-long call recorded as video is often 300 to 800 MB.
 MAX_VIDEO_BYTES = 500 * 1024 * 1024
 PER_MESSAGE = 20
-# The most one write may carry.
 CHUNK_BYTES = 1024 * 1024
 _NAME_CHARS = 200
-# A file no message carries a day after it was started was abandoned (`drop_abandoned`).
 _ABANDONED_AFTER = 86400.0
 
 _WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -38,15 +28,11 @@ _PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentati
 
 @dataclass(frozen=True)
 class Kind:
-    """A kind of file Atlas knows: the word the user and the model know it by, the media type a
-    file with each of its endings is kept as, and the most a file of it may be."""
-
     word: str
     endings: Mapping[str, str]
     most_bytes: int = MAX_BYTES
 
 
-# What Atlas reads. Code is kept as plain text, which an app shows as words.
 KINDS = (
     Kind(
         "Picture",
@@ -96,8 +82,6 @@ KINDS = (
         },
         MAX_AUDIO_BYTES,
     ),
-    # Kept now; watched once Atlas has its video Subagent kind. A browser's WebM recording stays
-    # Audio above, read for its sound.
     Kind(
         "Video",
         {
@@ -113,17 +97,14 @@ KINDS = (
     ),
 )
 _BY_ENDING = {ending: kind for kind in KINDS for ending in kind.endings}
-# A file whose ending Atlas doesn't know is read by its media type, as the first kind keeping
-# that type (plain text is Text, not Code).
 _BY_MEDIA_TYPE = {kept: kind for kind in reversed(KINDS) for kept in kind.endings.values()}
 
 
-# What a file of no kind Atlas knows, and no type the user's computer named, is kept as.
 _BYTES = "application/octet-stream"
 
 
 class Refused(ValueError):
-    """The file can't be kept or sent as asked; the message says why, in the rep's words."""
+    """The file can't be kept or sent as asked; the message says why, in the user's words."""
 
 
 @dataclass(frozen=True)
@@ -140,7 +121,6 @@ class MessageFile:
 
     @property
     def kind(self) -> str:
-        """The word the rep and the model know the file's kind by."""
         return word_of(self.name, self.media_type)
 
     @property
@@ -188,8 +168,7 @@ def start(
     *,
     now: float,
 ) -> MessageFile:
-    """A new message file on its way, empty until written: any kind, even one Atlas can't read
-    itself. Raises Refused for an empty file or one over its kind's most (`most_bytes`)."""
+    """Raises Refused for an empty file or one over its kind's most (`most_bytes`)."""
     kind, kept_as = kind_of(name, media_type), media_type_of(name, media_type)
     most = kind.most_bytes if kind else MAX_BYTES
     if size == 0:
@@ -232,22 +211,19 @@ def write(database: sqlite3.Connection, file_id: str, offset: int, data: bytes) 
 
 
 def received(database: sqlite3.Connection, file_id: str) -> int:
-    """How much of a file on its way has arrived. Raises Refused for a file not on its way."""
+    """Raises Refused for a file not on its way."""
     return _arriving(database, file_id).received
 
 
 @dataclass(frozen=True)
 class Arrived:
-    """What is on the disk of a file on its way: its size and SHA-256."""
-
     size: int
     digest: str
 
 
 def arrived(file_id: str) -> Arrived:
-    """What has arrived of a file on its way, hashed from the disk a block at a time, so a 500 MB
-    video is never held whole. It reads no database, so it may run off the event loop. Raises
-    Refused when the file isn't on its way."""
+    """Reads no database, so it may run off the event loop. Raises Refused when the file isn't on
+    its way."""
     try:
         with _partial(file_id).open("rb") as stream:
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
@@ -259,9 +235,8 @@ def arrived(file_id: str) -> Arrived:
 def finish(
     database: sqlite3.Connection, file_id: str, sha256: str, on_disk: Arrived | None = None
 ) -> MessageFile:
-    """The whole file arrived as sent: kept for the session. `on_disk` is what `arrived` read
-    when the caller read it off the event loop; else it is read here. Raises Refused when the
-    file is short or its SHA-256 differs, and the file is dropped."""
+    """`on_disk` is what `arrived` read off the event loop, else it is read here. Raises Refused,
+    dropping the file, when it is short or its SHA-256 differs."""
     arriving = _arriving(database, file_id)
     on_disk = on_disk or arrived(file_id)
     if (
@@ -296,7 +271,7 @@ def for_message(
 
 
 def attach(database: sqlite3.Connection, file_ids: Iterable[str], message_id: int) -> None:
-    """The files came with the stored rep message `message_id` (an edit moves them to the new)."""
+    """The files came with the stored user message `message_id`; an edit moves them to the new."""
     with transaction(database):
         database.executemany(
             "UPDATE message_files SET message_id=? WHERE id=?",
@@ -324,7 +299,7 @@ def on_messages(
 
 
 def in_session(database: sqlite3.Connection, session_id: str, file_id: str) -> MessageFile | None:
-    """A file the rep sent in `session_id`, wholly arrived; None for any other."""
+    """A file the user sent in `session_id`, wholly arrived; None for any other."""
     found = _find(database, file_id)
     if found is None or found.session_id != session_id or found.digest is None:
         return None
@@ -336,8 +311,7 @@ def content(file: MessageFile) -> bytes:
 
 
 def read(file: MessageFile, offset: int, limit: int) -> bytes:
-    """Up to `limit` bytes of a kept file from `offset`, so a long recording is never read whole;
-    nothing from its end on."""
+    """Up to `limit` bytes from `offset`; nothing from the file's end on."""
     with _kept(file.id).open("rb") as stream:
         stream.seek(offset)
         return stream.read(limit)
@@ -345,8 +319,7 @@ def read(file: MessageFile, offset: int, limit: int) -> bytes:
 
 @dataclass(frozen=True)
 class KeptTranscript:
-    """The transcript kept with an audio file: what was said on it, a line a turn ("Speaker 1
-    (0:01:23): …"), with the recording's length and how many spoke on it."""
+    """`text` holds a line a turn ("Speaker 1 (0:01:23): …")."""
 
     text: str
     seconds: float
@@ -362,9 +335,8 @@ def kept_download(
     *,
     now: float,
 ) -> MessageFile:
-    """A file Atlas fetched for this chat (a video at a link the user pasted, or one from their
-    Drive, mail or Mac), kept as a file they sent is: in the chat, gone with it. The same bytes
-    fetched again are the copy already kept."""
+    """A file Atlas fetched for this chat, kept as a file the user sent is; the same bytes fetched
+    again are the copy already kept."""
     digest = hashlib.sha256(content).hexdigest()
     row = database.execute(
         "SELECT id FROM message_files WHERE session_id=? AND digest=? LIMIT 1", (session_id, digest)
@@ -382,7 +354,7 @@ def kept_download(
 
 
 def transcript_of(database: sqlite3.Connection, file: MessageFile) -> KeptTranscript | None:
-    """The transcript kept with the file; None before its first read, or once the file is gone."""
+    """None before the file's first read, or once the file is gone."""
     row = database.execute(
         "SELECT text,seconds,speakers FROM message_file_transcripts WHERE file_id=?", (file.id,)
     ).fetchone()
@@ -392,8 +364,7 @@ def transcript_of(database: sqlite3.Connection, file: MessageFile) -> KeptTransc
 def keep_transcript(
     database: sqlite3.Connection, file: MessageFile, transcript: KeptTranscript, *, now: float
 ) -> None:
-    """Keep the transcript with the file, for every later read; nothing when the file went
-    meanwhile (its chat deleted while the file was heard)."""
+    """Nothing when the file went meanwhile."""
     with transaction(database):
         database.execute(
             "INSERT OR REPLACE INTO message_file_transcripts "
@@ -404,8 +375,7 @@ def keep_transcript(
 
 
 def delete_session(database: sqlite3.Connection, session_id: str) -> None:
-    """Every file sent, or being sent, in the session goes, from the disk too, and the
-    transcripts kept with them."""
+    """Files sent or being sent in the session go, from the disk too, with their transcripts."""
     ids = [
         row[0]
         for row in database.execute(

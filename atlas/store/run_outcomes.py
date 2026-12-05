@@ -21,7 +21,6 @@ from atlas.store import (
     traces,
 )
 
-# The triggers of the runs Atlas starts itself; a Subagent's toolset.
 _PROACTIVE = frozenset({"event", "round", "job"})
 _SUBAGENT = "child"
 _CARD_TOOL = "PublishResultCard"
@@ -34,7 +33,6 @@ def decided(database: sqlite3.Connection, run: runs.Run, *, now: float) -> tuple
     if run.trigger not in _PROACTIVE or run.toolset == _SUBAGENT or run.task_id is None:
         return None
     if run.ending in ("yielded", "superseded"):
-        # The work goes on in a later run, whose own end says how it came out.
         return None
     outcome, reason = _decided(database, run, now=now)
     held = rounds.of_task(database, run.task_id) if run.trigger == "round" else None
@@ -77,7 +75,7 @@ def _decided(database: sqlite3.Connection, run: runs.Run, *, now: float) -> tupl
 
 def redecided(database: sqlite3.Connection, task_id: str, *, now: float) -> None:
     """In the caller's transaction: decide the task's last run's outcome again, after a decision
-    that came once it ended (the Coordinator's)."""
+    that came once it ended."""
     ended = runs.of_task(database, task_id)
     outcome = decided(database, ended[-1], now=now) if ended else None
     if outcome is not None:
@@ -102,7 +100,6 @@ def _carded(
 
 
 def _last_refusal(database: sqlite3.Connection, run_id: str) -> str | None:
-    """What the card tool last answered refusing this run's card, when none got through."""
     calls = [tool for tool in traces.tool_calls(database, run_id) if tool.name == _CARD_TOOL]
     if not calls or any(tool.ok and not tool.failed_in_its_result for tool in calls):
         return None

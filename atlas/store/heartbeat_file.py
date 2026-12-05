@@ -1,8 +1,4 @@
-"""HEARTBEAT.md, the user's standing checks ("watch for any charge over $100"), one per line, from
-OpenClaw's heartbeat: the hourly round runs every one, and a file holding only blank lines,
-comments or headings is empty, so the round makes no model call for it. The user can edit it;
-Atlas adds a line when asked to keep an eye out for something. At most `MOST_CHARS`, never a
-secret (.scratch/proactivity/spec.md)."""
+"""HEARTBEAT.md, the user's standing checks, one per line, from OpenClaw's heartbeat."""
 
 import os
 import re
@@ -50,7 +46,6 @@ def add(check: str) -> list[str]:
 
 
 def remove(check: str) -> list[str]:
-    """Take out the standing check saying `check`."""
     wanted = " ".join(check.split()).casefold()
     kept = [line for line in read().splitlines() if line.strip().lstrip("-* ").casefold() != wanted]
     _write("\n".join(kept) + "\n")
@@ -58,7 +53,6 @@ def remove(check: str) -> list[str]:
 
 
 def forget() -> None:
-    """Forget everything: back to how it starts."""
     _write(STARTS_AS)
 
 

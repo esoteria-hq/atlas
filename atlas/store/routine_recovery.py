@@ -8,12 +8,10 @@ from atlas.store.lifecycles import TASKS
 
 _DEADLINE_PASSED = "Its routine's deadline passed."
 
-# How many times one run may try a failed read again, quietly, before it shows the failure.
 MOST_RETRIES = 2
 
 
 def retries_used(database: sqlite3.Connection, task_id: str) -> int:
-    """How many quiet retries the run `task_id` has used."""
     row = database.execute(
         "SELECT attempts FROM routine_retries WHERE task_id=?", (task_id,)
     ).fetchone()
@@ -23,8 +21,7 @@ def retries_used(database: sqlite3.Connection, task_id: str) -> int:
 def defer(database: sqlite3.Connection, task: tasks.Task, reason: str, now: float) -> bool:
     """Stage a quiet retry while the executor owns the task; finish preserves the private wait.
     False, staging nothing, when retrying can't help any more: the run used its `MOST_RETRIES`,
-    the next try would come after the routine's end date, or the goal is no longer active. The
-    run then shows the failure."""
+    the next try would come after the routine's end date, or the goal is no longer active."""
     card = execution_cards.find(database, task.id)
     if card is None or not tasks.owned(database, task, now=now):
         return False
@@ -60,7 +57,6 @@ def defer(database: sqlite3.Connection, task: tasks.Task, reason: str, now: floa
     return True
 
 
-# The runs waiting on a quiet retry that is due by `?` (now).
 _RETRY_DUE = (
     "status='waiting' AND wait_reason='routine-retry' AND stop_requested=0 "
     "AND id IN (SELECT task_id FROM routine_retries WHERE next_at<=?)"
@@ -99,7 +95,6 @@ def expire(database: sqlite3.Connection, now: float) -> None:
                 f"AND t.status IN {TASKS.sql('unfinished')}",
                 (row[0],),
             ).fetchall()
-            # Fenced first, so failing its runs ends their cards rather than making them stuck.
             routine_states.fence(database, row[0], "stopped")
             for item in active:
                 tasks.queue_revocation(database, item[0])

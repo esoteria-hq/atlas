@@ -13,10 +13,6 @@ from atlas.store.db import transaction
 from atlas.store.lifecycles import RUNS
 from atlas.store.usage import Usage
 
-# How a run ended. `yielded`: it checkpointed and its task goes on in a later run; `superseded`:
-# another execution took its task over; `cancelled`: whoever ran it let go before it ended (the
-# engine stopping, or, ended at the next start, the engine killed while it went); `crashed`: it
-# raised. Declared in `lifecycles.RUNS`.
 type Ending = Literal[
     "answered", "waiting", "stopped", "yielded", "failed", "superseded", "cancelled", "crashed"
 ]
@@ -39,22 +35,16 @@ class Run:
     ended_at: float | None
     ending: Ending | None
     detail: str | None
-    # The run that assigned this one, for a Subagent's; the routine and the occurrence it did, for
-    # a routine's.
     parent_run_id: str | None
     routine_id: str | None
     occurrence: str | None
     usage: Usage
-    # How a proactive run ended for the user (`run_outcomes`); None for chat and Compose runs.
     outcome: str | None = None
     outcome_reason: str | None = None
 
 
 @dataclass(frozen=True)
 class Start:
-    """What a run began from: the message it answers, the accounts its tools could reach then
-    (provider, address, state), memory's words, and the nonsecret world needed to restore it."""
-
     message_id: int | None
     connected: list[tuple[str, str, str]]
     memory: dict[str, str]
@@ -63,8 +53,6 @@ class Start:
 
 @dataclass(frozen=True)
 class Running:
-    """The run the code is in: everything it does, its tools and side calls, inherits it."""
-
     database: sqlite3.Connection
     id: str
     session_id: str
@@ -75,8 +63,6 @@ current: ContextVar[Running | None] = ContextVar("current_run", default=None)
 
 @dataclass(frozen=True)
 class InJob:
-    """The job run the code is in (`job_runs`), for the model calls a job makes outside any run."""
-
     database: sqlite3.Connection
     job_run_id: int
     job_id: str
@@ -142,8 +128,8 @@ def begin(
 
 
 def ran_on(model: str) -> None:
-    """The run going (`current`) runs on `model`, not the one it began naming: a subscription's,
-    which its runner learns once Claude Code or Codex starts the turn. Outside a run, nothing."""
+    """The run going (`current`) runs on `model`, not the one it began naming; outside a run,
+    nothing."""
     running = current.get()
     if running is None:
         return
@@ -172,7 +158,6 @@ def start_of(database: sqlite3.Connection, run_id: str) -> Start | None:
             name: json.loads(trace_texts.text_of(database, part)) for name, part in parts.items()
         }
     elif isinstance(saved, str) and saved:
-        # A run recorded before each part was a text of its own: the whole state in one.
         state = json.loads(trace_texts.text_of(database, saved))
     return Start(kept["message_id"], connected, memory, state)
 
@@ -180,8 +165,6 @@ def start_of(database: sqlite3.Connection, run_id: str) -> Start | None:
 def _record_start(database: sqlite3.Connection, run_id: str, start: Start) -> None:
     keep = trace_texts.Keeper(database)
     named = {name: keep.text(words)[trace_texts.REF] for name, words in start.memory.items()}
-    # Each part a text of its own, so a part most runs start alike with (the tool catalog, most of
-    # a start) is scrubbed and kept once rather than again in every run's whole.
     state = {
         name: keep.text(json.dumps(part, ensure_ascii=False))[trace_texts.REF]
         for name, part in start.state.items()
@@ -208,9 +191,8 @@ def end(
     usage: Usage,
     now: float,
 ) -> None:
-    """Record how the run ended and what its model calls used, and queue its Trace for Langfuse
-    (`trace_outbox`), with credentials scrubbed from its detail. A run ends once: a second end
-    changes nothing."""
+    """Record how the run ended and what its model calls used, and queue its Trace for Langfuse.
+    A run ends once: a second end changes nothing."""
     with transaction(database):
         RUNS.move(
             database,
@@ -255,9 +237,8 @@ def recent(
     since: float | None = None,
     until: float | None = None,
 ) -> list[Run]:
-    """The profile's newest runs, newest first; with `trigger` or `toolset`, only those; with
-    `since`, those started from then on, and with `until`, before then (`run_marks.failing` has
-    the failing ones, `run_search` more ways to find runs)."""
+    """The profile's newest runs, newest first, narrowed by `trigger`, `toolset`, `since`
+    (inclusive) and `until` (exclusive)."""
     clauses: list[str] = []
     args: list[object] = []
     if trigger:
@@ -294,7 +275,6 @@ def of_task(database: sqlite3.Connection, task_id: str) -> list[Run]:
 
 
 def concluded(database: sqlite3.Connection, run_id: str, outcome: str, reason: str) -> None:
-    """Keep how the ended run came out for the user (`run_outcomes.decided`)."""
     with transaction(database):
         database.execute(
             "UPDATE runs SET outcome = ?, outcome_reason = ? WHERE id = ?",

@@ -1,15 +1,6 @@
-"""Every card Atlas brings on its own ends on time (.scratch/card-lifecycle/spec.md): a question, a
-ready-to-approve card (a money card too) and a stuck card end at the earliest of the card's own
-moment (`card_moments`, set by the run that made it), their Open item's deadline and the end of
-the user's working day (`working_day`), each current wait counted from when it began, or from when
-the card came in front of the user if later; a moment past the end of the day is cut back to it,
-so it only ever makes a card leave sooner. A result fades off Home at the earlier of its moment
-and the end of its day (`card_liveness.faded`) and stays in What Atlas did. `expire_due`
-withdraws each card past its end time as gone unanswered: kept in history with why, its work
-stopped, never an answer for the user, never closing the Open item behind it, and Bring back
-works; its drafts end with it (`execution_attention.withdraw`), and so does any waiting approval
-card of Atlas's own work that was stopped (`left_by_stopped_work`). A chat's cards and documents
-are not Atlas cards, and are untouched."""
+"""Every card Atlas brings on its own ends on time: a question, a ready-to-approve card and a stuck
+card end at the earliest of the card's own moment, their Open item's deadline and the end of the
+user's working day."""
 
 import sqlite3
 from dataclasses import dataclass, field
@@ -30,7 +21,6 @@ from atlas.store import (
     working_day,
 )
 
-# A card's kind in the user's words, by what its wait needs of them (`waits.need`).
 _KINDS = {"question": "question", "approval": "ready to approve", "stuck": "stuck"}
 _UNANSWERED = {
     "question": (
@@ -54,15 +44,12 @@ def unanswered_kind(reason: str | None) -> str | None:
     return next((kind for kind, said in _UNANSWERED.items() if said == reason), None)
 
 
-# Why a card ends when it does, when it isn't its own moment's why.
 DEADLINE = "its Open item's deadline"
 DAY_END = "the end of the user's working day"
 
 
 @dataclass(frozen=True)
 class Expiry:
-    """A card's kind in the user's words, when it leaves Home and why then."""
-
     kind: str
     at: float
     why: str = field(default=DAY_END, compare=False)
@@ -111,12 +98,8 @@ def _end(
     moment: card_moments.Moment | None,
 ) -> Expiry:
     ends = [(day.end_after(began), DAY_END)]
-    # A deadline already past when the wait began (an outcome past its deadline's own stuck card)
-    # says nothing about how long the card is useful.
     if deadline is not None and deadline > began:
         ends.append((deadline, DEADLINE))
-    # The card's own moment is the work's word on the card, so it holds even when the card comes
-    # back later from Not now; a wait the card's work began only after it is about something new.
     if moment is not None and moment.at > since:
         ends += _own(moment)
     return _earliest(kind, ends)
@@ -133,13 +116,8 @@ def _earliest(kind: str, ends: list[tuple[float, str]]) -> Expiry:
 
 def expire_due(database: sqlite3.Connection, now: float) -> list[str]:
     """Withdraw every question, ready-to-approve and stuck card in front of the user past its end
-    time, saying it went unanswered, its work stopped; its Open item's Decisions asked keeps that it
-    went unanswered, whatever its kind (`open_item_notes.went_unanswered`), and Bring back looks at
-    its Open item again (`execution_attention.bring_back`). A stuck card's thing is no longer held
-    stopped, so the same block raises a fresh card. Returns the stopped tasks, whose helpers,
-    reviews and holds the caller lets go. A card set aside with Not now, or whose approval card is,
-    isn't withdrawn while it is: it waits for its morning, and its day starts again when it is
-    back. A result simply fades."""
+    time, saying it went unanswered. Returns the stopped tasks, whose helpers, reviews and holds
+    the caller lets go. A card set aside with Not now waits for its morning."""
     rows = database.execute(
         "SELECT c.task_id,c.open_item_id,c.origin_kind,c.origin_id FROM execution_cards c "
         f"{card_liveness.JOIN} WHERE {card_liveness.where('shown')}"
@@ -166,8 +144,6 @@ def expire_due(database: sqlite3.Connection, now: float) -> list[str]:
         except ValueError:
             continue
         if origin_kind == "follow":
-            # The withdraw held the card's thing stopped as the user's Stop would; going
-            # unanswered isn't a Stop, so the next time it gets stuck it raises a card again.
             stuck_cards.withdraw(database, origin_id)
         if item_id:
             open_item_notes.went_unanswered(
@@ -176,18 +152,13 @@ def expire_due(database: sqlite3.Connection, now: float) -> list[str]:
     return stopped
 
 
-# What an approval card that ended with its stopped work says, kept on it: a draft, a held
-# action, a money card or a sign-in alike.
 WORK_STOPPED = "Its work stopped, so this ended with it. Nothing was sent or done."
 
 
 def left_by_stopped_work(database: sqlite3.Connection) -> list[str]:
     """The approval cards of Atlas's own work still waiting though the work that made them was
-    stopped, so they can never go (`action_reviews.check`): ones whose stop let go of nothing
-    (its card never showed, or older releases' withdraws, which let go only of the work they
-    stopped themselves). The caller ends each one, so Needs you shows only drafts the user can
-    still usefully send. One the user brought back is of work that wasn't stopped, and stays; a
-    chat's, and one made in the user's own discussion of a card, keep a chat's rules."""
+    stopped, so they can never go; the caller ends each one. One the user brought back, a chat's,
+    and one made in the user's own discussion of a card are left out."""
     left: list[str] = []
     for card in approvals.waiting_cards(database):
         made_by = action_reviews.task_for(database, card.id)

@@ -1,8 +1,5 @@
 """Routines Atlas suggests: a fixed catalogue, each with an evidence check over the user's own work
-(the Rolodex's pages and deals, the calendar Atlas read, their connections and routines) that
-returns what it found (one sentence, the Rolodex pages it names and what is at stake, the worth of
-the deals behind it), or nothing. A suggestion shows only while its evidence holds, no equivalent
-routine exists and the user hasn't dismissed it in the last 30 days. No network and no model."""
+that returns what it found, or nothing. No network and no model."""
 
 import datetime
 import json
@@ -22,47 +19,31 @@ from atlas.store.rolodex_people import Deal, deals, outside, page_for_address, r
 from atlas.store.worth import Worth
 
 _DAY = 86_400.0
-# A dismissed suggestion stays away this long (the page's toast says so).
 DISMISSED_DAYS = 30
-# Someone waiting on the user's reply counts from a day after they wrote, until two weeks have
-# passed (then they have gone quiet instead).
 _WAITING_FROM_DAYS = 1
 _WAITING_UNTIL_DAYS = 14
-# A deal has gone quiet when no one on it has been in touch for this many days.
 _QUIET_DAYS = 12
-# Replies and promises owed: fewer than this is a to-do, not a routine.
 _OWED_AT_LEAST = 2
-# Meetings this far ahead count towards briefing before them.
 _MEETINGS_AHEAD_DAYS = 7
-# The people the user works with: never a vendor, a pitch, a colleague or someone personal.
 _AT_WORK = frozenset({"client", "prospect", "partner", "investor", "advisor"})
 _CRMS = frozenset({"hubspot", "salesforce", "pipedrive", *(app.id for app in CRM_APPS)})
-# The apps that hold the user's mail: the routine reader's "email" (`ANY_APP_OF`).
 _MAIL = frozenset({"google", "microsoft"})
-# A Save deal (a renewal, an expansion) closes soon when its close date is this many days ahead or
-# fewer: long enough to still act on what it needs.
 CLOSING_DAYS = 60
-# The apps that hold the user's money, each read live: every finance provider but Link, which
-# pays and holds no books.
+# Every finance provider but Link, which pays and holds no books.
 _MONEY_APPS = frozenset(FINANCE_SWITCHES) - {"link"}
-# The most Rolodex pages a suggestion names: the tile draws two faces, the card three names.
 _MOST_SUBJECTS = 3
 
 
 @dataclass(frozen=True)
 class Subject:
-    """A Rolodex page a suggestion's evidence names: a person or a company."""
-
     name: str
-    # Its path in the Rolodex: `people/<slug>.md` or `companies/<slug>.md`.
     page: str
 
 
 @dataclass(frozen=True)
 class Found:
-    """What a check found in the user's work: its sentence, the pages it names (most relevant
-    first, `_MOST_SUBJECTS` at most) and what is at stake, the largest open deal behind it with
-    an amount; none when no deal is behind it or none has one."""
+    """What a check found in the user's work: its sentence, the pages it names (most relevant first)
+    and what is at stake, the largest open deal behind it with an amount, if any."""
 
     evidence: str
     subjects: tuple[Subject, ...] = ()
@@ -76,12 +57,9 @@ type Check = Callable[[sqlite3.Connection, float], Found | None]
 class Template:
     id: str
     name: str
-    # What it does, as the card says it under its name.
     what: str
-    # When it runs, in the user's words.
     cadence: str
-    # The routine Add saves: its cron schedule (in the user's time zone) and its instruction. None
-    # for a suggestion whose Add switches on `turns_on`, one of Atlas's built-in routines.
+    # A cron schedule in the user's time zone; None when Add switches on the built-in `turns_on`.
     schedule: str | None
     instruction: str
     turns_on: str | None
@@ -91,14 +69,12 @@ class Template:
 @dataclass(frozen=True)
 class Suggestion:
     template: Template
-    # What Atlas saw in the user's work that earned it.
     evidence: str
     subjects: tuple[Subject, ...]
     figure: Worth | None
 
 
 def _subjects(pages: Iterable[IndexedPage]) -> tuple[Subject, ...]:
-    """The first `_MOST_SUBJECTS` of `pages`, each once, in order."""
     found: list[Subject] = []
     for page in pages:
         if len(found) == _MOST_SUBJECTS:
@@ -109,8 +85,6 @@ def _subjects(pages: Iterable[IndexedPage]) -> tuple[Subject, ...]:
 
 
 def _largest(worths: Iterable[Worth | None]) -> Worth | None:
-    """The largest of `worths`, compared within one currency only: the user's main one (USD) when
-    any is in it, else the first's."""
     priced = [each for each in worths if each is not None]
     if not priced:
         return None
@@ -131,7 +105,6 @@ def _counted(n: int, one: str, many: str) -> str:
 
 
 def _days_since(page: IndexedPage, now: float) -> int | None:
-    """Whole days from the person's last touch, by the date on their page, to the user's day."""
     touched = page.top.get("last_touch")
     try:
         day = datetime.date.fromisoformat(str(touched)[:10]) if touched else None
@@ -151,7 +124,6 @@ def _working_with(page: IndexedPage) -> bool:
 
 
 def _people_on(deal: Deal, people: list[IndexedPage]) -> list[IndexedPage]:
-    """The deal's people, or everyone at its company when it names no one."""
     named = [p for p in people if p.path in deal.people]
     if named or deal.people:
         return named
@@ -159,8 +131,6 @@ def _people_on(deal: Deal, people: list[IndexedPage]) -> list[IndexedPage]:
 
 
 def _deals_gone_cold(database: sqlite3.Connection, now: float) -> Found | None:
-    """Open deals no one on them has been in touch about for `_QUIET_DAYS`, longest quiet first,
-    each named with whoever on it was in touch last; the largest of them is what is at stake."""
     people = rolodex_pages.listed("person")
     quiet: list[tuple[Deal, IndexedPage, int]] = []
     for deal in deals():
@@ -200,9 +170,6 @@ def _deals_gone_cold(database: sqlite3.Connection, now: float) -> Found | None:
 
 
 def _replies_i_owe(database: sqlite3.Connection, now: float) -> Found | None:
-    """People the user works with who are waiting on their reply, a day to two weeks after they
-    were last in touch, and the user's own promises still open on the pages; what is at stake is
-    the largest open deal any of them is on."""
     people = [p for p in rolodex_pages.listed("person") if not p.top.get("left_out")]
     waiting = sorted(
         (
@@ -247,8 +214,6 @@ def _replies_i_owe(database: sqlite3.Connection, now: float) -> Found | None:
 
 
 def _brief_before_meetings(database: sqlite3.Connection, now: float) -> Found | None:
-    """Pre-meeting briefs switched off while meetings with people outside the user's company are
-    on the calendar Atlas read this week; the first one's guest is named, with their deal."""
     brief = routines.find(database, "brief:pre")
     if brief is None or (brief.enabled and not brief.deleted):
         return None
@@ -275,8 +240,6 @@ def _brief_before_meetings(database: sqlite3.Connection, now: float) -> Found | 
 
 
 def _meetings_ahead(database: sqlite3.Connection, now: float) -> list[tuple[float, str, list[str]]]:
-    """The meetings on the calendar Atlas read in the coming week, not declined and not all day:
-    each one's start, title and attendees."""
     found: list[tuple[float, str, list[str]]] = []
     for (snapshot,) in database.execute(
         "SELECT snapshot FROM meetings WHERE connection_id IS NOT NULL"
@@ -303,7 +266,6 @@ def _start(meeting: dict[str, Any]) -> float | None:
 
 
 def _connected(database: sqlite3.Connection, providers: frozenset[str]) -> str | None:
-    """The name of the first-connected of `providers` still connected, or None."""
     found = next(
         (
             c
@@ -316,7 +278,6 @@ def _connected(database: sqlite3.Connection, providers: frozenset[str]) -> str |
 
 
 def _weekly_pipeline_read(database: sqlite3.Connection, now: float) -> Found | None:
-    """A connected CRM, and open deals for a read to go over."""
     crm = _connected(database, _CRMS)
     if crm is None:
         return None
@@ -328,14 +289,12 @@ def _weekly_pipeline_read(database: sqlite3.Connection, now: float) -> Found | N
 
 
 def _named_some(companies: list[IndexedPage]) -> str:
-    """The first two names, then how many more."""
     more = len(companies) - 2
     names = [c.name for c in companies[:2]]
     return _listed([*names, *([_counted(more, "more", "more")] if more > 0 else [])])
 
 
 def _companies_with(relationships: frozenset[str]) -> list[IndexedPage]:
-    """The Rolodex's companies with an open deal or one of `relationships`."""
     with_deals = {deal.company for deal in deals() if deal.open}
     return [
         c
@@ -345,8 +304,6 @@ def _companies_with(relationships: frozenset[str]) -> list[IndexedPage]:
 
 
 def _overnight_prospecting(database: sqlite3.Connection, now: float) -> Found | None:
-    """Customers to find more people like (the companies with an open deal or that are clients),
-    and a mailbox for the drafts."""
     mail = _connected(database, _MAIL)
     customers = _companies_with(frozenset({"client"}))
     if mail is None or not customers:
@@ -359,7 +316,6 @@ def _overnight_prospecting(database: sqlite3.Connection, now: float) -> Found | 
 
 
 def _account_news(database: sqlite3.Connection, now: float) -> Found | None:
-    """The user's key accounts: the companies with an open deal or that are their clients."""
     accounts = _companies_with(frozenset({"client"}))
     if not accounts:
         return None
@@ -369,9 +325,6 @@ def _account_news(database: sqlite3.Connection, now: float) -> Found | None:
 
 
 def _manager_one_on_one_prep(database: sqlite3.Connection, now: float) -> Found | None:
-    """A meeting this week, on the calendar Atlas read, with one person from the user's own
-    company: perhaps their manager, which a run judges from the user's work. No money: it is a
-    colleague's."""
     own = rep_addresses(database)
     coming: list[tuple[float, str, str]] = []
     for start, title, attendees in _meetings_ahead(database, now):
@@ -391,8 +344,6 @@ def _manager_one_on_one_prep(database: sqlite3.Connection, now: float) -> Found 
 
 
 def _companies_to_contact(database: sqlite3.Connection, now: float) -> Found | None:
-    """Companies in the Rolodex for a list to rank: those the user sells to (an open deal, or
-    clients) and their prospects, never partners, investors or advisors."""
     companies = _companies_with(frozenset({"client", "prospect"}))
     if not companies:
         return None
@@ -403,12 +354,10 @@ def _companies_to_contact(database: sqlite3.Connection, now: float) -> Found | N
 
 
 def _today(now: float) -> datetime.date:
-    """The user's day at `now`, in their time zone: a deal's close date is a day of theirs."""
     return datetime.datetime.fromtimestamp(now, rep_timezone() or datetime.UTC).date()
 
 
 def _closes_in(deal: Deal, today: datetime.date) -> int | None:
-    """Whole days from `today` to the deal's close date; None when it has none."""
     try:
         return (datetime.date.fromisoformat(deal.close[:10]) - today).days if deal.close else None
     except ValueError:
@@ -420,9 +369,6 @@ def _day_words(day: datetime.date) -> str:
 
 
 def _renewals_closing_soon(database: sqlite3.Connection, now: float) -> Found | None:
-    """Open Save deals (a renewal, an expansion, a deal with a customer won before) whose close
-    date is today or up to `CLOSING_DAYS` ahead, soonest first, with their people and the largest
-    one's worth."""
     today = _today(now)
     every = deals()
     people = rolodex_pages.listed("person")
@@ -460,8 +406,6 @@ def _renewals_closing_soon(database: sqlite3.Connection, now: float) -> Found | 
 
 
 def _routines_text(database: sqlite3.Connection) -> list[str]:
-    """The name and instruction of each routine of the user's own (not one of Atlas's built-ins,
-    not deleted)."""
     rows = database.execute(
         "SELECT name, instruction FROM routines WHERE deleted = 0 AND id NOT LIKE 'brief:%'"
     ).fetchall()
@@ -469,8 +413,6 @@ def _routines_text(database: sqlite3.Connection) -> list[str]:
 
 
 def _weekly_money_read(database: sqlite3.Connection, now: float) -> Found | None:
-    """The money apps connected (and switched on), first connected first, that no routine of the
-    user's names as a whole word, spelled as the app spells it: "ramp up" reads no Ramp."""
     texts = _routines_text(database)
     unread = [
         name
@@ -485,8 +427,6 @@ def _weekly_money_read(database: sqlite3.Connection, now: float) -> Found | None
 
 
 def _all_connected(database: sqlite3.Connection, providers: frozenset[str]) -> list[str]:
-    """The names of `providers` still connected and switched on, first connected first, each
-    once."""
     found = [
         PROVIDER_NAMES.get(c.provider, c.provider)
         for c in sorted(list_connections(database), key=lambda c: c.connected_at)
@@ -739,7 +679,7 @@ def restore(database: sqlite3.Connection, suggestion_id: str) -> None:
 
 
 def added(database: sqlite3.Connection, suggestion_id: str, routine_id: str) -> None:
-    """Records the routine a suggestion's Add saved, which stands for it from then on."""
+    """Record the routine a suggestion's Add saved, which stands for it from then on."""
     with transaction(database):
         database.execute(
             "INSERT INTO routine_suggestions (id, routine_id) VALUES (?, ?)"

@@ -1,7 +1,5 @@
-"""The paid quote the user accepted, as the Task note reads it: the server's own records of a
-Sales quote they pressed Pay and start on (`approvals`, `action_reviews`), its lookups so far
-(`sales_quotes`), the campaign it pays for (`stackless_campaigns`) and whether its hold is still
-open (`atlas_balance`); never anything a tool argument or source content says."""
+"""The paid quote the user accepted, as the Task note reads it, from the server's own records;
+never anything a tool argument or source content says."""
 
 import sqlite3
 from typing import Any
@@ -11,8 +9,8 @@ from atlas.store.approvals import find_card
 
 
 def accepted_quote(database: sqlite3.Connection, task: tasks.Task) -> dict[str, Any] | None:
-    """The newest quote the user accepted in `task`'s family (its root and their Subagents), as
-    `quote` describes it; None when they accepted none there."""
+    """The newest in `task`'s family (its root and their Subagents); None when they accepted none
+    there."""
     family = [t.id for t in tasks.with_subagents(database, tasks.root(database, task).id)]
     marks = ",".join("?" for _ in family)
     row = database.execute(
@@ -25,11 +23,8 @@ def accepted_quote(database: sqlite3.Connection, task: tasks.Task) -> dict[str, 
 
 
 def quote(database: sqlite3.Connection, quote_id: str) -> dict[str, Any] | None:
-    """The accepted quote `quote_id`: the task it was accepted in, who it's for, each lookup line
-    with its most and what is used so far, the campaign it pays for with its sender and limits
-    when it sends one, its budget, and its status: "open" (paid, covering its lookups and
-    campaign), "launched" (its campaign has launched, so it covers no more lookups) or "settled"
-    (ended, covering nothing more). None for no quote the user accepted."""
+    """Its status is "open" (paid, covering its lookups and campaign), "launched" (covering no
+    more lookups) or "settled" (covering nothing more). None for no quote the user accepted."""
     card = find_card(database, quote_id)
     if card is None or card.kind != "sales.quote" or card.status != "sent":
         return None
@@ -81,7 +76,6 @@ def _line(line: dict[str, Any], tallies: dict[str, sales_quotes.Tally]) -> dict[
 
 
 def _campaign_name(database: sqlite3.Connection, quote_id: str) -> str | None:
-    """The name of the campaign the quote pays for; None until one is planned."""
     row = database.execute(
         "SELECT campaign_id FROM stackless_campaign_quotes WHERE quote_id = ?", (quote_id,)
     ).fetchone()

@@ -1,6 +1,4 @@
-"""The user's own request behind an Open item, in their words: what the Decision model reads of an
-item it may match a change to, and what a Wake-up on news about the item is told the user asked to
-hear (ESO-285)."""
+"""The user's own request behind an Open item, in their words."""
 
 import sqlite3
 
@@ -8,17 +6,12 @@ from atlas.store import execution_cards, tasks
 from atlas.store.open_items import Item
 from atlas.text_security import redact
 
-# The most of the user's own request an item carries.
 _ASKED_CHARS = 300
 
 
 def asked_words(database: sqlite3.Connection, item: Item) -> str | None:
-    """The user's own request behind the item: the words of the first work they asked for that
-    made it or wrote onto it; None when only Atlas's own work did. Writing onto it counts because
-    a chat asked to watch what an item Atlas opened already cites writes onto that item (live
-    2026-11-18, run 2026-11-18-15-12-45-2138). The item's words are Atlas's, which can leave the
-    ask out: live 2026-11-16 (evals/noise), a watch kept as a pull request's title left Jev
-    guessing whether the user asked to hear of a passed check."""
+    """The words of the first work the user asked for that made the item or wrote onto it; None
+    when only Atlas's own work did."""
     written = [item.origin_task_id] + [
         row[0]
         for row in database.execute(

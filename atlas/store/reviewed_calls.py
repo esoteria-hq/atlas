@@ -1,12 +1,5 @@
-"""Which tools act on the cloud computer (`on_the_cloud_computer`: the browser's and the screen's,
-`browser_state.cloud_computer_tools`, and `COMMAND_TOOLS`, `DELETE_TOOL`), and receipts of the
-calls Auto Review checks as they run (each declares `AsItRuns` where it registers: actions and
-commands on the cloud computer, Subagent launches and steers, routine and skill saves, routines
-resumed or run now), each kept once it ran with what let it go: Auto Review, one of the user's
-Allow automatically rules, the user's Allow on its own Auto Review card (`yes`), or their Allow
-once on a call of its kind earlier in the turn (`allowed_once`)
-(.scratch/approvals-auto-review/issues/07). What Atlas did reads them through `trail_reviewed`. A
-call that never ran has none."""
+"""Which tools act on the cloud computer, and receipts of the calls Auto Review checks as they
+run, each kept once it ran with what let it go."""
 
 import sqlite3
 import uuid
@@ -19,16 +12,13 @@ from atlas.tool_names import current_name
 
 type ReviewedBy = Literal["auto_review", "rule", "yes", "allowed_once"]
 
-# The tools that run commands on the cloud computer, Shell (its `isolated_box` surface): a
-# command, a skill's helper.
 COMMAND_TOOLS = frozenset({"Shell", "RunSkillHelper"})
-# The tool that moves a file or folder on the cloud computer to its trash.
 DELETE_TOOL = "DeleteFile"
 
 
 def on_the_cloud_computer(tool: str) -> bool:
-    """Whether calls of `tool` act on the cloud computer: its browser, its apps, its commands,
-    a delete there. A receipt kept before its tool was renamed reads by the tool's name now."""
+    """Whether calls of `tool` act on the cloud computer; an old tool name reads as the tool's
+    name now."""
     tool = current_name(tool)
     return tool in cloud_computer_tools() or tool in COMMAND_TOOLS or tool == DELETE_TOOL
 

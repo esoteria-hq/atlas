@@ -27,7 +27,6 @@ def _decoded(value: object) -> object:
             inner: object = json.loads(value)
         except ValueError:
             return value
-        # Only a JSON object or list is decoded: a quoted number or word stays the text it is.
         return _decoded(inner) if type(inner) in (dict, list) else value
     if isinstance(value, dict):
         return {k: _decoded(v) for k, v in cast(dict[str, object], value).items()}
@@ -57,15 +56,12 @@ def sources(database: sqlite3.Connection, session: str) -> dict[str, str]:
     return found
 
 
-# How a quote marks words left out.
 _ELIDED = re.compile(r"\.\.\.|…")
 
 
 def quoted(passage: str, source: str) -> bool:
-    """Whether `passage` occurs in `source`: its words and signs in order, however its spacing and
-    line breaks differ (a model copies indented JSON back onto one line), and each part of an
-    elided quote ("… ...") found after the one before it. It is still the text the run read
-    (issue 66 of `.scratch/verification-2026-11-03/issues/`)."""
+    """Whether `passage` occurs in `source`: its words and signs in order however spacing and line
+    breaks differ, and each part of an elided quote found after the one before it."""
     parts = [_unspaced(part) for part in _ELIDED.split(passage)]
     parts = [part for part in parts if part]
     text, at = _unspaced(source), 0
@@ -82,9 +78,6 @@ def _unspaced(text: str) -> str:
 
 
 def _located(retained: dict[str, str], evidence: Evidence) -> str | None:
-    """The retained source that holds the evidence's passage: the one it cites, else the one it
-    is really in (a model mistypes a call id's index, or names a file its read returned), so the
-    finding cites where it is; None when no source holds it."""
     cited = retained.get(evidence.source)
     if cited is not None and quoted(evidence.quote, cited):
         return evidence.source
@@ -152,8 +145,6 @@ def check(database: sqlite3.Connection, session: str, finding: Assessment) -> No
 
 
 def _plain(finding: Assessment) -> None:
-    """Refuse a finding whose words for How? name an id or a field (live 2026-11-07 Assumes cited
-    "deal 18273645")."""
     for field in READ_FIELDS:
         said: str | list[str] = getattr(finding, field)
         for words in [said] if isinstance(said, str) else said:
@@ -188,10 +179,6 @@ def identity(
             " an identity."
         )
     if benefit.existing_outcome:
-        # Where the resource is written and where the benefit was found are separate: a deal named
-        # on the card links to the benefit any history search in this research returned (live
-        # 2026-11-06 a link citing the card's resource was refused 8 times, and the deal counted
-        # twice).
         searched = _history_calls(database, session)
         if not any(quoted(benefit.existing_outcome, retained.get(c, "")) for c in searched):
             raise ValueError(
@@ -268,7 +255,6 @@ def identity(
 
 
 def _history_calls(database: sqlite3.Connection, session: str) -> set[str]:
-    """The calls in this research that searched earlier financial findings."""
     return {
         call
         for call, raw in database.execute(
@@ -286,8 +272,6 @@ def remember(
     now: float,
     references: tuple[SourceRef, ...],
 ) -> None:
-    # A quote running across two lines of a Read page (each `N|text`) matches only the whole
-    # "context", so a passage past its first 200,000 characters can't be quoted that way.
     database.execute(
         "INSERT OR IGNORE INTO financial_evidence VALUES(?,?,?,?,?)",
         (session, call, content[:200000], now, sources_json(references)),
@@ -309,14 +293,7 @@ def remember(
                     "INSERT OR REPLACE INTO financial_dependencies VALUES(?,?,?,?)",
                     (key[0], ref.connection_id, resource, now),
                 )
-                # Only a change that went ahead to a run: one the Decision model or the
-                # Coordinator let go changes nothing, and one still waiting re-checks the card
-                # when it is admitted (the `financial_source_changed` trigger). Only a check
-                # still researching: a card keeps its session once its check ends, and a read
-                # recorded after it stopped or blocked must not queue it again
-                # (docs/adr/2026-11-04-money-checks-rerun-only-on-a-real-change.md). Never an
-                # Open item's Next check or the Round's Wake-up on an item: each is Atlas's own
-                # look on the item's thread, not a change.
+                # Rerun rule: docs/adr/2026-11-04-money-checks-rerun-only-on-a-real-change.md
                 newer = database.execute(
                     "SELECT 1 FROM proactive_observations WHERE rowid>? AND connection_id=? "
                     "AND task_id IS NOT NULL AND stage='admitted' "
@@ -336,9 +313,7 @@ def remember(
 
 def fence(database: sqlite3.Connection, session: str) -> None:
     """Require a current research binding, active source work and every account the evidence
-    came from still granted. An account that only needs reconnecting is still granted: what was
-    read from it stands, a step reading it again fails on its own (`Reach.call` refuses it) and
-    How sure names it (`waiting_to_reconnect`)."""
+    came from still granted; an account that only needs reconnecting is still granted."""
     row = database.execute(
         "SELECT kind,card_id FROM financial_cards WHERE session_id=? AND state='researching'",
         (session,),
@@ -361,8 +336,6 @@ def fence(database: sqlite3.Connection, session: str) -> None:
 
 
 def waiting_to_reconnect(database: sqlite3.Connection, session: str) -> list[str]:
-    """The apps some of the evidence came from that need reconnecting now, by name: what was
-    read from them may be out of date until the user reconnects."""
     named: dict[str, None] = {}
     for (raw,) in database.execute(
         "SELECT refs FROM financial_evidence WHERE session_id=?", (session,)
