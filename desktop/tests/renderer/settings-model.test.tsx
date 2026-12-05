@@ -566,6 +566,40 @@ describe("Settings › Model", () => {
       expect(document.body.textContent).not.toContain(OPENAI_KEY);
     });
 
+    it("opened again after a key is saved, lists that provider's models with the saved key", async () => {
+      const engine = new FakeEngine();
+      engine.modelKey.takes.add(OPENAI_KEY);
+      engine.modelKey.lists.set("openai", {
+        models: [
+          { name: "gpt-6.2-astra", shown: null, recommended: false },
+          { name: "gpt-6-luna", shown: null, recommended: true },
+        ],
+        listed: true,
+      });
+      const { user, section } = await openModel(engine);
+      const form = within(await section.findByRole("form", { name: "Your own key" }));
+      expect(offered(form)).toContain("gpt-5.6-luna");
+      await user.type(form.getByLabelText("OpenAI key"), OPENAI_KEY);
+      await user.click(form.getByRole("button", { name: "Save" }));
+      expect(await section.findByText(/OpenAI · gpt-6-luna/)).toBeInTheDocument();
+
+      await railTo(user, "Home");
+      await railTo(user, "Settings");
+      await user.click(
+        within(screen.getByRole("navigation", { name: "Settings" })).getByRole("button", {
+          name: "Model",
+        }),
+      );
+      const again = within(await screen.findByRole("form", { name: "Your own key" }));
+
+      expect(await again.findByRole("option", { name: "gpt-6.2-astra" })).toBeInTheDocument();
+      expect(offered(again)).toEqual([
+        "gpt-6.2-astra",
+        "gpt-6-luna (recommended)",
+        "Another model…",
+      ]);
+    });
+
     it("takes a name the list doesn't have under Another model…, and says plainly when the provider has none", async () => {
       const engine = new FakeEngine();
       engine.modelKey.takes.add(OPENAI_KEY);

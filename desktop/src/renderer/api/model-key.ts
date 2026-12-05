@@ -18,7 +18,8 @@ export const modelKeyQuery = (engine: EngineClient) =>
 export type ModelsAsked = { key: string; address: string; asked: number };
 
 /** The models to choose from for `provider`; for the user's own model server (`server`), only once
- * an address is typed. */
+ * an address is typed. An answer is kept only while the form that asked is open: its `asked`
+ * counts from 0 again in the next one, where the saved key may differ. */
 export const modelListQuery = (
   engine: EngineClient,
   provider: ModelProviderName,
@@ -34,5 +35,7 @@ export const modelListQuery = (
         ...(server ? { address } : {}),
       }),
     enabled: !server || address !== "",
-    staleTime: 5 * 60_000,
+    staleTime: Infinity,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
   });
