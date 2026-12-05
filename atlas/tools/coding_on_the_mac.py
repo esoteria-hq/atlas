@@ -215,6 +215,7 @@ async def launch(
         model=model,
         secret_names=tuple(secrets or {}),
         folder=folder,
+        platform=computer.platform,
     )
     if isinstance(answered, str):
         return _not_started(answered, job, context)

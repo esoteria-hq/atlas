@@ -79,6 +79,23 @@ def test_a_launch_with_a_folder_starts_the_job_in_a_side_copy_of_that_project(
     assert card["project"] == "billing"
 
 
+def test_a_job_on_a_linux_app_says_its_project_is_on_the_users_linux_computer(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with mac_on_the_line(client, "mac_commands", platform="linux") as computer:
+        session, job_id, _ = launched_always(client, rpc, fake_openai, computer, IN_BILLING)
+        fake_openai.reply("The login fix is on its branch in billing.")
+        ended(computer, done(job_id, pr_url=None, not_pushed="The project has no remote."))
+        rpc.events_until_complete(session_id=session)
+
+    launched = output(fake_openai, "launch")
+    assert launched["project"] == (
+        "the project billing on the user's Linux computer (~/code/billing)"
+    )
+    note = task_note(fake_openai.requests[-1])
+    assert f"Branch: atlas/{job_id}, in the project billing on the user's Linux computer" in note
+
+
 def test_its_brief_says_any_git_command_works_and_how_its_branch_is_pushed_with_no_git_rules(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
