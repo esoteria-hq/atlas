@@ -49,6 +49,7 @@ from atlas.apps import (
 from atlas.integrations import (
     api_keys,
     apollo,
+    built_in_apps,
     figma,
     github,
     google,
@@ -401,20 +402,14 @@ class Providers:
         self._own_app_http = own_app_http or _http
         self._own_apps: dict[str, OwnApp] = {}
         # The client ID and secret ("" for a public client) of each of Esoteria's desktop apps
-        # the key file holds, for a connector its hosted app isn't set up for.
-        self._built_ins = {
-            connector.id: client
-            for connector in NATIVE_CONNECTORS
-            if connector.id not in self._sources
-            and (client := _built_in_client(connector)) is not None
-        }
+        # this Atlas holds, for a connector its hosted app isn't set up for.
+        self._built_ins: dict[str, tuple[str, str]] = {}
         for connector in NATIVE_CONNECTORS:
             steps = self.own_app_steps(connector.id)
             kept = own_apps.load(connector.id) if steps and steps.token is None else None
             if kept is not None:
                 self._use(kept)
-            elif connector.id in self._built_ins:
-                self._use_built_in(connector.id)
+        self.take_built_ins()
         # Perplexity's monitors, which a routine's web watch reads through; None where the server
         # has no key, and then a web watch can't be saved.
         self.web_monitors = web_monitors
@@ -497,6 +492,16 @@ class Providers:
         if name in self._built_ins:
             self._use_built_in(name)
 
+    def take_built_ins(self) -> None:
+        """Note each of Esoteria's desktop apps this Atlas holds now that its hosted app isn't set
+        up for, a rotated ID in place of the old one, and sign in through it where no own app is
+        saved (`integrations.built_in_apps`)."""
+        for name, client in built_in_apps.clients().items():
+            if self._built_ins.get(name) != client and self._sources.get(name) != "esoterias":
+                self._built_ins[name] = client
+                if self._sources.get(name) in (None, "built_in"):
+                    self._use_built_in(name)
+
     def _use(self, own: OwnApp) -> None:
         app = _DEFINITIONS[own.provider].app(own.client_id, own.client_secret)
         self._set_up[own.provider] = Provider(app, self._own_app_http())
@@ -505,7 +510,8 @@ class Providers:
 
     def _use_built_in(self, name: str) -> None:
         app = _DEFINITIONS[name].app(*self._built_ins[name])
-        self._set_up[name] = Provider(app, self._own_app_http())
+        before = self._set_up.get(name)
+        self._set_up[name] = Provider(app, before.http if before else self._own_app_http())
         self._sources[name] = "built_in"
 
     async def _drop(self, name: str) -> None:
@@ -617,17 +623,6 @@ class Providers:
             await provider.http.aclose()
         if self.web_monitors is not None:
             await self.web_monitors.aclose()
-
-
-def _built_in_client(connector: NativeConnector) -> tuple[str, str] | None:
-    """The client ID and secret ("" for a public client) of Esoteria's desktop app with
-    `connector`, where the key file holds every name its entry gives."""
-    built_in = connector.built_in
-    if built_in is None:
-        return None
-    client_id = config.secret(built_in.client_id)
-    secret = config.secret(built_in.client_secret) if built_in.client_secret else ""
-    return (client_id, secret) if client_id and secret is not None else None
 
 
 def providers_from_config() -> Providers:

@@ -461,10 +461,9 @@ async def _session_delete(
 async def _connection_start(
     connection: RpcConnection, params: ConnectionStartParams
 ) -> ConnectionStartResult:
-    providers = connection.accounts.providers
-    back = return_address(providers, params.provider, connection.public_url)
-    sign_ins = connection.accounts.sign_ins
+    providers, sign_ins = connection.accounts.providers, connection.accounts.sign_ins
     try:
+        back = return_address(providers, params.provider, connection.public_url, params.relay_port)
         started = await sign_ins.start(
             params.provider, back, params.settings, login_hint=params.login_hint
         )

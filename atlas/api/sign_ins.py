@@ -605,20 +605,32 @@ def _page_host(name: str, url: str) -> str:
     return host
 
 
-def return_address(providers: Providers, provider: str, public_url: str) -> SignInReturn:
+def return_address(
+    providers: Providers, provider: str, public_url: str, relay_port: int | None = None
+) -> SignInReturn:
     """Where `provider`'s sign-in comes back, by where its client comes from: through Esoteria's
     hosted app, the server's public address; through the user's own app, the engine's on
     `localhost`; through Esoteria's desktop app, the engine's port on its vendor's loopback host,
     at the root, or Esoteria's https page that sends the browser on there. `public_url` is where
-    the desktop reached this engine."""
+    the desktop reached this engine; `relay_port`, where the app's sign-in relay listens on the
+    user's computer while Atlas runs on another, comes in place of the engine's port for a desktop
+    app (docs/adr/2026-12-05-the-app-hands-a-sign-ins-return-on-to-atlas-on-another-computer.md).
+    Raises Refused, relayed, for a desktop app registered at one port alone."""
     built_in = providers.built_in(provider)
+    back = f"http://127.0.0.1:{relay_port}" if relay_port else public_url
     match providers.client_source(provider), built_in.returns if built_in else None:
         case "own_app", _:
             return SignInReturn(sign_in_return.own_app_return(public_url))
+        case "built_in", Loopback(port=int()) if relay_port:
+            name = PROVIDER_NAMES.get(provider, provider)
+            raise Refused(
+                f"{name} signs in with one click only on the computer Atlas runs on. Connect it"
+                " from here with Paste a key instead."
+            )
         case "built_in", Loopback(host):
-            return SignInReturn(sign_in_return.loopback_return(public_url, host))
+            return SignInReturn(sign_in_return.loopback_return(back, host))
         case "built_in", ReturnThrough(address):
-            return sign_in_return.through(public_url, address)
+            return sign_in_return.through(back, address)
         case _:
             return SignInReturn(public_url + CALLBACK_PATH)
 

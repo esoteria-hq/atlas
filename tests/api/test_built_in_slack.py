@@ -3,7 +3,8 @@ on the Connectors list; Slack's page with the built-in client, PKCE and Atlas's 
 returning to Esoteria's https page, which sends the browser on to the engine's port the state
 carries; the exchange by the client ID and PKCE's verifier with no secret; a token that never
 expires, whose tools work; the user's own token taking over a workspace and Connect staying once
-it is removed; and Esoteria's hosted client winning over the built-in one."""
+it is removed; Esoteria's hosted client winning over the built-in one; and a sign-in the app
+relays from another computer sent on to the relay's port."""
 
 import json
 import re
@@ -76,8 +77,8 @@ def _slack(rpc: Rpc) -> Json:
     return next(c for c in rpc.call("connector.list")["connectors"] if c["id"] == "slack")
 
 
-def _consent(rpc: Rpc) -> tuple[str, dict[str, str]]:
-    url: str = rpc.call("connection.start", {"provider": "slack"})["url"]
+def _consent(rpc: Rpc, **relayed: int) -> tuple[str, dict[str, str]]:
+    url: str = rpc.call("connection.start", {"provider": "slack", **relayed})["url"]
     parts = urlsplit(url)
     return f"{parts.scheme}://{parts.netloc}{parts.path}", dict(parse_qsl(parts.query))
 
@@ -242,3 +243,14 @@ def test_with_no_built_in_app_slack_asks_for_the_users_own_token(
 
     assert slack["offered"] is False
     assert (slack["own_app"]["kind"], slack["own_app"]["built_in"]) == ("token", False)
+
+
+def test_a_sign_in_the_app_relays_has_esoterias_page_send_the_browser_to_the_relays_port(
+    engine: tuple[TestClient, Rpc],
+) -> None:
+    _, rpc = engine
+
+    _, consent = _consent(rpc, relay_port=53123)
+
+    assert consent["redirect_uri"] == BOUNCE
+    assert re.fullmatch(r"v1\.[a-z][a-z0-9-]*\.[0-9a-f]{64}\.53123", consent["state"])

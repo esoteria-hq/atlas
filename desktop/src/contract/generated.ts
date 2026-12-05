@@ -2505,6 +2505,7 @@ export interface ConnectionStartParams {
   provider: Provider;
   settings?: { [key: string]: string };
   login_hint?: string | null;
+  relay_port?: number | null;
 }
 
 /** The code the user types on the vendor's page to sign in (GitHub's through Esoteria's */
@@ -2777,6 +2778,28 @@ export interface OwnAppConnectParams {
 
 export interface OwnAppConnectResult {
   connection: ConnectionView;
+}
+
+export type BuiltInAppKey =
+  | "GOOGLE_DESKTOP_CLIENT_ID"
+  | "GOOGLE_DESKTOP_CLIENT_SECRET"
+  | "MS_DESKTOP_CLIENT_ID"
+  | "SLACK_DESKTOP_CLIENT_ID"
+  | "LINEAR_DESKTOP_CLIENT_ID"
+  | "ATLAS_GITHUB_DESKTOP_CLIENT_ID";
+
+export interface BuiltInAppId {
+  name: BuiltInAppKey;
+  value: string;
+}
+
+export interface BuiltInAppsOfferParams {
+  request_key?: string | null;
+  apps: BuiltInAppId[];
+}
+
+export interface BuiltInAppsOfferResult {
+  kept: BuiltInAppKey[];
 }
 
 // atlas.api.contracts.costs: Recorded usage and separately labelled infrastructure and paid-tool estimates.
@@ -8857,6 +8880,8 @@ export interface RpcMethods {
   "connection.start": { params: ConnectionStartParams; result: ConnectionStartResult };
   /** Change a connection's settings, the answers given when connecting it; those left out keep theirs. An unknown id, a setting its connector doesn't ask or an answer it can't take is refused (invalid params). */
   "connection.update": { params: ConnectionUpdateParams; result: ConnectionUpdateResult };
+  /** The IDs of Esoteria's desktop apps the signed Mac app carries, offered to the Self-hosted Atlas it connects to: each one neither this Atlas's environment nor a line of its own in its key file holds is kept in the key file as an offer's line, replacing an earlier offer's but never a line the user or the installer wrote, and its connector signs in through it at once where nothing else is set up. Answers the names whose ID changed; offering the same again keeps nothing more. Refused (invalid params) for an ID a shell would read as more than its letters. */
+  "connector.built_in.offer": { params: BuiltInAppsOfferParams; result: BuiltInAppsOfferResult };
   /** Every connector this Atlas knows, in the order the Connectors page lists them: its shelf, how it connects, whether this server offers it (one whose client ID or secret isn't in the key file is listed, never connectable), and the user's connections to it. */
   "connector.list": { params: ConnectorListParams; result: ConnectorListResult };
   /** Connect the account whose token the user's own app showed, for a vendor whose sign-in can't return to this Atlas (Slack's User OAuth Token, `own_app.kind` token): checked with the vendor and kept with no expiry, never refreshed; the same account again updates its connection. Refused (invalid params) where no such app is offered, or with the vendor's reason in the user's words when the token isn't one or the vendor refuses it; an internal error when the vendor didn't answer. */

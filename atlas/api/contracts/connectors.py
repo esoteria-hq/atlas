@@ -250,3 +250,36 @@ class OwnAppConnectResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     connection: ConnectionView
+
+
+# The key file's name for each ID of Esoteria's desktop apps (`BuiltInApp`'s `client_id` and
+# `client_secret`), as the signed Mac app carries them and the installer writes them.
+type BuiltInAppKey = Literal[
+    "GOOGLE_DESKTOP_CLIENT_ID",
+    "GOOGLE_DESKTOP_CLIENT_SECRET",
+    "MS_DESKTOP_CLIENT_ID",
+    "SLACK_DESKTOP_CLIENT_ID",
+    "LINEAR_DESKTOP_CLIENT_ID",
+    "ATLAS_GITHUB_DESKTOP_CLIENT_ID",
+]
+
+
+class BuiltInAppId(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: BuiltInAppKey
+    # Only what a shell reading the key file takes as written, as the installer keeps it.
+    value: str = Field(min_length=1, max_length=500, pattern=r"^[A-Za-z0-9._~-]+$", repr=False)
+
+
+class BuiltInAppsOfferParams(Keyed):
+    model_config = ConfigDict(extra="forbid")
+
+    apps: list[BuiltInAppId] = Field(max_length=6)
+
+
+class BuiltInAppsOfferResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # The names this Atlas kept: those neither its environment nor its key file held before.
+    kept: list[BuiltInAppKey]

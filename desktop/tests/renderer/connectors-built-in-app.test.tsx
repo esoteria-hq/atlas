@@ -1,13 +1,14 @@
 // Connecting Google on a downloaded Atlas that carries Esoteria's desktop app: the drawer offers
 // Connect at once, as hosted Atlas does, with the user's own app tucked under "Use your own Google
-// app instead"; an own app saved there signs in instead, and Change hands back to Atlas's app.
+// app instead"; an own app saved there signs in instead, and Change hands back to Atlas's app. With
+// Atlas on another computer, Connect names the port of main's sign-in relay.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo } from "./open-main-window";
 
-async function openGoogle(engine: FakeEngine) {
-  const page = await openMainWindow({ engine });
+async function openGoogle(engine: FakeEngine, relay: number | null = null) {
+  const page = await openMainWindow({ engine, bridge: { signInRelay: async () => relay } });
   await railTo(page.user, /^Connectors/);
   const add = await screen.findByRole("region", { name: "Add an app" });
   await page.user.click(await within(add).findByRole("button", { name: "Connect Google" }));
@@ -70,5 +71,20 @@ describe("Connectors → Esoteria's built-in app", () => {
       "save google 1234.apps.googleusercontent.com GOCSPX-own",
       "remove google",
     ]);
+  });
+
+  it("with Atlas on another computer, Connect has its sign-in come back to main's relay", async () => {
+    const engine = new FakeEngine();
+    engine.offerBuiltInApp("google");
+    const { user, drawer, openSignIn } = await openGoogle(engine, 53123);
+
+    await user.click(within(drawer).getByRole("button", { name: "Connect Google" }));
+
+    await waitFor(() => expect(openSignIn).toHaveBeenCalled());
+    expect(
+      engine.requests
+        .filter((request) => request.method === "connection.start")
+        .map((request) => request.params),
+    ).toEqual([{ provider: "google", relay_port: 53123 }]);
   });
 });
