@@ -20,9 +20,7 @@ async function findATime(...guests: string[]) {
   await page.user.click(await screen.findByRole("button", { name: "New meeting" }));
   const find = within(await screen.findByRole("region", { name: "Find a time" }));
   for (const guest of guests) {
-    await page.user.click(find.getByRole("textbox", { name: "Guests" }));
-    await page.user.paste(guest);
-    await page.user.keyboard("{Enter}");
+    await page.user.type(find.getByRole("textbox", { name: "Guests" }), `${guest}{Enter}`);
   }
   await find.findByText(/Atlas's pick: /);
   return { ...page, engine, find };
