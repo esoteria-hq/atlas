@@ -6,16 +6,22 @@ it or calls it: on Esoteria's server an address would reach Esoteria's own netwo
 
 import base64
 import json
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from contextlib import closing
+from pathlib import Path
 
 import pytest
+from pydantic import SecretStr
 
 from atlas import config_profile
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.harness import own_model
+from atlas.model_providers import ServerModel
+from atlas.store import model_keys
+from atlas.store.db import connect
 from tests.api.rpc import Json, Rpc, RpcError
 from tests.fakes.fake_model_server import FakeModelServer, Served
-from tests.fakes.fake_openai import FakeOpenAI
+from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 
 
 @pytest.fixture(autouse=True)
@@ -223,6 +229,82 @@ def test_the_chat_on_a_model_server_sends_neither_the_skill_list_nor_the_tools_i
     assert {tool["name"] for tool in sent["tools"]} >= {"SendToUser", "GetDynamicTools"}
     assert "UpdateRoutine" not in {tool["name"] for tool in sent["tools"]}
     assert len(words) < 40_000, f"the chat's first request is {len(words):,} characters"
+
+
+SKILLS_CHANGED = "Skills changed since this chat began"
+_OPEN_TO_DO = {
+    "merge": False,
+    "todos": [{"id": "acme", "content": "Check Acme", "status": "pending"}],
+}
+
+
+def _turn_with_a_switch(
+    first: FakeOpenAI, then: FakeOpenAI, switch: Callable[[], None], *, slim: bool
+) -> None:
+    """A chat turn on `first` during which `switch` runs, as the user saving or removing a model
+    server in Settings while the chat works; its later calls go out on `first` or `then`. It
+    answers with its to-do list open, so the To-do reminder writes the Task note again."""
+
+    def to_do(_: Json) -> Json:
+        switch()
+        if slim:
+            return {"namespace": "atlas", "toolName": "TodoWrite", "arguments": _OPEN_TO_DO}
+        return _OPEN_TO_DO
+
+    first.reply(ToolCall("CallDynamicTool" if slim else "TodoWrite", to_do))
+    for fake in (first, then):
+        fake.reply("Acme renews first.")
+        fake.reply(ToolCall("SendToUser", {"content": "Acme renews first.", "end_turn": True}))
+
+
+def _calls(fake: FakeOpenAI) -> list[str]:
+    return [json.dumps(body) for body in fake.requests if body.get("stream")]
+
+
+def test_a_slim_chat_isnt_sent_the_skill_list_after_the_model_server_is_removed_mid_turn(
+    rpc: Rpc, fake_openai: FakeOpenAI, server: FakeModelServer
+) -> None:
+    _save(rpc)
+    assert server.openai is not None
+
+    def remove() -> None:
+        with closing(connect()) as database:
+            model_keys.remove(database)
+
+    _turn_with_a_switch(server.openai, fake_openai, remove, slim=True)
+    rpc.submit(rpc.call("session.create")["session_id"], "Who renews first?")
+
+    calls = _calls(server.openai) + _calls(fake_openai)
+    assert any("Your to-do list still has open items" in words for words in calls[1:])
+    assert all(SKILLS_CHANGED not in words and "about-atlas" not in words for words in calls)
+
+
+def test_a_full_chat_is_told_of_a_new_skill_after_a_model_server_is_saved_mid_turn(
+    isolated_home: Path, rpc: Rpc, fake_openai: FakeOpenAI, server: FakeModelServer
+) -> None:
+    assert server.openai is not None
+
+    def add_a_skill_and_save() -> None:
+        root = isolated_home / "skills" / "renewal-brief"
+        root.mkdir(parents=True)
+        (root / "SKILL.md").write_text(
+            "---\nname: renewal-brief\ndescription: Brief a renewal call\n---\nBrief it."
+        )
+        with closing(connect()) as database:
+            model_keys.save(
+                database,
+                "model-server",
+                "qwen3:4b",
+                SecretStr(""),
+                now=0,
+                server=ServerModel("http://127.0.0.1:11434/v1", 131_072, acts=True, sees=False),
+            )
+
+    _turn_with_a_switch(fake_openai, server.openai, add_a_skill_and_save, slim=False)
+    rpc.submit(rpc.call("session.create")["session_id"], "Who renews first?")
+
+    calls = _calls(fake_openai) + _calls(server.openai)
+    assert any(SKILLS_CHANGED in words and "renewal-brief" in words for words in calls)
 
 
 @pytest.fixture
