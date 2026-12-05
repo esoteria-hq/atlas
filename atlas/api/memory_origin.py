@@ -4,9 +4,9 @@ user's own word is theirs (told, corrected, kept from what Atlas heard); a line 
 learned from an email the user sent names that email, whom it went to and its subject, and one
 from a Slack message the user wrote its channel or whom its DM is with, and one from what the user
 wrote on their computer, read in a Glance, its app and window, from its daily line (so it outlives
-the Glance), and which computer from the Glance while it is kept; a chat is named by its title;
-Compose, a routine and Atlas's own work are the reader. An Undo putting a line back, or a remove,
-wrote nothing."""
+the Glance), and which computer from the Glance while it is kept, else the one whose app records
+Glances; a chat is named by its title; Compose, a routine and Atlas's own work are the reader. An
+Undo putting a line back, or a remove, wrote nothing."""
 
 import sqlite3
 from dataclasses import dataclass
@@ -92,10 +92,11 @@ class Origins:
         return self.of_session(said.session_id)
 
     def _computer_of(self, glance_id: str | None) -> str:
-        """The computer the Glance `glance_id` was taken on, by its Device's platform; "computer"
-        once the Glance or its Device is gone."""
+        """The computer the Glance `glance_id` was taken on, by its Device's platform; once the
+        Glance or its Device is gone, the computer whose app records Glances, as a memory read
+        names it to the model (`files_computer.apps_word`)."""
         platform = glances.platform_of(self._database, glance_id) if glance_id else None
-        return files_computer.of(platform) if platform else "computer"
+        return files_computer.of(platform) if platform else files_computer.apps_word()
 
     def _written(self, learning: str) -> Learned | None:
         """The learning `learning` when the user wrote it in an email they sent, a Slack message or
