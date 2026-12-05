@@ -16,9 +16,10 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from atlas import config
+from atlas import config, files_computer
 from atlas.api.app import create_app
 from atlas.api.own_work import OwnWork
+from atlas.files_computer import FilesComputers
 from atlas.harness.memory_upkeep import GLANCES_AT_ONCE
 from atlas.store import glances, rolodex_notes
 from atlas.store.db import connect
@@ -230,11 +231,29 @@ def test_what_atlas_did_names_the_pc_a_glance_learning_came_from_on_windows(
     ]
 
 
+@pytest.mark.parametrize(
+    ("platform", "computers", "computer"),
+    [
+        ("macos", FilesComputers(), "Mac"),
+        ("windows", FilesComputers(mac=False, commands=False, windows_app=True), "PC"),
+        ("windows", FilesComputers(mac=True, windows_app=True), "computer"),
+    ],
+    ids=["a Mac", "a PC", "a Mac and a PC"],
+)
 def test_a_line_learned_from_a_glance_stays_after_the_glance_is_pruned(
-    fake_openai: FakeOpenAI, client: TestClient, rpc: Rpc, clock: MovableClock, isolated_home: Path
+    fake_openai: FakeOpenAI,
+    client: TestClient,
+    rpc: Rpc,
+    clock: MovableClock,
+    isolated_home: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    platform: str,
+    computers: FilesComputers,
+    computer: str,
 ) -> None:
+    monkeypatch.setattr(files_computer, "_computers", computers)
     upkeep_checked(clock)
-    _send(client, rpc, WHATSAPP)
+    _send(client, rpc, WHATSAPP, platform=platform)
     _learned_from_whatsapp(fake_openai, clock, isolated_home)
 
     clock.now += timedelta(days=91)
@@ -254,8 +273,8 @@ def test_a_line_learned_from_a_glance_stays_after_the_glance_is_pruned(
     assert fact["source"]["kind"] == "glance"
     records = rpc.call("trail.list", {})["records"]
     assert [r["detail"] for r in records if r["id"].startswith("memory:")] == [
-        "From what you wrote on your computer in WhatsApp"
-    ], "with the Glance gone, the engine can't tell which computer it was taken on"
+        f"From what you wrote on your {computer} in WhatsApp"
+    ], "with the Glance gone, the row names the computer whose app records Glances"
 
 
 def test_a_pages_claim_and_what_others_wrote_about_the_user_never_reach_memory_heard_or_the_rolodex(
