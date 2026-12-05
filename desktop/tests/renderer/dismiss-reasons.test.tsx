@@ -92,7 +92,7 @@ it("Dismiss with no reason pressed: the reasons go after their seconds and nothi
   await openMainWindow({ engine });
   const body = within(await shownCard("Globex renewed for another year"));
 
-  // user-event hangs under fake timers; the press is a plain click (desktop/AGENTS.md, Tests).
+  // user-event hangs under fake timers; the press is a plain click (tests/typing-fakes-the-date).
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
   fireEvent.click(body.getByRole("button", { name: "Dismiss" }));
   await act(() => vi.advanceTimersByTimeAsync(0));
