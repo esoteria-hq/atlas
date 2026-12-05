@@ -1,17 +1,13 @@
-// Setting Atlas up on this computer at its first launch (a Self-hosted Atlas,
-// docs/adr/2026-11-30-the-mac-apps-first-launch-sets-up-a-self-hosted-atlas.md), as main and the
-// window both read it: which computers can, how far the installer (scripts/install.sh) got, and
-// the user's own Claude Code and Codex.
+// Setting Atlas up on this computer at its first launch
+// (docs/adr/2026-11-30-the-mac-apps-first-launch-sets-up-a-self-hosted-atlas.md).
 
-/** Whether Atlas can run on this computer itself: install.sh runs on a Mac or Linux, install.ps1
- * on Windows. */
+/** Whether Atlas can run on this computer itself: install.sh on a Mac or Linux, install.ps1 on Windows. */
 export function runsHere(platform: string): boolean {
   return platform === "darwin" || platform === "linux" || platform === "win32";
 }
 
 /** Why Atlas runs but can't browse yet (the installer's exit 10): its words, and the command that
- * fixes it when there is one, such as installing Google Chrome where AppArmor stops the Chrome
- * Atlas downloads. */
+ * fixes it when there is one. */
 export interface NoBrowser {
   readonly says: string;
   readonly command: string | null;
@@ -27,23 +23,20 @@ export type SetUp =
   | { readonly phase: "done"; readonly browser?: NoBrowser }
   | { readonly phase: "failed"; readonly code: number | null };
 
-/** A plan the user already pays for, which Atlas reaches through their own program on this
- * computer: Claude through Claude Code, ChatGPT through Codex (GLOSSARY: Claude subscription,
- * ChatGPT subscription). The names are the engine's (`model_key.use_subscription`). */
+/** A plan the user already pays for, reached through their own program: Claude through Claude
+ * Code, ChatGPT through Codex; the names are the engine's (`model_key.use_subscription`). */
 export type PlanName = "claude" | "chatgpt";
 
 /** The plan's program on this computer: not installed, installed but not signed in to the plan
  * (a key's sign-in counts as not), or signed in to it. */
 export type PlanProgram = "missing" | "signed-out" | "signed-in";
 
-/** How installing a plan's program, or signing it in through the browser, ended. */
 export type PlanStep = "done" | "failed" | "cancelled";
 
-/** Bringing a Self-hosted Atlas up to this app's version after the app updated itself
- * (docs/adr/2026-12-01-an-updated-mac-app-updates-the-self-hosted-atlas-it-runs-on.md): nothing
- * to do; waiting for what Atlas is doing on this computer to end; the installer running again, at
- * its last step (its `--machine` step id, null before the first); or failed with its exit code
- * (null when it didn't start or was stopped). `to` is the app's version. */
+/** Bringing a Self-hosted Atlas up to this app's version after an update
+ * (docs/adr/2026-12-01-an-updated-mac-app-updates-the-self-hosted-atlas-it-runs-on.md). `to` is the
+ * app's version, a step is the installer's `--machine` step id, and an exit code is null when it
+ * didn't start or was stopped. */
 export type EngineUpdate =
   | { readonly phase: "none" }
   | { readonly phase: "waiting"; readonly to: string }

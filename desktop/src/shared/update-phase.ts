@@ -1,14 +1,10 @@
-// Where a desktop update stands: its phases and the moves main's updater may make between them,
-// and the one reading of "ready to install" every update control shares.
+// Where a desktop update stands: its phases, the moves main's updater may make, and "ready to install".
 import type { UpdateState } from "../preload/bridge";
 
 export type UpdatePhase =
   "idle" | "checking" | "downloading" | "ready" | "verifying" | "installing" | "failed";
 
-/** From each phase, the phases the updater may move to. Failing is a move from anywhere: the
- * native updater reports its errors whenever they come, so a check under way may go on from
- * "failed". A check from "ready" stays there while it runs, so Restart to update never goes away
- * for a check that finds the same build. */
+// The native updater reports its errors whenever they come, so a check may go on from "failed".
 const MOVES: Record<UpdatePhase, readonly UpdatePhase[]> = {
   idle: ["checking"],
   checking: ["idle", "downloading"],

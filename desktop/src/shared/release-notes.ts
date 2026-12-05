@@ -1,7 +1,4 @@
-// What a desktop version says is new: the notes `scripts/release_notes.py` writes for it
-// (`desktop/release-notes/<version>.json`), read at the edge from the feed or this build's stamp.
-// The release check (`desktop/scripts/check-release-notes.ts`) holds the file to the same rules,
-// so a release never carries notes the app would refuse.
+// What a desktop version says is new: the notes `scripts/release_notes.py` writes for it.
 import { isRecord, readJson } from "./narrow";
 
 /** A New line: a short name and one sentence of what the user can now do. */
@@ -25,9 +22,7 @@ export const MOST_LINES = 5;
 export const MOST_NAME_LENGTH = 40;
 /** The longest a sentence may be, in characters: twenty words and some room. */
 export const MOST_SENTENCE_LENGTH = 160;
-/** The most words a sentence may have. */
 export const MOST_WORDS = 20;
-/** The most smaller fixes a file may count. */
 export const MOST_MORE_FIXES = 999;
 
 /** What a notes file holds: notes to show, nothing (an urgent fix's release, committed empty), or
@@ -35,11 +30,9 @@ export const MOST_MORE_FIXES = 999;
 export type CheckedReleaseNotes =
   { kind: "notes"; notes: ReleaseNotes } | { kind: "empty" } | { kind: "wrong"; problem: string };
 
-/** Text that isn't blank and fits in `most` characters once trimmed. */
 const isLineText = (value: unknown, most: number): value is string =>
   typeof value === "string" && value.trim() !== "" && value.trim().length <= most;
 
-/** A sentence: line text of at most MOST_WORDS words. */
 const isSentence = (value: unknown): value is string =>
   isLineText(value, MOST_SENTENCE_LENGTH) && value.trim().split(/\s+/).length <= MOST_WORDS;
 

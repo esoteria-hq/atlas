@@ -1,5 +1,4 @@
-// What a notification says its card needs (GLOSSARY: Notification), or that Atlas wrote first in a
-// chat it came back to (a Comeback); shown before the heading.
+// What a notification says its card needs, or that Atlas wrote first in a chat it came back to.
 import type { NotificationKind } from "../contract/generated";
 
 export const NEEDS: Record<NotificationKind, string> = {

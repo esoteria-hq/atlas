@@ -1,13 +1,7 @@
-// How long a line to Atlas waits before it dials again: one rule for every line, the chat socket
-// (chat-socket.ts, engine-client.ts), the device line (main/device/line.ts) and the traffic line
-// (main/mac-route/line.ts), as the chat connection's issue says
-// (.scratch/state-machines/issues/13-chat-connection.md); and the redials of a line main keeps in
-// the background (`lineRedials`), which spread their failure waits. The helper's restarts
-// (main/helper/client.ts) double the same way (`doublingWait`).
+// How long a line to Atlas waits before it dials again: one rule for every line.
 
-/** Why a line is to dial again: a try that failed (a dial that didn't open, a line lost or gone
- * silent), an open line the engine closed (a restart or deploy), or the network back (the
- * computer woke or came back online, or Atlas answered again). */
+/** Why a line is to dial again: a try that failed, an open line the engine closed (a restart or
+ * deploy), or the network back. */
 export type Redial = "failed" | "closed" | "network-returned";
 
 /** Close codes an engine gives an open line it means to close: normal, going away (shutting
@@ -40,12 +34,10 @@ export function redialWait(
   }
 }
 
-/** The redials of a line main keeps in the background (the device line, the traffic line): one
- * dial waiting at a time, on `redialWait` with its failure waits spread, so the lines of many
- * computers dropped together (a gateway or engine restart) don't all dial back at once. */
+/** One dial waiting at a time, failure waits spread so the lines of many computers dropped
+ * together don't all dial back at once. */
 export interface LineRedials {
-  /** Dial now. A dial that throws (a server address the socket refuses, client.json edited by
-   * hand) is logged as the line's and counts as a failure: the line dials again later. */
+  /** Dial now; a dial that throws is logged and counts as a failure. */
   dial(): void;
   /** Dial again after the wait for `why`. After a failure or the engine's close, a dial already
    * waiting stands; the network back forgets the failures and goes in its place. */
@@ -61,10 +53,8 @@ export function lineRedials({
   dial,
   random = Math.random,
 }: {
-  /** The line's name in the log. */
   line: string;
   dial: () => void;
-  /** A number in [0, 1) that spreads the redials; Math.random unless a test fixes it. */
   random?: (() => number) | undefined;
 }): LineRedials {
   let failures = 0;

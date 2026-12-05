@@ -8,7 +8,6 @@ export function clockWords(hour: number, minute: number): string {
   return `${hour % 12 || 12}${minutes} ${hour < 12 ? "am" : "pm"}`;
 }
 
-/** A moment on this computer's clock, in the same words. */
 export function clockAt(at: number | Date): string {
   const date = new Date(at);
   return clockWords(date.getHours(), date.getMinutes());

@@ -1,15 +1,8 @@
-// How far Atlas is out of reach: one state, kept by main (main/sign-in.ts) from every socket it
-// hears of (Compose's own, and the window's chat socket, which the window reports) and every
-// sign-in check made; the tray and the window's banner both read it, so they never disagree about
-// Atlas. Any socket open is Atlas reached. A drop says Reconnecting; Atlas is offline only once it
-// hasn't answered for 20 seconds (no socket open, no check answered) and the last check failed
-// too, so a quick engine restart never says offline. A window shows that state with its own chat
-// socket's (`windowReach`), and the words for each state are one table (`REACH_WORDS`). The
-// website, with no main, keeps one of its own (web/bridge.ts).
+// How far Atlas is out of reach: one state kept by main from every socket and sign-in check, which
+// the tray and the window's banner both read.
 import type { ConnectionState } from "./chat-socket";
 import { isPlanVerdict, PLAN_WORDS, type PlanVerdict, type SignInVerdict } from "./sign-in-verdict";
 
-/** How long Atlas goes unanswered, its checks failing, before it is offline. */
 export const OFFLINE_AFTER_MS = 20_000;
 
 /** `unknown`: nothing has opened or answered yet. `checking`: not reached since Atlas started;
@@ -26,7 +19,6 @@ export type Reach =
   | "not-set-up"
   | PlanVerdict;
 
-/** The sockets main hears of: Compose's, its own, and the window's chat socket. */
 export type SocketName = "compose" | "window";
 
 /** What each state says: `tray`, the tray's short status; `banner`, the window's banner (its
@@ -38,8 +30,8 @@ export interface ReachWords {
   askFailed: string;
 }
 
-/** The one phrase for Atlas out of reach (R191, P-R202): a page's ask, a press that could not go
- * and the capsule all say this; the tray keeps its own words. */
+/** The one phrase for Atlas out of reach: a page's ask, a press that could not go and the capsule
+ * all say it; the tray keeps its own words. */
 export const OUT_OF_REACH = "Atlas can't be reached.";
 const NOT_CONNECTED = OUT_OF_REACH;
 
@@ -49,11 +41,9 @@ const NOT_CONNECTED = OUT_OF_REACH;
 export const NOT_SENT = "Atlas couldn't be reached, so nothing was done.";
 
 /** How long Atlas is out of reach before the window and the capsule say so and their main keys
- * wait (R191, RN2, P-R202): a drop that heals inside it says nothing and leaves every key as it
- * was. */
+ * wait; a drop that heals inside it says nothing. */
 export const SAY_OUT_OF_REACH_MS = 2_000;
 
-/** Signed out, not set up, or a Plan that stops Atlas: a takeover says it, not a banner. */
 const takenOver = (tray: string): ReachWords => ({
   tray,
   banner: null,
@@ -69,7 +59,6 @@ export const REACH_WORDS: Record<Reach, ReachWords> = {
   },
   checking: {
     tray: "Checking connection…",
-    // R191: the window's first connection reads as the pair of Reconnecting; the tray keeps main's.
     banner: { name: "Connecting", words: "Connecting to Atlas…" },
     askFailed: NOT_CONNECTED,
   },
@@ -80,8 +69,6 @@ export const REACH_WORDS: Record<Reach, ReachWords> = {
   },
   offline: {
     tray: "Offline",
-    // The window says it in the top bar's one line (R29, R31: TopBar.tsx `BarLine`), in the FE
-    // pass's words; the tray keeps "Offline".
     banner: { name: "Offline", words: "Atlas can't be reached. Showing what it last had." },
     askFailed: NOT_CONNECTED,
   },
@@ -107,13 +94,10 @@ export class AtlasReach {
   private readonly sockets = new Map<SocketName, ConnectionState>();
   private lastVerdict: SignInVerdict | null = null;
   private everOpen = false;
-  /** When Atlas last answered: its last open socket dropping, a check the server answered, or
-   * Atlas starting. Offline counts from here. */
   private answeredAt = Date.now();
   private current: Reach = "unknown";
   private offlineAt: ReturnType<typeof setTimeout> | null = null;
   private readonly listeners = new Set<(reach: Reach) => void>();
-  /** Bumped by every check asked and every verdict heard, so a stale answer is dropped. */
   private asked = 0;
 
   get reach(): Reach {

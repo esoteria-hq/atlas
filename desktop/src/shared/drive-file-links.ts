@@ -1,7 +1,5 @@
-// Which links Open in {app} opens: a Drive file's web link on its provider's own host (Google's,
-// or the rep's OneDrive or SharePoint), never another site's
-// (docs/adr/2026-10-21-office-files-live-in-the-reps-drive.md). Main checks it before the rep's
-// browser opens one, and the website's bridge does the same.
+// Which links Open in {app} opens: a Drive file's web link on its provider's own host
+// (docs/adr/2026-10-21-office-files-live-in-the-reps-drive.md).
 
 const DRIVE_FILE_HOSTS = new Set([
   "docs.google.com",

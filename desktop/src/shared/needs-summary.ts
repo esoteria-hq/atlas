@@ -1,6 +1,5 @@
-// What needs the user, as the main window hands it to main (ESO-101 D3, D4): the Dock's badge, the
-// menu bar's count and list, and the words a notification's keys say. The window works the list
-// out (renderer/api/needs.ts); main only shows it and hands a decision back.
+// What needs the user, as the main window hands it to main: the Dock's badge, the menu bar's count
+// and list, and a notification's keys.
 import type { NotificationTarget } from "../contract/generated";
 
 export type NeedsKind = "yes" | "answer" | "unblock";
@@ -10,7 +9,6 @@ interface NeedsMenuLine {
   kind: NeedsKind;
   /** Under Now: Atlas's work waits on it. */
   now: boolean;
-  /** What it is, in a line. */
   title: string;
   /** Where Open takes the user: Needs you with the card open, else the work or chat. */
   open: { card: string } | { target: NotificationTarget };
@@ -49,10 +47,8 @@ export interface NeedsAct {
 
 export const NO_NEEDS: NeedsSummary = { count: 0, now: 0, items: [], ringing: [], quiet: [] };
 
-/** How many the menu bar lists. */
 export const MENU_ITEMS = 5;
 
-/** A title cut to fit a menu line. */
 export function menuTitle(title: string, most = 48): string {
   const words = title.replace(/\s+/g, " ").trim();
   return words.length > most ? `${words.slice(0, most - 1)}…` : words;
