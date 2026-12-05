@@ -178,7 +178,7 @@ export const REVOPS_ROWS: ProspectRowView[] = [
   {
     ...person(1, "Sarah Chen", "Wingtip", "sarah@wingtip.example"),
     signal: {
-      question: "Is the company hiring sales reps?",
+      question: "Is the company hiring for sales?",
       answer: "Yes, two SDR roles",
       why: "Its careers page lists them",
       at: SECONDS - 3_600,

@@ -243,27 +243,6 @@ def waiting_cards(database: sqlite3.Connection) -> list[Card]:
     return [_card(row) for row in rows]
 
 
-@dataclass(frozen=True)
-class ListSpend:
-    """A spend on a prospect list (a `credits.spend` card naming its `list_id`) waiting on the
-    user's yes (`pending`) or under way (`sending`): what `work` its payload does."""
-
-    card_id: str
-    list_id: str
-    work: str
-    status: Literal["pending", "sending"]
-
-
-def list_spends(database: sqlite3.Connection) -> list[ListSpend]:
-    """Every spend on a prospect list waiting on the user or under way, oldest first."""
-    rows = database.execute(
-        "SELECT id, json_extract(payload, '$.list_id'), json_extract(payload, '$.work'), status"
-        " FROM approvals WHERE kind = 'credits.spend' AND status IN ('pending', 'sending')"
-        " AND json_extract(payload, '$.list_id') IS NOT NULL ORDER BY created_at, rowid"
-    ).fetchall()
-    return [ListSpend(str(i), str(listed), str(work), status) for i, listed, work, status in rows]
-
-
 def recent_actions(database: sqlite3.Connection) -> list[Card]:
     """In-flight actions and the latest fifty settled receipts, retained across reconnects."""
     rows = database.execute(

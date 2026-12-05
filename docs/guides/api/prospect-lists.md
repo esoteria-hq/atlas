@@ -12,7 +12,7 @@ The prospect lists Atlas fills, as Sales' list view reads them: `prospect_list.l
   row holds it, Atlas is filling it, or a card waits to fill it.
 - Atlas is filling a column while a `credits.spend` card naming the list is `sending`: an Apollo
   email lookup (`apollo.emails`) fills `email`, a Clay research (`clay.research`) fills `signal`
-  (`store.approvals.list_spends`). Such a card still `pending` is in `waiting_card_ids`. Atlas's
+  (`store.list_spends`). Such a card still `pending` is in `waiting_card_ids`. Atlas's
   own lookups (`FindProspectEmails`, `FindProspectPhones`) run inside a chat's tool call and leave
   no mark to read, so a column they fill is never said to be filling.
 - `prospect_list.rows {list_id, offset?, limit?}` answers a page of the kept rows in list order

@@ -101,7 +101,7 @@ describe("the list view", () => {
     expect(signals).toEqual([`Yes, two SDR roles ${agoOf(NOW - 3_600_000, new Date(NOW))}`, "No"]);
     expect(container.querySelector("[data-signal]")).toHaveAttribute(
       "title",
-      "Is the company hiring sales reps?",
+      "Is the company hiring for sales?",
     );
   });
 

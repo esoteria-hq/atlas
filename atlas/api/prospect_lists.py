@@ -19,7 +19,8 @@ from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.method_answers import answered_by
 from atlas.api.routines import Connection
 from atlas.api.rpc_errors import RpcError
-from atlas.store import approvals, prospects
+from atlas.store import prospects
+from atlas.store.list_spends import list_spends
 from atlas.store.prospects import Fill, SheetColumn, SheetRow
 
 # The sheet's columns in order, each with its kind; one marked always is listed even empty, the
@@ -43,7 +44,7 @@ _EMPTY = Fill(0, {})
 async def listing(connection: Connection, _: ProspectListListParams) -> ProspectListListResult:
     database = connection.database
     fills = prospects.fills(database)
-    spends = approvals.list_spends(database)
+    spends = list_spends(database)
     views: list[ProspectListView] = []
     for listed in prospects.prospect_lists(database):
         mine = [spend for spend in spends if spend.list_id == listed.id]

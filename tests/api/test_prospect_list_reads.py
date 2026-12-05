@@ -21,7 +21,7 @@ type Json = dict[str, Any]
 
 MADE = 1_794_000_000.0
 FOUND = MADE + 3_600
-QUESTION = "Is the company hiring sales reps?"
+QUESTION = "Is the company hiring for sales?"
 
 
 @pytest.fixture
