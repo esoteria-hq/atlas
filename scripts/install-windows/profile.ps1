@@ -10,13 +10,20 @@ function Get-ClientField([string]$Name, [string]$File = $script:Client) {
 }
 
 # Whether client file $File names this PC's own engine: self-hosted, at a loopback address, as
-# atlas connect tells (connect_command.on_this_computer). One at another address is the app's
-# choice of Atlas on another computer.
+# atlas connect and the desktop tell it (tests/this_computer_addresses.json). One at another
+# address is the app's choice of Atlas on another computer. .NET reads 127.1, one number, hex or
+# leading zeros as 127.0.0.1 where the others don't, so an IPv4 host counts only as it is written.
 function Test-NamesThisEngine([string]$File) {
   if ((Get-ClientField "self_hosted" $File) -ne "true") { return $false }
-  try { $hostName = ([Uri](Get-ClientField "server_url" $File)).DnsSafeHost } catch { return $false }
+  $address = Get-ClientField "server_url" $File
+  try { $hostName = ([Uri]$address).DnsSafeHost } catch { return $false }
   $ip = $null
-  return $hostName -eq "localhost" -or ([Net.IPAddress]::TryParse($hostName, [ref]$ip) -and [Net.IPAddress]::IsLoopback($ip))
+  if ($address -match '^[a-z][a-z0-9+.-]*://(?:[^@/?#]*@)?\[') {
+    return [Net.IPAddress]::TryParse($hostName, [ref]$ip) -and [Net.IPAddress]::IsLoopback($ip)
+  }
+  if ($address -notmatch '^[a-z][a-z0-9+.-]*://(?:[^@/?#]*@)?([^:/?#]*)') { return $false }
+  $written = $Matches[1]
+  return $written -eq "localhost" -or ([Net.IPAddress]::TryParse($written, [ref]$ip) -and $ip.ToString() -eq $written -and [Net.IPAddress]::IsLoopback($ip))
 }
 
 # Points client file $File at this engine's $Address; its token and other fields stay.

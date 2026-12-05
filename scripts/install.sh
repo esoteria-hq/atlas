@@ -311,8 +311,8 @@ print("" if value is None else str(value).lower() if isinstance(value, bool) els
 }
 
 # Whether client file $1 names this computer's own engine: self-hosted, at a loopback address, as
-# atlas connect tells (connect_command.on_this_computer). One at another address is the app's
-# choice of Atlas on another computer.
+# atlas connect and the desktop tell it (tests/this_computer_addresses.json). One at another
+# address is the app's choice of Atlas on another computer.
 names_this_engine() {
   "$python" -c 'import ipaddress, json, sys
 from urllib.parse import urlsplit

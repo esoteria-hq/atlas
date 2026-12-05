@@ -37,10 +37,15 @@ SSH, Cloud) and never asks at first launch.
   app too old each say why in plain words, and nothing changes.
 - **This computer's own Atlas is set aside, never changed.** Connecting elsewhere moves a
   client.json at this computer's own address to `client-here.json` (`atlas.paths.client_here_file`).
-  Use this Mac moves it back. With none set aside, Use this Mac sets Atlas up here. The installer
-  treats client.json as its own engine's only at a loopback address; while the app uses another
-  computer it keeps `client-here.json` pointed at this engine and leaves client.json alone.
-  Switching never moves or deletes the user's data on either computer.
+  Use this Mac moves it back. Both files stay 0600 whatever mode the moved one had. With none set
+  aside, Use this Mac sets Atlas up here. Pressed again after Atlas failed to open again, it only
+  tries the reopen. The installer treats client.json as its own engine's only at a loopback
+  address; while the app uses another computer it keeps `client-here.json` pointed at this engine
+  and leaves client.json alone. This computer's own address is one rule for `atlas connect`, the
+  desktop and both installers: a host, as written, of 127.0.0.0/8 as four plain numbers, ::1 or
+  localhost (`tests/this_computer_addresses.json`). Any other spelling of loopback (127.1, hex,
+  one number) is another computer, since their URL parsers disagree on it. Switching never moves or deletes the user's data on
+  either computer.
 - **Settings › Where Atlas runs** names the computer Atlas runs on and its address: This Mac (This
   PC, This computer), another computer by the name its engine says on `/health` (a Mac's own name,
   else its host name), or Esoteria's server. The user's chats, what Atlas knows and their
