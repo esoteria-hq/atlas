@@ -1,4 +1,6 @@
 // A Mac file named the way the model retypes it.
+// macOS names a screenshot with a narrow no-break space (U+202F) before AM or PM, and keeps some
+// names with their accents decomposed (NFD).
 import { existsSync, mkdirSync, symlinkSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { TestMac } from "./anywhere-mac";

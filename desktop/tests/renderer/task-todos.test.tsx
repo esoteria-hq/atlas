@@ -1,4 +1,4 @@
-// A job's plan in a chat.
+// A job's plan in a chat (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 import { screen } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";

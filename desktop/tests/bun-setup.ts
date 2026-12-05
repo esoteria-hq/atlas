@@ -1,4 +1,6 @@
 // What every test file finds before it loads under `bun test`, as vitest.config.ts gave it.
+// Electron's named exports are each undefined, as vitest's Node interop gave them: in Node the
+// package is only a path, and no test launches it.
 import { mock } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";

@@ -1,4 +1,5 @@
-// Settings › Auto-review › Texts: two rows.
+// Settings › Auto-review › Texts: two rows
+// (docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md).
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";

@@ -1,4 +1,5 @@
 // A page's status line read only by screen readers (`sr-only`) is 1px wide, whatever page holds it.
+// jsdom has no layout, so this reads the main window's real stylesheet for the classes on the page.
 import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";

@@ -1,4 +1,5 @@
 // A fake Electron for the capsule window (main/capsule.ts).
+// A test file mocks "electron" with `electron` and reads `made` and `screens`.
 import { vi } from "vitest";
 
 export const made: FakeWindow[] = [];

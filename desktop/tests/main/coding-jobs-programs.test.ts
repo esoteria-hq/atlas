@@ -1,4 +1,5 @@
-// How each coding agent works on this Mac.
+// How each coding agent works on this Mac
+// (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
 import { execFileSync } from "node:child_process";
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -131,6 +132,7 @@ function ranCodex(env: Record<string, string>): {
   };
 }
 
+/** What Claude Code prints while Anthropic answers 401 to its key: it retries for minutes first. */
 const CLAUDE_KEY_REFUSED = [
   { type: "system", subtype: "init", session_id: "s-1" },
   { type: "system", subtype: "api_retry", error_status: 401, session_id: "s-1" },

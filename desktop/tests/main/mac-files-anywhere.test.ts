@@ -1,4 +1,5 @@
-// Files anywhere on this Mac for chat (files.search, files.list).
+// Files anywhere on this Mac for chat (files.search, files.list)
+// (docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md). allow-word: rep
 import { chmodSync, mkdirSync, readFileSync, symlinkSync, utimesSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";

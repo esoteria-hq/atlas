@@ -1,4 +1,5 @@
 // Files' folders as one permission (`folderGrants`).
+// Never opened before the user's press: a folder's first opening is what brings up macOS's prompt.
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

@@ -72,6 +72,7 @@ describe("onboarding", () => {
     expect(await within(row("Microphone")).findByText("Allowed")).toBeInTheDocument();
     expect(screen.getByText("1 of 4 allowed")).toBeInTheDocument();
 
+    // macOS lets the user turn this switch on only in System Settings.
     computer.answers.accessibility = "prompt";
     await user.click(
       within(row("Accessibility")).getByRole("button", { name: "Turn on: Accessibility" }),

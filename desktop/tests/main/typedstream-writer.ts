@@ -1,4 +1,6 @@
 // Writes a text's attributedBody as Messages archives one, for tests.
+// An NSMutableAttributedString in NeXT's typedstream format (version 4, "streamtyped", system
+// version 1000), as Messages keeps it.
 
 const TAG_INTEGER_2 = 0x81;
 const TAG_INTEGER_4 = 0x82;

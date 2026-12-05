@@ -1,4 +1,5 @@
-// A coding job's floor on real macOS.
+// A coding job's floor on real macOS
+// (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
 import { execFile, execFileSync, spawnSync } from "node:child_process";
 import {
   chmodSync,
@@ -32,6 +33,7 @@ describe.runIf(process.platform === "darwin")(
     const otherTemp = realpathSync(mkdtempSync("/tmp/atlas-other-temp-"));
     const tag = `com.atlas.jobboxtest.${process.pid}`;
     const agentSocket = join(home, "agent", "agent.sock");
+    // A daemon's socket outside the box, as Docker Desktop's is in ~/.docker/run.
     const daemonSocket = join(home, "agent", "daemon.sock");
     const daemonFolder = realpathSync(mkdtempSync("/tmp/atlas-job-daemon-"));
     const sockets: Server[] = [];

@@ -4,6 +4,7 @@ import { writeStoredOnQuit } from "../../src/main/stored-on-quit";
 
 type QuitEvent = "before-quit" | "will-quit";
 
+/** Electron's quit events, and Chromium's localStorage: what a page stored waits to be written. */
 class FakeAtlas {
   readonly listeners = new Map<QuitEvent, (() => void)[]>();
   waiting: string[] = [];

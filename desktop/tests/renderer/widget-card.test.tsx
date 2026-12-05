@@ -1,4 +1,5 @@
-// Atlas's SendToUser widget in a chat.
+// Atlas's SendToUser widget in a chat
+// (docs/adr/2026-11-02-a-question-goes-last-and-ends-the-turn.md).
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { AskedQuestion, TaskView } from "../../src/contract/generated";

@@ -1,4 +1,4 @@
-// The Session page.
+// The Session page (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { version } from "../../package.json";

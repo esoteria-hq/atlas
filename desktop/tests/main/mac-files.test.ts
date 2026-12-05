@@ -76,6 +76,8 @@ class TestMac {
     if (pages !== undefined) this.pages.set(realpathSync(at), pages);
   }
 
+  /** A file copied, moved, downloaded or unzipped into `path` at `arrived`, keeping the time its
+   * contents last changed, as macOS does. */
   copyIn(path: string, data: string, changed: number, arrived: number): void {
     this.put(path, data, changed);
     this.added.set(realpathSync(this.at(path)), arrived);

@@ -1,4 +1,5 @@
-// Speaking to Atlas in its own window.
+// Speaking to Atlas in its own window (docs/adr/2026-10-14-inside-atlas-compose-works-the-page.md,
+// docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md).
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";

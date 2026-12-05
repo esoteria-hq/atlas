@@ -1,4 +1,6 @@
 // Take over from a Mac.
+// The user's ⌘ shortcuts reach the cloud computer's Linux Chrome as Ctrl, and ⌘V types the Mac's
+// clipboard text into it.
 import { afterEach, describe, expect, it } from "vitest";
 import { macKeysToCloud, PASTE_LIMIT } from "../../src/renderer/app/screen/mac-keys";
 

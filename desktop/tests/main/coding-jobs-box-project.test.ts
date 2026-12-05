@@ -1,4 +1,5 @@
-// A Project folder job's box on real macOS: any git command works in its side copy.
+// A Project folder job's box on real macOS: any git command works in its side copy
+// (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   existsSync,

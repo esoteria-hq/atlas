@@ -1,4 +1,5 @@
-// Coding jobs on this Mac, each in an Atlas folder of its own.
+// Coding jobs on this Mac, each in an Atlas folder of its own
+// (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";

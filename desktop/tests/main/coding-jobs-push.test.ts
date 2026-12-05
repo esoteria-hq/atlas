@@ -1,4 +1,6 @@
-// How a coding job on this Mac reaches GitHub.
+// How a coding job on this Mac reaches GitHub
+// (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md,
+// docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";

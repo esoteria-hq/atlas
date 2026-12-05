@@ -1,4 +1,5 @@
-// Tool steps in a chat: never shown, live or when a session is reopened.
+// Tool steps in a chat: never shown, live or when a session is reopened
+// (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";

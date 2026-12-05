@@ -1,4 +1,5 @@
-// What a coding job on this Mac is handed besides its prompt.
+// What a coding job on this Mac is handed besides its prompt
+// (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";

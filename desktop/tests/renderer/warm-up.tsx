@@ -1,4 +1,6 @@
 // One pass over the main window before a file's first test.
+// Each test file runs in a fresh process, so the window's code, jsdom's and Testing Library's run
+// cold in its first test.
 import { screen } from "@testing-library/react";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow } from "./open-main-window";

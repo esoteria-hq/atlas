@@ -116,6 +116,7 @@ export interface AttachedFile {
   fromMe?: boolean;
 }
 
+/** More texts in the database at `path`, each at its time to the nanosecond, as Messages keeps it. */
 export function addTexts(
   path: string,
   texts: { id: number; chat: number; text: string; at: string; fromMe?: boolean }[],

@@ -92,6 +92,7 @@ export async function openMainWindow(options: MainWindowOptions = {}) {
     openSignIn,
     compose,
   });
+  // A pressed yes acts at once in the tests (its undo is tested on its own); spoken ones keep theirs.
   setPressUndoMs(0);
   window.atlas = { ...bridge, ...options.bridge };
   render(

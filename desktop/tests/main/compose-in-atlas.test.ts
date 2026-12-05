@@ -1,4 +1,5 @@
-// A Compose press with Atlas's own window in front.
+// A Compose press with Atlas's own window in front
+// (docs/adr/2026-10-14-inside-atlas-compose-works-the-page.md).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { composeHarness } from "./compose-harness";
 

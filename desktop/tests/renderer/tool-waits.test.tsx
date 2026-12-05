@@ -1,4 +1,4 @@
-// Waiting in a chat.
+// Waiting in a chat (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 import { cleanup, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { MacPermissionWait, ProviderWait } from "../../src/contract/generated";

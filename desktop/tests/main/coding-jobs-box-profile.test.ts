@@ -1,4 +1,5 @@
-// What a coding job's box profile lets be read, decided from its text as sandbox-exec decides it.
+// What a coding job's box profile lets be read, decided from its text as sandbox-exec decides it
+// (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
 import { describe, expect, it } from "vitest";
 import type { MacCodingAgent } from "../../src/contract/generated";
 import { jobBoxProfile } from "../../src/main/coding-jobs/box";

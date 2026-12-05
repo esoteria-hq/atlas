@@ -1,4 +1,5 @@
 // The one microphone prompt.
+// Two asks at the same moment showed macOS's prompt twice, and only the first answer counted.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const asked = vi.hoisted(() => ({

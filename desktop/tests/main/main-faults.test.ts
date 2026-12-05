@@ -1,4 +1,5 @@
-// A fault nothing in main caught goes to the desktop's log, and Atlas keeps running.
+// A fault nothing in main caught goes to the desktop's log, and Atlas keeps running instead of showing
+// Electron's error dialog.
 import { EventEmitter } from "node:events";
 import { describe, expect, it } from "vitest";
 import { keepMainAlive } from "../../src/main/main-faults";

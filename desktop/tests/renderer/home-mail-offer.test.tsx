@@ -1,4 +1,5 @@
-// Home's first screen after onboarding, while the user has no mail connected.
+// Home's first screen after onboarding, while the user has no mail connected
+// (docs/adr/2026-11-05-onboarding-connects-nothing.md).
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { AccountProvider } from "../../src/contract/generated";

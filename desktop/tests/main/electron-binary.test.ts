@@ -1,4 +1,5 @@
 // Loading the electron package in a test gives the path vitest.config.ts sets and never downloads the binary.
+// In Node the package's entry downloads a missing binary, and GitHub's download sometimes answers 504.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

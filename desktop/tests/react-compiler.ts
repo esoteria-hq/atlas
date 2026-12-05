@@ -1,4 +1,6 @@
 // Every renderer file compiles under React's compiler.
+// A component or hook the compiler can't compile is left out without a build error and redraws
+// more than it should, and lint misses most of these.
 import { transformAsync } from "@babel/core";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";

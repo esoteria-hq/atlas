@@ -1,4 +1,6 @@
 // The user's own Claude Code and Codex at the first launch.
+// Stand-ins answer as the real programs do: Claude Code 2.1.332's `auth status --json` and
+// `auth login`, Codex 0.172.0's `login status` and `login`.
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
