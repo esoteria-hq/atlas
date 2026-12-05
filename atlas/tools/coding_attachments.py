@@ -17,6 +17,7 @@ from atlas.tools.tool_outcome import tool_error
 
 EACH_BYTES = 25_000_000
 _VIDEO_BYTES = 15_000_000
+# One ask over the device line is at most 16 MiB, and base64 makes bytes a third larger.
 MAC_CALL_BYTES = 12_000_000
 _IMAGES = frozenset({".png", ".jpg", ".jpeg", ".gif", ".webp"})
 _VIDEOS = frozenset({".mp4", ".mov", ".webm", ".m4v", ".mkv", ".avi"})

@@ -197,7 +197,12 @@ def register(
     for_others: JsonObject | None = None,
     hands_on: tuple[str, ...] = (),
 ) -> None:
-    """Make a tool callable."""
+    """Make a tool callable. A tool whose `check_fn` fails is left out of every toolset. A handler
+    returns a JSON string, a JSON object with "error" when it failed. `needs` is the connection or
+    Mac it can't work without; the handler still refuses for itself when nothing serves it. A write
+    reviewed on a card must say how its card reads (`card`); a tool that declares no `effects` only
+    reads. `spends_credits` and `makes_file` are checked against the code that charges and
+    publishes (`tests/tools/test_tool_costs.py`)."""
     declared = Declaration(
         step if isinstance(step, Step) else Step(step),
         schema,

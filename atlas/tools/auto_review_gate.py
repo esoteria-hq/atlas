@@ -1,6 +1,8 @@
 """Auto Review at dispatch (GLOSSARY: Auto Review;
 docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md): a call `auto_review_calls`
-names, about to run with no card on Auto-review, goes to the run's reviewer first."""
+names, about to run with no card on Auto-review, goes to the run's reviewer first.
+
+See docs/adr/2026-11-29-an-ask-first-rules-block-makes-its-card-at-once.md."""
 
 import json
 from typing import Literal, cast

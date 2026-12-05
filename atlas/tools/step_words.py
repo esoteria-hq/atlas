@@ -27,7 +27,8 @@ _MEMORY_CHARS = 80
 _ABOUT_YOU = frozenset({rule.title for rule in SECTIONS if rule.target == "user"})
 _ID = re.compile(r"[\w.-]*\d[\w.-]*")
 # The app never names the LLM wiki or the Notepad
-# (docs/adr/2026-10-12-the-app-never-shows-the-llm-wiki-skills-or-projects.md).
+# (docs/adr/2026-10-12-the-app-never-shows-the-llm-wiki-skills-or-projects.md,
+# docs/adr/2026-10-14-the-notepad-lives-on-the-server.md).
 _MODELS_WORD = re.compile(
     r"(?<![\w.@-])[a-z][a-z0-9]*(?:_[a-z0-9]+)+(?![\w@-]|\.\w)|\b(?i:LLM wiki|notepad)\b"
 )

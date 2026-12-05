@@ -1,6 +1,8 @@
 """`UpdateBriefNotes`: which meetings get a pre- or post-meeting brief, and whether a write-up
 updates the deal in the user's CRM (docs/adr/2026-11-09-a-write-up-updates-the-deal-in-the-crm.md),
-at the user's word in their own conversation only (their chat, or their reply on a card)."""
+at the user's word in their own conversation only (their chat, or their reply on a card).
+
+See docs/adr/2026-11-04-a-lasting-change-is-the-users-own-skill.md."""
 
 import json
 

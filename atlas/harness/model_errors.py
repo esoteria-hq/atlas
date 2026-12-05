@@ -69,7 +69,8 @@ class ModelTooSlow(ModelError):
 class ModelNotSetUp(ModelError):
     """The model can't be called for anyone until an Admin fixes the server: its key is missing or
     refused, or its account is out of credit. Never one run's problem, so the run waits
-    (`model_holds`) rather than failing."""
+    (`model_holds`) rather than failing. `cause` names the API and the key or account to fix, for
+    the server's log only, never the user."""
 
     def __init__(self, message: str, *, cause: str, status: int | None = None):
         super().__init__(message, status=status, retryable=False)

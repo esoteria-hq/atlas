@@ -1,5 +1,7 @@
 """What UpdateRolodex's forget keeps beside the folder
-(docs/adr/2026-10-25-a-forgotten-person-stays-forgotten.md)."""
+(docs/adr/2026-10-25-a-forgotten-person-stays-forgotten.md).
+
+See docs/adr/2026-11-16-a-forget-of-lines-goes-at-once-only-in-the-users-words.md."""
 
 import json
 import sqlite3

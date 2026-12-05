@@ -1,5 +1,9 @@
 """Whether a tool call is in the user's own chat, and whether the user is there at all
-(docs/specs/2026-10-29-cloud-computer.md)."""
+(docs/specs/2026-10-29-cloud-computer.md).
+
+See docs/adr/2026-10-29-a-run-nobody-watches-leaves-a-login-card.md,
+docs/adr/2026-11-15-a-login-cards-sign-in-fills-the-saved-login-first.md and
+docs/adr/2026-11-18-the-chat-its-helpers-wake-is-still-the-users-turn.md."""
 
 from atlas.store import login_cards, waits
 from atlas.tools.registry import ToolContext

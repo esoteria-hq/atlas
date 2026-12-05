@@ -55,6 +55,7 @@ TITLE_PROMPT = (
     'Reply with JSON only: {"title": "..."}'
 )
 
+# Seconds before each new try of a title call.
 RETRY_WAITS: tuple[float, ...] = (3.0, 15.0, 60.0)
 MOST_TRIES_AT_START = 8
 TITLE_INPUT_CHARS = 1_000

@@ -34,7 +34,8 @@ OWN_NOTES = (
 
 async def view(args: JsonObject, context: ToolContext) -> str:
     """A skill loaded by `name` (with `file_path`, one of its files), or the best `MATCHES` for
-    `query`, loading none."""
+    `query`, loading none. A source-qualified id this run can't reach is refused, never
+    searched."""
     name, query, file_path = args.get("name"), args.get("query"), args.get("file_path")
     if (name is None) == (query is None) or not isinstance(name or query, str):
         return tool_error("Give Skill either a name or a query.")

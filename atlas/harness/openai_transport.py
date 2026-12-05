@@ -108,6 +108,7 @@ class ModelRequest:
 
     picture: Picture | None = None
     cache_scope: str = field(kw_only=True)
+    # An API with no way to forbid calls (Kimi's) gets a wrap-up call without its tools.
     calls_allowed: bool = field(default=True, kw_only=True)
     recorded_tool_outputs: Mapping[str, str] = field(default_factory=dict[str, str], kw_only=True)
     # Never stored (docs/adr/2026-10-22-the-conversation-is-written-once.md).

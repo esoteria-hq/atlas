@@ -1,4 +1,7 @@
-"""Which of the user's own subscriptions, if any, the profile's chats run on."""
+"""Which of the user's own subscriptions, if any, the profile's chats run on.
+
+See docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md and
+docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-chatgpt-subscription.md."""
 
 import sqlite3
 from typing import TYPE_CHECKING

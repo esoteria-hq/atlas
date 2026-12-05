@@ -14,7 +14,8 @@ type Billing = Literal["uncached", "cached", "cache_write", "output"]
 
 @dataclass(frozen=True)
 class PeakHours:
-    """When a price's listed rates apply: these UTC hours, [start, end), Monday to Friday."""
+    """When a price's listed rates apply: these UTC hours, [start, end), Monday to Friday. A call
+    sent at any other time is billed at `off_peak` × every rate."""
 
     hours: tuple[tuple[int, int], ...]
     off_peak: Decimal
@@ -114,6 +115,7 @@ _DEEPSEEK_FLASH = Price(
     peak=PeakHours(hours=((1, 4), (6, 10)), off_peak=Decimal("0.5")),
 )
 
+# OpenAI's list prices, read 2026-10-09.
 PRICES: dict[str, Price] = {
     "gpt-6-luna": Price(
         input=Decimal("0.10"),

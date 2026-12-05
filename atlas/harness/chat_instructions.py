@@ -69,6 +69,8 @@ class ChatFacts:
 
     connectors: tuple[tuple[str, str, int, str], ...] = ()
     connector_notes: tuple[str, ...] = ()
+    # The tools the user's connections and Macs serve, which alone the catalog lists; None lists
+    # every tool.
     connected_tools: frozenset[str] | None = None
     user_name: str | None = field(default_factory=rep_name)
     user_addresses: tuple[str, ...] = ()

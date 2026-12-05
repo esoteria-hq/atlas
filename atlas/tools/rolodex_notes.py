@@ -1,5 +1,7 @@
 """Rolodex notes: what a run that may not change Rolodex pages heard, left for the next reading
-(`LeaveRolodexNote`)."""
+(`LeaveRolodexNote`).
+
+See docs/adr/2026-10-30-only-the-users-own-runs-and-the-reading-write-rolodex-pages.md."""
 
 import json
 from typing import cast

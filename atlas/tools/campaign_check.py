@@ -70,6 +70,8 @@ async def _checked(args: JsonObject, context: ToolContext) -> str:
                 gaps.append(operation_id + ": " + redact(str(error))[:500])
         from atlas.tools.campaign_crm_sync import sync
 
+        # A check keeps its campaign's selected CRM current, in a routine too
+        # (docs/adr/2026-10-14-campaign-activity-keeps-the-selected-crm-current.md).
         recording = replace(
             context, offered=context.offered | {"RecordCampaignInCrm", "EditCrmRecord"}
         )

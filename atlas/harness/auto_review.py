@@ -1,4 +1,6 @@
-"""Auto Review: one side call that checks an action that can change something before it runs."""
+"""Auto Review: one side call that checks an action that can change something before it runs.
+
+See docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md."""
 
 import asyncio
 import json

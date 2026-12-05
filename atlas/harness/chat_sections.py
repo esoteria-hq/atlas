@@ -101,7 +101,8 @@ WHO_YOU_ARE = (
 )
 
 # A chat talks only through SendToUser
-# (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md), and the voice memo pointer
+# (docs/adr/2026-11-04-atlas-speaks-voice-memos-with-deepgram-aura-2.md).
 HOW_A_TURN_WORKS = (
     "## How a turn works\n"
     "SendToUser is your only user-visible output. Plain assistant text is private and never "

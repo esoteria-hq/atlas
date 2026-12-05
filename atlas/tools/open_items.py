@@ -338,7 +338,9 @@ def maintain(
     rep_directed: bool = True,
     stopped: list[str] | None = None,
 ) -> str:
-    """Apply one document operation."""
+    """Apply one document operation. Work the user isn't directing never adds work beside an
+    outcome they paused or stopped, nor an item beside an open one citing its sources unless
+    `separate_from` names it."""
     task = context.task
     now = context.clock().timestamp()
     if task is None or not tasks.owned(context.database, task, now=now):

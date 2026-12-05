@@ -1,4 +1,6 @@
-"""What an app action may do, by its app's sheet in the apps table and the words of its name."""
+"""What an app action may do, by its app's sheet in the apps table and the words of its name.
+
+Never an MCP server's annotations: paid reveals have been found annotated read-only."""
 
 import math
 import re

@@ -1,5 +1,7 @@
 """A coding job on the user's Mac
-(docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md)."""
+(docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
+
+See docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md."""
 
 import hashlib
 import json

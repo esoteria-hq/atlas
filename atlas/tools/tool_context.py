@@ -115,6 +115,7 @@ class ToolContext:
     providers: object | None = None
     cloud_computer: object | None = None
     web: object | None = None
+    # Speech to text for a recording the user sent; None when the server has no Deepgram key.
     transcriber: object | None = None
     blitz: object | None = None
     trigger: str = ""
@@ -125,11 +126,14 @@ class ToolContext:
     stopped: asyncio.Event | None = None
     waiting: StepWaiting | None = None
     devices: object | None = None
+    # The API a new coding job's calls go through the model relay on; None where nothing asks before
+    # a launch.
     coding_wire: Callable[[bool], ModelWire | NoModel] | None = None
     task: Task | None = None
     instruction_revision: str | None = None
     delegate: Delegator | None = None
     authorize: Authorizer | None = None
+    # None outside the API.
     card_desk: CardDesk | None = None
     prepare_review: ActionReviewer | None = None
     authority_guard: Callable[[], None] | None = None
@@ -148,6 +152,7 @@ class ToolContext:
     skill_roots: list[tuple[str, Path]] = field(default_factory=list[tuple[str, Path]])
     skill_refresh: dict[str, object] = field(default_factory=dict[str, object])
     tool_catalog: list[JsonObject] = field(default_factory=list[JsonObject])
+    # Pinned definitions left out because no Mac on the line served them; a call runs once one does.
     left_out: tuple[JsonObject, ...] = ()
     evidence_sources: tuple[SourceRef, ...] = ()
     auto_review: AutoReviewer | None = None

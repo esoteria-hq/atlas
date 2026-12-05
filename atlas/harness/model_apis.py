@@ -47,7 +47,8 @@ KIMI = ModelApi(
         "max": "max",
     },
 )
-# DeepSeek refuses a call sent back without reasoning text before it
+# DeepSeek streams reasoning as reasoning_text, ignores prompt_cache_key (its cache is by prefix),
+# and refuses a call sent back without reasoning text before it
 # (api-docs.deepseek.com/guides/responses_api.md).
 DEEPSEEK = ModelApi(
     "DeepSeek",
@@ -67,6 +68,8 @@ DEEPSEEK = ModelApi(
         "max": "max",
     },
 )
+# Gemini's own generateContent, which only the video Subagents call; it takes no Responses API
+# request.
 GEMINI = ModelApi(
     "Gemini",
     "https://generativelanguage.googleapis.com/v1beta",

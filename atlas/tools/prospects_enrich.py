@@ -1,4 +1,6 @@
-"""`FindApolloEmails`: work emails for a prospect list from Apollo, on a `credits.spend` card."""
+"""`FindApolloEmails`: work emails for a prospect list from Apollo, on a `credits.spend` card.
+
+It returns at once (docs/adr/2026-10-09-proposing-never-blocks-a-run.md)."""
 
 import json
 from typing import Any, cast

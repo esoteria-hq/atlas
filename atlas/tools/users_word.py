@@ -1,5 +1,7 @@
 """`users_word`: the user's own words, quoted exactly, which a tool takes as the user asking for a
-change Atlas wouldn't make on its own."""
+change Atlas wouldn't make on its own.
+
+See docs/adr/2026-10-25-a-forgotten-person-stays-forgotten.md."""
 
 import sqlite3
 

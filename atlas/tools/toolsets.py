@@ -46,7 +46,8 @@ ROLODEX_READS = (
 ROLODEX_CHANGES = ("UpdateRolodex", "ListRolodexHistory")
 ROLODEX_PAGES = (*ROLODEX_READS, *ROLODEX_CHANGES)
 ROLODEX_NOTE = "LeaveRolodexNote"
-# Each source is read by one job (docs/adr/2026-10-31-each-source-is-read-by-one-job.md).
+# Each source is read by one job (docs/adr/2026-10-31-each-source-is-read-by-one-job.md), but
+# Glances, which both hourly jobs read (docs/adr/2026-11-05-both-hourly-jobs-read-glances.md).
 ROLODEX_READING = (
     "SearchEmailThreads",
     "ReadEmailThread",
@@ -405,7 +406,8 @@ _TOOLSETS: dict[str, tuple[str, ...]] = {
         READS_CODING_TOOL_SETUP,
     ),
     # Compose hands no work to a Subagent
-    # (docs/adr/2026-11-04-compose-works-without-the-cloud-computer.md).
+    # (docs/adr/2026-10-30-atlas-coordinates-and-delegates-past-two-rounds.md,
+    # docs/adr/2026-11-04-compose-works-without-the-cloud-computer.md).
     "compose": (
         *(
             name
@@ -419,7 +421,8 @@ _TOOLSETS: dict[str, tuple[str, ...]] = {
         RULE_PROPOSE,
     ),
     # Its CRM edits go straight through
-    # (docs/adr/2026-10-15-atlas-edits-crm-records-without-a-card.md).
+    # (docs/adr/2026-10-15-atlas-edits-crm-records-without-a-card.md), and it manages routines
+    # with `UpdateRoutine` (docs/adr/2026-10-29-routines-save-without-a-yes.md).
     "proactive": (
         *_UNASKED_READS,
         LEAVE_LOGIN_CARD,

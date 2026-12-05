@@ -11,6 +11,7 @@ from atlas.memory.threats import scan_for_threats
 from atlas.store import rolodex_pages as pages
 from atlas.store.rolodex_index_lines import index_entry
 
+# Characters of index lines.
 BUDGET = 6_000
 MAP_BUDGET = 6_000
 HEADER = "The Rolodex's index (index.md)"

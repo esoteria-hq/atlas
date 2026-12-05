@@ -1,5 +1,8 @@
 """A SendToUser call read as the message the user sees, or as the question its widget asks
-(docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md)."""
+(docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+
+See docs/adr/2026-11-02-a-question-goes-last-and-ends-the-turn.md and
+docs/adr/2026-11-07-info-cards-show-by-id.md."""
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace

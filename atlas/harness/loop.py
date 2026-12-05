@@ -98,6 +98,7 @@ from atlas.tools.registry import (
 
 logger = logging.getLogger(__name__)
 
+# Output is billed as produced, so the cap costs nothing.
 RUN_ANSWER_TOKENS = 16_000
 
 type ToolAnswers = Callable[[str, str], ToolOutcome]

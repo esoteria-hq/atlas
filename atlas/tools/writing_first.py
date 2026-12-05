@@ -1,4 +1,7 @@
-"""SetWritingFirst: the user's word on Atlas writing to them first (GLOSSARY: Writing first)."""
+"""SetWritingFirst: the user's word on Atlas writing to them first (GLOSSARY: Writing first).
+
+Only work the user's own words started changes it
+(docs/adr/2026-11-09-the-users-word-on-writing-first-is-a-setting.md)."""
 
 import json
 

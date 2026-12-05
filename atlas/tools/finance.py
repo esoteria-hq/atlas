@@ -1,4 +1,7 @@
-"""The user's money apps (docs/adr/2026-10-12-every-finance-change-waits-for-a-finance-card.md)."""
+"""The user's money apps (docs/adr/2026-10-12-every-finance-change-waits-for-a-finance-card.md).
+
+The Round's work never runs these tools
+(docs/adr/2026-11-18-the-round-never-reads-money-apps.md)."""
 
 import json
 

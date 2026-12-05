@@ -1,6 +1,8 @@
 """Atlas's file tools, Hermes's four: `Read`, `SearchFiles`, `WriteFile` and `EditFile`, over one
 set of folders (docs/adr/2026-10-31-one-home-folder-on-the-cloud-computer.md;
-docs/adr/2026-10-10-atlas-files-are-saved-results-and-the-cloud-computers-folders.md)."""
+docs/adr/2026-10-10-atlas-files-are-saved-results-and-the-cloud-computers-folders.md).
+
+See docs/adr/2026-10-14-the-notepad-lives-on-the-server.md."""
 
 import asyncio
 import fnmatch

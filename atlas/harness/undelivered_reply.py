@@ -1,5 +1,8 @@
 """The undelivered-reply step reminder
-(docs/adr/2026-11-07-an-undelivered-result-is-reminded-once.md)."""
+(docs/adr/2026-11-07-an-undelivered-result-is-reminded-once.md).
+
+See also docs/adr/2026-11-11-a-chat-tells-every-update-and-never-narrates-a-wait.md and
+docs/adr/2026-11-16-a-woken-runs-words-reach-the-user-only-through-send-to-user.md."""
 
 import json
 import sqlite3

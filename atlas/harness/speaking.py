@@ -1,5 +1,10 @@
 """A chat run that talks to the user only through SendToUser
-(docs/adr/2026-11-11-a-chat-tells-every-update-and-never-narrates-a-wait.md)."""
+(docs/adr/2026-11-11-a-chat-tells-every-update-and-never-narrates-a-wait.md).
+
+A wait is never narrated, a woken run's words reach the user only through SendToUser, and a stall
+notice always is sent
+(docs/adr/2026-11-16-a-woken-runs-words-reach-the-user-only-through-send-to-user.md,
+docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md)."""
 
 import sqlite3
 from collections.abc import AsyncGenerator, Callable, Mapping

@@ -36,6 +36,8 @@ class Limits:
 
     first_token: float
     idle: float
+    # Set while a reasoning item is open on an API that keeps its thinking to itself (OpenAI); None
+    # for one that streams it (DeepSeek, Kimi), where silence is a stall.
     thinking: float | None
 
     @classmethod

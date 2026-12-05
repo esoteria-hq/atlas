@@ -1,5 +1,8 @@
 """Replacing a OneDrive Word or PowerPoint Drive file's content with a follow-up change
-(docs/adr/2026-10-21-office-files-live-in-the-reps-drive.md)."""
+(docs/adr/2026-10-21-office-files-live-in-the-reps-drive.md).
+
+Graph can't edit those files piecemeal, so the whole content is replaced while the file's eTag still
+holds."""
 
 import dataclasses
 from dataclasses import dataclass

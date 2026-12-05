@@ -1,5 +1,7 @@
 """A waiting card's editable fields rewritten as the user asked in words, by one strict-JSON side
-call."""
+call.
+
+See docs/adr/2026-10-13-a-spoken-approve-sends-everyday-cards-only.md."""
 
 import json
 from collections.abc import Mapping

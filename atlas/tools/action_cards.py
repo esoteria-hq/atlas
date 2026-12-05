@@ -30,7 +30,9 @@ class Call:
 
 @dataclass(frozen=True)
 class Line:
-    """One labelled line."""
+    """One labelled line. `at` is a dotted path in the call's arguments, or in its target when it
+    starts "target."; a tuple of keys for a key holding a dot. `was` is where the value it
+    replaces is; `shown` returning None leaves the line out."""
 
     label: str
     at: str | tuple[str, ...]
@@ -40,7 +42,8 @@ class Line:
 
 @dataclass(frozen=True)
 class ActionCard:
-    """How one write's card reads."""
+    """How one write's card reads. `heading` names values as {path}, or {path|words} for words said
+    when the call holds none. Every argument not `quiet` and shown on no line gets its own line."""
 
     app: str
     heading: str

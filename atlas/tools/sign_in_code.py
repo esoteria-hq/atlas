@@ -51,6 +51,7 @@ from atlas.tools.sign_in_order import SIGN_IN_ORDER
 from atlas.tools.users_chat import in_users_chat
 from atlas.web_origins import web_origin
 
+# Seconds before the mailboxes are looked in once more.
 LOOK_AGAIN_AFTER = 15.0
 _LOOKED_BACK = 10 * 60
 _CLOCKS_APART = 5

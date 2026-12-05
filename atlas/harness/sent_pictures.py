@@ -1,5 +1,7 @@
 """The pictures each session's messages were sent with, kept in this process's memory and never
-stored."""
+stored.
+
+See docs/adr/2026-11-05-the-session-context-is-the-first-message.md."""
 
 from collections import OrderedDict
 from collections.abc import Mapping, Sequence

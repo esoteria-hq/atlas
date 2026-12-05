@@ -1,6 +1,8 @@
 """SendToUser: the one way Atlas's words reach the user in a chat
 (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md;
-docs/adr/2026-11-02-a-question-goes-last-and-ends-the-turn.md)."""
+docs/adr/2026-11-02-a-question-goes-last-and-ends-the-turn.md).
+
+See docs/adr/2026-11-07-info-cards-show-by-id.md."""
 
 import json
 import re

@@ -194,7 +194,8 @@ async def once(
 
 def users_claude() -> Path | None:
     """The user's own Claude Code program: `claude` on the engine's PATH, else where its installers
-    put it; None when it isn't installed."""
+    put it; None when it isn't installed. Never the copy the Agent SDK bundles, which the user
+    never installed."""
     if found := shutil.which("claude"):
         return Path(found)
     places = (Path(place).expanduser() for place in INSTALL_PLACES)
