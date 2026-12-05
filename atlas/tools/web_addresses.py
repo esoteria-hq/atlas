@@ -19,16 +19,20 @@ from atlas.tools.arguments import addresses, text
 from atlas.tools.registry import JsonObject, ToolContext
 from atlas.tools.tool_outcome import parse_arguments
 
+# A host as DNS allows it. It starts only where no label or dot runs on before it, and each label
+# and the label count are bounded, so a scan tries each start once and over a bounded stretch:
+# unbounded, a long text without an address took time growing with its square.
+_HOST = r"(?<![a-z0-9.-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){1,126}[a-z]{2,63}"
 # A web address as people and pages write it: with its scheme, or a host with or without a page.
 _ADDRESS = re.compile(
-    r"(?:https?://)?(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?::\d+)?(?:[/?#][^\s\"'<>]*)?",
+    rf"(?:https?://)?{_HOST}(?::\d+)?(?:[/?#][^\s\"'<>]*)?",
     re.IGNORECASE,
 )
 # An address a search's words could make the provider open: with its scheme, or a host with a
 # port, page, query or fragment (after a closing dot, too). A host alone is a word people search
 # for.
 _OPENABLE = re.compile(
-    r"https?://\S+|(?:[a-z0-9-]+\.)+[a-z]{2,}\.?(?::\d+|[/?#\\])\S*",
+    rf"https?://\S+|{_HOST}\.?(?::\d+|[/?#\\])\S*",
     re.IGNORECASE,
 )
 # What ends a sentence or closes a bracket after an address, never part of it.
