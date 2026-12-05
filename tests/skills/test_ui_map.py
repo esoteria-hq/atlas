@@ -19,8 +19,17 @@ def _source(name: str) -> str:
 _COMMENT = re.compile(r"^\s*(//|/\*|\*|\{/\*)")
 
 
+_JSX_ENTITIES = {"&apos;": "'", "&quot;": '"', "&amp;": "&", "&nbsp;": " "}
+
+
 def _drawn(name: str) -> str:
     return "\n".join(line for line in _source(name).splitlines() if not _COMMENT.match(line))
+
+
+def _drawn_words(source: str | list[str]) -> str:
+    names = [source] if isinstance(source, str) else source
+    drawn = "\n".join(_drawn(name) for name in names)
+    return re.sub("|".join(_JSX_ENTITIES), lambda m: _JSX_ENTITIES[m[0]], drawn)
 
 
 def _sections() -> set[str]:
@@ -49,7 +58,7 @@ def test_every_rows_words_are_in_the_file_that_draws_them() -> None:
         (surface, row["anchor"], words)
         for surface, row in ROWS
         for words in [row["label"], *row.get("controls", []), *filter(None, [row.get("confirm")])]
-        if words not in _source(row["source"])
+        if words not in _drawn_words(row["source"])
     ]
     assert missing == []
 

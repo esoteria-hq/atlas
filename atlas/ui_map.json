@@ -1,5 +1,5 @@
 {
-  "about": "Atlas's desktop app, as desktop/src/renderer/app draws it. Each row's source is the file under desktop/src/renderer/app that shows its label, controls and confirm (tests/skills/test_ui_map.py). A link opens its page or Settings section when written in a chat answer as a markdown link.",
+  "about": "Atlas's desktop app, as desktop/src/renderer/app draws it. Each row's source is the file under desktop/src/renderer/app, or the list of files, that draws its label, controls and confirm (tests/skills/test_ui_map.py). A link opens its page or Settings section when written in a chat answer as a markdown link.",
   "surfaces": [
     {
       "id": "sidebar",
@@ -32,7 +32,7 @@
       "link": "#atlas/home",
       "rows": [
         {"anchor": "ask", "label": "Ask Atlas", "path": "Home › Ask Atlas", "about": "A box to ask Atlas anything; it starts a chat.", "controls": ["Ask Atlas"], "link": "#atlas/home/ask", "source": "home/AskBox.tsx"},
-        {"anchor": "holding-up", "label": "Holding Atlas's work up", "path": "Home › Holding Atlas's work up", "about": "What only the user can unblock right now: a card, a question, a sign-in.", "link": "#atlas/home/holding-up", "source": "home/HomeNeeds.tsx"}
+        {"anchor": "holding-up", "label": "Stopping Atlas", "path": "Home › Stopping Atlas", "about": "What only the user can unblock right now: a card, a question, a sign-in.", "link": "#atlas/home/holding-up", "source": "home/HomeNeeds.tsx"}
       ]
     },
     {
@@ -51,7 +51,7 @@
       "rows": [
         {"anchor": "message-box", "label": "Message Atlas", "path": "A chat › the box at the bottom", "about": "Type or say a message. While Atlas works, the same key is Stop; Escape stops too.", "controls": ["Send", "Stop"], "source": "session/Composer.tsx"},
         {"anchor": "cloud-computer-entry", "label": "Cloud computer", "path": "A chat › Cloud computer, beside its title", "about": "In a chat that used Atlas's cloud computer: whether it is sleeping, waking up or awake, lit while Atlas is on it. Clicking it shows the Screen in the side pane, only to watch.", "source": "session/CloudComputerEntry.tsx"},
-        {"anchor": "cloud-computer-card", "label": "Cloud computer", "path": "A chat › the card under an answer when Atlas asks for a step on its cloud computer", "about": "Atlas needs the user for a sign-in, a code or a step only they can do: Take over hands them its mouse and keyboard; Skip or I'm done give it back. Once answered it settles to one line with Open computer.", "controls": ["Take over", "Skip", "I'm done", "Open computer"], "source": "session/CloudComputerCard.tsx"}
+        {"anchor": "cloud-computer-card", "label": "Cloud computer", "path": "A chat › the card under an answer when Atlas asks for a step on its cloud computer", "about": "Atlas needs the user for a sign-in, a code or a step only they can do: Take over hands them its mouse and keyboard; Skip or I'm done give it back. Once answered it settles to one line with Open computer.", "controls": ["Take over", "Skip", "I'm done", "Open computer"], "source": ["session/CloudComputerCard.tsx", "screen/screen-words.ts"]}
       ]
     },
     {
@@ -59,8 +59,8 @@
       "title": "The side pane",
       "about": "The pane to the right of a chat: the Screen of the cloud computer, or a file Atlas made or the user opened, one at a time.",
       "rows": [
-        {"anchor": "screen", "label": "Screen", "path": "A chat › Cloud computer › the side pane", "about": "The cloud computer live. Take over gives the user its mouse and keyboard; Hand back gives them back.", "controls": ["Take over", "Hand back"], "source": "side-pane/SidePane.tsx"},
-        {"anchor": "file", "label": "Save to Drive", "path": "A chat › a file card › the side pane", "about": "A file's preview, with Download and Save to Drive.", "controls": ["Download", "Save to Drive"], "source": "side-pane/SidePane.tsx"},
+        {"anchor": "screen", "label": "Screen", "path": "A chat › Cloud computer › the side pane", "about": "The cloud computer live. Take over gives the user its mouse and keyboard; Hand back gives them back.", "controls": ["Take over", "Hand back"], "source": ["side-pane/SidePane.tsx", "screen/screen-words.ts"]},
+        {"anchor": "file", "label": "Preview", "path": "A chat › a file card › the side pane", "about": "A file's preview, with Download; a file in the user's Drive shows Open in its app instead. Save to Drive is on the file's page in Documents.", "controls": ["Download"], "source": "side-pane/SidePane.tsx"},
         {"anchor": "expand", "label": "Expand", "path": "The side pane › Expand", "about": "The pane takes the page; Show the chat brings the chat back. Close shuts the pane.", "controls": ["Expand", "Show the chat", "Close"], "source": "side-pane/SidePane.tsx"}
       ]
     },
@@ -89,7 +89,7 @@
       "link": "#atlas/routines",
       "rows": [
         {"anchor": "your-routines", "label": "Your routines", "path": "Sidebar › Routines › Your routines", "about": "The user's routines. Open one to see its runs, pause, resume or delete it.", "link": "#atlas/routines/your-routines", "source": "routines/RoutinesPage.tsx"},
-        {"anchor": "pause", "label": "On or off", "path": "Sidebar › Routines › a routine's switch", "about": "Each routine's switch, named for it: off stops it running until it is switched on again.", "link": "#atlas/routines", "source": "routines/RoutineRows.tsx", "inside_an_item": true},
+        {"anchor": "pause", "label": "Off", "path": "Sidebar › Routines › a routine's switch", "about": "Each routine's switch, named for the routine: off stops it running until it is switched on again, and the routine reads Off.", "link": "#atlas/routines", "source": "routines/RoutinesPage.tsx", "inside_an_item": true},
         {"anchor": "delete", "label": "Delete this routine?", "path": "Sidebar › Routines › a routine › Delete", "about": "Deletes a routine; the question asks first.", "confirm": "Delete this routine?", "link": "#atlas/routines", "source": "routines/RoutineRows.tsx", "inside_an_item": true},
         {"anchor": "templates", "label": "Templates", "path": "Sidebar › Routines › Say a routine › Templates", "about": "Starts a routine from a ready-made one, in the new routine's Templates tab. Saying what and when in a chat makes one too.", "controls": ["Templates"], "link": "#atlas/routines/templates", "source": "routines/NewRoutine.tsx", "anchor_source": "routines/RoutinesPage.tsx"},
         {"anchor": "suggested", "label": "Suggested by Atlas", "path": "Sidebar › Routines › Suggested by Atlas", "about": "Routines Atlas suggests from how the user works.", "link": "#atlas/routines/suggested", "source": "routines/RoutinesPage.tsx"},
@@ -108,7 +108,7 @@
         {"anchor": "add-more", "label": "Add an app", "path": "Sidebar › Connectors › Add an app", "about": "Apps to connect, under section keys: All, or one kind.", "controls": ["Sections"], "link": "#atlas/connectors/add-more", "source": "connectors/AddAnApp.tsx"},
         {"anchor": "actions", "label": "Actions", "path": "Sidebar › Connectors › Manage (an account) › Actions", "about": "What Atlas may do in that account, one row per action: Always allow skips Auto Review, Auto-review lets a check look first, Needs approval always brings a card, and a switch turns an action off. A row that sends offers Drafts off: send without showing a draft first. Payments, deletes, access changes and sends to many people always come to the user.", "controls": ["Always allow", "Auto-review", "Needs approval", "Find an action"], "link": "#atlas/connectors", "source": "connectors/ConnectorActions.tsx", "inside_an_item": true},
         {"anchor": "disconnect", "label": "Disconnect", "path": "Sidebar › Connectors › Manage (an account) › Disconnect", "about": "Disconnects the account after a confirm; an app's sign-in or key is deleted from Atlas after a while, and a custom MCP connection is removed at once.", "controls": ["Disconnect", "Keep it connected"], "link": "#atlas/connectors", "source": "connectors/manage-panel.tsx", "inside_an_item": true},
-        {"anchor": "custom", "label": "Custom MCP connections", "path": "Sidebar › Connectors › Custom MCP connections", "about": "An MCP server the user adds by its address.", "link": "#atlas/connectors/custom", "source": "connectors/CustomMcp.tsx"},
+        {"anchor": "custom", "label": "Add a custom connector", "path": "Sidebar › Connectors › Add a custom connector", "about": "Adds an MCP server by its address.", "link": "#atlas/connectors/custom", "source": "connectors/CustomMcp.tsx"},
         {"anchor": "monitoring", "label": "Monitoring", "path": "Sidebar › Connectors › Monitoring", "about": "Which apps tell Atlas the moment something changes.", "link": "#atlas/connectors", "source": "connectors/SourceMonitoring.tsx", "inside_an_item": true},
         {"anchor": "files", "label": "Drop a contacts CSV", "path": "Sidebar › Connectors › Drop a contacts CSV", "about": "Hands Atlas a contacts file or the user's LinkedIn connections.", "controls": ["Drop a contacts CSV", "Drop your LinkedIn connections"], "link": "#atlas/connectors/files", "source": "connectors/OtherWaysIn.tsx"}
       ]
@@ -139,7 +139,7 @@
         {"anchor": "texts", "label": "Texts", "path": "Settings › Auto-review › Texts", "about": "How texts from the user's Mac go: every text asks first unless one of the two rows below lets it go.", "link": "#atlas/settings/reach/texts", "source": "settings/TextSends.tsx"},
         {"anchor": "text-anyone", "label": "Text anyone without asking", "path": "Settings › Auto-review › Texts › Text anyone without asking", "about": "A switch, off by default: on, every text goes without a card.", "controls": ["Text anyone without asking"], "link": "#atlas/settings/reach/text-anyone", "source": "settings/TextSends.tsx"},
         {"anchor": "text-people", "label": "People Atlas can text without asking", "path": "Settings › Auto-review › Texts › People Atlas can text without asking", "about": "The people added when the user pressed Always allow on a text, each with Remove.", "controls": ["Remove"], "link": "#atlas/settings/reach/text-people", "source": "settings/TextSends.tsx"},
-        {"anchor": "mac-apps", "label": "Apps on your Mac", "path": "Settings › Auto-review › Apps on your Mac", "about": "The apps on the user's Mac they always allow Atlas to use, each with Remove.", "controls": ["Remove"], "link": "#atlas/settings/reach/mac-apps", "source": "settings/MacAppGrants.tsx"}
+        {"anchor": "mac-apps", "label": "Always allowed", "path": "Settings › Auto-review › Apps on your Mac", "about": "The apps on the user's Mac they always allow Atlas to use, each with Remove.", "controls": ["Remove"], "link": "#atlas/settings/reach/mac-apps", "source": "settings/MacAppGrants.tsx"}
       ]
     },
     {
