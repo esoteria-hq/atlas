@@ -226,7 +226,9 @@ export const SKILL_NAMES = [
 ];
 
 /** A pretend gh: signed in unless told otherwise, opening pull request 7, whose state (OPEN,
- * MERGED or CLOSED) is what the test wrote to `FAKE_GH_PR_STATE`; none fails. */
+ * MERGED or CLOSED) is what the test wrote to `FAKE_GH_PR_STATE` (asked with --jq) and whose whole
+ * view is what it wrote to `FAKE_GH_PR_VIEW`; none fails. Its comments on lines, read through
+ * `gh api`, are the lines the test wrote to `FAKE_GH_REVIEW_COMMENTS`, none when there is none. */
 const GH = `#!/bin/sh
 echo "$@" >> "$FAKE_GH_LOG"
 while [ -n "$FAKE_GH_GATE" ] && [ -e "$FAKE_GH_GATE" ]; do sleep 0.05; done
@@ -234,7 +236,11 @@ case "$1 $2" in
   "auth status") [ -n "$FAKE_GH_SIGNED_OUT" ] && exit 1; exit 0;;
   "pr create") for word; do [ "$previous" = "--body-file" ] && cat "$word" >> "$FAKE_GH_LOG"; previous=$word; done
     echo "https://github.com/acme/site/pull/7";;
-  "pr view") cat "$FAKE_GH_PR_STATE" 2>/dev/null || { echo "no pull requests found" >&2; exit 1; };;
+  "pr view") case "$*" in
+      *--jq*) cat "$FAKE_GH_PR_STATE" 2>/dev/null || { echo "no pull requests found" >&2; exit 1; };;
+      *) cat "$FAKE_GH_PR_VIEW" 2>/dev/null || { echo "no pull requests found" >&2; exit 1; };;
+    esac;;
+  "api "*) [ -e "$FAKE_GH_REVIEW_COMMENTS" ] && cat "$FAKE_GH_REVIEW_COMMENTS"; exit 0;;
 esac
 `;
 
@@ -325,6 +331,8 @@ export function mac(
     FAKE_AGENT_TOKEN: join(scratch, "token.log"),
     FAKE_GH_LOG: join(scratch, "gh.log"),
     FAKE_GH_PR_STATE: join(scratch, "pr-state"),
+    FAKE_GH_PR_VIEW: join(scratch, "pr-view.json"),
+    FAKE_GH_REVIEW_COMMENTS: join(scratch, "review-comments.jsonl"),
     FAKE_OPENCODE_CONFIG: join(scratch, "opencode.json"),
     FAKE_OPENCODE_PID: join(scratch, "opencode.pid"),
     FAKE_SKILLS_SEEN: join(scratch, "skills.seen"),
