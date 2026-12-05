@@ -20,7 +20,7 @@ it("keeps a meeting override distinct from inheritance and preserves keyboard pr
   } as const;
   writeAudioPreferences({ preferences: prefs, path });
   expect(readAudioPreferences(path)).toEqual(prefs);
-  expect(readKeyChoices(path).composeMode).toBe("tap");
+  expect(readKeyChoices(path)?.composeMode).toBe("tap");
   writeAudioPreferences({ preferences: { ...prefs, meetings: null }, path });
   expect(readAudioPreferences(path).meetings).toBeNull();
 });

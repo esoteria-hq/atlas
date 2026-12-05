@@ -57,6 +57,17 @@ function fieldsToKeep(path: string): Record<string, unknown> {
   return isRecord(raw) ? raw : {};
 }
 
+/** The file's fields, or null when it is there but can't be read now (another program holding it,
+ * on Windows): what a caller keeps for the whole launch is read again later, never taken from
+ * the defaults it would read as. */
+function readableFields(path: string): Record<string, unknown> | null {
+  try {
+    return fieldsToKeep(path);
+  } catch {
+    return null;
+  }
+}
+
 /** Saves by swapping a whole new file in, never rewriting it in place: a reader meanwhile (a
  * relaunch while the closing app saves its window, live 2026-11-06) sees the old file or the new
  * one, never an empty one it would take for a computer that hasn't onboarded. A save that fails
@@ -125,8 +136,11 @@ export function writeFoldersAsked(folders: readonly MacFolder[], path = PATH): v
   writeRaw(path, { folders_asked: MAC_FOLDERS.filter((folder) => folders.includes(folder)) });
 }
 
-export const readKeyChoices = (path = PATH): KeyChoices =>
-  keyChoicesOf(readRaw(path)["keys"], process.platform);
+/** The keys the user chose, or null when the file can't be read now. */
+export function readKeyChoices(path = PATH): KeyChoices | null {
+  const fields = readableFields(path);
+  return fields && keyChoicesOf(fields["keys"], process.platform);
+}
 
 export function writeKeyChoices(choices: KeyChoices, path = PATH): void {
   writeRaw(path, { keys: keptKeyChoices(choices) });
@@ -147,54 +161,47 @@ export function writeCapsuleInRecordings(on: boolean, path = PATH): void {
   writeRaw(path, { capsule_in_recordings: on });
 }
 
+const countOf = (taught: unknown): number =>
+  isFiniteNumber(taught) && taught > 0 ? Math.floor(taught) : 0;
+
 /** How many presses the capsule has taught the gesture on (FIX-SPEC-PILL P11): it teaches the
  * first three that heard words. */
-export const readPressesTaught = (path = PATH): number => {
-  const taught = readRaw(path)["presses_taught"];
-  return isFiniteNumber(taught) && taught > 0 ? Math.floor(taught) : 0;
-};
+export const readPressesTaught = (path = PATH): number => countOf(readRaw(path)["presses_taught"]);
 
 export function writePressesTaught(count: number, path = PATH): void {
   writeRaw(path, { presses_taught: count });
 }
 
-/** The presses taught as each press asks as its key goes down: read from the file once, then kept
- * here, and written only when a press counts (the first three). */
-export function pressesTaught(path = PATH): { taught(): number; count(): void } {
+/** A count of what was taught, as each press or answer asks: read from the file once, then kept
+ * here, and written only as one counts. A count the file couldn't give is read again at the next
+ * count, never counted on from nothing, and one that can't be saved stands for this launch. */
+function taughtCount(path: string, field: string): { taught(): number; count(): void } {
   let taught: number | null = null;
-  const now = (): number => (taught ??= readPressesTaught(path));
+  const now = (): number | null => {
+    if (taught !== null) return taught;
+    const fields = readableFields(path);
+    return fields && (taught = countOf(fields[field]));
+  };
   return {
-    taught: now,
+    taught: () => now() ?? 0,
     count: () => {
-      taught = now() + 1;
-      writePressesTaught(taught, path);
+      const was = now();
+      if (was === null) return;
+      taught = was + 1;
+      try {
+        writeRaw(path, { [field]: taught });
+      } catch {
+        // Said in the log.
+      }
     },
   };
 }
 
-/** How many answers have said how to ask more (FIX-SPEC-PILL P22): the first three do. */
-export const readAnswersTaught = (path = PATH): number => {
-  const taught = readRaw(path)["answers_taught"];
-  return isFiniteNumber(taught) && taught > 0 ? Math.floor(taught) : 0;
-};
+/** The presses taught as each press asks as its key goes down (the first three that heard words). */
+export const pressesTaught = (path = PATH) => taughtCount(path, "presses_taught");
 
-export function writeAnswersTaught(count: number, path = PATH): void {
-  writeRaw(path, { answers_taught: count });
-}
-
-/** The answers taught how to ask more, as each answer asks: read once, kept here, written only
- * when one counts (the pattern of `pressesTaught`). */
-export function answersTaught(path = PATH): { taught(): number; count(): void } {
-  let taught: number | null = null;
-  const now = (): number => (taught ??= readAnswersTaught(path));
-  return {
-    taught: now,
-    count: () => {
-      taught = now() + 1;
-      writeAnswersTaught(taught, path);
-    },
-  };
-}
+/** The answers that said how to ask more (FIX-SPEC-PILL P22): the first three do. */
+export const answersTaught = (path = PATH) => taughtCount(path, "answers_taught");
 
 /** Whether Atlas already switched open at login on here, the once it does it by itself. */
 export const readOpenAtLoginSet = (path = PATH): boolean =>
