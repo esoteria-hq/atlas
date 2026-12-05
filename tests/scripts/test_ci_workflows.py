@@ -18,7 +18,7 @@ from typing import Any, cast
 
 import pytest
 import yaml
-from ci_changes import JOBS, READ_BY_DESKTOP, SUITES
+from ci_changes import JOBS, READ_BY_DESKTOP, SUITES, is_engine_side
 from durations_from_ci import ARTIFACTS
 from release import ROOT
 from shard_times import ARTIFACT as SHARD_TIMES
@@ -322,6 +322,33 @@ def test_a_pr_runs_the_desktops_suite_on_windows_when_the_desktop_or_a_file_it_r
     assert {"desktop/", *READ_BY_DESKTOP} <= paths
     assert job["runs-on"] == "windows-latest"
     assert job["steps"][-1] == {"run": "bun run test", "working-directory": "desktop"}
+
+
+def _read_by_desktop_tests() -> set[str]:
+    """The repository's files outside desktop/ that a desktop test names by a path up and out of
+    it (`../../../atlas/…`), from the repository's root."""
+    found: set[str] = set()
+    for test in (ROOT / "desktop" / "tests").rglob("*.ts*"):
+        for up in re.findall(r"(?:\.\./)+[\w./-]+", test.read_text()):
+            path = (test.parent / up).resolve()
+            outside = path.is_relative_to(ROOT) and not path.is_relative_to(ROOT / "desktop")
+            if outside and path.exists():
+                found.add(path.relative_to(ROOT).as_posix())
+    return found
+
+
+def test_a_file_outside_the_desktop_that_its_tests_read_runs_them_on_each_computer() -> None:
+    read = _read_by_desktop_tests()
+    windows = triggers(WORKFLOWS / "windows-desktop.yml")["pull_request"]["paths"]
+
+    assert "atlas/harness/codex_program.py" in read
+    missing = [
+        path
+        for path in read
+        if not any(fnmatch.fnmatch(path, pattern.replace("**", "*")) for pattern in windows)
+    ]
+    assert missing == []
+    assert [path for path in read if is_engine_side(path)] == []
 
 
 def test_the_queue_says_which_suites_its_change_reaches() -> None:
