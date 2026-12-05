@@ -1,9 +1,4 @@
-// The capsule's orb (brand v5): the one orb engine the logo, the website and the main window use
-// (components/orb/atlas-orb.js: one engine for every render, no deviation),
-// drawn on the capsule's void (the engine's `ink` ground, as the website's void pill). At 22px it
-// speaks the small orb's light language: the sphere holds still and light passing over its dots says
-// what Atlas is doing. The engine follows Reduce Motion and the screen's pixel ratio live; held (not
-// painting) while the capsule is parked.
+// The capsule's orb: the one orb engine (components/orb/atlas-orb.js) drawn at 22px on the void.
 import { useEffect, useRef } from "react";
 import {
   type AtlasOrb,
@@ -11,10 +6,9 @@ import {
   createAtlasOrb,
 } from "../../../components/orb/atlas-orb.js";
 
-/** The orb's side in the capsule (capsule-v5.css's `.capsule-orb`). */
+/** The orb's side, as capsule-v5.css's `.capsule-orb` draws it. */
 export const ORB_PX = 22;
 
-/** What the capsule's orb can say: each is the engine state of the same name. */
 export type CapsuleOrbState = "listening" | "thinking" | "working" | "idle";
 
 export const ENGINE_STATE: Record<CapsuleOrbState, AtlasOrbState> = {
@@ -31,8 +25,6 @@ const SAYS: Record<CapsuleOrbState, string> = {
   idle: "Atlas is done",
 };
 
-/** `paused`: hold the frame on screen and paint nothing more (the parked capsule). `says`: its
- * words where the state's own say less ("Atlas is waiting for you"). */
 export function CapsuleOrb({
   state,
   paused,

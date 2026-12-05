@@ -1,6 +1,4 @@
-// Where the capsule is in a press (old Atlas AssistPill.tsx's opening, closing and rest): up with
-// a view (unfurling for its first beat), closing while its exit plays after a press ends, parked
-// once the exit is over, on the clock main parks the window by (shared/capsule-pace.ts).
+// Where the capsule is in a press: up with a view, closing while its exit plays, or parked.
 import { useRef, useState } from "react";
 import type { CapsuleView } from "../../../preload/bridge";
 import {
@@ -15,13 +13,9 @@ export type Shown = Exclude<CapsuleView, { kind: "hidden" }>;
 
 export type Stage =
   | { kind: "up"; view: Shown }
-  /** `withSheet`: a sheet leaves too, with the capsule; `fast`: Esc or a click away, one quick
-   * fade of everything. */
   | { kind: "closing"; view: Shown; withSheet: boolean; fast: boolean }
-  /** `view`: what the capsule last showed, kept invisible so its orb holds its frame. */
   | { kind: "parked"; view: Shown };
 
-/** Views with a sheet over the capsule, as main reckons them for the exit's length. */
 export function hasSheet(view: Shown): boolean {
   return (
     view.kind === "meeting-offer" ||
@@ -31,22 +25,12 @@ export function hasSheet(view: Shown): boolean {
   );
 }
 
-/** The bead: the key is down and the press hasn't begun (FIX-SPEC-PILL P2). */
-/** The bar drawn as the closed bead, the orb alone: a press whose key is down and has not begun,
- * and the bar under any sheet at rest (P33: the dots of a waiting lane would mean nothing there). */
 export const isBead = (view: Shown): boolean =>
   (view.kind === "listening" && view.bead === true) ||
   view.kind === "answer" ||
   view.kind === "questions" ||
   view.kind === "meeting-offer";
 
-/**
- * The capsule's stage, whether it is unfurling (`opening`, for CAPSULE_OPEN_MS after it comes up),
- * whether its lane alone unfurls (`unfurling`: listening grown out of the bead, which was already
- * up, so nothing fades in), and `hear`, which takes each view from main. A view after parked or
- * mid-exit comes up unfurling (the exit is dropped); hidden with `closing` plays the exit; plain
- * hidden parks at once.
- */
 export function useStage(): {
   stage: Stage;
   opening: boolean;
@@ -73,7 +57,6 @@ export function useStage(): {
       enter({ kind: "up", view: next });
       if (was.kind === "up") {
         if (isBead(was.view) && next.kind === "listening" && !next.bead) {
-          // The bead's own arrival is over or cut short: only the lane moves now.
           openTimer.cancel();
           setOpening(false);
           setUnfurling(true);
@@ -85,7 +68,6 @@ export function useStage(): {
       openTimer.start(CAPSULE_OPEN_MS, () => setOpening(false));
       return;
     }
-    // An exit outranks an entrance: a press cancelled inside its own open still leaves.
     openTimer.cancel();
     setOpening(false);
     unfurlTimer.cancel();

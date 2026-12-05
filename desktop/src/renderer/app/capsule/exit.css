@@ -1,16 +1,6 @@
-/* The capsule's open and exit (old Atlas styles/pill.css; ADR-368, ADR-617; FIX-SPEC-PILL P2, P4).
-   Timed by shared/capsule-pace.ts, written out here because CSS can't import it:
-     open    CAPSULE_OPEN_MS 170: from the closed length straight out, all movement. The bead
-             (CAPSULE_BEAD_MS 120) arrives by opacity and a 0.96 scale.
-     exit    FURL_MS 140 (the lane or line narrows to the bead), then FOLD_MS 80 (the bead fades to
-             a 0.9 scale), overlapped by FURL_OVERLAP_MS 40: CAPSULE_CLOSE_MS 180 end to end.
-     sheet   with the capsule, never before it (CAPSULE_SHEET_DELAY_MS 0): its words fade
-             SHEET_TEXT_OUT_MS 100 while it drops 8px and fades, SHEET_CLOSE_MS 140.
-     fast    Esc or a click away: everything fades, CAPSULE_FAST_MS 120, no furl.
-   Attributes carry both, since a CSS animation starts only when an element starts matching its
-   rule and the capsule stays mounted: `data-opening` on the capsule (or its lane, out of the
-   bead), `data-closing` on the stack. Each exit keyframe names only where it ends where it can,
-   so its first frame is the resting frame whatever the view. Keep comments ASCII. */
+/* The capsule's open and exit, timed by shared/capsule-pace.ts and written out here, as CSS can't
+   import it. A CSS animation starts only when an element starts matching its rule, so attributes
+   carry both. Keep comments ASCII. */
 
 .capsule[data-opening] {
   animation:
@@ -22,9 +12,6 @@
   animation: lane-unfurl 170ms var(--ease);
 }
 
-/* The bead (key down, P2), work with no Status line (P3) and the done check alone (P4): the orb's
-   slot alone in its closed capsule. When a press begins the lane unfurls out of the bead (the lane
-   carries `data-opening`; nothing fades in again). */
 .capsule[data-closed] {
   gap: 0;
   padding-left: var(--mark-pad);
@@ -74,7 +61,6 @@
   }
 }
 
-/* The done check (P4): drawn in where the orb was, in chalk. */
 .capsule-check {
   position: absolute;
   inset: 0;
@@ -106,9 +92,7 @@
   visibility: hidden;
 }
 
-/* The exit: the bar narrows by losing its content (the lane, the line, the gap, the paddings), as
-   a max-content width can't be animated and clipping the box would take its shadow with it; then
-   the bead folds from its centre. */
+/* The exit narrows the bar by losing its content: a max-content width can't be animated. */
 .capsule-stack[data-closing="alone"] .capsule,
 .capsule-stack[data-closing="with-sheet"] .capsule {
   transform-origin: center center;
@@ -132,7 +116,6 @@
   animation: words-out 100ms ease-in forwards;
 }
 
-/* The bars go out together; the narrowing lane clips them right to left. */
 .capsule-stack[data-closing] .capsule-bar {
   animation: bar-furl 90ms ease-in forwards;
 }
@@ -179,8 +162,6 @@
   }
 }
 
-/* A notice has no wave to empty and its width is its sentence's: the words go first, then the bar
-   clamps to the same closed length (and back to one line) and folds. */
 .capsule-stack[data-closing="alone"] .capsule[data-view="notice"],
 .capsule-stack[data-closing="with-sheet"] .capsule[data-view="notice"] {
   overflow: hidden;
@@ -207,8 +188,6 @@
   }
 }
 
-/* The sheet leaves with the capsule (ADR-617, P4): its words fade where they stand while it drops
-   8px and fades. Its layout holds, so nothing reflows on the way out. */
 .capsule-stack[data-closing="alone"] .sheet,
 .capsule-stack[data-closing="with-sheet"] .sheet {
   pointer-events: none;
@@ -231,15 +210,12 @@
   }
 }
 
-/* Esc or a click away (P4): one quick fade of everything, nothing travels. */
 .capsule-stack[data-closing="fast"] > * {
   pointer-events: none;
   animation: words-out 120ms linear forwards;
 }
 
-/* Reduced motion: the capsule is simply there, and every exit is a 100ms fade of the whole; the
-   check is there without its stroke. Each rule matches its moving one's specificity, as a media
-   query adds none. */
+/* Reduced motion; each rule matches its moving one's specificity, as a media query adds none. */
 @media (prefers-reduced-motion: reduce) {
   .capsule[data-opening],
   .capsule[data-opening][data-bead],

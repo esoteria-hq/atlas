@@ -1,5 +1,4 @@
-// The shape of Atlas's sounds (old Atlas apps/desktop/src/shared/cue-spec.ts): two notes a fifth
-// apart, rising when a press opens and falling when it closes; nothing here plays them.
+// The shape of Atlas's sounds: two notes a fifth apart, rising on a press's open, falling on close.
 import type { CueKind } from "../../../preload/bridge";
 
 export interface CuePartial {
@@ -9,7 +8,7 @@ export interface CuePartial {
   at: number;
   /** Seconds, attack and decay; silent after. */
   dur: number;
-  /** Peak, 0..1. Low on purpose: a cue that fires on every press must never grate. */
+  /** Peak, 0..1. */
   gain: number;
 }
 
@@ -27,7 +26,6 @@ const rise = (root: number, gain: number): CuePartial[] => [
   { freq: root * FIFTH, at: SPREAD_S, dur: 0.16, gain: gain * 0.85 },
 ];
 
-/** The same two notes the other way round, so open and close stay mirrors. */
 const fall = (root: number, gain: number): CuePartial[] => [
   { freq: root * FIFTH, at: 0, dur: 0.14, gain: gain * 0.85 },
   { freq: root, at: SPREAD_S, dur: 0.17, gain },
@@ -36,13 +34,9 @@ const fall = (root: number, gain: number): CuePartial[] => [
 export const CUE_TONES: Record<CueKind, CuePartial[]> = {
   start: rise(ROOT, 0.06),
   success: fall(ROOT, 0.055),
-  /** A close with nothing delivered: the same fall an octave down, quieter. */
   cancel: fall(ROOT / 2, 0.038),
-  /** Not delivered where the rep looked, but on the clipboard: still going, so it rises. */
   clipboard: rise(ROOT * 0.75, 0.05),
-  /** A meeting's recording stopped (old Atlas's `recording-stopped`): the close a touch louder. */
   "recording-stopped": fall(ROOT, 0.06),
-  /** A refusal: the one cue that is not a fifth, two notes a semitone apart, together. */
   error: [
     { freq: 320, at: 0, dur: 0.26, gain: 0.05 },
     { freq: 302, at: 0, dur: 0.26, gain: 0.045 },
