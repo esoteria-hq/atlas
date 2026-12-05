@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { CapsuleView } from "../../src/preload/bridge";
 import {
   ANSWER_WORD_MS,
+  CAPSULE_OPEN_MS,
   CLOSE_ALONE_MS,
   CLOSE_FAST_MS,
   CLOSE_WITH_SHEET_MS,
@@ -63,6 +64,22 @@ describe("the capsule's exit", () => {
     later(1);
 
     expect([closing, stillClosing]).toEqual(["alone", true]);
+    expect(stack()).toHaveAttribute("data-rest");
+  });
+
+  it("plays its exit for a press cancelled inside its own open, the open stopping at once", () => {
+    vi.useFakeTimers();
+    const capsule = openCapsule();
+    capsule.view({ kind: "listening" });
+    later(CAPSULE_OPEN_MS / 2);
+    const opening = document.querySelector(".capsule")?.hasAttribute("data-opening");
+
+    capsule.view({ kind: "hidden", closing: true });
+
+    expect(opening).toBe(true);
+    expect(stack()).toHaveAttribute("data-closing", "alone");
+    expect(document.querySelector(".capsule")).not.toHaveAttribute("data-opening");
+    later(CLOSE_ALONE_MS);
     expect(stack()).toHaveAttribute("data-rest");
   });
 
@@ -145,6 +162,23 @@ describe("the answer, written out", () => {
         .getAllByRole("listitem")
         .map((item) => item.textContent),
     ).toEqual(["10am", "2pm"]);
+    expect(capsule.opened).toEqual(["https://cal.example.com/x"]);
+  });
+
+  it("opens a link only through Atlas, never in its own window, and a file or script link not at all", async () => {
+    const capsule = openCapsule();
+    capsule.view(
+      answer(
+        "Read [the invite](https://cal.example.com/x), [the file](file:///etc/passwd) and [this](javascript:alert(1)).",
+      ),
+    );
+
+    await waitFor(() => expect(article()).toHaveTextContent(/and this\.$/));
+    const links = within(article()).getAllByRole("link");
+    expect(links.map((link) => link.textContent)).toEqual(["the invite"]);
+    expect(fireEvent.click(links[0] as HTMLElement)).toBe(false);
+    expect(document.querySelectorAll('a[href^="file:"], a[href^="javascript:"]')).toHaveLength(0);
+
     expect(capsule.opened).toEqual(["https://cal.example.com/x"]);
   });
 
