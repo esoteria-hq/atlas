@@ -1,10 +1,6 @@
-"""A Canvas's live sources at work (.scratch/live-pages/issues/01): each source's value as the
-Canvas draws it (the last read or set, else its snapshot), and the read of its connector sources
-when it opens in the side pane and on Refresh.
-Each read runs one of Atlas's tools that only reads (`canvas_sources.live_read`, checked
-again here, not trusted from when the Canvas was written) through the registry with the user's own
-connections, outside any run, and at most every `REFRESH_EVERY` seconds per Canvas
-(docs/adr/2026-11-02-live-canvas-sources-only-read.md)."""
+"""A Canvas's live sources at work: each source's value and the read of its connector sources.
+
+See docs/adr/2026-11-02-live-canvas-sources-only-read.md."""
 
 import asyncio
 import json
@@ -34,7 +30,6 @@ def views(
     for source in sources:
         held = kept.get(source.id)
         if held is not None and held.declared != canvas_sources.declaration(source):
-            # Kept for how an earlier version declared it.
             held = None
         came = held.as_of if held and held.as_of > 0 else None
         shown.append(
@@ -77,7 +72,6 @@ async def refresh(
 
 
 async def _answer(source: Source, read: Read) -> tuple[Json, str | None]:
-    """One source's newest value, or why there is none."""
     assert source.tool is not None
     if not canvas_sources.live_read(source.tool):
         return None, f"{source.tool} can't feed a Canvas: it isn't a read through a connection."

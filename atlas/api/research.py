@@ -1,4 +1,4 @@
-"""The rep enables public research sources without creating an account connection."""
+"""The user enables public research sources without creating an account connection."""
 
 from __future__ import annotations
 

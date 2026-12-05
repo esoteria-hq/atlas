@@ -1,8 +1,4 @@
-"""files.search and files.list for chat, answered by the engine's own Device from the folders it
-reads (`engine_files`), as a Mac answers them (desktop/src/main/mac-files/anywhere.ts) but with
-no Spotlight: a search walks the names under the folders, breadth first and bounded as the Mac's
-walk is, and looks for its words inside the files too, the newest first and bounded again, saying
-when it left some unread. Nothing where keys and sign-ins are kept is found or listed."""
+"""files.search and files.list for chat, answered by the engine's own Device."""
 
 import os
 import re
@@ -175,9 +171,6 @@ def _fits(entry: _Entry, params: FilesSearchParams, named: list[str]) -> bool:
 
 
 def _walk(reach: Reach, scopes: list[str]) -> tuple[list[_Entry], bool]:
-    """Every entry under `scopes`, breadth first, up to MOST_WALKED looked at and MOST_LOOKED
-    kept: never hidden, inside an app, nor anywhere off-limits; a link is taken where it really
-    is, and a link to a folder isn't walked into. Whether the walk was cut short."""
     found: list[_Entry] = []
     queue = deque(scopes)
     looked = 0
@@ -206,8 +199,6 @@ def _walk(reach: Reach, scopes: list[str]) -> tuple[list[_Entry], bool]:
 
 
 def _entry(reach: Reach, at: str) -> _Entry | None:
-    """The file or folder at `at` as it is now, unless it is gone, off-limits or out of the
-    folders switched on."""
     try:
         real = os.path.realpath(at)
         stats = os.stat(real)
@@ -227,8 +218,6 @@ def _reader_kind(entry: _Entry) -> str | None:
 
 
 def _looked_inside(entry: _Entry) -> bool:
-    """Whether a search looks for words inside the file: one the common reader reads, small
-    enough."""
     return (
         entry.kind != "folder"
         and entry.stats.st_size <= MOST_BYTES_INSIDE
@@ -237,8 +226,6 @@ def _looked_inside(entry: _Entry) -> bool:
 
 
 def _words_inside(entry: _Entry) -> str:
-    """The file's words, folded: a document's as the common reader converts it, a text file's
-    first TEXT_READ bytes as written; none when it can't be read."""
     kind = _reader_kind(entry) or ""
     try:
         with open(entry.real, "rb") as file:

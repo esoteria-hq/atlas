@@ -1,23 +1,7 @@
 """Secure Forms over the socket (GLOSSARY: Secure Form): `secure_form.list`, `.submit`,
 `.dismiss` and `.on_screen`, and the `secure_form.card` event.
 
-Submit carries the user's values on its own request, never in the chat's messages: they become
-`PrivateValue`s at once, the cloud computer types them into the page
-(`approvals.secure_form_fills`), and the work the form was asked for carries on with a receipt per
-field, as the user's answer; a login is saved to the Vault unless the user picked Use once
-(`approvals.secure_form_saves`), and the receipt says which. Every secret field's value is masked
-from then on in everything Atlas reads or keeps (`credential_values.remember`), so a page showing
-it back reads `[REDACTED]` to the model. Dismiss
-carries it on as declined, preserving an uncertain fill's outcome and requiring a fresh page read
-before further input.
-Before dispatch, a durable claim prevents another Submit after a lost response or engine restart;
-an uncertain form keeps Do it on the screen and Dismiss until the user resolves it. The user's
-next message in the chat ends a waiting form (`end_waiting`), as it cancels a waiting held card:
-the model reads why above that message, and nothing else wakes.
-Do it on the screen hands the user the cloud computer, and their Hand back carries it on
-(`screen_control.hand_back`). In a chat the answer resumes the chat's run; a background run's form
-is a card on Approvals, and the answer is its task's next direction
-(docs/specs/2026-10-29-cloud-computer.md, The Secure Form)."""
+See docs/specs/2026-10-29-cloud-computer.md."""
 
 from __future__ import annotations
 
@@ -65,9 +49,6 @@ _NO_LONGER = "This Secure Form no longer waits."
 _BEING_SUBMITTED = "This Secure Form is already being submitted: its answer is on the way."
 _LONGEST = 4096
 
-# The forms whose answer is under way: claimed before anything is typed, and let go once the form
-# settled (or the answer failed), so a second Submit (another window, a double click) types
-# nothing twice and presses no second Enter. The engine is one process, so memory is enough.
 _ANSWERING: set[str] = set()
 
 
@@ -228,7 +209,6 @@ def _wrote_instead(form: secure_forms.SecureForm) -> str:
 
 
 def _uncertain(form: secure_forms.SecureForm) -> str:
-    """What the model must know of a fill whose outcome is unknown; "" for any other form."""
     if form.submission_started_at is None:
         return ""
     outcome = (
@@ -272,8 +252,6 @@ async def _on_screen(connection: RpcConnection, params: SecureFormParams) -> Sec
 
 @contextlib.contextmanager
 def _answering(form_id: str) -> Generator[None]:
-    """Claim the form's answer, or refuse: another Submit, Dismiss or Do it on the screen for it is
-    under way."""
     if form_id in _ANSWERING:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, _BEING_SUBMITTED)
     _ANSWERING.add(form_id)
@@ -284,8 +262,6 @@ def _answering(form_id: str) -> Generator[None]:
 
 
 def _waiting(connection: RpcConnection, form_id: str) -> tuple[secure_forms.SecureForm, tasks.Task]:
-    """The waiting form and the work waiting on it; refused when either no longer waits, and the
-    form, if it still waited, ends."""
     form = secure_forms.find(connection.database, form_id)
     if form is None or form.state != "waiting":
         raise RpcError(RpcErrorCode.INVALID_PARAMS, _NO_LONGER)
@@ -319,8 +295,6 @@ def _carry_on(
     told: str,
     now: float,
 ) -> None:
-    """The user's answer carries the work on (`sign_in_answers.carry_on`); the form's held values
-    are forgotten once nothing can read them any more."""
     carry_on(
         connection,
         form.session_id,

@@ -1,9 +1,4 @@
-"""The ask box on a Rolodex page and on a document, kept per page: Atlas answers grounded in that
-page's own text (a document's: a brief's body or any file document's words, as Documents opens
-it), in a hidden session the page owns (store/page_asks.py), as meeting_chat.py
-does for a meeting. The old person screen's asks (kind "person", by a Rolodex id) find no page.
-`page_instructions`, `page_question`, `start_page_answer` and `kept_asks` are the words, the run
-and the reading all three kinds of page share."""
+"""The ask box on a Rolodex page and on a document, kept per page."""
 
 from __future__ import annotations
 
@@ -84,7 +79,6 @@ _KIND_LINES: dict[PageKind, str] = {
 }
 
 
-# Each kind of page in the words the model reads.
 _SAID: dict[PageKind, str] = {
     "person": "person",
     "document": "document",
@@ -108,7 +102,7 @@ def page_question(
     cut: Sequence[str] = (),
 ) -> str:
     """The question as the model reads it: the page's contents as data, headed with its kind,
-    when it was read (in the rep's zone) and what was cut for length (`cut`), then the
+    when it was read (in the user's zone) and what was cut for length (`cut`), then the
     question."""
     shortened = f"; shortened: {', and '.join(cut)}" if cut else ""
     return (
@@ -217,10 +211,7 @@ def kept_asks(connection: RpcConnection, session_id: str) -> list[AnsweredAsk]:
 async def _read(
     connection: RpcConnection, page: AskedPage
 ) -> tuple[dict[str, Any] | None, list[str]]:
-    """What the page shows as the answer's ground (None for a page Atlas can't find), and what of
-    it was cut for length."""
     if page.kind == "person":
-        # The old person screen's id: the Rolodex is pages now, and no page is found by it.
         return None, []
     if page.kind == "rolodex":
         return _rolodex_page(page.id), []
@@ -230,9 +221,6 @@ async def _read(
 async def _document(
     database: sqlite3.Connection, identity: str
 ) -> tuple[dict[str, Any] | None, list[str]]:
-    """Any document Documents lists, as its reader shows it: a brief's body, or a file's words as
-    the file reader reads them (a chat's file, a routine's report, Atlas's own work's), with the
-    file's published id for a tool to read further."""
     briefs.publish(database)
     found = written_documents.find(database, identity, config.rep_timezone())
     if found is None:

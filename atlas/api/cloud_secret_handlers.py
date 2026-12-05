@@ -1,7 +1,6 @@
 """Settings › Secrets over /ws (ws.HANDLERS takes them from CLOUD_SECRET_ANSWERS): the user's
 secrets for the cloud computer's commands, listed by name, saved and deleted
-(`store.cloud_secrets`). A value comes in only on the user's own save and never goes out; nothing
-here logs one. A Vault this Atlas can't open refuses them all as unavailable."""
+(`store.cloud_secrets`)."""
 
 from __future__ import annotations
 

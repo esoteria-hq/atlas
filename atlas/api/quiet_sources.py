@@ -1,16 +1,8 @@
 """Google's notices can come late or not at all, and Google advises reading history anyway after
-a spell with none (https://developers.google.com/workspace/gmail/api/guides/push). So a Gmail or
-Calendar reader Google is set up to tell Atlas about, that has had no notice and no good read for
-`READ_ANYWAY_AFTER`, is woken as a notice would wake it; and one with no good read for
-`UNREAD_AFTER` is unread (`store.unread_sources`): one ERROR for the episode, the alarm's count,
-and the product's health Interrupted until a read succeeds again. Microsoft is left out: Graph
-sends a `missed` lifecycle notice when it drops notices, which wakes the reader already
-(`docs/adr/2026-11-25-a-quiet-google-account-is-read-anyway.md`).
+a spell with none (https://developers.google.com/workspace/gmail/api/guides/push).
 
-Mail nothing tells Atlas about (Gmail with no push, Outlook with no subscription: only the
-server's route broker sets either up, so a Self-hosted Atlas has neither) would wait for a wake
-that never comes, so it is read again every `READ_UNTOLD_MAIL_EVERY`
-(`docs/adr/2026-11-30-mail-nothing-tells-atlas-about-is-read-every-few-minutes.md`)."""
+See docs/adr/2026-11-25-a-quiet-google-account-is-read-anyway.md and
+docs/adr/2026-11-30-mail-nothing-tells-atlas-about-is-read-every-few-minutes.md."""
 
 import logging
 import sqlite3

@@ -1,8 +1,6 @@
 """Brief notes kept before 2026-11-04 move, once, into the user's own version of each brief's skill
 (docs/adr/2026-11-04-a-lasting-change-is-the-users-own-skill.md): the version loads wherever the
-skill does, in a chat's write-up as in the brief's own run, which a note never reached. Each run
-reads what is there: a note already in the version is not written again, and a note is forgotten
-only once its version is saved, so an engine stopped halfway finishes on its next start."""
+skill does, in a chat's write-up as in the brief's own run, which a note never reached."""
 
 import base64
 import sqlite3

@@ -111,7 +111,6 @@ async def snapshot(reach: Reach, bound: Binding, resource: str) -> dict[str, Any
         elif bound.product == "transcripts":
             context["current_transcript"] = await transcript(reach, resource)
         else:
-            # In UTC, so its start can be placed in time (`graph_calendar_wakes`).
             context["current_event"] = await get(reach, resource, prefer='outlook.timezone="UTC"')
             context["coverage"] = "Current calendar occurrence; cancellation is not held evidence."
     except ProviderError as error:

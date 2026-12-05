@@ -1,13 +1,6 @@
-"""Coding jobs on the user's Mac, from the engine's end of the device line
-(docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md): the Mac's word that a job
-ended, taken only from the Device it runs on, kept as the job's end and its run woken with it, as a
-cloud computer job's end is (`store.coding_jobs`); the model relay tokens of each job running on a
-Mac on the line renewed each pass; a job waiting its turn there read each pass until the Mac says
-it started, so its card shows it working; a job whose end the Mac never told by its time limit
-taken as ended, its outcome unknown; the pull request a job's end
-names kept as its Repository's once GitHub confirms it is the job's (`coding_job_github`), so
-GitHub's news of it wakes the job's run (`github_event_wakes`); and the card's Stop of a job on
-the Mac, asked again of a quiet Mac and then kept owed."""
+"""Coding jobs on the user's Mac, from the engine's end of the device line.
+
+See docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md."""
 
 import logging
 import sqlite3
@@ -68,13 +61,9 @@ def ended_with(devices: Devices) -> Ended:
 async def follow(
     database: sqlite3.Connection, devices: Devices, now: float, using: Using | None = None
 ) -> None:
-    """Renew the tokens of the jobs running on a Mac on the line, read how each job waiting its
-    turn there stands, give up on the jobs whose end
-    no Mac told by their time limit, and, with GitHub to ask (`using`), keep each pull request a
-    job's end named. An end whose launching chat turn already completed (a job the user allowed
-    on its card) is handed to its chat as any job's is (`chat_wakes`). GitHub not answering is
-    asked again on the next pass; never raises for one job. The Stops a Mac owes are
-    `coding_job_stops`'."""
+    """Renew the tokens of the jobs running on a Mac on the line, read how each job waiting its turn
+    there stands, give up on the jobs whose end no Mac told by their time limit, and keep each pull
+    request a job's end named. Never raises for one job."""
     coding_jobs.renew_on_the_mac(database, devices.on_line(), now=now)
     for job in coding_jobs.waiting_on_the_mac(database, devices.on_line()):
         await _read_waiting(database, devices, job, now)
@@ -93,8 +82,6 @@ async def follow(
 async def _read_waiting(
     database: sqlite3.Connection, devices: Devices, job: Job, now: float
 ) -> None:
-    """Keep how a job waiting its turn on its Mac stands now; a Mac that doesn't say is asked
-    again on the next pass."""
     try:
         answered = await devices.ask(
             COMMANDS,

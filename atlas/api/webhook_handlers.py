@@ -1,4 +1,4 @@
-"""Authenticated rep setup returns a webhook secret once and exposes non-secret delivery history."""
+"""User setup of webhooks: returns a webhook secret once and exposes non-secret delivery history."""
 
 from __future__ import annotations
 

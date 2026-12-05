@@ -1,6 +1,7 @@
-"""A session as the rep sees it, stored or live: their messages, and each reply with its tool steps
-and the user's corrections in order. A reply of a run that talks through SendToUser shows only the
-messages it sent (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md)."""
+"""A session as the user sees it, stored or live: their messages, and each reply with its tool steps
+and the user's corrections in order.
+
+See docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md."""
 
 import sqlite3
 from collections.abc import Callable, Collection, Mapping, Sequence
@@ -60,7 +61,7 @@ def tool_step(
     summary: str = "",
     at: float | None = None,
 ) -> HistoryToolStep:
-    """A tool call as the rep sees it: running (`ok` None) until `finish_tool_step` gives it its
+    """A tool call as the user sees it: running (`ok` None) until `finish_tool_step` gives it its
     result."""
     words = step_words(name, arguments)
     return HistoryToolStep(
@@ -106,27 +107,18 @@ def history_messages(
     asked: Collection[str] | None = None,
     comebacks: Mapping[int, ComebackFor] | None = None,
 ) -> list[HistoryMessage]:
-    """Group the stored messages the way the rep saw them live: each run's assistant and tool
-    messages become one reply, its text and tool steps in the order they happened, and a
-    message the rep sent while the run worked sits in the reply where the run took it in. The
-    approval cards a step proposed (`cards`, by tool call id) follow that step, as they stand,
-    and the info cards a message showed (`shown_cards`, by its SendToUser call id,
-    `store.info_card_ids.shown_in`) follow that message, which shows what its send's result says
-    it showed (`as_sent`: every coding job's card). Words a run ended on that were sent for
-    it carry the coding jobs whose cards they showed (`closing_jobs`, by message id,
-    `store.closing_word_jobs.in_session`). What Atlas said by itself, with no run (`posted`), is a
-    reply of its own. A reply a hidden wake started is left out when it shows nothing, and is a
-    `comeback` when that wake is one of `comebacks` (`history_comebacks`); it shows nothing with
-    no words, no parts, and no card asked by one of its calls (`asked`, the session's calls that
-    asked a card, `store.asked_calls.in_session`; any call counts when not given)."""
+    """Group the stored messages the way the user saw them live: each run's assistant and tool
+    messages become one reply, its text and tool steps in order, and a message the user sent
+    while the run worked sits where the run took it in. The approval cards a step proposed
+    (`cards`) follow that step, and the info cards a message showed (`shown_cards`) follow that
+    message. A reply a hidden wake started is left out when it shows nothing, and is a `comeback`
+    when that wake is one of `comebacks`."""
     cards = cards or {}
     shown_cards = shown_cards or {}
     closing_jobs = closing_jobs or {}
     shown: list[HistoryMessage] = []
-    # The SendToUser calls of private messages, by call id, until their results say they worked.
     sends: dict[str, dict[str, Any]] = {}
     private_cards: dict[str, tuple[str, JsonObject]] = {}
-    # The replies hidden wakes started, by the id of the wake.
     woken: set[int] = set()
     for message in stored:
         match message.role:
@@ -140,11 +132,8 @@ def history_messages(
                         reaction=message.display_metadata.reaction,
                     )
                 )
-                # The words a correction cut short are kept marked interrupted, but the rep
-                # didn't stop the reply there.
                 reply.interrupted = False
             case "user" if message.display_metadata.hidden:
-                # A click waking Atlas: no message of the rep's, the reply it starts its own.
                 reply = _entry(message, "atlas", text="")
                 came = (comebacks or {}).get(message.id)
                 reply.comeback = None if came is None else history_comeback(came)
@@ -192,7 +181,6 @@ def history_messages(
                         shown[-1].parts,
                         call_id,
                         ok=bool(result.ok),
-                        # Shown again, so a step stored before today's words reads them too.
                         summary=shown_summary(result.summary),
                         at=message.created_at,
                     )
@@ -242,8 +230,6 @@ def history_comebacks(
 
 
 def _shown(database: sqlite3.Connection, session_id: str, wake: int, grouped: Grouping) -> bool:
-    """Whether the history shows the reply the hidden wake `wake` started: its turn read as a page
-    of one turn and grouped as the page groups it."""
     return any(entry.id == wake for entry in grouped(display_turn(database, session_id, wake)))
 
 
@@ -253,9 +239,6 @@ def history_comeback(came: ComebackFor) -> HistoryComeback:
 
 
 def _shows_something(reply: HistoryMessage, asked: Collection[str] | None) -> bool:
-    """Whether a reply a hidden wake started shows the user anything: a wake for news may end
-    in silence (a Comeback, a coding job's end), and a run let go before it began says nothing.
-    Its calls show nothing but a card one of them asked for."""
     cards = any(call in asked for call in reply.call_ids) if asked is not None else reply.call_ids
     return bool(reply.text or reply.parts or cards or reply.interrupted)
 
@@ -278,7 +261,6 @@ def _add_private_card(
 
 
 def _add_cards(parts: list[HistoryPart], call_id: str, cards: Sequence[ApprovalCard]) -> None:
-    """Put the cards right after the step that proposed them (and any cards already there)."""
     at = next(
         (
             i + 1
@@ -293,7 +275,6 @@ def _add_cards(parts: list[HistoryPart], call_id: str, cards: Sequence[ApprovalC
 
 
 def _reply_for(shown: list[HistoryMessage], message: DisplayMessage) -> HistoryMessage:
-    """The reply `message` belongs to: the one shown last, or a new one it starts."""
     last = shown[-1] if shown else None
     if last and last.role == "atlas":
         return last
@@ -303,7 +284,6 @@ def _reply_for(shown: list[HistoryMessage], message: DisplayMessage) -> HistoryM
 
 
 def _entry(message: DisplayMessage, role: MessageRole, *, text: str) -> HistoryMessage:
-    """A new entry, dated and numbered by the stored message it starts with."""
     return HistoryMessage(
         id=message.id,
         role=role,
@@ -316,14 +296,10 @@ def _entry(message: DisplayMessage, role: MessageRole, *, text: str) -> HistoryM
 
 
 def _add_turn(reply: HistoryMessage, message: DisplayMessage) -> None:
-    """One model call of the reply: its words, then the calls it made, still without results."""
     if message.content:
         reply.parts.append(HistoryText(kind="text", text=message.content))
-    # The reply's answer is what its last model call wrote, as message.complete says it.
     reply.text = message.content
-    # A stopped run's last message says so.
     reply.interrupted = message.display_metadata.interrupted
-    # The rep's thumbs are kept on the reply's first assistant message.
     if message.display_metadata.rating:
         reply.rating = message.display_metadata.rating
     for call in message.tool_calls:
@@ -340,9 +316,6 @@ def _add_private_turn(
     private_cards: dict[str, tuple[str, JsonObject]],
     jobs: tuple[str, ...],
 ) -> None:
-    """One model call of a run that talks through SendToUser: its SendToUser calls, which become
-    messages once their results say they worked, its words only when the run ended on them
-    unsent (`sent`), with the cards of the coding jobs `jobs`, and its other calls by id alone."""
     reply.interrupted = message.display_metadata.interrupted
     if message.display_metadata.rating:
         reply.rating = message.display_metadata.rating

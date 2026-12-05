@@ -1,10 +1,4 @@
-"""The user's own app with a vendor over /ws (ws.HANDLERS takes them from OWN_APP_ANSWERS): on an
-Atlas with no client of Esoteria's for a native connector (a Self-hosted Atlas), the client ID and
-secret of the app the user registered there themselves, saved or removed
-(`Providers.save_own_app`, `integrations.own_apps`). Neither while an account is connected through
-it, whose next refresh would break. Where the vendor's sign-in can't return to this Atlas (Slack),
-the token the user's own app showed connects its account instead, each token a connection. A
-secret or token comes in only on the user's own paste and never goes out; nothing here logs it."""
+"""The user's own app with a vendor over /ws, for an Atlas with no client of Esoteria's."""
 
 from __future__ import annotations
 
@@ -67,8 +61,6 @@ async def remove(connection: RpcConnection, params: OwnAppRemoveParams) -> OwnAp
 
 
 def _changeable(connection: RpcConnection, provider: str) -> str:
-    """The provider's name, as the user knows it. Raises RpcError where this Atlas offers no own
-    app with it, or while an account of the user's is connected to it."""
     name = PROVIDER_NAMES.get(provider, provider)
     steps = connection.accounts.providers.own_app_steps(provider)
     if steps is None:

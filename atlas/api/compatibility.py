@@ -1,8 +1,5 @@
 """Desktop compatibility at the HTTP and WebSocket boundary, with recovery paths preserved and
-what a browser reaches without the desktop (`auth.reached_without_the_desktop`) left alone.
-
-The website is the server's own build (the gateway serves it and names its requests in a header
-only the gateway sets, `atlas.gateway.credentials`), so it needs no desktop version."""
+what a browser reaches without the desktop (`auth.reached_without_the_desktop`) left alone."""
 
 from starlette.datastructures import Headers
 from starlette.types import ASGIApp, Receive, Scope, Send

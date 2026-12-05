@@ -94,8 +94,6 @@ type SecretAsked = Callable[[str, str], SecretRequest | None]
 # (`card_lists.work_cards_by`).
 type WorkCards = Callable[[str], list[ApprovalCard]]
 
-# The step that rewrites the work's own card: Atlas chose its Grow, Save or Answer, which each of
-# the work's approval cards shows.
 _REWRITES_THE_WORK = "PublishResultCard"
 
 
@@ -135,12 +133,7 @@ def _shown_nowhere(_card: ApprovalCard) -> None:
     return None
 
 
-# Events every client of the profile gets, attached to their session or not: the Approvals page
-# shows every card waiting, whichever session proposed it, and the chat list every chat's name as
-# it lands, often after the user has moved on to another chat.
 _TO_EVERY_CLIENT = (ApprovalRequestPayload, ApprovalUpdatePayload, SessionTitlePayload)
-# Events after which a chat's turn may stand otherwise while its run goes: a held action's card
-# raised or decided, a step waiting on the user's permission on a Mac or no longer.
 _MAY_MOVE_THE_TURN = (ApprovalRequestPayload, ApprovalUpdatePayload, ToolWaitingPayload)
 
 
@@ -186,23 +179,17 @@ class LiveSession:
         self.epoch = numbering.epoch
         self._numbers = numbers
         self._latest_seq = self._reserved_through = numbering.latest_seq
-        # Events published while no number could be reserved for them, oldest first.
         self._unnumbered: deque[BaseModel] = deque()
-        # When to try reserving again after a failed try (monotonic), and the call that will.
         self._reserve_again_at = 0.0
         self._reserving_again: asyncio.TimerHandle | None = None
         self._recent = RecentEvents(buffers, dropped_through=numbering.latest_seq)
         self._published = published
         self._run: asyncio.Task[None] | None = None
         self._control: RunControl | None = None
-        # Held while a message sent mid-run is readied for the run (its pictures prepared), so
-        # the messages sent while it works reach it in the order they came.
         self.arriving = asyncio.Lock()
         self._inflight: InflightReply | None = None
-        # The run going is quiet (`_shown`), and the steps it has waiting on a Mac's permission.
         self._quiet = False
         self._permission_waits: set[str] = set()
-        # The user's Stop was taken for the run going; its message.complete went out.
         self._stop_asked = False
         self._ended = False
         self._turn = TurnTeller(
@@ -240,7 +227,7 @@ class LiveSession:
 
     @property
     def inflight(self) -> InflightRun | None:
-        """The run going now as of the latest event: the rep's message and the reply so far."""
+        """The run going now as of the latest event: the user's message and the reply so far."""
         if self._inflight is None:
             return None
         inflight = self._inflight
@@ -255,7 +242,7 @@ class LiveSession:
         )
 
     def start_run(self, prompt: str, run: Run) -> None:
-        """Forward the run the rep's `prompt` started to the attached clients. One at a time."""
+        """Forward the run the user's `prompt` started to the attached clients. One at a time."""
         assert self._run is None, "a session runs one run at a time"
         self._inflight = InflightReply(prompt, run.quiet)
         self._control = run.control
@@ -277,7 +264,6 @@ class LiveSession:
         )
 
     def _send_turn(self, state: TurnStatePayload) -> None:
-        # A snapshot: unnumbered and never kept for replay, as a profile event is.
         params = ProfileEventParams(type=event_name(state), payload=state.model_dump(mode="json"))
         frame = ProfileEventFrame(params=params).model_dump_json()
         for client in list(self._clients):
@@ -323,7 +309,7 @@ class LiveSession:
         pictures: tuple[Picture, ...] = (),
         on_recorded: Callable[[int], None] | None = None,
     ) -> Correction:
-        """Hand the run going a message the rep sent while it works (`RunControl.correct`), with
+        """Hand the run going a message the user sent while it works (`RunControl.correct`), with
         what the model reads of it when that isn't the words alone (`told`).
 
         Raises CorrectionRefused when no run is going, or it is stopping.
@@ -361,8 +347,6 @@ class LiveSession:
             self._send(self._unnumbered.popleft())
 
     def _reserved(self, seq: int) -> bool:
-        """Whether `seq` is reserved, reserving the next block when less than half of one is
-        left and the last failed try isn't too recent."""
         left = self._reserved_through - seq
         # real clock: a retry's backoff while another process holds the database
         if left >= event_numbers.RESERVED_AHEAD // 2 or time.monotonic() < self._reserve_again_at:
@@ -382,7 +366,7 @@ class LiveSession:
         try:
             loop = asyncio.get_running_loop()
         except RuntimeError:
-            return  # off the loop: the next publish tries again
+            return
         # real clock: a retry's backoff while another process holds the database
         self._reserving_again = loop.call_later(RESERVE_AGAIN_AFTER, self._send_unnumbered)
 
@@ -406,9 +390,6 @@ class LiveSession:
             self.tell_turn()
 
     def _publish_cards(self, call_id: str) -> None:
-        """The cards the step proposed, right after its tool.complete, each in the session it
-        waits in: a Subagent's in the chat that started it, where the user is (a helper
-        passes its approval cards up to the chat), as its later updates go."""
         for card in self._proposed(self.id, call_id):
             if card.session_id == self.id:
                 self.show_card(card)
@@ -429,8 +410,6 @@ class LiveSession:
         self.publish(ApprovalRequestPayload(card=card))
 
     def _publish_work_cards(self, complete: ToolComplete) -> None:
-        """A step that rewrote the work's card: each of its waiting approval cards as it now
-        reads, so a window that heard a card before Atlas chose the work's category shows it."""
         if complete.name == _REWRITES_THE_WORK and complete.ok:
             cards = self._work_cards(self.id)
             if self._approvals_updated is not None:
@@ -448,8 +427,6 @@ class LiveSession:
         return self._recent.since(last_seen, self._latest_seq)
 
     def _publish_questions(self, start: ToolStart | None, complete: ToolComplete) -> None:
-        """A question step that worked (a SendToUser widget, or AskUserQuestion): its questions,
-        right after its tool.complete."""
         if start is None or not complete.ok:
             return
         if complete.name not in {ASK_USER_QUESTION, SEND_TO_USER}:
@@ -466,9 +443,6 @@ class LiveSession:
         )
 
     def _publish_connect(self, complete: ToolComplete) -> None:
-        """A step that worked and asked for a Connect card (AskToConnect, or a publish step whose
-        file's drive needs reconnecting) or a Secure Form (RequestUserForm): the card, right
-        after its tool.complete."""
         card = self._connect_asked(self.id, complete.call_id) if complete.ok else None
         if card is not None:
             self.publish(ConnectCardPayload(card=card))
@@ -483,10 +457,7 @@ class LiveSession:
             self.publish(SecretRequestPayload(request=secret))
 
     def _shown(self, event: RunEvent) -> bool:
-        """Whether clients are sent `event`. A quiet run (`Run.quiet`: one that talks through
-        SendToUser, or a Compose press) sends them its messages, cards, Status line and ending,
-        never its steps, reasoning or words as they stream; a Mac permission it waits on is a
-        card, so that wait is sent
+        """Whether clients are sent `event`
         (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md)."""
         if not self._quiet:
             return True
@@ -536,7 +507,6 @@ class LiveSession:
                 if self._shown(event):
                     payload = run_payloads.payload(event)
                     if isinstance(event, MessageComplete):
-                        # Words after an action, or a Check-in's, are to read: never text to type.
                         typed = event.to_type and not acted and not event.checked_in
                         calls = list(self._inflight.call_ids) if self._inflight else []
                         payload = payload.model_copy(
@@ -570,7 +540,6 @@ class LiveSession:
                     self._publish_work_cards(event)
         except Exception as error:
             if run_record.logged_with_its_run(error):
-                # Its run logged the traceback, stamped with the run and session.
                 logger.error("run in session %s failed: %r", self.id, error)
             else:
                 logger.exception("run in session %s failed", self.id)
@@ -626,15 +595,10 @@ class LiveSessions:
         self._app_shown = app_shown
         self._secret_asked = secret_asked
         self._work_cards = work_cards
-        # The user's messages being taken in now, by the desktop's id for each (sent_once.py).
         self.landing = Landing()
-        # The keyed requests being carried out now, by request key (request_keys.py).
         self.requests_going = RequestsGoing()
-        # Every client connected, attached to a session or not.
         self._connected: set[Outbox] = set()
-        # What each client hears first, as it connects (`first_tell`).
         self._first: list[Callable[[], BaseModel | None]] = []
-        # Least recently used first.
         self._sessions: OrderedDict[str, LiveSession] = OrderedDict()
 
     @property
@@ -768,7 +732,6 @@ class LiveSessions:
         return session
 
     def _published(self, session: LiveSession) -> None:
-        # A session dropped while something still published to it is no longer this registry's.
         if self._sessions.get(session.id) is session:
             self._sessions.move_to_end(session.id)
             self._drop_idle(keep=session)

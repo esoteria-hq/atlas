@@ -1,5 +1,5 @@
 """Authenticated brief generation, and Documents' reads: briefs, the documents Atlas made in the
-rep's chats and their routines' reports (`written_documents`)."""
+user's chats and their routines' reports (`written_documents`)."""
 
 from __future__ import annotations
 

@@ -206,7 +206,6 @@ async def sheets(connection: drive_reads.Reading, params: ArtifactParams) -> Art
 
 
 def _whole(database: sqlite3.Connection, file: published_files.PublishedFile) -> bytes:
-    """A kept file's bytes; never wakes the cloud computer."""
     return published_files.whole(database, file)
 
 
@@ -241,7 +240,6 @@ def view(
 
 
 def _version_of(database: sqlite3.Connection, file: published_files.PublishedFile) -> str | None:
-    """The Doc or Canvas the file is one version of, else None."""
     if file.kind == "doc":
         return docs.of_file(database, file.id)
     version = canvases.of_file(database, file.id) if file.kind == "canvas" else None
@@ -265,7 +263,6 @@ async def pdf_preview(
         asked = time.monotonic()  # real clock: the read's time limit, which the drawing shares
 
         def drawn() -> Awaitable[tuple[bytes, str]]:
-            # The Drive's own export came first: the drawing waits only what is left of the read's.
             # real clock: the read's time limit, which the drawing shares
             left = office_pages.WAIT_SECONDS - (time.monotonic() - asked)
             return office_pages.pages(connection.database, params.id, one_offs, wait=left)
@@ -308,8 +305,8 @@ class _DriveConnection(Protocol):
 async def save_to_drive(
     connection: _DriveConnection, params: ArtifactParams
 ) -> ArtifactDriveResult:
-    """The published file as a new file in the rep's first connected drive that allows it (Google
-    Drive or OneDrive, in the order the rep connected them): a spreadsheet, document or deck that
+    """The published file as a new file in the user's first connected drive that allows it (Google
+    Drive or OneDrive, in the order the user connected them): a spreadsheet, document or deck that
     isn't a Drive file yet becomes one, as the publish step places it (`drive_placing.unplaced`);
     any other file is a copy."""
     using = Using(connection.database, connection.accounts.providers, connection.accounts.clock)

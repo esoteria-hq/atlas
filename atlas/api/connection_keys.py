@@ -1,7 +1,4 @@
-"""Connecting with a key the rep pasted (connection.add_key): the key tested with one read at the
-provider and kept, as the connection's secret, only when it works; and a connection's settings,
-answers the rep gave when connecting it (connection.update), each checked against what its
-connector asks."""
+"""Connecting with a key the user pasted (connection.add_key), and a connection's settings."""
 
 import logging
 import sqlite3
@@ -40,7 +37,7 @@ async def add_key(
 ) -> ConnectionAddKeyResult:
     """The connection `params.key` makes once its test read works, with the settings given (those
     asked beside the key take their defaults when left out) and Atlas's guesses at those asked
-    after it; refused in the rep's words, nothing sent or stored, for an app switched off, and
+    after it; refused in the user's words, nothing sent or stored, for an app switched off, and
     nothing stored when the key or a setting isn't right."""
     not_offered = switched_off(params.connector)
     if not_offered is not None:
@@ -121,7 +118,7 @@ def update_settings(
     database: sqlite3.Connection, connection_id: str, settings: dict[str, str]
 ) -> ConnectionView:
     """The connection with `settings` merged into its own, each one its connector asks and an
-    answer it takes, never one asked before its sign-in (an app at the rep's own address signed
+    answer it takes, never one asked before its sign-in (an app at the user's own address signed
     in there: another address is another connection) nor a YouTube key's owning project. Raises
     NoSuchConnection, SettingRefused."""
     connection = find_connection(database, connection_id)
@@ -161,8 +158,6 @@ def update_settings(
 def _answers(
     asks: tuple[ConnectorSetting, ...], given: dict[str, str], *, with_key: bool
 ) -> dict[str, str]:
-    """`given` checked against the settings its connector asks; `with_key`, a setting asked
-    beside the key that was left out takes its default, and with none is refused."""
     by_id = {setting.id: setting for setting in asks}
     unknown = [name for name in given if name not in by_id]
     if unknown:

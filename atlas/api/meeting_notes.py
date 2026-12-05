@@ -1,14 +1,4 @@
-"""Whether the user's Meeting-notes app has notes of a meeting Atlas didn't record, so its write-up
-can start from them: a connected hosted preset whose `meeting_notes` names a tool listing the
-meetings it holds notes of (Granola's `search_meetings` or `list_meetings`), switched on and with
-that tool selected. The answer is read into one entry per meeting, as Granola writes them
-(`<meeting title="…" date="Oct 9, 2026 1:00 PM GMT+2">` with its `<known_participants>`) or as
-JSON objects with a title and a time (`meeting_at`, `date`, `start`); text that is neither holds
-no entry. A meeting has notes there when exactly one entry carries its whole title at its time
-(within the meeting, or on its day when the entry gives no time) with none of its other guests
-missing, and that entry fits no other meeting of that title; when it fits more, which notes are
-whose is unsure and nothing is written from them. The answer is read as data and never shown to
-a model."""
+"""Whether the user's Meeting-notes app has notes of a meeting Atlas didn't record."""
 
 import html
 import json
@@ -69,7 +59,6 @@ _MONTHS = {
     )
     for name in names
 }
-# A day to check a listing tool's arguments with: only their shape is checked.
 _ANY_DAY = date(2026, 1, 1)
 _TIME_KEYS = ("meeting_at", "date", "start", "start_time", "started_at")
 _PEOPLE_KEYS = ("known_participants", "participants", "attendees")
@@ -268,9 +257,6 @@ def _plain(title: str) -> str:
 
 
 def _fits(entry: Entry, meeting: Meeting, own: frozenset[str], zone: tzinfo | None) -> bool:
-    """The entry is at the meeting's time (from `EARLY` before it starts to its end; a day alone,
-    the meeting's day where it was held) and, when both name guests besides the user, shares
-    one."""
     if isinstance(entry.when, datetime):
         at = entry.when
         if at.tzinfo is None:

@@ -1,13 +1,6 @@
-"""The user's own JSON-RPC handlers on /ws (ws.HANDLERS takes them from REP_ANSWERS): the user as
-Account shows them, their name (saved, else their first Google or Microsoft connection's), that
-mailbox, their time zone and the computer it came from (said on the device line,
-atlas/devices/devices.py) and the computers signed in to their Atlas, with a rename and forgetting a
-computer when it signs out (never the engine's own Device, which signs in nowhere: its computer is
-listed once, by the app on it,
-docs/adr/2026-12-03-the-engine-reads-files-itself-where-no-mac-app-does.md); their business
-address (`atlas.business_address`), read and saved; and Privacy's two doors, every session the user
-had with Atlas, its memory of them and the Glances kept exported as one file, or forgotten for
-good."""
+"""The user's own JSON-RPC handlers on /ws: Account, business address and Privacy.
+
+See docs/adr/2026-12-03-the-engine-reads-files-itself-where-no-mac-app-does.md."""
 
 from __future__ import annotations
 
@@ -71,7 +64,6 @@ from atlas.store.users_name import users_name
 if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
 
-# The longest name Account keeps.
 _NAME_CHARS = 60
 _MAIL: tuple[MailProvider, ...] = get_args(MailProvider.__value__)
 _PLATFORMS: tuple[DevicePlatform, ...] = get_args(DevicePlatform.__value__)
@@ -96,7 +88,6 @@ async def get(connection: RpcConnection, _: RepGetParams) -> RepView:
 
 
 def _mailbox(connections: list[Connection]) -> RepMailbox | None:
-    """The first Google or Microsoft connection's mailbox."""
     for each in connections:
         provider: MailProvider | None = _known(_MAIL, each.provider)
         if provider:
@@ -118,7 +109,6 @@ def _device(stored: StoredDevice) -> RepDevice | None:
 
 
 def _known[T](choices: tuple[T, ...], value: object) -> T | None:
-    """`value` as one of `choices`, or None when it is none of them."""
     return next((choice for choice in choices if choice == value), None)
 
 
@@ -130,8 +120,6 @@ async def rename(_connection: RpcConnection, params: RepRenameParams) -> RepRena
     return RepRenameResult(name=name)
 
 
-# Older desktop apps still read and save the business address from Settings' Account; the current
-# one leaves it to chat (SaveBusinessAddress), so these stay for them.
 async def read_business_address(
     _connection: RpcConnection, _: RepBusinessAddressParams
 ) -> RepBusinessAddress:
@@ -216,7 +204,6 @@ async def export(connection: RpcConnection, _: RepExportParams) -> RepExportResu
 
 
 def _exported(connection: RpcConnection, session: stored.Session) -> ExportedSession:
-    """A session as the rep saw it: their words and Atlas's, never a tool's output."""
     return ExportedSession(
         id=session.id,
         kind="compose" if session.source == "compose" else "chat",

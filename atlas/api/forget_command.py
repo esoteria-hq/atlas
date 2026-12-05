@@ -1,10 +1,4 @@
-"""`atlas forget-everything [--next-tester]`: the Forget everything the app's button runs
-(`api.forgetting.forget`), run with the profile's engine and worker stopped, through engine parts
-built offline as `atlas serve` builds them: the profile's own providers and cloud computer (with
-its machine broker), an Agent and the live sessions with nothing running in them, and the
-background loops with none started. `profilectl reset` runs it as the profile's user to reset a
-test profile. With `next_tester`, Atlas's own past work and every brief and file it made go too
-(`store.forget_for_next_tester`)."""
+"""`atlas forget-everything`: Forget everything, run offline with the engine stopped."""
 
 import asyncio
 import sqlite3
@@ -58,9 +52,6 @@ class _Accounts:
 
 @dataclass(frozen=True)
 class _Engine:
-    """The engine parts Forget everything stops work through (`forgetting.Engine`), with nothing
-    running in them."""
-
     database: sqlite3.Connection
     agent: Agent
     sessions: LiveSessions
@@ -70,25 +61,16 @@ class _Engine:
 
 
 class _NoLearning:
-    """Your voice with no learning going, as in a stopped engine."""
-
     async def aclose(self) -> None:
         return None
 
 
 async def run(*, next_tester: bool, clock: Clock = utc_now) -> Reset:
     """Forget everything, and with `next_tester` Atlas's own past work and every brief and file it
-    made, through the profile's own providers and cloud computer.
-
-    Forget everything's hold (`forgetting.holding`) is taken first and kept to the end; then it
-    raises EngineRunning, nothing changed, while the profile's API or worker has its database
-    open (`db.leave_wal`). An API or worker started after that check starts no new work through
-    the doors that ask the hold (task pickup, a run, a job's claim, Your voice's learning), but
-    its background loops would run, since only an engine's own Forget everything pauses them:
-    `profilectl reset` keeps the units stopped meanwhile. Raises `forgetting.NotForgotten` when
-    another Forget everything holds the profile or it couldn't forget, and
-    `forgetting.NotFinished` when the forgotten bytes couldn't come off the disk. Running it again
-    ends the same."""
+    made, through the profile's own providers and cloud computer. Raises EngineRunning, nothing
+    changed, while the profile's API or worker has its database open; `forgetting.NotForgotten` when
+    another Forget everything holds the profile or it couldn't forget; `forgetting.NotFinished` when
+    the forgotten bytes couldn't come off the disk. Running it again ends the same."""
     with forgetting.holding():
         with closing(db.open_database()) as checking:
             if not db.leave_wal(checking):

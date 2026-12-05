@@ -1,8 +1,6 @@
 """The Files folders the Rolodex's readings read whole (`rolodex_reading`): the first fill reads
 every folder open while it reads the Mac's documents back, and a folder that opens after that
-fill is done is read whole by a reading of its own, once. Each reading keeps the folders it was
-handed (`rolodex_readings.folders_handed`), so a folder switched off and on again, a Mac back on
-the line or an engine restart reads nothing again."""
+fill is done is read whole by a reading of its own, once."""
 
 import sqlite3
 
@@ -11,7 +9,6 @@ from atlas.devices import local_folders
 from atlas.devices.devices import Devices
 from atlas.store import rolodex_readings
 
-# Files' folders as the user knows them, and where each is (desktop/src/main/mac-files/folders.ts).
 _FOLDERS = {
     "desktop": ("Desktop", "~/Desktop"),
     "documents": ("Documents", "~/Documents"),
@@ -29,10 +26,7 @@ def open_now(devices: Devices | None) -> frozenset[str] | None:
 
 def unread(database: sqlite3.Connection, opened: frozenset[str], now: float) -> list[str]:
     """The folders of `opened` no reading read whole, but those handed a reading that failed less
-    than an hour ago. The first fill read whole the folders it was handed at each of its readings
-    (one that opened while it carried on was read only back from where it had reached); a reading
-    of their own read the rest once it completed. A fill done before readings kept their folders
-    read every folder Files had."""
+    than an hour ago."""
     handed = rolodex_readings.folders_handed(database)
     fills = [each.folders for each in handed if each.kind == "first_fill"]
     if not fills:
@@ -48,8 +42,6 @@ def unread(database: sqlite3.Connection, opened: frozenset[str], now: float) -> 
 
 
 def _engines(folder: str) -> tuple[str, str]:
-    """A folder of the engine's own Device (the documents mounted for it), by its name and where
-    it is."""
     return local_folders.NAMES.get(folder, folder), local_folders.shown(folder)
 
 

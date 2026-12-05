@@ -1,7 +1,4 @@
-"""What the user was shown and picked of Atlas's suggestions (`suggestion.shown`,
-`suggestion.picked`; .scratch/personal-suggestions/spec.md, decision 8), recorded by the place they
-were shown in and the user's day, and the place a page's suggestions are shown in (`place_of`),
-which `page.suggest` reads what was ignored there by."""
+"""What the user was shown and picked of Atlas's suggestions."""
 
 from __future__ import annotations
 

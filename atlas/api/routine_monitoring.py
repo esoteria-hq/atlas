@@ -1,8 +1,7 @@
 """The free pre-check of a schedule that watches pages, feeds or mailboxes
 (`ScheduleTrigger.watches`): each watched source is read as its kind reads it
 (`routine_watches.WATCH_KINDS`) and compared with the last handled snapshot before any model
-call. Nothing changed: the run finishes quiet with no model call. A change reaches the run as
-Atlas's own message saying what changed and when (`research_observation_context`)."""
+call. Nothing changed: the run finishes quiet with no model call."""
 
 import difflib
 import json
@@ -30,7 +29,6 @@ from atlas.store.db import transaction
 
 
 def _watches(card: execution_cards.Card | None) -> list[Watch]:
-    """The pages and feeds the run's routine watched when it was admitted."""
     if card is None:
         return []
     trigger: dict[str, object] = json.loads(card.definition_json).get("trigger") or {}
@@ -196,7 +194,6 @@ def compare(
 
 
 def _watched(database: sqlite3.Connection, watch: Watch) -> str:
-    """What a watch reads, as its change message names it."""
     return kind_of(watch).named(database, watch)
 
 

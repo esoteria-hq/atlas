@@ -1,16 +1,7 @@
 """WS /device: a Device's line, over which the engine asks that computer to read or do something
-there (docs/adr/2026-10-10-the-server-asks-the-reps-mac-over-a-line-the-mac-opens.md).
+there (docs/adr/2026-10-10-the-server-asks-the-users-mac-over-a-line-the-mac-opens.md).
 
-The Device's first frame is its hello; the engine answers it, each change of what is switched on
-(the Mac route's switch included) and each move of its clock to another zone, with ready. From
-then on the engine sends asks and the Device answers or refuses each. An answer is checked against
-its own ask's method: one that doesn't fit fails that ask alone. Each hello, `active` and switch
-that changed what is on there or which folders of Files are open (any switch from an Atlas that
-doesn't say which are), once answered, and the line closing are told to whoever listens (the
-source bootstraps); a move of its clock or of the Mac route's switch is not. A Mac's word that a
-coding job there ended is handed on (`api.mac_coding_jobs`) and answered with `coding_job_heard`,
-so the Mac stops telling it (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
-"""
+See docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md."""
 
 import asyncio
 import itertools
@@ -53,9 +44,7 @@ from atlas.devices.devices import (
 logger = logging.getLogger(__name__)
 
 _frames: TypeAdapter[DeviceFrame] = TypeAdapter(DeviceFrame)
-# A frame that isn't one of the line's: the socket closes with "unsupported data".
 _BAD_FRAME = 1003
-# How the gateway ends a Device's line once it is signed out (atlas/gateway/relay.py).
 _SIGNED_OUT = 1008
 
 
@@ -65,8 +54,6 @@ class _BadFrame(Exception):
 
 @dataclass(frozen=True)
 class _Answer:
-    """An answer frame whose result is still to be checked against its ask's method."""
-
     id: str
     result: JsonObject
 
@@ -184,16 +171,12 @@ def _take(
 
 
 class _Gone(Exception):
-    """The Device closed the line, with `code`."""
-
     def __init__(self, code: int) -> None:
         super().__init__(code)
         self.code = code
 
 
 class _SocketLine:
-    """The engine's end of one Device's line: asks out, answers matched back by id."""
-
     def __init__(self, socket: WebSocket) -> None:
         self._socket = socket
         self._ids = itertools.count(1)
@@ -267,7 +250,6 @@ class _SocketLine:
 
 
 def _answer(raw: object) -> _Answer | None:
-    """An answer frame (`DeviceAnswer`'s shape) with its result unchecked; None for any other."""
     if not isinstance(raw, dict):
         return None
     frame = cast(dict[str, Any], raw)

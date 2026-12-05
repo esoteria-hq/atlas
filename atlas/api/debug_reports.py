@@ -1,8 +1,4 @@
-"""POST /client/debug-report: Help, Save a debug report…. The desktop posts its log, gzipped, and
-names the open chat when the user includes it; the engine answers with the report as one zip
-(`atlas.debug_report`) and keeps nothing of it. It changes nothing, so it takes no request key.
-The chat's Trace is read and masked off the event loop, a run at a time, so the app's other
-requests go on while a long chat's report is made."""
+"""POST /client/debug-report: Help, Save a debug report…."""
 
 import asyncio
 import logging
@@ -69,7 +65,6 @@ def _chat_trace(session: sessions.Session, key_file: Path) -> debug_report.Chat:
 
 
 async def _logs(request: Request) -> bytes:
-    """The request's body, refused past `MAX_LOGS_BYTES` (413) or when it isn't gzip (400)."""
     body = bytearray()
     async for chunk in request.stream():
         body += chunk

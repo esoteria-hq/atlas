@@ -1,41 +1,6 @@
 """Connecting an account: the consent link (`connection.start`) and the browser's return to
 `GET /oauth/callback`, which stores the connection and its tokens; the Rolodex's first fill starts
-once any connection exists (`atlas.api.rolodex_reading`).
-
-A link is good once, for 10 minutes, and only in the process that made it: its flow (provider,
-PKCE verifier) is held in memory under its routing state, and taken out before the code is
-exchanged, so a replay dies even when the exchange fails. A restart forgets every flow; their
-links then say to start again. The return carries no rep token: the state, which this process
-handed out once, is what authenticates it (`atlas.sign_in_return`). A sign-in an admin link
-started (`atlas.api.admin_links`) connects only while no other sign-in from that link has, and the
-connection records who signed in.
-
-Each provider's own way of signing in (its consent page and code exchange: standard OAuth with
-PKCE for Google, Microsoft and Salesforce, Slack's, HubSpot's and Pipedrive's own for them, the
-MCP way for Apollo and each app of the apps table that signs in through its MCP server, whose
-first sign-in registers the profile there) and whose account the sign-in's tokens are come from
-`atlas.integrations.providers`, so nothing here asks which provider it is. A company the return
-names beside the code (Intuit's `realmId`) goes with the tokens to that lookup.
-
-An app of the apps table switched off, or a finance provider the profile switched off, is refused
-before anything reaches it. An app at the rep's own address (n8n, ActiveCampaign) is given that
-address before its sign-in (`settings`, its setting asked before sign-in): refused in the rep's
-words, nothing sent, unless it is https on a public host (`atlas.integrations.public_address`),
-and its page then names the one host the desktop opens for it (`Started.sign_in_host`). The
-connection keeps the address as its setting.
-
-When the provider says the rep's company must allow Atlas first (Google Workspace's admin,
-Microsoft's IT admin approving it, or a Navan admin switching MCP on for a company on single
-sign-on, quoting Navan's words), the page and Settings (`problem`) say so with the link the
-admin does it at; a Microsoft admin's own return lands here too and is thanked. An account the
-provider won't let connect at all (a Salesforce org whose plan has no API access) is refused with
-the provider's words for the rep, and nothing is stored.
-
-Through a desktop app of Esoteria's that signs in by code (GitHub's, `DeviceFlow`), nothing comes
-back: the start answers the code the user types on the vendor's page, and the engine asks the
-vendor, as often as it says, until they have entered it, the code runs out or they say no
-(`DeviceSignIn`). A new start for the provider stops asking about the last code.
-"""
+once any connection exists (`atlas.api.rolodex_reading`)."""
 
 import logging
 import sqlite3
@@ -94,25 +59,20 @@ _WORKSPACE_ADMIN = "https://admin.google.com/ac/owl/list?tab=configuredApps"
 
 @dataclass(frozen=True)
 class _AdminGate:
-    """How a provider refuses a sign-in its company's admin must allow first, what the rep is
-    told, and where the admin allows it."""
-
     # Whether the refusal (error, error_description) is this one.
     refuses: Callable[[str, str], bool]
     text: str
     # The admin's page, from the app, the sign-in's return address and a fresh state.
     link: Callable[[OAuthApp, str, str], str]
-    # Whether the rep is also shown the provider's own words.
+    # Whether the user is also shown the provider's own words.
     quotes: bool = False
 
     def said(self, name: str, description: str) -> str:
-        """What the rep is told: `text`, then the provider's words when it quotes them."""
         if self.quotes and description:
             return f"{self.text} {name} said: “{description}”"
         return self.text
 
 
-# Each provider whose company admin can hold a sign-in back.
 _ADMIN_GATES = {
     "google": _AdminGate(
         lambda error, _: error in _WORKSPACE_BLOCKS,
@@ -142,7 +102,7 @@ _ADMIN_GATES = {
 
 class NotSetUp(Exception):
     """This server doesn't offer the provider: it has no OAuth client for it, or it is an app
-    switched off. Says which in the rep's words."""
+    switched off. Says which in the user's words."""
 
 
 class CantStart(Exception):
@@ -151,13 +111,13 @@ class CantStart(Exception):
 
 
 class Refused(Exception):
-    """What the rep gave before the sign-in won't do: an app at their own address without it, or
+    """What the user gave before the sign-in won't do: an app at their own address without it, or
     at one Atlas won't reach, or settings an app doesn't ask. Says why in their words."""
 
 
 @dataclass(frozen=True)
 class Started:
-    """A sign-in started: the consent page the rep's browser opens, and, for an app at the rep's
+    """A sign-in started: the consent page the user's browser opens, and, for an app at the user's
     own address, the host that page is on, which the desktop opens for this sign-in alone."""
 
     url: str
@@ -190,7 +150,7 @@ class DeviceSignIn:
 
 @dataclass(frozen=True)
 class SignInProblem:
-    """Why the rep's last sign-in didn't connect, in their words; `admin_link` when their
+    """Why the user's last sign-in didn't connect, in their words; `admin_link` when their
     company's IT admin must approve Atlas first."""
 
     provider: str
@@ -200,7 +160,7 @@ class SignInProblem:
 
 @dataclass(frozen=True)
 class Returned:
-    """What the provider sent the rep's browser back with."""
+    """What the provider sent the user's browser back with."""
 
     code: str = ""
     state: str = ""
@@ -219,10 +179,10 @@ class _Flow:
     verifier: str
     redirect_uri: str
     started_at: float
-    # The rep's own address, for an app at it, and the settings the connection keeps.
+    # The user's own address, for an app at it, and the settings the connection keeps.
     at: str | None = None
     settings: dict[str, str] = field(default_factory=dict[str, str])
-    # The SHA-256 of the admin link that started it; None for the rep's own sign-in.
+    # The SHA-256 of the admin link that started it; None for the user's own sign-in.
     admin_link: str | None = None
 
 
@@ -241,7 +201,6 @@ class SignIns:
     ) -> None:
         self._database = database
         self._one_offs = one_offs or OneOffTasks()
-        # The sign-in by code each provider was last started with.
         self._by_code: dict[str, DeviceSignIn] = {}
         self._on_connected = on_connected
         self._providers = providers
@@ -249,7 +208,6 @@ class SignIns:
         self._clock = clock
         self._flows: dict[str, _Flow] = {}
         self.custom_finish: Callable[[Returned], Awaitable[Page | None]] | None = None
-        # The last sign-in that didn't connect, until the next one starts.
         self.problem: SignInProblem | None = None
 
     async def start(
@@ -261,14 +219,10 @@ class SignIns:
         admin_link: str | None = None,
         login_hint: str | None = None,
     ) -> Started:
-        """The consent page for a new sign-in with `provider_name` coming `back` (Apollo's
-        registers the profile with Apollo first, at its first sign-in from this return address;
-        one coming back through Esoteria's https page has its state carry the engine's port),
-        given the `settings` its connector asks before it (an app at the user's own address: that
-        address), started by the user or by the admin link whose SHA-256 is `admin_link`; Google
-        and Microsoft are told `login_hint`, the account to sign in as. Raises NotSetUp
-        (also for a finance provider the profile switched off), Refused (nothing sent), or
-        CantStart when the provider refused or didn't answer."""
+        """The consent page for a new sign-in with `provider_name` coming `back`, given the
+        `settings` its connector asks before it, started by the user or by the admin link whose
+        SHA-256 is `admin_link`. Raises NotSetUp, Refused (nothing sent), or CantStart when the
+        provider refused or didn't answer."""
         not_offered = switched_off(provider_name)
         if not_offered is not None:
             raise NotSetUp(not_offered)
@@ -322,8 +276,6 @@ class SignIns:
         return Started(url, host)
 
     async def _start_by_code(self, name: str, provider: Provider, flow: DeviceFlow) -> Started:
-        """A code from the vendor for the user to enter, and the engine asking about it beside
-        the request. Raises CantStart when the vendor refused or didn't answer."""
         said = PROVIDER_NAMES.get(name, name)
         try:
             code = await device_flow.start(
@@ -344,10 +296,8 @@ class SignIns:
         return Started(code.verification_uri, device=code)
 
     async def _follow(self, sign_in: DeviceSignIn, provider: Provider) -> None:
-        """Ask the vendor about `sign_in`'s code until it ends, waiting between asks as long as
-        the vendor says, while it is still the provider's last; a vendor that doesn't answer is
-        asked again after the wait. Once it gave tokens the code is spent, so only whose they
-        are is asked again, until the code would have run out."""
+        """Ask the vendor about `sign_in`'s code until it ends, waiting between asks as long as the
+        vendor says."""
         code, wait = sign_in.code, sign_in.code.interval
         given: Tokens | None = None
         while True:
@@ -442,7 +392,6 @@ class SignIns:
             if flow.admin_link is not None and not use_admin_link(
                 self._database, flow.admin_link, now=self._now()
             ):
-                # Another sign-in from the same admin link connected first.
                 return sign_in_return.EXPIRED
             connection = self._keep(
                 flow.provider, signed_in, tokens, admin_link=flow.admin_link is not None
@@ -500,8 +449,6 @@ class SignIns:
     def _keep(
         self, provider_name: str, signed_in: Account, tokens: Tokens, *, admin_link: bool
     ) -> Connection:
-        """The connection `signed_in` makes or updates, and its tokens kept; signed in by an admin
-        through an admin link records who."""
         connection = save_connection(
             self._database,
             provider=provider_name,
@@ -553,9 +500,6 @@ class SignIns:
 def _asked_first(
     provider: str, name: str, settings: Mapping[str, str]
 ) -> tuple[str | None, dict[str, str]]:
-    """The rep's own address, for an app at it, and the settings its connection keeps, from what
-    the rep gave before the sign-in. Raises Refused when an app at the rep's own address has
-    none, or one Atlas won't reach, or any other provider is given any."""
     app = app_named(provider)
     if provider == "dataverse":
         from atlas.integrations import dataverse_oauth
@@ -595,9 +539,6 @@ def _asked_first(
 
 
 def _page_host(name: str, url: str) -> str:
-    """The host of an app at the rep's own address's consent page, which the desktop opens for
-    it. Raises Refused when its sign-in server sends the rep's browser to one that isn't
-    public."""
     host = urlsplit(url).hostname or ""
     refusal = host_refusal(host) if host else f"{name}'s sign-in page has no host."
     if refusal is not None:

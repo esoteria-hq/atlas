@@ -86,8 +86,6 @@ class Reader:
     health: str | None = None
 
 
-# What a source read may raise. Anything else is a fault, and the work fails as any preparation
-# that breaks does.
 _READ_ERRORS = (
     Gone,
     Settled,
@@ -147,7 +145,6 @@ async def prepare(
 
 
 def _outcome(error: BaseException, reader: Reader) -> Settled | Gone | Unreadable:
-    """A read error as the outcome it is, the same for every source."""
     if isinstance(error, (Settled, Gone, Unreadable)):
         return error
     if isinstance(error, AuthorityChanged):

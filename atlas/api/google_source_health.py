@@ -40,9 +40,6 @@ def describe(
         if binding.product == PRODUCTS.get(product)
     ]
     if not selected:
-        # Nothing was set up to tell Atlas of a change (a run on the user's own computer, or a
-        # setup that never happened; one that failed says why, `instant_sources`). Not a fault
-        # to fix (no stuck card): Atlas reads it as it goes, and only a read that fails is.
         mail = source_positions.find(database, account.id, "mail") if product == "Gmail" else None
         read = mail.last_observed_at if mail else None
         if mail and mail.problem:
@@ -84,16 +81,13 @@ def describe(
         return watch
     push = any(binding.callback_url for _, binding in selected)
     if not push:
-        # Not a fault to fix (no stuck card): nothing tells Atlas, so it isn't monitoring.
         return Health("none", not_told(product), observed, 0)
     if _lapsed_channels(selected, now):
-        # Atlas makes a new notice channel at its next read.
         return Health("interrupted", stopped("Google", f"changes to {product}", "it"), observed, 0)
     return Health("monitoring", told(product), observed, 0)
 
 
 def _lapsed_channels(selected: list[tuple[str, bindings.Binding]], now: float) -> list[str]:
-    """The pushed resources no unexpired notice channel covers."""
     lapsed: list[str] = []
     for route, binding in selected:
         # Gmail tells Atlas through its watch (`_gmail_watch`), not channels.
@@ -109,7 +103,6 @@ def _lapsed_channels(selected: list[tuple[str, bindings.Binding]], now: float) -
 def _gmail_watch(
     found: list[source_positions.Position], observed: float | None, now: float
 ) -> Health | None:
-    """Gmail's health while its watch isn't verified or has lapsed; None while it holds."""
     expiries = [
         int(json.loads(position.marker).get("expiration") or 0) / 1000
         for position in found

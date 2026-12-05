@@ -1,11 +1,5 @@
 """Secret request cards over the socket (GLOSSARY: Secret): `secret_request.list`, `.submit` and
-`.dismiss`, and the `secret_request.card` event.
-
-Submit carries the user's value on its own request, never in the chat's messages: it is saved at
-once (`store.cloud_secrets`), for every later command of every task, and the chat carries on
-told only that NAME is saved, as the user's answer. Dismiss carries it on as declined. The chat's
-run resumes when nothing runs there; otherwise the answer is its task's next direction, as a
-Secure Form's is (`api.secure_forms`)."""
+`.dismiss`, and the `secret_request.card` event."""
 
 from __future__ import annotations
 
@@ -132,8 +126,6 @@ def _publish_answer(
 def _waiting(
     connection: RpcConnection, request_id: str
 ) -> tuple[secret_requests.SecretRequest, tasks.Task]:
-    """The waiting request and the work waiting on it; refused when either no longer waits, and
-    the request, if it still waited, ends."""
     request = secret_requests.find(connection.database, request_id)
     if request is None or request.state != "waiting":
         raise RpcError(RpcErrorCode.INVALID_PARAMS, _NO_LONGER)
@@ -148,7 +140,6 @@ def _waiting(
 def _waiting_on(
     database: sqlite3.Connection, request: secret_requests.SecretRequest
 ) -> tasks.Task | None:
-    """The task waiting on `request`: still waiting on the answer, its latest step the ask."""
     task = tasks.find(database, request.task_id) if request.task_id else None
     if (
         task is None
@@ -184,7 +175,6 @@ def _carry_on(
     told: str,
     now: float,
 ) -> Run | None:
-    """Record the answer and resume intent in the same transaction as the card decision."""
     database = connection.database
     if task.parent_id is None and task.trigger == "chat" and not session.running:
         claimed = resume_answer(connection, session.id)

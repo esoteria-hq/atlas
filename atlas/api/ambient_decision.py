@@ -1,24 +1,9 @@
-"""The Decision model in front of ambient work (GLOSSARY: Decision model; TypeSafe's Jev,
-`docs/adr/2026-11-01-jev-decides-which-ambient-events-wake-atlas.md`): before a change from an app
-that tells Atlas of changes becomes a Wake-up, one call asks it a fixed set of yes/no questions
-about it, with its thread's words and the marks a list or a machine left on it, the user's open
-items, their rules and their standing checks. Any yes question that counts wakes Atlas unless a
-stop question stops it; an email or chat message no person wrote stops unless the user asked
-Atlas to watch that thing, it ends an item Atlas tracks, or it is surely about a buyer or the
-user's money, and its report on an open item can still hold nothing to act on
-(docs/adr/2026-11-11-automated-mail-wakes-atlas-only-when-asked.md); an automatic reply to the
-user's own mail (by its header) that says only that the person is away stops unless it reports
-a problem, such as a bounce, or the user asked to hear of it; and a message that looks like
-phishing or a scam stops unless the user asked to hear of it. Otherwise the change never
-becomes work, and why is kept (`atlas trace why`). News about an item the user asked Atlas to
-watch and Atlas still tracks (`watched`) always wakes it, and the Wake-up decides what to tell
-them: a change whose own source the item cites wakes Atlas with no call, and one the model matches
-to the item wakes it whatever the stops say
-(docs/adr/2026-11-18-what-the-user-asked-atlas-to-watch-always-wakes-it.md). A change it wakes for
-starts its Wake-up directly; nothing decides it again
-(docs/adr/2026-11-05-jevs-wake-starts-a-wake-up-directly.md). A change a routine owns, Atlas's own
-timed looks and everything but app changes never come here. No key, a failed call or a slow one
-wakes Atlas: an outage never loses news."""
+"""The Decision model in front of ambient work: whether an app's change becomes a Wake-up.
+
+See docs/adr/2026-11-01-jev-decides-which-ambient-events-wake-atlas.md,
+docs/adr/2026-11-11-automated-mail-wakes-atlas-only-when-asked.md,
+docs/adr/2026-11-18-what-the-user-asked-atlas-to-watch-always-wakes-it.md and
+docs/adr/2026-11-05-jevs-wake-starts-a-wake-up-directly.md."""
 
 import asyncio
 import json
@@ -47,9 +32,7 @@ from atlas.store.open_item_asks import asked_words
 
 logger = logging.getLogger(__name__)
 
-# The changes the Decision model decides: every change in the user's apps and on their Mac. A
-# meeting about to start or a promise falling due is Atlas's own timed look, a new account or Mac
-# is its assessment, and a webhook only ever starts its routine: none is judged.
+# The changes the Decision model decides: every change in the user's apps and on their Mac.
 DECIDED = frozenset(
     {
         "mail.changed",
@@ -72,9 +55,8 @@ DECIDED = frozenset(
         "device.obsidian",
     }
 )
-# The changes someone sends the user as a message: the only ones asked whether a person wrote
-# them (`automated`), so a calendar, document, issue or record change, a transcript, a file or a
-# text is never held by that stop.
+# The changes someone sends the user as a message: the only ones asked whether a person wrote them
+# (`automated`).
 MESSAGES = frozenset({"mail.changed", "graph.mail", "slack.thread", "google.chat", "graph.teams"})
 # The changes that are email, whose header can say it is an automatic reply.
 EMAIL = frozenset({"mail.changed", "graph.mail"})
@@ -85,17 +67,13 @@ ASKED_OF: dict[str, frozenset[str]] = {
     "scam": MESSAGES,
     "automatic_reply": EMAIL,
 }
-# The most of a change the Decision model reads: its words and its thread's.
 _NOTICE_CHARS = 6000
-# The most of the email a notice is about the Decision model reads, and of each of the two
-# before it.
 _NEWEST_CHARS = 2000
 _EARLIER_CHARS = 500
 # How long a decision is kept for an Admin, never the change's words.
 KEPT_FOR = 90 * 86400.0
-# The model a kept decision names when code woke Atlas without asking the Decision model: the
-# change's own source is one an item the user asked Atlas to watch cites (`watched`). Its scores
-# are None, as a failed call's are, whose model is "".
+# The model a kept decision names when code woke Atlas without asking the Decision model
+# (`watched`); its scores are None.
 WATCHED_ITEM = "watched item"
 _ABOUT_THE_USER = (
     "The state is one change in the user's apps (an email, a Slack message, a calendar or "
@@ -153,10 +131,6 @@ STOP: dict[str, str] = {
     "link or share details, often urgently or with a threat (an 'overdue invoice' from an "
     "unknown domain, a fake account or delivery notice). A bill, notice or request from a "
     "service or person the user deals with is not.",
-    # Counted only on mail whose header says it is an automatic reply (`settled`). The header
-    # alone held asleep, 10 times in 10, a buyer's reply saying she left and naming the renewal's
-    # new owner and one sending the order form to legal (problem 0.46-0.58); asked, those score
-    # 0.03-0.15 and replies that only say the person is away 0.93-0.97 (evals/noise, 2026-11-25).
     "automatic_reply": "The change is an automatic reply (an out-of-office or vacation notice) "
     "that says only that the person is away for a while: until when, and perhaps whom to reach "
     "meanwhile for anything urgent. A reply saying the person left or no longer works there, "
@@ -167,18 +141,7 @@ STOP: dict[str, str] = {
 # to the stop threshold, "sure" at the stop threshold, "from a person" at the yes threshold but
 # only for a change the `automated` stop doesn't hold (a person wrote it, or it isn't a message).
 type Lift = Literal["counts", "likely", "sure", "from a person"]
-# The yes questions that lift each stop, and how sure each must be. Mail no person wrote wakes
-# Atlas for what the user asked it to watch, to end an item it tracks (an alert is only for
-# a real person who wrote to the user directly, and a tracked pull request's task ends itself when
-# it merges), or when it is surely about a buyer or the user's money, since Atlas works for a
-# salesperson whose leads, signatures, bookings and payments come from machines (CI mail scored
-# "money" up to 0.55 live, so only a sure yes lifts it). A person's change about an open item is
-# never "nothing to act on", but a machine's report on one (a check passed) can be, unless the
-# user asked Atlas to watch that item, whose news no stop holds (`watched`). A change
-# surely about a buyer (a signed contract) never is; a sure "money" alone (a receipt) doesn't lift
-# it. One that ends an item is never "nothing new". What the user asked to hear of is never
-# "nothing to act on": telling them is the act (live 2026-11-16, evals/noise: a standing check's
-# Stripe payout was held asleep)
+# The yes questions that lift each stop, and how sure each must be
 # (docs/adr/2026-11-11-automated-mail-wakes-atlas-only-when-asked.md).
 LIFTED_BY: dict[str, dict[str, Lift]] = {
     "users_rule": {},
@@ -192,20 +155,10 @@ LIFTED_BY: dict[str, dict[str, Lift]] = {
         "open_item": "from a person",
         "ends_item": "counts",
         "buyer": "sure",
-        # Likely, not merely counting: a watch the chat kept under a pull request's title alone
-        # left Jev guessing 0.32-0.45 for a passed check, and a standing check that names the
-        # change scores 0.57-0.68 (evals/noise).
         "asked_to_watch": "likely",
     },
     "nothing_new": {"ends_item": "counts"},
-    # A scam asks for money and reads as urgent and from a possible lead, so neither money, a
-    # problem nor a buyer lifts it (evals/noise, phishing-invoice 2026-11-25: money 0.87, problem
-    # 0.76, buyer up to 0.73 woke Atlas 12 times in 12); only the user asking to hear of one does.
     "scam": {"asked_to_watch": "counts"},
-    # An automatic reply answers the user's own thread, so what that thread says of a buyer or
-    # money lifts nothing (evals/noise, out-of-office 2026-11-25: buyer and money 0.87 lifted
-    # `automated` and woke Atlas 12 times in 12). A bounce says the user's mail never arrived
-    # (problem 0.81-0.88).
     "automatic_reply": {"problem": "sure", "asked_to_watch": "counts"},
 }
 # Why a stop left a change asleep, in words for `atlas trace why`.
@@ -237,10 +190,8 @@ def questions(source: str, items: list[open_items.Item]) -> dict[str, Question]:
     return asked
 
 
-# The yes questions about one of the user's open items: they count only once the model picked
-# the item the change is about. With no item picked, or none open, nothing can move or end one
-# (live 2026-11-16, evals/noise: "Got it, thanks" with no open item scored ends_item 0.42, which
-# lifted its "nothing new").
+# The yes questions about one of the user's open items: they count only once the model picked the
+# item the change is about.
 ABOUT_AN_ITEM = frozenset({"open_item", "ends_item"})
 
 
@@ -307,7 +258,6 @@ def _decided_here(using: Using, observation: observations.Observation) -> bool:
 
 async def _decide(using: Using, decider: Decider, observation: observations.Observation) -> None:
     database, setting = using.database, config.decision_model()
-    # The user's own message on a watched thread is the user acting, not news coming to them.
     news = observation.context.get("from_user") is not True
     cited = next(
         (
@@ -339,10 +289,6 @@ async def _decide(using: Using, decider: Decider, observation: observations.Obse
         observations.cancel(database, observation, why=asleep_because(answers, setting))
 
 
-# A service's own reasons for an email that only its own activity sends (GitHub's CI runs):
-# no person wrote one, whatever name it comes under. Live 2026-11-16 (evals/noise), the Decision
-# model scored GitHub's CI mail "automated" 0.29-0.80, so an unwatched failure woke Atlas 4 times
-# in 10 and a passed check on a watched pull request read as a person's mail about its item.
 _ITS_OWN_ACTIVITY = frozenset({"ci_activity"})
 
 
@@ -362,15 +308,13 @@ def settled(observation: observations.Observation, answers: Answers) -> Answers:
 
 
 def _header(message: dict[str, object], name: str) -> str:
-    """A header's value as the notice keeps it, lower case, without parameters after a ";"."""
     return str(message.get(name) or "").split(";")[0].strip().lower()
 
 
 def watched(database: sqlite3.Connection, item: open_items.Item) -> bool:
-    """Whether `item` is one the user asked Atlas to watch that Atlas still tracks: open, its
-    monitoring not paused or stopped, and from work the user asked for (`_asked_for`). News about
-    it always wakes Atlas, which decides what to tell the user
-    (docs/adr/2026-11-18-what-the-user-asked-atlas-to-watch-always-wakes-it.md)."""
+    """Whether `item` is one the user asked Atlas to watch that Atlas still tracks; news about it
+    always wakes Atlas (docs/adr/2026-11-18-what-the-user-asked-atlas-to-watch-always-wakes-it.md).
+    """
     return (
         item.status == "open"
         and item.monitoring not in OPEN_ITEM_MONITORING.group("inactive")
@@ -445,12 +389,9 @@ def state(using: Using, observation: observations.Observation, items: list[open_
 
 
 def words(observation: observations.Observation) -> str:
-    """What the change says (spec: the notice's body trimmed to about 2,000 characters, the
-    previous two messages of its thread trimmed), the notice first: the email it is about (the
-    newest when its thread doesn't hold it) and the two sent before it, unsent drafts left out; a
-    Slack message's words as Slack sent them; a document Atlas read before as what changed since
-    (`drive_changes.described`), its new comments among it; anything else as the saved preview,
-    a document's new or open comments before it (`drive_comments.headed`)."""
+    """What the change says, the notice first: the email it is about and the two sent before it, a
+    Slack message's words, a document read before as what changed since, anything else as the saved
+    preview."""
     context = observation.context
     thread = context.get("current_thread")
     found = cast(dict[str, object], thread).get("messages") if isinstance(thread, dict) else None
@@ -476,8 +417,7 @@ def words(observation: observations.Observation) -> str:
     return preview
 
 
-# The headers a mailing list or a machine adds to the mail it sends (RFC 2369, 2919, 3834), as
-# the notice keeps them (`MailHeaders`), with the name each is shown by.
+# The headers a mailing list or a machine adds to the mail it sends (RFC 2369, 2919, 3834).
 _LIST_OR_MACHINE = {
     "list_id": "List-Id",
     "list_unsubscribe": "List-Unsubscribe",
@@ -485,8 +425,7 @@ _LIST_OR_MACHINE = {
     "auto_submitted": "Auto-Submitted",
     "service_reason": "Sent because (the service's own reason)",
 }
-# The headers shown only as present: List-Unsubscribe's link carries the user's own token, which
-# never goes to the Decision model's provider.
+# List-Unsubscribe's link carries the user's own token, so it is shown only as present.
 _PRESENT_ONLY = frozenset({"list_unsubscribe"})
 
 
@@ -509,9 +448,6 @@ def marks(observation: observations.Observation) -> str:
 
 
 def _email(message: dict[str, object], chars: int) -> str:
-    """One email as the notice gives it: who to whom and when, its subject, its words, and the
-    event its calendar part carries when it is an invitation (`mail_times.invitation_shown`). A
-    CI run's email names its pull request in its subject alone."""
     said = (
         f"From {message.get('sender', '')} to {message.get('to', '')}, {message.get('date', '')}:\n"
         + f"Subject: {message.get('subject', '')}\n"
@@ -538,8 +474,6 @@ def _item_line(database: sqlite3.Connection, item: open_items.Item) -> str:
 
 
 def _asked_for(database: sqlite3.Connection, item: open_items.Item) -> bool:
-    """Whether work the user asked for (their chat, a routine they accepted, a check finishing
-    their task) made the item or wrote onto it, not only Atlas's own (a Wake-up, a round)."""
     return asked_words(database, item) is not None
 
 

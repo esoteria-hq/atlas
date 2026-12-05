@@ -1,4 +1,4 @@
-"""Saved routines on retired change sources pause with one card until the rep chooses new timing."""
+"""Routines on retired change sources pause with one card until the user chooses new timing."""
 
 import json
 import sqlite3
@@ -30,7 +30,7 @@ def unsupported(routine: routines.Routine) -> bool:
 
 def reconcile(agent: Agent, database: sqlite3.Connection, now: float) -> None:
     """Pause newly retired routines before dispatch, notify once, and settle repaired/deleted ones.
-    The card runs no model; Try again rechecks its definition and never chooses the rep's time."""
+    The card runs no model; Try again rechecks its definition and never chooses the user's time."""
     for key in watched_stuck_cards.keys(database, _KEY):
         routine = routines.find(database, key[len(_KEY) :])
         if routine is None or routine.deleted or not unsupported(routine):

@@ -118,7 +118,6 @@ async def collect(reach: Reach, route: str, accepted: bindings.Binding, authoriz
 
 
 def _settle(reach: Reach, route: str, calendar: str, item: str, starts_at: float) -> None:
-    """The approaching meeting needs no run of its own: its brief prepares it."""
     with transaction(reach.using.database):
         reach.using.database.execute(
             "UPDATE google_calendar_wakes SET emitted=1 WHERE connection_id=? AND route=? "

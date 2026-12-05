@@ -55,9 +55,8 @@ def held_line(task: tasks.Task) -> str | None:
 
 
 def todo_page(page: object) -> TaskTodoPageView:
-    """The checklist as the rep reads it: an item's note keeps only its sentences for the rep, as
-    a step's result does (`shown_summary`); live 2026-10-20 a note named `WriteDocument` and
-    `WriteFile`."""
+    """The checklist as the user reads it: an item's note keeps only its sentences for the user, as
+    a step's result does (`shown_summary`)."""
     view = TaskTodoPageView.model_validate(page)
     return view.model_copy(
         update={
@@ -74,7 +73,6 @@ def private_card(database: sqlite3.Connection, task: tasks.Task) -> execution_ca
     return card if card and card.origin_kind != "routine" else None
 
 
-# Take over's reason as the wire's purpose, which the desktop words the Screen by.
 _PURPOSES: dict[str, HumanControlPurpose] = {
     "auth": "sign-in",
     "captcha": "verification",

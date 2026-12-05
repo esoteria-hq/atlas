@@ -1,9 +1,4 @@
-"""Acting on a meeting's write-up over the socket: `write_up.tell` files one of the rep's promises
-as a task Atlas runs in a chat of its own (the rep's message is their pick and answer; what Atlas
-read of the promise from the meeting follows it for the model alone, labelled as Atlas's guess),
-`write_up.rate` keeps the rep's verdict for the next write-up to read, and `write_up.rewrite`
-writes it again from the transcript as it stands, which `write_up.undo_rewrite` sets aside to put
-the earlier one back. Each acts on the newest write-up of the recording's meeting."""
+"""Acting on a meeting's write-up over the socket: tell, rate, rewrite and undo."""
 
 from __future__ import annotations
 
@@ -44,10 +39,10 @@ NOTHING_NEEDED = "Go ahead."
 
 
 async def tell(connection: RpcConnection, params: WriteUpTellParams) -> WriteUpTellResult:
-    """File the promise with the rep's answer, unless Atlas already has it (that task again: Atlas
+    """File the promise with the user's answer, unless Atlas already has it (that task again: Atlas
     is at it, it waits on the user in its chat, or it was kept) or its task queue is full (`busy`:
     the unfinished tasks reach the profile's `queued_tasks`, the limit brief admission keeps too).
-    Refuses a promise that isn't the rep's own."""
+    Refuses a promise that isn't the user's own."""
     database = connection.database
     meeting_id = require(connection, str(params.recording_id))["meeting_id"]
     parts = write_ups.of_meeting(database, meeting_id)

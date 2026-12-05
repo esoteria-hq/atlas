@@ -1,29 +1,15 @@
 """A coding job's words as the user reads them in its Open view (`coding_job_cards`): its summary,
-its messages and its steps, from either machine. A path into the job's folder reads from its
-repository, however the job wrote it (`/data/home/coding-jobs/<id>/src/x.py`,
-`~/Atlas/coding-jobs/<id>/repo/x`, `.../<id>/repo`, `<id>/README.md`): `src/x.py`, `x`, `.`; a
-bare `<id>` reads "the job". What sits beside it under `coding-jobs/` (its scratch folder
-`<id>.tmp`, its transcript, its saved work) and a Mac job's temporary folder
-(`/private/tmp/atlas-<12 hex>`, desktop/src/main/coding-jobs/box.ts `jobTemp`) read as plain
-words, with the path inside them.
-The job's folder means nothing to the user. Its Work branch `atlas/<id>` is a real branch and is
-left as it is."""
+its messages and its steps, from either machine."""
 
 import re
 from collections.abc import Callable
 
 from atlas.coding_agent_kinds import MAC
 
-# Where a job's repository is in its folder, by where it runs: the folder itself on the cloud
-# computer, `repo` beside the job's record and transcript on the Mac.
 _REPOSITORY_IN_ITS_FOLDER = {MAC: "repo"}
-# What can come before a job's folder in a path, ending at its last `/`.
 _BEFORE = r"(?P<before>(?:[^\s`'\"()<>\[\]=,;]*/)?)"
-# A path's own characters after its folder.
 _INSIDE = r"(?P<inside>/[^\s`'\"()<>\[\],;]*)?"
-# What a path written at the end of a sentence carries that isn't its own.
 _TRAILING = re.compile(r"[.,:;!?]+$")
-# The files and folders beside a job's folder under `coding-jobs/`, by what follows its id.
 _BESIDE = {
     ".tmp": "the job's scratch folder",
     ".transcript.jsonl": "the job's transcript",
@@ -76,6 +62,5 @@ def _in(said: str) -> Callable[[re.Match[str]], str]:
 
 
 def _split(path: str) -> tuple[str, str]:
-    """`path` and the sentence's punctuation after it."""
     trailing = _TRAILING.search(path)
     return (path[: trailing.start()], trailing[0]) if trailing else (path, "")

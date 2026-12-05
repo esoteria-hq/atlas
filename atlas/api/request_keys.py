@@ -1,10 +1,6 @@
-"""A request that changes something runs once: the desktop sends it under a request key it made for
-the user's intent, the engine accepts each key once (stored before it runs, so a restart can't
-forget it) and answers a repeat with the first answer, and `request.status` tells a desktop whose
-connection dropped whether its request landed. The work runs to its end even when the socket that
-asked closes. The store keeps only a fingerprint of each request and how it ended, never its
-words: the first answer itself is kept in this process for a while
-(docs/adr/2026-11-09-one-request-key-per-user-intent.md)."""
+"""A request that changes something runs once, under the request key the desktop made.
+
+See docs/adr/2026-11-09-one-request-key-per-user-intent.md."""
 
 from __future__ import annotations
 
@@ -65,10 +61,8 @@ REFUSED_BEFORE_FORGETTING = (
     "afresh."
 )
 
-# Methods that make what their key names, the same thing each time the key comes, so a repeat
-# needs nothing stored and is never answered as done: `session.create` makes the chat its key
-# names (`chat_named_by`), so a background ask sent again after a restart lost its answer goes on
-# in the chat it made, where its message runs once under its own id (`sent_once.py`).
+# Methods that make what their key names, the same thing each time the key comes, so a repeat needs
+# nothing stored and is never answered as done.
 NAMED_BY_THEIR_KEY = frozenset({"session.create"})
 
 # How long this process keeps a first answer for a repeat: past the ten minutes a desktop holds a
@@ -177,9 +171,6 @@ class Broke(Exception):
 async def _carried(
     request_id: int | str, method: str, carry_out: Callable[[], Awaitable[Answer]]
 ) -> tuple[Answer, bool]:
-    """`carry_out`'s answer, and whether it broke (`Broke`, logged and answered
-    `INTERNAL_ERROR`). Anything else it raises, after its handler returned, goes on up, the
-    request's outcome left unknown."""
     try:
         return await carry_out(), False
     except Broke:
@@ -188,8 +179,6 @@ async def _carried(
 
 
 def _runs_again(accepted: answered_requests.Accepted, method: str, fingerprint: str) -> bool:
-    """Whether a key accepted before, sent again with `method` and these params, runs again:
-    the same request, of a method that ends the same, whose outcome is unknown."""
     return (
         method in RUN_AGAIN_WHEN_UNKNOWN
         and accepted.outcome is None
@@ -205,9 +194,6 @@ def _repeated(
     fingerprint: str,
     first: Answer | None,
 ) -> Answer:
-    """The answer to a key accepted before, sent again with `method` and these params: its first
-    answer while it is kept (Forget everything empties what is kept, but its own answer is kept
-    after); else why it won't run again."""
     another = accepted.method != method or (
         not accepted.forgotten and accepted.fingerprint != fingerprint
     )
@@ -218,7 +204,6 @@ def _repeated(
     if accepted.outcome is None:
         return _refused(request_id, RpcErrorCode.OUTCOME_UNKNOWN, UNKNOWN)
     if accepted.outcome == "refused":
-        # Refused, so nothing changed: said as a refusal, so the desktop lets its key go.
         why = REFUSED_BEFORE_FORGETTING if accepted.forgotten else REFUSED_BEFORE
         return _refused(request_id, RpcErrorCode.INVALID_PARAMS, why)
     if accepted.forgotten:
@@ -277,11 +262,9 @@ async def answer_once(
         else:
             answered_requests.accept(database, request_key, method, sent, now=clock().timestamp())
         answer, broke = await _carried(request_id, method, carry_out)
-        # Left unknown: a run-again method's run that broke, or a run again turned down.
         if isinstance(answer, RpcSuccess):
             answered_requests.answer(database, request_key, "done")
         elif again and not broke:
-            # This run changed nothing, but the one before it may have.
             answer = _refused(request_id, RpcErrorCode.OUTCOME_UNKNOWN, UNKNOWN)
         elif not (broke and method in RUN_AGAIN_WHEN_UNKNOWN):
             answered_requests.answer(database, request_key, "refused")

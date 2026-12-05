@@ -1,10 +1,7 @@
 """MCP App cards over the socket (GLOSSARY: MCP App card): `mcp_app.list`, the `mcp_app.card` event
-and `mcp_app.call_tool`, the tool calls an app makes. A call runs only
-after the user's click in the app, only for a tool its connection has switched on, and only when
-Atlas's own check of the effect (the one the model's calls get, `mcp_effects`) reads it as a read;
-anything that changes something is refused to the app, with words to ask Atlas in the chat, where
-Auto Review and the floor apply
-(docs/adr/2026-11-02-mcp-app-cards-run-sealed-and-call-back-through-the-engine.md)."""
+and `mcp_app.call_tool`, the tool calls an app makes.
+
+See docs/adr/2026-11-02-mcp-app-cards-run-sealed-and-call-back-through-the-engine.md."""
 
 import sqlite3
 from collections import deque
@@ -44,7 +41,6 @@ ASK_IN_THE_CHAT = (
 # its server, so an app that keeps asking, after one click, is held there.
 MOST_CALLS = 10
 _WINDOW_SECONDS = 60.0
-# This engine's recent calls by card, and the cards with a call running: one at a time each.
 _recent: dict[str, deque[float]] = {}
 _running: set[str] = set()
 
