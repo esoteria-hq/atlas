@@ -550,12 +550,14 @@ none; a second `on` changes nothing. Like key events, they are lines with `event
   every clipboard format back once the clipboard moved, even when reading it failed.
   `screen_recording_denied` never happens there.
 - app-\*, the app and window (`AppWindow.cs`, `Apps.cs`): `EnumWindows` in z-order, a Store app's
-  ApplicationFrameHost frame counted as the app's; the app's windows are those shown, not
+  ApplicationFrameHost frame counted as the app's, and one holding no app's window (a minimized
+  Store app's frame lets go of it, the app's own window then standing for it) left out; the app's windows are those shown, not
   minimized, not cloaked (another virtual desktop) and not tool windows, framed as `capture` is,
   the frontmost first. An app is running while it has a taskbar button (an unowned, non-tool
   window, minimized or not). `app-resolve` with `launch` opens it with `ShellExecuteEx` and
   `SW_SHOWNOACTIVATE`, then waits for its taskbar window, holding `LockSetForegroundWindow`
-  meanwhile. Finding and opening it share 10 s, since a Store app's first launch after Windows
+  meanwhile: the process it started, else once that exits (a launcher such as `calc.exe`, which
+  starts the Store app `CalculatorApp.exe`), the app that came up since. Finding and opening it share 10 s, since a Store app's first launch after Windows
   starts took up to 5.6 s on an ARM PC; an app still opening then is `automation_failed`, as it may
   yet open. Windows lets a process the front app started take the
   foreground, and whatever that process starts: Atlas starts the helper, so without the lock an app
@@ -659,7 +661,9 @@ activating at the bottom of the z-order and shows the long text's first visible 
 scrolling is read from the app itself. Posted keys and clicks land after the reply, so their effects
 are read back for up to 2 s. It also checks `modifiers_unsupported`, and launches and closes Notepad
 through `app-resolve`, by the name the Start menu shows (checking that `app-resolve` and `app-list`
-name it so) and by its executable. Without the .NET SDK on PATH it skips the fixture, saying so.
+name it so) and by its executable. It launches Calculator by `calc.exe`, then minimizes it and
+checks `app-list` still names it Calculator and never lists Application Frame Host (skipped where
+Calculator isn't installed). Without the .NET SDK on PATH it skips the fixture, saying so.
 `elevated_window` needs an administrator's window, so a person checks it.
 `conformance/windows_window_text.py` checks `window-text` there as on the Mac: the fixture read
 by `pid`, its password never read, refused as a `blocked` app, cut at the cap; registered for

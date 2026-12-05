@@ -124,8 +124,11 @@ internal static class Apps
     }
 
     /// An app that is still opening when the time runs out is `automation_failed`: it may yet open.
+    /// A launcher that hands the app to another process and exits (`calc.exe` starts the Store
+    /// app `CalculatorApp.exe`) opened the app that came up since it started.
     private static Process? Started(Installed installed, string? name, string? bundleId, DateTime deadline)
     {
+        var before = Running().Select(app => app.Id).ToHashSet();
         var finished = OnSta(() =>
         {
             var info = new AppWin32.SHELLEXECUTEINFO
@@ -145,12 +148,25 @@ internal static class Apps
         if (started is null) return null;
         while (DateTime.UtcNow < deadline)
         {
-            var opened = Running().FirstOrDefault(each => each.Id == started || Matches(each, name, bundleId)
+            var running = Running();
+            var opened = running.FirstOrDefault(each => each.Id == started || Matches(each, name, bundleId)
                 || (installed.AppId is { } id && id.Contains('!') && StartMenu.AppId(each) == id));
+            if (opened is null && started > 0 && Exited(started.Value))
+                opened = running.FirstOrDefault(each => !before.Contains(each.Id));
             if (opened is not null) return opened;
             Thread.Sleep(100);
         }
         throw new Refusal("automation_failed");
+    }
+
+    private static bool Exited(int pid)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(pid);
+            return process.HasExited;
+        }
+        catch (ArgumentException) { return true; }
     }
 
     /// The work on its own STA thread, as the shell requires: whether it finished within `timeout`
