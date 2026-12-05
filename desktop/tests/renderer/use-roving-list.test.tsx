@@ -1,6 +1,4 @@
-// The keyboard model of REDESIGN-R5 3.3 on a list (components/use-roving-list.ts): from rest
-// ArrowDown enters the list (at the lit card when it is a stop), a grid walks by tile and by line,
-// and Escape on a row lets go of it.
+// The keyboard model on a list (components/use-roving-list.ts).
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import {
@@ -75,7 +73,6 @@ describe("from rest", () => {
 describe("a grid", () => {
   it("goes tile to tile across and to the nearest tile on the next line down", () => {
     render(<Rows columns />);
-    // Two tiles a line: One Two / Three Four.
     const boxes: Record<string, [number, number]> = {
       One: [0, 0],
       Two: [0, 200],
@@ -114,8 +111,6 @@ function LateRows({ ready }: { ready: boolean }) {
 }
 
 describe("the one Tab stop", () => {
-  // Live 2026-11-10 What Atlas did's first rows were disabled until their links were read, so
-  // the list's Tab stop stuck on its last row and Tab entered the list at its foot.
   it("is the first row once it can take focus, until the user has been in the list", async () => {
     const { rerender } = render(<LateRows ready={false} />);
     expect(screen.getByRole("button", { name: "Behind" })).toHaveAttribute("tabindex", "0");
@@ -178,8 +173,6 @@ describe("useFromRest (R54)", () => {
   });
 });
 
-// R195 (RULINGS-B1): from rest the first ArrowDown lands on the row where the arrows last were,
-// never on the row after it, and on the first row when there is none.
 describe("from rest, after the arrows were in the list (R195)", () => {
   it("arrows to the third row, focus dropped, ArrowDown: the third row", () => {
     render(<Rows />);
@@ -198,8 +191,6 @@ describe("from rest, after the arrows were in the list (R195)", () => {
   });
 });
 
-/** A list with a row, then an element that is not a row and holds three rows (a gallery's list,
- * focus resting on it after a pointer press), then a row after. */
 function RowsAroundAHolder() {
   const walk = useRovingList<HTMLDivElement>();
   return (
@@ -229,9 +220,6 @@ function RowsAroundAHolder() {
   );
 }
 
-// A walking key pressed on an element that holds rows is that element's own and lands inside it:
-// Home on its first row, End on its last, an arrow on the list's stop when the stop is one of
-// them, else on the first of them; the key's default prevented.
 describe("a walking key on an element holding rows inside the list", () => {
   const button = (name: string) => screen.getByRole("button", { name });
   const holder = () => screen.getByRole("list", { name: "Holder" });

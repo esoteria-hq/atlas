@@ -1,6 +1,4 @@
-// What each page's ask knows (old Atlas apps/desktop/src/renderer/views/atlas/page-asks.ts): the
-// box's words and what the page shows, which grounds both its answers and what Atlas suggests
-// asking there; no page carries suggestions of its own but a meeting's read write-up.
+// What each page's ask knows (old Atlas apps/desktop/src/renderer/views/atlas/page-asks.ts).
 import { describe, expect, it } from "vitest";
 import type { DocSummary, OpenDocument, ReaderSection } from "../../src/renderer/api/documents";
 import type { MeetingRecord } from "../../src/renderer/api/meeting";
@@ -63,7 +61,6 @@ describe("a document's ask", () => {
 
 describe("a file document's ask", () => {
   it("grounds the answer in the file's words, which its sections don't hold", () => {
-    // Live 2026-11-18 the Weekly pipeline check report sent only its line under the title.
     const words =
       "# Weekly pipeline check\n\nHarbor & Pine: the quote is overdue.\nNovaterra: first call.";
     expect(documentAsk(doc("routine"), words).page.lines).toEqual([
@@ -84,7 +81,6 @@ describe("the Documents list's ask", () => {
     });
     expect(documentsListAsk(list(2)).page.lines).toEqual(["Unread: 2"]);
     expect(documentsListAsk(list(0)).page.lines).toEqual([]);
-    // A list is no one thing: Atlas finds the people its lines name.
     expect(documentsListAsk(list(2)).page.subject).toBeUndefined();
   });
 });
@@ -123,7 +119,6 @@ describe("a Rolodex page's ask", () => {
       body: ["## Where things stand", "", "Renewal terms asked for in writing."],
     });
     expect(ask.page.kind).toBe("rolodex");
-    // Atlas looks the page up by its path for what it knows about them.
     expect(ask.page.subject).toEqual({ kind: "rolodex", id: "people/dana-kim.md" });
     expect(ask.page.lines).toEqual([
       "Head of Operations, Keel Marine",
@@ -132,13 +127,11 @@ describe("a Rolodex page's ask", () => {
     ]);
     expect(ask.placeholder).toBe("Ask about Dana, or fix this page");
     expect(ask.asks).toBeUndefined();
-    // The line's cue keeps the one grammar: "Hold ⌥ Space and ask for a fix", not "and fix ...".
     expect(ask.cue).toBe("Fix Dana's page");
     expect(ask.seen).toBe("ask for a fix");
   });
 
   it("shows no words for a page that holds only its name and the line every page carries", () => {
-    // Live 2026-11-18 such a page was sent and suggested "Look up Nadia Quill" from nothing.
     const ask = rolodexPageAsk({
       path: "people/nadia-quill.md",
       name: "Nadia Quill",

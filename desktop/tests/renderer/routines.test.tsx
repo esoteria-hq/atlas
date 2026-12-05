@@ -1,6 +1,4 @@
 // Routine creation, accepted scope, direct controls and execution links through the main window.
-// Brand v5: routines are cards with a switch, New routine opens from the Say a routine box, and the
-// built-in routines are one line.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { setPressUndoMs } from "../../src/renderer/store/voice";
@@ -37,10 +35,7 @@ afterEach(() => vi.useRealTimers());
 describe("Routines", () => {
   it("lists the rep's routines with when each runs, last ran and runs next", async () => {
     await openRoutines();
-    // No intro sentences: the say box and the rows say it (REDESIGN-R5 09).
     expect(screen.queryByText(/Work you want done on a schedule/)).toBeNull();
-    // R49: a 44 px row, how often it runs at its right end; a routine that ran clean says what it
-    // does, when it runs next and its last run to a screen reader, not on the page.
     const market = await screen.findByRole("button", { name: "Monday market read" });
     expect(market).toHaveTextContent("Every Monday at 7 am");
     expect(market).not.toHaveTextContent(/Last run|next Mon/);
@@ -48,12 +43,10 @@ describe("Routines", () => {
       /Reads the six market sources and writes the market page\..*next Mon 7:00 am.*Last run Mon 7:02 am · Wrote the market page/,
     );
     const cold = rowOf("Deals gone cold");
-    // Off: its name in ink-3 and the word its card showed at the right end.
     expect(within(cold).getByText("Every Friday at 4 pm")).toBeInTheDocument();
     expect(within(cold).getByText("off")).toBeInTheDocument();
     expect(within(cold).getByText("Deals gone cold")).toHaveClass("text-ink-3");
     expect(cold).not.toHaveTextContent(/Last run /);
-    // The switch and the menu are the row's own keys, outside its button: each takes Tab.
     expect(within(cold).getByRole("button", { name: "Deals gone cold" })).not.toContainElement(
       within(cold).getByRole("switch", { name: "Deals gone cold" }),
     );
@@ -77,16 +70,12 @@ describe("Routines", () => {
       new FakeConnectors([hubspot]).sources,
     );
     const card = rowOf("Pipeline review");
-    // R49: a stuck routine is no quiet row: its card, raised, with its fix.
     expect(card).toHaveClass("raise");
-    // The others are rows with no repeated mark: the title is the button's first thing.
     expect(
       within(rowOf("Monday market read")).getByRole("button", { name: "Monday market read" })
         .firstElementChild?.tagName,
     ).toBe("DIV");
     expect(within(card).getByText("Every Monday at 9 am · stuck")).toBeInTheDocument();
-    // The Stuck line says where it stands: never "ran" beside "stuck" (live 2026-11-03 a stuck
-    // card's foot read "ran 1:52 pm · completed").
     expect(card).not.toHaveTextContent(/Last run Mon/);
     expect(within(card).getByText("Stuck: HubSpot refused Atlas's sign-in.")).toBeInTheDocument();
     expect(
@@ -178,12 +167,10 @@ describe("Routines", () => {
         .getAllByRole("button")
         .map((row) => row.getAttribute("aria-label")),
     ).toEqual(["Morning brief", "Inbox replies", "Quiet-thread follow-up", "Commitment tracker"]);
-    // One switched off says so in words, on its row and to a screen reader.
     const off = within(own).getByRole("button", { name: "Quiet-thread follow-up" });
     expect(off).toHaveTextContent(/Off$/);
     expect(off).toHaveAccessibleDescription("Off");
     expect(screen.queryByText(/Atlas also runs its own/)).toBeNull();
-    // A built-in with no runs to show opens the built-in routines and their switches.
     await user.click(within(own).getByRole("button", { name: "Commitment tracker" }));
     const sheet = screen.getByRole("dialog", { name: "Built-in routines" });
     const list = within(sheet).getByRole("list", { name: "Built-in routines" });
@@ -192,7 +179,6 @@ describe("Routines", () => {
       within(list).getByText("every morning · last run today 7:02 am · 3 waiting for your yes"),
     ).toBeInTheDocument();
     expect(within(list).getByText("every morning · off, reads nothing")).toBeInTheDocument();
-    // A routine's sends follow the user's rules too, so the sheet promises the floor, not "never".
     expect(within(sheet).getByText("Before it pays, buys or deletes for good")).toBeInTheDocument();
     expect(within(sheet).queryByText("Send, pay or delete")).toBeNull();
 
@@ -202,8 +188,6 @@ describe("Routines", () => {
     await waitFor(() => expect(routines.calls).toEqual(["draft follow"]));
   });
 
-  // Live 2026-10-22 a Run it now beside the 6 am brief read "ran 6 am ×2", and its Open the
-  // result went to Approvals, where no brief is.
   it("a brief run twice says both times, and Open the brief opens the brief it wrote", async () => {
     const runs = [
       {
@@ -223,7 +207,6 @@ describe("Routines", () => {
       NOW,
     );
     const { user } = await openRoutines(routines, documents.sources);
-    // R49: the week is the page's last section, folded behind its key.
     const fold = screen.getByRole("button", { name: "This week" });
     expect(fold).toHaveAttribute("aria-expanded", "false");
     await user.click(fold);
@@ -254,7 +237,6 @@ describe("Routines", () => {
   it("with none of the user's own, the say box is the empty state, and templates are one tab in", async () => {
     const { user } = await openRoutines(new FakeRoutines([...BUILT_INS]));
     await screen.findByRole("region", { name: "Atlas's own" });
-    // No second empty block (REDESIGN-R5 09): no "No routines yet", no Your routines.
     expect(screen.queryByRole("heading", { name: "No routines yet" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Your routines" })).toBeNull();
     await user.click(sayRoutine());
@@ -263,7 +245,6 @@ describe("Routines", () => {
       "aria-selected",
       "true",
     );
-    // Its example is the field's placeholder once it opens, not a line on the page.
     expect(
       within(sheet).getByRole("textbox", { name: "What should Atlas do, and when?" }),
     ).toHaveAttribute(
@@ -284,7 +265,6 @@ describe("Routines", () => {
       "true",
     );
     expect(within(sheet).getByRole("button", { name: "Create routine" })).toBeDisabled();
-    // A routine has no Project to pick: Projects are gone.
     expect(within(sheet).queryByRole("group", { name: /Project/ })).not.toBeInTheDocument();
     expect(within(sheet).queryByText(/Project/)).not.toBeInTheDocument();
     await user.type(
@@ -310,7 +290,7 @@ describe("Routines", () => {
   it("reads a template against current sources and saves it under the template's name", async () => {
     const routines = new FakeRoutines([MARKET, ...BUILT_INS]);
     routines.read = () => ({
-      name: "Weekday meeting briefs", // Atlas's name; its suggestion goes by the template's
+      name: "Weekday meeting briefs",
       description: "Today’s meetings",
       task: "Brief me on today’s meetings",
       trigger: { kind: "schedule", cron: "0 8 * * 1-5" },
@@ -318,8 +298,6 @@ describe("Routines", () => {
       timezone: "UTC",
     });
     const { user } = await openRoutines(routines);
-    // R49: one way to templates, the composer's Templates tab. The say box holds the app map's
-    // anchor, so a link to it opens the composer there (answer-place-links.test.tsx).
     expect(screen.queryByRole("button", { name: "Start from a template" })).toBeNull();
     expect(sayRoutine().closest("[data-ui-anchor]")).toHaveAttribute("data-ui-anchor", "templates");
     await user.click(sayRoutine());
@@ -329,7 +307,7 @@ describe("Routines", () => {
     await user.click(within(sheet).getByRole("button", { name: /^Meeting prep/ }));
     const name = await within(sheet).findByRole("textbox", { name: "Routine name" });
     expect(name).toHaveValue("Meeting prep");
-    await user.type(name, " for clients"); // still the user's to change
+    await user.type(name, " for clients");
     expect(within(sheet).getByText("Every weekday at 8 am")).toBeInTheDocument();
     await user.click(within(sheet).getByRole("button", { name: "Create routine" }));
     await waitFor(() =>
@@ -412,7 +390,6 @@ describe("Routines", () => {
     expect(await within(sheet).findByRole("textbox", { name: "Routine name" })).toHaveValue(
       "Monday market read",
     );
-    // Atlas reads the change against the routine it keeps, by its id.
     expect(routines.readings).toEqual([
       "own-market: Every Monday at 7 am, reads the six market sources and writes the market page.",
     ]);
@@ -481,7 +458,6 @@ describe("Routines", () => {
     const runs = within(sheet).getByRole("list", { name: "Recent runs" });
     expect(within(runs).getByText("Wrote the market page")).toBeInTheDocument();
     expect(within(runs).getByText("Monday, 7:02 am")).toBeInTheDocument();
-    // A run that left nothing waiting for the user has no key: no Open the result, no Review.
     expect(within(runs).queryByRole("button")).toBeNull();
     for (const key of ["Run it now", "Edit", "Pause", "Delete"])
       expect(within(sheet).getByRole("button", { name: key })).toBeEnabled();
@@ -571,7 +547,6 @@ describe("Routines", () => {
     const engine = new FakeEngine();
     const routines = new FakeRoutines([MARKET, ...BUILT_INS], [PIPELINE]);
     const { user } = await openRoutines(routines, {}, engine);
-    // The window's harness gives a pressed yes no Undo; this one waits one out, as for the user.
     setPressUndoMs(1_500);
     onTestFinished(() => setPressUndoMs(0));
     const offer = await openOffer(user, "Friday pipeline recap");
@@ -585,8 +560,6 @@ describe("Routines", () => {
   });
 
   it("“Add it” said to an open suggestion adds it on the card, never in a new chat", async () => {
-    // A live profile, 2026-11-17 10:03 EST: "Add it" said to the lit "Deals gone cold" read as
-    // nothing (the card had no yes word) and went into a new chat, which wrote its own routine.
     const engine = new FakeEngine();
     const routines = new FakeRoutines([MARKET, ...BUILT_INS], [PIPELINE]);
     const { user, say } = await openRoutines(routines, {}, engine);
@@ -595,7 +568,6 @@ describe("Routines", () => {
 
     expect(await say("Add it.")).toMatchObject({ kind: "acted" });
     expect(engine.reader.sent.at(-1)).toMatchObject({ words: "Add it.", yes_word: "Add" });
-    // The card says what it heard, with its Undo, then adds the suggestion itself.
     expect(within(offer).getByText(/Adding the routine/)).toBeInTheDocument();
     await waitFor(() => expect(routines.calls).toEqual(["add s-pipeline"]), { timeout: 8_000 });
   }, 15_000);
@@ -618,7 +590,6 @@ describe("Routines", () => {
     const routines = new FakeRoutines([MARKET, COLD, ...BUILT_INS]);
     const { say } = await openRoutines(routines);
     await screen.findByRole("button", { name: "Monday market read" });
-    // R49: the say box is the one invitation; the phrases stay said, never printed.
     expect(screen.queryByText("and say")).toBeNull();
     expect(phrasesSaid("Turn on Deals gone cold")).toHaveLength(1);
     expect(phrasesSaid("Run Monday market read now")).toHaveLength(1);
@@ -644,17 +615,13 @@ describe("Routines", () => {
     const { user } = await openRoutines(routines);
     const row = await screen.findByRole("button", { name: "Friday pipeline recap" });
     expect(row).toHaveTextContent("Every Friday at 5 pm");
-    // Nothing lit, no second printed invitation beside the say box (REDESIGN-R5 P10).
     expect(document.querySelectorAll(".dotlight")).toHaveLength(0);
     expect(screen.queryAllByText("and say")).toHaveLength(0);
-    // Opened, the suggestion is the lit card, and it prints its words.
     const offer = await openOffer(user, "Friday pipeline recap");
     expect(offer.closest("[data-card]")).toHaveClass("dotlight");
     expect(
       screen.getByText("You wrote a pipeline recap by hand the last three Fridays."),
     ).toBeVisible();
-    // R122 (W10): while it is lit, its words are the page's one invitation: the say box's own
-    // "and say it" is not drawn.
     const box = screen.getByRole("button", { name: /Say a routine and Atlas sets it up/ });
     await waitFor(() =>
       expect(within(box).getByText("and say it").closest(".invisible")).not.toBeNull(),
@@ -671,7 +638,6 @@ describe("Routines", () => {
     const routines = new FakeRoutines([MARKET, ...BUILT_INS]);
     routines.failing = true;
     const { user } = await openRoutines(routines);
-    // One line, what did not happen and what is safe (R29).
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Atlas couldn't read your routines. Nothing was changed.",
     );
@@ -752,12 +718,10 @@ describe("Routines", () => {
       },
     });
     expect(sayRoutine()).toBeInTheDocument();
-    // The read is pending: no section label is in the DOM, only the say box and the skeleton.
     for (const label of ["Suggested by Atlas", "Your routines", "Atlas's own"])
       expect(screen.queryByText(label)).toBeNull();
     expect(document.querySelector("main [data-skeleton]")).not.toBeNull();
     await act(async () => answer());
-    // The three come in one paint: by the time one is there, all are.
     await screen.findByRole("region", { name: "Your routines" });
     expect(screen.getByRole("region", { name: "Suggested by Atlas" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Atlas's own" })).toBeInTheDocument();

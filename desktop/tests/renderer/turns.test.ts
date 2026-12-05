@@ -1,11 +1,8 @@
-// The turns store: each chat's turn as the engine says it, this window's message or Stop over it
-// until the engine says again, a turn at work dropped to idle once it isn't fresh, and an older
-// engine's chat read as before from the transcript and the job.
+// The turns store.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Turn, TurnStatePayload } from "../../src/contract/generated";
 import { createTurns, fallbackTurn, turnOf } from "../../src/renderer/store/turns";
 
-/** The store over an engine connection the test speaks for. */
 function turnsHeard() {
   let heard: (state: TurnStatePayload) => void = () => {};
   const turns = createTurns((listener) => {

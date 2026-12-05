@@ -1,5 +1,4 @@
-// The routines routines.test.tsx and routines-unfinished.test.tsx read: Friday Oct 9 2026, the
-// user's routines, the built-ins and a suggestion, and the Routines page opened with them.
+// The routines routines.test.tsx and routines-unfinished.test.tsx read.
 import { act, screen, within } from "@testing-library/react";
 import { vi } from "vitest";
 import type { Routine, RoutineSuggestion } from "../../src/renderer/api/routines";
@@ -8,7 +7,6 @@ import { FakeEngine } from "./fake-engine";
 import { FakeRoutines } from "./fake-routines";
 import { openMainWindow, railTo, signIn } from "./open-main-window";
 
-/** Friday Oct 9 2026, 9:30 am. */
 export const NOW = new Date(2026, 9, 9, 9, 30);
 export const MEETING_PREP = TEMPLATES.find((t) => t.name === "Meeting prep")?.sentence;
 export const at = (day: number, hour: number, minute = 0) =>
@@ -99,7 +97,6 @@ export async function goOffline(engine: FakeEngine) {
 }
 
 export const yours = () => screen.getByRole("region", { name: "Your routines" });
-/** A routine under Your routines: its row (R49), or the raised card a stuck one still is. */
 export const rowOf = (name: string): HTMLElement => {
   const card = within(yours()).queryByRole("article", { name });
   if (card) return card;
@@ -107,5 +104,4 @@ export const rowOf = (name: string): HTMLElement => {
   if (!row) throw new Error(`no row for ${name}`);
   return row;
 };
-/** The box a routine is said in; it opens New routine. */
 export const sayRoutine = () => screen.getByRole("button", { name: /^Say a routine/ });

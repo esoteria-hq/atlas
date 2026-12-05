@@ -1,6 +1,4 @@
-// Waiting in a chat: a wait on a busy provider is Atlas's own and shows nothing, like its steps;
-// a wait on the user's permission on a Mac is a card, which goes once the wait is over
-// (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+// Waiting in a chat (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 import { cleanup, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { MacPermissionWait, ProviderWait } from "../../src/contract/generated";
@@ -54,7 +52,6 @@ describe("waiting for permission on a Mac (a card)", () => {
     const { user } = await openMainWindow({ engine, computer });
     await user.type(messageBox(), "What did Priya text me?{Enter}");
     const run = await engine.nextRun();
-    // A chat's run sends no steps: the wait alone says what it waits on.
     await engineDoes(() => run.toolWaiting("call-1", wait));
     return { user, run, computer };
   }
@@ -96,8 +93,7 @@ describe("waiting for permission on a Mac (a card)", () => {
     }
   });
 
-  // macOS has its own prompt for each folder and shows it only when Atlas asks, so the card asks
-  // (docs/adr/2026-11-13-onboarding-asks-for-folders-and-requires-four.md).
+  // macOS asks for each folder only when Atlas asks, so the card asks (docs/adr/2026-11-13-onboarding-asks-for-folders-and-requires-four.md).
   it("Files' folders are asked for from the card: Allow, no System Settings and no reopen", async () => {
     const { user } = await waiting({
       ...ON_THIS_MAC,

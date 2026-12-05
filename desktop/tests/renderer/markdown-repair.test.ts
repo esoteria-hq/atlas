@@ -1,5 +1,4 @@
-// Closing what a streaming reply has opened but not yet closed, so its markdown reads as it will
-// once finished.
+// Closing what a streaming reply has opened but not yet closed, so its markdown reads as it will once finished.
 import { describe, expect, it } from "vitest";
 import { repairStreaming } from "../../src/renderer/components/markdown-repair";
 

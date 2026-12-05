@@ -1,5 +1,4 @@
-// Files on Home's ask box: the chat composer's + key, paste and drop, its chips, and Start carrying
-// them into the new chat ahead of the words, as the composer does for a new chat.
+// Files on Home's ask box.
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { noExtras } from "./fake-chat-extras";

@@ -1,6 +1,4 @@
-// What a coding job on this Mac is handed besides its prompt: the files a turn is handed land in
-// its repository's uploads/, never through a link and never in a commit, and Atlas's coding
-// skills reach each coding agent from inside the job's folder, never the user's own settings
+// What a coding job on this Mac is handed besides its prompt
 // (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -47,7 +45,6 @@ describe("the files a coding job on this Mac is handed", { timeout: 30_000 }, ()
     const folder = join(home, "Atlas", "coding-jobs", JOB);
     const repository = join(folder, "repo");
     expect(readFileSync(join(repository, "uploads", "broken-login.png"))).toEqual(PNG);
-    // A name is only ever a plain file name in uploads/, and never over a file there.
     expect(readFileSync(join(repository, "uploads", "escape.log"), "utf8")).toBe("TypeError\n");
     expect(readFileSync(join(repository, "uploads", "escape-2.log"), "utf8")).toBe("Again\n");
     const first = readFileSync(join(folder, "turn-1.txt"), "utf8");
@@ -55,7 +52,6 @@ describe("the files a coding job on this Mac is handed", { timeout: 30_000 }, ()
     expect(first).toContain("- uploads/broken-login.png (an image");
     expect(first).toContain("- uploads/escape.log");
     expect(readFileSync(join(folder, "turn-2.txt"), "utf8")).toContain("- uploads/escape-2.log");
-    // The coding agent committed everything git doesn't leave out: none of them.
     const committed = git(repository, "ls-tree", "-r", "--name-only", BRANCH);
     expect(committed).not.toContain("uploads/");
     expect(ended.map((each) => each.state)).toEqual(["done", "done"]);
@@ -83,7 +79,6 @@ describe("the files a coding job on this Mac is handed", { timeout: 30_000 }, ()
 });
 
 describe("Atlas's coding skills on this Mac", { timeout: 30_000 }, () => {
-  /** The skills as the app carries them, each file's text by its path. */
   const carried = Object.fromEntries(
     files(SKILLS).map((path) => [path, readFileSync(join(SKILLS, path), "utf8")]),
   );

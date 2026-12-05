@@ -1,7 +1,4 @@
-// Connectors' LinkedIn box over the fake engine: LinkedIn's download (the zip as it came, or the
-// Connections.csv inside it) goes to the engine as Connections.csv's text, a large one in parts,
-// and what landed shows with the way to the Rolodex; a file that isn't LinkedIn's is refused in
-// words, and the last file read shows under the box.
+// Connectors' LinkedIn box over the fake engine.
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -40,7 +37,6 @@ describe("Connectors: LinkedIn connections", () => {
     engine.linkedIn.read = { connections: 1240 };
     const { user, ways, box } = await openOtherWaysIn(engine);
     expect(await within(ways).findByText(/No file yet\.$/)).toBeInTheDocument();
-    // R50: the how-to waits behind its key, closed at rest.
     const how = within(ways).getByText(/Settings, Data privacy, Get a copy of your data/);
     expect(how).not.toBeVisible();
     const key = within(ways).getByRole("button", { name: "How to get the file" });

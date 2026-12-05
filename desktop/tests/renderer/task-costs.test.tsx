@@ -58,7 +58,6 @@ it("developer task diagnostics distinguish usage, estimates and reservations out
     origin: { kind: "routine", id: "pipeline" },
     title: "Pipeline review",
     communication: "Acme's mail is read.",
-    // Made today: Home's Today's output lists only today's work.
     scheduled_at: Math.floor(Date.now() / 1000),
     task,
     files: [],
@@ -66,7 +65,6 @@ it("developer task diagnostics distinguish usage, estimates and reservations out
     discussion: [],
   });
   const { user } = await openMainWindow({ engine, bridge: { developer: true } });
-  // Under the routine's result card on Home, folded away.
   const card = within(await shownCard("Pipeline review"));
   await user.click(card.getByText("Task details"));
   await user.click(await screen.findByText("Spending details"));

@@ -1,7 +1,4 @@
-// R31: with the model off or Atlas unreachable, the app tells the truth. One flag, `useModelOff()`,
-// keyed on the health alert's kind; the read kept fresh; every printed invitation that needs the
-// model gives way while the top bar's line is the one statement; ask boxes answer in place; with
-// the socket closed every main key waits, keeping its width, and nothing is drawn over kept content.
+// With the model off or Atlas unreachable, the app tells the truth.
 import { focusManager } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -171,7 +168,6 @@ describe("the examples need the model", () => {
     expect(document.querySelectorAll("[data-ask-cue]")).toHaveLength(0);
     expect(phrasesSaid("What files do I have?")).toHaveLength(0);
 
-    // The engine's next try works: a fresh read (the window's focus) clears the flag with no reload.
     engine.modelProblem = { problem: null, since: null };
     act(() => {
       focusManager.setFocused(false);
@@ -260,7 +256,6 @@ describe("a fresh read", () => {
   });
 });
 
-/** A card whose yes failed with nothing gone: it stops Atlas, so Home shows it open, lit. */
 function stuckCard(engine: FakeEngine) {
   const card = {
     ...structuredClone(EMAIL),
@@ -289,8 +284,6 @@ describe("a lit card with the model off", () => {
 });
 
 describe("Atlas unreachable", () => {
-  // RN2 and R191 (merge B2): one clock. A drop healed inside 2 s says nothing and every main key
-  // stays as it was; at 2 s the top bar's line and the waiting keys arrive together.
   it("main keys wait from 2 s out of reach, with the line; a drop healed sooner changes nothing", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const engine = new FakeEngine();
@@ -323,8 +316,6 @@ describe("Atlas unreachable", () => {
     signIn.verdict = "unreachable";
     engine.refusing = true;
     await act(async () => engine.drop());
-    // Main's reach lifecycle (#299, test pair P1 at merge B1): a drop says Reconnecting, and Atlas
-    // is offline only once it has gone unanswered for 20 s.
     await act(() => vi.advanceTimersByTimeAsync(3_000));
     expect(screen.getByRole("status", { name: "Reconnecting" })).toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(18_000));
@@ -336,9 +327,7 @@ describe("Atlas unreachable", () => {
     for (const key of main) {
       expect(key).toBeDisabled();
     }
-    // Each key is the same key, its words and box unchanged, only disabled.
     expect(main.map((key) => key.outerHTML.replace(/ disabled=""/, ""))).toEqual(before);
-    // Its key disabled, a lit card prints no words either: the Offline line is the one statement (R82).
     expect(document.querySelector("[data-card-say]")).toBeNull();
     expect(document.querySelector("main [data-skeleton], main [aria-busy='true']")).toBeNull();
     fireEvent.focus(window);

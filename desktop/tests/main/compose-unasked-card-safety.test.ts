@@ -1,8 +1,4 @@
-// A spoken yes in the pill acts only on the card that same press drafted. The card "what needs
-// me?" brings up was not drafted by the press: a spoken yes or dismiss on it decides nothing, the
-// card stays as it was and the pill says "This one needs a click."; its yes key, clicked, decides
-// it, and a spoken "not now" still sets it aside. A card the press drafted takes a spoken yes as
-// before.
+// A spoken yes in the pill acts only on the card that same press drafted.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard, ComposeAppActResult } from "../../src/contract/generated";
 import type { CapsuleView } from "../../src/preload/bridge";
@@ -11,7 +7,6 @@ import { composeHarness, draftedCard } from "./compose-harness";
 const settle = () => vi.advanceTimersByTimeAsync(0);
 type Harness = ReturnType<typeof composeHarness>;
 
-/** The user holds the Compose key and says `words`, which the engine reads as `verb`. */
 async function say(compose: Harness, words: string, verb?: ComposeAppActResult["verb"]) {
   if (verb)
     compose.engine.reading = {
@@ -33,7 +28,6 @@ async function say(compose: Harness, words: string, verb?: ComposeAppActResult["
 const shown = (compose: Harness) =>
   (compose.capsule.view as Extract<CapsuleView, { kind: "answer" }> | undefined)?.card;
 
-/** The pill after "what needs me?" brought up `card`, waiting there. */
 async function broughtUp(card: ApprovalCard): Promise<Harness> {
   const compose = composeHarness();
   compose.engine.standing.set(card.id, card);
@@ -59,7 +53,6 @@ async function broughtUp(card: ApprovalCard): Promise<Harness> {
   return compose;
 }
 
-/** A press whose run drafted `card`, then ended. */
 async function draftedBy(card: ApprovalCard): Promise<Harness> {
   const compose = composeHarness();
   await say(compose, "email Priya the contract");
@@ -93,7 +86,6 @@ describe("a spoken yes in the pill", () => {
     expect(compose.engine.decisions).toEqual([]);
     expect(shown(compose)).toEqual({ ...before, outcome: "This one needs a click." });
     expect(compose.capsule.cues.at(-1)).toBe("error");
-    // The click right there still decides it.
     compose.controller.decidePressed("card-1", "approve");
     await settle();
     expect(compose.engine.decisions).toEqual([

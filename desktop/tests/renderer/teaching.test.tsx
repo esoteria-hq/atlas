@@ -1,5 +1,4 @@
-// Teach a task on the Screen: one press records the cloud
-// computer, Stop recording has Atlas learn the task in the chat, Discard recording deletes it.
+// Teach a task on the Screen.
 import { act, screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import type { TeachingView } from "../../src/contract/generated";
@@ -7,7 +6,6 @@ import { FakeEngine } from "./fake-engine";
 import { demonstration, LEARN } from "./fake-teaching";
 import { engineDoes, openSessionPage } from "./open-session";
 
-/** A chat with its cloud computer on the Screen, holding `demo` (made in that chat) if given. */
 async function onTheScreen(engine: FakeEngine, demo?: Partial<TeachingView>) {
   const opened = await openSessionPage(engine);
   await opened.user.type(opened.messageBox(), "Open the computer{Enter}");
@@ -25,7 +23,6 @@ async function onTheScreen(engine: FakeEngine, demo?: Partial<TeachingView>) {
   return opened;
 }
 
-/** The Screen beside the chat, where Take over and Teach a task sit. */
 const screenHeader = () => within(screen.getByRole("complementary", { name: "Screen" }));
 
 it("starts recording at once from Teach a task beside Take over, asking nothing", async () => {

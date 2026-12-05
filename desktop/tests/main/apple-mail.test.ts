@@ -1,6 +1,4 @@
-// Mail.app on this Mac: its accounts, recent messages found by subject or sender and read without
-// marking them read, and drafts saved, never sent; the fixed scripts take the user's words only as
-// arguments after `--`, and macOS refusing Atlas control of Mail is no permission.
+// Mail.app on this Mac: its accounts, recent messages read without marking them read, and drafts never sent.
 import { describe, expect, it } from "vitest";
 import { appleMail, mailAccess, MAIL_SCRIPTS } from "../../src/main/apple-mail/mail";
 import { DeviceRefused } from "../../src/main/device/asks";
@@ -17,7 +15,6 @@ const FOUND = {
   snippet: "Can we talk pricing?",
 };
 
-/** osascript that answers each script with `answer`, keeping what it was run with. */
 function mail(answer: object | { code: number; stderr: string }) {
   const runs: string[][] = [];
   const run: ScriptRun = async (args) => {

@@ -1,6 +1,4 @@
-// Apps on this computer: each ask from the engine is refused while Apps is switched off here, and
-// otherwise becomes one of the Helper's app-* commands, its failures refused in the user's words,
-// a missing Accessibility or Screen Recording by name, and Windows's own failures in Windows's words.
+// Apps on this computer: each ask from the engine becomes one of the Helper's app-* commands.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { DeviceAsk } from "../../src/contract/generated";
@@ -9,7 +7,6 @@ import { type AppsHelper, macApps } from "../../src/main/mac-apps/apps";
 import type { HelperRequest } from "../../src/main/helper/client";
 import type { HelperReply } from "../../src/main/helper/protocol";
 
-/** The Helper as a test answers it: every request kept, each answered by `reply`. */
 function aHelper(reply: (request: HelperRequest) => HelperReply = () => ({ ok: true })) {
   const asked: HelperRequest[] = [];
   const helper: AppsHelper = {
@@ -250,12 +247,10 @@ describe("Apps on this computer", () => {
   });
 });
 
-/** Every error code native/contract.md's app-* rows list, Windows's own included. */
 function appCommandErrors(): string[] {
   const contract = readFileSync(new URL("../../native/contract.md", import.meta.url), "utf8");
   const rows = contract.split("\n").filter((line) => line.startsWith("| `app-"));
   const codes = rows.flatMap((row) => {
-    // A note in brackets names an argument, never a code: `app_not_running` (installed, `launch` not set).
     const errors = (row.split("|").at(-2) ?? "").replaceAll(/\([^)]*\)/g, "");
     return [...errors.matchAll(/`([a-z_]+)`/g)].map((found) => found[1] ?? "");
   });

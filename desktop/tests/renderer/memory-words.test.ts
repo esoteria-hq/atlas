@@ -1,6 +1,4 @@
-// Memory in words (old Atlas tests/knowledge_memory.test.ts, the pure half): the sections in order,
-// where a line came from, why a line left Facts, Facts' rewrite, a learned line's
-// cite, where a heard line was heard and from whom, and where this week starts.
+// Memory in words (old Atlas tests/knowledge_memory.test.ts, the pure half).
 import { describe, expect, it } from "vitest";
 import type { LearnedLine } from "../../src/renderer/api/memory";
 import { NO_FILES } from "./fake-memory";
@@ -126,7 +124,6 @@ describe("the prototype's header and cites", () => {
     expect(heardCite({ ...heard, heardIn: "mac_files", heardFrom: null }, now, "Mac")).toBe(
       "heard in your files on this Mac, today",
     );
-    // Off a Mac the engine reads the files itself, on a computer or a PC.
     expect(heardCite({ ...heard, heardIn: "mac_files", heardFrom: null }, now, "computer")).toBe(
       "heard in your files on this computer, today",
     );
@@ -211,7 +208,7 @@ describe("the prototype's header and cites", () => {
   });
 
   it("this week starts Monday at midnight, local", () => {
-    const sun = new Date(2026, 8, 27, 10, 0); // Sunday Sep 27
+    const sun = new Date(2026, 8, 27, 10, 0);
     expect(new Date(weekStart(sun)).getDay()).toBe(1);
     expect(new Date(weekStart(sun)).getDate()).toBe(21);
     const line = (text: string, at: Date): LearnedLine => ({
@@ -230,7 +227,7 @@ describe("the prototype's header and cites", () => {
   });
 
   it("a voice learned this week is new this week with what Atlas learned, newest first", () => {
-    const sun = new Date(2026, 8, 27, 10, 0); // Sunday Sep 27
+    const sun = new Date(2026, 8, 27, 10, 0);
     const files = {
       ...NO_FILES,
       voice: {

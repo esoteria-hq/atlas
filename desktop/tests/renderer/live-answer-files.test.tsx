@@ -1,5 +1,4 @@
-// The files a live answer made without naming them get cards at its end, as a reloaded answer
-// shows the files made on it; a file kept on no answer is no answer's, live or reloaded.
+// The files a live answer made without naming them get cards at its end, as a reloaded answer shows them.
 import { within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -8,8 +7,6 @@ import { engineDoes, openSessionPage, sessionLog } from "./open-session";
 
 describe("a live answer's files", () => {
   it("leave out a file kept on no answer, as a coding job's end keeps its screenshots, as after a reload", async () => {
-    // Four screenshots Atlas never sent showed under a live answer and were gone after a reload
-    // (live run 2026-11-13-00-59-37-48501).
     const engine = new FakeEngine();
     const { user, messageBox } = await openSessionPage(engine);
     await user.type(messageBox(), "Zip it up and send it to me{Enter}");

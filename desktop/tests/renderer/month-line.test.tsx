@@ -33,7 +33,6 @@ describe("Home's line of money", () => {
   it("in a development build reads the engine's money too, never the sample's", async () => {
     const engine = new FakeEngine();
     engine.financial = { month: "2026-10", in_play: [figure("grow", 5_000)], realized: [] };
-    // The window as `bun run dev` opens it, with the samples where it reads them.
     await openMainWindow({ engine, build: "dev" });
 
     expect(await screen.findByRole("group", { name: "In play · Grow $5,000" })).toBeVisible();
@@ -50,7 +49,6 @@ describe("Home's line of money", () => {
     };
     const { user } = await openMainWindow({ engine });
 
-    // Something was realized this month, so the line says that; a book with nothing is left out.
     expect(
       await screen.findByRole("group", { name: "Realized this month · Save $500 · 14 answers" }),
     ).toBeVisible();
@@ -60,15 +58,12 @@ describe("Home's line of money", () => {
       expect.objectContaining({ params: {} }),
     ]);
 
-    // Its figure is the key to what makes it up (REDESIGN-R5 01: no "What makes it up" link).
     expect(screen.queryByRole("button", { name: "What makes it up" })).toBeNull();
     await user.click(screen.getByRole("button", { name: /Save \$500/ }));
     expect(
       await screen.findByRole("heading", { level: 1, name: "What Atlas did" }),
     ).toBeInTheDocument();
-    // The doors say what Home's line says: what was realized this month.
     const doors = screen.getByRole("group", { name: "This month's doors" });
-    // A money door with nothing in it isn't shown (issue 76): no Grow $0 box.
     expect(within(doors).queryByRole("button", { name: /^Grow/ })).toBeNull();
     expect(within(doors).getByRole("button", { name: /^Save/ })).toHaveTextContent("$500");
     expect(within(doors).getByRole("button", { name: /^\d+ answers?$/ })).toHaveTextContent("14");
@@ -109,7 +104,6 @@ describe("Home's line of money", () => {
   });
 });
 
-/** One benefit behind the totals, as the engine's breakdown lists it. */
 function benefit(
   id: string,
   goal: string,
@@ -158,22 +152,18 @@ describe("What makes it up", () => {
     const line = await screen.findByRole("group", {
       name: "Realized this month · Grow $5,000 · 3 answers",
     });
-    // The month line: each book's coloured mark (its word heard) and the figure in bold.
     expect(line).toHaveTextContent("Grow: Grow $5,000");
     expect(within(line).getByText("$5,000").tagName).toBe("B");
     expect(line).not.toHaveTextContent("3 answers");
     await user.click(within(line).getByRole("button", { name: /Grow \$5,000/ }));
     await screen.findByRole("heading", { level: 1, name: "What Atlas did" });
 
-    // One summary only: the doors, said as Home says it.
     expect(screen.queryByRole("region", { name: "Financial benefits" })).toBeNull();
-    // The doors are the money line itself: no caption telling the user to press one.
     expect(screen.queryByText(/press one to see what makes it up/)).toBeNull();
     const doors = screen.getByRole("group", { name: "This month's doors" });
     expect(within(doors).getByRole("button", { name: /^Grow/ })).toHaveTextContent("$5,000");
     expect(within(doors).getByRole("button", { name: /^\d+ answers?$/ })).toHaveTextContent("3");
 
-    // The figure opened its book's breakdown: the Grow door is pressed already.
     expect(within(doors).getByRole("button", { name: /^Grow/ })).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -198,7 +188,6 @@ describe("What makes it up", () => {
     const doors = screen.getByRole("group", { name: "This month's doors" });
     expect(within(doors).getByRole("button", { name: /^Grow/ })).toHaveTextContent("$31,200");
 
-    // The figure opened its book's breakdown: the Grow door is pressed already.
     expect(within(doors).getByRole("button", { name: /^Grow/ })).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -221,7 +210,6 @@ describe("routines' worth", () => {
       routine("renewals", "Renewal nudges", [figure("save", 6_400), figure("grow", 12_000, "EUR")]),
     );
     engine.routines.set("quiet", routine("quiet", "Pipeline recap", []));
-    // A second routine's card for the same Acme pilot: the engine counts the deal once.
     engine.routines.set("nudges", routine("nudges", "Pilot nudges", [figure("grow", 40_000)]));
     engine.work.routinesWorth = [
       figure("grow", 40_000),
@@ -235,16 +223,13 @@ describe("routines' worth", () => {
       await screen.findByText(
         (_, node) =>
           node?.tagName === "P" &&
-          // R49: each figure with its book's dot, one per book and currency; R90: three or more read as a list.
           node.textContent ===
             "This month routines put Grow: $40,000, Save: $6,400, and Grow: €12,000 in play.",
       ),
     ).toBeInTheDocument();
-    // R49: each routine is a row with its figures at the right end.
     const row = (name: string) => screen.getByRole("button", { name }).closest("li") as HTMLElement;
     const pilot = row("Pilot follow-ups");
     expect(pilot).toHaveTextContent("$40,000");
-    // The figure names its deal on hover.
     expect(within(pilot).getByTitle("Acme pilot")).toHaveTextContent("$40,000");
     const renewals = row("Renewal nudges");
     expect(renewals).toHaveTextContent("$6,400");

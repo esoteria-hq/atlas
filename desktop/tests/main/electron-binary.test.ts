@@ -1,6 +1,5 @@
-// Loading the electron package in a test gives the path vitest.config.ts sets for Electron's binary
-// and never downloads the binary, even where none was ever installed (CI's runners): in Node the
-// package's entry downloads a missing binary, and GitHub's download sometimes answers 504.
+// Loading the electron package in a test gives the path vitest.config.ts sets and never downloads the binary.
+// In Node the package's entry downloads a missing binary, and GitHub's download sometimes answers 504.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -14,7 +13,6 @@ const PACKAGE_ENTRY = fileURLToPath(
 const BINARY_DIR = fileURLToPath(new URL("../../node_modules/electron/dist", import.meta.url));
 
 it("gives the binary's path without downloading it, where no binary was ever installed", () => {
-  // The package's entry alone: no path.txt or dist beside it, and no installer to fetch with.
   const bare = mkdtempSync(join(tmpdir(), "electron-package-"));
   try {
     copyFileSync(PACKAGE_ENTRY, join(bare, "index.js"));

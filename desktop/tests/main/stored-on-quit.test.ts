@@ -1,6 +1,4 @@
-// What a window stored just before Atlas quits (the update card's Later, pressed a second before)
-// reaches the disk on each quit that emits Electron's quit events: a normal quit, which starts at
-// before-quit, and Restart to update, whose updater closes the windows before will-quit.
+// What a window stored just before Atlas quits reaches the disk on each quit Electron emits quit events for.
 import { describe, expect, it } from "vitest";
 import { writeStoredOnQuit } from "../../src/main/stored-on-quit";
 

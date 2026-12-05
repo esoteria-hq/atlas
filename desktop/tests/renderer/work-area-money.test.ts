@@ -1,5 +1,4 @@
-// An area's money (FIX-SPEC-R6 S23): the engine's outcomes placed by their card keys, counted
-// once, in one area at most, per book and per currency, and never more than Home's figure.
+// An area's money.
 import { describe, expect, it } from "vitest";
 import type { FinancialEntry, FinancialSummary } from "../../src/contract/generated";
 import { moneyBasis } from "../../src/renderer/api/financial";

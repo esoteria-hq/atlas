@@ -1,5 +1,4 @@
-// A deal's amount in the Rolodex is money, and money is never rounded (shared/money.ts): whole
-// amounts print bare, anything else with both cents.
+// A deal's amount in the Rolodex is money, and money is never rounded (shared/money.ts).
 import { expect, it } from "vitest";
 import { fmtAmount } from "../../src/renderer/app/rolodex/people-words";
 

@@ -1,5 +1,4 @@
-// The day Home's Today's output tests read: a rule's sends, a deal's worth, a saved figure, and
-// the records, reports and holding-up card they seed; a Did row opened in place.
+// The day Home's Today's output tests read.
 import { eventually } from "./eventually";
 import { screen, within } from "@testing-library/react";
 import type { FinancialView, TrailRecord as WireRecord, Worth } from "../../src/contract/generated";
@@ -23,7 +22,6 @@ export const DEAL: Worth = {
   by: "atlas",
 };
 
-/** A Result's money research, finished: it keeps $1,200 a year. */
 export const SAVED: FinancialView = {
   status: "assessed",
   revision: 1,
@@ -38,7 +36,6 @@ export const SAVED: FinancialView = {
   error: null,
 };
 
-/** Work that went with no card, unseen: one of Today's output's Results. */
 export function did(record: Pick<WireRecord, "id" | "text" | "by" | "at"> & Partial<WireRecord>) {
   return wireRecord({
     kind: "did",
@@ -50,9 +47,7 @@ export function did(record: Pick<WireRecord, "id" | "text" | "by" | "at"> & Part
   });
 }
 
-/** An unread document made `minutes` ago: a routine's report titled as the engine titles it, or
- * (`kind` document) a file from the chat named `routine`, or (`kind` atlas) one of Atlas's own
- * work's. */
+/** An unread document made `minutes` ago: a routine's report, or by `kind` a chat's file or one of Atlas's own. */
 export function report(
   engine: FakeEngine,
   name: string,
@@ -89,7 +84,6 @@ export function report(
   });
 }
 
-/** Atlas's work stuck on the user: a Now need, so Home shows its holding-up card. */
 export function holdUp(engine: FakeEngine) {
   atlasWork(
     engine,
@@ -106,7 +100,7 @@ export function holdUp(engine: FakeEngine) {
 }
 
 export const output = () => screen.findByRole("region", { name: "Today" });
-/** A row's name as printed, without the `, new` an unseen act's name ends in (R143). */
+/** Without the `, new` an unseen act's name ends in. */
 export const titled = (row: HTMLElement) =>
   (row.getAttribute("aria-label") ?? "").replace(/, new$/, "");
 
@@ -115,7 +109,6 @@ export const rowsOf = (region: HTMLElement) =>
     .getAllByRole("button")
     .filter((button) => button.closest("li") && !/ more today/.test(button.textContent ?? ""));
 
-/** The Did row named `text` in Today's output, opened: the Result in place, under its row. */
 export async function openResult(
   user: ReturnType<typeof import("@testing-library/user-event").default.setup>,
   text: string,
@@ -126,7 +119,6 @@ export async function openResult(
   return openedUnder(row);
 }
 
-/** What an opened row shows under it, in place: the row grows, it holds no card of its own. */
 export function openedUnder(row: HTMLElement): Promise<HTMLElement> {
   return eventually(() => {
     const body = bodyUnder(row);
@@ -137,7 +129,6 @@ export function openedUnder(row: HTMLElement): Promise<HTMLElement> {
 
 export const PRIYA_TEXT = "Emailed Priya Shah: Acme pilot, security review notes";
 
-/** An email a rule let go, made when the test's clock says. */
 export const priya = () =>
   did({
     id: "card:priya",

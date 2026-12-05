@@ -1,8 +1,4 @@
-// A renewal Quote card, which Atlas posts a week before the rep's Atlas mailboxes end: when they
-// end, the months to renew them for (the engine pricing them again) and until when that keeps
-// them, its yes Pay and renew, a click; once settled, the receipt's mailboxes renewed and their new
-// end; withdrawn when they ended unpaid, no longer payable; and a campaign sent from the Atlas mailboxes
-// the rep already has, naming them as theirs.
+// A renewal Quote card, which Atlas posts a week before the user's Atlas mailboxes end.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";

@@ -1,9 +1,4 @@
-// What window.atlas does, member by member, held to a recording (window-atlas-pin.txt): the real
-// preload builds it over a stand-in ipcRenderer that answers each channel in words of its own, and
-// each line says what one member sent main, on which channel and of which kind, and what it gave
-// back. Each call is made with no arguments and with three, so a member that passes on more or
-// fewer than it declares shows. What the preload does as it loads is recorded too: a throw there
-// leaves the page with no window.atlas.
+// What window.atlas does, member by member, held to a recording (window-atlas-pin.txt).
 import { afterEach, expect, it, vi } from "vitest";
 
 const RE_RECORD = "bun run test tests/main/window-atlas-pin.test.ts --update";
@@ -14,7 +9,6 @@ const KEYS = {
   dictateMode: "hold",
   composeMode: "hold",
 };
-/** Words main hands the window, taken before they run out (year 2100). */
 const WORDS = { id: "w1", words: "draft it", takeBy: 4_102_444_800_000 };
 
 type Listener = (event: unknown, ...values: unknown[]) => void;
@@ -58,8 +52,6 @@ afterEach(() => {
   if (platform) Object.defineProperty(process, "platform", platform);
 });
 
-/** window.atlas as one run's preload builds it (main answering `verifyRun` to its asks), one
- * line per thing it does. */
 async function recorded(verifyRun: boolean): Promise<string[]> {
   vi.resetModules();
   ops.length = 0;
@@ -95,8 +87,6 @@ function members(value: unknown, path: string): [string, unknown][] {
   return [[path, value]];
 }
 
-/** What calling one member does: with no arguments and with three, or, for a subscription, with
- * a listener (and two arguments past it), main telling what it added, and its unsubscribe. */
 async function used(path: string, member: unknown): Promise<string[]> {
   if (typeof member !== "function") return [`${path} is ${JSON.stringify(member)}`];
   const call = (...args: unknown[]): unknown => Reflect.apply(member, undefined, args);
@@ -134,9 +124,7 @@ async function used(path: string, member: unknown): Promise<string[]> {
   return lines;
 }
 
-/** A thrown error as the recording keeps it: its class, and that it carries its own message. The
- * message's wording is the JavaScript engine's (V8 in the app, JavaScriptCore under bun test), so
- * this checks the message is the error's own and not empty, rather than pinning its words. */
+/** The message's wording is the JavaScript engine's (V8 in the app, JavaScriptCore under bun test), so only its presence is checked. */
 function thrown(error: unknown): string {
   if (!(error instanceof Error)) return `throws ${String(error)}`;
   expect(error.message).not.toBe("");

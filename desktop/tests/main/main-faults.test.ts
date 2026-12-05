@@ -1,5 +1,5 @@
-// A fault nothing in main caught (a throw in a callback, a promise nobody waits on) goes to the
-// desktop's log with its stack, and Atlas keeps running instead of showing Electron's error dialog.
+// A fault nothing in main caught goes to the desktop's log, and Atlas keeps running instead of showing
+// Electron's error dialog.
 import { EventEmitter } from "node:events";
 import { describe, expect, it } from "vitest";
 import { keepMainAlive } from "../../src/main/main-faults";

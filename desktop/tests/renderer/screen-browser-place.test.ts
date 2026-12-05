@@ -1,6 +1,4 @@
-// Where Atlas browses (`browser`): the cloud computer, or Atlas's own Chrome on the user's computer
-// with a self-hosted Atlas. The Screen keeps it from each `computer.update` and `screen.state`;
-// an engine from before it says nothing, which is the cloud computer.
+// Where Atlas browses (`browser`).
 import { expect, it } from "vitest";
 import type { ComputerUpdatePayload, ScreenStateResult } from "../../src/contract/generated";
 import type { EngineClient } from "../../src/renderer/api";
@@ -15,8 +13,6 @@ const READ: ScreenStateResult = {
   ask: null,
 };
 
-/** A Screen following "chat" whose `screen.state` answers `read`; `update` pushes a
- * `computer.update` to it. */
 async function following(read: Partial<ScreenStateResult> = {}) {
   let told: (event: { session_id: string; payload: ComputerUpdatePayload }) => void = () =>
     undefined;
@@ -31,7 +27,6 @@ async function following(read: Partial<ScreenStateResult> = {}) {
   } as unknown as EngineClient;
   const screen = createScreen(engine, createSidePane());
   screen.follow("chat");
-  // The reads `follow` sends answer first.
   await Promise.resolve();
   await Promise.resolve();
   const update = (payload: Partial<ComputerUpdatePayload>) =>
@@ -93,7 +88,6 @@ it("reads it for a computer the Screen turns to unheard, though the user takes o
   } as unknown as EngineClient;
   const screen = createScreen(engine, createSidePane());
 
-  // A meeting's task waiting on a sign-in: the main window's Screen never followed its chat.
   screen.signIn("meeting-chat", "meeting-task");
   void screen.takeOver(true);
   await Promise.resolve();

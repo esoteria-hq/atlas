@@ -1,8 +1,4 @@
-// An area page's day-one focus in the box (A-R4, R188) follows keep-place's rule (Rule C.1; steward
-// S-58, A-HELD-4): it takes focus only where keep-place's `focusFree` says focus is free, so focus
-// the user moved to the rail while the page's reads land stays there and a Return opens that chat;
-// and coming back to the page having left a start (Rule C.6), focus goes back to that start, not
-// into the box. Ported from PR #333's day-one tests on main's `Next` (T2, T6) and the steward's T5.
+// An area page's day-one focus in the box takes focus only where keep-place says focus is free.
 import { QueryClient } from "@tanstack/react-query";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -14,7 +10,6 @@ import { must } from "./board-fixtures";
 import { openMainWindow, railTo } from "./open-main-window";
 import { sessionLog } from "./open-session";
 
-/** Sales on its day one, and the Acme chat in the rail. */
 function dayOne() {
   const engine = new FakeEngine();
   engine.skills.entries = AREAS.flatMap((area) => area.starters.map((s) => engineSkill(s.skill)));
@@ -31,7 +26,6 @@ function dayOne() {
   return engine;
 }
 
-/** Holds every answer to `method` from the window's first ask on, until `release`. */
 function hold(engine: FakeEngine, method: "approval.list" | "trail.list") {
   const answers: (() => void)[] = [];
   const handlers = engine.handlers as unknown as Record<string, (p: unknown, e: unknown) => void>;
@@ -47,7 +41,6 @@ function hold(engine: FakeEngine, method: "approval.list" | "trail.list") {
   };
 }
 
-/** One animation frame, after the one an arrival asked for. */
 const frame = () => act(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
 
 const box = () => screen.getByRole("main").querySelector<HTMLTextAreaElement>("[data-area-box]");
@@ -66,15 +59,12 @@ async function returnOpensAcmeAndStartsNothing(
   expect(engine.calls.filter((call) => call === "prompt.submit")).toHaveLength(sent);
 }
 
-/** Sales opened from the rail, the page arrived, a read still held, focus on main. */
 async function salesArrived(user: Awaited<ReturnType<typeof openMainWindow>>["user"]) {
   await railTo(user, "Sales");
   await screen.findByRole("region", { name: "Sales" });
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("main")));
 }
 
-// T2: day one reached from the rail, not a come-back; the box's day-one focus waits on what Atlas
-// did (`counted`), held; focus moved to a rail chat row stays when it lands.
 it("T2: on day one opened from the rail, a late read leaves focus on a rail chat row, and Return opens that chat", async () => {
   const engine = dayOne();
   const trail = hold(engine, "trail.list");
@@ -91,7 +81,6 @@ it("T2: on day one opened from the rail, a late read leaves focus on a rail chat
   await returnOpensAcmeAndStartsNothing(engine, user);
 });
 
-// T6: the needs' read held from the window's first ask, the starts read as usual.
 it("T6: on day one opened from the rail, needs read late leave focus on a rail chat row, and Return opens that chat", async () => {
   const engine = dayOne();
   const needs = hold(engine, "approval.list");
@@ -110,7 +99,6 @@ it("T6: on day one opened from the rail, needs read late leave focus on a rail c
   await returnOpensAcmeAndStartsNothing(engine, user);
 });
 
-/** main's menu, as the window hears it: `send` plays an item chosen (⌘[ is "back"). */
 function fakeMenu() {
   let listener: (cmd: MenuCommand) => void = () => undefined;
   return {
@@ -129,8 +117,6 @@ function fakeMenu() {
   };
 }
 
-// T5: come back to day one having left a start, touch nothing: focus is on that start (Rule C.6),
-// not in the box.
 it("T5: coming back to day one having left a start, touching nothing, puts focus on that start, not in the box", async () => {
   const engine = dayOne();
   const { send, menu } = fakeMenu();
@@ -155,7 +141,6 @@ it("T5: coming back to day one having left a start, touching nothing, puts focus
   expect(document.activeElement).not.toBe(box());
 });
 
-// Unchanged (exception 9): day one from the rail with nothing touched, the box takes focus.
 it("on day one opened from the rail with nothing touched, the box takes focus as before", async () => {
   const engine = dayOne();
   const { user } = await openMainWindow({ engine });
@@ -164,7 +149,6 @@ it("on day one opened from the rail with nothing touched, the box takes focus as
   await waitFor(() => expect(document.activeElement).toBe(box()));
 });
 
-// Unchanged: coming back to day one with no start left (focus was on main), the box takes focus.
 it("coming back to day one with no start left takes the box as before", async () => {
   const engine = dayOne();
   const { send, menu } = fakeMenu();
@@ -180,7 +164,6 @@ it("coming back to day one with no start left takes the box as before", async ()
   await waitFor(() => expect(document.activeElement).toBe(box()));
 });
 
-/** The window's query client, caught as it mounts, so a test can let one read go. */
 async function openWithQueries(engine: FakeEngine, menu: ReturnType<typeof fakeMenu>["menu"]) {
   const clients = vi.spyOn(QueryClient.prototype, "mount");
   const opened = await openMainWindow({ engine, bridge: { menu } });
@@ -189,9 +172,6 @@ async function openWithQueries(engine: FakeEngine, menu: ReturnType<typeof fakeM
   return { ...opened, queries };
 }
 
-/** Sales on day one, `pick` among its starts focused, then Calendar; while Calendar shows, the
- * start that was left is taken out of the profile's skills, so it is gone when Sales comes back,
- * by Back in the menu. `keyboardLed`: the window is keyboard-led as it comes back. */
 async function leaveAStartThatGoes(
   pick: (starts: HTMLElement[]) => HTMLElement,
   { keyboardLed = false } = {},
@@ -215,7 +195,6 @@ async function leaveAStartThatGoes(
   engine.skills.entries = engine.skills.entries.filter((s) => s.name !== skill);
   act(() => queries.removeQueries({ queryKey: ["skills"] }));
   if (keyboardLed) document.documentElement.dataset.keyboard = "";
-  // Everything that takes focus from the come-back on.
   const focused: Element[] = [];
   const took = (event: FocusEvent) => void focused.push(event.target as Element);
   document.addEventListener("focusin", took);
@@ -227,10 +206,6 @@ async function leaveAStartThatGoes(
   return { at, title, focused };
 }
 
-// The start left is gone (A-KEYS-8 ruling 4, the standing rule): coming back to day one, focus goes
-// to the box once the starts have drawn without it, only if focus is still free, and never to the
-// start now at the old place. The box's focus is not a shown one: the keyboard flag is left as it
-// was, off in a window not keyboard-led and on in one that is.
 const rowsNow = () => [...screen.getByRole("main").querySelectorAll<HTMLElement>("[data-roving]")];
 const keyboardFlag = () => document.documentElement.dataset.keyboard !== undefined;
 
@@ -263,7 +238,6 @@ it("the start left is gone, in a window already keyboard-led: the box takes focu
   expect(keyboardFlag()).toBe(true);
 }, 10_000);
 
-/** Holds every answer to the starts' read (`skill.list`) from now until `release`. */
 function holdStarts(engine: FakeEngine) {
   const answers: (() => void)[] = [];
   const list = engine.handlers["skill.list"];
@@ -278,7 +252,6 @@ function holdStarts(engine: FakeEngine) {
   };
 }
 
-/** Everything that takes focus from now until the test ends. */
 function focusTaken() {
   const took: Element[] = [];
   const seen = (event: FocusEvent) => void took.push(event.target as Element);
@@ -287,7 +260,6 @@ function focusTaken() {
   return took;
 }
 
-/** A read lands with something new while the page shows, so the page draws again. */
 async function pageDrawsAgain(engine: FakeEngine, queries: QueryClient) {
   const asked = () => engine.calls.filter((call) => call === "skill.list").length;
   const before = asked();
@@ -296,9 +268,6 @@ async function pageDrawsAgain(engine: FakeEngine, queries: QueryClient) {
   await waitFor(() => expect(asked()).toBeGreaterThan(before));
 }
 
-// The day-one focus is decided once per arrival: once the start left has taken focus back, focus
-// later resting on the page itself (Escape out of a field, a click on its background) stays there
-// however often the page draws again.
 it("coming back to day one, the start left takes focus back; later, with focus on the page and the page drawn again, the box never takes it", async () => {
   const engine = dayOne();
   const { send, menu } = fakeMenu();
@@ -346,9 +315,6 @@ it("on day one, focus moved to the rail as the page's reads land keeps the box f
   expect(document.activeElement).toBe(main);
 });
 
-// Ported from PR #333's T1, restated for the box: a day-one come-back while the starts draw late.
-// Sales left on a start, Calendar, back with the starts' read held; focus moved to a rail chat row
-// while they draw. The box never takes focus, Return on the row opens that chat, nothing is sent.
 it("coming back to day one while its starts draw late, focus moved to a rail chat row: the box never takes it, and Return opens that chat", async () => {
   const engine = dayOne();
   const { send, menu } = fakeMenu();
@@ -360,8 +326,6 @@ it("coming back to day one while its starts draw late, focus moved to a rail cha
   act(() => start.focus());
   await railTo(user, "Calendar");
   await waitFor(() => expect(screen.queryByRole("region", { name: "Sales" })).toBeNull());
-  // While Calendar shows, the starts' read is let go and the next one is held: Sales comes back
-  // with them still to draw.
   const starts = holdStarts(engine);
   act(() => queries.removeQueries({ queryKey: ["skills"] }));
   send("back");
@@ -381,11 +345,6 @@ it("coming back to day one while its starts draw late, focus moved to a rail cha
   expect(engine.calls.filter((call) => call === "prompt.submit")).toHaveLength(0);
 });
 
-// Ported from PR #333's open-menu case, restated for the box: on the area pages the box waits on
-// the needs' and acts' reads (`counted`), so the needs' read is held from the window's first ask,
-// as T6 holds it. Sales's day one opened from the folded rail, the Chats menu opened by keys before
-// the read lands: focus never leaves the menu (the box never takes it), and Return on its Acme item
-// opens that chat and sends nothing.
 it("on day one opened from the rail, needs read late leave focus in the rail's open menu, and the box never takes it", async () => {
   const engine = dayOne();
   const needs = hold(engine, "approval.list");
@@ -393,7 +352,6 @@ it("on day one opened from the rail, needs read late leave focus in the rail's o
   await user.click(screen.getByRole("button", { name: "Collapse sidebar" }));
   await railTo(user, "Sales");
   await screen.findByRole("heading", { level: 1, name: "Sales" });
-  // The wait is still open: focus on main, not in the box.
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("main")));
   expect(document.activeElement).not.toBe(box());
   const sent = engine.calls.filter((call) => call === "prompt.submit").length;
@@ -403,8 +361,6 @@ it("on day one opened from the rail, needs read late leave focus in the rail's o
   await user.keyboard("{ArrowDown}{ArrowDown}");
   const item = within(chats).getByRole("menuitem", { name: "Acme" });
   expect(item).toHaveFocus();
-  // The menu's own trap pulls focus back into it, so where focus ends is not enough: it must never
-  // leave the menu for the box.
   const left: Element[] = [];
   const outside = (event: FocusEvent) => {
     if (event.target instanceof Element && !chats.contains(event.target)) left.push(event.target);
@@ -413,7 +369,6 @@ it("on day one opened from the rail, needs read late leave focus in the rail's o
   onTestFinished(() => document.removeEventListener("focusin", outside));
   await waitFor(() => expect(needs.asked()).toBeGreaterThan(0));
   needs.release();
-  // An open menu hides the page from the tree, so the start is looked for hidden too.
   await screen.findByRole("button", { name: "People to sell to", hidden: true });
   await frame();
   await frame();

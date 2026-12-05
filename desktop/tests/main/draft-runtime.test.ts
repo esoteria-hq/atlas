@@ -1,8 +1,6 @@
-// Before a quit or an update, main asks the main window to save its drafts. A page that heard may
-// take its time; one that says nothing, or whose process is gone, holds up nothing.
+// Before a quit or an update, main asks the main window to save its drafts.
 import type { BrowserWindow } from "electron";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-// Each test starts its own main: one answers each channel once.
 let { SaveNotAnswered } = await import("../../src/main/drafts");
 
 const heard = new Map<string, (event: { sender: unknown }, ...args: unknown[]) => void>();
@@ -25,7 +23,6 @@ function mainWindow({ gone = false }: { gone?: boolean } = {}) {
     isCrashed: () => gone,
     send: (_channel: string, id: string) => asked.push(id),
   };
-  // Only what startDrafts touches of a BrowserWindow.
   const window = { isDestroyed: () => false, webContents } as unknown as BrowserWindow;
   const page = {
     asked,
@@ -36,7 +33,6 @@ function mainWindow({ gone = false }: { gone?: boolean } = {}) {
   return { save: startDrafts(window), page };
 }
 
-/** How a save ended: "saved", or the error it gave up with. */
 const outcome = (save: Promise<void>) =>
   save.then(
     () => "saved" as const,

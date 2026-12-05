@@ -1,7 +1,4 @@
-// Where a coding job on this Mac in a cloned Repository starts, as on the cloud computer: its Work
-// branch from the origin's branch its start names, its pull request into that branch; from a tag
-// or commit the Repository has, its pull request into the default branch; and a ref it hasn't
-// fails the job before its coding agent runs.
+// Where a coding job on this Mac in a cloned Repository starts, as on the cloud computer.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -9,8 +6,6 @@ import { BRANCH, git, mac, START, stopRunners, until } from "./coding-jobs-mac";
 
 afterEach(stopRunners);
 
-/** Pushes a `release` branch a commit ahead of `main` to the test's GitHub, tagged `v1.0`; its
- * commit. */
 function released(scratch: string, github: string): string {
   const seed = join(scratch, "seed");
   git(seed, "checkout", "--quiet", "-b", "release");

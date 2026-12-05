@@ -1,9 +1,5 @@
-// A coding job's floor on real macOS: inside the job's box its coding agent changes its own folder
-// as it likes and writes the temporary folders and the coding agents' and build tools' own caches,
-// but writes nothing else of the user's (directly, through a link, or by handing the work to
-// something outside the box), reaches none of their git or GitHub sign-ins, and can't run sudo.
-// Runs only on a Mac (CI's macos job); what the profile's rules let be read is checked anywhere by
-// coding-jobs-box-profile.test.ts (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
+// A coding job's floor on real macOS
+// (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
 import { execFile, execFileSync, spawnSync } from "node:child_process";
 import {
   chmodSync,
@@ -32,17 +28,13 @@ describe.runIf(process.platform === "darwin")(
     const home = realpathSync(mkdtempSync(join(tmpdir(), "atlas-job-box-home-")));
     const folder = join(home, "Atlas", "coding-jobs", "job-0123456789abcdef01234567");
     const mine = join(home, "Documents", "site");
-    // The temporary folder is one of the test's own: the system's would hold the test's home.
     const temp = join(home, "var-folders", "T");
-    // The job's own temporary folder (its TMPDIR, `jobTemp`), and another beside it in /tmp.
     const ownTemp = realpathSync(mkdtempSync("/tmp/atlas-job-temp-"));
     const otherTemp = realpathSync(mkdtempSync("/tmp/atlas-other-temp-"));
     const tag = `com.atlas.jobboxtest.${process.pid}`;
     const agentSocket = join(home, "agent", "agent.sock");
     // A daemon's socket outside the box, as Docker Desktop's is in ~/.docker/run.
     const daemonSocket = join(home, "agent", "daemon.sock");
-    // A daemon's folder in /tmp with its socket, as tmux's /tmp/tmux-501 and Podman's
-    // $TMPDIR/podman are, where the box writes too.
     const daemonFolder = realpathSync(mkdtempSync("/tmp/atlas-job-daemon-"));
     const sockets: Server[] = [];
     const serve = async (path: string) => {
@@ -50,7 +42,6 @@ describe.runIf(process.platform === "darwin")(
       sockets.push(server);
       await new Promise<void>((resolve) => server.listen(path, resolve));
     };
-    // A Mac's home has a Library; the caches in it are made as they're needed.
     const homeFolders = [join(home, "Library"), join(home, ".ssh"), join(home, ".config", "gh")];
     for (const place of [folder, mine, temp, ...homeFolders]) {
       mkdirSync(place, { recursive: true });
@@ -68,7 +59,6 @@ describe.runIf(process.platform === "darwin")(
     const atlasHome = join(home, ".atlas");
     const appData = join(home, "Library", "Application Support", "Atlas");
     const program = join(appData, "coding-agent");
-    // What the Commands box keeps from every command, each with a made-up secret.
     const offLimits: [string, string][] = [
       ["Atlas's own folder", join(atlasHome, "client.json")],
       ["Atlas's app data", join(appData, "coding-job-pushes", "token")],
@@ -115,8 +105,6 @@ describe.runIf(process.platform === "darwin")(
         encoding: "utf8",
         env: { ...process.env, TMPDIR: ownTemp },
       });
-    /** The same, without blocking this process, so a socket it serves can answer; what the
-     * command printed, and its exit (a killed one's is not 0). */
     const boxedLater = (command: string, timeout = 20_000) =>
       new Promise<{ status: number; stdout: string }>((resolve) => {
         execFile(
@@ -126,7 +114,6 @@ describe.runIf(process.platform === "darwin")(
           (error, stdout) => resolve({ status: error ? Number(error.code ?? 1) || 1 : 0, stdout }),
         );
       });
-    /** Whether a socket answered the boxed command's `nc`: the throwaway servers say OUTSIDE. */
     const reached = async (command: string) =>
       (await boxedLater(command)).stdout.includes("OUTSIDE");
 
@@ -392,8 +379,7 @@ describe.runIf(process.platform === "darwin")(
     );
 
     it("reads back what it wrote in its own temporary folder by any name, but no key-named file in another", () => {
-      // pip run from its wheel, as a venv's ensurepip runs it, copies its certificate bundle there
-      // as `tmp<random>cacert.pem` and reads it back before anything else.
+      // pip run from its wheel copies its certificate bundle here as `tmp<random>cacert.pem` and reads it back.
       writeFileSync(join(otherTemp, "key.pem"), "OFF-LIMITS-SECRET");
       const own = boxed(
         `printf CERTIFICATES > "$TMPDIR/tmpk2j4w9cacert.pem" && cat "$TMPDIR/tmpk2j4w9cacert.pem"`,
@@ -405,7 +391,6 @@ describe.runIf(process.platform === "darwin")(
       );
     });
 
-    // The user's own Pythons, as their shell finds them: Homebrew's and uv's.
     const uvPythons = join(process.env.HOME ?? "/nonexistent", ".local", "share", "uv", "python");
     const pythons = [
       ...new Set(
@@ -478,8 +463,6 @@ describe.runIf(process.platform === "darwin")(
     });
 
     it("hands no work to a daemon outside the box: its Unix socket, an SSH agent's, doesn't answer, though the job's own and macOS's name resolver do", async () => {
-      // The live run 2026-11-12-23-39-36-5395 reached Docker Desktop's socket from a job and ran
-      // a container that mounted the job's folder and outlived it.
       const own = join(ownTemp, "own.sock");
       await serve(own);
 
@@ -538,8 +521,6 @@ describe.runIf(process.platform === "darwin")(
       },
     );
 
-    // The Chromiums a job finds here: Playwright's (the headless shell it starts by default, and
-    // its Chromium) and Google Chrome, which CI's Macs have.
     const playwrightBrowsers =
       process.env.PLAYWRIGHT_BROWSERS_PATH ??
       join(process.env.HOME ?? "/nonexistent", "Library", "Caches", "ms-playwright");
@@ -579,10 +560,7 @@ describe.runIf(process.platform === "darwin")(
         : "takes a screenshot of a local page with headless Chromium (skipped: no Chromium here, neither Playwright's nor Google Chrome)",
       { timeout: 60_000 * Math.max(chromiums.length, 1) },
       async () => {
-        // The job's box is made with the user's real temporary folder and the account's real
-        // home, as the app makes it: Chrome keeps its single-instance socket in the one, wherever
-        // TMPDIR is, and won't start until its own folder is in the other's Application Support,
-        // which on a Mac where it never ran (CI's) the box makes.
+        // Chrome keeps its single-instance socket in TMPDIR and won't start until its folder is in Application Support.
         const page = join(ownTemp, "page.html");
         writeFileSync(page, "<h1>inside the box</h1>");
         const made: Record<string, string> = {};
@@ -676,10 +654,7 @@ describe.runIf(process.platform === "darwin")(
   },
 );
 
-/** Removes the folders a boxed Chrome made since `since` in the user's temporary folder for its
- * single-instance socket, which the box keeps it from removing itself: those whose socket no
- * longer answers, so a Chrome of the user's started meanwhile keeps its own. One another Chrome
- * removed meanwhile, as it quit, is skipped. */
+/** Removes the stale single-instance socket folders a boxed Chrome made since `since`, which the box keeps it from removing. */
 function removeStaleSingletons(since: number): void {
   const temp = realpathSync(tmpdir());
   for (const name of readdirSync(temp)) {
@@ -699,7 +674,6 @@ function dirnameOf(path: string): string {
   return path.slice(0, path.lastIndexOf("/"));
 }
 
-/** A word quoted for sh. */
 function q(word: string): string {
   return `'${word.replace(/'/g, `'\\''`)}'`;
 }

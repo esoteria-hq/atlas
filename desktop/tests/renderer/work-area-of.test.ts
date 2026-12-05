@@ -1,4 +1,4 @@
-// Which area a thing belongs to (FIX-SPEC-R6 S4): each rule, and their precedence.
+// Which area a thing belongs to: each rule, and their precedence.
 import { describe, expect, it } from "vitest";
 import {
   areaOfAct,

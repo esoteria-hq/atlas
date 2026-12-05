@@ -1,5 +1,4 @@
-// What Atlas did's two summary lines (issue 76): a day's folded housekeeping said as counts in
-// plain words, and what Atlas is watching, which never says nothing while an app is connected.
+// What Atlas did's two summary lines.
 import { describe, expect, it } from "vitest";
 import type { SourceHealth, SourceListResult } from "../../src/contract/generated";
 import type { TrailRecord } from "../../src/renderer/api/trail";
@@ -63,7 +62,6 @@ describe("behind the scenes, closed", () => {
   });
 
   it("only counts rows of no kind: a Slack card that didn't go never reads as sent", () => {
-    // Live 2026-11-04 the closed line read "Slack to #deals: Globex renewal note" for a failed send.
     expect(behindSaid([record("Slack to #deals: Globex renewal note", "slack")])).toBe(
       "1 other thing",
     );

@@ -1,7 +1,4 @@
-// The page ask (old Atlas paper/page-ask.tsx and line-ask.tsx): a box scoped to what the page shows,
-// at the foot of a document or in the Atlas line's place on a list, with what Atlas suggests asking
-// from what the page shows, and none when it suggests nothing. Its answers land on the page;
-// Continue in a chat opens a session with the question.
+// The page ask (old Atlas paper/page-ask.tsx and line-ask.tsx).
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DocSummary, DocumentsList } from "../../src/renderer/api/documents";
@@ -27,7 +24,6 @@ const DOCS: FakeDocument[] = [
   },
 ];
 
-/** What Atlas suggests on the brief and on the Documents list. */
 const SUGGESTS = {
   document: [
     { icon: "flag" as const, label: "What needs me first?", ask: "What needs me first?" },
@@ -43,7 +39,6 @@ const SUGGESTS = {
   ],
 };
 
-/** A page's answers, as Atlas would give them: each ask recorded, each answer in turn. */
 function answering(...answers: (string | Error)[]) {
   const asks: { page: PageRef; question: string; before: readonly AnsweredAsk[] }[] = [];
   const askAboutPage = async (page: PageRef, question: string, before: readonly AnsweredAsk[]) => {
@@ -89,7 +84,6 @@ describe("the page ask at the foot of a document", () => {
     const suggests = atlasSuggests(SUGGESTS);
     const { user, box } = await openBrief(atlas, new FakeEngine(), suggests);
     const suggestions = await screen.findByRole("group", { name: "Things to say" });
-    // Atlas suggested them from what the brief shows.
     expect(suggests.asked.map((page) => [page.kind, page.lines])).toEqual([
       ["document", ["Top priority", "Call Acme before noon."]],
     ]);
@@ -124,7 +118,6 @@ describe("the page ask at the foot of a document", () => {
   });
 
   it("keeps the suggestions on one line: one that won't fit whole is neither shown nor said", async () => {
-    // A line 300 px wide; each suggestion 120 px, 10 px apart after a 40 px "Say": two fit whole.
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (
       this: HTMLElement,
     ) {
@@ -148,7 +141,6 @@ describe("the page ask at the foot of a document", () => {
 
       expect(suggestions).toHaveClass("flex-nowrap");
       expect(suggestions).not.toHaveClass("flex-wrap");
-      // Clipped, but 4 px out, so a focused suggestion's ring (2 px, 2 px off) shows whole.
       expect(suggestions).toHaveClass("overflow-clip", "[overflow-clip-margin:4px]");
       expect(suggestions).not.toHaveClass("overflow-hidden");
       await waitFor(() =>
@@ -158,7 +150,6 @@ describe("the page ask at the foot of a document", () => {
             .map((b) => b.textContent),
         ).toEqual(["“What needs me first?”", "“What is due today?”"]),
       );
-      // The one cut by the line's end, its dot with it, keeps its room but is not seen or said.
       const cut = screen.getByText("“Who should I reply to first?”").closest("[data-say-chip]");
       expect(cut).toHaveAttribute("aria-hidden", "true");
       expect(cut).toHaveAttribute("inert");
@@ -215,8 +206,6 @@ describe("the page ask in a list's Atlas line", () => {
     expect(line).toHaveAccessibleName(
       "Atlas wrote 1 document for you today. Ask about your documents",
     );
-    // At rest the line's right end offers the page's top suggestion in the generic cue's place,
-    // in the one hint grammar: the press, the keys, then what to ask (N1).
     expect(line.querySelector("[data-ask-cue]")).toBeNull();
     const cues = document.querySelectorAll("[data-ask-cue]");
     expect(cues).toHaveLength(1);
@@ -224,7 +213,6 @@ describe("the page ask in a list's Atlas line", () => {
       expect(cues[0]).toHaveTextContent(/^Hold\s*⌥\s*Space\s*and ask\s*“What is new\?”$/),
     );
     expect(cues[0]).not.toHaveClass("opacity-0");
-    // R48: the example is the sentence's sibling in the line's words box, never hidden by a width.
     expect(cues[0]?.parentElement?.contains(line)).toBe(true);
     expect(cues[0]?.className).not.toMatch(/(^|\s)hidden(\s|$)/);
 

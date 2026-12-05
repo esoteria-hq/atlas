@@ -1,9 +1,6 @@
-// The user's own Claude Code and Codex at the first launch: whether each is installed and signed in
-// to the plan, its own sign-in in the browser, and installing the pinned build of a missing one
-// (main/self-hosting/plan-programs.ts, plan-installs.ts). Stand-ins answer as the real programs
-// do (Claude Code 2.1.332's `auth status --json` and `auth login`, Codex 0.172.0's `login status`
-// and `login`), in a throwaway home folder, which is also the root the installers' absolute places
-// (/opt/homebrew/bin, /usr/local/bin) resolve under: this computer's own programs never answer.
+// The user's own Claude Code and Codex at the first launch.
+// Stand-ins answer as the real programs do: Claude Code 2.1.332's `auth status --json` and
+// `auth login`, Codex 0.172.0's `login status` and `login`.
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -138,8 +135,6 @@ describe("checking the user's own programs", () => {
     expect(await check()).toBe("signed-in");
   });
 
-  // Driven 2026-11-30, run 2026-11-30-04-28-07-139: the first check after setting up read a
-  // signed-in Claude Code as signed out; a reload read it signed in.
   it("Claude Code's status reads signed in though it says something else on its error output", async () => {
     const { home: at, bin } = home();
     place(bin, "claude", CLAUDE);
@@ -221,7 +216,6 @@ describe("signing a program in to the plan", () => {
   });
 });
 
-/** Runs a program to its end in `home`. */
 const runIn =
   (at: string) =>
   (program: string, args: readonly string[]): Promise<number | null> =>

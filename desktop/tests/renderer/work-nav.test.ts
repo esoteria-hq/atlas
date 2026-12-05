@@ -1,6 +1,4 @@
-// The places (FIX-SPEC-R6 S2) and the Go keys (S3): the work group is the drawn areas (all five,
-// R208), a sixth drawn area brings a More row, an area not drawn is in no list a user can reach,
-// and each key is fixed by the table's order so it never moves.
+// The places and the Go keys.
 import { describe, expect, it } from "vitest";
 import {
   DAY,
@@ -72,7 +70,6 @@ describe("the rail's groups", () => {
 });
 
 describe("an area not drawn is reachable from nowhere", () => {
-  // ⌘K's pages, the shell's phrases, chat links and a reload's places all read EVERY_PAGE.
   it("every drawn area is among the pages ⌘K, the phrases, the links and a reload know", () => {
     const sections = EVERY_PAGE.map((p) => p.section as string);
     expect(sections).toEqual(

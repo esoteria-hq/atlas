@@ -1,8 +1,4 @@
-// One phrase and one clock for "out of reach", in the capsule too (FIX-SPEC-PILL-2 P-R202). The
-// capsule says `Atlas can't be reached.` wherever it said the same fact another way, and a card
-// waiting while main's connection has been down for 2 s (the window's own clock) waits as the
-// window's main keys do: its line says so, a click or a spoken word decides nothing, and when Atlas
-// is back its keys return with nothing queued or replayed.
+// One phrase and one clock for "out of reach", in the capsule too.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -89,7 +85,6 @@ describe("a card's request that never reached Atlas (P-R202)", () => {
     expect(card(compose)).toMatchObject({ outcome: OUT_OF_REACH, waiting: true });
   });
 
-  // The window says the same shared sentence for its own (card-decision-wait).
   it("a press that never left says the window's sentence: nothing was done", async () => {
     const compose = await drafted();
     compose.engine.decideRefusal = new NotSentError();

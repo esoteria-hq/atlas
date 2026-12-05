@@ -1,6 +1,4 @@
-// Settings → Auto-review says how Auto Review did over the last 30 days, in a line or two
-// (`auto_review.numbers`): how many actions it checked and stopped, and of those stopped how many
-// the user allowed anyway, turned down, or still has waiting.
+// Settings → Auto-review says how Auto Review did over the last 30 days.
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { AutoReviewNumbersView } from "../../src/contract/generated";

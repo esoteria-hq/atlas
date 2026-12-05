@@ -1,5 +1,4 @@
-// An approval card a routine or Atlas's own work prepared is never hidden: Needs you and the rail
-// show it while it waits, and Home counts it, its own card, counted once, whichever work prepared it.
+// An approval card a routine or Atlas's own work prepared is never hidden.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { ApprovalCard, ExecutionCard, NotificationTarget } from "../../src/contract/generated";
@@ -8,7 +7,6 @@ import { FakeEngine } from "./fake-engine";
 import { PRICING_DRAFT } from "./fake-execution-reviews";
 import { openMainWindow, railTo, shownCard, rowOf } from "./open-main-window";
 
-/** A card whose work prepared `draft`, as the engine lists it once that work has finished. */
 function finishedWith(
   engine: FakeEngine,
   id: string,
@@ -59,7 +57,6 @@ it("a completed routine result's pending review shows on Needs you and in the ra
   });
   const { user } = await openMainWindow({ engine });
 
-  // Its work finished, so it holds nothing up: Home says it, Needs you shows it.
   expect(await rail().findByRole("button", { name: "Needs you, 1" })).toBeInTheDocument();
   expect(
     screen.getByText(/^Atlas is (stopped on|waiting on your yes for) 1 thing/),
@@ -93,8 +90,6 @@ it("Needs you shows every Atlas card's review on its own: the lit one open, the 
 });
 
 it("a work's result leaves Home once the rep decided the approval card it prepared", async () => {
-  // Live 2026-10-20 a routine's "An intro to Nina … is ready … The intro waits for your Send"
-  // stayed on Home after the email went.
   const engine = new FakeEngine();
   finishedWith(
     engine,
@@ -105,7 +100,6 @@ it("a work's result leaves Home once the rep decided the approval card it prepar
     { communication: "Nina leads sales at Fabrikam. The intro waits for your Send." },
   );
   await openMainWindow({ engine });
-  // A line in Today's output while its card waits on Needs you: its own card, never holding it.
   expect(await screen.findByText("An intro to Nina is ready")).toBeInTheDocument();
 
   act(() => engine.settleCard(PRICING_DRAFT.id, "sent"));
@@ -116,7 +110,6 @@ it("a work's result leaves Home once the rep decided the approval card it prepar
 });
 
 it("a work's result stays on Home while the email it prepared failed to send", async () => {
-  // A failed send isn't acted on: the rep still has the email to deal with.
   const engine = new FakeEngine();
   finishedWith(
     engine,
@@ -132,12 +125,10 @@ it("a work's result stays on Home while the email it prepared failed to send", a
   act(() => engine.settleCard(PRICING_DRAFT.id, "failed", "Gmail refused it."));
 
   expect(await screen.findByText("Gmail refused it.")).toBeInTheDocument();
-  // Home reads its cards again after the failure, and the result is still there.
   const read = engine.calls.filter((call) => call === "execution.list").length;
   await waitFor(() =>
     expect(engine.calls.filter((call) => call === "execution.list").length).toBeGreaterThan(read),
   );
-  // Its line on Home opens it in place (ESO-101 C2; the row grows, FIX-SPEC F9).
   await shownCard("An intro to Nina is ready");
   expect(await screen.findByText(/Nina leads sales at Fabrikam/)).toBeInTheDocument();
 });

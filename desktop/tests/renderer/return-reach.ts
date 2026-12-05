@@ -1,9 +1,6 @@
-// Where a plain Return acts, read from the source: the scanner the fresh-press inventory uses to
-// find a Return handler the guard can't see as one (fresh-press-guard-inventory.test.ts). The guard
-// refuses a held Return's repeats on a control that acts, in a one-line field and in anything marked
-// `data-acts-on-return`; a Return read anywhere else must be one of those, or named with why not.
+// Where a plain Return acts, read from the source.
 
-/** One source file, its comments blanked so a word in a comment never counts. */
+/** Comments blanked, so a word in a comment never counts. */
 export interface Source {
   name: string;
   text: string;
@@ -13,10 +10,8 @@ export interface Source {
 export const code = (text: string) =>
   text.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " ")).replace(/\/\/.*$/gm, "");
 
-/** Reads the Return key. */
 export const READS_RETURN = /["']Enter["']/;
 
-/** The text of the balanced `{...}` starting at `from` (which is the `{`). */
 function braced(text: string, from: number): string {
   let depth = 0;
   for (let i = from; i < text.length; i++) {
@@ -30,12 +25,10 @@ function braced(text: string, from: number): string {
   return text.slice(from);
 }
 
-/** Every JSX opening tag in `text`: its tag name, its attributes' text and its line. */
 export function openingTags(text: string): { tag: string; attrs: string; line: number }[] {
   const tags: { tag: string; attrs: string; line: number }[] = [];
   const start = /<([A-Za-z][\w.]*)(?=[\s/>])/g;
   for (let m = start.exec(text); m; m = start.exec(text)) {
-    // A type argument (`useRef<HTMLDivElement>`) or a comparison is not a tag.
     const before = text.slice(Math.max(0, m.index - 1), m.index);
     if (/[\w)\]]/.test(before)) continue;
     let i = m.index + m[0].length;
@@ -55,14 +48,12 @@ export function openingTags(text: string): { tag: string; attrs: string; line: n
   return tags;
 }
 
-/** The expression a JSX attribute is given (`onKeyDown={...}`), or null. */
 export function attribute(attrs: string, name: string): string | null {
   const at = attrs.search(new RegExp(`\\b${name}=\\{`));
   if (at < 0) return null;
   return braced(attrs, attrs.indexOf("{", at));
 }
 
-/** The names a file imports from another of `files`, each with that file's text. */
 export function importsOf(file: Source, files: Source[]): Map<string, Source> {
   const found = new Map<string, Source>();
   const dir = file.name.split("/").slice(0, -1);
@@ -90,8 +81,6 @@ export function importsOf(file: Source, files: Source[]): Map<string, Source> {
   return found;
 }
 
-/** The body of a function or constant `name` defined in `text`, roughly: from its definition to
- * the next one at the start of a line. */
 function definition(text: string, name: string): string | null {
   const at = text.search(new RegExp(`(?:function\\s+${name}\\b|(?:const|let)\\s+${name}\\s*=)`));
   if (at < 0) return null;
@@ -100,8 +89,7 @@ function definition(text: string, name: string): string | null {
   return end < 0 ? rest : rest.slice(0, end + 1);
 }
 
-/** Whether `expression` (a key handler) reads Return: in itself, through a function defined in its
- * file (one level), or through a name imported from a file that reads Return. */
+/** In itself, through a function defined in its file (one level), or through a name imported from a file that reads Return. */
 export function handlerReadsReturn(expression: string, file: Source, files: Source[]): boolean {
   if (READS_RETURN.test(expression)) return true;
   const imported = importsOf(file, files);
@@ -118,13 +106,11 @@ export function handlerReadsReturn(expression: string, file: Source, files: Sour
   return false;
 }
 
-/** Tags that are a control that acts, or a field: the guard knows them without a mark. */
 const KNOWN = /^(button|a|summary|input|select|textarea)$/;
 const ACTING_ROLE =
   /\brole=["'](button|link|menuitem|menuitemradio|menuitemcheckbox|option|tab|checkbox|radio|switch)["']/;
 
-/** Intrinsic elements that can take focus (a `tabIndex`, a role or `contentEditable`) and act on
- * a plain Return themselves, which the guard does not know as acting unless they are marked. */
+/** Elements that take focus and act on a plain Return themselves, which the guard knows as acting only when marked. */
 export function unmarkedReturnElements(files: Source[]): string[] {
   return files.flatMap((file) =>
     openingTags(file.text).flatMap(({ tag, attrs, line }) => {
@@ -138,8 +124,7 @@ export function unmarkedReturnElements(files: Source[]): string[] {
   );
 }
 
-/** Files drawing a multi-line field that read Return, themselves or through a key handler they
- * import, each said with whether it carries the mark. */
+/** Files drawing a multi-line field that read Return, each said with whether it carries the mark. */
 export function multiLineReturnFields(files: Source[]): string[] {
   const multiLine = /<textarea\b|<Textarea\b|<PromptField\b|contentEditable/;
   return files

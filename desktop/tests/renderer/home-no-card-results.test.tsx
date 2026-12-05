@@ -1,8 +1,4 @@
-// Work that went with no card lands on What Atlas did (.scratch/approvals-auto-review/issues/07;
-// the side pane it first landed in is gone, issue 76): a send a rule let go, an action Auto Review
-// allowed, each a row saying what allowed it and opening its receipt, which names the same. What
-// the user decided says their yes; a block card still waiting is no action: the card waits in
-// Needs you.
+// Work that went with no card lands on What Atlas did.
 import { screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { TrailRecord as WireRecord } from "../../src/contract/generated";
@@ -133,7 +129,6 @@ describe("What Atlas did, for work that went with no card", () => {
       name: /^Acted on crm.test on the cloud computer/,
     });
     expect(acted).toHaveTextContent("Allowed by your Allow once earlier in this request");
-    // It went with no card, so its row says so and what allowed it, under Behind the scenes.
     await user.click(within(list()).getByRole("button", { name: /^Behind the scenes · 1/ }));
     expect(
       within(list()).getByRole("button", { name: /^Saved the routine “Acme pricing watch”/ }),
@@ -165,7 +160,6 @@ describe("What Atlas did, for work that went with no card", () => {
     await railTo(user, /^Needs you/);
     const needs = await screen.findByRole("region", { name: "What needs you" });
     const blocked = within(needs).getByRole("region", { name: email.summary });
-    // An email's title is Atlas's heading for it, never its subject.
     expect(
       within(blocked).getByRole("heading", { name: email.heading || email.summary }),
     ).toBeVisible();

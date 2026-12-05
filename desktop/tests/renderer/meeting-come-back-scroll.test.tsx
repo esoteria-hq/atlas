@@ -1,8 +1,4 @@
-// The Calendar's come-back from a meeting, in the whole window (FABLE-CRITERIA item 3, S-3 and
-// S-5; A-KEYS-39): at 840x560 picking a day leaves Calendar at 82; the meeting opened from there
-// starts at its top, and Command-[ or Escape up its crumb gives Calendar back at 82, the meeting's
-// head whole, whether the meeting was opened for the first time or after another walk. Before,
-// the meeting arrived at Calendar's 82 cut to its own height (7), and Calendar came back at that.
+// The Calendar's come-back from a meeting, in the whole window.
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MenuCommand } from "../../src/renderer/app/shell/use-menu-commands";
@@ -27,8 +23,6 @@ function fakeMenu() {
   };
 }
 
-/** main's pane at 840x560, the Calendar's and the meeting's heights, and where the meeting's head
- * sits in the Calendar's content. */
 const SEEN = 495;
 const CALENDAR = 577;
 const MEETING = 502;
@@ -41,8 +35,6 @@ const box = (top: number, height: number) =>
 const day = () => within(screen.getByRole("complementary", { name: "The day" }));
 const globex = () => day().getByRole("button", { name: /Globex renewal call/ });
 
-/** Lays main out as a browser does: its scroll is cut to the page drawn (Calendar or the meeting),
- * and the meeting's head on the Calendar stands where the scroll puts it. */
 function layOut() {
   const main = screen.getByRole("main");
   let scroll = 0;
@@ -85,7 +77,6 @@ async function onCalendar() {
   return { user, send, page: layOut() };
 }
 
-/** Calendar left at 82, the meeting opened by pointer: its scroll as it arrives. */
 async function openTheMeeting(
   user: Awaited<ReturnType<typeof onCalendar>>["user"],
   page: ReturnType<typeof layOut>,

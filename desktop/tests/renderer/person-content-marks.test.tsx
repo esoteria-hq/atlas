@@ -1,11 +1,4 @@
-// R133 (RULINGS-R5-VERDICT, checkpoint 13): Atlas's own words are counted by markup. On Person
-// the name, the role and company line, each value in the head's status line, the address in the
-// facts' bar and each value under it, and every fold head whose words come from the page are
-// marked `data-content`; the words "Last in touch", "On this page", "Contact" and "Reached at"
-// are Atlas's own and are not.
-// R132: a fold head is a key whose focus outline hugs its chevron and words, never the column,
-// and it takes the outline alone (no raise); Settings' sections are a navigation list: outline
-// and their selected fill, no raise.
+// Atlas's own words are counted by markup.
 import { screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -65,7 +58,6 @@ const inContent = (words: string) =>
 
 it("R133: marks Person's content, and leaves Atlas's own words unmarked", async () => {
   const { user } = await openPriya();
-  // The facts' bar, folded: its summary's address is content, its own words are not.
   const bar = screen.getByRole("button", { name: /^On this page/ });
   expect([...bar.querySelectorAll("[data-content]")].map((element) => element.textContent)).toEqual(
     ["priya@northwind.com"],
@@ -74,16 +66,13 @@ it("R133: marks Person's content, and leaves Atlas's own words unmarked", async 
   expect(marked("Priya Shah")).toBe(true);
   expect(inContent("VP Sales")).toBe(true);
   expect(inContent("Northwind")).toBe(true);
-  // The status line: the kind and the day are content, "Last in touch" is not.
   expect(screen.getByText("Last in touch", { exact: false })).toBeInTheDocument();
   expect(marked("Oct 22")).toBe(true);
   expect(inContent("Last in touch")).toBe(false);
-  // On this page: the values are content, the terms are not.
   expect(marked("priya@northwind.com")).toBe(true);
   expect(marked("Oct 23")).toBe(true);
   for (const words of ["On this page", "Contact", "Reached at", "Page updated", "Show", "Hide"])
     expect(inContent(words)).toBe(false);
-  // Every fold head's words come from the page.
   for (const { heading } of SECTIONS) expect(marked(heading)).toBe(true);
 });
 

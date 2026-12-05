@@ -1,6 +1,4 @@
-// A zip made in a test, as LinkedIn's download is one: each file deflated (or stored), with the
-// local headers, central directory and end record a zip reader walks. CRCs are left at zero: the
-// window's reader doesn't check them.
+// A zip made in a test, as LinkedIn's download is one.
 
 /** The zip of `files` (path to text), as a File called `name`. */
 export async function zipOf(

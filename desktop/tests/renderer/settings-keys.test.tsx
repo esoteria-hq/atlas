@@ -1,6 +1,4 @@
-// Settings' Your keys on a Mac: each key changed by pressing the new chord, refused in words where
-// macOS, typing or the other key would take it, held or tapped, and put back (old Atlas
-// SettingsKeys.tsx; ADR-1074, ADR-1349, ADR-2153).
+// Settings' Your keys on a Mac.
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { defaultKeys } from "../../src/shared/keys";
@@ -117,8 +115,7 @@ describe("choosing the keys on a Mac", () => {
   });
 });
 
-// Linux has no helper (docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md): only the system's
-// shortcuts hear a key there, a press at a time, so Dictate is Alt+Shift+Space and every key a tap.
+// Linux has no helper, so Dictate is Alt+Shift+Space and every key a tap (docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md).
 describe("the keys on Linux", () => {
   const onLinux = async () => {
     const keys = new FakeKeys();
@@ -303,7 +300,6 @@ describe("a key that doesn't work says so, and how to fix it", () => {
   it("a key another app holds is named, and Choose another key opens its picker listening", async () => {
     const { user } = await openKeys(unheard({ taken: ["compose"] }));
     const here = await screen.findByRole("region", { name: "Another app uses ⌥Space." });
-    // Choose another key says what to do, so the notice says no more (the approved mock).
     expect(here).toHaveTextContent(/^Another app uses ⌥Space\.Choose another key$/);
 
     await user.click(within(here).getByRole("button", { name: "Choose another key" }));
@@ -350,7 +346,6 @@ describe("a key that doesn't work says so, and how to fix it", () => {
 });
 
 describe("open at login", () => {
-  /** The system's login item for Atlas, as main reads and sets it; null where it can't. */
   const loginItem = (on: boolean | null) => {
     const item = { on, sets: [] as boolean[] };
     return {
@@ -392,7 +387,6 @@ describe("open at login", () => {
 });
 
 describe("show the capsule in recordings", () => {
-  /** The switch as main keeps it, off until the user turns it on. */
   const kept = () => {
     const switched = { on: false, sets: [] as boolean[] };
     return {

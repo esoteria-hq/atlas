@@ -1,8 +1,4 @@
-// D-b8 (VERIFY-R5b; RULINGS-R5-VERDICT, R131 onward, "On the verifier's other readings"): Home's
-// line under the greeting says `Nothing needs you right now.` only from a read of what needs the
-// user that arrived. While that read has failed, the line says it couldn't read it, in the pages'
-// own shape (`Atlas couldn't read … Nothing was changed.` with `Try again`), and no count is drawn
-// anywhere (the D2 family, R117). Try again reads again and the day's own line comes back.
+// Home's line under the greeting says nothing needs the user only from a read that arrived.
 import { act, screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { eventually } from "./eventually";
@@ -22,7 +18,6 @@ it("never says nothing needs you when the read of what needs you failed", async 
   await openMainWindow({ engine });
   const greeting = await screen.findByRole("heading", { level: 1 });
   await eventually(() => expect(greeting.textContent).not.toBe(""));
-  // The day's line follows the head row the greeting shares with the orb (A-R19).
   const line = greeting.parentElement?.nextElementSibling as HTMLElement;
   await eventually(() => expect(line).toHaveTextContent("Atlas couldn't read what needs you."));
   expect(document.body.textContent).not.toContain(NOTHING);
@@ -44,8 +39,6 @@ it("a failed day read says so in the pages' shape, and Try again draws the day's
       : list(params, exchange);
   const { user } = await openMainWindow({ engine });
   const greeting = await screen.findByRole("heading", { level: 1 });
-  // The line under the head row, re-read after each draw: the failure line and the day's own are
-  // different elements.
   const dayLine = () => greeting.parentElement?.nextElementSibling as HTMLElement;
   await eventually(() =>
     expect(dayLine()).toHaveTextContent("Atlas couldn't read what needs you. Nothing was changed."),

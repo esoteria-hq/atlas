@@ -1,8 +1,4 @@
-// Memory (old Atlas views/atlas/MemoryOverview.tsx, MemoryScreen.tsx, MemoryMore.tsx): the short
-// overview of what Atlas keeps in mind (About you, What Atlas remembers), each line's source, Edit
-// and Remove with Undo, Remember, Find and Show all; and the memory files section by section, line
-// by line. Sections are in ⌘K,
-// and a Trail record of something learned opens its section.
+// Memory (old Atlas views/atlas/MemoryOverview.tsx, MemoryScreen.tsx, MemoryMore.tsx).
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MemoryFiles, MemoryPoint } from "../../src/renderer/api/memory";
@@ -10,7 +6,6 @@ import { FakeMemory, NO_FILES } from "./fake-memory";
 import { FakeTrail, unfoldTrail } from "./fake-trail";
 import { openMainWindow, railTo, searchTo, statuses } from "./open-main-window";
 
-/** Friday Oct 9 2026, 9:30 am. */
 const NOW = new Date(2026, 9, 9, 9, 30);
 const at = (day: number, hour = 9, minute = 0) =>
   new Date(2026, 9, day, hour, minute).toISOString();
@@ -127,11 +122,9 @@ afterEach(() => vi.useRealTimers());
 describe("the Memory overview", () => {
   it("keeps what Atlas has in mind short: you and how you work, and what it remembers", async () => {
     await openMemory();
-    // R88: no intro sentence restating the title.
     expect(screen.queryByText(/keeps in mind about you/)).toBeNull();
     const you = await screen.findByRole("region", { name: "You and how you work" });
     expect(within(you).getByRole("button", { name: /^Covers the Nordics\./ })).toBeInTheDocument();
-    // New this week is said in the line's source, and to a reader in its name.
     expect(within(you).getByText("New this week")).toBeInTheDocument();
     expect(
       within(you).getByRole("button", { name: /^Covers the Nordics\.\s?\(new this week\)$/ }),
@@ -144,7 +137,6 @@ describe("the Memory overview", () => {
     await openMemory();
     await screen.findByRole("button", { name: /^Covers the Nordics\./ });
     const line = rowOf(/^Covers the Nordics\.\s?\(new this week\)$/);
-    // Its section of Everything Atlas knows is named, and where it came from.
     expect(within(line).getByText("About you")).toBeInTheDocument();
     expect(within(line).getByText("you told Atlas, yesterday")).toBeInTheDocument();
   });
@@ -190,8 +182,6 @@ describe("the Memory overview", () => {
     expect(fake.calls).toEqual(["remove about:nordics", "restore about:nordics"]);
   });
 
-  // Verification 2026-11-07 (J1 case 11): after Remove then Undo, the hidden "Memory restored."
-  // was still there at 0.5 s, 5.5 s and 13 s. Each change is said once, then goes as a toast does.
   it("says a change once, then clears it as a toast goes", async () => {
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"], shouldAdvanceTime: true });
     vi.setSystemTime(NOW);
@@ -256,7 +246,6 @@ describe("the Memory overview", () => {
     await user.type(box, "Never email before 8 am");
     await user.click(screen.getByRole("button", { name: "Remember" }));
     expect(await screen.findByText("Remembered.")).toBeInTheDocument();
-    // R88: no browser select; a menu key reads the chosen group.
     expect(screen.queryByRole("combobox")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Keep in: You and how you work" }));
     await user.click(await screen.findByRole("menuitem", { name: "What Atlas remembers" }));
@@ -291,7 +280,6 @@ describe("the Memory overview", () => {
     );
     const { user } = await openMemory(memory(many));
     const you = await screen.findByRole("region", { name: "You and how you work" });
-    // The memory rows, the fold row (R99) aside.
     const lines = () =>
       within(you)
         .getAllByRole("listitem")
@@ -314,7 +302,6 @@ describe("the Memory overview", () => {
       "Couldn't read Writing style. These sections may be incomplete.",
     );
     fake.failing = true;
-    // A minute later: a page opened again within seconds of its read isn't read again.
     vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 60_000 });
     await railTo(user, "Home");
     await searchTo(user, "What Atlas knows");
@@ -354,12 +341,10 @@ describe("the Memory overview", () => {
     const { user } = await openMainWindow();
     await searchTo(user, "What Atlas knows");
     expect(await screen.findByText("Atlas hasn't learned anything yet.")).toBeInTheDocument();
-    // No empty section is drawn, no search field before there is a memory to find.
     expect(screen.queryByText("Nothing yet.")).toBeNull();
     for (const name of ["You and how you work", "What Atlas remembers", "Your briefs"])
       expect(screen.queryByRole("region", { name })).toBeNull();
     expect(screen.queryByRole("textbox", { name: "Find a memory" })).toBeNull();
-    // The remember field stays.
     expect(
       screen.getByRole("textbox", { name: "Tell Atlas something to remember" }),
     ).toBeInTheDocument();
@@ -386,7 +371,6 @@ describe("What Atlas knows, drawn by the same hand (R88)", () => {
       within(you).getByRole("heading", { level: 2, name: "You and how you work" }),
     ).toHaveAttribute("data-section-label");
     expect(document.querySelectorAll("main select")).toHaveLength(0);
-    // The one search field: its glass first.
     const field = screen.getByRole("textbox", { name: "Find a memory" }).closest("form");
     expect(field).toHaveAttribute("data-search-field");
     expect(field?.firstElementChild?.tagName.toLowerCase()).toBe("svg");

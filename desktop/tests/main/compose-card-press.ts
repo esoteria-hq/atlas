@@ -1,5 +1,4 @@
-// A Compose press that drafted cards, for the drafted-card tests: the press, a word said over
-// its card, and the card the capsule shows.
+// A Compose press that drafted cards, for the drafted-card tests.
 import { vi } from "vitest";
 import type { CapsuleView } from "../../src/preload/bridge";
 import { composeHarness, draftedCard } from "./compose-harness";
@@ -7,7 +6,6 @@ import { composeHarness, draftedCard } from "./compose-harness";
 export const settle = () => vi.advanceTimersByTimeAsync(0);
 export type Harness = ReturnType<typeof composeHarness>;
 
-/** The user holds the Compose key while the capsule shows the card and says `words`. */
 export async function say(compose: Harness, words: string): Promise<void> {
   compose.voice.final = async () => words;
   compose.controller.handle({ kind: "prepare" });
@@ -17,8 +15,7 @@ export async function say(compose: Harness, words: string): Promise<void> {
   await settle();
 }
 
-/** A press whose run drafted these cards (an invite by default), heard `meanwhile` while it
- * still worked, then ended. */
+/** A press whose run drafted these cards (an invite by default), heard `meanwhile` while it still worked, then ended. */
 export async function drafted(
   cards = [draftedCard()],
   meanwhile: (engine: Harness["engine"]) => void = () => undefined,

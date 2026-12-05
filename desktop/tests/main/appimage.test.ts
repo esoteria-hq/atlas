@@ -1,6 +1,4 @@
-// Atlas updates itself on Linux only when it runs from its own AppImage: APPIMAGE alone can be left
-// over from another AppImage that started it (a terminal or editor running as one). Reopened or
-// updated, it starts that AppImage again once it has ended, holding nothing the old copy held.
+// Atlas updates itself on Linux only when it runs from its own AppImage.
 import { spawn } from "node:child_process";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -10,7 +8,6 @@ import { installAppImage, ownAppImage, reopenAppImage } from "../../src/main/app
 
 const APPIMAGE_TS = join(import.meta.dirname, "../../src/main/appimage.ts");
 
-/** A stand-in AppImage in a folder of its own: run, it writes its arguments to `started`. */
 function standIn(): { folder: string; image: string; started: string } {
   const folder = mkdtempSync(join(tmpdir(), "atlas-reopen-"));
   const started = join(folder, "started");
@@ -51,7 +48,6 @@ describe("whether Atlas runs from its own AppImage", () => {
   });
 });
 
-// An AppImage, and the /proc these read, are Linux's; the Mac release build runs this file too.
 describe.skipIf(process.platform !== "linux")("reopening Atlas from its own AppImage", () => {
   it("starts the AppImage with Atlas's arguments once this Atlas has ended", async () => {
     const { image, started } = standIn();
@@ -75,10 +71,7 @@ describe.skipIf(process.platform !== "linux")("reopening Atlas from its own AppI
     expect(reopenAppImage({}, "/opt/Atlas/Atlas", [], process.pid)).toBe(false);
   });
 
-  // Started holding the old Atlas's descriptors, the new copy kept the AppImage runtime's keepalive
-  // pipe and the crash reporter's socket open, and with them the old copy's mount, its deleted file
-  // and its crash reporter, for as long as it ran (live 2026-12-03). Atlas's main process runs on
-  // Node, whose children inherit every descriptor not marked close-on-exec (Bun's don't).
+  // Node's children inherit every descriptor not marked close-on-exec (Bun's don't).
   it("starts the AppImage holding none of the descriptors this Atlas had open", async () => {
     const { folder, image } = standIn();
     const held = join(folder, "held");
@@ -157,8 +150,7 @@ describe("installing an update to Atlas's own AppImage", () => {
     expect(await startedWith(started)).toBe("\n");
   });
 
-  // An ordinary Quit installs a ready update and stays closed; electron-updater ran the new copy
-  // from Atlas instead and waited for it to end.
+  // electron-updater ran the new copy from Atlas and waited for it to end; an ordinary Quit stays closed.
   it("starts nothing when not to relaunch", async () => {
     const { folder, image, started } = standIn();
     const update = join(folder, "Atlas-0.1.11.AppImage");

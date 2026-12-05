@@ -1,6 +1,4 @@
-// What a Compose press heard waits in the capsule for the user's Send before it goes anywhere as
-// their words: Send (a click; the capsule takes no Return from other apps) sends it, Esc drops it. A card's word or a page's phrase, which the
-// window acts on itself (with its own Undo), never waits.
+// What a Compose press heard waits in the capsule for the user's Send before it goes anywhere.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { composeHarness } from "./compose-harness";
 

@@ -1,6 +1,4 @@
-// Who is on a meeting: a calendar lists most guests by address alone, and the page names them as
-// the Rolodex does; the user is known by their own addresses, and past a few guests the page gives
-// them as one line, those the Rolodex has first.
+// Who is on a meeting.
 import { expect, it } from "vitest";
 import type { Person } from "../../src/renderer/api/people";
 import {

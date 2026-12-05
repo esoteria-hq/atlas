@@ -1,5 +1,4 @@
-// Make's tests' world: published files the engine keeps, Make opened from the rail, and a make's
-// chat's task.
+// Make's tests' world.
 import { screen } from "@testing-library/react";
 import type { ArtifactView, TaskView } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
@@ -7,7 +6,6 @@ import { openMainWindow, railTo } from "./open-main-window";
 
 let n = 0;
 
-/** A file Atlas published, kept by the engine with its bytes. */
 export function publish(
   engine: FakeEngine,
   over: Partial<ArtifactView> & Pick<ArtifactView, "name">,
@@ -30,7 +28,6 @@ export function publish(
   return file;
 }
 
-/** The make's chat's task, as the engine lists it. */
 export function makeTask(
   engine: FakeEngine,
   session: string,
@@ -64,7 +61,6 @@ export async function openMake(engine = new FakeEngine()) {
 export const makeBox = () => screen.getByRole("textbox", { name: "Say what to make" });
 export const tiles = () => [...document.querySelectorAll<HTMLElement>("[data-piece]")];
 
-/** The user's words the engine took in a chat, in order. */
 export const sentIn = (engine: FakeEngine, session: string): string[] =>
   (engine.stored.get(session)?.messages ?? [])
     .filter((message) => message.role === "rep")

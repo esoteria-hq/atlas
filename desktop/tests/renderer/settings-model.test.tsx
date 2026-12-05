@@ -1,13 +1,4 @@
-// Settings › Model (model_key.get, model_key.save, model_key.remove, model_key.use_subscription,
-// model_key.leave_subscription): whose AI Atlas runs on; saving the user's own key for a provider
-// and model, the key emptied from the page as it goes and never shown again; a key the provider
-// refuses said in its words, nothing kept; on the own-key plan with no key, that Atlas waits for
-// one; Remove key back to Atlas's AI; and the user's Claude subscription for their chats, checked
-// signed in first, what's missing said plainly, a token from `claude setup-token` taken on a
-// server and never shown again, and switching back to a key; and their ChatGPT subscription the
-// same way through Codex, choosing one leaving the other; and the user's own model server, by its
-// address and model with a key only if it asks for one, checked before it is kept, what Atlas can't
-// do on it said beside it.
+// Settings › Model: whose AI Atlas runs on.
 import { screen, waitFor, within } from "@testing-library/react";
 import type { RpcMethods } from "../../src/contract/generated";
 import { describe, expect, it } from "vitest";
@@ -414,7 +405,6 @@ describe("Settings › Model", () => {
   it.each([
     ["an engine on another computer", { server: ELSEWHERE }, "this computer"],
     ["Linux", { platform: "linux" }, "this computer"],
-    // An engine on this PC, in WSL or Docker, answers on its own address too.
     ["Windows", { platform: "win32" }, "this PC"],
   ])("names the engine's computer for %s", async (_, where, computer) => {
     const { user, section } = await openModel(new FakeEngine(), where);

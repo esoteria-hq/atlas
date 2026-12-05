@@ -1,9 +1,4 @@
-// Sending an approved text from Messages on this Mac: fixed AppleScripts with the words, the files'
-// paths and the handle or chat only as arguments; a one-to-one over the service it uses (iMessage,
-// SMS or RCS), a group by its chat id, a new person over iMessage; the words then each staged file,
-// sent as an alias, a file outside Atlas's folder in Messages' attachments refused before anything
-// goes; each file confirmed by its outgoing row in chat.db within about 10 seconds; Messages'
-// refusals in the rep's words.
+// Sending an approved text from Messages on this Mac.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -36,8 +31,6 @@ beforeEach(() => {
 type Reply = { code: number; stdout: string; stderr: string };
 const SENT: Reply = { code: 0, stdout: "sent\n", stderr: "" };
 
-/** The conversation Messages writes a sent row into: a group by its guid, a person's one-to-one by
- * their handle, made for someone new as Messages makes one. */
 function chatOf(to: string): number {
   const db = new DatabaseSync(path);
   try {
@@ -56,9 +49,6 @@ function chatOf(to: string): number {
   }
 }
 
-/** The sender over the fixture's chat.db, whose osascript answers each run with what `reply`
- * says for its arguments; Messages writes the words' row, and a file's, as it takes them when
- * `writesRows`. The clock moves on with each wait. */
 function sender({
   reply = () => SENT,
   writesRows = true,
@@ -218,7 +208,6 @@ describe("confirming a text and reaching someone new", () => {
   });
 
   it("is unconfirmed when only the same words went elsewhere or earlier", async () => {
-    // The user texted the same words to the group a moment ago, and to Priya before the send.
     addRows(path, [
       {
         id: 90,

@@ -1,7 +1,4 @@
-// `Atlas noticed` (FIX-SPEC-AREAS 4.4, A-R6 to A-R8): two tiles at most and the rest wait their turn;
-// none drawn with none; a tile is one button with no keys; pressed, one card says the sentence once
-// with one black key; `Not now` dismisses once and the tile is gone before the engine answers. Its
-// money is the row money every row ends in. `Tune` is built from a fixture and drawn nowhere today.
+// `Atlas noticed`.
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
@@ -35,18 +32,15 @@ const THREE = [
 it("draws two of three at most, with no count, and the third arrives when one is settled", async () => {
   const engine = engineWith();
   engine.work.suggestions = THREE;
-  // The engine never answers here: the tile is gone before it does.
   engine.handlers["routine.suggestion_dismiss"] = () => undefined;
   const { user } = await open(engine, "Sales");
   await within(main()).findByRole("button", { name: THREE[0]?.evidence ?? "" });
   expect(tiles()).toHaveLength(2);
   expect(within(noticed() ?? main()).getByRole("heading").textContent).toBe("Atlas noticed");
-  // A tile is one button and holds none.
   for (const tile of tiles()) expect(tile.querySelector("button")).toBeNull();
   expect(within(main()).queryByRole("button", { name: "Add routine" })).toBeNull();
   await user.click(tiles()[0] as HTMLElement);
   const card = await within(main()).findByRole("region", { name: THREE[0]?.evidence ?? "" });
-  // Opened, the sentence is said once, as the card's heading; the tile is not drawn.
   expect(noticed()?.textContent?.split(THREE[0]?.evidence ?? "").length).toBe(2);
   expect(card.closest(".dotlight")).not.toBeNull();
   expect(main().querySelectorAll("[data-main-key]")).toHaveLength(1);
@@ -99,7 +93,6 @@ it("ends a tile in the row money when the engine sends a figure, and in nothing 
   const unpaid = within(main()).getByRole("button", { name: "You owe Globex a reply." });
   expect(unpaid.querySelector("[data-row-money]")).toBeNull();
   expect(unpaid.textContent).not.toMatch(/Answer/);
-  // Never a need: no tag is asked of it.
   expect(noticed()?.querySelector("[data-need]")).toBeNull();
 });
 
@@ -215,7 +208,6 @@ it("adds the routine once from the opened card on the page", async () => {
       turns_on: "pre-meeting-brief",
     } as never,
   ];
-  // The engine never answers the add: the record is the press's, not the answer's.
   engine.handlers["routine.suggestion_add"] = () => undefined;
   const { user } = await open(engine, "Operations");
   await user.click(
@@ -255,21 +247,15 @@ it("keeps a routine added here on the area's Routines shelf in the next window",
 
 it("leads with its sentence, no mark; its line is the 13 px repeat glyph and the cadence (2.5, 7.5 ruling 2)", async () => {
   const engine = engineWith();
-  // An 81-character `what`, as the seeded one.
   const what = "recap the week's pipeline changes: new deals, moved stages and anything slipping";
   engine.work.suggestions = [{ ...quiet("deals-gone-cold", "Acme pilot has gone quiet."), what }];
   const { user } = await open(engine, "Sales");
   const tile = await within(main()).findByRole("button", { name: "Acme pilot has gone quiet." });
-  // C5, restated: was a 28 px repeat glyph (`size-7`, width 28) in its own column; now none, and
-  // with no people the sentence starts at the tile's left edge.
   expect(tile.querySelector("[data-noticed-mark]")).toBeNull();
   expect(tile.querySelector('svg[width="28"]')).toBeNull();
   expect(tile.querySelector("[data-noticed-faces]")).toBeNull();
   expect(tile.querySelector("[data-noticed-sentence]")?.parentElement?.parentElement).toBe(tile);
-  // 8.3 H3: the sentence breaks balanced.
   expect(tile.querySelector("[data-noticed-sentence]")).toHaveClass("[text-wrap:balance]");
-  // Restated (ruling 2): the engine's `what` is the opened card's, not the tile's at rest; it is
-  // still said to a screen reader.
   expect(tile.querySelector("[data-noticed-what]")).toBeNull();
   expect(tile.textContent).not.toContain("Recap the week");
   expect(tile.getAttribute("aria-description")).toMatch(new RegExp(`^${what}`));
@@ -279,12 +265,9 @@ it("leads with its sentence, no mark; its line is the 13 px repeat glyph and the
   expect(glyphs[0]).toHaveAttribute("width", "13");
   expect(glyphs[0]).toHaveClass("flex-none");
   expect(cadence).toHaveClass("text-ink-3");
-  // The cadence whole, as the engine sends it.
   expect(cadence?.textContent).toBe(engine.work.suggestions[0]?.cadence);
   expect(tile).not.toHaveClass("raise");
   expect(tile.closest("li")?.querySelector("[data-tile-caption]")).toBeNull();
-  // Pressed, the card's first line under its heading holds the `what` as a sentence, then the
-  // cadence.
   await user.click(tile);
   const card = await waitFor(() => must(main().querySelector<HTMLElement>("[data-opening-card]")));
   const line = must(card.querySelector("p"));
@@ -308,7 +291,6 @@ it("draws two faces at most, each 24 px with 11 px letters (M-15)", () => {
     expect(face).toHaveClass("size-6", "text-label");
     expect(face).not.toHaveClass("text-faint");
   }
-  // 2.5: the faces lead the tile, side by side, before the sentence.
   const lead = tile.querySelector("[data-noticed-faces]");
   expect(lead?.parentElement).toBe(tile);
   expect(lead).toHaveClass("gap-1");

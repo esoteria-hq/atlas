@@ -1,16 +1,11 @@
-// 10.13 ruling 2: in a keyboard-led window a key keeps 8 px between itself and the top or foot of any
-// box that scrolls it into view, so its whole ring lands inside that box: the ring reaches 4 px, and
-// as much again is air. Never sideways: a line that hides what does not fit (the start chips) would
-// scroll and cut its first key. jsdom has no layers or scrolling, so the rule is read from the
-// stylesheet.
+// In a keyboard-led window a key keeps 8 px between itself and the top or foot of a box that scrolls it.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 
 const css = readFileSync(join(__dirname, "../../src/renderer/app/main-window.css"), "utf8")
   .replace(/\/\*[\s\S]*?\*\//g, "")
-  // One space for any run of white space, and none inside a list's parentheses, as the formatter
-  // may break a long selector list over lines.
+  // One space for any run of white space, none inside a list's parentheses: the formatter may break a long selector list.
   .replace(/\s+/g, " ")
   .replace(/\( /g, "(")
   .replace(/,? \)/g, ")");

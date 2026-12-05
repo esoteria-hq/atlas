@@ -1,6 +1,4 @@
-// R112: the window's lit card brightens three times as it lights (two and a half rounds of 3.2 s),
-// then holds at its brightest; Atlas working's words breathe three times, then hold. Main's
-// shipped values: nothing in the window glows without end while a card waits.
+// The window's lit card brightens three times as it lights, then holds at its brightest.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -10,7 +8,6 @@ const css = readFileSync(
   "utf8",
 ).replace(/\/\*[\s\S]*?\*\//g, "");
 
-/** Each rule whose selector names `name`, as `selector { body }`, innermost blocks only. */
 const rulesNaming = (name: string): { selector: string; body: string }[] =>
   [...css.matchAll(/([^{};]+)\{([^{}]*)\}/g)]
     .map(([, selector = "", body = ""]) => ({ selector: selector.trim(), body }))
@@ -37,7 +34,6 @@ describe("the lit card and the working words stop breathing (R112)", () => {
     expect(near).toMatch(/animation:\s*none/);
     expect(near).toMatch(/opacity:\s*var\(--dl-near-held\)/);
     expect(far).toMatch(/opacity:\s*var\(--dl-far-held\)/);
-    // One definition: the breath ends on the same values.
     const dot = rulesNaming(".dotlight").find((r) => r.selector === ".dotlight")?.body ?? "";
     expect(dot).toMatch(/--dl-near-held:\s*1;/);
     expect(dot).toMatch(/--dl-far-held:\s*0\.3;/);

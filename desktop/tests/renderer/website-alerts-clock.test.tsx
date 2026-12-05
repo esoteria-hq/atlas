@@ -1,6 +1,4 @@
-// The website's notifications (the browser's own while its tab is open but not in front, asked for
-// from a click in Settings), its clock (the browser's zone said each time its socket opens), and a
-// download (the browser's own).
+// The website's notifications, its clock and a download, each the browser's own.
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TaskNotification } from "../../src/contract/generated";
@@ -22,7 +20,6 @@ const NOTICE = {
   session_id: "s-1",
 } as TaskNotification;
 
-/** The browser's Notification, allowed, recording each one shown. */
 function browserNotifications(permission: NotificationPermission = "granted") {
   const shown: { title: string; options: NotificationOptions; alert: { onclick?: () => void } }[] =
     [];

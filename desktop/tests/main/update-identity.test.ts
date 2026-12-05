@@ -1,6 +1,4 @@
-// A downloaded update's own release identity, read from inside its package (a Mac's ZIP, a Linux
-// AppImage), must name the release that was checked; one in another shape is a package that
-// differs, and isn't installed.
+// A downloaded update's own release identity, read from inside its package, must name the release checked.
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,8 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 
 const unzip = vi.hoisted(() => ({ prints: "", ran: [] as { file: string; args: string[] }[] }));
 
-// An AppImage's --appimage-extract writes the one file it is asked for under squashfs-root, in the
-// folder it runs in; unzip -p prints it.
+// An AppImage's --appimage-extract writes the file asked for under squashfs-root where it runs; unzip -p prints it.
 vi.mock("node:child_process", () => ({
   execFile: (
     file: string,

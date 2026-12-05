@@ -1,7 +1,4 @@
-// The start chips (FIX-SPEC-AREAS A-R24, fix round item 3): one line under the box on a full page,
-// in A-R12's order (pinned first), only starts that can run, five at most, then `All N`, which
-// takes focus to `Start something`; a chip does what its tile does, so an acting starter fills the
-// box and starts nothing; none on day one or under 600 px of window height; one ask cue still.
+// The start chips.
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { MenuCommand } from "../../src/renderer/app/shell/use-menu-commands";
@@ -12,7 +9,6 @@ import type { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo } from "./open-main-window";
 import { engineWith, open, quiet } from "./work-fixtures";
 
-/** A window `height` px tall, as the page's media queries see it. */
 function windowOf(height: number) {
   vi.stubGlobal("matchMedia", (query: string) => {
     const max = /max-height: (\d+)px/.exec(query);
@@ -38,8 +34,6 @@ const said = (engine: FakeEngine) =>
     request.method === "prompt.submit" ? [(request.params as { text: string }).text] : [],
   );
 
-/** A page that is not day one: one thing Atlas is stopped on, in the area of `app`'s kind
- * (`hubspot` places it on Sales, `stripe` on Finance). */
 function full(engine: FakeEngine, app = "hubspot") {
   engine.providers = [...engine.providers, app as never];
   atlasWork(
@@ -64,14 +58,12 @@ it("draws five starts that can run, in A-R12's order, then All N, under the box"
   const tiles = [...gallery.querySelectorAll<HTMLElement>("[data-starter-tile]")];
   const canRun = tiles.filter((tile) => tile.getAttribute("aria-disabled") !== "true");
   expect(chips()).toHaveLength(5);
-  // A-R12's order (nothing pinned, new or used here: the table's), not `All`'s dealt order (W-1).
   const sales = AREAS.find((area) => area.id === "sales")?.starters.map((one) => one.title) ?? [];
   const runnable = canRun.map((tile) => tile.getAttribute("aria-label") ?? "");
   expect(chips()).toEqual(sales.filter((title) => runnable.includes(title)).slice(0, 5));
   expect(
     within(row() as HTMLElement).getByRole("button", { name: `All ${tiles.length}` }),
   ).toBeVisible();
-  // Directly under the box, before Needs you.
   const form = box()?.closest("form");
   expect(form?.compareDocumentPosition(row() as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   const needs = main().querySelector("[data-section-label]");
@@ -79,7 +71,6 @@ it("draws five starts that can run, in A-R12's order, then All N, under the box"
   expect((row() as HTMLElement).compareDocumentPosition(needs as Node)).toBe(
     Node.DOCUMENT_POSITION_FOLLOWING,
   );
-  // Still one invitation on the page.
   expect(main().querySelectorAll("[data-ask-cue]")).toHaveLength(1);
 });
 
@@ -91,9 +82,7 @@ it("leads with a pinned start, and never draws one that needs an app", async () 
     .map((tile) => tile.getAttribute("aria-label"));
   expect(waiting.length).toBeGreaterThan(0);
   const pinned = waiting[0] ?? "";
-  // Pinned, a start that needs an app still waits at the gallery's end, never in the row.
   const tile = within(gallery()).getByRole("button", { name: pinned });
-  // Keyboard-led, as after a Tab: a key that is not lit does nothing from a key (STOP-LINE).
   await user.keyboard("{Tab}");
   tile.focus();
   await user.keyboard("p");
@@ -117,9 +106,7 @@ it("fills the box from an acting starter's chip and starts nothing until Return"
   engine.connections.push(connectionView("hubspot-1", { provider: "hubspot", address: "acme" }));
   const { user } = await open(engine, "Sales");
   await waitFor(() => expect(row()).not.toBeNull());
-  // Pin it so it is a chip whatever the order.
   const tile = await within(gallery()).findByRole("button", { name: "Quiet big deals chased" });
-  // Keyboard-led, as after a Tab: a key that is not lit does nothing from a key (STOP-LINE).
   await user.keyboard("{Tab}");
   tile.focus();
   await user.keyboard("p");
@@ -154,14 +141,11 @@ it("draws each chip as a small key: the Button's `start` variant, the start's ow
   await waitFor(() => expect(row()).not.toBeNull());
   const rows = AREAS.flatMap((area) => area.starters);
   for (const chip of row()?.querySelectorAll<HTMLElement>("[data-start-chip]") ?? []) {
-    // The variant owns the look (chalk, no edge, ink; the glyph's ink-2); the call site says only
-    // where it sits.
     expect(chip).toHaveAttribute("data-variant", "start");
     expect(chip.className).not.toMatch(/--btn-|(^|\s)(bg|text|shadow)-/);
     const title = chip.textContent ?? "";
     const own = rows.find((one) => one.title === title)?.mark;
     const glyph = chip.querySelector("svg");
-    // Restated (2.3): was its kind's glyph in ink-3 at the call site; now the start's own.
     expect(glyph).toHaveAttribute("data-icon", own);
     expect(glyph).toHaveAttribute("width", "16");
     expect(glyph?.getAttribute("class") ?? "").not.toMatch(/text-ink/);
@@ -203,9 +187,6 @@ it("after a pointer press of All N, Tab lands on the first key and draws its rin
   ).toBeVisible();
 });
 
-// H16 (DESIGN-ROUND-START-TILES 10.7; A-KEYS-10 ruling 1): a walking key pressed on the keys' list
-// itself is the list's own. The four arrows and Home land on the list's stop, End on the last key,
-// lit, alone; the key's default is prevented, so the page does not move.
 describe.each([
   ["ArrowDown", "first"],
   ["ArrowRight", "first"],
@@ -226,7 +207,6 @@ describe.each([
     expect(document.activeElement).toBe(target);
     await waitFor(() => expect(target).toHaveClass("raise"));
     expect(gallery().querySelectorAll("[data-tile-cell].raise")).toHaveLength(1);
-    // A start shows its pin key lit; a connect key, which can end the list, has none.
     if (target?.hasAttribute("data-starter-tile"))
       expect(
         within(target.closest("li") as HTMLElement).getByRole("button", { name: "Pin" }),
@@ -238,7 +218,6 @@ it("All N pressed from the keyboard takes focus to the first key, lit", async ()
   const { user } = await open(full(engineWith()), "Sales");
   await waitFor(() => expect(row()).not.toBeNull());
   const all = within(row() as HTMLElement).getByRole("button", { name: /^All \d+$/ });
-  // A Tab first makes the window keyboard-led; then the key is pressed with Space.
   await user.keyboard("{Tab}");
   all.focus();
   await user.keyboard(" ");
@@ -247,8 +226,6 @@ it("All N pressed from the keyboard takes focus to the first key, lit", async ()
   await waitFor(() => expect(first).toHaveClass("raise"));
 });
 
-/** A page that is not day one with one `Atlas noticed` card drawn above the gallery, so the page's
- * grid holds a row before `Start something`. */
 const NOTICED = "Acme pilot has gone quiet: you and Priya Shah were last in touch 23 days ago.";
 function fullWithNoticed() {
   const engine = full(engineWith());
@@ -256,13 +233,11 @@ function fullWithNoticed() {
   return engine;
 }
 
-/** Sales with the noticed card above the gallery, drawn; the page grid's first rows are above it. */
 async function salesWithNoticed() {
   const opened = await open(fullWithNoticed(), "Sales");
   const card = await within(main()).findByRole("button", { name: NOTICED });
   await waitFor(() => expect(row()).not.toBeNull());
   expect(card).toHaveAttribute("data-noticed-tile");
-  // The page's one roving list holds rows before the gallery's.
   const page = gallery().closest<HTMLElement>("[data-roving-list]");
   const first = page?.querySelector<HTMLElement>("[data-roving]");
   expect(first).toBeTruthy();
@@ -270,9 +245,6 @@ async function salesWithNoticed() {
   return { ...opened, card };
 }
 
-// H16 with rows above the gallery: after `All N` by the pointer, a walking key on the keys' list is
-// the list's own and lands inside it, never on the noticed card above: the arrows and Home on its
-// first key, End on its last, lit alone, the default prevented.
 describe.each([
   ["ArrowDown", "first"],
   ["ArrowRight", "first"],
@@ -305,8 +277,6 @@ describe.each([
   },
 );
 
-// The seam, pinned: after `All N` by the pointer, Home on the keys' list is the list's own (its
-// first key); Home again, now on a key, is the page grid's (the noticed card above).
 it("with a noticed card above, after All N, Home lands on the first key, and Home on that key on the card", async () => {
   const { user } = await salesWithNoticed();
   await user.click(within(row() as HTMLElement).getByRole("button", { name: /^All \d+$/ }));
@@ -323,7 +293,6 @@ it("with a noticed card above, after All N, Home lands on the first key, and Hom
   expect(gallery().querySelectorAll("[data-tile-cell].raise")).toHaveLength(0);
 });
 
-/** main's menu, as the window hears it: `send` plays an item chosen (Command-[ is "back"). */
 function fakeMenu() {
   let listener: (cmd: MenuCommand) => void = () => undefined;
   return {
@@ -342,9 +311,6 @@ function fakeMenu() {
   };
 }
 
-// After a come-back made by a key, the start left is lit, and Home and End on a key walk to the ends
-// of the page's grid, as on any roving list; with nothing above, the first key: Home the first key,
-// lit alone, its default prevented; End the last.
 describe.each([
   ["Home", "first"],
   ["End", "last"],
@@ -376,8 +342,6 @@ describe.each([
   });
 });
 
-// The same with a noticed card above the gallery: on a key, Home and End are the page grid's own
-// ends, as the arrows already cross from the starts to the cards above (a pin of today's rule).
 it("back by Command-[ to a start left by the pointer, a noticed card above: Home lands on the card, End on the gallery's last key", async () => {
   const { send, menu } = fakeMenu();
   const { user } = await openMainWindow({ engine: fullWithNoticed(), bridge: { menu } });
@@ -394,7 +358,6 @@ it("back by Command-[ to a start left by the pointer, a noticed card above: Home
   );
   await waitFor(() => expect(document.activeElement).toBe(again));
   expect(fireEvent.keyDown(again, { key: "Home", code: "Home" })).toBe(false);
-  // The page drew anew on the come-back, so the card is found again.
   const card = within(main()).getByRole("button", { name: NOTICED });
   expect(document.activeElement).toBe(card);
   await waitFor(() => expect(card).toHaveClass("raise"));

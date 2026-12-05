@@ -1,5 +1,4 @@
-// The cards and words the window's spoken-yes tests share (V7): an email draft, an older one,
-// the card as V7's engine sends it, and the decides the engine was asked for.
+// The cards and words the window's spoken-yes tests share.
 import type { ApprovalCard } from "../../src/contract/generated";
 import type { FakeEngine } from "./fake-engine";
 
@@ -50,7 +49,6 @@ export const OLDER: ApprovalCard = {
   proposed_at: NOW - 600,
 };
 
-/** The card as V7's engine sends it. */
 export const ruled = (card: ApprovalCard, rule: unknown): ApprovalCard =>
   ({ ...card, spoken_confirm: rule }) as ApprovalCard;
 export const ASKS = { question: QUESTION, wait_ms: 30_000 };

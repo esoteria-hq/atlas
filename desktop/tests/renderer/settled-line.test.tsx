@@ -19,7 +19,6 @@ import { engineDoes, openFromRail, openSessionPage, sessionLog } from "./open-se
 
 const EMAIL: ApprovalCard = { ...structuredClone(PRICING_DRAFT), session_id: "compose-1" };
 
-/** A held action: one change Atlas wants to make in Linear. */
 const HELD: ApprovalCard = {
   ...EMAIL,
   id: "card-linear",
@@ -36,7 +35,6 @@ const HELD: ApprovalCard = {
   },
 };
 
-/** A text to one person, which offers Always allow Sam Ortiz. */
 const TEXT: ApprovalCard = {
   ...EMAIL,
   id: "card-text",
@@ -57,7 +55,6 @@ const TEXT: ApprovalCard = {
 
 const RULE = "Updating opportunity stages in Salesforce";
 
-/** An Auto Review card: a change Auto Review held, with the rule Always allow would save. */
 const REVIEWED: ApprovalCard = {
   ...HELD,
   id: "card-reviewed",
@@ -75,8 +72,6 @@ const REVIEWED: ApprovalCard = {
   },
 };
 
-/** Atlas proposes `card` in a chat, then the engine settles it with `settled`, keeping `kept` of
- * it besides (why Atlas withdrew it, a save to Drafts); the card's region. */
 async function settledInChat(card: ApprovalCard, settled: Partial<ApprovalCard>, kept?: Kept) {
   const engine = new FakeEngine();
   if (kept) engine.kept.set(card.id, kept);
@@ -84,8 +79,6 @@ async function settledInChat(card: ApprovalCard, settled: Partial<ApprovalCard>,
   return { ...opened, engine, region, shown: within(region) };
 }
 
-/** `engine` proposes `card` in a new chat and settles it with `settled`; the chat and the card's
- * region. */
 async function settledIn(engine: FakeEngine, card: ApprovalCard, settled: Partial<ApprovalCard>) {
   const opened = await openSessionPage(engine);
   await opened.user.type(opened.messageBox(), "Do it{Enter}");
@@ -105,14 +98,12 @@ async function settledIn(engine: FakeEngine, card: ApprovalCard, settled: Partia
   return { opened, region: await screen.findByRole("region", { name: cardOf(card.summary) }) };
 }
 
-/** The settled line's outcome: its pill's words and tone, and the detail after it. */
 async function outcomeOf(shown: ReturnType<typeof within>) {
   await shown.findByRole("status");
   return outcomeNow(shown);
 }
 
-/** The outcome as drawn now, for a `waitFor` to retry: a wait inside one would keep looking in a
- * card that was drawn anew, as long as the outer wait lasts. */
+/** Read now, for a `waitFor` to retry: a wait inside one keeps looking in a card that was drawn anew. */
 function outcomeNow(shown: ReturnType<typeof within>) {
   const said = shown.getByRole("status");
   const pill = said.querySelector("[data-tone]");
@@ -164,9 +155,7 @@ describe("a settled approval card in a chat", () => {
     const outcome = await outcomeOf(shown);
     expect(outcome.pill).toBe(pill);
     expect(outcome.tone).toBe(tone);
-    // The detail the engine decided for it.
     expect(outcome.said).toContain(engine.outcome(card.id).detail);
-    // Its heading and body fold away until the user opens it.
     expect(shown.queryByRole("heading")).toBeNull();
   });
 
@@ -241,7 +230,6 @@ describe("a settled approval card in a chat", () => {
   ] as const)("stays whole while %s", async (_state, settled) => {
     const { engine, shown } = await settledInChat(EMAIL, settled);
     expect(shown.getByRole("heading")).toBeVisible();
-    // Its pill's word ("Sending…"), or what Atlas is checking.
     const { word, why } = engine.outcome(EMAIL.id);
     expect(shown.getByText(why ?? word ?? "")).toBeVisible();
     expect(shown.queryByRole("button", { name: "Show the card" })).toBeNull();
@@ -279,7 +267,6 @@ describe("a settled approval card in a chat", () => {
   it("keeps its detail to one line, cut short with its whole words on hover", async () => {
     const { shown } = await settledInChat(HELD, { status: "sent" });
 
-    // A narrow chat column cut a long detail into a word per line (live 2026-11-02).
     const detail = shown.getByText(HELD.summary);
     expect(detail).toHaveClass("truncate");
     expect(detail).toHaveAttribute("title", HELD.summary);
@@ -313,8 +300,6 @@ describe("a settled approval card in a chat", () => {
       stuck: true,
       problem: "Gmail refused it.",
     });
-    // This fixture's card carries no chat place, so it keeps three keys: Try again behind More
-    // beside connecting Gmail, which is not connected here.
     expect(shown.getByRole("button", { name: /^(Connect|Reconnect) / })).toBeVisible();
     expect(await moreItems(user, region)).toEqual(["Try again"]);
     expect(shown.queryByRole("button", { name: "Show the card" })).toBeNull();
@@ -345,7 +330,6 @@ describe("other settled cards in a chat", () => {
 
     await user.click(asks.getByRole("button", { name: "Stop" }));
 
-    // The dismissed question is drawn anew where it was asked.
     const settled = () =>
       outcomeNow(within(screen.getByRole("region", { name: cardOf("Which contract version?") })));
     await waitFor(() => expect(settled().pill).toBe("Dismissed"));
@@ -427,10 +411,8 @@ describe("other settled cards in a chat", () => {
       expect(outcome.pill).toBe("Your answer");
       expect(outcome.tone).toBe("success");
       expect(outcome.said).toContain("Enterprise renewals");
-      // Where it was asked: in the reply that asked, before the reply to the answer.
       const asked = within(sessionLog()).getByText("Which list?").closest("article") as HTMLElement;
       expect(asked).toContainElement(card);
-      // Opened, it shows the question and the option picked, read-only.
       await user.click(shown.getByRole("button", { name: "Show the card" }));
       expect(shown.getByRole("button", { name: "Enterprise renewals" })).toHaveAttribute(
         "aria-pressed",
@@ -438,7 +420,6 @@ describe("other settled cards in a chat", () => {
       );
       expect(shown.getByRole("button", { name: "Q4 Outbound" })).toBeDisabled();
 
-      // The engine keeps it: a reloaded window shows the same line in the same reply.
       cleanup();
       await openMainWindow({ engine });
       await openFromRail("Acme");
@@ -476,7 +457,6 @@ describe("other settled cards in a chat", () => {
       await opened.user.type(panel.getByLabelText(field.label), "123456");
     await opened.user.click(panel.getByRole("button", { name: "Submit" }));
 
-    // Drawn anew as its line once it ended.
     const outcome = await waitFor(() =>
       outcomeNow(within(screen.getByRole("region", { name: cardOf(form.reason) }))),
     );
@@ -503,7 +483,6 @@ describe("other settled cards in a chat", () => {
 
     await engineDoes(() => engine.secureForms.decline("form-1"));
 
-    // The decline reaches the card over the engine's stream.
     const outcome = await waitFor(() =>
       outcomeNow(within(screen.getByRole("region", { name: cardOf("Sign in to Acme") }))),
     );
@@ -513,7 +492,6 @@ describe("other settled cards in a chat", () => {
   });
 });
 
-/** The `ask_user` step a stored reply asked its question with, under the question's id. */
 const ASKED = (callId: string): HistoryToolStep => ({
   kind: "tool",
   tool_call_id: callId,
@@ -560,7 +538,6 @@ const LOGIN = (sessionId: string): Omit<SecureForm, "state" | "asked_at"> => ({
   code_only: false,
 });
 
-/** A code alone, which Atlas submits once it's filled in. */
 const CODE = (sessionId: string): Omit<SecureForm, "state" | "asked_at"> => ({
   ...LOGIN(sessionId),
   reason: "Enter your Acme code",

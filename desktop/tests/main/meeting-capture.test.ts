@@ -1,5 +1,4 @@
-// Starting a meeting's recorder: what the rep reads when it can't start, and what it warns of while
-// it records. Each recorder here is a small script standing in for the native one.
+// Starting a meeting's recorder.
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,10 +11,8 @@ import {
 } from "../../src/main/meetings/capture";
 import { micNeeded } from "../../src/shared/meeting-words";
 
-/** What a recording refused for the microphone says, on this computer. */
 const MIC = micNeeded(process.platform);
 
-/** A recorder that runs `body` as a shell script. */
 function recorder(body: string): { binary: string; take: string } {
   const folder = mkdtempSync(join(tmpdir(), "atlas-capture-"));
   const binary = join(folder, "atlas-helper");
@@ -118,7 +115,6 @@ it("bounds a recorder that ignores Stop and termination while retaining its audi
 
 it("bounds inherited open pipes after the recorder exits and reports escalation honestly", async () => {
   // A shell, not a Node script: a second Node's start can eat the test's five seconds under load.
-  // The background `sleep` is the descendant holding the recorder's output open.
   const { binary, take } = recorder(
     'sleep 600 &\necho "$$ $!" > "$2.pids"\nprintf saved > "$2"\ntrap "exit 0" TERM\n' +
       "echo ready\nwhile :; do sleep 0.05; done",

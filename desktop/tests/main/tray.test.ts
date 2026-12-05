@@ -1,4 +1,4 @@
-// The rep's native menu, observed through Electron's menu and tray boundary.
+// The user's native menu, observed through Electron's menu and tray boundary.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -39,7 +39,6 @@ vi.mock("electron", () => ({
   Menu: {
     buildFromTemplate: (rows: MenuItemConstructorOptions[]) => {
       native.rows = rows;
-      // A menu also tells whoever listens when it opens and closes (menu-quiet.ts).
       return Object.assign(rows, { items: [], on: () => undefined });
     },
   },
@@ -112,7 +111,6 @@ function menu() {
   return { state, ports };
 }
 
-// Live 2026-10-22 the menu bar had no Atlas at all: 0.1.2 shipped without the icon's file.
 it("on a Mac draws the orb from the shipped resources as a template, and only an icon that failed shows the name", () => {
   menu();
   expect(native.iconPath).toMatch(/resources[\\/]trayIcon\.png$/);
@@ -173,7 +171,6 @@ it.each([
 
 const SERVER = { serverUrl: "https://dana.atlas.example.com", token: "user-token" };
 
-/** Compose's socket, as much of it as main's sign-in state follows and nudges. */
 function composeSocket() {
   const listeners = new Set<(state: ConnectionState) => void>();
   const socket: {
@@ -196,9 +193,6 @@ function composeSocket() {
   return socket;
 }
 
-/** Main as it runs: its sign-in state following Compose's socket and hearing what the window
- * reports of its own chat socket, the server answering its checks or not, and the tray over it.
- * `both()`: what the tray says and what main last told the window, side by side. */
 function mainSide() {
   vi.useFakeTimers();
   const server = { up: true };
@@ -219,7 +213,6 @@ function mainSide() {
     native.events.get("click")?.();
     return [native.rows[0]?.label, told];
   };
-  /** `ms` pass, the window asking main's check each second while its socket is down. */
   const checks = async (ms: number) => {
     for (let passed = 0; passed < ms; passed += 1_000) {
       void signIn.check(SERVER);
@@ -236,9 +229,6 @@ const CONNECTED = ["Atlas · Connected", "open"];
 const RECONNECTING = ["Atlas · Reconnecting…", "reconnecting"];
 const OFFLINE = ["Atlas · Offline", "offline"];
 
-// The real-app run 2026-11-10-18-51-52-20: each followed its own socket, so the tray said
-// Reconnecting for 6 s after a restart while the window was connected, Reconnecting with no banner
-// after a pause, and Connected 2 s before the window after a recovery.
 describe("the tray and the window read one connection state", () => {
   it("a restart says Reconnecting in both, and Connected in both once the window's socket is back", async () => {
     const { both, checks, compose, window, server } = mainSide();
@@ -253,7 +243,6 @@ describe("the tray and the window read one connection state", () => {
     server.up = true;
     window("open");
     expect(both()).toEqual(CONNECTED);
-    // Compose's socket, waiting its turn, dials now rather than at the end of its wait.
     expect(compose.reachable).toHaveBeenCalled();
     await checks(6_000);
     expect(both()).toEqual(CONNECTED);
@@ -296,7 +285,6 @@ describe("the tray and the window read one connection state", () => {
     await checks(1_000);
     expect(both()).toEqual(OFFLINE);
 
-    // Back, then a quick restart: 15 s out of reach is still Reconnecting.
     server.up = true;
     window("open");
     expect(both()).toEqual(CONNECTED);
@@ -310,12 +298,10 @@ describe("the tray and the window read one connection state", () => {
     const { both, checks, compose, window, server } = mainSide();
     compose.move("reconnecting");
     window("reconnecting");
-    // The server answers every check for 25 s (its last at 24 s), then stops.
     await checks(25_000);
     server.up = false;
     await checks(1_000);
     expect(both()).toEqual(RECONNECTING);
-    // 19 s after the last answer.
     await checks(17_000);
     expect(both()).toEqual(RECONNECTING);
     await checks(2_000);
@@ -380,7 +366,6 @@ it("shows Windows shortcuts and opens Atlas on click, the menu on right click", 
   expect(native.rows[0]?.label).toBe("Atlas · Connected");
 });
 
-// Linux has no helper, so fn is never heard there: Dictate is its backup chord.
 it("names Dictate's key as each computer hears it: fn, Right Ctrl, Alt+Shift+Space on Linux", () => {
   const said = (platform: string) => {
     vi.stubGlobal("process", { ...process, platform });
@@ -422,8 +407,7 @@ it("on Linux names no key another app holds: Dictate and Compose with every key 
   expect(row("Compose")?.accelerator).toBeUndefined();
 });
 
-// Linux's tray (StatusNotifierItem) tells Atlas of no click and can't pop a menu up: it opens the
-// menu set on the icon, so that menu is set there and set again as the state changes.
+// Linux's tray (StatusNotifierItem) hears no click and can't pop a menu up: it opens the menu set on the icon.
 it("on Linux sets its menu on the icon and keeps it current as the Dictate key changes", () => {
   vi.stubGlobal("process", { ...process, platform: "linux" });
   const { state } = menu();
@@ -447,8 +431,6 @@ it.each(["darwin", "win32"])("on %s leaves the icon's menu to its click", (platf
   expect(native.contextMenu).toBeNull();
 });
 
-// A Mac has Help, Save a debug report… in its menu bar (app-menu.ts); Windows and Linux have no
-// menu bar, so the tray's menu carries it.
 it("offers Save a debug report… off a Mac, where there is no Help menu", () => {
   vi.stubGlobal("process", { ...process, platform: "win32" });
   const debugReport = vi.fn();

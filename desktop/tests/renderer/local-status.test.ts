@@ -1,6 +1,4 @@
-// What a connector Atlas reaches without a sign-in says in its Manage panel's head and in its
-// Status row: the same words when it waits for the cloud computer, is off or isn't switched on for
-// this Atlas, and otherwise its card's status in the head and its last read in the row.
+// What a connector Atlas reaches without a sign-in says in its Manage panel's head and its Status row.
 import { describe, expect, it } from "vitest";
 import type { Connector } from "../../src/renderer/api/connectors";
 import {
@@ -47,8 +45,6 @@ const feeds: Connector = {
 };
 
 describe("a local connector's status in its Manage panel", () => {
-  // A head is a short phrase, as "Reading" and "Off" are; Add an app and the consent sheet keep the
-  // sentence (`NOT_SWITCHED_ON`).
   it("not switched on: the short phrase, never Add an app's sentence", () => {
     expect(localStatus(source("unavailable"), false).words).toBe("Not switched on");
     expect(localStatus(source("unavailable"), false).words).not.toBe(NOT_SWITCHED_ON);

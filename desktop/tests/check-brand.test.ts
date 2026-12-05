@@ -1,6 +1,4 @@
-// The brand check (scripts/check-brand.mjs) run on a planted source tree (`--src`): a colour or an
-// em dash said only in a trailing comment, and a Finder note in the brand folder, are not the
-// brand's to fail; an off-brand colour in code still fails.
+// The brand check (scripts/check-brand.mjs) run on a planted source tree (`--src`).
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,8 +7,6 @@ import { expect, it } from "vitest";
 
 const desktop = resolve(__dirname, "..");
 
-/** Runs the brand check over a source tree holding the app's tokens, an empty brand folder and
- * `files` (path under renderer/ to text). */
 function checkBrand(files: Record<string, string>) {
   const src = mkdtempSync(join(tmpdir(), "check-brand-"));
   const renderer = join(src, "renderer");

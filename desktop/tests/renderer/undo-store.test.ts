@@ -1,5 +1,4 @@
-// ⌘Z's stack (store/undo.ts): newest on top, each entry until its own deadline, named for what it
-// takes back, and an older Undo still reachable after a newer one arrived.
+// ⌘Z's stack (store/undo.ts).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   $undo,
@@ -49,7 +48,6 @@ describe("the undo stack", () => {
     const older = vi.fn();
     pushUndo({ label: "Delete Morning brief", until: inSeconds(30), undo: older });
     vi.advanceTimersByTime(10_000);
-    // A newer change with a shorter window (a card's five-second yes).
     pushUndo({ label: "Approve", until: inSeconds(5), undo: vi.fn() });
 
     vi.advanceTimersByTime(6_000);
@@ -100,7 +98,6 @@ describe("the undo stack", () => {
     await runUndo();
     expect($heard.get()).toEqual({});
 
-    // Once the yes goes (its window ran out, or the card's own Undo), ⌘Z has nothing of it left.
     hear({ target: "card-2", verb: "dismiss", words: "not now", at: Date.now() });
     undoHeard("card-2");
     expect(topUndo()).toBeNull();

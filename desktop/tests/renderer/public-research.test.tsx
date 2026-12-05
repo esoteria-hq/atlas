@@ -1,5 +1,4 @@
-// Public research sources and feeds are tiles on Research: no account sign-in or key, each turned
-// on or off in its Manage panel through the engine, and feeds added and removed in theirs.
+// Public research sources and feeds are tiles on Research.
 import { screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -63,8 +62,6 @@ it("adds a named public feed, says where it is read, and removes it", async () =
 });
 
 it("feeds with no cloud computer to read them never say Working", async () => {
-  // Live 2026-11-03 the drawer said Status Working above "Set up the cloud computer before Atlas
-  // reads or watches these feeds."
   const engine = new FakeEngine();
   engine.feedsAvailable = false;
   engine.publicFeeds = [

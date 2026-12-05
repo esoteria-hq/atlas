@@ -1,6 +1,4 @@
-// A Messages database as a test builds it: the tables and columns Atlas reads, Priya's one-to-one,
-// a named group and an unnamed one, texts of each kind (SMS, attributedBody only, a reaction, a
-// system row, one older than the search window), and files attached as a test adds them.
+// A Messages database as a test builds it.
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,7 +12,6 @@ export const NOW = new Date("2026-10-10T12:00:00Z");
 export const PRIYA = "+15551234567";
 export const SAM = "sam@acme.com";
 
-/** A typedstream blob holding `words`, as Messages writes one with `text` left empty. */
 function attributed(words: string): Buffer {
   const bytes = Buffer.from(words);
   return Buffer.concat([
@@ -96,8 +93,6 @@ export function chatDbFixture(): string {
   return path;
 }
 
-/** A file in the database at `path` as Messages writes it once it takes one to send (or one that
- * arrived, `fromMe` false): a text in the conversation with the file at `filename` attached. */
 export function addAttachment(
   path: string,
   { id, chat, filename, at: iso, fromMe = true }: AttachedFile,
@@ -121,8 +116,7 @@ export interface AttachedFile {
   fromMe?: boolean;
 }
 
-/** More texts in the database at `path`, from Priya (or the rep) in a conversation, each at its
- * time to the nanosecond, as Messages keeps it. */
+/** More texts in the database at `path`, each at its time to the nanosecond, as Messages keeps it. */
 export function addTexts(
   path: string,
   texts: { id: number; chat: number; text: string; at: string; fromMe?: boolean }[],
@@ -138,9 +132,7 @@ export function addTexts(
   db.close();
 }
 
-/** One row of Messages' message table, any kind, as a test writes it: a text, a tapback on another
- * (`associated_message_type` 2000–2999, taken back 3000–3999), a reply, an edited or unsent text,
- * or a group event (`item_type` not 0). `handle` is the sender's handle row (1 Priya, 2 Sam). */
+/** One row of Messages' message table; a tapback is `associated_message_type` 2000–2999, taken back 3000–3999. */
 export interface MessageRow {
   id: number;
   chat: number;
@@ -190,8 +182,7 @@ export function addRows(path: string, rows: MessageRow[]): void {
   db.close();
 }
 
-/** A file a text carries, as Messages keeps one it received or sent: `filename` where it is on
- * the Mac, written from the home folder (`~/Library/Messages/Attachments/…`). */
+/** `filename` is written from the home folder (`~/Library/Messages/Attachments/…`). */
 export interface TextFile {
   id: number;
   message: number;

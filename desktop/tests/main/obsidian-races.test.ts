@@ -1,4 +1,4 @@
-// Concurrent filesystem changes at the vault boundary must not leak content or discard a rep save.
+// Concurrent filesystem changes at the vault boundary must not leak content or discard a user's save.
 import {
   mkdtemp,
   mkdir,

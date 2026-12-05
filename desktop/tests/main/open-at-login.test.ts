@@ -1,6 +1,4 @@
-// Open at login (main/open-at-login.ts) over a fake of the system's login items: on by default
-// once, so a user who turned it off stays off; the Settings switch; and whether this start came
-// from the user signing in to the computer, when Atlas opens without its window.
+// Open at login (main/open-at-login.ts) over a fake of the system's login items.
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,7 +7,6 @@ import { OPENED_AT_LOGIN, openAtLogin, type LoginItems } from "../../src/main/op
 
 type Settings = { openAtLogin?: boolean; args?: string[] };
 
-/** The system's record of login items, as Electron's `app` reads and writes it. */
 function fakeSystem(wasOpenedAtLogin = false) {
   const writes: Settings[] = [];
   let on = false;

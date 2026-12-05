@@ -1,5 +1,4 @@
-// The Markdown check (scripts/check-markdown.mjs) on a planted tree: trailing spaces inside a code
-// block `bun fmt` can't format, which Prettier stripped, fail at their lines; a clean file passes.
+// The Markdown check (scripts/check-markdown.mjs) on a planted tree.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -23,8 +22,7 @@ function checkMarkdown(files: Record<string, string>) {
   );
 }
 
-// Prettier 3.9.9 changed lines 4, 5, 9 and 13 of this file; `bun fmt` changes only line 9, the
-// code block it can parse and format.
+// Prettier 3.9.9 changed lines 4, 5, 9 and 13 of this file; `bun fmt` changes only line 9, the code block it can format.
 const PLANTED = [
   "# t",
   "",

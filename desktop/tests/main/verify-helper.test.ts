@@ -1,6 +1,4 @@
-// A verify run's stand-in key helper (A1a): the harness names it in ATLAS_VERIFY_HELPER so its runs
-// show working keys; only an unpackaged app started with --atlas-verify reads it, and a packaged
-// release always runs the helper in its Resources, whatever its environment and switches say.
+// A verify run's stand-in key helper, read only by an unpackaged app started with --atlas-verify.
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const profile = () => mkdtempSync(join(tmpdir(), "atlas-home-"));
 
 describe("the desktop's Atlas home", () => {
-  // A stand-in home, so a write that misses ATLAS_HOME lands in a temp folder, never the real ~/.atlas.
   beforeEach(() => vi.stubEnv("HOME", profile()));
 
   afterEach(() => {

@@ -1,6 +1,5 @@
-// Files anywhere on this Mac for chat (files.search, files.list): answered from a home folder made
-// for the test, with Spotlight answering as an index of everything in it would, never reaching where
-// passwords and sign-ins are kept (docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md).
+// Files anywhere on this Mac for chat (files.search, files.list)
+// (docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md). allow-word: rep
 import { chmodSync, mkdirSync, readFileSync, symlinkSync, utimesSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
@@ -504,7 +503,6 @@ describe("Atlas started with a stand-in home folder", () => {
     expect(standIn("/Volumes/T7/acme.txt")).toBe(true);
     expect(standIn("/Users/dana/files-home/Documents/brief.md")).toBe(false);
     expect(standIn("/System/Volumes/Data/Users/dana/files-home/Documents/brief.md")).toBe(false);
-    // The user's own Atlas reaches the whole Mac, as ever.
     expect(own("/Users/dana/outside/decoy.txt")).toBe(false);
     expect(own("/Volumes/T7/acme.txt")).toBe(false);
   });

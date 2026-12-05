@@ -1,5 +1,4 @@
-// Routine runs and Atlas's own work through the whole main window: each makes its own cards (a
-// result, a question, a stuck card, its approval cards), on Home and Approvals.
+// Routine runs and Atlas's own work through the whole main window.
 import { screen, within, waitFor } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -9,7 +8,6 @@ import { PRICING_DRAFT, reviewingCard } from "./fake-execution-reviews";
 import { atlasWork, publishedFile, routineRun } from "./fake-atlas-work";
 import { atMidday } from "./midday";
 
-// Its work is seeded minutes ago and read back as today's: at midnight it would be yesterday's.
 atMidday();
 
 const rail = () => within(screen.getByRole("navigation", { name: "Atlas" }));
@@ -63,8 +61,6 @@ it("a finished routine's result is a result card on Home with Ask Atlas, never a
   expect(screen.queryByText(/questions? for you/)).not.toBeInTheDocument();
 });
 
-// Live 2026-10-22 a question asked of a result came back after a while with nothing on the card
-// meanwhile, and the card had no ink key.
 it("a question asked of a result shows at once with Atlas's working line until its answer lands", async () => {
   const engine = new FakeEngine();
   const work = routineRun(
@@ -77,18 +73,15 @@ it("a question asked of a result shows at once with Atlas's working line until i
   const { user } = await openMainWindow({ engine });
   const card = await region("Monday pipeline");
   const ask = card.getByRole("button", { name: "Ask Atlas" });
-  // The card's one ink key, as every card's rightmost is.
   expect(ask).toHaveClass("btn-primary");
   await user.click(ask);
   await user.type(card.getByRole("textbox", { name: "Ask Atlas about this result" }), "Why?");
   await user.click(card.getByRole("button", { name: "Ask" }));
 
-  // At once: the question, and the working line in place of Ask Atlas.
   expect(await card.findByText("Why?")).toBeVisible();
   expect(card.getByRole("status")).toHaveTextContent("Reading your ask.");
   expect(card.queryByRole("button", { name: "Ask Atlas" })).toBeNull();
 
-  // The engine's next read carries the follow-up still going, then its answer.
   const message = (id: number, role: "rep" | "atlas", text: string) => ({
     id,
     role,
@@ -173,7 +166,6 @@ it("collects every answer and addresses the selected execution and question vers
   };
   const { user } = await openMainWindow({ engine });
   await railTo(user, /^Needs you/);
-  // Both routines' questions hold their work up: both are under Now, one open at a time.
   expect(await screen.findByText(/^Atlas is stopped on 2 things\./)).toBeInTheDocument();
   const run = within(await openCard(user, "Which region for fifth-monday?"));
   expect(run.getByText("fifth-monday routine")).toBeVisible();
@@ -181,7 +173,6 @@ it("collects every answer and addresses the selected execution and question vers
   expect(run.getByText("2 of 2")).toBeInTheDocument();
   expect(run.getByRole("button", { name: "Done" })).toHaveClass("btn-primary");
   expect(replies).toEqual([]);
-  // The last question's pick answers them all, as one tap (ESO-101 C4), after its Undo.
   await user.click(run.getByRole("button", { name: "Enterprise" }));
   await waitFor(() => expect(replies).toHaveLength(1));
   expect(replies).toEqual([
@@ -266,7 +257,6 @@ it("submits the offered access-repair Stop value without turning it into a conti
   const { user } = await openMainWindow({ engine });
   await railTo(user, /^Needs you/);
   const card = await region("Reconnect Maya’s account");
-  // One question: a pick answers it at once, after the click's Undo (0 in tests).
   await user.click(card.getByRole("button", { name: "Stop this execution" }));
   await waitFor(() =>
     expect(replies).toEqual([
@@ -287,7 +277,6 @@ it("holds a sent answer five seconds with Undo, then says what the user said", a
   await railTo(user, /^Needs you/);
   await region("Reconnect Maya’s account");
   setPressUndoMs(5_000);
-  // A pick is the answer: it waits out its Undo with no Answer key pressed.
   await user.click(await screen.findByRole("button", { name: "Stop this execution" }));
   expect(
     await screen.findByText(/Telling Atlas “Stop this execution” in \d s/),
@@ -346,8 +335,6 @@ it("shows useful event communication without leaking background model text", asy
   const { user } = await openMainWindow({ engine });
   const card = await region("Pilot handoff");
   expect(card.getByText("The customer handoff is ready for your review.")).toBeVisible();
-  // No figure behind it, so it is an Answer (on its row, which the opened body sits under) and
-  // Atlas's reason stays its own.
   expect(screen.getByRole("button", { name: actOf("Pilot handoff") })).toHaveTextContent("Answer");
   expect(card.queryByText(/A successful pilot can advance the relationship/)).toBeNull();
   await user.click(card.getByText("Why"));
@@ -376,12 +363,10 @@ it("labels each result by its own category, on the card and on its line", async 
       communication: `${title} is ready.`,
       evidence: ["Same fact.", "Same fact."],
       title,
-      // Today, the pilot newest.
       scheduled_at: Math.floor(Date.now() / 1000) - (id === "pilot" ? 0 : 1),
     });
   const { user } = await openMainWindow({ engine });
   const shown = await region("Pilot proposal");
-  // Its tag is on its row, which the opened body sits under.
   expect(screen.getByRole("button", { name: actOf("Pilot proposal") })).toHaveTextContent("Grow");
   await user.click(shown.getByText("Why"));
   expect(shown.getAllByText("Same fact.")).toHaveLength(2);
@@ -426,7 +411,6 @@ it("Dismiss takes a result off for good, and a refusal says why and keeps it", a
   atlasWork(engine, "obligation", {
     communication: "The Globex contract renews Friday.",
     title: "Globex renewal",
-    // Earlier today.
     scheduled_at: Math.floor(Date.now() / 1000) - 60,
   });
   const { user } = await openMainWindow({ engine });
@@ -438,7 +422,6 @@ it("Dismiss takes a result off for good, and a refusal says why and keeps it", a
   const next = await region("Globex renewal");
   expect(screen.queryByRole("region", { name: "Wingtip opportunity" })).toBeNull();
   expect(engine.executions.get("opportunity")?.dismissed).toBe(true);
-  // The engine let the work go meanwhile: Dismiss is refused.
   engine.tasks.delete("obligation");
   await user.click(next.getByRole("button", { name: "Dismiss" }));
   expect(await next.findByRole("alert")).toHaveTextContent("This card is no longer kept.");
@@ -451,10 +434,8 @@ it("an event card's review is its own card on Home, with the work's about line, 
   const { user } = await openMainWindow({ engine });
   const review = await region(PRICING_DRAFT.summary);
   expect(review.getByText(/Here is the pricing we discussed/)).toBeVisible();
-  // Work no app item or routine started has no about line: no vague words for it.
   expect(review.queryByText(/From something in your apps/)).toBeNull();
   expect(screen.getAllByRole("region", { name: PRICING_DRAFT.summary })).toHaveLength(1);
-  // Its fields are edited in place there.
   expect(review.getByRole("textbox", { name: /Subject/i })).toBeVisible();
   await user.click(await review.findByRole("button", { name: "Send" }));
   await waitFor(() =>
@@ -462,7 +443,6 @@ it("an event card's review is its own card on Home, with the work's about line, 
       expect.objectContaining({ approval_id: "draft-1", decision: "approve" }),
     ]),
   );
-  // The result is its own row, never holding the review card in it (Rule A: one open at a time).
   const result = await region("Pricing follow-up");
   expect(result.queryByRole("region", { name: PRICING_DRAFT.summary })).toBeNull();
 });
@@ -518,7 +498,6 @@ it("Home shows a routine's blocker as holding Atlas's work up and its finished r
   const needs = within(await screen.findByRole("region", { name: "Stopping Atlas" }));
   expect(await needs.findByRole("region", { name: "CRM sign-in needed" })).toBeVisible();
   expect(screen.getByText(/^Atlas is stopped on 1 thing\./)).toBeInTheDocument();
-  // Its finished result is a line in Today's output, opening in place.
   const output = within(screen.getByRole("region", { name: "Today" }));
   expect(output.getByRole("button", { name: actOf("Monday pipeline") })).toBeVisible();
   expect(await shownCard("Monday pipeline")).toBeVisible();
@@ -537,7 +516,6 @@ it("opens the file a card's own work prepared without approving anything", async
   });
   const { user } = await openMainWindow({ engine });
   const card = await region("Pricing follow-up");
-  // Only the file its words link, not every file the work made along the way.
   expect(card.queryByRole("group", { name: "scratch.md" })).toBeNull();
   await user.click(
     within(card.getByRole("group", { name: "pricing.md" })).getByRole("button", { name: "Open" }),

@@ -1,8 +1,4 @@
-// One lit card on a screen, kept in view, and changes said to Atlas's other cards (spec "The lit
-// card", "Changes said to other Atlas cards"): exactly one card wears the dot light and takes the
-// words said, in a chat with several waiting cards too; a card lit from elsewhere ("next", a
-// click that lights it) is scrolled to the nearest edge, at once under reduced motion; a change
-// said to a routine suggestion or a promise is refused.
+// One lit card on a screen, kept in view, and changes said to Atlas's other cards.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard, PromptSubmitParams } from "../../src/contract/generated";
@@ -26,8 +22,6 @@ import { openCard, openMainWindow, openOffer, railTo, rowOf } from "./open-main-
 import { openFromRail } from "./open-session";
 import { brought } from "../../src/renderer/lib/scroll-into-view";
 
-/** Each move asked of the one shared scroller (R121): the element, and whether it goes smoothly
- * (never under Reduce Motion). */
 function watchScrolls() {
   const calls: [HTMLElement, boolean][] = [];
   brought.watch = (element, smooth) => calls.push([element, smooth]);
@@ -90,14 +84,11 @@ afterEach(() => {
   $heard.set({});
 });
 
-/** The cards on screen wearing the dot light, whose words can be said: only the lit one. No card
- * spells its words out (live 2026-10-22). */
 const showingWords = () =>
   [...document.querySelectorAll(".dotlight > section")].map((card) =>
     card.getAttribute("aria-label"),
   );
 
-/** The Friday recap chat: Atlas drafted two emails in it. */
 async function chatWithCards() {
   const engine = new FakeEngine();
   engine.seed(
@@ -131,7 +122,6 @@ const PIPELINE: RoutineSuggestion = {
   cadence: "every Friday at 5 pm",
   evidence: "You wrote a pipeline recap the last three Fridays.",
 };
-/** Routines, with a routine Atlas suggests. */
 async function routinesWithASuggestion() {
   const routines = new FakeRoutines([], [PIPELINE]);
   const page = await openMainWindow({ sources: routines.sources });
@@ -146,7 +136,6 @@ describe("one lit card on a screen", () => {
 
     expect(showingWords()).toHaveLength(1);
     const first = showingWords()[0];
-    // Only the lit card says its words, beside its keys.
     const said = document.querySelectorAll("[data-card-say]");
     expect(said).toHaveLength(1);
     expect(said[0]?.closest(".dotlight")).not.toBeNull();
@@ -158,7 +147,6 @@ describe("one lit card on a screen", () => {
   });
 });
 
-/** The words a lit card's hint prints, and which of them show only from 480px of room. */
 const hintPhrases = (hint: Element) =>
   [...hint.querySelectorAll("span")]
     .filter((span) => /^“/.test(span.textContent ?? ""))
@@ -173,14 +161,12 @@ describe("the lit card's hint on a narrow card", () => {
     const hints = document.querySelectorAll("[data-card-say]");
     expect(hints).toHaveLength(1);
     const hint = hints[0] as HTMLElement;
-    // The line itself always shows: only its later phrases wait for room.
     expect(hint.classList.contains("hidden")).toBe(false);
     expect(hint).toHaveClass("flex");
     const phrases = hintPhrases(hint);
     expect(phrases.length).toBe(3);
     expect(phrases.map((phrase) => phrase.wide)).toEqual([false, true, true]);
     expect(phrases[0]?.words).toBe("“Send”");
-    // The first phrase's comma and the "or" before the last are wide-only too.
     const comma = [...hint.querySelectorAll("span")].find((span) => span.textContent === ",");
     expect(comma).toHaveClass("hidden", "@min-[480px]:inline");
     const or = [...hint.querySelectorAll("span")].find((span) => span.textContent === "or");
@@ -211,17 +197,14 @@ const THIRD: ApprovalCard = {
   proposed_at: NOW - 1200,
 };
 
-/** Approvals with three cards waiting, newest first, each scroll into view recorded. */
 async function approvalsWithThree() {
   const engine = new FakeEngine();
   for (const card of [EMAIL, OLDER, THIRD]) engine.cards.set(card.id, structuredClone(card));
   const page = await openMainWindow({ engine });
   await railTo(page.user, /^Needs you/);
-  // The newest is open; the other two are a line each until one is opened (ESO-101).
   await screen.findByRole("region", { name: EMAIL.summary });
   await screen.findByRole("button", { name: rowOf(THIRD.summary) });
   const calls = watchScrolls();
-  /** The cards scrolled into view, and how, in order (R121: one shared move). */
   const scrolls = () =>
     calls
       .filter(([element]) => element.matches("[data-card]"))
@@ -234,7 +217,6 @@ async function approvalsWithThree() {
 
 const SMOOTHLY = { block: "nearest", behavior: "smooth" };
 
-/** The rep's system asks for less motion. */
 const reducedMotion = () =>
   vi.stubGlobal("matchMedia", (query: string) => ({
     matches: query === "(prefers-reduced-motion: reduce)",
@@ -285,7 +267,6 @@ describe("the lit card in view", () => {
     await waitFor(() => expect(showingWords()).toEqual([EMAIL.summary]));
     expect(scrolls()).toEqual([
       [OLDER.summary, SMOOTHLY],
-      // "not now" lands on it in view, as every verb said does.
       [OLDER.summary, SMOOTHLY],
       [EMAIL.summary, SMOOTHLY],
     ]);
@@ -296,13 +277,11 @@ describe("the lit card in view", () => {
     await say("next");
     const older = await screen.findByRole("region", { name: OLDER.summary });
 
-    // The user takes the mouse: away and back.
     await user.unhover(older);
     await user.hover(older);
     await user.click(within(older).getByRole("button", { name: "Discard" }));
 
     await waitFor(() => expect(showingWords()).toEqual([EMAIL.summary]));
-    // Needs you shows one card open (ESO-101): the newest opens where the gone one was.
     expect(scrolls()).toEqual([
       [OLDER.summary, SMOOTHLY],
       [EMAIL.summary, SMOOTHLY],
@@ -327,10 +306,8 @@ describe("the lit card in view", () => {
 
       expect((await say(words)).kind).toBe("acted");
 
-      // The click that opened it brought it into view first.
       expect(scrolls()).toEqual([
         [THIRD.summary, SMOOTHLY],
-        // The newest opens in the dismissed card's place, then the verb lands on it.
         [EMAIL.summary, SMOOTHLY],
         [EMAIL.summary, SMOOTHLY],
       ]);
@@ -349,7 +326,6 @@ describe("the lit card in view", () => {
   });
 
   it("a chat opening on its own lit card is placed once, at once, whatever “next” lit before", async () => {
-    // A chat holds its own cards (a person's Rolodex page shows none since 2026-11-07).
     const engine = new FakeEngine();
     const toDan: ApprovalCard = {
       ...EMAIL,
@@ -388,9 +364,6 @@ describe("the lit card in view", () => {
 
     await screen.findByRole("region", { name: toDan.summary });
     await waitFor(() => expect(showingWords()).toEqual([toDan.summary]));
-    // R205: the chat arrives with its own lit card placed once, at once, two frames after its
-    // history draws (useChatArrivesLit). Asserting before those frames raced it (about 1 run in 9).
-    // The "next" said on Needs you is never played again here as a glide.
     await waitFor(() => expect(scrolled.mock.calls).toHaveLength(2));
     const [, arrival] = scrolled.mock.calls;
     expect(arrival?.[0].getAttribute("data-card")).toBe(toDan.id);
@@ -458,7 +431,6 @@ describe("the lit card in view", () => {
   });
 });
 
-/** Every message the window sent the engine, as sent, but for the random id each goes under. */
 const submitted = (engine: FakeEngine) =>
   engine.requests.flatMap((request) => {
     if (request.method !== "prompt.submit") return [];
@@ -470,7 +442,6 @@ const submitted = (engine: FakeEngine) =>
 describe("a change said to a card Atlas put forward", () => {
   it("to a routine Atlas suggests: refused, and nothing else happens", async () => {
     const { engine, say, routines, user } = await routinesWithASuggestion();
-    // Opened from its row, the suggestion is the lit card (REDESIGN-R5 09).
     await openOffer(user, PIPELINE.name);
     engine.reader.reads("make it every Tuesday", { verb: "revise", words: "every Tuesday" });
 
@@ -506,7 +477,6 @@ describe("a change said to a card Atlas put forward", () => {
   });
 });
 
-/** A buyer call this morning, written up, with one promise of the rep's Atlas can do. */
 async function meetingWithPromise() {
   vi.setSystemTime(new Date(2026, 9, 10, 11));
   const engine = new FakeEngine();
@@ -557,7 +527,6 @@ async function meetingWithPromise() {
   await railTo(page.user, "Calendar");
   await page.user.click(await screen.findByRole("button", { name: /Open the meeting/ }));
   const writeUp = await screen.findByRole("region", { name: "Write-up" });
-  // Its promise card lit, so what is said goes to it.
   await waitFor(() => expect(writeUp.querySelector(".dotlight")).not.toBeNull());
   return { ...page, engine };
 }
@@ -620,10 +589,8 @@ describe("a row opened in place takes the light (R46)", () => {
     arrive("card-stopping", true);
     expect(litNow(["card-stopping"], ["card-stopping"])).toBe("card-stopping");
     pickRow("found:wingtip");
-    // The arrival light goes and no card is lit, so nothing takes a spoken verb on the row's behalf.
     expect($arrived.get()).toBeNull();
     expect(litNow(["card-stopping"], ["card-stopping"])).toBeNull();
-    // Pointing at the card or lighting it from elsewhere gives it the light back.
     aim("card-stopping");
     expect(litNow(["card-stopping"], ["card-stopping"])).toBe("card-stopping");
     pickRow("found:wingtip");
@@ -633,9 +600,6 @@ describe("a row opened in place takes the light (R46)", () => {
   });
 });
 
-// F1 (SAFETY-READ-B1): a spoken verb acts on the card that was lit when it was said, never on one
-// lit since (a card that arrived, or one the light fell to while the words were read). Lit
-// differently by the time the reading comes back, it is refused and says so.
 describe("a spoken verb and the lit card it was said to (F1)", () => {
   it("the light moved while the words were read: refused, nothing decided", async () => {
     const { user, say, engine } = await approvalsWithThree();
@@ -650,7 +614,6 @@ describe("a spoken verb and the lit card it was said to (F1)", () => {
     const said = say("send it");
     await waitFor(() => expect(engine.reader.asked).toEqual([]));
     await new Promise((done) => setTimeout(done, 50));
-    // Meanwhile the light falls to another card (decided elsewhere, a new one arrived).
     act(() => show(EMAIL.id));
     answer();
     const outcome = await said;
@@ -660,8 +623,6 @@ describe("a spoken verb and the lit card it was said to (F1)", () => {
     expect($heard.get()[OLDER.id]).toBeUndefined();
   });
 
-  // The rest of F1: the card lit as the key went down is the one the words were said to, so a
-  // light moved while they were still being transcribed (before they reach the window) is caught.
   it("the light moved while the key was down: refused, nothing decided", async () => {
     const { user, say, engine, compose } = await approvalsWithThree();
     await user.click(screen.getByRole("button", { name: rowOf(OLDER.summary) }));
@@ -688,9 +649,6 @@ describe("a spoken verb and the lit card it was said to (F1)", () => {
   });
 });
 
-// F7 (SAFETY-READ-B1; FIX-SPEC-QUEUE Q6, Q-R13): when a page has an arrival card, it is the one
-// lit thing. An arrival that takes no verbs (a held draft whose yes failed) sets no target, so
-// `litNow` would pick another waiting card; none may be drawn lit beside it on a tall Home.
 describe("an arrival card that takes no verbs, beside other waiting cards (F7)", () => {
   const FAILED: ApprovalCard = {
     ...OLDER,
@@ -722,8 +680,6 @@ describe("an arrival card that takes no verbs, beside other waiting cards (F7)",
     await openMainWindow({ engine });
     await screen.findByRole("region", { name: FAILED.summary });
     await waitFor(() => expect($arrived.get()).toBe(FAILED.id));
-    // Not reproducible (FIX-SPEC-QUEUE Q6): Home draws only what stops Atlas, the open one as a
-    // card and the rest as rows, so no other waiting card registers for `litNow` to light.
     expect($actable.get()).toEqual([]);
     expect(litNow([])).toBeNull();
 

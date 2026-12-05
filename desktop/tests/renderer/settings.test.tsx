@@ -1,11 +1,4 @@
-// Settings, account and updates (old Atlas views/atlas/SettingsScreen.tsx, SettingsFrame.tsx,
-// SettingsKeys.tsx, SettingsTabs.tsx, SettingsAccount.tsx, SettingsUpdates.tsx, components/
-// UpdateAvailable.tsx and UpdateBanner.tsx, paper/shell/Shell.tsx's account chip): in the rail's
-// account menu, a list of sections (Account, Auto-review, What Atlas brings you, Voice and keys,
-// Billing, Invite, Vault, Privacy, This Mac, Where Atlas runs, then Updates behind a line), each its own page under its own
-// title; the account menu's account
-// line opens Account; Updates says where the update stands (its card in the rail:
-// update-card.test.tsx), and an app too old for the server takes the window until it updates.
+// Settings, account and updates (ported from old Atlas SettingsScreen.tsx and its parts).
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeKeys } from "./fake-keys";
@@ -42,10 +35,8 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-/** The sections the list names, top to bottom, and where the line before Updates falls. */
 const listed = () =>
   [...tabs().children].map((key) => (key.tagName === "BUTTON" ? key.textContent : "—"));
-/** The sections drawn on the page now. */
 const drawn = () =>
   TABS.map(([, label]) => label).filter((label) => screen.queryByRole("region", { name: label }));
 
@@ -69,7 +60,6 @@ describe("Settings", () => {
     ]);
     for (const key of within(tabs()).getAllByRole("button"))
       expect(key.querySelector("svg")).not.toBeNull();
-    // It opens on the first, marked in the list.
     expect(within(tabs()).getByRole("button", { name: "Account" })).toHaveAttribute(
       "aria-current",
       "page",
@@ -104,9 +94,7 @@ describe("Settings", () => {
       const heading = within(section).getByRole("heading", { level: 2 });
       expect(heading).toHaveTextContent(label);
       expect(heading).not.toHaveClass("sr-only");
-      // The pane opens on its title, so the title sits level with the page's own.
       expect(section.firstElementChild).toBe(heading);
-      // No sentence directly under the tab's heading (REDESIGN-R5 14).
       expect(heading.nextElementSibling?.tagName).not.toBe("P");
       expect(drawn()).toEqual([label]);
       expect(within(tabs()).getByRole("button", { name: label })).toHaveAttribute(
@@ -115,7 +103,6 @@ describe("Settings", () => {
       );
     }
     expect(screen.queryByText("Who you are, and the devices you're signed in on.")).toBeNull();
-    // It opens every tab in turn, so it outgrows the five seconds on a busy machine.
   }, 15_000);
 
   it("Voice and keys: the Dictate key and how it's pressed", async () => {
@@ -225,8 +212,6 @@ describe("Settings", () => {
     "Atlas stopped partway through forgetting, so some or all of it may be gone. Press Forget everything again to finish.";
 
   it("Privacy: Forget everything says nothing was deleted only when Atlas turned it down before it began", async () => {
-    // ESO-213: the window gave up, or the engine broke or restarted partway, while it may have
-    // deleted some or all of it; pressing again runs it to its end.
     let failure: unknown;
     const { user } = await openSettings(new FakeSettings(), {
       sources: {
@@ -253,7 +238,6 @@ describe("Settings", () => {
       PARTLY,
     );
     await pressed(new EngineError(RPC_ERROR_CODES.ALREADY_ANSWERED, DONE_BEFORE), DONE_BEFORE);
-    // Run again under its key and turned down: the try before it may have deleted some.
     await pressed(new EngineError(RPC_ERROR_CODES.OUTCOME_UNKNOWN, UNSURE), PARTLY);
     expect(statuses().join(" ")).not.toContain("Nothing was deleted");
 
@@ -271,7 +255,6 @@ describe("Settings", () => {
       ),
       "A memory file can't be read, so neither was emptied. Nothing was deleted.",
     );
-    // Turned down before a restart, and pressed again under its key: still nothing changed.
     await pressed(
       new EngineError(
         RPC_ERROR_CODES.INVALID_PARAMS,
@@ -309,20 +292,16 @@ describe("Settings", () => {
     await toTab(user, "Account");
     const name = await screen.findByRole("textbox", { name: "Name" });
     expect(name).toHaveValue("Dana Whitfield");
-    // The header: who is signed in, their name and email beside their initials.
     const you = screen.getByRole("region", { name: "You" });
     const header = you.firstElementChild;
     expect(header).toHaveTextContent(/^DWDana Whitfielddana@whitfieldfreight\.com$/);
 
-    // Name and Email: each label in the one column, its value right beside it.
     const label = (word: string) => within(you).getByText(word, { exact: true });
     expect(label("Name").className).toBe(label("Email").className);
     expect(label("Name")).toHaveClass("w-[120px]");
     expect(label("Name").nextElementSibling).toBe(name);
     expect(label("Email").nextElementSibling).toHaveTextContent(/^dana@whitfieldfreight\.com$/);
 
-    // R53: the field's label is its name, no placeholder repeats it; Devices; the one you are on
-    // says This device and nothing else.
     expect(name).not.toHaveAttribute("placeholder");
     const signedIn = screen.getByRole("region", { name: "Devices" });
     expect(signedIn).toHaveTextContent("Where you're signed in to Atlas");
@@ -652,8 +631,6 @@ describe("download readiness", () => {
     expect(within(block).queryByRole("button", { name: "Restart to update" })).toBeNull();
   });
 
-  // Plum only while the update moves (Fable 2026-11-13): downloading is plum; finished and
-  // waiting are ink; one that did not go wears the warning colour.
   it("draws the update's bar in plum only while it moves", async () => {
     const updates = new FakeUpdates();
     await openMainWindow({ bridge: updates.bridge });

@@ -1,8 +1,4 @@
-// The user's Project folders found in a made-up home folder (`coding.projects`): each git project's
-// name, `~/` path, branch and the GitHub repository its origin names, by https or ssh; never what
-// is hidden, in ~/Library, off-limits, a dependency folder, behind a link or inside another
-// project; nothing in a folder macOS keeps Atlas out of; and a walk that stops at its depth, its
-// count and its time.
+// The user's Project folders found in a made-up home folder (`coding.projects`).
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -33,8 +29,6 @@ function put(path: string, contents: string): void {
   writeFileSync(path, contents);
 }
 
-/** A git project at `path` in `home`: its HEAD on `branch` (a commit when null), and `origin`'s
- * address in its config when given. */
 function project(
   home: string,
   path: string,

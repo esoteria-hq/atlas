@@ -1,6 +1,4 @@
-// A Compose press with Atlas's own window in front: main hands the words to that window, which
-// takes them at once and answers what they did, and the capsule says it; words the window doesn't
-// take, or doesn't take in time, run as an ordinary press
+// A Compose press with Atlas's own window in front
 // (docs/adr/2026-10-14-inside-atlas-compose-works-the-page.md).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { composeHarness } from "./compose-harness";
@@ -39,7 +37,6 @@ describe("a Compose press over Atlas's own window", () => {
     await press(compose, "Send it.");
 
     expect(compose.atlasWindow.handed).toEqual(["Send it."]);
-    // The window says it whole; the capsule's done beat says it in four words (P4).
     expect(compose.capsule.view).toEqual({ kind: "done", words: "Sending it." });
     expect(compose.capsule.cues.at(-1)).toBe("success");
     expect(compose.engine.appActs).toEqual([]);
@@ -195,7 +192,6 @@ describe("a Compose press over Atlas's own window", () => {
     expect(compose.capsule.view).toEqual({ kind: "hidden" });
     expect(compose.capsule.cues.at(-1)).toBe("cancel");
     expect(compose.controller.active).toBe(false);
-    // An answer that comes anyway changes nothing.
     compose.atlasWindow.answerNow({
       kind: "acted",
       notice: "Sending it in 5 seconds.",
@@ -231,7 +227,6 @@ describe("a Compose press over Atlas's own window", () => {
     compose.voice.final = async () => "send it";
     compose.controller.handle({ kind: "prepare" });
     await settle();
-    // The rep clicked into another app while speaking.
     compose.atlasInFront(false);
     compose.controller.handle({ kind: "begin", latched: false });
     compose.controller.handle({ kind: "finish" });
@@ -266,7 +261,6 @@ describe("words said through verify-atlas's say: a finished press with Atlas's w
       notice: "Sending it.",
     });
     expect(compose.atlasWindow.handed).toEqual(["send it"]);
-    // The window says it whole; the capsule's done beat says it in four words (P4).
     expect(compose.capsule.view).toEqual({ kind: "done", words: "Sending it." });
     expect(compose.capsule.cues.at(-1)).toBe("success");
     expect(compose.engine.presses).toEqual([]);
@@ -285,8 +279,6 @@ describe("words said through verify-atlas's say: a finished press with Atlas's w
     ]);
   });
 
-  // VERIFY-QUEUE's Q2 gap: verify-atlas's say is a press, so it times its press as the key does
-  // and a verify run can show compose.pressed in the speech count.
   it("a said press that runs as an ordinary press times its press as the key does", async () => {
     const compose = composeHarness();
     compose.helper.capture = ATLAS_WINDOW;
@@ -335,7 +327,6 @@ describe("the capsule first: while it still shows an answer or questions, the wo
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  /** A press over another app answered `text` in the capsule. */
   async function answered(text: string): Promise<Harness> {
     const compose = composeHarness();
     await press(compose, "draft a reply to Marcus");

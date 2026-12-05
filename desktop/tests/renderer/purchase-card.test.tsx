@@ -1,10 +1,4 @@
-// The purchase card, in the chat: something bought on a checkout Atlas filled, titled with the item
-// and amount, with the card paying and the other cards the user could pay with. Paid with
-// Link it waits for the user in Link, so it has Cancel and no Approve, and its status line follows
-// Link to Paid (with what the site said and its picture) or to why nothing was charged. Paid with
-// the Ramp Agent Card it waits for the user's Buy, with Deny beside it. Once paid, a receipt
-// card follows under the reply: the item, what was paid with which card, the order the site named
-// and Open receipt to its page, with the purchase card's worth; a purchase not paid has none.
+// The purchase card, in the chat.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard, FinancePurchase, Worth } from "../../src/contract/generated";
@@ -213,7 +207,6 @@ describe("the purchase card", () => {
       "href",
       ORDER_PAGE,
     );
-    // Under the purchase card's settled line.
     const settled = screen.getByRole("region", { name: cardOf(RAMP_CARD.summary) });
     expect(within(settled).getByRole("status")).toHaveTextContent("Bought");
     expect(
@@ -255,7 +248,6 @@ describe("the purchase card", () => {
 
 const ORDER_PAGE = "https://saastr.example/orders/GNG-20931";
 
-/** What the purchase saves: the receipt wears the same worth. */
 const SAVING: Worth = {
   deal_id: null,
   amount_cents: 120_000,

@@ -1,6 +1,4 @@
-// The helper's speaker timeline for a take: its last printed line read as the turns, a turn in
-// another shape left out, and a line that isn't a timeline failing the take's diarizing (the
-// uploader then sends the take without speakers).
+// The helper's speaker timeline for a take.
 import { describe, expect, it } from "vitest";
 import { diarizeTake, type ExecHelper } from "../../src/main/meetings/diarizer";
 

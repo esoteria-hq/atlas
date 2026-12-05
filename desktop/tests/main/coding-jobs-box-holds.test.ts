@@ -1,6 +1,4 @@
-// What a coding job on this Mac can't reach through the app around its box: the user's exported
-// keys, Atlas's own files for the job, a follow-up lost as its turn ends, and a Stop that leaves something running (.scratch/coding-agents/issues/28-the-mac-box-holds.md).
-// The box itself is coding-jobs-box.test.ts'; the pretend programs are coding-jobs-mac.ts'.
+// What a coding job on this Mac can't reach through the app around its box.
 import {
   chmodSync,
   existsSync,
@@ -39,7 +37,6 @@ describe("a coding job on this Mac", { timeout: 30_000 }, () => {
     await until(() => ended.length === 1);
 
     const seen = readFileSync(join(scratch, "env.txt"), "utf8");
-    // It holds the test's own environment too.
     rmSync(join(scratch, "env.txt"));
     expect(ended[0]?.state).toBe("done");
     expect(seen).not.toMatch(/AWS-SECRET|NPM-SECRET|OPENAI-SECRET|GH-SECRET|SSH_AUTH_SOCK/);
@@ -267,8 +264,7 @@ describe("what a coding job on this Mac says", { timeout: 30_000 }, () => {
 });
 
 describe("a coding job's Stop on this Mac", { timeout: 30_000 }, () => {
-  // A process that left the job's group is found by macOS's lsof with launchd as its parent
-  // (`strays.ts`), which CI's Linux hasn't.
+  // macOS's lsof finds a process that left the job's group with launchd as its parent, which CI's Linux hasn't.
   it.runIf(process.platform === "darwin")(
     "ends with the job a process it started that left its group and its parent",
     async () => {
@@ -305,8 +301,6 @@ describe("a coding job's Stop on this Mac", { timeout: 30_000 }, () => {
   it.runIf(process.platform === "darwin")(
     "stops a job that works past its time limit, saying so, with everything it started",
     async () => {
-      // Its coding agent starts what it leaves working only seconds in, as on a busy Mac; the day
-      // passes once it has, however long the Mac took.
       vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
       try {
         const { scratch, runner, ended } = mac("detach-late");
@@ -396,7 +390,6 @@ describe.runIf(process.platform === "darwin")(
   },
 );
 
-/** A model relay of the test's own: what each call asked and carried, answered with one event. */
 async function fakeRelay(): Promise<{
   url: string;
   seen: { path: string; authorization: string; body: string }[];
@@ -422,7 +415,6 @@ async function fakeRelay(): Promise<{
   return { url: `http://127.0.0.1:${port}`, seen, close: () => server.close() };
 }
 
-/** The relay provider's settings in OpenCode's configuration. */
 function providerSettings(config: unknown): Record<string, unknown> {
   const providers = isRecord(config) ? config["providers"] : undefined;
   const atlas = isRecord(providers) ? providers["atlas"] : undefined;

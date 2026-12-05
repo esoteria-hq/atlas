@@ -1,6 +1,4 @@
-// Make's gallery (FIX-SPEC-R6 S12): every file Atlas published as a 4:3 tile, newest first under
-// Today and Earlier, the caption room empty at rest; a make leads the grid as it is made, the page
-// reads again every 3 s while it is, and a make that ends with nothing reads as Atlas's answer.
+// Make's gallery: every file Atlas published as a 4:3 tile, newest first.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -8,7 +6,6 @@ import { makeBox, makeTask, openMake, publish, tiles } from "./make-world";
 import { railTo } from "./open-main-window";
 import { atMidday } from "./midday";
 
-// Its work is seeded minutes ago and read back as today's: at midnight it would be yesterday's.
 atMidday();
 
 afterEach(() => vi.useRealTimers());
@@ -34,7 +31,6 @@ it("shows each published file once, newest first, with nothing under a tile at r
   expect(screen.getByRole("heading", { name: "Today" })).toBeVisible();
   for (const caption of document.querySelectorAll("[data-tile-caption]"))
     expect(caption.textContent).toBe("");
-  // A cover carries its title and no kind word.
   const cover = tiles()[0];
   expect(cover).toHaveTextContent("Acme renewal");
   expect(cover?.textContent).not.toMatch(/Deck/);

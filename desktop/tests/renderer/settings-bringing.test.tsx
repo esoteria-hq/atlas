@@ -1,6 +1,4 @@
-// Settings › What Atlas brings you (.scratch/proactivity-lessons/spec.md, The page): six parts in
-// order, each control sending its change under a request key, and each empty part saying so in
-// plain words.
+// Settings › What Atlas brings you.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -45,7 +43,6 @@ async function openBringing(engine: FakeEngine) {
 
 const part = (section: HTMLElement, name: string) => within(section).getByRole("region", { name });
 
-/** The request keys the page sent with `method`. */
 const keysOf = (engine: FakeEngine, method: string) =>
   engine.requestKeys.sent.filter((each) => each.method === method).map((each) => each.key);
 
@@ -94,7 +91,6 @@ describe("Settings › What Atlas brings you", () => {
     const engine = seeded();
     const { user, section } = await openBringing(engine);
     const writing = part(section, "When Atlas may write to you");
-    // With none set the row says so; "Any hour now" read as "soon" (ESO-532).
     expect(within(writing).getByText("No hours set")).toBeVisible();
     expect(within(writing).queryByText("Any hour now")).toBeNull();
 

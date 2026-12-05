@@ -1,6 +1,5 @@
-// Atlas's own window as main reaches it over IPC: in front only while focused with a screen that
-// takes the Compose key (never a takeover's), and the words handed to its page, which takes them
-// and answers (docs/adr/2026-10-14-inside-atlas-compose-works-the-page.md).
+// Atlas's own window as main reaches it over IPC
+// (docs/adr/2026-10-14-inside-atlas-compose-works-the-page.md).
 import { describe, expect, it } from "vitest";
 import type { HeardOutcome } from "../../src/preload/bridge";
 import { AtlasWindow, type WindowPage } from "../../src/main/compose/atlas-window";

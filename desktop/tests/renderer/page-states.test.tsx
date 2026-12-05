@@ -1,6 +1,4 @@
-// Loading, empty, error: one look each (FIX-SPEC-R5 R29, REDESIGN-R5 10). A skeleton only after
-// 300 ms; an empty state is one line and at most one key, no icon; an error says what did not
-// happen and what is safe, then Try again.
+// Loading, empty, error: one look each.
 import { act, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Empty, ReadFailed, Skeleton } from "../../src/renderer/components/page";
@@ -10,7 +8,6 @@ import { openMainWindow, railTo } from "./open-main-window";
 
 afterEach(() => vi.useRealTimers());
 
-/** An empty state as R29 draws it: its words, no svg, one key at most. */
 function expectEmpty(words: string) {
   const empty = screen.getByText(words).closest("[data-empty]");
   expect(empty).not.toBeNull();
