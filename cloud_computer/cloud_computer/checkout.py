@@ -10,7 +10,8 @@ import re
 import time
 from collections.abc import Awaitable, Callable
 from contextlib import AbstractContextManager
-from typing import Literal
+from dataclasses import dataclass
+from typing import Any, Literal
 
 from cloud_computer.contracts import CheckoutCard, CheckoutOutcome, Page
 from cloud_computer.page_scripts import called
@@ -46,7 +47,8 @@ _ECHOED = (
 )
 _SETTLED_SECONDS = 2.0
 _POLL_SECONDS = 0.25
-_LIST = -2
+# The browser's maxLength for a field without a limit.
+_ANY_LENGTH = -1
 _FIELD_NAMES = {
     "number": "card number",
     "exp": "expiry",
@@ -65,6 +67,15 @@ _CLEAR = called("clearCard", *_IN_PAGE)
 
 
 type Outcome = Literal["confirmed", "declined", "unknown", "take_over"]
+
+
+@dataclass(frozen=True)
+class _Field:
+    """A card field `_FIND` marked: a list to choose from, or a text field taking at most
+    `longest` characters."""
+
+    kind: Literal["list", "text"]
+    longest: int = _ANY_LENGTH
 
 
 async def pay(
@@ -123,21 +134,22 @@ def _shows_number(text: str, card: CheckoutCard) -> bool:
     return re.search("[ -]?".join(card.number.get_secret_value()), text) is not None
 
 
-def _split_expiry(found: dict[str, int]) -> bool:
+def _split_expiry(found: dict[str, _Field]) -> bool:
     return {"exp_month", "exp_year"} <= found.keys()
 
 
 async def _typed_card(card: CheckoutCard, chrome: UnloggedPage) -> str | None:
     billing = "yes" if card.billing_address else ""
-    found: dict[str, int] = json.loads(await chrome.evaluate(_FIND, billing) or "{}")
+    marked: dict[str, dict[str, Any]] = json.loads(await chrome.evaluate(_FIND, billing) or "{}")
+    found = {role: _Field(**each) for role, each in marked.items()}
     if "number" not in found or not ({"exp"} <= found.keys() or _split_expiry(found)):
         return NO_FIELDS
-    for role, longest in found.items():
-        if longest == _LIST:
+    for role, field in found.items():
+        if field.kind == "list":
             if await chrome.evaluate(_CHOOSE, role, json.dumps(_options(card, role))) != "yes":
                 return _refused_card(role)
             continue
-        typed, how, held = _typing(card, role, longest)
+        typed, how, held = _typing(card, role, field.longest)
         if not typed:
             continue
         if not await type_in(chrome, Typing(role, typed, how, tuple(held))):
@@ -180,7 +192,7 @@ def _options(card: CheckoutCard, role: str) -> list[str]:
         return [str(month), f"{month:02d}", name, name[:3], f"{month:02d} - {name}"]
     if role == "exp_year":
         return [str(year), f"{year % 100:02d}"]
-    return [_typing(card, role, -1)[0]]
+    return [_typing(card, role, _ANY_LENGTH)[0]]
 
 
 async def _outcome(chrome: UnloggedPage, give_up_after: float) -> tuple[Outcome, str]:

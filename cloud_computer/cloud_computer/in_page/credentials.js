@@ -86,7 +86,7 @@ function closedRootCheck() {
   return check(this);
 }
 
-function shows(values) {
+function shownText() {
   const documents = [document];
   for (let i = 0; i < documents.length && documents.length < 64; i++)
     for (const frame of documents[i].querySelectorAll('iframe, frame')) {
@@ -109,14 +109,32 @@ function shows(values) {
       }
     }
   }
-  const all = texts.join('\n');
+  return {all: texts.join('\n'), whole};
+}
+
+// As short a value turns up inside other words and numbers by chance.
+function foundOnlyWhole(value) {
+  return value.length < 4;
+}
+
+function writtenOut(value) {
+  const coded = encodeURIComponent(value);
+  return [value, coded, coded.replace(/%20/g, '+')];
+}
+
+function groupedDigits(value) {
+  const digits = /^[\d\s-]+$/.test(value) ? value.replace(/\D/g, '') : '';
+  return digits.length >= 4
+    ? new RegExp('(?<!\\d)' + [...digits].join('[\\s\\u00a0-]?') + '(?!\\d)') : null;
+}
+
+function shows(values) {
+  const {all, whole} = shownText();
   return values.some((value) => {
     if (whole.includes(value.trim())) return true;
-    if (value.length < 4) return false;
-    const coded = encodeURIComponent(value);
-    if ([value, coded, coded.replace(/%20/g, '+')].some((form) => all.includes(form))) return true;
-    const digits = /^[\d\s-]+$/.test(value) ? value.replace(/\D/g, '') : '';
-    return digits.length >= 4
-      && new RegExp('(?<!\\d)' + [...digits].join('[\\s\\u00a0-]?') + '(?!\\d)').test(all);
+    if (foundOnlyWhole(value)) return false;
+    if (writtenOut(value).some((form) => all.includes(form))) return true;
+    const grouped = groupedDigits(value);
+    return grouped !== null && grouped.test(all);
   }) ? 'yes' : 'no';
 }

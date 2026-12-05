@@ -29,15 +29,18 @@ function findCard(billing) {
   const found = {};
   const claim = (role, field) => {
     field.setAttribute('data-atlas-fill', role);
-    found[role] = field.tagName === 'SELECT' ? -2 : field.maxLength;
+    found[role] = field.tagName === 'SELECT' ? {kind: 'list'}
+      : {kind: 'text', longest: field.maxLength};
   };
+  // A field taking no characters (maxlength="0") leaves its role to another card field.
+  const taken = (role) => role in found && found[role].longest !== 0;
   for (const [role, token] of Object.entries(autocomplete)) {
     const field = fields.find((f) => !f.hasAttribute('data-atlas-fill')
       && tokens(f).includes(token));
     if (field) claim(role, field);
   }
   for (const [role, test] of Object.entries(card)) {
-    if (found[role]) continue;
+    if (taken(role)) continue;
     const field = fields.find((f) => !f.hasAttribute('data-atlas-fill') && test(says(f)));
     if (field) claim(role, field);
   }
@@ -81,11 +84,19 @@ function outcome() {
   });
 }
 
+function atlasFilled(field) {
+  return field.hasAttribute('data-atlas-fill');
+}
+
+// A page that moved the focus mid-typing leaves some of the number in another field.
+function holdsCardNumber(field, number) {
+  return field.value.replace(/\D/g, '').includes(number);
+}
+
 function clearCard(number) {
   for (const root of roots(document, []))
     for (const field of root.querySelectorAll('input, textarea')) {
-      const card = field.hasAttribute('data-atlas-fill');
-      if (field.value && (card || field.value.replace(/\D/g, '').includes(number)))
+      if (field.value && (atlasFilled(field) || holdsCardNumber(field, number)))
         setValue(field, '');
       field.removeAttribute('data-atlas-fill');
     }
