@@ -358,6 +358,16 @@ module that reads no tool's declaration (as tool_context holds Auto Review's Rev
 declarations reaches neither the registry nor a tool."""
 
 [[tool.importlinter.contracts]]
+name = "A run's services reach its tools as ports: the context and its ports import no client"
+type = "forbidden"
+source_modules = ["atlas.tools.tool_context", "atlas.tools.services"]
+forbidden_modules = ["atlas.integrations", "atlas.devices", "atlas.connections", "atlas.approvals"]
+broken_contract_guidance = """\
+Fix: declare on the port in atlas.tools.services what the tool uses of the client (as DeviceLine \
+does of Devices); the API's real client satisfies it where it builds the run. A tool that needs \
+the whole client narrows the port to its class where it takes it (as computer_client does)."""
+
+[[tool.importlinter.contracts]]
 name = "The rules read a tool's declaration from declarations, never the registry"
 type = "forbidden"
 source_modules = [
