@@ -89,16 +89,27 @@ function Get-ChromeForTesting([string]$Folder) {
   return $kept
 }
 
+# Whether a program takes connections on 127.0.0.1:$Port. Windows takes about 2 s to refuse one
+# where nothing listens, so a second's wait without a connection means nothing is there.
+function Test-Listening([int]$Port) {
+  $client = New-Object Net.Sockets.TcpClient
+  try { return $client.ConnectAsync("127.0.0.1", $Port).Wait(1000) } catch { return $false } finally { $client.Close() }
+}
+
 # What port $Port's /activity answers this profile's key: 200 from its own Atlas's Chrome, another
-# code from anything else there (another user's Atlas's Chrome refuses it), 0 with nothing there.
+# code from anything else there (another user's Atlas's Chrome refuses it; -1 from a program that
+# answers no HTTP within 5 s), 0 with nothing listening there.
 function Get-ChromeAnswer([int]$Port) {
+  if (-not (Test-Listening $Port)) { return 0 }
   $key = Get-Content -Raw "$($script:AtlasHome)\credentials\atlas-chrome.key" -ErrorAction SilentlyContinue
   if ($key) { $key = $key.Trim() }
-  return Get-Status "http://127.0.0.1:$Port/activity" $key
+  $status = Get-Status "http://127.0.0.1:$Port/activity" $key
+  if ($status -eq 0) { return -1 }
+  return $status
 }
 
 # Sets ChromePort as install.sh's choose_chrome_port does: this install's port from before, else
-# 8791, or while that is the engine's port or something but this profile's own Chrome answers
+# 8791, or while that is the engine's port or any program but this profile's own Chrome listens
 # there, the next one.
 function Select-ChromePort {
   $wanted = $DefaultChromePort
@@ -108,7 +119,7 @@ function Select-ChromePort {
   while ($port -lt $wanted + 100 -and ($port -eq $engine -or (Get-ChromeAnswer $port) -notin @(0, 200))) { $port++ }
   $script:ChromePort = $port
   if ($wanted -eq $engine) { Say-Note "Atlas's engine has port $wanted, so Atlas's Chrome listens on $port." }
-  elseif ($port -ne $wanted) { Say-Note "Another Atlas on this computer has port $wanted, so this one's Chrome listens on $port." }
+  elseif ($port -ne $wanted) { Say-Note "Another program on this computer has port $wanted, so Atlas's Chrome listens on $port." }
 }
 
 function Wait-Chrome {
