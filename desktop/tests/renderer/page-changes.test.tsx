@@ -127,12 +127,12 @@ it("Home's In play takes a card's new figure at once, whichever page the figure 
   // Live 2026-11-07 (L case 2) after "it's worth 30k" on Needs you, and after History's Undo,
   // Home's In play kept the old Grow total until the user left Home and came back.
   const engine = new FakeEngine();
-  engine.financial = inPlay(5_400_000);
+  engine.money.financial = inPlay(5_400_000);
   const { user } = await openMainWindow({ engine });
   expect(await screen.findByRole("group", { name: /^In play · Grow \$54,000/ })).toBeVisible();
   await railTo(user, /^Needs you/);
 
-  engine.financial = inPlay(4_400_000);
+  engine.money.financial = inPlay(4_400_000);
   const card = { ...structuredClone(PRICING_DRAFT), value: OWN_FIGURE };
   const asked = engine.requests.filter((r) => r.method === "financial.summary").length;
   await act(async () => engine.publish(card.session_id, "approval.update", { card }));

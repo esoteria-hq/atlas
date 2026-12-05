@@ -310,15 +310,27 @@ const GOING = cardNeed(
 
 const LATER = {
   going: emptyReads("marketing", { going: [GOING] }),
-  balances: emptyReads("finance", {
+  picture: emptyReads("finance", {
     picture: {
-      owed_to_you: 1_250_000,
-      due_from_you: 300_000,
-      cash: 18_000_000,
-      currency: "USD",
-      as_of: hoursAgo(0.2),
+      state: "read",
+      again: false,
+      picture: {
+        cash: { amounts: [{ currency: "USD", amount_minor: 41_230_000 }], apps: ["Stripe"] },
+        owed_to_you: {
+          amounts: [
+            { currency: "USD", amount_minor: 3_650_000 },
+            { currency: "EUR", amount_minor: 420_000 },
+          ],
+          apps: ["Stripe"],
+        },
+        overdue: { amounts: [], apps: ["Stripe"] },
+        spent_this_month: { amounts: [], apps: [] },
+        read_at: hoursAgo(0.2),
+        failed: ["QuickBooks"],
+      },
     },
   }),
+  reading: emptyReads("finance", { picture: { state: "reading" } }),
   open: emptyReads("operations", {
     open: [
       {
@@ -435,7 +447,8 @@ const PARTS: Record<string, ReactNode> = {
         <h1 className="m-0 text-page font-medium text-ink">Every area: Tune (V68)</h1>
         <TuneCard brief={{ text: "", save: () => undefined }} onClose={() => undefined} />
       </section>
-      <Board title="Finance: balances (V34)" of={LATER.balances} />
+      <Board title="Finance: the money picture, read" of={LATER.picture} />
+      <Board title="Finance: the money picture, reading" of={LATER.reading} />
       <Board title="Operations: Open (V33)" of={LATER.open} />
       <Board title="Sales: Deals (V67)" of={LATER.deals} />
       {LIST_PART}

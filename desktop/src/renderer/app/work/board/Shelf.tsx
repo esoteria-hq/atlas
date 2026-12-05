@@ -24,6 +24,8 @@ export function Shelf<T>({
   keyOf,
   all = "here",
   table,
+  whole = false,
+  action,
   children,
 }: {
   /** The shelf's key, for tests, the captures and its fold (`campaigns`). */
@@ -38,6 +40,12 @@ export function Shelf<T>({
   all?: ShelfAll;
   /** A table in place of the grid of tiles: its head row, then at most `rows` of its rows. */
   table?: { head: ReactNode; rows: number };
+  /** Every tile at once, row after row, never cut to one row (Money: the money picture's figures
+   * are read together and said together). */
+  whole?: boolean;
+  /** A quiet link of the shelf's own at the label's right end, before `All N` (Money's
+   * `Read again`). */
+  action?: ReactNode;
   children: (item: T, index: number) => ReactNode;
 }) {
   const [grid, columns] = useColumns();
@@ -46,7 +54,7 @@ export function Shelf<T>({
   const heading = useId();
   if (items.length === 0) return null;
   const held = Math.max(total ?? 0, items.length);
-  const room = table ? table.rows : columns;
+  const room = table ? table.rows : whole ? items.length : columns;
   const more = !folded && held > room;
   const shown = open ? items : items.slice(0, room);
   return (
@@ -63,9 +71,10 @@ export function Shelf<T>({
             {label}
           </button>
         </SectionLabel>
-        {more && (
+        {(more || action) && (
           <span className="ml-auto flex items-baseline gap-4">
-            {all === "here" ? (
+            {action}
+            {!more ? null : all === "here" ? (
               <button type="button" onClick={() => setOpen(!open)} className={LINK}>
                 {open ? FEWER : allOf(held)}
               </button>

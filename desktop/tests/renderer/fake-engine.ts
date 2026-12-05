@@ -19,7 +19,6 @@ import {
   type RepView,
   type RoutineView,
   type TaskNotification,
-  type WorthTallyResult,
   type CanvasRefreshResult,
   type DocView,
   type CanvasView,
@@ -68,7 +67,8 @@ import { FakeSecureForms } from "./fake-secure-forms";
 import { FakeStoredSessions, nextLooks, notFound } from "./fake-stored-sessions";
 import { FakeTextSends } from "./fake-text-sends";
 import { FakeBringing } from "./fake-bringing";
-import { NO_FINANCIAL, NO_STARTERS } from "./fake-home-reads";
+import { NO_STARTERS } from "./fake-home-reads";
+import { FakeMoneyReads } from "./fake-money-reads";
 import { accountHandlers } from "./fake-account";
 import { screenHandlers } from "./fake-screen-handlers";
 import { healthHandlers } from "./fake-health";
@@ -161,9 +161,8 @@ export class FakeEngine extends FakeStacklessEngine {
   memory: ExportedMemory = { about_you: [], notes: [], your_voice: null };
   discovery = structuredClone(NO_DISCOVERY);
   readonly discoveriesSeen: string[] = [];
-  /** The month at a glance before any supported financial outcome. */
-  financial = structuredClone(NO_FINANCIAL);
-  tally: WorthTallyResult = { month: "2026-10", figures: [], answers: 0 };
+  /** The month at a glance and Finance's money picture. */
+  readonly money = new FakeMoneyReads();
   /** What `starters.today` answers: none written, unless a test writes them; null leaves it
    * unanswered. */
   starters: StartersTodayResult | null = structuredClone(NO_STARTERS);
@@ -551,9 +550,8 @@ export class FakeEngine extends FakeStacklessEngine {
           .splice(0)
           .filter((notice) => !viewing_session_id || notice.session_id !== viewing_session_id),
       }),
-    "financial.summary": (_params, { answer }) => answer(structuredClone(this.financial)),
     ...discoveryHandlers(() => this.discovery, this.discoveriesSeen),
-    "worth.tally": (_params, { answer }) => answer(structuredClone(this.tally)),
+    ...this.money.handlers,
     "notification.ack": (_params, { answer }) => answer({ accepted: true }),
     ...this.messageFiles.handlers,
     ...this.sentMessages.handlers,

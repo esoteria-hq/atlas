@@ -1,7 +1,7 @@
 // What the board shows, from what the window reads (FIX-SPEC-AREAS 6 and 9): pure, so the tests can
 // feed it. Each shelf's things, in its order; a shelf with nothing is drawn nowhere. What only a
-// coming read feeds (`Going out`, `Open`, the balances, RULINGS-AREAS S-5) arrives here as
-// null and draws nothing until its read answers.
+// coming read feeds (`Going out`, `Open`, RULINGS-AREAS S-5) arrives here as null and draws
+// nothing until its read answers.
 import type {
   ArtifactView,
   CampaignView,
@@ -22,7 +22,7 @@ import type { AreaMoney } from "../area-money";
 import type { Area, AreaId } from "../areas";
 import { type StartedHere, startedChats } from "../started-here";
 import { campaignsUnderWay } from "./CampaignTile";
-import { balancesOf, type Figure, figuresOf, type FinancePicture } from "./FigureTile";
+import { type Figure, figuresOf, type PictureRead, picturesOf } from "./FigureTile";
 import { meetingsToday } from "./meetings";
 import { type OpenItem, openOrder } from "./OpenRows";
 import { newestUnreadFirst, readsOf } from "./reads-of";
@@ -109,8 +109,9 @@ export interface BoardReads {
   going: readonly Need[];
   /** Open items (areas ask 5, V33); null until `open_item.list` answers. */
   open: readonly OpenItem[] | null;
-  /** The money picture (areas ask 6, V34); null until `finance.picture` answers. */
-  picture: FinancePicture | null;
+  /** Finance's money picture (`finance.picture`); null where it is not asked: off Finance, or with
+   * no money app connected. */
+  picture: PictureRead | null;
 }
 
 /** One open deal on Sales' Deals table: the deal as `rolodex.pages` sends it, the row of the
@@ -292,7 +293,7 @@ export function routinesOf(added: readonly AddedHere[], routines: readonly Routi
   return placed;
 }
 
-const ofCategory = (apps: readonly Connector[], category: string) =>
+export const ofCategory = (apps: readonly Connector[], category: string) =>
   apps.filter((app) => connectorCategory(app) === category);
 
 /** Apps offered to connect, those the engine says why to connect first, else in their order. */
@@ -340,7 +341,7 @@ export function boardShelves(reads: BoardReads): BoardShelves {
     reads: placedReads.filter((doc) => !doc.file || !shown.has(doc.file)),
     // With no channel connected, the marketing apps offered lead it as connect tiles (A-R38).
     channels: holds("channels") ? channelsOf(reads) : [],
-    money: holds("money") ? [...figuresOf(reads.money), ...balancesOf(reads.picture)] : [],
+    money: holds("money") ? [...picturesOf(reads.picture), ...figuresOf(reads.money)] : [],
     // With no money app connected, the not-connected ones lead the shelf as connect tiles (7).
     moneyApps: holds("moneyApps")
       ? moneyApps.length > 0

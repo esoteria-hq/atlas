@@ -651,7 +651,7 @@ describe("What Atlas did, from the engine", () => {
     ];
     // The month's oldest answer sits past the first page.
     engine.trail.pageSize = 2;
-    engine.tally = {
+    engine.money.tally = {
       month: "this",
       figures: [
         { book: "grow", amount_cents: 4_000_000, currency: "USD", basis: "Acme pilot", how: "" },
@@ -703,7 +703,7 @@ describe("What Atlas did, from the engine", () => {
         },
       }),
     ];
-    engine.tally = { month: "this", figures: [], answers: 1 };
+    engine.money.tally = { month: "this", figures: [], answers: 1 };
     const { user } = await openTrail(engine);
 
     const answers = await screen.findByRole("button", { name: /^\d+ answers?$/ });

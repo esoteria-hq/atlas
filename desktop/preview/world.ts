@@ -102,7 +102,7 @@ function benefit(
 
 function month(engine: FakeEngine): void {
   const counted = "each deal counted once, at its latest amount";
-  engine.financial = {
+  engine.money.financial = {
     month: new Date().toISOString().slice(0, 7),
     in_play: [
       { book: "grow", amount_cents: 3_120_000, currency: "USD" },
@@ -154,7 +154,7 @@ function month(engine: FakeEngine): void {
       ),
     ],
   };
-  engine.tally = {
+  engine.money.tally = {
     month: new Date().toISOString().slice(0, 7),
     figures: [
       {

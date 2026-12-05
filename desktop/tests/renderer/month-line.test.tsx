@@ -32,7 +32,7 @@ function routine(id: string, name: string, worth: MonthFigure[], builtIn = false
 describe("Home's line of money", () => {
   it("in a development build reads the engine's money too, never the sample's", async () => {
     const engine = new FakeEngine();
-    engine.financial = { month: "2026-10", in_play: [figure("grow", 5_000)], realized: [] };
+    engine.money.financial = { month: "2026-10", in_play: [figure("grow", 5_000)], realized: [] };
     // The window as `bun run dev` opens it, with the samples where it reads them.
     await openMainWindow({ engine, build: "dev" });
 
@@ -42,8 +42,8 @@ describe("Home's line of money", () => {
 
   it("says what was realized this month once anything was, and Trail keeps the answer count", async () => {
     const engine = new FakeEngine();
-    engine.tally = { month: "2026-10", figures: [figure("grow", 999_999)], answers: 14 };
-    engine.financial = {
+    engine.money.tally = { month: "2026-10", figures: [figure("grow", 999_999)], answers: 14 };
+    engine.money.financial = {
       month: "2026-10",
       in_play: [figure("grow", 31_200), figure("save", 22_500), figure("grow", 12_000, "EUR")],
       realized: [figure("save", 500)],
@@ -76,8 +76,8 @@ describe("Home's line of money", () => {
 
   it("keeps a book with only euros separate from dollars", async () => {
     const engine = new FakeEngine();
-    engine.tally = { month: "2026-10", figures: [], answers: 1 };
-    engine.financial = {
+    engine.money.tally = { month: "2026-10", figures: [], answers: 1 };
+    engine.money.financial = {
       month: "2026-10",
       in_play: [figure("save", 9_000, "EUR")],
       realized: [],
@@ -91,7 +91,7 @@ describe("Home's line of money", () => {
 
   it("with answers but no money yet, draws no money line (answers are not drawn on Home)", async () => {
     const engine = new FakeEngine();
-    engine.tally = { month: "2026-10", figures: [], answers: 7 };
+    engine.money.tally = { month: "2026-10", figures: [], answers: 7 };
     await openMainWindow({ engine });
     await screen.findByRole("heading", { level: 1 });
     expect(screen.queryByRole("group", { name: /answers/ })).toBeNull();
@@ -147,8 +147,8 @@ describe("What makes it up", () => {
 
   it("its doors say what Home's line says, and a door lists the benefits realized this month", async () => {
     const engine = new FakeEngine();
-    engine.tally = { month: "2026-10", figures: [], answers: 3 };
-    engine.financial = {
+    engine.money.tally = { month: "2026-10", figures: [], answers: 3 };
+    engine.money.financial = {
       month: "2026-10",
       in_play: [figure("grow", 31_200)],
       realized: [figure("grow", 5_000)],
@@ -185,7 +185,7 @@ describe("What makes it up", () => {
 
   it("with nothing realized, its doors are what is in play, and a door's benefits add up to it", async () => {
     const engine = new FakeEngine();
-    engine.financial = {
+    engine.money.financial = {
       month: "2026-10",
       in_play: [figure("grow", 31_200)],
       realized: [],

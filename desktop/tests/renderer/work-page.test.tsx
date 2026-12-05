@@ -287,7 +287,6 @@ it("asks the engine for none of the methods it does not offer yet (S24)", async 
     "area.brief.get",
     "list.list",
     "open_item.list",
-    "finance.picture",
   ])
     expect(engine.calls).not.toContain(method);
   expect(main().querySelector("[role='alert']")).toBeNull();
