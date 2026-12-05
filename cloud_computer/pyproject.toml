@@ -123,3 +123,6 @@ name = "The service never imports the engine"
 type = "forbidden"
 source_modules = ["cloud_computer"]
 forbidden_modules = ["atlas"]
+broken_contract_guidance = """\
+Fix: share a shape through wire.json or an example file both sides read, as \
+tests/tunnel_frames.json is, never by importing the engine."""
