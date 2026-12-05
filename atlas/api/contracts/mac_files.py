@@ -1,5 +1,5 @@
 """What chat asks of Files on the rep's Mac over the device line, anywhere on the Mac the rep
-asks (docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-users-request.md); the LLM wiki's own
+asks (docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md); the LLM wiki's own
 asks, kept to the Wiki folders, are files.changed, files.present and files.fetch in device.py."""
 
 from typing import Annotated, Literal

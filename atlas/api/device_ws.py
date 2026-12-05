@@ -1,5 +1,5 @@
 """WS /device: a Device's line, over which the engine asks that computer to read or do something
-there (docs/adr/2026-10-10-the-server-asks-the-users-mac-over-a-line-the-mac-opens.md).
+there (docs/adr/2026-10-10-the-server-asks-the-reps-mac-over-a-line-the-mac-opens.md).
 
 See docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md."""
 
