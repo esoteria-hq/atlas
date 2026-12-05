@@ -471,3 +471,33 @@ def test_old_atlas_past_the_first_lines_is_history(tmp_path: Path) -> None:
     )
     write(tmp_path, "desktop/src/a.ts", "const a = 1;\n// As old Atlas drew it.\n")
     assert where(problems(tmp_path)) == [["atlas/a.py", "2"], ["desktop/src/a.ts", "2"]]
+
+
+def test_a_suppressions_reason_telling_history_or_a_stall_fails_like_any_comment(
+    tmp_path: Path,
+) -> None:
+    repo_on_main(tmp_path, {"docs/adr/2026-11-01-the-clock.md": "# The clock\n"})
+    on_github(tmp_path)
+    write(
+        tmp_path,
+        "atlas/api/vault_handlers.py",
+        "from datetime import datetime  # noqa: TID251 - written before the clock rule\n"
+        "from time import time  # noqa: TID251 - read at start, before the clock is set\n"
+        "from time import sleep  # noqa: TID251 - kept until docs/adr/2026-11-01-the-clock.md\n",
+    )
+    write(
+        tmp_path,
+        "desktop/src/renderer/app/home/HomeToday.tsx",
+        "// eslint-disable-next-line react/purity -- a clock read in render, until ESO-308 moves "
+        "it to useNow\n"
+        "const now = Date.now();\n"
+        "// eslint-disable-next-line react/purity -- a clock read in render, its own minute\n"
+        "const then = Date.now();\n",
+    )
+    assert problems(tmp_path) == [
+        'atlas/api/vault_handlers.py:1: a comment says "written before" and names no record: '
+        f"{HISTORY}",
+        f"desktop/src/renderer/app/home/HomeToday.tsx:1: {dead('ESO-308', 'a Linear issue')}",
+        'desktop/src/renderer/app/home/HomeToday.tsx:1: a comment says "until ESO-308" and names '
+        f"no record: {FIX}",
+    ]
