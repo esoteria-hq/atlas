@@ -203,6 +203,19 @@ def test_an_arm_pcs_release_is_built_and_checked_on_an_arm_pc_and_published() ->
     assert "win32-arm64" in release["jobs"]["promote"]["env"]["TARGETS"].split(",")
 
 
+def test_every_build_runs_the_desktops_suite_a_pcs_included() -> None:
+    # A PC's release can't ship with the desktop's tests failing on Windows.
+    release = yaml.safe_load((WORKFLOWS / "desktop-release.yml").read_text())
+    steps = cast(list[dict[str, Any]], release["jobs"]["build"]["steps"])
+    [checks] = [s for s in steps if s.get("name") == "Check types and run the tests"]
+
+    assert "if" not in checks
+    assert [line.strip() for line in checks["run"].splitlines()] == [
+        "bun run --cwd desktop typecheck",
+        "bun run --cwd desktop test",
+    ]
+
+
 def test_windows_signatures_are_checked_only_when_its_stamp_says_signed() -> None:
     # Windows ships unsigned until there is a certificate (scripts/windows-release.mjs).
     release = yaml.safe_load((WORKFLOWS / "desktop-release.yml").read_text())
