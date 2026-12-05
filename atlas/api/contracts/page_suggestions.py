@@ -36,10 +36,12 @@ class _Wire(BaseModel):
 
 class PageSuggestion(_Wire):
     icon: SuggestionIcon
-    # At most 40 characters: the words said over the window, in quotes on the page.
-    label: str
-    # The whole question or request it asks.
-    ask: str
+    label: str = Field(
+        description=(
+            "At most 40 characters: the words said over the window, in quotes on the page."
+        )
+    )
+    ask: str = Field(description="The whole question or request it asks.")
 
 
 # What a page that is one thing is about: a meeting by its id, a Rolodex page by its path
@@ -56,13 +58,23 @@ class PageSubject(_Wire):
 class SuggestedPage(_Wire):
     """What the page is and what it shows, as its ask sends it for the answer's ground."""
 
-    # What the page is, in a word or two: "person", "brief", "meeting", "people list".
-    kind: str = Field(min_length=1, max_length=60)
+    kind: str = Field(
+        min_length=1,
+        max_length=60,
+        description=(
+            'What the page is, in a word or two: "person", "brief", "meeting", "people list".'
+        ),
+    )
     title: str = Field(max_length=300)
-    # What the page shows, in order, each line once.
-    lines: list[str] = Field(max_length=80)
-    # The one thing the page is, which the engine looks up in its own store; none on a list.
-    subject: PageSubject | None = None
+    lines: list[str] = Field(
+        max_length=80, description="What the page shows, in order, each line once."
+    )
+    subject: PageSubject | None = Field(
+        default=None,
+        description=(
+            "The one thing the page is, which the engine looks up in its own store; none on a list."
+        ),
+    )
 
 
 class PageSuggestParams(_Wire):
@@ -70,8 +82,9 @@ class PageSuggestParams(_Wire):
 
 
 class PageSuggestResult(_Wire):
-    # Up to three; none when nothing on the page earns a suggestion.
-    asks: list[PageSuggestion]
+    asks: list[PageSuggestion] = Field(
+        description="Up to three; none when nothing on the page earns a suggestion."
+    )
 
 
 class SuggestionPlace(_Wire):
@@ -101,8 +114,9 @@ class SuggestionPickedParams(Keyed):
 
     place: SuggestionPlace
     label: SuggestionLabel
-    # The whole question or request it asked.
-    ask: str = Field(min_length=1, max_length=500)
+    ask: str = Field(
+        min_length=1, max_length=500, description="The whole question or request it asked."
+    )
     how: SuggestionPickedBy
 
 

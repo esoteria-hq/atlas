@@ -5,7 +5,7 @@ code its sign-in through the browser brought back (`POST /desktop/token`)."""
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 type AccountDeviceKind = Literal["website", "desktop"]
 type AccountProvider = Literal["google", "microsoft"]
@@ -17,10 +17,12 @@ class AccountDevice(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str
     kind: AccountDeviceKind
-    # What the user sees it called: "Chrome on a Mac", or the desktop's computer name.
-    label: str
-    # Unix seconds.
-    signed_in_at: float
+    label: str = Field(
+        description=(
+            'What the user sees it called: "Chrome on a Mac", or the desktop\'s computer name.'
+        )
+    )
+    signed_in_at: float = Field(description="Unix seconds.")
     last_seen: float
     here: bool
 

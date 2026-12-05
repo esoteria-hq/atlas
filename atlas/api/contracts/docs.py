@@ -11,8 +11,11 @@ type DocBy = Literal["atlas", "user"]
 
 class DocParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    # Any of the Doc's published files: its card in the chat names the Doc.
-    file_id: str = Field(min_length=1, max_length=100)
+    file_id: str = Field(
+        min_length=1,
+        max_length=100,
+        description="Any of the Doc's published files: its card in the chat names the Doc.",
+    )
 
 
 class DocView(BaseModel):
@@ -34,8 +37,7 @@ class DocGetResult(BaseModel):
 
 class DocSaveParams(Keyed, DocParams):
     body: str = Field(max_length=200_000)
-    # The version the user's edit was made from.
-    version: int = Field(ge=1)
+    version: int = Field(ge=1, description="The version the user's edit was made from.")
 
 
 class DocSaveResult(BaseModel):

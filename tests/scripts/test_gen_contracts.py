@@ -5,6 +5,7 @@ import pytest
 from gen_contracts import HEADER, OUTPUT, Guards, render
 from pydantic import BaseModel
 
+from atlas.api.contracts.account import AccountView
 from atlas.app_sites import APP_SITES
 from atlas.bearer import BEARER_SUBPROTOCOL
 from atlas.card_kinds import KINDS, facts, in_family
@@ -192,3 +193,19 @@ def test_the_screen_follows_the_steps_the_engine_names_and_no_old_name() -> None
         assert f'"{tool}"' not in screen_steps
     assert 'takeOver: "RequestTakeOver"' in screen_steps
     assert not [old for old in OLD_TOOL_NAMES if f'"{old}"' in screen_steps]
+
+
+def test_a_models_whole_docstring_and_its_fields_descriptions_reach_the_desktop() -> None:
+    rendered = render()
+    declared = rendered.index("export interface AccountView {")
+    doc = rendered[rendered.rindex("/**", 0, declared) : declared]
+    screen = rendered.split("export interface ComposeScreen {")[1].split("}")[0]
+
+    assert " ".join(line.lstrip(" */") for line in doc.splitlines()).split() == (
+        (AccountView.__doc__ or "").split()
+    )
+    assert (
+        "  /** The browser tab's address, when the front app is a browser. */\n"
+        "  url?: string | null;\n"
+    ) in screen
+    assert all(len(line) <= 100 for line in doc.splitlines())

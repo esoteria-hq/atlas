@@ -46,27 +46,36 @@ class CodingJobArtifact(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str
     kind: CodingJobArtifactKind
-    # Its size in bytes; 0 when unknown.
-    bytes: int
+    bytes: int = Field(description="Its size in bytes; 0 when unknown.")
     path: str
     file_id: str | None = None
 
 
 class CodingJobCard(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    # The job's id, which a message lists to show this card.
-    id: str
+    id: str = Field(description="The job's id, which a message lists to show this card.")
     session_id: str
     title: str
-    # The coding agent as the user reads it: "Atlas's coding agent", "Claude Code" or "Codex".
-    agent: str
+    agent: str = Field(
+        description=(
+            'The coding agent as the user reads it: "Atlas\'s coding agent", "Claude Code" '
+            'or "Codex".'
+        )
+    )
     where: CodingJobPlace
-    # The Repository as owner/name, the user's Project folder by its name, or "New project" for
-    # one not on GitHub (never a folder's path).
-    project: str
+    project: str = Field(
+        description=(
+            "The Repository as owner/name, the user's Project folder by its name, or \"New "
+            "project\" for one not on GitHub (never a folder's path)."
+        )
+    )
     state: CodingJobState
-    # The branch it works on, when it reads as words; null for Atlas's own `atlas/job-<id>`.
-    branch: str | None = None
+    branch: str | None = Field(
+        default=None,
+        description=(
+            "The branch it works on, when it reads as words; null for Atlas's own `atlas/job-<id>`."
+        ),
+    )
     changes: CodingJobChanges | None = None
     pull_request: CodingJobPullRequest | None = None
     artifacts: list[CodingJobArtifact] = Field(default_factory=list[CodingJobArtifact])

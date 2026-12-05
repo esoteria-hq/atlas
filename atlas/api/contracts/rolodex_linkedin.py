@@ -22,8 +22,11 @@ class RolodexUploadLinkedinParams(Keyed):
 class RolodexUploadLinkedinResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # The lines of this part that hold something, its header and LinkedIn's notes aside.
-    connections: int
+    connections: int = Field(
+        description=(
+            "The lines of this part that hold something, its header and LinkedIn's notes aside."
+        )
+    )
 
 
 class RolodexLinkedinFileParams(BaseModel):

@@ -24,18 +24,30 @@ class EmailReplyingTo(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     sender: str
-    # When it was sent, an ISO 8601 time on the user's clock (as its mail service gave it on cards
-    # made before 2026-11-04).
-    date: str
+    date: str = Field(
+        description=(
+            "When it was sent, an ISO 8601 time on the user's clock (as its mail service "
+            "gave it on cards made before 2026-11-04)."
+        )
+    )
     subject: str
-    # Its opening words, at most a few lines: what it newly says, without the mail it quotes or
-    # link addresses.
-    preview: str
-    # How many messages its thread had when Atlas wrote the reply.
-    messages: int = 1
-    # Whether it is the user's own email, sent from the card's account: a follow-up on it, as a
-    # nudge on a quote nobody answered (`email_original.answered`).
-    mine: bool = False
+    preview: str = Field(
+        description=(
+            "Its opening words, at most a few lines: what it newly says, without the mail "
+            "it quotes or link addresses."
+        )
+    )
+    messages: int = Field(
+        default=1, description="How many messages its thread had when Atlas wrote the reply."
+    )
+    mine: bool = Field(
+        default=False,
+        description=(
+            "Whether it is the user's own email, sent from the card's account: a "
+            "follow-up on it, as a nudge on a quote nobody answered "
+            "(`email_original.answered`)."
+        ),
+    )
 
 
 def _no_drive(value: DriveState | None) -> bool:
@@ -48,13 +60,18 @@ class CardFile(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str
-    # Bytes; null when Atlas doesn't know it until it sends.
-    size: int | None
+    size: int | None = Field(description="Bytes; null when Atlas doesn't know it until it sends.")
     source: CardFileSource
-    # A file Atlas made that is in the user's Drive: `current` when it goes as it was there when
-    # the card was made, `stale` or `removed` when it goes as the version Atlas made because the
-    # Drive couldn't be read or the user removed it there. Absent for any other file.
-    drive_state: DriveState | None = Field(default=None, exclude_if=_no_drive)
+    drive_state: DriveState | None = Field(
+        default=None,
+        exclude_if=_no_drive,
+        description=(
+            "A file Atlas made that is in the user's Drive: `current` when it goes as it "
+            "was there when the card was made, `stale` or `removed` when it goes as the "
+            "version Atlas made because the Drive couldn't be read or the user removed it "
+            "there. Absent for any other file."
+        ),
+    )
 
 
 class EmailDraft(BaseModel):
@@ -66,19 +83,37 @@ class EmailDraft(BaseModel):
     cc: list[str]
     bcc: list[str]
     subject: str
-    # The words with their few marks (atlas/integrations/email_format.py): bold, lists, links.
-    body: str
-    # The thread it answers; null for a new email.
-    thread_id: str | None
-    # Each attached file, with its size and where it comes from.
-    attached: list[CardFile] = Field(default_factory=list[CardFile])
-    # The email a reply answers; null for a new email, or when it couldn't be read.
-    replying_to: EmailReplyingTo | None = None
-    # The words of the user's own signature, which goes under the body; "" for none.
-    signature: str = ""
-    # For an email of a campaign Atlas runs, the lines it ends with after the signature (the user's
-    # business address, then the reply-stop line), which no edit changes; "" for any other email.
-    footer: str = ""
+    body: str = Field(
+        description=(
+            "The words with their few marks (atlas/integrations/email_format.py): bold, "
+            "lists, links."
+        )
+    )
+    thread_id: str | None = Field(description="The thread it answers; null for a new email.")
+    attached: list[CardFile] = Field(
+        default_factory=list[CardFile],
+        description="Each attached file, with its size and where it comes from.",
+    )
+    replying_to: EmailReplyingTo | None = Field(
+        default=None,
+        description=(
+            "The email a reply answers; null for a new email, or when it couldn't be read."
+        ),
+    )
+    signature: str = Field(
+        default="",
+        description=(
+            'The words of the user\'s own signature, which goes under the body; "" for none.'
+        ),
+    )
+    footer: str = Field(
+        default="",
+        description=(
+            "For an email of a campaign Atlas runs, the lines it ends with after the "
+            "signature (the user's business address, then the reply-stop line), which no "
+            'edit changes; "" for any other email.'
+        ),
+    )
 
 
 class EmailEdits(BaseModel):
@@ -91,9 +126,14 @@ class EmailEdits(BaseModel):
     bcc: list[str] | None = None
     subject: str | None = None
     body: str | None = None
-    # The positions (from 0) of the card's files that stay, in the card's order: ✕ takes one off.
-    # Never a new file, a reorder or a file twice; a file is added by asking Atlas again.
-    files: list[int] | None = None
+    files: list[int] | None = Field(
+        default=None,
+        description=(
+            "The positions (from 0) of the card's files that stay, in the card's order: ✕ "
+            "takes one off. Never a new file, a reorder or a file twice; a file is added "
+            "by asking Atlas again."
+        ),
+    )
 
 
 class ApprovalThreadParams(BaseModel):
@@ -109,14 +149,10 @@ class ThreadMessage(BaseModel):
 
     message_id: str
     sender: str
-    # As its mail service gave it.
-    date: str
-    # Its opening words on one line.
-    preview: str
-    # Sent by the user, from the account the card goes from.
-    mine: bool
-    # The user's unsent draft: nobody has received it.
-    draft: bool
+    date: str = Field(description="As its mail service gave it.")
+    preview: str = Field(description="Its opening words on one line.")
+    mine: bool = Field(description="Sent by the user, from the account the card goes from.")
+    draft: bool = Field(description="The user's unsent draft: nobody has received it.")
 
 
 class ApprovalThreadResult(BaseModel):
@@ -131,13 +167,22 @@ class ApprovalOriginalParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     approval_id: str
-    # Which message of its thread (`approval.thread`); null for the one the reply answers.
-    message_id: str | None = None
-    # Fetch its pictures from the web (they stay blank until the user asks: they can tell the
-    # sender the email was opened).
-    pictures: bool = False
-    # Keep the earlier mail it quotes, folded away otherwise.
-    quoted: bool = False
+    message_id: str | None = Field(
+        default=None,
+        description=(
+            "Which message of its thread (`approval.thread`); null for the one the reply answers."
+        ),
+    )
+    pictures: bool = Field(
+        default=False,
+        description=(
+            "Fetch its pictures from the web (they stay blank until the user asks: they "
+            "can tell the sender the email was opened)."
+        ),
+    )
+    quoted: bool = Field(
+        default=False, description="Keep the earlier mail it quotes, folded away otherwise."
+    )
 
 
 class ApprovalOriginalResult(BaseModel):
@@ -150,16 +195,25 @@ class ApprovalOriginalResult(BaseModel):
     cc: str
     date: str
     subject: str
-    # A whole HTML page of it: its own HTML, or its words when it had none. The pictures it
-    # carries inside itself are in it; its pictures from the web only when asked for, as data.
-    # Nothing in it loads from the web, nothing in it runs, and its links open in a new window.
-    page: str
-    # How many pictures it has from the web; 0 when it has none, or they are in `page`.
-    pictures_left_out: int
-    # Whether earlier mail it quotes was folded away (`quoted` keeps it).
-    has_quoted: bool
-    # About how many lines of words it shows, for the first height of its frame.
-    lines: int
+    page: str = Field(
+        description=(
+            "A whole HTML page of it: its own HTML, or its words when it had none. The "
+            "pictures it carries inside itself are in it; its pictures from the web only "
+            "when asked for, as data. Nothing in it loads from the web, nothing in it "
+            "runs, and its links open in a new window."
+        )
+    )
+    pictures_left_out: int = Field(
+        description=(
+            "How many pictures it has from the web; 0 when it has none, or they are in `page`."
+        )
+    )
+    has_quoted: bool = Field(
+        description="Whether earlier mail it quotes was folded away (`quoted` keeps it)."
+    )
+    lines: int = Field(
+        description="About how many lines of words it shows, for the first height of its frame."
+    )
 
 
 class CardFileParams(BaseModel):
@@ -168,11 +222,15 @@ class CardFileParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     approval_id: str
-    # Which of the card's files, from 0.
-    index: int = Field(ge=0)
-    # Its name as the card showed it: a read whose place now holds another file (one before it
-    # was taken off, so the card's files moved up) is refused rather than reading that one.
-    name: str | None = None
+    index: int = Field(ge=0, description="Which of the card's files, from 0.")
+    name: str | None = Field(
+        default=None,
+        description=(
+            "Its name as the card showed it: a read whose place now holds another file "
+            "(one before it was taken off, so the card's files moved up) is refused "
+            "rather than reading that one."
+        ),
+    )
 
 
 class CardFileReadParams(CardFileParams):

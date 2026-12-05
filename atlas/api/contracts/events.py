@@ -50,15 +50,26 @@ class MessageSentPayload(BaseModel):
     content: str
     images: list[SentFileView]
     attachment: SentFileView | None
-    # A voice memo: the words the app speaks when the user plays it (`voice_memo.audio`), shown
-    # as its memo bubble; never with images.
-    voice_memo: bool
-    # Where in `content` the lines of the info cards it showed start (the lead before it, which
-    # the chat shows with the cards in their place); null for a message that showed none
-    # (docs/adr/2026-11-07-info-cards-show-by-id.md).
-    cards_at: int | None = None
-    # The coding jobs whose cards show under it (SendToUser `coding_jobs`), by id, in order.
-    coding_jobs: list[str] = Field(default_factory=list[str])
+    voice_memo: bool = Field(
+        description=(
+            "A voice memo: the words the app speaks when the user plays it "
+            "(`voice_memo.audio`), shown as its memo bubble; never with images."
+        )
+    )
+    cards_at: int | None = Field(
+        default=None,
+        description=(
+            "Where in `content` the lines of the info cards it showed start (the lead "
+            "before it, which the chat shows with the cards in their place); null for a "
+            "message that showed none (docs/adr/2026-11-07-info-cards-show-by-id.md)."
+        ),
+    )
+    coding_jobs: list[str] = Field(
+        default_factory=list[str],
+        description=(
+            "The coding jobs whose cards show under it (SendToUser `coding_jobs`), by id, in order."
+        ),
+    )
 
 
 class MessageReactionPayload(BaseModel):
@@ -113,12 +124,15 @@ class ToolStartPayload(BaseModel):
     tool_call_id: str
     name: str
     arguments: dict[str, JsonValue]
-    # The step in plain words, never the tool's name: while it runs ("Checking your calendar") and
-    # once it ran ("Checked your calendar"); `atlas.tools.step_words`.
-    doing: str
+    doing: str = Field(
+        description=(
+            "The step in plain words, never the tool's name: while it runs (\"Checking "
+            'your calendar") and once it ran ("Checked your calendar"); '
+            "`atlas.tools.step_words`."
+        )
+    )
     did: str
-    # When, in Unix seconds.
-    at: float | None = None
+    at: float | None = Field(default=None, description="When, in Unix seconds.")
 
 
 class ToolCompletePayload(BaseModel):
@@ -132,8 +146,7 @@ class ToolCompletePayload(BaseModel):
     name: str
     ok: bool
     summary: str
-    # When, in Unix seconds.
-    at: float | None = None
+    at: float | None = Field(default=None, description="When, in Unix seconds.")
     info_cards: list[InfoCard] = Field(default_factory=list[InfoCard])
 
 
@@ -148,12 +161,14 @@ class MacPermissionWait(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     device_id: str
-    # The Mac as the user named it: "Work MacBook".
-    device_name: str
+    device_name: str = Field(description='The Mac as the user named it: "Work MacBook".')
     connector: MacPermissionConnector
-    # What macOS has to allow: Full Disk Access, Automation (of Notes or Mail), Files and Folders,
-    # or Contacts.
-    permission: Literal["full_disk_access", "automation", "files_and_folders", "contacts"]
+    permission: Literal["full_disk_access", "automation", "files_and_folders", "contacts"] = Field(
+        description=(
+            "What macOS has to allow: Full Disk Access, Automation (of Notes or Mail), "
+            "Files and Folders, or Contacts."
+        )
+    )
 
 
 class ProviderWait(BaseModel):
@@ -161,16 +176,27 @@ class ProviderWait(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    # The provider as the user knows it: "Slack", "Google" or "Microsoft".
-    provider: str
-    # Why, in the user's words: "it limits how often Atlas may read" (Slack's limit on reading
-    # conversations) or "it's busy".
-    reason: str
-    # About how long, as the provider asked or Atlas chose; Atlas waits at most 2 minutes.
-    seconds: float
-    # Waiting for macOS to let Atlas in on a Mac (a "Waiting for permission on <Mac>"
-    # card, with Open settings), not on a busy provider; null otherwise.
-    permission: MacPermissionWait | None = None
+    provider: str = Field(
+        description='The provider as the user knows it: "Slack", "Google" or "Microsoft".'
+    )
+    reason: str = Field(
+        description=(
+            "Why, in the user's words: \"it limits how often Atlas may read\" (Slack's "
+            'limit on reading conversations) or "it\'s busy".'
+        )
+    )
+    seconds: float = Field(
+        description=(
+            "About how long, as the provider asked or Atlas chose; Atlas waits at most 2 minutes."
+        )
+    )
+    permission: MacPermissionWait | None = Field(
+        default=None,
+        description=(
+            'Waiting for macOS to let Atlas in on a Mac (a "Waiting for permission on '
+            '<Mac>" card, with Open settings), not on a busy provider; null otherwise.'
+        ),
+    )
 
 
 class ToolWaitingPayload(BaseModel):
@@ -197,8 +223,7 @@ class ReasoningThoughtPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     text: str
-    # When, in Unix seconds.
-    at: float | None = None
+    at: float | None = Field(default=None, description="When, in Unix seconds.")
 
 
 class MessageCorrectionPayload(BaseModel):
@@ -226,8 +251,7 @@ class StatusUpdatePayload(BaseModel):
 
     kind: StatusKind
     text: str
-    # Null but on `compacted`.
-    compacted_through: int | None
+    compacted_through: int | None = Field(description="Null but on `compacted`.")
 
 
 class RunUsage(BaseModel):
@@ -254,8 +278,9 @@ class MessagePostedPayload(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    # The stored message it said, as session.history numbers it.
-    message_id: int
+    message_id: int = Field(
+        description="The stored message it said, as session.history numbers it."
+    )
 
 
 class MessageCompletePayload(BaseModel):
@@ -280,22 +305,42 @@ class MessageCompletePayload(BaseModel):
     status: RunStatus
     text: str
     error: str | None = None
-    # Why it failed, set only when status is error, so the Compose pill and a held chat reply can
-    # say so: Atlas's model off (its key missing or refused, out of credit), a free week's Model
-    # allowance used up, the user's own key wanted (Settings › Model), busy, too slow, or "other".
-    reason: RunFailure | None = None
-    # Set only with status error: the run's task waits for a model nobody can call and goes on by
-    # itself once it works, so the reply comes later rather than failing (a chat says "Atlas will
-    # answer this once its model is back."). A Compose press is never held.
-    held: bool = False
+    reason: RunFailure | None = Field(
+        default=None,
+        description=(
+            "Why it failed, set only when status is error, so the Compose pill and a held "
+            "chat reply can say so: Atlas's model off (its key missing or refused, out of "
+            "credit), a free week's Model allowance used up, the user's own key wanted "
+            '(Settings › Model), busy, too slow, or "other".'
+        ),
+    )
+    held: bool = Field(
+        default=False,
+        description=(
+            "Set only with status error: the run's task waits for a model nobody can call "
+            "and goes on by itself once it works, so the reply comes later rather than "
+            'failing (a chat says "Atlas will answer this once its model is back."). A '
+            "Compose press is never held."
+        ),
+    )
     usage: RunUsage
     acted: bool = False
     checked_in: bool = False
     to_type: bool | None = None
-    # The run ended on steps its last call made after writing `text` (a question asked in the same
-    # call): the words already stand before those steps in the reply, so they aren't added again.
-    before_steps: bool = False
-    # The steps a chat's run made, by id, as the stored reply keeps them (session.history's
-    # `call_ids`): it never sends its steps, so a window that followed it live learns here which
-    # calls sit under its reply, a helper's Take over card among them.
-    call_ids: list[str] = Field(default_factory=list[str])
+    before_steps: bool = Field(
+        default=False,
+        description=(
+            "The run ended on steps its last call made after writing `text` (a question "
+            "asked in the same call): the words already stand before those steps in the "
+            "reply, so they aren't added again."
+        ),
+    )
+    call_ids: list[str] = Field(
+        default_factory=list[str],
+        description=(
+            "The steps a chat's run made, by id, as the stored reply keeps them "
+            "(session.history's `call_ids`): it never sends its steps, so a window that "
+            "followed it live learns here which calls sit under its reply, a helper's "
+            "Take over card among them."
+        ),
+    )

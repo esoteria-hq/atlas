@@ -56,10 +56,16 @@ class ArtifactView(BaseModel):
     id: str
     task_id: str
     session_id: str
-    # Only for a Subagent's file: the session of the chat (or other work) that started its
-    # Subagents (`published_files.root_sessions`). Make keeps a file's saves together by it. A
-    # file without it is its own session's; left out so a card's files cost no more to send.
-    root_session_id: str | None = Field(default=None, exclude_if=_none)
+    root_session_id: str | None = Field(
+        default=None,
+        exclude_if=_none,
+        description=(
+            "Only for a Subagent's file: the session of the chat (or other work) that "
+            "started its Subagents (`published_files.root_sessions`). Make keeps a file's "
+            "saves together by it. A file without it is its own session's; left out so a "
+            "card's files cost no more to send."
+        ),
+    )
     reply_id: int | None
     name: str
     kind: ArtifactKind
@@ -68,16 +74,30 @@ class ArtifactView(BaseModel):
     digest: str
     created_at: float
     verification: ArtifactVerification | None = None
-    # Where on the cloud computer it was published from, which a chat's MEDIA: line names.
-    source_path: str | None = None
+    source_path: str | None = Field(
+        default=None,
+        description=(
+            "Where on the cloud computer it was published from, which a chat's MEDIA: line names."
+        ),
+    )
     drive_file: DriveFileView | None = None
     drive_problem: ArtifactDriveProblem | None = None
-    # A deck's storyboard: its plan for the user to approve, never the deck. Its card in the chat
-    # says so; Documents and What Atlas did never list it (`published_files.delivered`).
-    storyboard: bool = False
-    # The Doc or Canvas this file is one version of: each save of a Doc and each version of a
-    # Canvas is a file of its own, and Make's gallery shows the ones that share this once.
-    version_of: str | None = None
+    storyboard: bool = Field(
+        default=False,
+        description=(
+            "A deck's storyboard: its plan for the user to approve, never the deck. Its "
+            "card in the chat says so; Documents and What Atlas did never list it "
+            "(`published_files.delivered`)."
+        ),
+    )
+    version_of: str | None = Field(
+        default=None,
+        description=(
+            "The Doc or Canvas this file is one version of: each save of a Doc and each "
+            "version of a Canvas is a file of its own, and Make's gallery shows the ones "
+            "that share this once."
+        ),
+    )
 
 
 class ArtifactListParams(BaseModel):
@@ -92,10 +112,14 @@ class ArtifactListResult(BaseModel):
     used_bytes: int
     limit_bytes: int
     warning: bool
-    # The folders old Projects moved to at the cloud computer's home folder's top, exactly as it
-    # named them (`Acme`, `Downloads (1)`): a `~/` path into one is the cloud computer's, not the
-    # Mac's (`home_paths.in_home_folder`).
-    home_projects: list[str] = []
+    home_projects: list[str] = Field(
+        default=[],
+        description=(
+            "The folders old Projects moved to at the cloud computer's home folder's top, "
+            "exactly as it named them (`Acme`, `Downloads (1)`): a `~/` path into one is "
+            "the cloud computer's, not the Mac's (`home_paths.in_home_folder`)."
+        ),
+    )
 
 
 class ArtifactParams(BaseModel):

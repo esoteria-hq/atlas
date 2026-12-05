@@ -3,7 +3,7 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class SkillSuggestion(BaseModel):
@@ -14,14 +14,16 @@ class SkillSuggestion(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     action: Literal["save", "update"]
-    # The skill's name as it is saved: lowercase words joined by hyphens.
-    name: str
-    # Its one line on when to use it.
-    description: str
-    # The recipe, in markdown, as it is saved.
-    body: str
-    # Why it is offered, in the user's terms: the requests it saw, with their days.
-    why: str
+    name: str = Field(
+        description="The skill's name as it is saved: lowercase words joined by hyphens."
+    )
+    description: str = Field(description="Its one line on when to use it.")
+    body: str = Field(description="The recipe, in markdown, as it is saved.")
+    why: str = Field(
+        description=(
+            "Why it is offered, in the user's terms: the requests it saw, with their days."
+        )
+    )
 
 
 class LessonsOffer(BaseModel):
@@ -33,10 +35,17 @@ class LessonsOffer(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     offer: Literal["stop_bringing", "send_without_asking", "still_want", "set_eager"]
-    # What Atlas noticed and what the yes does, in one or two plain sentences.
-    said: str
-    # Where the yes writes, or what it takes the line out of: the level for `set_eager`.
-    changes: Literal["preferences", "allow_automatically", "standing_checks", "level"]
-    # The exact words: the Preference or the Allow rule it adds, the user's line it takes out, or
-    # the level it sets ("Eager").
-    change: str
+    said: str = Field(
+        description="What Atlas noticed and what the yes does, in one or two plain sentences."
+    )
+    changes: Literal["preferences", "allow_automatically", "standing_checks", "level"] = Field(
+        description=(
+            "Where the yes writes, or what it takes the line out of: the level for `set_eager`."
+        )
+    )
+    change: str = Field(
+        description=(
+            "The exact words: the Preference or the Allow rule it adds, the user's line "
+            'it takes out, or the level it sets ("Eager").'
+        )
+    )

@@ -22,8 +22,14 @@ class SlackMessageEvent(BaseModel):
     thread_ts: str | None = Field(default=None, max_length=40)
     event_ts: str | None = Field(default=None, max_length=40)
     deleted_ts: str | None = Field(default=None, max_length=40)
-    # Who wrote it: Slack's member id, top level for a new message, under `message` for an edit.
-    user: str | None = Field(default=None, max_length=100)
+    user: str | None = Field(
+        default=None,
+        max_length=100,
+        description=(
+            "Who wrote it: Slack's member id, top level for a new message, under "
+            "`message` for an edit."
+        ),
+    )
     message: SlackMessageData | None = None
     previous_message: SlackMessageData | None = None
     text: str | None = None
@@ -71,8 +77,13 @@ class SlackAuthorization(BaseModel):
 class SlackEnvelope(BaseModel):
     model_config = ConfigDict(extra="ignore")
     type: Literal["url_verification", "event_callback"]
-    # The workspace where the event happened: another company's in a Slack Connect channel.
-    team_id: str | None = Field(default=None, max_length=100)
+    team_id: str | None = Field(
+        default=None,
+        max_length=100,
+        description=(
+            "The workspace where the event happened: another company's in a Slack Connect channel."
+        ),
+    )
     authorizations: list[SlackAuthorization] = Field(
         default_factory=list[SlackAuthorization], max_length=100
     )

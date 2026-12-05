@@ -58,14 +58,24 @@ class InflightRun(BaseModel):
     text: str
     parts: list[HistoryPart]
     waiting: ToolWaitingPayload | None
-    # Its tool calls it shows no step for, by id, as session.history's `call_ids`.
-    call_ids: list[str] = Field(default_factory=list[str])
-    # What the Status line says now, as status_line.set last said; null when it says nothing.
-    status_line: str | None = None
-    # Whether a step on the cloud computer runs now, as status_line.set last said.
-    on_cloud_computer: bool = False
-    # The run is a Comeback's; null for any other run.
-    comeback: InflightComeback | None = None
+    call_ids: list[str] = Field(
+        default_factory=list[str],
+        description="Its tool calls it shows no step for, by id, as session.history's `call_ids`.",
+    )
+    status_line: str | None = Field(
+        default=None,
+        description=(
+            "What the Status line says now, as status_line.set last said; null when it "
+            "says nothing."
+        ),
+    )
+    on_cloud_computer: bool = Field(
+        default=False,
+        description="Whether a step on the cloud computer runs now, as status_line.set last said.",
+    )
+    comeback: InflightComeback | None = Field(
+        default=None, description="The run is a Comeback's; null for any other run."
+    )
 
 
 class SessionResumeResult(BaseModel):
@@ -104,22 +114,52 @@ class PromptSubmitParams(BaseModel):
 
     session_id: str
     text: str = Field(min_length=1)
-    # The desktop's own id for this message: sent again under it (after a dropped connection),
-    # the message is not run again and the answer is the first one; prompt.status asks by it.
-    client_message_id: str | None = Field(default=None, min_length=1, max_length=100)
-    # An id from session.history: that user message and every message after it leave the
-    # conversation (kept, never sent or shown again) before the text is submitted.
-    truncate_before_message_id: int | None = None
-    # Must be true with truncate_before_message_id, so no send drops history by accident.
-    confirm_truncate: bool = False
-    # Files sent with the message (message_file.finish's ids), this session's, at most 20
-    # (`store.message_files.PER_MESSAGE`); an edit
-    # names the edited message's again to keep them. A correction carries them too.
-    file_ids: list[str] = Field(default_factory=list[str], max_length=20)
-    # Said over Atlas's window, not typed: what the window showed (a correction carries it too).
-    on_screen: OnScreen | None = None
-    # The part of a Canvas the user clicked before typing, which the message is about.
-    canvas_selection: CanvasSelection | None = None
+    client_message_id: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=100,
+        description=(
+            "The desktop's own id for this message: sent again under it (after a dropped "
+            "connection), the message is not run again and the answer is the first one; "
+            "prompt.status asks by it."
+        ),
+    )
+    truncate_before_message_id: int | None = Field(
+        default=None,
+        description=(
+            "An id from session.history: that user message and every message after it "
+            "leave the conversation (kept, never sent or shown again) before the text is "
+            "submitted."
+        ),
+    )
+    confirm_truncate: bool = Field(
+        default=False,
+        description=(
+            "Must be true with truncate_before_message_id, so no send drops history by accident."
+        ),
+    )
+    file_ids: list[str] = Field(
+        default_factory=list[str],
+        max_length=20,
+        description=(
+            "Files sent with the message (message_file.finish's ids), this session's, at "
+            "most 20 (`store.message_files.PER_MESSAGE`); an edit names the edited "
+            "message's again to keep them. A correction carries them too."
+        ),
+    )
+    on_screen: OnScreen | None = Field(
+        default=None,
+        description=(
+            "Said over Atlas's window, not typed: what the window showed (a correction "
+            "carries it too)."
+        ),
+    )
+    canvas_selection: CanvasSelection | None = Field(
+        default=None,
+        description=(
+            "The part of a Canvas the user clicked before typing, which the message is about."
+        ),
+    )
 
     @model_validator(mode="after")
     def _truncation_is_confirmed(self) -> Self:
@@ -142,9 +182,12 @@ class PromptSubmitResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     status: SubmitStatus
-    # The user's message as stored, under the id session.history lists it by; messages before it
-    # keep their ids.
-    message_id: int
+    message_id: int = Field(
+        description=(
+            "The user's message as stored, under the id session.history lists it by; "
+            "messages before it keep their ids."
+        )
+    )
 
 
 class PromptStatusParams(BaseModel):

@@ -20,22 +20,36 @@ class Worth(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    # Null only for the user's figure on work no deal is behind.
-    deal_id: str | None
-    # Whole cents (or the currency's minor unit) and its ISO 4217 code, such as USD.
-    amount_cents: int
+    deal_id: str | None = Field(
+        description="Null only for the user's figure on work no deal is behind."
+    )
+    amount_cents: int = Field(
+        description=(
+            "Whole cents (or the currency's minor unit) and its ISO 4217 code, such as USD."
+        )
+    )
     currency: str
     book: Book
-    # What it rests on, in a few words: the deal's name, such as "Acme pilot".
-    basis: str
-    # How it was worked out, in one sentence: "Acme's open deal, $40,000 at Proposal, read from
-    # HubSpot deal 18273645 on 3 Oct".
-    how: str
-    # Where the amount was read, such as "HubSpot deal 18273645"; null when Atlas can't say;
-    # "You said" for the user's own figure.
-    source: str | None
-    # atlas: worked out from the deal. user: the user's own figure, which replaces Atlas's.
-    by: SaidBy
+    basis: str = Field(
+        description='What it rests on, in a few words: the deal\'s name, such as "Acme pilot".'
+    )
+    how: str = Field(
+        description=(
+            "How it was worked out, in one sentence: \"Acme's open deal, $40,000 at "
+            'Proposal, read from HubSpot deal 18273645 on 3 Oct".'
+        )
+    )
+    source: str | None = Field(
+        description=(
+            'Where the amount was read, such as "HubSpot deal 18273645"; null when Atlas '
+            "can't say; \"You said\" for the user's own figure."
+        )
+    )
+    by: SaidBy = Field(
+        description=(
+            "atlas: worked out from the deal. user: the user's own figure, which replaces Atlas's."
+        )
+    )
 
 
 class WorthEstimate(BaseModel):
@@ -46,15 +60,24 @@ class WorthEstimate(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    # Whole cents (or the currency's minor unit) and its ISO 4217 code, such as USD.
-    amount_cents: int
+    amount_cents: int = Field(
+        description=(
+            "Whole cents (or the currency's minor unit) and its ISO 4217 code, such as USD."
+        )
+    )
     currency: str
-    # What the figure is for, in a few words: "Wingtip's 40-seat plan".
-    basis: str
-    # How it was worked out, in plain arithmetic: "40 seats × $1,000 a year".
-    how: str
-    # Where the numbers came from: "Wingtip's careers page, 40 sales roles posted this week".
-    source: str
+    basis: str = Field(
+        description='What the figure is for, in a few words: "Wingtip\'s 40-seat plan".'
+    )
+    how: str = Field(
+        description='How it was worked out, in plain arithmetic: "40 seats × $1,000 a year".'
+    )
+    source: str = Field(
+        description=(
+            "Where the numbers came from: \"Wingtip's careers page, 40 sales roles posted "
+            'this week".'
+        )
+    )
 
 
 class MonthFigure(BaseModel):
@@ -68,18 +91,26 @@ class MonthFigure(BaseModel):
     book: Book
     amount_cents: int
     currency: str
-    # The deals it rests on, largest first: "Acme pilot and Globex renewal".
-    basis: str
-    # How it adds up, in one sentence: "Acme pilot $40,000 and Initech pilot $10,000, from 3
-    # drafts that went out; each deal counted once, at its latest amount".
-    how: str
+    basis: str = Field(
+        description='The deals it rests on, largest first: "Acme pilot and Globex renewal".'
+    )
+    how: str = Field(
+        description=(
+            'How it adds up, in one sentence: "Acme pilot $40,000 and Initech pilot '
+            "$10,000, from 3 drafts that went out; each deal counted once, at its latest "
+            'amount".'
+        )
+    )
 
 
 class WorthTallyParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # The user's calendar month, such as "2026-10"; null for the one under way.
-    month: str | None = Field(default=None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
+    month: str | None = Field(
+        default=None,
+        pattern=r"^\d{4}-(0[1-9]|1[0-2])$",
+        description='The user\'s calendar month, such as "2026-10"; null for the one under way.',
+    )
 
 
 class WorthTallyResult(BaseModel):
@@ -87,11 +118,19 @@ class WorthTallyResult(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    # The month counted, such as "2026-10", in the user's time zone.
-    month: str
-    # What the cards that went out in it are worth: one figure per book and currency, dollars
-    # first and Grow before Save; none when nothing that went out had a deal behind it.
-    figures: list[MonthFigure]
-    # How many cards went in it with no Grow or Save figure, their tag Answer; a chat reply is
-    # none (`month_worth.ANSWERED`).
-    answers: int
+    month: str = Field(
+        description='The month counted, such as "2026-10", in the user\'s time zone.'
+    )
+    figures: list[MonthFigure] = Field(
+        description=(
+            "What the cards that went out in it are worth: one figure per book and "
+            "currency, dollars first and Grow before Save; none when nothing that went "
+            "out had a deal behind it."
+        )
+    )
+    answers: int = Field(
+        description=(
+            "How many cards went in it with no Grow or Save figure, their tag Answer; a "
+            "chat reply is none (`month_worth.ANSWERED`)."
+        )
+    )

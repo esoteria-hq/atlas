@@ -26,8 +26,10 @@ Run with no arguments to rewrite the file; tests/scripts/test_gen_contracts.py f
 """
 
 import importlib
+import inspect
 import pkgutil
 import re
+import textwrap
 import types
 from datetime import datetime
 from pathlib import Path
@@ -161,7 +163,7 @@ def render() -> str:
         module = importlib.import_module(f"{contracts.__name__}.{info.name}")
         declarations = [_declare(value) for value in _exports(module)]
         if declarations:
-            sections.append(f"// {module.__name__}: {_first_line(module.__doc__)}\n")
+            sections.append(_module_doc(module))
             sections.extend(declarations)
     sections.append(_json_rpc())
     sections.append(guards.declarations())
@@ -388,6 +390,7 @@ def _declare(value: Any) -> str:
             field.default is not PydanticUndefined or field.default_factory is not None
         ) and not tag
         wire_name = field.serialization_alias or field.alias or name
+        lines.extend(_doc(field.description, "  "))
         lines.extend(_field(_key(wire_name) + ("?" if optional else ""), field.annotation))
     lines.append("}")
     return "\n".join(lines) + "\n"
@@ -514,11 +517,31 @@ def _method(key: str, params: str, result: str) -> list[str]:
 
 
 def _doc(docstring: str | None, indent: str = "") -> list[str]:
-    return [f"{indent}/** {_first_line(docstring)} */"] if docstring else []
+    """The whole docstring as TSDoc: on one line when it fits, else a block, each line wrapped to
+    the print width."""
+    if not docstring:
+        return []
+    text = inspect.cleandoc(docstring).replace("*/", "*\\/")
+    one_line = f"{indent}/** {text} */"
+    if "\n" not in text and len(one_line) <= _PRINT_WIDTH:
+        return [one_line]
+    lines = _wrapped(text, _PRINT_WIDTH - len(indent) - 3)
+    return [f"{indent}/**", *(f"{indent} * {line}".rstrip() for line in lines), f"{indent} */"]
 
 
-def _first_line(docstring: str | None) -> str:
-    return (docstring or "").strip().splitlines()[0] if docstring else ""
+def _module_doc(module: types.ModuleType) -> str:
+    """The module's name and its whole docstring as `//` lines, each paragraph refilled."""
+    text = f"{module.__name__}: {inspect.cleandoc(module.__doc__ or '')}"
+    paragraphs = "\n".join(" ".join(paragraph.split()) for paragraph in text.split("\n\n"))
+    return "".join(f"// {line}\n" for line in _wrapped(paragraphs, _PRINT_WIDTH - 3))
+
+
+def _wrapped(text: str, width: int) -> list[str]:
+    return [
+        wrapped
+        for line in text.splitlines()
+        for wrapped in (textwrap.wrap(line, width, break_long_words=False) or [""])
+    ]
 
 
 class Guards:
