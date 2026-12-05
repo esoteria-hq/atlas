@@ -269,6 +269,13 @@ it("never says there is nothing here above Done", async () => {
   expect(main().querySelector("[data-area-account]")).toBeNull();
 });
 
+it("draws the account's words with no orb beside them: Work's pages wear no dots", async () => {
+  await open(engineWith(), "Sales");
+  const account = await within(main()).findByText("Atlas has nothing to show here yet.");
+  expect(account.closest("[data-area-account]")).not.toBeNull();
+  expect(main().querySelector("canvas")).toBeNull();
+});
+
 it("says nothing is here once, beside an empty board", async () => {
   await open(engineWith(), "Marketing");
   expect(await within(main()).findAllByText("Atlas has nothing to show here yet.")).toHaveLength(1);
