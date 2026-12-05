@@ -46,11 +46,29 @@ export const NEW = "New";
 export const FIGURE = {
   inPlay: "in play",
   realized: "realized this month",
-  owed: "Owed to you",
-  due: "Due from you",
-  cash: "Cash",
-  asOf: (time: string) => `as of ${time}`,
 } as const;
+
+/** Finance's money picture: its four figures, when they were read and from where, the user's
+ * refresh, and an app that didn't answer. */
+export const PICTURE = {
+  cash: "Cash",
+  owed_to_you: "Owed to you",
+  overdue: "Overdue",
+  spent_this_month: "Spent this month",
+  none: "None",
+  reading: "reading",
+  read: (time: string, apps: readonly string[]) => `Read ${time} from ${andList(apps)}`,
+  again: "Read again",
+  readingAgain: "Reading…",
+  failed: (apps: readonly string[]) =>
+    `${andList(apps)} didn't answer, so ${apps.length === 1 ? "its" : "their"} figures are left out.`,
+} as const;
+
+/** `Stripe`, `Stripe and QuickBooks`, `Stripe, QuickBooks and Xero`. */
+function andList(names: readonly string[]): string {
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+}
 
 /** A meeting's brief, once it is a document. */
 export const BRIEF_READY = "Brief ready";

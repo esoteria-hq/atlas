@@ -9,6 +9,7 @@ import { useState } from "react";
 import { useCampaigns } from "../../../api/campaigns";
 import { useDocuments } from "../../../api/documents";
 import { useEngine } from "../../../api/engine-context";
+import { useFinancePicture } from "../../../api/finance-picture";
 import { useMeetings } from "../../../api/meetings";
 import { useOpenItems } from "../../../api/open-items";
 import { allPublishedQuery } from "../../../api/published-files";
@@ -26,10 +27,12 @@ import {
   boardCount,
   boardHolds,
   boardShelves,
+  ofCategory,
   onBoardCount,
   type BoardShelves,
 } from "./board-data";
 import { BoardAreaContext } from "./board-folds";
+import type { PictureRead } from "./FigureTile";
 import { FinanceBoard } from "./FinanceBoard";
 import { MarketingBoard } from "./MarketingBoard";
 import { OperationsBoard } from "./OperationsBoard";
@@ -71,6 +74,10 @@ export function useBoardReads({ area, view }: AreaBoardProps): BoardReads {
   const meetingsRead = useMeetings(from, to, area.id === "operations" || area.id === "sales").data;
   // Atlas's open items are Operations' alone, read only while it is open.
   const openRead = useOpenItems(area.id === "operations").data;
+  // The money apps are read only on Finance, and only with one connected.
+  const pictureRead = useFinancePicture(
+    area.id === "finance" && ofCategory(view.connected, "finance").length > 0,
+  );
   // The Rolodex's rows the board draws: the pipeline, the vendors, whoever waits on the user (a
   // start's faces) and the people today's meetings are, each list's first rows and its count.
   const pipeline = useListRows("pipeline", BOARD_ROWS).data;
@@ -104,9 +111,14 @@ export function useBoardReads({ area, view }: AreaBoardProps): BoardReads {
     meetings: meetingsRead && meetingsRead.calendar === "connected" ? meetingsRead.meetings : null,
     going: goingOutOf(view.needs, area.id),
     open: openRead ?? null,
-    // Waits on its engine ask (RULINGS-AREAS S-5): built from typed fixtures, fed nothing.
-    picture: null,
+    picture: pictureOf(pictureRead),
   };
+}
+
+/** The picture as the board has it: nothing while it is not asked or its read failed. */
+function pictureOf(read: ReturnType<typeof useFinancePicture>): PictureRead | null {
+  if (read.data) return { state: "read", picture: read.data, again: read.isFetching };
+  return read.isFetching ? { state: "reading" } : null;
 }
 
 /** How many tiles `area`'s board draws now; 0 when it draws nothing. The page reads it for day one

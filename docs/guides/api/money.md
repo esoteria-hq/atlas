@@ -1,6 +1,22 @@
 # Money
 
-The month at a glance (`worth.tally`) and canonical financial values (`financial.summary`). Moved from `atlas/api/AGENTS.md`.
+The month at a glance (`worth.tally`), canonical financial values (`financial.summary`) and
+Finance's money picture (`finance.picture`). Moved from `atlas/api/AGENTS.md`.
+
+- Finance's money picture (`finance_picture.py`, `registry_finance.py`): `finance.picture {}`
+  runs each connected money app's catalogue reads at once (Stripe's balance and open invoices,
+  QuickBooks' unpaid invoices and this month's profit and loss, Xero's unpaid invoices; the app
+  table `READS`) and answers `{cash, owed_to_you, overdue, spent_this_month, read_at, failed}`.
+  Each figure is `{amounts, apps}`: one amount per currency, summed across apps and never across
+  currencies, and the apps that answered for it, so `apps` with no `amounts` means none (nothing
+  overdue). Overdue is past its due moment (Stripe) or due day (the books), in the user's time
+  zone; spent is the profit and loss's cost of sales, expenses and other expenses from the
+  month's first day to today. An app with any read failing, or answering in a shape the picture
+  can't read, leaves all its figures out and is named in `failed`. Nothing is kept, and only the
+  user's ask reads it: Finance calls it when it opens and on the user's refresh, never on a
+  timer, and no job of the engine's imports it (`tests/api/test_finance_picture.py`;
+  `docs/adr/2026-11-18-the-round-never-reads-money-apps.md`). Other money apps have no reads in
+  it yet.
 
 - The month at a glance (`month_worth.py`, `registry_worth.py`): `worth.tally {month?}` (the
   user's month as "2026-10", in their time zone, UTC until a computer says theirs; the one under

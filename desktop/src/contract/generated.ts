@@ -3802,6 +3802,30 @@ export interface FeedRemoveParams {
   feed_id: string;
 }
 
+// atlas.api.contracts.finance_picture: Finance's money picture (`finance.picture`): what the user's money apps say now, read when the
+
+export type FinancePictureParams = Record<string, never>;
+
+export interface PictureAmount {
+  currency: string;
+  amount_minor: number;
+}
+
+/** One figure: an amount per currency, never added across currencies, and the apps it was read */
+export interface PictureFigure {
+  amounts: PictureAmount[];
+  apps: string[];
+}
+
+export interface FinancePicture {
+  cash: PictureFigure;
+  owed_to_you: PictureFigure;
+  overdue: PictureFigure;
+  spent_this_month: PictureFigure;
+  read_at: number;
+  failed: string[];
+}
+
 // atlas.api.contracts.financial: Prepared-card financial assessments and the two canonical Home totals.
 
 export interface FinancialExplanation {
@@ -8935,6 +8959,8 @@ export interface RpcMethods {
   "execution.list": { params: ExecutionListParams; result: ExecutionListResult };
   /** Keep a few words the user wrote in Tell us, for Esoteria; refused when only spaces. */
   "feedback.send": { params: FeedbackSendParams; result: FeedbackSendResult };
+  /** Cash, what is owed to the user, what of it is overdue and what was spent this month, read now from each connected money app's reads (Stripe, QuickBooks, Xero). Each figure is one amount per currency, never added across currencies, with the apps it was read from. An app that doesn't answer leaves its figures out and is named under failed. Nothing is kept: Finance asks when it opens and when the user refreshes, never on a timer. */
+  "finance.picture": { params: FinancePictureParams; result: FinancePicture };
   /** In play and realized financial benefits, each counted once in its own currency; with an area, only the benefits of that work area's cards and work. */
   "financial.summary": { params: FinancialSummaryParams; result: FinancialSummary };
   /** List available and selected GitHub repositories. */

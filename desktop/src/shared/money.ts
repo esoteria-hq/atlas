@@ -44,6 +44,33 @@ export function preciseMoney(cents: number, currency: string): string {
   return sign ? `${sign}${fraction}` : `${fraction} ${currency}`;
 }
 
+/** An amount in its currency's own minor units, as the engine reads a money app's (a yen has none,
+ * a dinar three), printed as `preciseMoney` prints cents: "¥120,000", "$8,500.50". */
+export function minorMoney(minor: number, currency: string): string {
+  if (minor < 0) return `−${minorMoney(-minor, currency)}`;
+  const digits = fractionDigits(currency);
+  const unit = 10 ** digits;
+  if (minor % unit === 0) return money({ amount: minor / unit, currency });
+  const fraction = (minor / unit).toLocaleString("en-US", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+  const sign = signOf(currency);
+  return sign ? `${sign}${fraction}` : `${fraction} ${currency}`;
+}
+
+/** How many decimals a currency has, as Intl knows it; two where it doesn't know the code. */
+function fractionDigits(currency: string): number {
+  try {
+    return (
+      new Intl.NumberFormat("en-US", { style: "currency", currency }).resolvedOptions()
+        .maximumFractionDigits ?? 2
+    );
+  } catch {
+    return 2;
+  }
+}
+
 /** The profile's own currency, whose figure leads a list of several. */
 export const OWN_CURRENCY = "USD";
 

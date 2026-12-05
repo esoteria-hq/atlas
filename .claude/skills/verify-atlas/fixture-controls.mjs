@@ -56,6 +56,32 @@ export async function discoveryFixture({ state, args, rpc, token, fail }) {
   }
 }
 
+// The money apps fixture's `connect`: Stripe by its restricted key and QuickBooks through its
+// sign-in, as the user connects them on Connectors; its other controls are named scenarios.
+export async function moneyFixture(given) {
+  const { state, args, rpc, token, fail } = given;
+  if (args[0] !== "connect") return scenarioFixture(given);
+  const control = async (body) => {
+    const response = await fetch(`http://127.0.0.1:${state.enginePort}/verification/scenario`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) fail(`money-apps fixture control failed: ${response.status}`);
+    return response.json();
+  };
+  const { key } = await control({ scenario: "stripe-key" });
+  await rpc(state.enginePort, "connection.add_key", { connector: "stripe", key, settings: {} });
+  const begun = await rpc(state.enginePort, "connection.start", { provider: "quickbooks" });
+  const back = await control({ scenario: "quickbooks-return", url: begun.url });
+  const returned = await fetch(
+    `http://127.0.0.1:${state.enginePort}/oauth/callback?${new URLSearchParams(back)}`,
+  );
+  if (!returned.ok) fail(`QuickBooks fixture sign-in failed: ${returned.status}`);
+  const accounts = await rpc(state.enginePort, "connection.list", {});
+  console.log(JSON.stringify(accounts.connections.map((c) => [c.provider, c.address]), null, 2));
+}
+
 // A fixture whose controls are its engine's named scenarios (`fixture <scenario>`).
 export async function scenarioFixture({ state, args, token, fail }) {
   const response = await fetch(
@@ -77,8 +103,8 @@ export async function scenarioFixture({ state, args, token, fail }) {
 
 // The fixtures whose controls are their own: first-discovery's, or the named scenarios of
 // live-crm, live-briefs, live-suggestions, two-macs, rolodex (whose `connect` is
-// first-discovery's), switched-off-computer (`wake [seconds]`) and hosted-mcp (`sign-out`,
-// `sign-in`, `change-tool`).
+// first-discovery's), switched-off-computer (`wake [seconds]`), hosted-mcp (`sign-out`,
+// `sign-in`, `change-tool`) and money-apps (`connect`, `stripe-down`, `stripe-up`, `reads`).
 const NAMED = new Set([
   "first-discovery",
   "hosted-mcp",
@@ -88,6 +114,7 @@ const NAMED = new Set([
   "two-macs",
   "rolodex",
   "switched-off-computer",
+  "money-apps",
 ]);
 
 // Runs the control of a fixture that has its own; false for any other fixture.
@@ -96,6 +123,7 @@ export async function namedFixture(given) {
   if (!NAMED.has(fixture)) return false;
   if (fixture === "first-discovery" || (fixture === "rolodex" && given.args[0] === "connect"))
     await discoveryFixture(given);
+  else if (fixture === "money-apps") await moneyFixture(given);
   else await scenarioFixture(given);
   return true;
 }

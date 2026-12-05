@@ -29,6 +29,7 @@ from atlas.api.docs import DOC_ANSWERS
 from atlas.api.feedback_handlers import FEEDBACK_ANSWERS
 from atlas.api.feeds import FEED_ANSWERS
 from atlas.api.file_reads import FILE_READ_ANSWERS
+from atlas.api.finance_picture import FINANCE_PICTURE_ANSWERS
 from atlas.api.financial import FINANCIAL_ANSWERS
 from atlas.api.github import GITHUB_ANSWERS
 from atlas.api.mac_app_grant_handlers import MAC_APP_GRANT_ANSWERS
@@ -103,6 +104,7 @@ AREA_ANSWERS = (
     *DOC_ANSWERS,
     *FEED_ANSWERS,
     *FILE_READ_ANSWERS,
+    *FINANCE_PICTURE_ANSWERS,
     *FINANCIAL_ANSWERS,
     *GITHUB_ANSWERS,
     *MAC_APP_GRANT_ANSWERS,
