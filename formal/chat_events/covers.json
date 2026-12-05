@@ -1,12 +1,12 @@
 {
-  "sync": "96fd3b2ad3c68cf7b21e17e151323207c85b2e64",
+  "sync": "8059e9f3f7ffd3811a97fd8d38716592e290f4a1",
   "covers": {
     "desktop/src/shared/followed-sessions.ts": {
-      "*": "20384fd0dd023c03"
+      "*": "4d3136426e06cd6d"
     },
     "desktop/src/shared/engine-client.ts": {
       "EngineClient.opened": "4a3923b0010bc0be",
-      "EngineClient.catchUp": "efb579a226bba546",
+      "EngineClient.catchUp": "51da650c53a756ea",
       "EngineClient.replay": "2c23afc683365bf4",
       "EngineClient.follow": "d64a27700a6d2080",
       "EngineClient.dispatch": "8f71ce4e60e89dd3"
