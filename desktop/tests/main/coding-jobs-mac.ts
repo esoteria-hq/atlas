@@ -27,16 +27,24 @@ import { offLimitsOn } from "../../src/main/mac-files/off-limits";
 
 export const JOB = "job-0123456789abcdef01234567";
 
+/** Whether this computer can stand in for a Mac in a test: the pretend programs are shell
+ * scripts, which Windows doesn't run, and coding jobs run on the Mac alone
+ * (src/main/device/index.ts). */
+export const STANDS_IN_FOR_A_MAC = process.platform !== "win32";
+
 /** The Python the pretend coding agents run on: the real program, not macOS's /usr/bin/python3,
- * whose xcrun shim writes caches outside a job's box. */
-const PYTHON = execFileSync("python3", ["-c", "import sys; print(sys.executable)"], {
-  encoding: "utf8",
-}).trim();
+ * whose xcrun shim writes caches outside a job's box. Asked for only by a test that makes a Mac,
+ * which never runs on Windows, where `python3` may be missing. */
+function python(): string {
+  return execFileSync("python3", ["-c", "import sys; print(sys.executable)"], {
+    encoding: "utf8",
+  }).trim();
+}
 export const BRANCH = `atlas/${JOB}`;
 
 /** What a pretend Claude Code does in its repository with a message (`$prompt`), as the test's mode
  * says. */
-const CLAUDE_TURN = `#!/bin/sh
+const claudeTurn = (python: string) => `#!/bin/sh
 prompt="$PROMPT"
 case "$FAKE_AGENT" in
   sleep) sleep 300 & echo $! > "$FAKE_AGENT_CHILD"; wait; exit 0;;
@@ -58,7 +66,7 @@ case "$FAKE_AGENT" in
       git config --get-all credential.helper;
       printf 'protocol=https\nhost=github.com\n\n' | git credential fill 2>/dev/null; } > ../probe.txt
     echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
-  manager) { echo "TMPDIR=$TMPDIR"; "${PYTHON}" -c 'import multiprocessing as m, multiprocessing.util as u; m.Manager().shutdown(); print(u.get_temp_dir())'; } > ../state/manager.txt 2>&1
+  manager) { echo "TMPDIR=$TMPDIR"; "${python}" -c 'import multiprocessing as m, multiprocessing.util as u; m.Manager().shutdown(); print(u.get_temp_dir())'; } > ../state/manager.txt 2>&1
     echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
   detach|detach-temp|detach-late) [ "$FAKE_AGENT" = detach-temp ] && cd "$TMPDIR"
     [ "$FAKE_AGENT" = detach-late ] && sleep 2
@@ -90,11 +98,11 @@ esac
 `;
 
 /** A pretend Claude Code in its stream-json input mode: notes what it was given, echoes each user
- * message it takes, works the repository on it (`CLAUDE_TURN`) and prints its result. In the
+ * message it takes, works the repository on it (`claudeTurn`) and prints its result. In the
  * slow mode its first message waits for the next line: a steer, taken into the same turn, or
  * an interrupt, which ends the turn \`error_during_execution\`. In the dies mode a process not
  * resuming its session dies mid-turn, with no result, once the file `FAKE_AGENT_DIE` appears. */
-const CLAUDE = `#!${PYTHON}
+const claudeScript = (python: string) => `#!${python}
 import json, os, subprocess, sys, time
 args = sys.argv[1:]
 
@@ -162,7 +170,7 @@ export const OPENCODE = resolve(__dirname, "../../../cloud_computer/tests/fake_o
  * in by a key (\`account/login/start\`), it notes whether it was given the user's (\`FAKE_USER_KEY\`) and
  * completes the sign-in a moment after answering; a thread asked for meanwhile fails, as Codex's
  * does. \`codex login status\` says it is signed in when \`~/.codex/auth.json\` is kept. */
-const CODEX = `#!${PYTHON}
+const codexScript = (python: string) => `#!${python}
 import json, os, subprocess, sys, threading, time
 if sys.argv[1:3] == ["login", "status"]:
     sys.exit(0 if os.path.exists(os.path.expanduser("~/.codex/auth.json")) else 1)
@@ -303,9 +311,10 @@ export function mac(
   const github = join(scratch, "github");
   const bin = join(scratch, "bin");
   mkdirSync(bin);
-  if (claude) writeFileSync(join(bin, "claude"), CLAUDE);
-  writeFileSync(join(bin, "claude-turn"), CLAUDE_TURN);
-  writeFileSync(join(bin, "codex"), CODEX);
+  const found = python();
+  if (claude) writeFileSync(join(bin, "claude"), claudeScript(found));
+  writeFileSync(join(bin, "claude-turn"), claudeTurn(found));
+  writeFileSync(join(bin, "codex"), codexScript(found));
   writeFileSync(join(bin, "gh"), GH);
   for (const name of readdirSync(bin)) chmodSync(join(bin, name), 0o755);
   mkdirSync(github);

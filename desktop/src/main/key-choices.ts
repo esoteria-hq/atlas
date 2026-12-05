@@ -1,5 +1,6 @@
 // Applies and persists voice keys, with rollback on registration, helper or storage failure.
 import {
+  defaultKeys,
   type DictateKey,
   type KeyChoices,
   type KeyName,
@@ -31,7 +32,8 @@ import type { KeyGesture } from "./hotkeys";
 
 export interface KeyChoicePorts {
   platform: string;
-  read(): KeyChoices;
+  /** The saved keys, or null when the file can't be read now. */
+  read(): KeyChoices | null;
   write(choices: KeyChoices): void;
   compose: { shortcut: KeyShortcut; gesture: KeyGesture };
   dictate: { shortcut: KeyShortcut; gesture: KeyGesture };
@@ -50,6 +52,9 @@ export interface KeyChoicePorts {
 
 export class KeyChoicesRunner {
   private current: KeyChoices;
+  /** The saved keys couldn't be read yet (another program held the file at launch, on Windows):
+   * the defaults stand in until they can. */
+  private unread: boolean;
   private holding = false;
   private capturingNow = false;
   private choosing = false;
@@ -57,11 +62,14 @@ export class KeyChoicesRunner {
   private readonly takenKeys = new Set<KeyName>();
 
   constructor(private readonly ports: KeyChoicePorts) {
-    this.current = ports.read();
+    const saved = ports.read();
+    this.current = saved ?? defaultKeys(ports.platform);
+    this.unread = saved === null;
     this.setModes(this.current);
   }
 
   get choices(): KeyChoices {
+    this.readAgain();
     return this.current;
   }
 
@@ -73,6 +81,7 @@ export class KeyChoicesRunner {
   /** Holds the chords from other apps (once onboarding finished); returns the keys another app
    * holds. */
   hold(): KeyName[] {
+    this.takeUpSaved();
     this.holding = true;
     this.bind({ which: "compose", chord: this.current.compose });
     this.bind({ which: "dictate", chord: this.current.dictate });
@@ -86,10 +95,35 @@ export class KeyChoicesRunner {
     if (this.choosing) return "Wait for the current shortcut to finish saving, then try again.";
     this.choosing = true;
     try {
-      return await this.apply(next);
+      // `next` was made on the keys Settings showed: when those were the stand-in defaults, only
+      // what the user changed goes onto the saved keys.
+      const shown = this.current;
+      this.readAgain();
+      return await this.apply(
+        shown === this.current ? next : changedOnto({ saved: this.current, shown, next }),
+      );
     } finally {
       this.choosing = false;
     }
+  }
+
+  /** Reads the saved keys again while they couldn't be read, and takes them up once they can:
+   * held, armed in the helper and told to every window. */
+  private readAgain(): void {
+    if (this.takeUpSaved() && this.holding && !this.capturingNow) this.hold();
+  }
+
+  /** Whether the saved keys, unread till now, could be read and replaced the defaults. */
+  private takeUpSaved(): boolean {
+    if (!this.unread) return false;
+    const saved = this.ports.read();
+    if (saved === null) return false;
+    this.unread = false;
+    this.current = saved;
+    this.setModes(saved);
+    if (this.ports.tapArmed()) void this.ports.arm(saved).catch(() => undefined);
+    this.ports.changed(saved);
+    return true;
   }
 
   private async apply(next: KeyChoices): Promise<string | null> {
@@ -210,6 +244,25 @@ export class KeyChoicesRunner {
     this.ports.compose.gesture.mode = choices.composeMode;
     this.ports.dictate.gesture.mode = choices.dictateMode;
   }
+}
+
+/** `next` as the user changed it from `shown`, made on `saved`: a key or mode left as shown keeps
+ * the saved one. */
+function changedOnto({
+  saved,
+  shown,
+  next,
+}: {
+  saved: KeyChoices;
+  shown: KeyChoices;
+  next: KeyChoices;
+}): KeyChoices {
+  return {
+    dictate: sameChord(next.dictate, shown.dictate) ? saved.dictate : next.dictate,
+    compose: sameChord(next.compose, shown.compose) ? saved.compose : next.compose,
+    dictateMode: next.dictateMode === shown.dictateMode ? saved.dictateMode : next.dictateMode,
+    composeMode: next.composeMode === shown.composeMode ? saved.composeMode : next.composeMode,
+  };
 }
 
 /** window.atlas.keys' choices (preload/edges/keys.ts): read in the form they are kept in, chosen,

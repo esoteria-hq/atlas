@@ -1,0 +1,46 @@
+name: windows-desktop
+# The desktop's test suite on native Windows, where a test that leans on a Mac's or Linux's paths,
+# programs or file modes fails. A PR that changes the desktop, or a file it reads, runs it on an x64
+# PC; the desktop release runs it in each PC build (desktop-release.yml). Its paths are the
+# desktop's own and those scripts/ci_changes.py says the desktop reads (READ_BY_DESKTOP).
+on:
+  workflow_dispatch:
+  pull_request:
+    # Marking a PR ready runs its checks; turning it back into a draft cancels the run in progress.
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+    paths:
+      - "desktop/**"
+      - "cloud_computer/coding_agent/**"
+      - "cloud_computer/tests/fake_opencode.py"
+      - "atlas/devices/off_limits.json"
+      - "atlas/harness/codex_program.py"
+      - "atlas/api/mcp_app_cards.py"
+      - "tests/**.json"
+      - "cloud_computer/tests/**.json"
+      - "evals/skill_picking/cases.json"
+      - "scripts/desktop-developer-mode"
+      - "scripts/install-bun.mjs"
+      - ".github/actions/desktop-packages/**"
+      - ".github/workflows/windows-desktop.yml"
+
+permissions:
+  contents: read
+
+# A PR's newer push replaces its older run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    if: ${{ !github.event.pull_request.draft }} # a draft PR isn't checked until it's ready
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+      - uses: ./.github/actions/desktop-packages
+      - run: bun run test
+        working-directory: desktop

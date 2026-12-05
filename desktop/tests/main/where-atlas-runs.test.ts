@@ -79,7 +79,8 @@ describe("connecting to Atlas on another computer", () => {
       token: "tok-123",
       self_hosted: true,
     });
-    expect(at.clientMode()).toBe(0o600);
+    // Windows has no file modes: the user's profile folder's ACL keeps it theirs.
+    if (process.platform !== "win32") expect(at.clientMode()).toBe(0o600);
     expect(at.clientHere()).toEqual(THIS_COMPUTER);
   });
 

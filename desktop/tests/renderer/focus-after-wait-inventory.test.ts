@@ -30,7 +30,7 @@
 // Closing Find a time or the New meeting form (ESO-896) puts focus back on the New meeting key, on
 // the layer's own close: 73.
 import { readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import { expect, it } from "vitest";
 
 const ROOT = join(import.meta.dirname, "../../src/renderer");
@@ -50,7 +50,7 @@ const code = (text: string) =>
     .replace(/(^|[^:])\/\/.*$/gm, "$1");
 
 const FILES = sources(ROOT).map((path) => ({
-  name: relative(ROOT, path),
+  name: relative(ROOT, path).split(sep).join("/"),
   lines: code(readFileSync(path, "utf8")).split("\n"),
 }));
 

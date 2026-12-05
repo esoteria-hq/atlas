@@ -1,6 +1,7 @@
 // The installer the app runs is given the IDs of Esoteria's desktop apps the build carries
 // (esoteria-apps.json, main/self-hosting/esoteria-apps.ts), each only when the build has it, so it
-// keeps them in the profile's key file. A stand-in installer writes down what it was given.
+// keeps them in the profile's key file. A stand-in installer (a shell script on a Mac or Linux, a
+// PowerShell script on a PC) writes down what it was given.
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,6 +18,7 @@ const NAMES = [
   "ATLAS_GITHUB_DESKTOP_CLIENT_ID",
 ];
 const NOT_GIVEN = "(not given)";
+const ON_A_PC = process.platform === "win32";
 
 /** Runs the app's installer with a build whose resource holds `resource` (no file when null): what
  * the stand-in installer was given for each name, and what the desktop's log got. */
@@ -25,21 +27,24 @@ async function installerGiven(resource: string | null) {
   const file = join(folder, "esoteria-apps.json");
   if (resource !== null) writeFileSync(file, resource);
   const said = join(folder, "said");
-  const script = join(folder, "install.sh");
+  const script = join(folder, ON_A_PC ? "install.ps1" : "install.sh");
   writeFileSync(
     script,
-    NAMES.map(
-      (name) => `printf '%s\\n' "\${${name}-${NOT_GIVEN}}" >> '${said}'; echo "note\t${name}"`,
+    NAMES.map((name) =>
+      ON_A_PC
+        ? `[IO.File]::AppendAllText('${said}', $(if ($null -eq $env:${name}) { '${NOT_GIVEN}' } else { $env:${name} }) + "\`n"); [Console]::Out.WriteLine("note\t${name}")`
+        : `printf '%s\\n' "\${${name}-${NOT_GIVEN}}" >> '${said}'; echo "note\t${name}"`,
     ).join("\n"),
   );
+  // A PC's own whole environment, which Windows PowerShell needs to start, but none of the names.
+  const own = Object.entries(process.env).filter(([name]) => !NAMES.includes(name));
   const logged: string[] = [];
   const setUp = installer({
     script: () => script,
-    environment: async () => ({
-      PATH: "/usr/bin:/bin",
-      HOME: folder,
-      ATLAS_HOME: folder,
-    }),
+    environment: async () =>
+      ON_A_PC
+        ? { ...Object.fromEntries(own), ATLAS_HOME: folder }
+        : { PATH: "/usr/bin:/bin", HOME: folder, ATLAS_HOME: folder },
     apps: readEsoteriaApps(file),
     log: (line) => logged.push(line),
   });

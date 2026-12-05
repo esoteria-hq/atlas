@@ -1,8 +1,9 @@
 // The main window opens where the rep left it, on a display it still fits, and never smaller than
 // its least size or bigger than the display; what it saved survives desktop-state's other writes.
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { BrowserWindow } from "electron";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   readDesktopState,
@@ -10,9 +11,12 @@ import {
   writeDesktopState,
   writeWindowBounds,
 } from "../../src/main/desktop-state";
-import { restoredBounds } from "../../src/main/window-bounds";
+import { keepWindowBounds, restoredBounds } from "../../src/main/window-bounds";
 
-vi.mock("electron", () => ({ app: {}, screen: {} }));
+vi.mock("electron", () => ({
+  app: { on: () => undefined, off: () => undefined },
+  screen: { on: () => undefined, off: () => undefined },
+}));
 
 const LEAST = { width: 840, height: 560 };
 const LAPTOP = { x: 0, y: 25, width: 1440, height: 875 };
@@ -101,5 +105,25 @@ describe("the saved place", () => {
     const path = statePath();
     writeFileSync(path, JSON.stringify({ onboarded: true, window }));
     expect(readWindowBounds(path)).toBeNull();
+  });
+
+  // Live on the Windows dev VM 2026-12-05: the window's place, saved as Atlas relaunched while
+  // another program held the file, threw out of its timer as an uncaught exception.
+  it("a place that can't be saved is said in the log, never thrown", () => {
+    const path = statePath();
+    mkdirSync(path);
+    const on = new Map<string, () => void>();
+    const win = {
+      on: (event: string, listener: () => void) => on.set(event, listener),
+      isDestroyed: () => false,
+      getNormalBounds: () => ({ x: 20, y: 40, width: 1200, height: 780 }),
+      isMaximized: () => false,
+      isFullScreen: () => false,
+    };
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    keepWindowBounds(win as unknown as BrowserWindow, LEAST, path);
+    expect(() => on.get("close")?.()).not.toThrow();
+    expect(String(warn.mock.calls.at(-1)?.[0])).toContain("couldn't save window");
+    warn.mockRestore();
   });
 });

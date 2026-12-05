@@ -4,7 +4,7 @@
 // where Claude Code and Codex install. Coding jobs read it, and so does setting Atlas up on this
 // computer (`self-hosting/`).
 import { spawn } from "node:child_process";
-import { join } from "node:path";
+import { posix } from "node:path";
 
 export type Environment = Record<string, string | undefined>;
 
@@ -51,7 +51,7 @@ export function loginEnvironment(
  * the PATH already holds keeps its place. */
 export function withFullPath(env: Environment, home: string): Environment {
   const extra = [
-    join(home, ".local", "bin"),
+    posix.join(home, ".local", "bin"),
     "/opt/homebrew/bin",
     "/usr/local/bin",
     "/usr/bin",

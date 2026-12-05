@@ -7,7 +7,7 @@
 // deploy. A failed run keeps its exit code for the window and leaves the next launch to try again;
 // a finished one is remembered for this app's version.
 import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
-import { join, win32 } from "node:path";
+import { join, posix, win32 } from "node:path";
 import { isDesktopVersion } from "../../shared/client-version";
 import { isRecord, readJson } from "../../shared/narrow";
 import type { EngineUpdate, SetUp } from "../../shared/self-hosting";
@@ -189,7 +189,7 @@ export function installDirOf(
   if (env["ATLAS_INSTALL_DIR"]) return env["ATLAS_INSTALL_DIR"];
   if (platform === "win32")
     return win32.join(env["LOCALAPPDATA"] || win32.join(home, "AppData", "Local"), "atlas");
-  return join(env["XDG_DATA_HOME"] || join(home, ".local", "share"), "atlas");
+  return posix.join(env["XDG_DATA_HOME"] || posix.join(home, ".local", "share"), "atlas");
 }
 
 /** The app version an update last finished for, kept in the profile beside the app's own update

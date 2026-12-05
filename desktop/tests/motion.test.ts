@@ -2,10 +2,10 @@
 // that never stops keeps the Mac's graphics chip drawing for as long as it shows (T3 Code allows
 // none). Something that waits on the user breathes a few times and then holds still.
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const SRC = new URL("../src/", import.meta.url).pathname;
+const SRC = join(import.meta.dirname, "../src");
 
 /** The never-ending animations kept, each while something is happening that moment. */
 const WHILE_WORKING: Record<string, { why: string; only?: RegExp }> = {
@@ -27,8 +27,11 @@ const FIX =
   "only if it shows just while Atlas is doing something that moment, add it to WHILE_WORKING " +
   "with why";
 
+/** The source's files whose names match `extension`, each named from src/ with `/`. */
 const files = (extension: RegExp) =>
-  readdirSync(SRC, { recursive: true, encoding: "utf8" }).filter((file) => extension.test(file));
+  readdirSync(SRC, { recursive: true, encoding: "utf8" })
+    .filter((file) => extension.test(file))
+    .map((file) => file.split(sep).join("/"));
 
 /** Each never-ending animation in the source's CSS: its file, keyframes and rule's selectors. */
 function neverEnding(): { file: string; keyframes: string; selectors: string[] }[] {

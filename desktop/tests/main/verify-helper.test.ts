@@ -58,11 +58,11 @@ describe("the verify run's stand-in key helper", () => {
     process.argv = argv;
     expect(verifyHelper()).toBeNull();
     expect(runningHelperPath()).not.toBe(STUB);
-    expect(runningHelperPath().startsWith("/dev/desktop")).toBe(true);
+    expect(runningHelperPath().startsWith(join("/dev/desktop", "native"))).toBe(true);
   });
 
   it("leaves a verify run on the real helper when the harness names none", () => {
     delete process.env.ATLAS_VERIFY_HELPER;
-    expect(runningHelperPath().startsWith("/dev/desktop")).toBe(true);
+    expect(runningHelperPath().startsWith(join("/dev/desktop", "native"))).toBe(true);
   });
 });

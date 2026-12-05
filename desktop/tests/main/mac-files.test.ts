@@ -22,6 +22,7 @@ import { answerer, type DeviceMethod, DeviceRefused } from "../../src/main/devic
 import { macFilesAnywhere } from "../../src/main/mac-files/anywhere";
 import { macFiles, type Spotlight } from "../../src/main/mac-files/files";
 import type { MacFolder } from "../../src/preload/bridge";
+import { ON_WINDOWS } from "./posix-only";
 
 /** 2026-10-09 15:00 UTC, in Unix seconds. */
 const T = 1_791_558_000;
@@ -141,7 +142,7 @@ function everyFile(folder: string): string[] {
     .map((entry) => join(entry.parentPath, entry.name));
 }
 
-describe("files changed in a window", () => {
+describe.skipIf(ON_WINDOWS)("files changed in a window", () => {
   it("lists and fetches legacy Excel files in enabled folders", async () => {
     const mac = new TestMac();
     mac.put("~/Downloads/partners.xls", "legacy workbook");
@@ -234,7 +235,7 @@ async function pathsListed(mac: TestMac): Promise<string[]> {
   return (await mac.ask("files.changed", EVERYTHING)).files.map((file) => file.path).sort();
 }
 
-describe("Filter 1", () => {
+describe.skipIf(ON_WINDOWS)("Filter 1", () => {
   it("lists only the kinds Atlas reads, outside code, hidden and app folders, to the size and pages asked", async () => {
     const mac = new TestMac();
     for (const path of [
@@ -304,7 +305,7 @@ describe("Filter 1", () => {
   });
 });
 
-describe("macOS's Full Disk Access", () => {
+describe.skipIf(ON_WINDOWS)("macOS's Full Disk Access", () => {
   // Live 2026-11-06 Files opened Desktop, Documents and Downloads before Full Disk Access was on,
   // and macOS asked three times; onboarding asks for Full Disk Access in their place.
   it("without it, no folder is opened (each would bring up macOS's prompt): every one waits", async () => {
@@ -324,7 +325,7 @@ describe("macOS's Full Disk Access", () => {
   });
 });
 
-describe("a folder macOS keeps Atlas out of", () => {
+describe.skipIf(ON_WINDOWS)("a folder macOS keeps Atlas out of", () => {
   it("reads permitted folders while retaining denied scope explicitly, then reads it after restoration", async () => {
     const mac = new TestMac();
     mac.put("~/Documents/plan.md", "plan");
@@ -529,7 +530,7 @@ describe("a folder macOS keeps Atlas out of", () => {
   });
 });
 
-describe("sending a file", () => {
+describe.skipIf(ON_WINDOWS)("sending a file", () => {
   async function fingerprintOf(mac: TestMac, path: string): Promise<string> {
     const listed = await mac.ask("files.changed", EVERYTHING);
     return listed.files.find((file) => file.path === path)?.fingerprint ?? "not listed";
@@ -611,7 +612,7 @@ describe("sending a file", () => {
   });
 });
 
-describe("whether listed files are still there", () => {
+describe.skipIf(ON_WINDOWS)("whether listed files are still there", () => {
   async function listedNow(mac: TestMac) {
     const { files } = await mac.ask("files.changed", EVERYTHING);
     return files.map(({ path, size, fingerprint }) => ({ path, size, fingerprint }));
@@ -660,137 +661,140 @@ describe("whether listed files are still there", () => {
   });
 });
 
-it("never lists or fetches the selected on-demand Obsidian vault for background reading", async () => {
-  const mac = new TestMac();
-  mac.put("~/Documents/Sales/Pilot.md", "hello");
-  mac.put("~/Documents/Ordinary.md", "hello");
-  mac.excludedRoots = [mac.at("~/Documents/Sales")];
-  const result = await mac.ask("files.changed", {
-    since: null,
-    before: null,
-    cursor: null,
-    ...LIMITS,
+describe.skipIf(ON_WINDOWS)("files Atlas watches or opens for its own work", () => {
+  it("never lists or fetches the selected on-demand Obsidian vault for background reading", async () => {
+    const mac = new TestMac();
+    mac.put("~/Documents/Sales/Pilot.md", "hello");
+    mac.put("~/Documents/Ordinary.md", "hello");
+    mac.excludedRoots = [mac.at("~/Documents/Sales")];
+    const result = await mac.ask("files.changed", {
+      since: null,
+      before: null,
+      cursor: null,
+      ...LIMITS,
+    });
+    expect(result.files.map((file) => file.path)).toEqual(["~/Documents/Ordinary.md"]);
+    await expect(
+      mac.ask("files.fetch", { path: "~/Documents/Sales/Pilot.md", fingerprint: HELLO, offset: 0 }),
+    ).rejects.toThrow();
   });
-  expect(result.files.map((file) => file.path)).toEqual(["~/Documents/Ordinary.md"]);
-  await expect(
-    mac.ask("files.fetch", { path: "~/Documents/Sales/Pilot.md", fingerprint: HELLO, offset: 0 }),
-  ).rejects.toThrow();
-});
 
-// The engine keeps one form of a monitored path, so the scope answer settles how it was typed.
-it("names a monitored file or folder as files.changed would, however the path was written", async () => {
-  const mac = new TestMac();
-  try {
-    mac.put("~/Documents/Deal/next.txt", "hello");
-    symlinkSync(mac.at("~/Documents/Deal"), mac.at("~/Documents/Link"));
-    for (const [path, folder, named] of [
-      ["~/Documents/./Deal/", true, "~/Documents/Deal/"],
-      ["~/Documents/Link/", true, "~/Documents/Deal/"],
-      ["~/Documents/", true, "~/Documents/"],
-      ["~/Documents/Link/next.txt", false, "~/Documents/Deal/next.txt"],
-      ["~/Documents/./Deal/next.txt", false, "~/Documents/Deal/next.txt"],
-      ["~/Documents/Deal/gone.txt", false, "~/Documents/Deal/gone.txt"],
-    ] as const) {
-      expect(await mac.ask("files.scope", { path, folder })).toMatchObject({ path: named });
+  // The engine keeps one form of a monitored path, so the scope answer settles how it was typed.
+  it("names a monitored file or folder as files.changed would, however the path was written", async () => {
+    const mac = new TestMac();
+    try {
+      mac.put("~/Documents/Deal/next.txt", "hello");
+      symlinkSync(mac.at("~/Documents/Deal"), mac.at("~/Documents/Link"));
+      for (const [path, folder, named] of [
+        ["~/Documents/./Deal/", true, "~/Documents/Deal/"],
+        ["~/Documents/Link/", true, "~/Documents/Deal/"],
+        ["~/Documents/", true, "~/Documents/"],
+        ["~/Documents/Link/next.txt", false, "~/Documents/Deal/next.txt"],
+        ["~/Documents/./Deal/next.txt", false, "~/Documents/Deal/next.txt"],
+        ["~/Documents/Deal/gone.txt", false, "~/Documents/Deal/gone.txt"],
+      ] as const) {
+        expect(await mac.ask("files.scope", { path, folder })).toMatchObject({ path: named });
+      }
+    } finally {
+      rmSync(mac.home, { recursive: true, force: true });
     }
-  } finally {
-    rmSync(mac.home, { recursive: true, force: true });
-  }
-});
+  });
 
-// Desktop kept in iCloud Drive: the change feed names a file `~/Desktop/…`, files.read and
-// files.list where it really is; the engine compares each answer with its own form.
-it("names a monitored file or folder both as files.changed and as files.read do", async () => {
-  const mac = new TestMac({ desktopInICloud: true });
-  try {
-    mac.put("~/Desktop/Deal/plan.md", "hello");
-    const reads = answerer(
-      () => ["mac_files"],
-      macFilesAnywhere({
-        home: mac.home,
-        accountHome: mac.home,
-        volumes: mac.home,
-        atlasFolders: () => [],
-        vaults: () => [],
-        spotlight: { search: async () => [], indexes: async () => true },
-        notDownloaded: async () => new Set(),
-        download: async () => true,
-        trash: async () => {},
-        open: async () => {},
-        access: async () => "allowed",
-      }),
-    );
-    const read = (await reads({
-      type: "ask",
-      id: "1",
-      method: "files.read",
-      params: { path: "~/Desktop/Deal/plan.md", fingerprint: null, offset: 0 },
-    })) as DeviceMethods["files.read"]["result"];
-    const list = (await reads({
-      type: "ask",
-      id: "2",
-      method: "files.list",
-      params: { path: "~/Desktop/Deal", hidden: false, limit: 1 },
-    })) as DeviceMethods["files.list"]["result"];
-    for (const path of ["~/Desktop/Deal/plan.md", `${ICLOUD}/Desktop/Deal/plan.md`]) {
-      expect(await mac.ask("files.scope", { path, folder: false })).toMatchObject({
-        path: "~/Desktop/Deal/plan.md",
-        read_path: read.path,
+  // Desktop kept in iCloud Drive: the change feed names a file `~/Desktop/…`, files.read and
+  // files.list where it really is; the engine compares each answer with its own form.
+  it("names a monitored file or folder both as files.changed and as files.read do", async () => {
+    const mac = new TestMac({ desktopInICloud: true });
+    try {
+      mac.put("~/Desktop/Deal/plan.md", "hello");
+      const reads = answerer(
+        () => ["mac_files"],
+        macFilesAnywhere({
+          home: mac.home,
+          accountHome: mac.home,
+          volumes: mac.home,
+          atlasFolders: () => [],
+          vaults: () => [],
+          spotlight: { search: async () => [], indexes: async () => true },
+          notDownloaded: async () => new Set(),
+          download: async () => true,
+          trash: async () => {},
+          open: async () => {},
+          access: async () => "allowed",
+        }),
+      );
+      const read = (await reads({
+        type: "ask",
+        id: "1",
+        method: "files.read",
+        params: { path: "~/Desktop/Deal/plan.md", fingerprint: null, offset: 0 },
+      })) as DeviceMethods["files.read"]["result"];
+      const list = (await reads({
+        type: "ask",
+        id: "2",
+        method: "files.list",
+        params: { path: "~/Desktop/Deal", hidden: false, limit: 1 },
+      })) as DeviceMethods["files.list"]["result"];
+      for (const path of ["~/Desktop/Deal/plan.md", `${ICLOUD}/Desktop/Deal/plan.md`]) {
+        expect(await mac.ask("files.scope", { path, folder: false })).toMatchObject({
+          path: "~/Desktop/Deal/plan.md",
+          read_path: read.path,
+          eligible: true,
+        });
+      }
+      expect(read.path).toBe(`${ICLOUD}/Desktop/Deal/plan.md`);
+      const folder = await mac.ask("files.scope", { path: "~/Desktop/Deal/", folder: true });
+      expect(folder).toMatchObject({
+        path: "~/Desktop/Deal/",
+        read_path: `${list.path}/`,
         eligible: true,
       });
+      expect(
+        await mac.ask("files.scope", { path: "~/Desktop/Deal/gone.md", folder: false }),
+      ).toMatchObject({ path: "~/Desktop/Deal/gone.md", read_path: "~/Desktop/Deal/gone.md" });
+    } finally {
+      rmSync(mac.home, { recursive: true, force: true });
     }
-    expect(read.path).toBe(`${ICLOUD}/Desktop/Deal/plan.md`);
-    expect(await mac.ask("files.scope", { path: "~/Desktop/Deal/", folder: true })).toMatchObject({
-      path: "~/Desktop/Deal/",
-      read_path: `${list.path}/`,
-      eligible: true,
-    });
-    expect(
-      await mac.ask("files.scope", { path: "~/Desktop/Deal/gone.md", folder: false }),
-    ).toMatchObject({ path: "~/Desktop/Deal/gone.md", read_path: "~/Desktop/Deal/gone.md" });
-  } finally {
-    rmSync(mac.home, { recursive: true, force: true });
-  }
-});
+  });
 
-// Background selection is checked separately from broader on-demand file reads.
-it("verifies current folder switches and background exclusions before selecting a monitor", async () => {
-  const mac = new TestMac();
-  try {
-    mac.put("~/Documents/Deal/next.txt", "hello");
-    mac.put("~/Documents/Code/.git/HEAD", "ref");
-    mac.put("~/Documents/Code/next.txt", "hello");
-    mac.put("~/Documents/Vault/Deal.md", "hello");
-    mac.excludedRoots.push(mac.at("~/Documents/Vault"));
-    expect(await mac.ask("files.scope", { path: "~/Documents/", folder: true })).toMatchObject({
-      path: "~/Documents/",
-      eligible: true,
-      reason: null,
-    });
-    for (const path of ["~/Documents/Code/", "~/Documents/Vault/", "~/Private/"]) {
-      expect(await mac.ask("files.scope", { path, folder: true })).toMatchObject({
-        eligible: false,
+  // Background selection is checked separately from broader on-demand file reads.
+  it("verifies current folder switches and background exclusions before selecting a monitor", async () => {
+    const mac = new TestMac();
+    try {
+      mac.put("~/Documents/Deal/next.txt", "hello");
+      mac.put("~/Documents/Code/.git/HEAD", "ref");
+      mac.put("~/Documents/Code/next.txt", "hello");
+      mac.put("~/Documents/Vault/Deal.md", "hello");
+      mac.excludedRoots.push(mac.at("~/Documents/Vault"));
+      expect(await mac.ask("files.scope", { path: "~/Documents/", folder: true })).toMatchObject({
+        path: "~/Documents/",
+        eligible: true,
+        reason: null,
       });
+      for (const path of ["~/Documents/Code/", "~/Documents/Vault/", "~/Private/"]) {
+        expect(await mac.ask("files.scope", { path, folder: true })).toMatchObject({
+          eligible: false,
+        });
+      }
+      mac.foldersOn = ["desktop"];
+      expect(
+        await mac.ask("files.scope", { path: "~/Documents/Deal/next.txt", folder: false }),
+      ).toMatchObject({ eligible: false });
+    } finally {
+      rmSync(mac.home, { recursive: true, force: true });
     }
-    mac.foldersOn = ["desktop"];
-    expect(
-      await mac.ask("files.scope", { path: "~/Documents/Deal/next.txt", folder: false }),
-    ).toMatchObject({ eligible: false });
-  } finally {
-    rmSync(mac.home, { recursive: true, force: true });
-  }
-});
+  });
 
-it("finds a file for work Atlas started by the name the model typed, macOS's space aside", async () => {
-  const mac = new TestMac();
-  try {
-    mac.put("~/Desktop/Screenshot 2026-11-07 at 7.15.02 PM.md", "hello");
-    const typed = "~/Desktop/Screenshot 2026-11-07 at 7.15.02 PM.md";
-    expect(await mac.ask("files.scope", { path: typed, folder: false })).toMatchObject({
-      present: true,
-      eligible: true,
-    });
-  } finally {
-    rmSync(mac.home, { recursive: true, force: true });
-  }
+  it("finds a file for work Atlas started by the name the model typed, macOS's space aside", async () => {
+    const mac = new TestMac();
+    try {
+      mac.put("~/Desktop/Screenshot 2026-11-07 at 7.15.02 PM.md", "hello");
+      const typed = "~/Desktop/Screenshot 2026-11-07 at 7.15.02 PM.md";
+      expect(await mac.ask("files.scope", { path: typed, folder: false })).toMatchObject({
+        present: true,
+        eligible: true,
+      });
+    } finally {
+      rmSync(mac.home, { recursive: true, force: true });
+    }
+  });
 });
