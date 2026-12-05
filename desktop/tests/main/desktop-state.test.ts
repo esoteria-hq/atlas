@@ -140,7 +140,9 @@ describe("the desktop's own state", () => {
         const path = fresh();
         mkdirSync(dirname(path), { recursive: true });
         writeFileSync(path, JSON.stringify(set));
-        const { done } = await hold(path, 300);
+        // 100 ms of the save's 500: on a busy runner PowerShell let go of a 300 ms hold only after
+        // the save had given up.
+        const { done } = await hold(path, 100);
 
         writeSounds(true, path);
 
