@@ -34,10 +34,19 @@ describe("the capsule's paint", () => {
     const tokens = sheets.find((each) => each.name === "capsule-tokens.css")?.css ?? "";
     for (const token of ["--void: #09090d", "--chalk: #f3f2f4", "--ink: #121117", "--font:"])
       expect(tokens).toContain(token);
+  });
+
+  it("loads its stylesheets in the order their rules win: brand v5 over the bar and sheet, the meeting's over v5", () => {
     const capsule = readFileSync(join(DIR, "Capsule.tsx"), "utf8");
-    expect(capsule.indexOf('"./capsule-tokens.css"')).toBeLessThan(
-      capsule.indexOf('"./capsule.css"'),
-    );
+    const loaded = [...capsule.matchAll(/^import "\.\/([\w-]+\.css)";$/gm)].map((each) => each[1]);
+    expect(loaded, "a later sheet's rule wins over an earlier one's of the same weight").toEqual([
+      "capsule-tokens.css",
+      "capsule.css",
+      "sheet.css",
+      "exit.css",
+      "capsule-v5.css",
+      "meeting.css",
+    ]);
   });
 
   it("sets every face through var(--font), and nothing under 12px", () => {
