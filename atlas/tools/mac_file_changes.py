@@ -600,6 +600,7 @@ register(
     copy_to_cloud_computer,
     check_fn=cloud_computer_configured,
     device="cloud computer",
+    needs=None,
     namespace="cloud-computer",
     step=("copy", "a file to the cloud computer"),
     effects=Effects(scope_checked=True, private_work=_a_file_atlas_reaches, acts=True),

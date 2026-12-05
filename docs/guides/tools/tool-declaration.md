@@ -210,9 +210,10 @@ How a tool is registered and what it declares where it registers: the handler, i
   (`registry.needs_of`): `GetDynamicTools` marks a tool nothing the user has serves
   `not_connected`, with the accounts or Macs that do, so the model tells the user what to connect
   instead of calling it to find out; the tool stays in the pinned catalog and its handler still
-  refuses for itself. A tool that works with nothing connected (`EditProspectList`, the document
-  tools) declares none; `tests/tools/test_discovery_availability.py` fails for a tool that
-  reaches an account or a Mac and declares neither.
+  refuses for itself. A tool that works with nothing connected though its code reaches an account
+  or a Mac when there is one (`EditProspectList`, the document tools) says `needs=None`, which
+  `needs_of` reads as needing nothing; `tests/tools/test_discovery_availability.py` fails for a
+  tool whose module reaches an account or a Mac and that says none of the three.
 
 - `register(..., spends_credits=True)` marks a tool a call of which can cost money or credits (a
   paid research read through `Reach.research_call`, Atlas's own paid lookups, a Clay or Apollo

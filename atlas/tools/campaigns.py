@@ -210,6 +210,7 @@ register(
         },
     },
     update_campaign,
+    needs=None,
     namespace="atlas",
     step=("update", "the campaign"),
     effects=Effects(scope_checked=True, acts=True, made_or_sent=True),

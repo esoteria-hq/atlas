@@ -311,6 +311,9 @@ class Declaration:
     target: AccountTarget | None = None
     for_others: JsonObject | None = None
     hands_on: tuple[str, ...] = ()
+    needs_nothing: bool = False
+    """It said `needs=None` where it registers: it works with nothing connected, though its code
+    reaches an account or a Mac when there is one."""
 
 
 # The sends on a card of their own that declare no `drafts`, as no Drafts off may skip their card.
@@ -329,6 +332,7 @@ class _Undeclared(Enum):
     """An argument of `register` a tool left out, where None is a declaration of its own."""
 
     ROW = "undeclared"
+    NEEDS = "needs undeclared"
 
 
 class DeclarationRefused(ValueError):
@@ -368,7 +372,7 @@ def register(
     *,
     ends_run: EndsRun = False,
     waits_on: WaitsOnFor | None = None,
-    needs: Needs | None = None,
+    needs: Needs | None | Literal[_Undeclared.NEEDS] = _Undeclared.NEEDS,
     card: Declared | None = None,
     device: Literal["cloud computer"] | None = None,
     in_toolset: Callable[[str], JsonObject] | None = None,
@@ -388,7 +392,8 @@ def register(
 ) -> None:
     """Make a tool callable. A tool whose `check_fn` fails is left out of every toolset. A handler
     returns a JSON string, a JSON object with "error" when it failed. `needs` is the connection or
-    Mac it can't work without; the handler still refuses for itself when nothing serves it. A write
+    Mac it can't work without, None for a tool that needs nothing connected though its code reaches
+    one when there is one; the handler still refuses for itself when nothing serves it. A write
     reviewed on a card must say how its card reads (`card`); a tool that declares no `effects` only
     reads. `spends_credits` and `makes_file` are checked against the code that charges and
     publishes (`tests/tools/test_tool_costs.py`)."""
@@ -398,7 +403,7 @@ def register(
         handler,
         check_fn,
         ends_run,
-        needs,
+        None if needs is _Undeclared.NEEDS else needs,
         card,
         device,
         namespace,
@@ -415,6 +420,7 @@ def register(
         target,
         for_others,
         hands_on,
+        needs is None,
     )
     _check(name, declared, row_declared=row is not _Undeclared.ROW)
     _keep(name, declared, inspect.currentframe())

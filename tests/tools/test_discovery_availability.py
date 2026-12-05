@@ -2,8 +2,6 @@
 
 import json
 import re
-import subprocess
-import sys
 from collections.abc import Iterator
 from contextlib import closing
 from dataclasses import replace
@@ -17,6 +15,7 @@ from atlas import files_computer
 from atlas.devices.devices import ENGINE_DEVICE_ID, Devices, Line
 from atlas.memory.store import MemoryStore
 from atlas.store.db import connect
+from atlas.tools import declarations
 from atlas.tools.discovery_tools import get_dynamic_tools
 from atlas.tools.registry import JsonObject, ToolContext, definitions, namespace_of
 from atlas.tools.toolsets import TOOLSETS
@@ -25,54 +24,6 @@ _REACHES = re.compile(
     r"\b(selected_connection|reach_from|reachable_from|reach_for|reachable|ask_mac)\(|"
     r"devices\.ask\("
 )
-_NEED_NOTHING = {
-    "WriteDocument",
-    "CheckDocument",
-    "UpdateCampaign",
-    "ReadProspectList",
-    "EditProspectList",
-    "ProposeSalesQuote",
-    "CopyToCloudComputer",
-    "GetDynamicTools",
-    "CallDynamicTool",
-}
-_RECORD = """
-import importlib.machinery, json, sys
-seen = {}
-
-def recording(real):
-    def register(name, *args, needs=None, **kwargs):
-        seen[name] = [sys._getframe(1).f_globals["__name__"], needs is not None]
-        real(name, *args, needs=needs, **kwargs)
-    return register
-
-class Registry(importlib.machinery.PathFinder):
-    # Wraps register as the registry finishes loading, before any tool module imports it.
-    @classmethod
-    def find_spec(cls, name, path=None, target=None):
-        if name != "atlas.tools.registry":
-            return None
-        spec = super().find_spec(name, path, target)
-        run = spec.loader.exec_module
-        def exec_module(module):
-            run(module)
-            module.register = recording(module.register)
-        spec.loader.exec_module = exec_module
-        return spec
-
-sys.meta_path.insert(0, Registry)
-import atlas.api.app
-print(json.dumps(seen))
-"""
-
-
-def _registrations() -> dict[str, tuple[str, bool]]:
-    done = subprocess.run(
-        [sys.executable, "-c", _RECORD], capture_output=True, text=True, check=True
-    )
-    return {
-        name: (module, declared) for name, (module, declared) in json.loads(done.stdout).items()
-    }
 
 
 def _catalog() -> list[JsonObject]:
@@ -200,22 +151,24 @@ def test_a_tool_that_needs_nothing_connected_has_no_connection_hint(
 
 def test_every_tool_that_reaches_an_account_or_a_mac_says_what_it_needs() -> None:
     reaching = {
-        f"atlas.tools.{module.stem}"
+        f"atlas/tools/{module.name}"
         for module in Path(atlas.tools.__file__).parent.glob("*.py")
         if _REACHES.search(module.read_text())
     }
-    registered = _registrations()
-    checked = [name for name, (module, _) in registered.items() if module in reaching]
+    registered = declarations._REGISTERED_IN  # pyright: ignore[reportPrivateUsage] - the test reads where every tool registered
+    checked = [name for name, path in registered.items() if path in reaching]
     undeclared = sorted(
-        f"{name} ({registered[name][0]})"
+        f"{name} ({registered[name]})"
         for name in checked
-        if not registered[name][1] and name not in _NEED_NOTHING
+        if (tool := declarations.declared_now(name)) is not None
+        and tool.needs is None
+        and not tool.needs_nothing
     )
     assert len(checked) > 60
     assert undeclared == [], (
         f"{undeclared} reach an account or a Mac but declare no needs=: register each with "
         "needs=Account(<kind>) or needs=OnTheMac(...), with its row= on the Connectors page for an "
-        "Account, or add it to _NEED_NOTHING here with why."
+        "Account, or needs=None for a tool that works with nothing connected."
     )
 
 
