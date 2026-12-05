@@ -59,6 +59,20 @@ class OwnedBrowser:
     shown: bool = False
     form_waits_until: float = 0.0
 
+    async def wait_unfrozen(self) -> None:
+        """Through the freeze lock even when not frozen: a freeze already under way finishes
+        first, so what follows never runs on pages frozen beneath it."""
+        async with self.frost:
+            if self.frozen and self.browser.running:
+                await self.browser.set_pages_state("active")
+                self.frozen = False
+
+    async def thawed_for_closing(self) -> None:
+        """Thawed, so its pages' sign-ins are read from running pages as it closes; one that won't
+        thaw still closes."""
+        with contextlib.suppress(Exception):
+            await self.wait_unfrozen()
+
 
 class Browsers:
     def __init__(
@@ -105,7 +119,7 @@ class Browsers:
         self._rep_clock = rep_clock or RepClock()
         self.cloud_exit = cloud_exit
         self.leases = Leases(data / "task-leases")
-        self.leases.awake()
+        self.leases.lift_hour_ceiling()
         self._give_up_after, self._wait = give_up_after, wait_for_turn
         self._quiet, self._parked, self._limit = holder_quiet_after, parked_for, limit
         self._legacy_screen = screen_socket
@@ -192,7 +206,7 @@ class Browsers:
                 entry.form_waits_until = 0.0
         if create:
             try:
-                await self._thaw(entry)
+                await entry.wait_unfrozen()
             except BaseException:
                 entry.requests -= 1
                 raise
@@ -254,8 +268,7 @@ class Browsers:
                 return
             if entry.shown and entry.browser.running:
                 return
-            with contextlib.suppress(Exception):
-                await self._thaw(entry)
+            await entry.thawed_for_closing()
             async with entry.mutex:
                 await self._close_on_its_page(entry, task_id)
                 entry.browser = self._browser(task_id, entry.display, self._place(), shown=True)
@@ -372,8 +385,7 @@ class Browsers:
         )
 
     async def _close_idle(self, entry: OwnedBrowser) -> None:
-        with contextlib.suppress(Exception):
-            await self._thaw(entry)
+        await entry.thawed_for_closing()
         try:
             await entry.browser.close()
         finally:
@@ -412,12 +424,6 @@ class Browsers:
             and entry.control.holder != "rep"
             and now - entry.used >= self._freeze_after
         )
-
-    async def _thaw(self, entry: OwnedBrowser) -> None:
-        async with entry.frost:
-            if entry.frozen and entry.browser.running:
-                await entry.browser.set_pages_state("active")
-                entry.frozen = False
 
     async def _room(self) -> None:
         if len(self._owned) < self._limit:

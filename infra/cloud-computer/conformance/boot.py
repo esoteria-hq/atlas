@@ -6,7 +6,7 @@ import secrets
 import subprocess
 from pathlib import Path
 
-from run import ask, wait_for_service
+from run import ask, give_back_this_months_hours, wait_for_service
 
 
 def run(*arguments: str) -> None:
@@ -17,7 +17,7 @@ def verify(key: str) -> None:
     assert os.getuid() == 0 and Path("/etc/cloud-computer/conformance").is_file()
     assert not Path("/opt/cloud-computer/hibernation").exists(), "Run before hibernation checks"
     name = "boot-" + secrets.token_hex(8)
-    Path("/data/task-leases/ceiling-month").unlink(missing_ok=True)
+    give_back_this_months_hours()
     owner = {
         "session_id": name,
         "trigger": "chat",

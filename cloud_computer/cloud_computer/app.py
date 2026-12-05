@@ -247,7 +247,7 @@ async def _lifespan(
     await asyncio.to_thread(drop_all_caches, data_dir)
     await asyncio.to_thread(recover_downloads, data_dir)
     await asyncio.to_thread(service.workspaces.empty_trash)
-    retrying = asyncio.create_task(asyncio.to_thread(service.workspaces.move_left))
+    retrying = _move_left_in_background(service.workspaces)
     proxy = service.browsers.proxy
     if proxy:
         await proxy.start()
@@ -277,6 +277,12 @@ async def _lifespan(
             await service.browsers.cloud_exit.close()
         if proxy:
             await proxy.close()
+
+
+def _move_left_in_background(workspaces: Workspaces) -> asyncio.Task[None]:
+    """Carrying a big folder across disks mustn't hold up a wake: never awaited, and a stop leaves
+    its thread to finish for the next start to go on from."""
+    return asyncio.create_task(asyncio.to_thread(workspaces.move_left))
 
 
 async def _keep_emptying_trash(workspaces: Workspaces) -> None:

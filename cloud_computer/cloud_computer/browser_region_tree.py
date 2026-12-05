@@ -3,18 +3,12 @@
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
 
-from browser_use.dom.enhanced_snapshot import (  # pyright: ignore[reportMissingTypeStubs] - browser_use ships no type stubs
-    REQUIRED_COMPUTED_STYLES,
-)
 from browser_use.dom.views import (  # pyright: ignore[reportMissingTypeStubs] - browser_use ships no type stubs
     EnhancedDOMTreeNode,
     NodeType,
     SerializedDOMState,
     SimplifiedNode,
 )
-
-if "text-decoration-line" not in REQUIRED_COMPUTED_STYLES:
-    REQUIRED_COMPUTED_STYLES.append("text-decoration-line")
 
 type NodeKey = tuple[str, int]
 

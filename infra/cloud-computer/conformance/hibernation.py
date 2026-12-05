@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from run import ask, task_display, wait_for_service
+from run import ask, give_back_this_months_hours, task_display, wait_for_service
 
 PYTHON = "/opt/cloud-computer/current/.venv/bin/python"
 CONTROL = "/run/cloud-computer-control/control.sock"
@@ -116,7 +116,7 @@ def verify(key: str) -> None:
     assert os.getuid() == 0
     run("systemctl", "stop", "cloud-computer", "cloud-computer-terminal")
     Path("/opt/cloud-computer/hibernation").touch()
-    Path("/data/task-leases/ceiling-month").unlink(missing_ok=True)
+    give_back_this_months_hours()
     run("systemctl", "start", "cloud-computer-control", "cloud-computer-terminal", "cloud-computer")
     wait_for_service(key)
     ask("/tasks/claim", OWNER, key, expect=200)

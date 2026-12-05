@@ -275,13 +275,16 @@ class Chrome:
         )
         port, path = await self._listening_at(port_file)
         self._browser_socket = f"ws://127.0.0.1:{port}{path}"
+        await self._ready_before_browsing()
+        return f"http://127.0.0.1:{port}"
+
+    async def _ready_before_browsing(self) -> None:
         if self._signer is not None:
             self._signing = await RequestSigning.started(self._signer, self._browser_socket)
         left_out = self._leave_out()
         self.extensions = await self._load_extensions(
             [each for each in extension_folders(EXTENSIONS) if extension_id(each) not in left_out]
         )
-        return f"http://127.0.0.1:{port}"
 
     def command(self, platform: str = sys.platform) -> tuple[list[str], dict[str, str]]:
         """The command line and environment this Chrome starts with on `platform`: only the

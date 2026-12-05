@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from cloud_computer.app import create_app
 from cloud_computer.browser import Browser
-from cloud_computer.browsers import Browsers, OwnedBrowser
+from cloud_computer.browsers import OwnedBrowser
 from cloud_computer.keys import hash_of
 from cloud_computer.screen import Control
 from cloud_computer.turns import Turns
@@ -57,7 +57,7 @@ def test_a_request_waits_out_a_freeze_under_way_and_finds_its_pages_running() ->
             None, cast(Browser, pages), Control(), cast(Turns, None), asyncio.Lock(), 0
         )
         async with entry.frost:
-            request = asyncio.ensure_future(Browsers._thaw(cast(Browsers, None), entry))  # pyright: ignore[reportPrivateUsage] - the step a request takes before it runs
+            request = asyncio.ensure_future(entry.wait_unfrozen())
             await asyncio.sleep(0.05)
             waited = not request.done()
             await pages.set_pages_state("frozen")

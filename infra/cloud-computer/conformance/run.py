@@ -799,6 +799,11 @@ def wait_for_service(key: str) -> None:
     raise SystemExit("the service didn't start within 2 minutes")
 
 
+def give_back_this_months_hours() -> None:
+    """Lifts the hour ceiling the quiesce check left, as a start of the machine would."""
+    Path("/data/task-leases/ceiling-month").unlink(missing_ok=True)
+
+
 def ready(key: str) -> None:
     """The service up and its storage set as the engine sets it on meeting the machine."""
     wait_for_service(key)
