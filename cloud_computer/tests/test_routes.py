@@ -29,12 +29,33 @@ def _models(annotation: Any) -> tuple[type[BaseModel], ...]:
     return ()
 
 
+# Browser routes under no control of the browser, each with why. A new browser route is input
+# (`_acts`, `_browser`) or reads (`_reads`); this list only shrinks.
+UNCONTROLLED = {
+    "/browser/release": "the user deciding a page their task parked",
+    "/parked/release": "the user deciding a page their task parked",
+    "/parked/show": "the user deciding a page their task parked",
+    "/computer/screenshot": "a capture, which takes control itself (captures.py)",
+    "/computer/page-pdf": "a capture, which takes control itself (captures.py)",
+    "/screen/ticket": "opens the Screen for the user",
+    "/screen/teaching/start": "the user's own demonstration on the Screen",
+    "/screen/teaching/status": "the user's own demonstration on the Screen",
+    "/screen/teaching/finish": "the user's own demonstration on the Screen",
+    "/screen/teaching/delete": "the user's own demonstration on the Screen",
+}
+
+
 def test_every_route_the_service_registers_is_declared_and_no_other(data_dir: Path) -> None:
     registered = _registered(data_dir)
 
-    assert sorted(registered) == sorted(ROUTES)
+    assert sorted(registered) == sorted(ROUTES), (
+        "declare each route the service serves once in cloud_computer/routes.py's table, and"
+        " serve every route it declares"
+    )
     for path, route in registered.items():
-        assert route.methods == {ROUTES[path].method}, path
+        assert route.methods == {ROUTES[path].method}, (
+            f"{path}: serve it with the method its line in routes.py declares"
+        )
 
 
 def test_each_route_declares_its_endpoints_request_and_answers(data_dir: Path) -> None:
@@ -45,10 +66,16 @@ def test_each_route_declares_its_endpoints_request_and_answers(data_dir: Path) -
             model for each in signature.parameters.values() for model in _models(each.annotation)
         ]
         if bodies:  # an endpoint reading its body by hand declares the model it reads with
-            assert bodies == [declared.request], path
+            assert bodies == [declared.request], (
+                f"{path}: annotate the endpoint's body with the request model its line in"
+                " routes.py declares, or change that line"
+            )
         answers = _models(signature.return_annotation)
         if answers:  # one answering a raw response declares the models it answers with
-            assert answers == declared.answers, path
+            assert answers == declared.answers, (
+                f"{path}: annotate the endpoint's answer with the models its line in routes.py"
+                " declares, or change that line"
+            )
 
 
 def test_the_table_is_consistent() -> None:
@@ -72,11 +99,24 @@ def test_the_table_is_consistent() -> None:
                  and (route.request is not None or route.lease != "none")),
                 ("served asleep yet counted as passive", route.asleep == "served"
                  and route.passive != "never"),
+                ("a browser route under no control: declare it with _acts or _reads, or name it"
+                 " in this test's UNCONTROLLED with why", browser and route.control == "none"
+                 and route.path not in UNCONTROLLED),
             )
             if wrong
         ]  # fmt: skip
 
-    assert {path: problems(route) for path, route in ROUTES.items() if problems(route)} == {}
+    assert {path: problems(route) for path, route in ROUTES.items() if problems(route)} == {}, (
+        "fix each route's line in cloud_computer/routes.py as its problem below says"
+    )
+    stale = {
+        path
+        for path in UNCONTROLLED
+        if path not in ROUTES or (ROUTES[path].surface, ROUTES[path].control) != ("browser", "none")
+    }
+    assert stale == set(), (
+        "remove these from UNCONTROLLED: no longer browser routes under no control"
+    )
 
 
 def test_every_websocket_refuses_a_caller_without_the_key(data_dir: Path) -> None:
