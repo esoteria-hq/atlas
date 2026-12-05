@@ -6,4 +6,4 @@ disable-model-invocation: true
 
 # Exhaust the Design Space
 
-It also applies to product design decisions where user experience depends on feel, not logic. Build the prototypes with the `prototype` skill, side by side behind one switcher, and keep them throwaway.
+It also applies to product design decisions where user experience depends on feel, not logic. Build the prototypes by reading `.claude/skills/prototype/SKILL.md` and following it, side by side behind one switcher, and keep them throwaway.

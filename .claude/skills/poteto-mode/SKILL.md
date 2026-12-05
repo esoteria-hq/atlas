@@ -78,9 +78,9 @@ A large or cross-cutting change with no clear fit (a migration across many call 
 - Long or unwatched work: a decision log with the **show-me-your-work** skill. A task to drive to
   a checkable end with nobody watching: the Autonomous run playbook.
 
-`how`, `why`, `architect`, `interrogate`, `teach`, `recall` and the `principle-*` skills run only
-when the developer types them, so the Skill tool can't start them: read
-`.claude/skills/<name>/SKILL.md` and follow it.
+Every skill in `.claude/skills/` runs only when the developer types it, so the Skill tool can't
+start one: for each skill this file or a playbook names, read `.claude/skills/<name>/SKILL.md` and
+follow it.
 
 ## Principles
 

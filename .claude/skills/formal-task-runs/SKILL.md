@@ -54,7 +54,7 @@ expects TLC to report the property it names. Any other result fails.
 
 ## Read a violation
 
-Read TLC's output with `/statechart` (it charts a model in `formal/` and gives the shortest path
+Read TLC's output by following `.claude/skills/statechart/SKILL.md` (it charts a model in `formal/` and gives the shortest path
 to each broken rule). Retell the path to the user as steps in the code's words, one line each,
 with the task's status, owner and epoch after each. Each action is one of these:
 
@@ -98,7 +98,7 @@ When covered code changed:
    model and moves `sync` to HEAD, and commit the record on its own, so `sync` names a commit on
    the branch. Move it only after the model describes the code at HEAD.
 
-For drift across many commits, use `/maintain-formal-verification-skill`. The user's flow chart
+For drift across many commits, read `.claude/skills/maintain-formal-verification-skill/SKILL.md` and follow it. The user's flow chart
 in `formal/task_runs/flow/` is drawn from this model; its `README.md` says how to draw it again
 after a change.
 

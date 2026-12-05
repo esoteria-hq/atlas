@@ -14,10 +14,10 @@ final report, and the other items carry on.
 
 1. Read the list back in one message, then begin: each item as you understand it, and anything
    that will need a person (a real account, the microphone, Touch ID, a deploy).
-2. Bring the worktree up to date with `sync-main`. Make the run's folder `.full-send/<run>/`
+2. Bring the worktree up to date: read `.claude/skills/sync-main/SKILL.md` and follow it. Make the run's folder `.full-send/<run>/`
    (`<run>` is the start time, `YYYY-MM-DD-HHMM`; the folder is git-ignored) with `queue.md`, one
    row per item: item, status, owner, branch, PR, head commit, verdict, waiting on. Keep a decision
-   log there with the `show-me-your-work` skill and log every decision below in it.
+   log there with the show-me-your-work skill (read `.claude/skills/show-me-your-work/SKILL.md` and follow it) and log every decision below in it.
 3. For a run you expect to take over an hour, run the `loop` skill with `1h` and the prompt "Audit
    the full-send list run in `.full-send/<run>/` per `.claude/skills/full-send/list.md`, Audit."
 
@@ -26,7 +26,7 @@ final report, and the other items carry on.
 1. **Owner builds.** Start the owner in the background with `isolation: "worktree"`. Its brief
    stands alone: the item in the user's words (a ticket's path when it is one), and this:
 
-   > Run the `full-send` skill as an owner: steps 1, 2, 4 and 5, so the PR is open, proven and
+   > Read `.claude/skills/full-send/SKILL.md` and follow it as an owner: steps 1, 2, 4 and 5, so the PR is open, proven and
    > green. Skip step 3 and steps 6 and 7: the coordinator reviews, verifies and merges. You can't
    > reach the user; when the skill says to ask, stop and report `BLOCKED` with the question.
    > Report: the PR link, the head commit, `git merge-base origin/main HEAD`, the patch-id
@@ -36,8 +36,8 @@ final report, and the other items carry on.
    Items run side by side, each from `main`. An item that needs another item's change waits until
    that one merges ("full send") or is reported as waiting on it ("full stop").
 2. **You verify.** When an owner reports, start in one message:
-   - a reviewer that runs the `review` skill over the PR's diff;
-   - a `swarm` of verifiers on the reported head commit, one slice per case the item names, plus
+   - a reviewer that reads `.claude/skills/review/SKILL.md` and follows it over the PR's diff;
+   - a swarm of verifiers (read `.claude/skills/swarm/SKILL.md` and follow it) on the reported head commit, one slice per case the item names, plus
      one lane that drives the main case on `origin/main` first, so a bug is seen failing there and
      passing on the head. For a screen change that lane also checks the PR's `## Before and after`
      pictures show the screens the description claims, on main and on the head.

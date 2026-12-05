@@ -37,7 +37,7 @@ alone with literal arguments.
 
 1. **Restate the goal.** Write the user's goal, the problem behind it and the smallest change you
    expect to meet it. If the evidence rules out what they asked for, show it and stop (Asking).
-   Bring the worktree up to date with the `sync-main` skill and start a branch named for the
+   Bring the worktree up to date by reading `.claude/skills/sync-main/SKILL.md` and following it, and start a branch named for the
    change. Several related fixes in one request share one branch and one PR.
 2. **Build and prove it with poteto-mode.** Read `.claude/skills/poteto-mode/SKILL.md`, pick the
    playbook for this kind of work (bug fix, feature, refactoring, perf issue) and follow its steps
@@ -49,7 +49,7 @@ alone with literal arguments.
 3. **Get a verdict from agents that didn't write it.** (An item's owner in a list skips this step:
    the coordinator runs it.) Spawn two fresh subagents in one message, each briefed with the goal, the
    branch and the merge base:
-   - a reviewer that runs the `review` skill (Standards and Spec) over the diff;
+   - a reviewer that reads `.claude/skills/review/SKILL.md` and follows it (Standards and Spec) over the diff;
    - a verifier in its own worktree at the branch head that brings up its own `verify-atlas` run
      (in that worktree's Linux container unless a case needs the Mac), drives the load-bearing
      cases from the request, and reports `PASS`, `ISSUES` (every issue it can show, with

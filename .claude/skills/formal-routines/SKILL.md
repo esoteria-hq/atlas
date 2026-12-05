@@ -71,7 +71,7 @@ It installs the pinned Java and TLC the first time, checks the model, then appli
 
 TLC prints the shortest trace to the bad state. Retell it to the user as steps in the code's
 words, one line each, with what changed after each (the switch, the goal, the fence, each run).
-To see it as a chart of the user's flow, use the `/statechart` skill on the model (the flow chart
+To see it as a chart of the user's flow, read `.claude/skills/statechart/SKILL.md` and follow it on the model (the flow chart
 in `formal/routines/flow/` is one). Each action is one of these:
 
 | Action | Code |
@@ -115,7 +115,7 @@ When covered code changed:
    `sync` names a commit on the branch. Move it only after the model describes the code at HEAD.
    `covers --update` rewrites every model's record: commit only the ones you checked.
 
-For drift across many commits, use `/maintain-formal-verification-skill`.
+For drift across many commits, read `.claude/skills/maintain-formal-verification-skill/SKILL.md` and follow it.
 
 ## What it leaves out
 

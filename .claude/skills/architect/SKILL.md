@@ -7,16 +7,17 @@ disable-model-invocation: true
 # Architect
 
 Sketch types, signatures and module boundaries with `NotImplementedError` bodies and pseudocode.
-Build the sketch from competing candidates, then fill in code against the chosen one. The
-`codebase-design` skill holds the vocabulary for judging a module (depth, seams, interface).
+Build the sketch from competing candidates, then fill in code against the chosen one.
+`.claude/skills/codebase-design/SKILL.md` holds the vocabulary for judging a module (depth, seams, interface).
 
 Open a todo list with one entry per phase: Ground, Sketch, Agree, Implement, Scrap.
 
 ## Phase A: Ground
 
-Build a real mental model of every part the new code touches. Run the **how** skill over it;
-naming a file isn't grounding. If the design moves ownership or layering, also run the **why**
-skill on the existing shape so its reasons become constraints, not guesses. Check the boundaries
+Build a real mental model of every part the new code touches. Read `.claude/skills/how/SKILL.md` and follow
+it over that code;
+naming a file isn't grounding. If the design moves ownership or layering, also read
+`.claude/skills/why/SKILL.md` and follow it on the existing shape so its reasons become constraints, not guesses. Check the boundaries
 Atlas enforces: the import layers in `pyproject.toml` (`[tool.importlinter]`) and the wire
 contracts in `atlas/api/contracts/`.
 
@@ -52,8 +53,8 @@ The result is one design package, with the rationale shaped per
 
 By default, go straight to implementation. When the developer asks for a checkpoint ("stop and
 show me first"), show the design and wait. Either way the sketch can land as its own commit
-(**foundational-thinking**, scaffold first). For adversarial pressure before implementing, run
-the **interrogate** skill on the sketch. If the developer pushes back on the shape, treat it as
+(**foundational-thinking**, scaffold first). For adversarial pressure before implementing, read
+`.claude/skills/interrogate/SKILL.md` and follow it on the sketch. If the developer pushes back on the shape, treat it as
 Phase A evidence: re-ground and redo Phase B before writing more code.
 
 ## Phase D: Implement against the sketch
@@ -75,7 +76,7 @@ If implementation keeps producing friction the sketch can't absorb, throw the sk
 - Two or more Phase D deviations of the same shape.
 
 A few edge cases don't condemn a design; complexity in the data is not complexity in the design.
-To scrap: run **how** over what's built, redesign as if the new constraints were there from day
+To scrap: read `.claude/skills/how/SKILL.md` and follow it over what's built, redesign as if the new constraints were there from day
 one, subtract first (**subtract-before-you-add**: the new sketch is smaller before it grows), and
 return to Phase B.
 

@@ -26,7 +26,7 @@ Much existing desktop code predates these rules (it has many `JSON.parse(...) as
 | Boundary validation | Parse where data crosses in, into a named type. Data the desktop kept itself (`localStorage`, the page copy in IndexedDB, files in `~/.atlas`) may come from an older version of the app, so narrow it from `unknown`. `Record<string, unknown>` (however spelled) stops at that parse. Trust types inside. |
 | Derived types | Reach for `Pick`/`Omit`/`Parameters`/`ReturnType`/`Awaited`/`typeof` before declaring a new interface. |
 | Object args | Pass objects, not positional, so argument order is self-documenting. Skip on hot paths (per-frame render, tokenizers, parsers). |
-| Real tests | Don't mock what you can run. Prefer the framework's real test primitives (Vitest, Testing Library), and verify UI in a running build (the `verify-atlas` skill). Mock only what you can't run locally. |
+| Real tests | Don't mock what you can run. Prefer the framework's real test primitives (Vitest, Testing Library), and verify UI in a running build (read `.claude/skills/verify-atlas/SKILL.md` and follow it). Mock only what you can't run locally. |
 | Logs | Warnings and errors reach the desktop's log (`main/log-file.ts`, scrubbed by `main/log-redaction.ts`). Log enough to debug from an id, never what the user said or typed, and no stray `console.log` in shipped code. |
 
 Examples: `references/patterns.md`.

@@ -47,7 +47,7 @@ property it names. Any other result fails.
 
 ## Read a violation
 
-TLC prints the shortest trace to the bad state. Read it with `/statechart` to see the path in
+TLC prints the shortest trace to the bad state. Read it by following `.claude/skills/statechart/SKILL.md` to see the path in
 the user's words, and retell it as steps in the code's words, one line each, with the state
 after each: the card's status, whether a payment was asked for (`asks`), what the site charged
 (`charges`), and the user's last word. Each action is one of these:
@@ -100,7 +100,7 @@ When covered code changed:
 The user-flow chart in `formal/money/flow/` is drawn from the same model; its `README.md` says
 how to draw it again after a change.
 
-For drift across many commits, use `/maintain-formal-verification-skill`.
+For drift across many commits, read `.claude/skills/maintain-formal-verification-skill/SKILL.md` and follow it.
 
 ## What it leaves out
 

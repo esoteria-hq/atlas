@@ -91,7 +91,7 @@ whether an answer is under way, what was typed). Each action is one of these:
 | `WindowPasses(k)`, `Upkeep` | the `REMAP_WINDOW` timer's `drop`; `secure_form_fills.drop_ended` in each upkeep pass (`api.own_work`) |
 | `Restart` | the engine stops: `_ANSWERING` and `_HELD` are memory; `submission_started_at` and the hand-over are kept in the profile; running work is claimed again |
 
-To show the user a violation as a chart, run `/statechart` by name on the model with
+To show the user a violation as a chart, read `.claude/skills/statechart/SKILL.md` and follow it on the model with
 `formal/sign_ins/flow/Flow.cfg` and `view.ts`; `formal/sign_ins/flow/README.md` has the command
 that draws the committed chart.
 
@@ -118,7 +118,7 @@ When covered code changed:
    names a commit on the branch. Move it only after the model describes the code at HEAD; keep
    other models' records as they were unless you checked them too.
 
-For drift across many commits, use `/maintain-formal-verification-skill`.
+For drift across many commits, read `.claude/skills/maintain-formal-verification-skill/SKILL.md` and follow it.
 
 ## What it leaves out
 

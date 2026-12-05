@@ -24,7 +24,7 @@ For each fact the change's safety depends on, get it as far down this list as is
 2. You pointed at the line. A real `file:line`, or the library's own source.
 3. You showed the bad case can't happen. You walked the failure step by step and it doesn't reach.
 4. You ran it. A script or test that calls the real code and fails loud if you're wrong.
-5. You reproduced it in the running app (the `verify-atlas` skill).
+5. You reproduced it in the running app (read `.claude/skills/verify-atlas/SKILL.md` and follow it).
 
 Step 4 is usually one small script that imports the same library the app ships and calls the exact function you're worried about. Run Python through `scripts/test.sh` or `uv run`, so it never touches a real `~/.atlas`.
 
@@ -45,6 +45,6 @@ Step 4 is usually one small script that imports the same library the app ships a
 - **Cleared.** What you checked and why it's fine.
 - **Before you merge.** The cheapest test or repro that catches the real bug, including the script you wrote.
 
-Write it through the `unslop` skill, cite real code, and strip anything private before it goes anywhere public.
+Write it through the unslop skill (read `.claude/skills/unslop/SKILL.md` and follow it), cite real code, and strip anything private before it goes anywhere public.
 
 **Reply:** the writeup above, with the one safety fact either proven or marked unproven.

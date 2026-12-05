@@ -74,7 +74,7 @@ When covered code changed:
    and commit the record on its own, so `sync` names a commit on the branch. Move it only after
    the model describes the code at HEAD.
 
-For drift across many commits, use `/maintain-formal-verification-skill`.
+For drift across many commits, read `.claude/skills/maintain-formal-verification-skill/SKILL.md` and follow it.
 
 ## What it leaves out
 

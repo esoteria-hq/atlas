@@ -68,7 +68,7 @@ of the theorem it names to fail. The second holds the real code to the table.
    `scripts/formal.py covers --update` and commit the record on its own, so `sync` names a
    commit on the branch.
 
-For drift across many commits, use `/maintain-formal-verification-skill`.
+For drift across many commits, read `.claude/skills/maintain-formal-verification-skill/SKILL.md` and follow it.
 
 ## What it leaves out
 

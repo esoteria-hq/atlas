@@ -57,7 +57,7 @@ about 25 seconds: the model has about 84,000 distinct states.
 TLC prints the shortest trace to the bad state. Retell it to the user as steps in the code's
 words, one line each, with what changed after each (the campaign's status and revision, the
 card, where its request is, how many emails reached the person). Then read it again with
-`/statechart` (`formal/campaigns/flow/README.md` has its command for this model); its report
+`.claude/skills/statechart/SKILL.md` and follow it (`formal/campaigns/flow/README.md` has its command for this model); its report
 numbers the same path in the user's words. Each action is one of these:
 
 | Action | Code |
@@ -100,7 +100,7 @@ When covered code changed:
    its own, so `sync` names a commit on the branch. Move it only after the model describes the
    code at HEAD. The command rewrites every model's record: keep only `formal/campaigns`'s.
 
-For drift across many commits, use `/maintain-formal-verification-skill`.
+For drift across many commits, read `.claude/skills/maintain-formal-verification-skill/SKILL.md` and follow it.
 
 ## What it leaves out
 
