@@ -1,7 +1,8 @@
 """Seed a verify-atlas run with the work Marketing's and Operations' `Atlas noticed` look for, so
 their pages offer Weekly competitor brief and Overdue tasks without a model or the web:
 
-- Fieldline's Rolodex page, labelled a competitor on the user's word, and a routine watching
+- Fieldline's Rolodex page at `fieldline.com`, labelled a competitor on the user's word (both
+  added to the page seed-deal-stages.py wrote, when it ran first), and a routine watching
   `www.fieldline.com/pricing` whose runs read it three days ago and again yesterday, changed;
 - four Open items past their deadline, made by a finished chat.
 
@@ -25,8 +26,9 @@ from pathlib import Path
 
 from atlas import config
 from atlas.store import db, open_items, routine_suggestions, routines, sessions, tasks
-from atlas.store.rolodex_pages import Change, write
+from atlas.store.rolodex_pages import Change, read, write
 from atlas.store.rolodex_people import with_top_block
+from atlas.store.rolodex_top_block import split_page, top_fields
 
 # Writes test data, so only into the profile ATLAS_HOME names: never the developer's own ~/.atlas.
 _HOME = os.environ.get("ATLAS_HOME", "").strip()
@@ -77,24 +79,31 @@ def watched_run(
     )
 
 
+def fieldline_a_competitor() -> Change:
+    path = "companies/fieldline.md"
+    page = read(path)
+    if page is None:
+        fields: dict[str, object] = {
+            "kind": "company",
+            "name": "Fieldline",
+            "domains": ["fieldline.com"],
+        }
+        body, base = "\n# Fieldline\n", None
+    else:
+        raw, body = split_page(page.text)
+        fields = dict(top_fields(raw or "") or {})
+        base = page.version
+    for key, value in (("domains", "fieldline.com"), ("labels", "competitor")):
+        held = list(fields.get(key) or [])
+        fields[key] = held if value in held else [*held, value]
+    fields["updated"] = datetime.date.today()
+    return Change(path, with_top_block(fields, body), base)
+
+
 def main() -> None:
     now = time.time()
     write(
-        [
-            Change(
-                "companies/fieldline.md",
-                with_top_block(
-                    {
-                        "kind": "company",
-                        "name": "Fieldline",
-                        "domains": ["fieldline.com"],
-                        "labels": ["competitor"],
-                        "updated": datetime.date.today(),
-                    },
-                    "\n# Fieldline\n",
-                ),
-            )
-        ],
+        [fieldline_a_competitor()],
         by="atlas",
         why="seed-noticed-areas.py",
         users_word="Fieldline is a competitor.",
