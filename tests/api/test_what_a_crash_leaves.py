@@ -250,3 +250,25 @@ def test_a_crashed_or_killed_runs_total_is_its_model_calls_alone_as_an_ended_run
         for running in (crashed, killed):
             run = runs.find(database, running.id)
             assert run is not None and run.usage == SPENT
+
+
+def test_a_run_the_engine_was_killed_during_mid_call_is_not_marked_corrected() -> None:
+    with closing(connect()) as database:
+        task = card_work(database)
+        running = _running(database, task, now=10)
+        token = runs.current.set(running)
+        try:
+            body: dict[str, object] = {
+                "model": "gpt-6-luna",
+                "input": [],
+                "prompt_cache_key": f"x:{task.session_id}",
+            }
+            traces.begin(database, body, model="gpt-6-luna", now=12)
+        finally:
+            runs.current.reset(token)
+
+        _engine_starts_again()
+
+        (call,) = traces.calls(database, running.id)
+        assert call.status == "cut"
+        assert "corrected" not in run_marks.marks_of(database, running.id)
