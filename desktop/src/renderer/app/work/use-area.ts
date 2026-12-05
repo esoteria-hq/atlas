@@ -1,7 +1,7 @@
 // One area's share of what the window already reads (FIX-SPEC-R6 S4): its needs, its acts, its
 // routine suggestions, its apps, its starters and its money. `areaView` is the pure part, for the
-// tests; `useArea` feeds it the queries the app already has. `useStoppedIn` reads only the needs
-// (and the connectors that name their apps), for the rail's pause mark.
+// tests; `useArea` and `useAreas` (the Work page's four) feed it the queries the app already has.
+// `useAreaNeeds` reads only what places a need in an area, for the rail's counts and pause marks.
 import type { FinancialSummary, SkillView } from "../../../contract/generated";
 import { type Connector, useConnectors } from "../../api/connectors";
 import { useFinancial } from "../../api/financial";
@@ -16,7 +16,7 @@ import {
   areaOfConnector,
   areaOfNeed,
   areaOfSuggestion,
-  stoppedIn,
+  needsIn,
 } from "./area-of";
 import { actKey, type AreaMoney, areaMoney, needKeys } from "./area-money";
 import { type AreaId, areaById, type ListedStarter, startersFor } from "./areas";
@@ -65,7 +65,7 @@ export function placedKeys(reads: AreaReads): Map<string, AreaId> {
 
 export function areaView(id: AreaId, reads: AreaReads): AreaView {
   const area = areaById(id);
-  const needs = reads.needs.filter((need) => !need.heldBy && areaOfNeed(need, reads) === id);
+  const needs = needsIn(id, reads.needs, reads);
   const acts = reads.acts.filter((record) => areaOfAct(record, reads) === id);
   const since = (reads.now ?? Date.now()) - WEEK_MS;
   const mine = reads.connectors.filter((c) => areaOfConnector(c) === id);
@@ -83,32 +83,56 @@ export function areaView(id: AreaId, reads: AreaReads): AreaView {
   };
 }
 
-/** One area from the window's reads: the needs, the Trail's first page, the routine suggestions,
- * the connectors, the skills (`skill.list`, S6), the money and the campaigns' chats. `counted`
- * once the needs and the Trail's first page are read, so a count drawn from them is true. */
-export function useArea(id: AreaId): AreaView & { counted: boolean } {
+/** What places a need in an area: the needs, the connectors and the campaigns' chats. `loaded`
+ * once the needs are read. */
+function useNeedPlaces(): { needs: Need[]; inputs: AreaInputs; loaded: boolean } {
   const { items, loaded } = useNeeds();
   const connectors = useConnectors().data?.connectors ?? [];
+  const campaigns = useCampaigns().data ?? [];
+  return {
+    needs: items,
+    inputs: { connectors, campaignSessions: new Set(campaigns.map((c) => c.session_id)) },
+    loaded,
+  };
+}
+
+/** Every area's reads: the needs, the Trail's first page, the routine suggestions, the connectors,
+ * the skills (`skill.list`, S6), the money and the campaigns' chats. `counted` once the needs and
+ * the Trail's first page are read, so a count drawn from them is true. */
+function useAreaReads(): { reads: AreaReads; counted: boolean } {
+  const { needs, inputs, loaded } = useNeedPlaces();
   const trail = useTrail();
   const suggestions = useRoutineSuggestions().data ?? [];
   const skills = useSkills().data ?? [];
   const summary = useFinancial();
-  const campaigns = useCampaigns().data ?? [];
-  const view = areaView(id, {
-    needs: items,
-    connectors,
-    campaignSessions: new Set(campaigns.map((c) => c.session_id)),
-    acts: trail.data?.pages[0]?.records ?? [],
-    suggestions,
-    skills,
-    summary,
-  });
-  return { ...view, counted: loaded && !trail.isPending };
+  return {
+    reads: {
+      ...inputs,
+      needs,
+      acts: trail.data?.pages[0]?.records ?? [],
+      suggestions,
+      skills,
+      summary,
+    },
+    counted: loaded && !trail.isPending,
+  };
 }
 
-/** How many things Atlas is stopped on in each area, from the needs alone (the rail). */
-export function useStoppedIn(): (id: AreaId) => number {
-  const { items, loaded } = useNeeds();
-  const connectors = useConnectors().data?.connectors ?? [];
-  return (id) => (loaded ? stoppedIn(id, items, { connectors }) : 0);
+/** One area from the window's reads. */
+export function useArea(id: AreaId): AreaView & { counted: boolean } {
+  const { reads, counted } = useAreaReads();
+  return { ...areaView(id, reads), counted };
+}
+
+/** Several areas from one pass over the window's reads, in the order asked: the Work page's. */
+export function useAreas(ids: readonly AreaId[]): { views: AreaView[]; counted: boolean } {
+  const { reads, counted } = useAreaReads();
+  return { views: ids.map((id) => areaView(id, reads)), counted };
+}
+
+/** What needs the user in each area, by the area page's own rule, from the reads that place a
+ * need alone (the rail): nothing until the needs are read. */
+export function useAreaNeeds(): (id: AreaId) => Need[] {
+  const { needs, inputs, loaded } = useNeedPlaces();
+  return (id) => (loaded ? needsIn(id, needs, inputs) : []);
 }

@@ -18,7 +18,7 @@ import { useNavigator } from "../../store/nav";
 import { needYou } from "../connectors/connector-words";
 import { useReadPageAhead } from "../page-reads";
 import { companyLine, initials } from "../rolodex/people-words";
-import { isAreaId, useStoppedIn } from "../work";
+import { isAreaId, useAreaNeeds } from "../work";
 import { ACCOUNT_MENU, type Section, WORK } from "./nav";
 import { RailIcon, StoppedMark } from "./RailIcon";
 import { RailButton, RailCount, railPlace } from "./RailRow";
@@ -56,8 +56,8 @@ class MenuChoice {
 /** Whether Atlas is stopped on something in a work area (S3): the pause mark on its item, and on
  * the Work row while any area has it. A work area shows no count, only this mark. */
 function useStoppedInArea(): (section: Section) => boolean {
-  const stoppedIn = useStoppedIn();
-  return (section) => isAreaId(section) && stoppedIn(section) > 0;
+  const needsIn = useAreaNeeds();
+  return (section) => isAreaId(section) && needsIn(section).some((need) => need.when === "now");
 }
 
 /** The rail's one Work row: its menu opens beside the rail with the five areas, each with its icon

@@ -126,10 +126,14 @@ export function areaOfFile(file: { kind: string }): AreaId | null {
   return MADE_KINDS.has(file.kind) ? "make" : null;
 }
 
-/** How many things Atlas is stopped on in `area`, from the needs list alone: the rail's pause
- * mark (S3). A held card is part of its blocker and is not counted, as everywhere (R70). */
+/** What needs the user in `area`: the one rule an area page, its card on the Work page and its
+ * row in the rail all count by. A held card is part of its blocker and is not counted, as
+ * everywhere (R70). */
+export function needsIn(area: AreaId, needs: readonly Need[], inputs: AreaInputs): Need[] {
+  return needs.filter((need) => !need.heldBy && areaOfNeed(need, inputs) === area);
+}
+
+/** How many things Atlas is stopped on in `area`: the rail's pause mark (S3). */
 export function stoppedIn(area: AreaId, needs: readonly Need[], inputs: AreaInputs): number {
-  return needs.filter(
-    (need) => !need.heldBy && need.when === "now" && areaOfNeed(need, inputs) === area,
-  ).length;
+  return needsIn(area, needs, inputs).filter((need) => need.when === "now").length;
 }
