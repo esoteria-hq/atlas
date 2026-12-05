@@ -19,7 +19,7 @@ from atlas.tools.registry import definitions
 from tests.api.action_decisions import commit
 from tests.api.action_decisions import result as reviewed
 from tests.api.google_accounts import connect_google
-from tests.api.rpc import Rpc
+from tests.api.rpc import Rpc, RpcError
 from tests.api.tool_results import result_item
 from tests.fakes.documents import pdf_with
 from tests.fakes.fake_google import FakeGoogle
@@ -351,3 +351,63 @@ def test_only_a_permission_refusal_from_docs_says_google_doesnt_let_atlas_open_t
     result = read(fake_openai, rpc, "plan-7")
 
     assert result == {"error": told}
+
+
+HIDDEN_FROM_ROUTINES = (
+    "Google Drive tells Atlas of changes only to the files Atlas made in this account, so a routine"
+    " can't start when plan-7 changes. Run it on a schedule instead, reading the file by its link"
+    " each time."
+)
+
+
+def routine_on(connection_id: str, file_id: str) -> Json:
+    return {
+        "name": "Plan changed",
+        "instruction": "Summarise what changed in the account plan.",
+        "enabled": False,
+        "trigger": {
+            "kind": "event",
+            "source": "google.drive",
+            "connection_id": connection_id,
+            "resource": file_id,
+        },
+    }
+
+
+def test_a_routine_on_a_file_drive_hides_is_refused_as_it_would_never_start(
+    fake_openai: FakeOpenAI, rpc: Rpc, connected: str, fake_google: FakeGoogle
+) -> None:
+    fake_google.drive(USER).add(*users_own(DriveFile("plan-7", "Account plan", GOOGLE_DOC)))
+    saved = routine_on(connected, "plan-7")
+
+    with pytest.raises(RpcError) as refused:
+        rpc.call("routine.save", saved)
+    told = run_tool(
+        fake_openai,
+        rpc,
+        "UpdateRoutine",
+        {
+            "action": "create",
+            "name": saved["name"],
+            "prompt": saved["instruction"],
+            "enabled": False,
+            "trigger": {"type": "event", **saved["trigger"]},
+        },
+    )
+
+    assert refused.value.message == HIDDEN_FROM_ROUTINES
+    assert told == {"error": HIDDEN_FROM_ROUTINES}
+    assert rpc.call("routine.list")["routines"] == []
+
+
+def test_a_routine_on_a_file_an_all_of_drive_account_sees_is_not_refused_as_hidden(
+    rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
+) -> None:
+    account = connect_google(rpc, browser, fake_google, USER, scopes=[*GOOGLE_SCOPES, ALL_OF_DRIVE])
+    fake_google.drive(USER).add(*users_own(DriveFile("plan-7", "Account plan", GOOGLE_DOC)))
+
+    try:
+        rpc.call("routine.save", routine_on(account, "plan-7"))
+    except RpcError as error:
+        assert error.message != HIDDEN_FROM_ROUTINES
+    assert not [r for r in fake_google.requests if r.url.path.endswith("/files/plan-7")]
