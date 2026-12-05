@@ -106,6 +106,9 @@ class _AdminGate:
     link: Callable[[OAuthApp, str, str], str]
     # Whether the rep is also shown the provider's own words.
     quotes: bool = False
+    # What the user is told for a plain `access_denied`, where the provider sends the same for a
+    # request to the admin as for a no (Microsoft's AADSTS65004); else that they said no.
+    declined: str | None = None
 
     def said(self, name: str, description: str) -> str:
         """What the rep is told: `text`, then the provider's words when it quotes them."""
@@ -130,6 +133,8 @@ _ADMIN_GATES = {
         lambda app, redirect_uri, state: microsoft.admin_consent_url(
             app.client_id, redirect_uri, state
         ),
+        declined="Microsoft didn't connect. If you asked your IT admin to approve Atlas, press"
+        " Connect again once they have.",
     ),
     "navan": _AdminGate(
         navan.needs_admin,
@@ -426,7 +431,8 @@ class SignIns:
             if custom_page is not None:
                 return custom_page
         if returned.admin_consent.lower() == "true":
-            return sign_in_return.APPROVED
+            # Microsoft's refusal comes back with admin_consent=True too, beside its error.
+            return sign_in_return.NOT_APPROVED if returned.error else sign_in_return.APPROVED
         self._forget_expired()
         flow = self._flows.pop(returned.state, None)
         provider = self._providers.get(flow.provider) if flow is not None else None
@@ -567,7 +573,7 @@ class SignIns:
             self.problem = SignInProblem(flow.provider, text, link)
             return Page(200, "Not connected", text, link)
         if returned.error == "access_denied":
-            text = (
+            text = (gate.declined if gate is not None else None) or (
                 f"Not connected: you said no on {name}'s page. You can connect from Atlas any time."
             )
         else:

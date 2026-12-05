@@ -2,7 +2,8 @@
 // desktop app (Google, Microsoft, Slack) comes back to this computer's loopback, where the browser
 // is and no engine listens. Main listens there on a port the system picks and hands each return of
 // a consent page it opened on to that Atlas's root, which checks the state and exchanges the code
-// as for a return of its own, and shows the browser that Atlas's page with its scripts off
+// as for a return of its own, and shows the browser that Atlas's page with its scripts off. An IT
+// admin's return from Microsoft's admin link it answers itself
 // (docs/adr/2026-12-05-the-app-hands-a-sign-ins-return-on-to-atlas-on-another-computer.md).
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { clientHeaders } from "../shared/client-version";
@@ -14,9 +15,21 @@ const LINK_MS = 10 * 60_000;
 /** The engine exchanges the code with the vendor before it answers. */
 const HAND_ON_TIMEOUT_MS = 60_000;
 
-const EXPIRED = page("This link expired or was already used. Start again from Atlas.");
+const EXPIRED = page(
+  "Not connected",
+  "This link expired or was already used. Start again from Atlas.",
+);
 const UNREACHABLE = page(
+  "Not connected",
   "Atlas on your other computer didn't answer, so it couldn't connect. Start again from Atlas.",
+);
+const APPROVED = page(
+  "Approved",
+  "Atlas is approved for your company. Your colleague can connect from Atlas now.",
+);
+const NOT_APPROVED = page(
+  "Not approved",
+  "Atlas isn't approved for your company, so your colleague can't connect it yet.",
 );
 
 export interface SignInRelayPorts {
@@ -59,6 +72,12 @@ export function signInRelay(ports: SignInRelayPorts): SignInRelay {
       (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`)
     ) {
       send(response, 400, EXPIRED);
+      return;
+    }
+    if (url.searchParams.get("admin_consent")?.toLowerCase() === "true") {
+      // An IT admin back from Microsoft's admin link, whose state the app never opened. It carries
+      // no code, so the relay says what Microsoft said and hands nothing on.
+      send(response, 200, url.searchParams.get("error") ? NOT_APPROVED : APPROVED);
       return;
     }
     const state = url.searchParams.get("state") ?? "";
@@ -145,12 +164,12 @@ function why(error: unknown): string {
 
 /** The browser's page when the relay answers itself, in the look of the engine's
  * (`atlas.sign_in_return.Page`). */
-function page(text: string): string {
+function page(heading: string, text: string): string {
   return (
     "<!doctype html><html><head><meta charset='utf-8'><title>Atlas</title>" +
     "<meta name='viewport' content='width=device-width, initial-scale=1'>" +
     "<style>body{font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;" +
     "padding:0 1rem;color:#1a1a1a;overflow-wrap:anywhere}</style></head>" +
-    `<body><h1>Not connected</h1><p>${text}</p></body></html>`
+    `<body><h1>${heading}</h1><p>${text}</p></body></html>`
   );
 }
