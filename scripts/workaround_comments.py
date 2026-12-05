@@ -12,7 +12,10 @@ A word counts only as an excuse uses it: "temporary" before a word like fix or u
 clause (a "temporary folder" is a place); "for now" opening the comment or a sentence, ending its
 clause, or before and, but or until ("a card its run asks for now lands" is not one); "hack" but
 never "Hacker News"; "interim" but not Deepgram's interim results; TODO, FIXME and XXX in
-capitals. Files ruff skips are not read (`suppressions`).
+capitals. Telling history or a stall (`HISTORY`, `STALL`) needs the same record: history lives in
+git, so a comment says what the code does now. "Old Atlas" is a port note on the file's first
+comment and history past it.
+Files ruff skips are not read (`suppressions`).
 """
 
 from __future__ import annotations
@@ -44,6 +47,33 @@ EXCUSE = re.compile(
 )
 # "For now" opening the comment or a sentence, past the comment's own marks (#, //, /*, *).
 OPENING = re.compile(r"(?:\A|[.!?])[\s#/*]*\b(for now)\b", re.IGNORECASE)
+_NO_STATE_CHAR = (
+    r"(?:(?!\b(?:answered|answering|received|taken|heard|have|has|had|holds|stopped)\b)[^.;:(),])"
+)
+STALL = re.compile(
+    r"\bnever checked live\b"
+    r"|\buntil ESO-\d+"
+    r"|\buntil the engine(?:'s\s[^.;:()]{1,30}?)?\s(?:serves|ships|supports|exposes|offers|exists"
+    r"|can|sends an?)\b"
+    rf"|\b(?:engines?|contract|backend)\b{_NO_STATE_CHAR}{{0,40}}?\b(?:not|no|doesn't|don't|isn't"
+    rf"|can't)\b{_NO_STATE_CHAR}{{0,40}}?\byet\b"
+    r"|\bnot\s+(?:in|on)\s+the\s+(?:[\w-]+\s+)?(?:contract|engine)\b[^.;:]{0,10}\byet\b"
+    r"|\bno\s+backend\b[^.;:]{0,20}\byet\b",
+    re.IGNORECASE,
+)
+HISTORY = re.compile(
+    r"\blive 20\d\d-\d\d"
+    r"|\b20\d\d-\d\d-\d\d-\d\d-\d\d-\d\d\b"
+    r"|\b(?:made|kept|stored|written|saved|begun) before\b(?=[^.;:()]{0,60}?\b(?:was|were|existed"
+    r"|rule|renamed?|rework|upgrade|20\d\d-))"
+    r"|\bolder (?:desktop|engine|client|release|app)s?\b"
+    r"|(?<!back to )\b(?:the|a) release before\b(?!\s+(?:this one\s+)?(?:still\s+)?(?:reads|writes"
+    r"|records)\b)"
+    r"|\blegacy\b(?!\s+(?:(?:one|type|runtime|format|completion)s?\b|\.\w))"
+    r"|\bkept so callers\b",
+    re.IGNORECASE,
+)
+PORT_NOTE = re.compile(r"\bold Atlas\b", re.IGNORECASE)
 _RECORD_FILE = re.compile(r"docs/(?:adr|specs)/[\w.-]*\w")
 _LINEAR = re.compile(r"\bESO-\d+\b")
 SPEC_CODE = re.compile(
@@ -69,15 +99,33 @@ class Comment(NamedTuple):
     own_line: bool
 
 
+STOPGAP = "fix the cause"
+PAST = "history lives in git: say what the code does now"
+
+
+class Phrase(NamedTuple):
+    pattern: re.Pattern[str]
+    lead: str
+    in_header: bool = True
+
+
+PHRASES = (
+    Phrase(EXCUSE, STOPGAP),
+    Phrase(OPENING, STOPGAP),
+    Phrase(STALL, STOPGAP),
+    Phrase(HISTORY, PAST),
+    Phrase(PORT_NOTE, PAST, in_header=False),
+)
+
+
 def records(repo: str | None) -> str:
     tracked = "an ADR or spec in docs/adr/ or docs/specs/"
     return f"{tracked}, or a link to an issue or pull request of {repo}" if repo else tracked
 
 
-def fix(repo: str | None) -> str:
+def fix(lead: str, repo: str | None) -> str:
     return (
-        "fix the cause, or name the record that says why it stays in the same comment "
-        f"({records(repo)})"
+        f"{lead}, or name the record that says why it stays in the same comment ({records(repo)})"
     )
 
 
@@ -90,6 +138,7 @@ def problems(root: Path, added: dict[str, list[tuple[int, str]]]) -> list[str]:
             continue
         comments = _comments(root / path, path)
         new = {number for number, _ in lines}
+        header = _header_line(root / path)
         for block in _blocks(comments):
             text = "\n".join(comments[number].text for number in block)
             found += [
@@ -102,12 +151,12 @@ def problems(root: Path, added: dict[str, list[tuple[int, str]]]) -> list[str]:
             if unmet is None:
                 continue
             flagged: set[int] = set()
-            for start, said in _excuses(text):
+            for start, said, lead in _excuses(text, header=header in block):
                 number = block[text.count("\n", 0, start)]
                 if number in new and number not in flagged:
                     flagged.add(number)
                     found.append(
-                        f'{path}:{number}: a comment says "{said}" and {unmet}: {fix(repo)}'
+                        f'{path}:{number}: a comment says "{said}" and {unmet}: {fix(lead, repo)}'
                     )
     return found
 
@@ -154,11 +203,27 @@ def _dead(text: str) -> list[tuple[int, str, str]]:
     return sorted(found)
 
 
-def _excuses(text: str) -> list[tuple[int, str]]:
-    """Where each excuse starts in a comment, and its words."""
-    found = [(excuse.start(), excuse.group(0)) for excuse in EXCUSE.finditer(text)]
-    found += [(opening.start(1), opening.group(1)) for opening in OPENING.finditer(text)]
+def _excuses(text: str, *, header: bool) -> list[tuple[int, str, str]]:
+    """Where each phrase needing a record starts in a comment, its words, and what to do instead."""
+    found = [
+        (match.start(match.lastindex or 0), match.group(match.lastindex or 0), phrase.lead)
+        for phrase in PHRASES
+        if phrase.in_header or not header
+        for match in phrase.pattern.finditer(text)
+    ]
     return sorted(found)
+
+
+def _header_line(file: Path) -> int:
+    """The file's first line past a shebang, where its first comment says what it owns."""
+    try:
+        source = file.read_text(errors="ignore").splitlines()
+    except OSError:
+        return 0
+    for number, line in enumerate(source, start=1):
+        if line.strip() and not (number == 1 and line.startswith("#!")):
+            return number
+    return 0
 
 
 def _comments(file: Path, path: str) -> dict[int, Comment]:

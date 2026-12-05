@@ -359,3 +359,115 @@ def test_codes_that_are_no_spec_old_lines_and_strings_pass(tmp_path: Path) -> No
         'SAID = """A string: ESO-12, FIX-SPEC-R6."""\n',
     )
     assert problems(tmp_path) == []
+
+
+HISTORY = (
+    "history lives in git: say what the code does now, or name the record that says why it stays "
+    f"in the same comment ({RECORDS})"
+)
+
+
+def said(found: list[str] | None) -> list[str]:
+    return [
+        problem.split('a comment says "')[1].split('"')[0]
+        for problem in found or []
+        if 'a comment says "' in problem
+    ]
+
+
+def test_an_added_comment_telling_history_or_a_stall_without_its_record_fails(
+    tmp_path: Path,
+) -> None:
+    repo_on_main(tmp_path, {})
+    on_github(tmp_path)
+    write(
+        tmp_path,
+        "atlas/a.py",
+        "x = 1\n"
+        '# Its words are the user\'s, never "Subagent" (live 2026-11-03).\n'
+        "# The chat blamed a filled-password refusal on loopback addresses (run\n"
+        "# 2026-11-18-08-45-35-29198).\n"
+        "# A step stored before its tool was renamed has the words the tool it calls now has.\n"
+        "# A card made before 2026-11-04 carries the mail service's clock.\n"
+        "# Older desktop apps still read and save the business address from Settings.\n"
+        "# The four from before are rows an older release left.\n"
+        "# As the release before kept an expiry: when, with no wait.\n"
+        "# A legacy browser's hold, which has no task.\n"
+        "# Its documented Create-Sequence, never checked live.\n",
+    )
+    write(
+        tmp_path,
+        "desktop/src/renderer/a.ts",
+        "const a = 1;\n"
+        "/** Retired in brand v5; kept so callers need not change. */\n"
+        "/** Today's reads: none, until the engine serves them. */\n"
+        "/** A Mac's clock read in render, until ESO-308 moves it to useNow. */\n"
+        "/** The engine does not send\n * them yet, so a find is drawn in ink. */\n"
+        "// The engine's field is not in the\n// contract yet; main reads it from its own copy.\n"
+        "// Pages the engine doesn't serve yet read the sample sources.\n"
+        "/** Hiding what was showing plays the capsule's exit (old Atlas's furl and fold). */\n",
+    )
+    found = problems(tmp_path) or []
+    assert said(found) == [
+        "live 2026-11",
+        "2026-11-18-08-45-35",
+        "stored before",
+        "made before",
+        "Older desktop",
+        "older release",
+        "the release before",
+        "legacy",
+        "never checked live",
+        "kept so callers",
+        "until the engine serves",
+        "until ESO-308",
+        "engine does not send\n  * them yet",
+        "engine's field is not in the\n contract yet",
+        "engine doesn't serve yet",
+        "old Atlas",
+    ]
+    assert found[0] == f'atlas/a.py:2: a comment says "live 2026-11" and names no record: {HISTORY}'
+
+
+def test_history_words_in_another_sense_and_a_port_note_on_the_first_lines_pass(
+    tmp_path: Path,
+) -> None:
+    repo_on_main(tmp_path, {"docs/adr/2026-10-01-renames.md": "# Renames\n"})
+    on_github(tmp_path)
+    write(
+        tmp_path,
+        "desktop/src/renderer/a.ts",
+        "// The user's meetings (old Atlas apps/desktop/src/renderer/lib/today-meetings.ts).\n"
+        "const a = 1;\n"
+        "/** The new file is written before anything moves, so a failed write leaves it be. */\n"
+        "/** The chat it started; null until the engine opens it. */\n"
+        "/** Keeps one Glance on disk until the engine confirms it. */\n"
+        "// The new chat's id is held: the engine has not answered yet.\n"
+        "/** How many pauses an engine not answering yet is waited for. */\n"
+        "/** The capsule window as a verify run drives it. */\n"
+        "// The static AppImage runtime: the legacy one needs libfuse2.\n"
+        "// Computer use, deep research and OpenAI's legacy completions take no tools.\n"
+        "// A step stored before its tool was renamed (docs/adr/2026-10-01-renames.md).\n",
+    )
+    write(
+        tmp_path,
+        "atlas/a.py",
+        '"""What the file owns."""\n'
+        "# How long, in seconds, a connection's actions are kept before they are read again.\n"
+        "# The release before reads the check routine's goal.\n"
+        "x = 1\n"
+        "# Woken by one pause's end, a second may have begun before this ran.\n",
+    )
+    write(tmp_path, "atlas/b.py", "#!/usr/bin/env python3\n# Ported from old Atlas's brief.py.\n")
+    assert problems(tmp_path) == []
+
+
+def test_old_atlas_past_the_first_lines_is_history(tmp_path: Path) -> None:
+    repo_on_main(tmp_path, {})
+    write(
+        tmp_path,
+        "atlas/a.py",
+        '"""What the file owns."""\n# Ported from old Atlas\'s brief.py.\nx = 1\n',
+    )
+    write(tmp_path, "desktop/src/a.ts", "const a = 1;\n// As old Atlas drew it.\n")
+    assert where(problems(tmp_path)) == [["atlas/a.py", "2"], ["desktop/src/a.ts", "2"]]
