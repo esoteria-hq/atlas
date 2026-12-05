@@ -167,6 +167,17 @@ def test_an_engine_that_wouldnt_go_is_named_to_the_user_and_the_app_still_goes()
     assert any(line.startswith("RMDir /r") for line in lines[uninstall + 5 :])
 
 
+def test_the_uninstaller_runs_the_steps_the_app_carries_whatever_the_user_set() -> None:
+    lines = _macro(_include(), "customUnInstall")
+
+    uninstall = next(i for i, line in enumerate(lines) if "install.ps1" in line)
+    # Its PowerShell inherits the uninstaller's environment, and in it ATLAS_INSTALL_PARTS would
+    # have install.ps1 run steps from elsewhere.
+    assert lines[uninstall - 1] == (
+        "System::Call 'kernel32::SetEnvironmentVariable(t \"ATLAS_INSTALL_PARTS\", p 0)'"
+    )
+
+
 def _fuses(platform: str, release: bool) -> dict[str, bool] | None:
     done = _run(f"release.releaseFuses({json.dumps(platform)}, {json.dumps(release)})")
     assert done.returncode == 0, done.stderr

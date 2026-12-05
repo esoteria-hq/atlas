@@ -22,6 +22,7 @@ import pytest
 from tests.scripts.install_ps1_harness import (
     GIT_VERSION,
     GITHUB_REFS,
+    GITHUB_REFS_MAIN_FIRST,
     MAIN_COMMIT,
     PARTS,
     Computer,
@@ -567,13 +568,16 @@ def test_pasted_into_powershell_it_installs_and_leaves_that_powershell_open(
     assert (pc.install_dir / "code" / "VERSION").read_text() == "first\n"
 
 
+@pytest.mark.parametrize(
+    "refs", [GITHUB_REFS, GITHUB_REFS_MAIN_FIRST], ids=["main-among-lookalikes", "main-first"]
+)
 def test_pasted_it_runs_the_installer_and_steps_of_the_commit_main_is_on(
-    pc: Computer, tmp_path: Path
+    pc: Computer, tmp_path: Path, refs: bytes
 ) -> None:
     settings = pc.install_dir / "settings"
     settings.write_bytes(f"source={pc.source}\n".encode() + settings.read_bytes())
 
-    with github(tmp_path / "github") as hub:
+    with github(tmp_path / "github", refs) as hub:
         pasted = pc.paste(script=hub.pasted, ATLAS_INSTALL_PARTS="")
 
     assert pasted.stdout.splitlines()[-1] == "still open, exit 0", pasted.stdout + pasted.stderr
@@ -587,19 +591,27 @@ def test_pasted_it_runs_the_installer_and_steps_of_the_commit_main_is_on(
     assert pc.settings()["ref"] == ""
 
 
+@pytest.mark.parametrize(
+    "source",
+    [
+        "https://github.com/esoteria-hq/atlas",
+        "https://github.com/esoteria-hq/atlas.git",
+        "https://github.com/esoteria-hq/atlas/",
+    ],
+)
 def test_pasted_with_no_ref_it_fetches_the_code_at_the_commit_main_is_on(
-    pc: Computer, tmp_path: Path
+    pc: Computer, tmp_path: Path, source: str
 ) -> None:
     """Its code from GitHub at MAIN_COMMIT, which GitHub doesn't have: the fetch fails the same
-    with or without a network."""
+    with or without a network. Atlas's own repository by any of its addresses is the same one."""
     with github(tmp_path / "github") as hub:
-        pasted = pc.paste("-Machine", script=hub.pasted, ATLAS_INSTALL_PARTS="")
+        pasted = pc.paste("-From", source, "-Machine", script=hub.pasted, ATLAS_INSTALL_PARTS="")
 
     assert pasted.stdout.splitlines()[-1] == "still open, exit 6", pasted.stdout + pasted.stderr
     assert lines(pasted.stdout)[-2] == [
         "failed",
         "6",
-        f"couldn't fetch Atlas's code from https://github.com/esoteria-hq/atlas at {MAIN_COMMIT}."
+        f"couldn't fetch Atlas's code from {source} at {MAIN_COMMIT}."
         " Check the address, and that you can reach it.",
     ]
     log = (pc.install_dir / "install.log").read_text(encoding="utf-8")
@@ -626,6 +638,25 @@ def test_pasted_where_github_names_no_commit_for_main_it_ends_6_and_fetches_noth
     else:
         assert f"Atlas install: {says}" in pasted.stderr
     assert hub.requests == ["/repository.git/info/refs?service=git-upload-pack"]
+    assert not (pc.install_dir / ".atlas-install").exists()
+
+
+def test_pasted_again_in_the_same_powershell_after_a_failed_fetch_it_looks_main_up_again(
+    pc: Computer, tmp_path: Path
+) -> None:
+    """A paste that found main's commit but couldn't fetch install.ps1 at it leaves nothing the
+    next paste in that PowerShell takes for the commit."""
+    with github(tmp_path / "github", missing=("install.ps1",)) as hub:
+        pasted = pc.paste(script=hub.pasted, times=2, ATLAS_INSTALL_PARTS="")
+
+    assert pasted.stdout.splitlines()[-2:] == ["still open, exit 6", "still open, exit 6"], (
+        pasted.stdout + pasted.stderr
+    )
+    lookup = [
+        "/repository.git/info/refs?service=git-upload-pack",
+        f"/files/{MAIN_COMMIT}/scripts/install.ps1",
+    ]
+    assert hub.requests == lookup + lookup
     assert not (pc.install_dir / ".atlas-install").exists()
 
 
