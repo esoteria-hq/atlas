@@ -196,16 +196,38 @@ def _learned_from_whatsapp(fake_openai: FakeOpenAI, clock: MovableClock, home: P
     wait_until(lambda: entries_on_disk(home, "MEMORY.md") != [], "the fact kept")
 
 
-def test_what_atlas_knows_says_a_glance_learning_came_from_what_the_user_wrote_on_their_mac(
-    fake_openai: FakeOpenAI, client: TestClient, rpc: Rpc, clock: MovableClock, isolated_home: Path
+@pytest.mark.parametrize(
+    "computers",
+    [
+        FilesComputers(),
+        FilesComputers(mac=False, commands=False, windows_app=True),
+        FilesComputers(engine="linux", mac=False, commands=False),
+    ],
+    ids=["a Mac profile", "a PC profile", "a Linux engine"],
+)
+def test_what_atlas_knows_names_the_mac_a_glance_learning_came_from_whatever_the_profile_runs_on(
+    fake_openai: FakeOpenAI,
+    client: TestClient,
+    rpc: Rpc,
+    clock: MovableClock,
+    isolated_home: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    computers: FilesComputers,
 ) -> None:
     upkeep_checked(clock)
     _send(client, rpc, WHATSAPP)
     _learned_from_whatsapp(fake_openai, clock, isolated_home)
+    monkeypatch.setattr(files_computer, "_computers", computers)
 
     files = rpc.call("memory.files")
 
-    on_the_mac = {"kind": "glance", "title": "Dana Reyes", "to": None, "channel": "WhatsApp"}
+    on_the_mac = {
+        "kind": "glance",
+        "title": "Dana Reyes",
+        "to": None,
+        "channel": "WhatsApp",
+        "computer": "Mac",
+    }
     assert {fact["text"]: fact["source"] for fact in files["business"]["lines"]} == {
         "Only sells annual contracts": on_the_mac
     }
@@ -225,6 +247,8 @@ def test_what_atlas_did_names_the_pc_a_glance_learning_came_from_on_windows(
     _send(client, rpc, WHATSAPP, platform="windows")
     _learned_from_whatsapp(fake_openai, clock, isolated_home)
 
+    [fact] = rpc.call("memory.files")["business"]["lines"]
+    assert fact["source"]["computer"] == "PC"
     records = rpc.call("trail.list", {})["records"]
     assert [r["detail"] for r in records if r["id"].startswith("memory:")] == [
         "From what you wrote on your PC in WhatsApp"
@@ -269,8 +293,11 @@ def test_a_line_learned_from_a_glance_stays_after_the_glance_is_pruned(
         "g-whatsapp",
         "we only do annual contracts now",
     )
-    [fact] = rpc.call("memory.files")["business"]["lines"]
-    assert fact["source"]["kind"] == "glance"
+    files = rpc.call("memory.files")
+    [fact] = files["business"]["lines"]
+    [learned_line] = files["learned"]["lines"]
+    assert (fact["source"]["kind"], fact["source"]["computer"]) == ("glance", computer)
+    assert learned_line["source"]["computer"] == computer
     records = rpc.call("trail.list", {})["records"]
     assert [r["detail"] for r in records if r["id"].startswith("memory:")] == [
         f"From what you wrote on your {computer} in WhatsApp"
