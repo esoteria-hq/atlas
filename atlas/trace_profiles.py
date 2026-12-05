@@ -49,7 +49,9 @@ def opened(
         finally:
             own.close()
         return
-    databases = paths.profile_databases(root) if every else [_database(root, rep or "")]
+    databases = (
+        paths.profile_databases(root) if every else [_database(root, rep or "")]  # allow-word: rep
+    )
     found = [
         Profile(
             path.parent.parent.name, _read_write(path) if writable else _read_only(path), other=True
@@ -80,10 +82,10 @@ def one(name: str, *, root: Path, writable: bool = False) -> Generator[sqlite3.C
         yield found[0].database
 
 
-def langfuse(rep: str | None, *, root: Path) -> LangfuseSettings | None:
-    """Where Traces go: the Langfuse this profile's config.yaml names, or the rep's."""
-    reps = paths.config_file(paths.profile_atlas_home(rep, root)) if rep else None
-    return langfuse_settings(reps)
+def langfuse(name: str | None, *, root: Path) -> LangfuseSettings | None:
+    """Where Traces go: the Langfuse this profile's config.yaml names, or profile `name`'s."""
+    theirs = paths.config_file(paths.profile_atlas_home(name, root)) if name else None
+    return langfuse_settings(theirs)
 
 
 def server_keys(keys: Path = paths.SERVER_KEYS) -> None:
@@ -113,10 +115,10 @@ def since(text: str, *, now: datetime) -> float:
     return (written if written.tzinfo else written.replace(tzinfo=UTC)).timestamp()
 
 
-def _database(root: Path, rep: str) -> Path:
-    path = paths.database(paths.profile_atlas_home(rep, root))
-    if not PROFILE_NAME.fullmatch(rep) or not path.is_file():
-        raise NoProfile(rep)
+def _database(root: Path, name: str) -> Path:
+    path = paths.database(paths.profile_atlas_home(name, root))
+    if not PROFILE_NAME.fullmatch(name) or not path.is_file():
+        raise NoProfile(name)
     return path
 
 

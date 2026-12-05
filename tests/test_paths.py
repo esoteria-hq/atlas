@@ -78,20 +78,22 @@ def test_an_admins_trace_reads_each_profile_under_the_servers_root(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     root = tmp_path / "profiles"
-    for rep in ("ed", "dana"):
-        (root / rep / ".atlas").mkdir(parents=True)
-        sqlite3.connect(root / rep / ".atlas" / "atlas.db").close()
+    for name in ("ed", "dana"):
+        (root / name / ".atlas").mkdir(parents=True)
+        sqlite3.connect(root / name / ".atlas" / "atlas.db").close()
     (root / "fay").mkdir()
-    monkeypatch.setattr(trace_profiles, "langfuse_settings", lambda path: path)
 
-    with trace_profiles.opened(rep=None, every=True, root=root) as every:
+    def settings_in(path: Path | None) -> Path | None:
+        return path
+
+    monkeypatch.setattr(trace_profiles, "langfuse_settings", settings_in)
+
+    with trace_profiles.opened(rep=None, every=True, root=root) as every:  # allow-word: rep
         assert [profile.name for profile in every] == ["dana", "ed"]
-    with trace_profiles.opened(rep="ed", every=False, root=root) as one:
-        assert [profile.name for profile in one] == ["ed"]
-    with (
-        pytest.raises(trace_profiles.NoProfile),
-        trace_profiles.opened(rep="fay", every=False, root=root),
-    ):
+    with trace_profiles.one("ed", root=root) as database:
+        opened_file = database.execute("PRAGMA database_list").fetchone()[2]
+        assert Path(opened_file) == root / "ed" / ".atlas" / "atlas.db"
+    with pytest.raises(trace_profiles.NoProfile), trace_profiles.one("fay", root=root):
         pass
     assert trace_profiles.langfuse("ed", root=root) == root / "ed" / ".atlas" / "config.yaml"
 
@@ -108,8 +110,14 @@ def test_a_checkouts_skills_are_looked_for_in_its_three_skill_folders(
     async def ask(_context: object, call: Callable[[object, object], object]) -> object:
         return call(None, None)
 
-    monkeypatch.setattr(skill_sources, "authorized_roots", lambda _: [("checkout-1", "/work/repo")])
-    monkeypatch.setattr(skill_sources, "whole_cloud_computer", lambda _: object())
+    def roots(_context: object) -> list[tuple[str, str]]:
+        return [("checkout-1", "/work/repo")]
+
+    def computer(_settings: object) -> object:
+        return object()
+
+    monkeypatch.setattr(skill_sources, "authorized_roots", roots)
+    monkeypatch.setattr(skill_sources, "whole_cloud_computer", computer)
     monkeypatch.setattr(skill_sources.cloud_computer_files, "search_files", search)
     monkeypatch.setattr(skill_sources, "ask_whole_cloud_computer", ask)
     context = SimpleNamespace(skill_refresh={}, skill_roots=[], cloud_computer=None)

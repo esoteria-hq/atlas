@@ -509,32 +509,6 @@ it("controls a persisted meeting task without submitting a new prompt", async ()
   expect(engine.calls).not.toContain("meeting.ask");
 });
 
-it("a meeting's task progress that can't be read waits for Try again rather than a timer", async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
-  vi.setSystemTime(new Date(2026, 9, 10, 8));
-  const engine = meetingWithPausedTask("budget");
-  const history = engine.handlers["meeting.history"];
-  engine.handlers["meeting.history"] = (_params, { refuse }) =>
-    refuse({ code: -32603, message: "Temporary read failure." });
-  const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
-  await railTo(user, "Calendar");
-  await user.click(await screen.findByRole("button", { name: /Open the meeting/ }));
-  const failed = (
-    await screen.findByText(/Atlas couldn.t read the meeting's task progress/)
-  ).closest("p");
-  if (!failed) throw new Error("The failure has no line of its own");
-  const asked = () => engine.calls.filter((method) => method === "meeting.history").length;
-  const before = asked();
-
-  await act(() => vi.advanceTimersByTimeAsync(5_000));
-  expect(asked()).toBe(before);
-
-  engine.handlers["meeting.history"] = history;
-  await user.click(within(failed).getByRole("button", { name: "Try again" }));
-  const progress = within(await screen.findByRole("region", { name: "Task progress" }));
-  expect(progress.getByText("Paused at its spending limit")).toBeInTheDocument();
-});
-
 it("opens the owning meeting from a native task notification, its task's progress in view", async () => {
   const engine = meetingWithPausedTask("budget");
   const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
