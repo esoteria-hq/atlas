@@ -29,7 +29,7 @@ import { anywherePorts, localApps } from "./local-apps";
 import { localConnectors } from "./local-connectors";
 import { type LineSocket, openDeviceLine, type SocketEvents } from "./line";
 import { watchOnline } from "./online";
-import { macShell, shellOf, stopTree } from "../mac-commands/shell";
+import { boxShellOf, macShell, shellOf, stopTree } from "../mac-commands/shell";
 import { hasSandboxExec } from "../mac-commands/run";
 import { jobBoxProfile } from "../coding-jobs/box";
 import { CODING_JOBS_FOLDER, macCodingJobs } from "../coding-jobs/jobs";
@@ -116,7 +116,7 @@ export async function startDeviceLine({
       ? macCodingJobs({
           home,
           shell: shellOf(process.platform),
-          boxShell: (command) => ({ program: "/bin/zsh", args: ["-f", "-c", command] }),
+          boxShell: boxShellOf(process.platform),
           env: process.env,
           openCode: () =>
             installedOpenCode({

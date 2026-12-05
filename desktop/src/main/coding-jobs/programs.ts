@@ -16,6 +16,7 @@ import type {
   MacCodingTrouble,
 } from "../../contract/generated";
 import { isRecord, readJson } from "../../shared/narrow";
+import { boxShellOf } from "../mac-commands/shell";
 import { asEntries, type Said, said as message, step, target } from "./transcript";
 
 /** A line a coding agent printed or is told. */
@@ -353,7 +354,7 @@ const codex: Program = {
   process: (spec) => {
     const command =
       installedOrMark(spec) +
-      `cd ${quoted(spec.repository)} && exec /bin/zsh -f -c ${quoted(codexLaunch(spec))}`;
+      `cd ${quoted(spec.repository)} && exec ${launcher(codexLaunch(spec))}`;
     return { command, env: {} };
   },
   // Approvals never asked and Codex's own sandbox off: the job's box is the guard
@@ -458,15 +459,22 @@ const codex: Program = {
   entries: (said) => codexEntries(said),
 };
 
-/** zsh starting Codex's app server: on the user's kept sign-in when Codex has one (`codex login
- * status`, which reads no key from the environment), else, with an OpenAI API key in their
+/** Codex's launch line run by the box's shell (`boxShellOf`), whatever the user's own shell, for
+ * the substitutions and process substitution zsh and bash both have
+ * (cloud_computer/cloud_computer/codex.py does the same in bash). */
+function launcher(script: string): string {
+  const { program, args } = boxShellOf(process.platform)(script);
+  return [program, ...args].map(quoted).join(" ");
+}
+
+/** The script starting Codex's app server: on the user's kept sign-in when Codex has one (`codex
+ * login status`, which reads no key from the environment), else, with an OpenAI API key in their
  * environment (`CODEX_API_KEY`, then `OPENAI_API_KEY`, as `codex exec` read them), signed in with
  * it in memory alone: the credential store `ephemeral` and `account/login/start`, its line built
  * by the shell from the variable and fed straight to Codex, so the key is never written to a file,
  * a log or a command line. With neither it starts on the user's own settings and Codex says it
  * isn't signed in. Which it took is written first; Codex is told its handshake, the sign-in by
- * key, then what the job tells it. zsh whatever the user's shell, for its process substitution
- * (cloud_computer/cloud_computer/codex.py does the same in bash). */
+ * key, then what the job tells it. */
 function codexLaunch(spec: SessionSpec): string {
   const codex = quoted(spec.binary);
   const output = quoted(spec.output);
