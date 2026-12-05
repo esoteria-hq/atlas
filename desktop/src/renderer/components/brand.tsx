@@ -9,7 +9,7 @@ export const LIT_FROM_PX = 40;
 const LIT = { lockup: lockupSmallLit, mark: markSmallLit };
 
 /** The Atlas mark at `size` px. */
-export function Knot({ size = 22 }: { size?: number; crop?: boolean }) {
+export function AtlasMark({ size = 22 }: { size?: number }) {
   return (
     <img
       src={size >= LIT_FROM_PX ? LIT.mark : markSmall}

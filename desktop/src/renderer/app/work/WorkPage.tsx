@@ -13,10 +13,12 @@ import { useRovingList } from "../../components/use-roving-list";
 import { bringIntoView, wholeInView } from "../../lib/scroll-into-view";
 import { nextFrame } from "../../lib/timers";
 import { useGridColumns } from "../../lib/use-columns";
+import { cn } from "../../lib/utils";
 import { useSomethingLit } from "../../store/lit-card";
 import { useNavigator } from "../../store/nav";
 import { useKeysWait, useReachNow } from "../../store/reach";
 import { ConnectMail, HomeMore, HomeSection, useConnectFirstRun } from "../home";
+import { GRID } from "../make";
 import { NeedsList } from "../needs/NeedsList";
 import { $comingBackTo, focusFree, rowLeftDrawn } from "../shell/keep-place";
 import { useScreenMeta } from "../shell/screen-meta";
@@ -242,7 +244,7 @@ function AreaPage({ area }: { area: Area }) {
           <ul
             ref={measure}
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 m-0 grid h-0 list-none grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-4 overflow-hidden p-0"
+            className={cn(GRID, "pointer-events-none absolute inset-x-0 top-0 h-0 overflow-hidden")}
           />
           <Noticed area={area} openings={openings} columns={columns} />
           <StartGallery

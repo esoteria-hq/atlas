@@ -10,6 +10,7 @@ import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { type Area, type ListedStarter, starterMark } from "./areas";
 import { connectorCategory } from "../connectors";
+import { GRID } from "../make";
 import { ConnectTile, connectTilesFor } from "./ConnectTile";
 import type { StartedHere } from "./started-here";
 import { lastMadeOf } from "./starter-order";
@@ -17,10 +18,6 @@ import type { Subject } from "./starter-subject";
 import { StarterSearch, filterStarters } from "./StarterSearch";
 import { StarterTile } from "./StarterTile";
 import { ALL_KINDS, allOf, GALLERY_NAME, MORE_KINDS, SECTION, TABS_NAME } from "./work-words";
-
-export const GRID = "m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-4 p-0";
-
-export const COVER_AT_REST = "shadow-(--shadow-card)";
 
 /** Past this many listed starters the `Find` field shows and the grid holds three rows. */
 export const MANY_STARTERS = 24;

@@ -5,7 +5,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useCustomMcp } from "../../api/custom-mcp";
 import { useLostConnectors } from "../../api/local-connectors";
 import { useSelfHosted } from "../../api/self-hosted";
-import { APP_LOCKUP, Knot, Lockup } from "../../components/brand";
+import { APP_LOCKUP, AtlasMark, Lockup } from "../../components/brand";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { onPcKeyboard } from "../../lib/platform";
@@ -297,7 +297,7 @@ function RailHead({
             className={cn("no-drag flex min-w-0 items-center", folded && "rounded-full")}
             onClick={() => navigator.go("home")}
           >
-            {folded ? <Knot size={20} /> : <Lockup size={RAIL_LOCKUP} />}
+            {folded ? <AtlasMark size={20} /> : <Lockup size={RAIL_LOCKUP} />}
           </button>
           {fold.menu ? (
             <Button

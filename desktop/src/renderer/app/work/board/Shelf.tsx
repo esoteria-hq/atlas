@@ -6,7 +6,7 @@ import { useColumns } from "../../../lib/use-columns";
 import { HomeSection } from "../../home";
 import { allOf, FEWER } from "./board-words";
 import { useFold } from "./board-folds";
-import { BOARD_GRID } from "./Tile";
+import { GRID } from "../../make";
 
 /** What `All N` does: open the rest here, or go where they are all listed. */
 export type ShelfAll = "here" | (() => void);
@@ -67,7 +67,7 @@ export function Shelf<T>({
         )}
       </div>
       {!folded && (
-        <ul ref={grid} className={BOARD_GRID}>
+        <ul ref={grid} className={GRID}>
           {shown.map((item, i) => (
             <Keyed key={keyOf(item)}>{children(item, i)}</Keyed>
           ))}

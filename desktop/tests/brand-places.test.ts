@@ -5,8 +5,8 @@ import { expect, it } from "vitest";
 
 const renderer = resolve(__dirname, "../src/renderer");
 
-const PLACES: Record<string, { Orb?: string[]; Knot?: string[]; Lockup?: string[] }> = {
-  "app/shell/Rail.tsx": { Knot: ["20"], Lockup: ["RAIL_LOCKUP"] },
+const PLACES: Record<string, { Orb?: string[]; AtlasMark?: string[]; Lockup?: string[] }> = {
+  "app/shell/Rail.tsx": { AtlasMark: ["20"], Lockup: ["RAIL_LOCKUP"] },
   "components/takeover.tsx": { Lockup: ["APP_LOCKUP"] },
   "app/home/HomeScreen.tsx": { Orb: ["72", "tight ? 36 : 48"] },
   "app/session/new-chat-invite.tsx": { Orb: ["short ? 36 : 72"] },
@@ -44,8 +44,8 @@ function uses(): Record<string, Record<string, string[]>> {
   const found: Record<string, Record<string, string[]>> = {};
   for (const path of files(renderer)) {
     const file = relative(renderer, path);
-    for (const m of readFileSync(path, "utf8").matchAll(/<(Orb|Knot|Lockup)\b([^>]*)>/g)) {
-      const [, what, props] = m as unknown as [string, "Orb" | "Knot" | "Lockup", string];
+    for (const m of readFileSync(path, "utf8").matchAll(/<(Orb|AtlasMark|Lockup)\b([^>]*)>/g)) {
+      const [, what, props] = m as unknown as [string, "Orb" | "AtlasMark" | "Lockup", string];
       const size = /size=\{([^}]*)\}/.exec(props)?.[1] ?? "(default)";
       ((found[file] ??= {})[what] ??= []).push(size);
     }
@@ -92,7 +92,7 @@ it("draws the lit small cut at 40 px tall and over, the flat cut under (S-39)", 
   for (const [file, kinds] of Object.entries(PLACES)) {
     for (const lockup of kinds.Lockup ?? [])
       expect(["APP_LOCKUP", "RAIL_LOCKUP"], `${file}: ${lockup}`).toContain(lockup);
-    for (const mark of kinds.Knot ?? []) expect(Number(mark), file).toBeLessThan(40);
+    for (const mark of kinds.AtlasMark ?? []) expect(Number(mark), file).toBeLessThan(40);
   }
   expect(Math.round(size * 1.9)).toBeGreaterThanOrEqual(40);
 });

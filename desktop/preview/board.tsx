@@ -20,7 +20,7 @@ import { createNavigator, NavigatorContext } from "../src/renderer/store/nav";
 import type { Person } from "../src/renderer/api/people";
 import type { Routine } from "../src/renderer/api/routines";
 import type { ListedStarter } from "../src/renderer/app/work/areas";
-import { GRID } from "../src/renderer/app/work/StartGallery";
+import { GRID } from "../src/renderer/app/make";
 import { StarterTile } from "../src/renderer/app/work/StarterTile";
 import {
   campaign,
