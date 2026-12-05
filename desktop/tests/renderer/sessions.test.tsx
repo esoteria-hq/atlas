@@ -404,6 +404,34 @@ describe("finding sessions in ⌘K", () => {
   });
 });
 
+describe("a session's earlier messages", () => {
+  it("are read once, however often Show earlier is pressed while they come", async () => {
+    const engine = new FakeEngine();
+    const turns = Array.from({ length: 25 }, (_, n): [MessageRole, string][] => [
+      ["rep", `Question ${n}`],
+      ["atlas", `Answer ${n}`],
+    ]).flat();
+    engine.seed("acme", turns, "Acme");
+    const history = engine.handlers["session.history"];
+    const held: (() => void)[] = [];
+    engine.handlers["session.history"] = (params, reply) => {
+      if (params.before == null) history(params, reply);
+      else held.push(() => history(params, reply));
+    };
+    const { user } = await openSessionPage(engine);
+    await user.click(await screen.findByRole("button", { name: "Acme" }));
+    await within(sessionLog()).findByText("Answer 24");
+
+    const earlier = within(sessionLog()).getByRole("button", { name: "Show earlier messages" });
+    await user.click(earlier);
+    await user.click(earlier);
+    await engineDoes(() => held.forEach((answer) => answer()));
+
+    expect(await within(sessionLog()).findByText("Question 0")).toBeInTheDocument();
+    expect(held).toHaveLength(1);
+  });
+});
+
 describe("deleting a session", () => {
   it("the rep deletes a session once they confirm, and it leaves the list", async () => {
     const engine = new FakeEngine();
