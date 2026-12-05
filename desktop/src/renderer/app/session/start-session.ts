@@ -13,8 +13,8 @@ import type { SessionList } from "../../store/sessions";
 import { useChatStores } from "./chat-context";
 
 /** Asks Atlas `text` in a new session and opens the Session page on it, Back returning to the
- * page the rep was on. While Atlas can't be reached nothing is sent, a toast says why, and false
- * keeps the words where the rep typed them. `onScreen` goes with words said over the window;
+ * page the user was on. While Atlas can't be reached nothing is sent, a toast says why, and false
+ * keeps the words where the user typed them. `onScreen` goes with words said over the window;
  * `from`, the area page the chat is started from, goes with the session. */
 export function startSession(
   chat: Chat,

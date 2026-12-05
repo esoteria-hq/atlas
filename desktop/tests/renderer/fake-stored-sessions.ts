@@ -36,9 +36,10 @@ export class FakeStoredSessions extends Map<string, StoredSession> {
   /** The area page each chat was started from, kept the first time `session.create` says it. */
   private readonly areas = new Map<string, WorkArea>();
 
-  /** The chat was started from `area`'s page: kept once, never changed. */
-  startedFrom(sessionId: string, area: WorkArea | null | undefined): void {
-    if (area && !this.areas.has(sessionId)) this.areas.set(sessionId, area);
+  /** The new chat `sessionId` was started from `area`'s page, kept for good; returns its id. */
+  startedFrom(sessionId: string, area: WorkArea | null | undefined): string {
+    if (area) this.areas.set(sessionId, area);
+    return sessionId;
   }
 
   /**

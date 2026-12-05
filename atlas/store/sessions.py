@@ -5,24 +5,22 @@ tools are `frozen_prompts`'."""
 import json
 import sqlite3
 import time
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Sequence
 from contextvars import ContextVar
 from dataclasses import asdict, dataclass, replace
-from typing import Any, Literal, cast
+from typing import Any, Literal
 
 from atlas import config
 from atlas.credential_values import redact_json, redact_values
 from atlas.pictures import Picture
 from atlas.source_refs import SourceRef, read_sources, sources_json
 from atlas.store import frozen_prompts, saved_results, trace_outbox, traces
-from atlas.store.chat_lifecycles import WORK_AREAS
 from atlas.store.db import transaction
 from atlas.store.display_metadata import DisplayMetadata as DisplayMetadata
 from atlas.store.display_metadata import Rating as Rating
 from atlas.store.display_metadata import chat_display_json, display_json, display_of
 from atlas.store.forgetting import Sessions
 from atlas.store.lifecycles import TASKS
-from atlas.work_areas import WorkArea
 
 type Source = Literal["chat", "compose", "job", "event", "round"]
 type Role = Literal["user", "assistant", "tool"]
@@ -219,55 +217,6 @@ def in_chats(connection: sqlite3.Connection, session_ids: Sequence[str]) -> set[
         tuple(session_ids),
     )
     return {row[0] for row in rows}
-
-
-def started_from(
-    connection: sqlite3.Connection,
-    session_id: str,
-    *,
-    area: WorkArea | None,
-    starter: str | None,
-) -> None:
-    """The chat was started from `area`'s page, with `starter`: each is kept the first time it is
-    given and never changed after."""
-    with transaction(connection):
-        if area is not None:
-            WORK_AREAS.move(connection, session_id, area, sources=("unset",))
-        if starter is not None:
-            connection.execute(
-                "UPDATE sessions SET starter = ? WHERE id = ? AND starter IS NULL",
-                (starter, session_id),
-            )
-
-
-# Each session asked about, with the session of every task up its Subagents' chain: a Subagent's
-# work has the area of the chat it works for.
-_UP_TO_THE_CHAT = (
-    "WITH RECURSIVE up(asked, task_id, parent_id, session_id) AS ("
-    " SELECT t.session_id, t.id, t.parent_id, t.session_id FROM tasks t"
-    " WHERE t.session_id IN ({marks})"
-    " UNION SELECT up.asked, p.id, p.parent_id, p.session_id FROM up"
-    " JOIN tasks p ON p.id = up.parent_id)"
-    " SELECT up.asked, s.area FROM up JOIN sessions s ON s.id = up.session_id"
-    " WHERE s.area IS NOT NULL"
-    " UNION SELECT id, area FROM sessions WHERE id IN ({marks}) AND area IS NOT NULL"
-)
-
-
-def areas(connection: sqlite3.Connection, session_ids: Iterable[str]) -> dict[str, WorkArea]:
-    """The work area of each of `session_ids` that has one: its own, or the chat's whose
-    Subagent's it is."""
-    asked = sorted(set(session_ids))
-    if not asked:
-        return {}
-    marks = ",".join("?" * len(asked))
-    rows = connection.execute(_UP_TO_THE_CHAT.format(marks=marks), (*asked, *asked))
-    return {str(session_id): cast(WorkArea, area) for session_id, area in rows}
-
-
-def area_of(connection: sqlite3.Connection, session_id: str | None) -> WorkArea | None:
-    """`session_id`'s work area (`areas`), None for none."""
-    return areas(connection, [session_id]).get(session_id) if session_id else None
 
 
 def started_by_atlas(connection: sqlite3.Connection, message_id: int | None) -> bool:

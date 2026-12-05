@@ -151,6 +151,7 @@ from atlas.integrations.cloud_computer import Asker, CloudComputer, CloudCompute
 from atlas.integrations.providers import Providers
 from atlas.side_model import SideModel
 from atlas.store import (
+    chat_areas,
     chat_list,
     comebacks,
     run_marks,
@@ -314,7 +315,7 @@ def _start_run(
                 answer_text=params.text if answer_task else None,
                 input_kind="spoken" if params.on_screen is not None else "typed",
             )
-            stored.started_from(
+            chat_areas.started_from(
                 connection.database, session.id, area=session.area, starter=session.starter
             )
             if params.client_message_id is not None:

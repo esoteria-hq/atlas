@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from atlas.store import sessions, tasks
+from atlas.store import chat_areas, tasks
 from atlas.store.db import MIGRATIONS, connect, migrate, open_database
 from atlas.store.sessions import Message, add_message, create_session
 
@@ -48,7 +48,7 @@ def test_an_upgraded_profile_keeps_its_chats_each_with_no_area(tmp_path: Path) -
 
         assert migrate(database) == [CHANGE]
 
-        assert sessions.areas(database, ["before"]) == {}
+        assert chat_areas.areas(database, ["before"]) == {}
         assert database.execute("SELECT starter FROM sessions WHERE id='before'").fetchone() == (
             None,
         )
@@ -57,10 +57,10 @@ def test_an_upgraded_profile_keeps_its_chats_each_with_no_area(tmp_path: Path) -
 def test_a_chat_takes_its_area_and_starter_once() -> None:
     with closing(connect()) as database:
         _chat(database, "sales-chat")
-        sessions.started_from(database, "sales-chat", area="sales", starter="prospecting")
-        sessions.started_from(database, "sales-chat", area="finance", starter="cash-check")
+        chat_areas.started_from(database, "sales-chat", area="sales", starter="prospecting")
+        chat_areas.started_from(database, "sales-chat", area="finance", starter="cash-check")
 
-        assert sessions.areas(database, ["sales-chat"]) == {"sales-chat": "sales"}
+        assert chat_areas.areas(database, ["sales-chat"]) == {"sales-chat": "sales"}
         assert database.execute(
             "SELECT starter FROM sessions WHERE id='sales-chat'"
         ).fetchone() == ("prospecting",)
@@ -69,12 +69,12 @@ def test_a_chat_takes_its_area_and_starter_once() -> None:
 def test_a_chat_with_no_area_has_none_and_takes_one_later_only_once() -> None:
     with closing(connect()) as database:
         _chat(database, "home-chat")
-        sessions.started_from(database, "home-chat", area=None, starter=None)
-        assert sessions.areas(database, ["home-chat"]) == {}
+        chat_areas.started_from(database, "home-chat", area=None, starter=None)
+        assert chat_areas.areas(database, ["home-chat"]) == {}
 
-        sessions.started_from(database, "home-chat", area="operations", starter=None)
-        sessions.started_from(database, "home-chat", area="marketing", starter=None)
-        assert sessions.areas(database, ["home-chat"]) == {"home-chat": "operations"}
+        chat_areas.started_from(database, "home-chat", area="operations", starter=None)
+        chat_areas.started_from(database, "home-chat", area="marketing", starter=None)
+        assert chat_areas.areas(database, ["home-chat"]) == {"home-chat": "operations"}
 
 
 def test_an_area_outside_the_five_is_refused() -> None:
@@ -90,11 +90,11 @@ def test_a_subagents_work_is_its_chats_area() -> None:
         helper = _chat(database, "helper", parent=turn)
         _chat(database, "helper-of-helper", parent=helper)
         _chat(database, "elsewhere")
-        sessions.started_from(database, "chat", area="marketing", starter=None)
+        chat_areas.started_from(database, "chat", area="marketing", starter=None)
 
-        assert sessions.areas(database, ["helper-of-helper", "helper", "elsewhere"]) == {
+        assert chat_areas.areas(database, ["helper-of-helper", "helper", "elsewhere"]) == {
             "helper": "marketing",
             "helper-of-helper": "marketing",
         }
-        assert sessions.area_of(database, "helper") == "marketing"
-        assert sessions.area_of(database, "elsewhere") is None
+        assert chat_areas.area_of(database, "helper") == "marketing"
+        assert chat_areas.area_of(database, "elsewhere") is None

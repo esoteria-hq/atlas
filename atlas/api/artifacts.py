@@ -56,13 +56,13 @@ from atlas.integrations.providers import Providers
 from atlas.published_results import publish_cloud_file
 from atlas.store import (
     canvases,
+    chat_areas,
     docs,
     document_checks,
     document_sources,
     drive_files,
     home_moves,
     published_files,
-    sessions,
     tasks,
 )
 
@@ -228,7 +228,7 @@ def view(
         {
             **shown,
             "root_session_id": root if root != file.session_id else None,
-            "area": sessions.area_of(database, root),
+            "area": chat_areas.area_of(database, root),
             "verification": json.loads(checks) if checks else None,
             "drive_file": _drive_file_view(placed) if placed else None,
             "drive_problem": (

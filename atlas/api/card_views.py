@@ -43,6 +43,7 @@ from atlas.store import (
     card_outcomes,
     card_redrafts,
     card_worth,
+    chat_areas,
     checked_tries,
     execution_cards,
     failed_cards,
@@ -250,7 +251,6 @@ def _cards_viewed(
     ready = atlas_mailboxes.readiness(database) if quoting else {}
     figures = financial.views(database, ["approval:" + card.id for card in cards], in_play)
     in_chats = sessions.in_chats(database, sorted({card.session_id for card in cards}))
-    areas = sessions.areas(database, (card.session_id for card in cards))
     redrafted = card_redrafts.redrafted_from(
         database, [card.id for card in cards if card.status == "pending"]
     )
@@ -294,7 +294,7 @@ def _cards_viewed(
                 if execution_id and card.status == "pending"
                 else None,
                 "place": "chat" if card.session_id in in_chats else "approvals",
-                "area": areas.get(card.session_id),
+                "area": chat_areas.area_of(database, card.session_id),
                 "always_allowed": held_actions.always_allowed(database, card),
                 "allow_next_time": expired_cards.allow_next_time(database, card),
                 "review_problem": review_problem(database, card, now),

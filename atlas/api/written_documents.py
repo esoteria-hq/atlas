@@ -17,13 +17,13 @@ from atlas.store import (
     brief_sources,
     briefs,
     canvases,
+    chat_areas,
     coordinator_reports,
     docs,
     document_reads,
     document_sources,
     document_summaries,
     published_files,
-    sessions,
 )
 
 # A file is a document when it is one of these: PDF, Office, Markdown or text (a CSV table too), or
@@ -213,7 +213,7 @@ def _document(
             "file_id": file.id,
             "routine_id": made.routine_id,
             "session_id": made.session_id,
-            "area": sessions.area_of(database, made.session_id),
+            "area": chat_areas.area_of(database, made.session_id),
         }
     )
 

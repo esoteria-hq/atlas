@@ -66,11 +66,11 @@ from atlas.memory import lessons, log
 from atlas.memory.addressing import as_you
 from atlas.store import (
     card_seen,
+    chat_areas,
     financial,
     how_much_moved,
     lessons_review,
     month_worth,
-    sessions,
     trail_cards,
     trail_kept,
     trail_seen,
@@ -159,7 +159,7 @@ def _answer(
     more = len(shown) > params.limit
     opens = _opens(database, page, now)
     figures = financial.views(database, [key for e in page if (key := _financial_key(e))])
-    areas = sessions.areas(database, (e.session_id for e in page if e.session_id))
+    areas = chat_areas.areas(database, (e.session_id for e in page if e.session_id))
     return TrailListResult(
         records=[
             _record(
