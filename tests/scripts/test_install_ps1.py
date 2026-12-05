@@ -298,7 +298,7 @@ def test_an_arm_pc_on_windows_10_is_refused_before_anything_with_what_to_do(
     refused = pc.install("-From", str(pc.source), "-Machine", PROCESSOR_ARCHITECTURE="ARM64")
 
     assert refused.returncode == 4, refused.stdout + refused.stderr
-    assert lines(refused.stdout) == [["failed", "4", WINDOWS_10_ON_ARM]]
+    assert lines(refused.stdout) == [["failed", "4", WINDOWS_10_ON_ARM, "", "windows-10-on-arm"]]
     assert not (pc.install_dir / ".atlas-install").exists()
     assert pc.log() == []
 
@@ -314,6 +314,8 @@ def test_a_32_bit_pc_is_refused_before_anything(pc: Computer) -> None:
             "4",
             "Atlas runs on 64-bit Windows: an Intel or AMD (x64) PC, or an ARM PC with Windows 11;"
             " this is x86.",
+            "",
+            "not-64-bit",
         ]
     ]
     assert pc.log() == []
@@ -476,8 +478,6 @@ def test_uninstall_with_remove_data_deletes_the_profile_too(pc: Computer) -> Non
         (["-Port", "eighty"], 2),
         (["-Port"], 2),
         (["-RemoveData"], 2),
-        (["-CloudComputer", "docker"], 4),
-        (["--cloud-computer", "docker"], 4),
     ],
 )
 def test_a_flag_it_cant_take_ends_before_anything_is_installed(
@@ -487,6 +487,54 @@ def test_a_flag_it_cant_take_ends_before_anything_is_installed(
 
     assert refused.returncode == code, refused.stdout + refused.stderr
     assert refused.stderr
+    assert pc.log() == []
+
+
+@pytest.mark.parametrize("flag", ["-CloudComputer", "--cloud-computer"])
+def test_the_cloud_computer_in_docker_is_refused_with_its_reason(pc: Computer, flag: str) -> None:
+    refused = pc.install(flag, "docker", "-Machine")
+
+    assert refused.returncode == 4, refused.stdout + refused.stderr
+    assert lines(refused.stdout) == [
+        [
+            "failed",
+            "4",
+            "the cloud computer runs in Docker on a Mac or Linux only; on Windows, Atlas browses"
+            " with its own Chrome.",
+            "",
+            "cloud-computer",
+        ]
+    ]
+    assert pc.log() == []
+
+
+@pytest.mark.parametrize("folder", ["USERPROFILE", "LOCALAPPDATA"])
+def test_a_pc_that_names_no_user_folder_is_refused_before_anything(
+    pc: Computer, folder: str
+) -> None:
+    refused = pc.install("-From", str(pc.source), "-Machine", **{folder: ""})
+
+    assert refused.returncode == 4, refused.stdout + refused.stderr
+    assert lines(refused.stdout) == [
+        ["failed", "4", "USERPROFILE or LOCALAPPDATA is not set.", "", "no-user-folder"]
+    ]
+    assert not (pc.install_dir / ".atlas-install").exists()
+    assert pc.log() == []
+
+
+def test_a_computer_that_isnt_windows_is_told_to_run_install_sh(pc: Computer) -> None:
+    refused = pc.install("-From", str(pc.source), "-Machine", OS="Darwin")
+
+    assert refused.returncode == 4, refused.stdout + refused.stderr
+    assert lines(refused.stdout) == [
+        [
+            "failed",
+            "4",
+            "install.ps1 installs on Windows; on a Mac or Linux, run install.sh.",
+            "",
+            "not-windows",
+        ]
+    ]
     assert pc.log() == []
 
 
@@ -539,6 +587,8 @@ def test_an_install_from_powershell_run_as_administrator_is_refused_before_anyth
             "this PowerShell runs with administrator rights, and Atlas installs for you alone. Open"
             " PowerShell without Run as administrator and run the command again: Atlas runs with"
             " your own rights, which can't read what an administrator's PowerShell makes.",
+            "",
+            "administrator",
         ]
     ]
     assert not (pc.install_dir / ".atlas-install").exists()
