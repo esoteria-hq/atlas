@@ -1,7 +1,4 @@
-// A lost connection's Reconnect opens that connection, not the first of its kind, wherever it is
-// offered: the engine's card for the loss, a card of Atlas's own stuck on it, and a card its loss
-// holds. A custom connection lives in the custom list, not among the app tiles; two accounts of
-// one app are two tiles.
+// A lost connection's Reconnect opens that connection, not the first of its kind, wherever it is offered.
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard, McpConnectionView } from "../../src/contract/generated";
@@ -28,7 +25,6 @@ const lostCustom = (
   tools: [],
 });
 
-/** Atlas's own card for the lost connection `id`, as the engine raises it. */
 function lostCard(engine: FakeEngine, id: string, app: string, connector: string) {
   atlasWork(
     engine,

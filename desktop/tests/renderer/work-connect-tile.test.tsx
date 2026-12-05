@@ -1,7 +1,4 @@
-// Connect tiles (FIX-SPEC-AREAS 4.3): one for each app of the area's kinds the user has not connected
-// that a listed starter needs, three at most, the most unlocked first; `Connect` and the app's own
-// line of what it is (ESO-170); no key inside: the press opens the app's connect steps, which hold
-// the one Connect key.
+// Connect tiles.
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -93,7 +90,6 @@ describe("a connect tile", () => {
     expect(tile).toHaveTextContent("Connect");
     expect(tile).toHaveTextContent("Your card spend.");
     expect(tile.textContent).not.toMatch(/Unlocks/);
-    // The tile is the one key: the word invites, the press opens the connect steps.
     expect(tile.querySelector("button")).toBeNull();
     expect(screen.getAllByRole("button")).toHaveLength(1);
     await userEvent.setup().click(tile);
@@ -173,7 +169,6 @@ describe("an app's mark on the start tiles (the end review, Marketing 1 and 2)",
     const tile = screen.getByRole("button", { name: "A campaign to many people" });
     expect(tile.querySelector("[data-app-monogram]")).toHaveTextContent("In");
     expect(tile.querySelector('[data-icon="plug"]')).toBeNull();
-    // Restated (7.1): a start key's title is never clamped; it was `line-clamp-2`.
     expect(screen.getByText("A campaign to many people").className).not.toMatch(/line-clamp/);
   });
 });
@@ -193,8 +188,6 @@ describe("the gallery's connect key, shaped as a start key (V-R30; DESIGN-ROUND-
       </ul>,
     );
     const tile = screen.getByRole("button", { name: "Instantly" });
-    // C5, restated: was `min-h-[120px]` on the card's shadow and a 28 px seat (`size-7`); now a
-    // 144 px chalk key and a 24 px seat.
     expect(tile).toHaveClass("h-36", "bg-paper");
     expect(tile).not.toHaveClass("min-h-[120px]");
     expect(tile.className).not.toMatch(/aspect-|shadow-\(--shadow-card\)/);
@@ -210,7 +203,6 @@ describe("the gallery's connect key, shaped as a start key (V-R30; DESIGN-ROUND-
     expect(line).toHaveTextContent("Your cold email campaigns.");
     expect(line?.className).not.toMatch(/line-clamp|truncate|text-ellipsis/);
     expect(line).toHaveAttribute("data-line-form", "whole");
-    // Nothing waits for hover: there is no caption under the tile.
     expect(tile.closest("li")?.querySelector("[data-tile-caption]")).toBeNull();
   });
 
@@ -224,8 +216,6 @@ describe("the gallery's connect key, shaped as a start key (V-R30; DESIGN-ROUND-
       </ul>,
     );
     const name = screen.getByText("Instantly");
-    // Restated (M-9): the name was anchored to the top (`pt-3`); now it sits with its line at the
-    // foot.
     expect(name).not.toHaveClass("pt-3");
     expect(name.closest("[data-key-words]")).toHaveClass("mt-auto");
   });
@@ -241,7 +231,6 @@ describe("the gallery's connect key, shaped as a start key (V-R30; DESIGN-ROUND-
     );
     const tile = screen.getByRole("button", { name: "Instantly" });
     expect(tile).not.toHaveClass("raise");
-    // Keyboard focus lights it (8.3 H14: keyboard-led, the tile holding focus).
     document.documentElement.dataset.keyboard = "";
     fireEvent.focus(tile);
     expect(tile).toHaveClass("raise", "active:shadow-(--shadow-edge)");

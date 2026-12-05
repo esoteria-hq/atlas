@@ -1,8 +1,4 @@
-// The two heaviest first reads ask for less, as T3 Code caps its first loads and reads the rest on
-// open: the cards list each card's newest exchange of its discussion, and a card that has more
-// reads it whole once open, and only the follow-ups a card draws; Routines reads each run's words
-// once, a finished run's only as far as its row shows them closed, and a row opened reads the
-// rest. What the window draws is the same.
+// The two heaviest first reads ask for less, as T3 Code caps its first loads and reads the rest on open.
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { HistoryMessage, TaskView } from "../../src/contract/generated";
@@ -21,7 +17,6 @@ const message = (id: number, role: "rep" | "atlas", text: string): HistoryMessag
   compacted: false,
 });
 
-/** The user's `n`th question about the card and Atlas's answer, numbered after the ones before. */
 const exchange = (n: number) => [
   message(2 * n, "rep", `Question ${n}?`),
   message(2 * n + 1, "atlas", `Answer ${n}.`),
@@ -39,7 +34,6 @@ it("a card lists its newest exchange, and once open reads and draws its whole di
     { title: "Monday pipeline", discussion: [...exchange(1), ...exchange(2), ...exchange(3)] },
     { result: "Three quiet deals." },
   );
-  // execution.get waits until the test lets it answer.
   const get = engine.handlers["execution.get"];
   let answerGet = () => {};
   engine.handlers["execution.get"] = (params, exchanged) => {
@@ -48,7 +42,6 @@ it("a card lists its newest exchange, and once open reads and draws its whole di
   await openMainWindow({ engine });
 
   const card = within(await shownCard("Monday pipeline"));
-  // While the rest is read: the newest exchange, and a line saying the earlier ones are coming.
   expect(await card.findByText("Answer 3.")).toBeVisible();
   expect(card.getByText("Question 3?")).toBeVisible();
   expect(card.queryByText("Question 1?")).toBeNull();
@@ -70,7 +63,6 @@ it("a card lists its newest exchange, and once open reads and draws its whole di
   ]);
   expect(card.queryByRole("status")).toBeNull();
 
-  // A newer exchange lands: the card keeps what it read while it reads the rest again.
   engine.executions.set("monday-run", {
     ...work,
     discussion: [...exchange(1), ...exchange(2), ...exchange(3), ...exchange(4)],
@@ -98,7 +90,6 @@ it("a question asked of an open card keeps the exchange before it on screen", as
   const card = within(await shownCard("Monday pipeline"));
   expect(await card.findByText("Answer 1.")).toBeVisible();
 
-  // The next list carries the new question alone; the card already has the exchange before it.
   engine.executions.set("monday-run", { ...work, discussion: [...exchange(1), ...exchange(2)] });
   expect(await card.findByText("Answer 2.")).toBeVisible();
   expect(card.getByText("Question 1?")).toBeVisible();
@@ -134,7 +125,6 @@ it("an engine from before asks the old way, once refused, and draws the same", a
   expect(card.queryByText(/earlier message/)).toBeNull();
   await railTo(user, "Routines");
   await screen.findByRole("heading", { level: 1, name: "Routines" });
-  // Each new param was refused once on this connection, then left out.
   const asked = [...paramsOf(engine, "execution.list"), ...paramsOf(engine, "routine.list")];
   expect(asked.filter((params) => "discussion" in params || "run_results" in params)).toEqual([
     { discussion: "newest", followups: "live" },
@@ -200,7 +190,6 @@ it("Routines reads each run's words once and draws them as before", async () => 
     timezone: "UTC",
     enabled: true,
     next_at: 1800000000,
-    // As the engine words them: each run's card words, else its result.
     run_words: {
       "found-run": { heading: "1 email worth a look", text: found },
       "older-run": { heading: null, text: "Only newsletters since Monday." },
@@ -213,8 +202,6 @@ it("Routines reads each run's words once and draws them as before", async () => 
   const { user } = await openMainWindow({ engine });
   await railTo(user, "Routines");
 
-  // Test pair P3 (merge B1): the FE pass draws a routine as a row (REDESIGN-R5 09), not main's card;
-  // the run's words main reads are the same.
   const key = await screen.findByRole("button", { name: /^Weekday unread mail digest/ });
   const card = key.closest("li") ?? key;
   expect(card).toHaveTextContent(/1 email worth a look/);
@@ -303,7 +290,6 @@ it("a finished run's row lists the start of its words, and opened reads and show
       },
     ],
   });
-  // routine.run_words waits until the test lets it answer.
   const read = engine.handlers["routine.run_words"];
   let answerRead = () => {};
   engine.handlers["routine.run_words"] = (params, exchanged) => {
@@ -312,7 +298,6 @@ it("a finished run's row lists the start of its words, and opened reads and show
   const { user } = await openMainWindow({ engine });
   await railTo(user, "Routines");
 
-  // P3 (merge B1): the routine is the FE pass's row; its sheet and its runs are main's.
   await user.click(await screen.findByRole("button", { name: /^Weekday unread mail digest/ }));
   const sheet = await screen.findByRole("dialog", { name: "Weekday unread mail digest" });
   const runs = within(sheet).getByRole("list", { name: "Recent runs" });

@@ -1,7 +1,4 @@
-// A used start's made thing is already a card on its area's board (DESIGN-ROUND-START-TILES 7.5,
-// C4), so the key drops the peek of it and says only when it last made something. The world here
-// is the demo run's seed (the pass's tools/seed-areas.py, AREA_CHATS: the chats started from
-// Marketing, Finance and Operations, each with the files it sent), read the way the board reads it.
+// A used start's key drops the peek of what it made and says only when it last made something.
 import { describe, expect, it } from "vitest";
 import type { ArtifactView } from "../../src/contract/generated";
 import type { DocSummary } from "../../src/renderer/api/documents";
@@ -12,7 +9,6 @@ import { emptyReads, file, NOW, started } from "./board-fixtures";
 
 const SECONDS = NOW / 1000;
 
-/** The seed's chats: the area, the start pressed, and the files each sent, in order. */
 const SEEDED: { area: AreaId; starter: string; files: string[] }[] = [
   {
     area: "marketing",
@@ -41,7 +37,6 @@ const SEEDED: { area: AreaId; starter: string; files: string[] }[] = [
   },
 ];
 
-/** The seed's world: each chat's records, files and the documents its written files are. */
 function world() {
   const files: ArtifactView[] = [];
   const documents: DocSummary[] = [];
@@ -100,7 +95,6 @@ describe("a used start's made thing (C4)", () => {
         expect(pieces.has(made.file.id)).toBe(true);
         return;
       }
-      // The document it shows: the newest written in a chat this start opened here.
       const chats = new Set(
         here.filter((one) => one.starterId === starterId).map((r) => r.session),
       );

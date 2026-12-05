@@ -1,5 +1,4 @@
-// The world meeting.test.tsx opens a meeting's page in: Friday Oct 9 2026, the Acme and Globex
-// meetings, their people in the Rolodex, and the ways to the page.
+// The world meeting.test.tsx opens a meeting's page in.
 import { screen, within } from "@testing-library/react";
 import type { MeetingRecord } from "../../src/renderer/api/meeting";
 import type { Meeting } from "../../src/renderer/api/meetings";
@@ -13,7 +12,6 @@ import { FakePeople } from "./fake-people";
 import { entryOf, pageOf } from "./fake-rolodex-pages";
 import { openMainWindow, railTo } from "./open-main-window";
 
-/** Friday Oct 9 2026, 9:30 am. */
 export const NOW = new Date(2026, 9, 9, 9, 30);
 export const at = (day: number, hour: number, minute = 0) => new Date(2026, 9, day, hour, minute);
 
@@ -72,7 +70,6 @@ export const MARCUS: Person = {
   relationship: "client",
 };
 
-/** The engine's Rolodex with Priya and Marcus, whose pages open from a meeting by their address. */
 export function rolodex() {
   const engine = new FakeEngine();
   for (const [person, slug] of [
@@ -136,13 +133,9 @@ export function sources(meetings = calendar(), more = {}) {
 }
 
 export const heading = (name: string) => screen.findByRole("heading", { level: 1, name });
-/** One of the meeting's papers (Brief, Write-up, Transcript), each under its heading in one
- * scroll. */
 export const panel = (name: string) => screen.getByRole("region", { name });
-/** Where what the user asked about the meeting is answered and kept. */
 export const chat = () => screen.getByRole("region", { name: "What you asked about this meeting" });
 
-/** Atlas answering about the page, keeping each meeting's conversation under its key. */
 export function keptAsks(answer = "Priya leads procurement.") {
   const kept = new Map<string, AnsweredAsk[]>();
   const sources: Partial<AtlasSources> = {
@@ -156,14 +149,12 @@ export function keptAsks(answer = "Priya leads procurement.") {
   return { kept, sources };
 }
 
-/** The Acme page with its recording changed. */
 export function acmeWith(record: Partial<MeetingRecord>, view: { location?: string } = {}) {
   const meetings = calendar();
   meetings.pages.set("acme", { ...view, record: { ...RECORD, ...record } });
   return meetings;
 }
 
-/** Picks a row from ⌘K by its words and its group, as the user would. */
 export async function openFromSearch(user: User, words: string, group: string) {
   await user.keyboard("{Meta>}k{/Meta}");
   await user.type(screen.getByRole("combobox", { name: "Search" }), words);
@@ -175,7 +166,6 @@ export async function openFromSearch(user: User, words: string, group: string) {
 
 export type User = Awaited<ReturnType<typeof openMainWindow>>["user"];
 
-/** Goes to yesterday's Acme check-in through the Calendar, on the document pressed. */
 export async function toAcme(user: User, doc = "The write-up") {
   await railTo(user, "Calendar");
   await user.click(await screen.findByRole("button", { name: /^Thursday, October 8/ }));
@@ -187,7 +177,6 @@ export async function toAcme(user: User, doc = "The write-up") {
   await heading("Acme check-in");
 }
 
-/** Opens yesterday's Acme check-in from the Calendar, on the document pressed. */
 export async function openAcme(meetings = calendar(), more = {}, doc = "The write-up") {
   const page = await openMainWindow({ engine: rolodex(), sources: sources(meetings, more) });
   await toAcme(page.user, doc);

@@ -1,5 +1,4 @@
-// Taste sets (FIX-SPEC-R5 R30): a build that is not packaged shows a kept "b" or "c"; a packaged
-// build is "a" whatever is kept, and keeps nothing.
+// Taste sets: a build that is not packaged shows a kept "b" or "c".
 import { afterEach, expect, it, vi } from "vitest";
 import { setVariant, variant } from "../../src/renderer/lib/variant";
 

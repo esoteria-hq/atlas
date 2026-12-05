@@ -1,6 +1,4 @@
-// What the user started from an area page (FIX-SPEC-AREAS 9, A; RULINGS-AREAS S-4): records are
-// kept with the page copy, newest first, the newest 200 an area, with no time limit; a record's chat
-// is filled in when the engine opens it.
+// What the user started from an area page.
 import { QueryClient } from "@tanstack/react-query";
 import { atom } from "nanostores";
 import { describe, expect, it, vi } from "vitest";
@@ -128,7 +126,6 @@ describe("starts made on an area page", () => {
       at: 1763050000000,
     });
     expect(id).toBe(record?.id);
-    // The seed's own record, written as the shape file says, reads back as the app's.
     const seeded = new QueryClient();
     seeded.setQueryData(STARTED_HERE_KEY, {
       sales: [

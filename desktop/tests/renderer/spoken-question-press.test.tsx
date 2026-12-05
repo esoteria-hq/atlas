@@ -1,7 +1,4 @@
-// A press on a chat card's key while its question shows (V7, Q-R6): the yes, pressed, at once.
-// Run 2026-11-16-14-03-00-20: Book on a chat's invite, its question showing, did nothing. The
-// question's line had left the chat 33 px short of its end, and the press, aiming at the card,
-// drew the chat again, which jumped to its end under the pointer: the release landed off Book.
+// A press on a chat card's key while its question shows: the yes, pressed, at once.
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -24,7 +21,6 @@ const QUESTION = "Invite priya@acme.com to Intro call?";
 const ASKS = { question: QUESTION, wait_ms: 30_000 };
 const NEWEST: ApprovalCard = { ...OLDER, id: "card-newest", summary: "Email to lee@hooli.com" };
 
-/** The chat's log as the window drew it: 560 px shown of 1,000, scrolled to `top`. */
 function layOut(log: HTMLElement, top: number) {
   let at = top;
   const end = 1_000 - 560;

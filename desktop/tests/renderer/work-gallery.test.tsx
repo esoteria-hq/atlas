@@ -1,7 +1,4 @@
-// `Start something` (FIX-SPEC-AREAS 4.3, A-R9 to A-R12): the order (pinned, new, used, table, one
-// that needs an app last); tabs only for kinds with a listed starter; four pins at most and `P` pins;
-// a starter whose skill is absent is nowhere; no skill's name reaches the DOM or a name; over 24
-// starters the `Find` field, three rows and `All N`.
+// `Start something`.
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
@@ -100,7 +97,6 @@ describe("on the page", () => {
     ).toEqual(["All", "People", "Calls"]);
     await user.click(within(tabs).getByRole("tab", { name: "Calls" }));
     expect(titles()).toEqual(["A plan for a call", "A call written up"]);
-    // A starter whose skill the engine doesn't list is nowhere.
     expect(within(main()).queryByRole("button", { name: "Who to answer first" })).toBeNull();
   });
 
@@ -126,7 +122,6 @@ describe("on the page", () => {
   it("pins the focused starter with P and leads with it, its pin mark named", async () => {
     const { user } = await open(engineWith(), "Operations");
     const tile = await within(main()).findByRole("button", { name: "Two vendors compared" });
-    // Keyboard-led, as after a Tab: a key that is not lit does nothing from a key (STOP-LINE).
     await user.keyboard("{Tab}");
     tile.focus();
     await user.keyboard("p");
@@ -199,7 +194,6 @@ describe("with many starters", () => {
       />,
     );
     for (const tile of screen.getAllByRole("button", { name: /^Start / })) {
-      // C5, restated: was `min-h-[120px]` and a 28 px glyph; now 144 px fixed and 22 px.
       expect(tile).toHaveClass("h-36");
       expect(tile).not.toHaveClass("min-h-[120px]");
       expect(tile).not.toHaveClass("aspect-[4/3]");
@@ -226,11 +220,9 @@ describe("with many starters", () => {
     );
     const row = document.querySelector("[data-skeleton]");
     expect(row).toHaveAttribute("aria-busy", "true");
-    // 8.3 H6: one 144 px row at every width; a cell that would wrap has no height and is hidden.
     expect(row).toHaveClass("h-36", "grid-rows-[144px]", "auto-rows-[0px]", "overflow-hidden");
     await waitFor(() => expect(row?.children).toHaveLength(4));
     for (const cell of row?.querySelectorAll("li > span") ?? []) {
-      // C5, restated: was Make's 4:3 cell (`aspect-[4/3]`); now 144 px.
       expect(cell).toHaveClass("h-36", "bg-paper-3", "animate-skeleton");
       expect(cell).not.toHaveClass("aspect-[4/3]");
       expect(cell.childElementCount).toBe(0);

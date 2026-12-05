@@ -1,9 +1,4 @@
-// Focus the user moved while a page arrived stays where they put it (Rule C.1, A-HELD-2): the
-// arrival's frame and the watch for a returning page's row take focus only from what held it as
-// the page changed, from nowhere, or from main. A rail key, an open menu or a dialog is kept.
-// Carried from PR #333 (fix/held-return-wait-and-kept-focus): its keep-place tests that hold on
-// this stack; its day-one tests on main's `Next` are ported to `WorkPage` in
-// work-day-one-focus.test.tsx.
+// Focus the user moved while a page arrived stays where they put it.
 import { useStore } from "@nanostores/react";
 import { QueryClient } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
@@ -20,8 +15,6 @@ import { engineSkill } from "./fake-skills";
 import { openMainWindow, railTo } from "./open-main-window";
 import { sessionLog } from "./open-session";
 
-/** The page under test, its row drawn only once `$drawn` says its read has landed, and an
- * overlay (a menu or a dialog) outside the page while `$overlay` names one. */
 function Window({
   $nav,
   $drawn,
@@ -75,13 +68,10 @@ function open() {
   return { $nav, $drawn, $overlay };
 }
 
-/** One animation frame, after the one the arrival asked for. */
 const frame = () => act(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
 
 const key = (name: string) => screen.getByRole("button", { name });
 
-/** Home's row had focus; the rail went to Calendar, then Back came back to Home before its row
- * was drawn again, and the arrival's frame has run. */
 async function backBeforeTheRowDraws() {
   const opened = open();
   act(() => key("Draft the QBR").focus());
@@ -129,7 +119,6 @@ it.each(["menu", "dialog"] as const)(
   },
 );
 
-/** main's menu, as the window hears it: `send` plays an item chosen (⌘[ is "back"). */
 function fakeMenu() {
   let listener: (cmd: MenuCommand) => void = () => undefined;
   return {
@@ -161,7 +150,6 @@ it("on Work, coming back while its starts draw late, Return on a rail chat opens
     ],
     "Acme",
   );
-  // A campaign under way, so Sales is not on its day one (whose first row takes focus itself).
   engine.handlers["campaign.list"] = (_params, { answer }) =>
     answer({
       campaigns: [
@@ -181,7 +169,6 @@ it("on Work, coming back while its starts draw late, Return on a rail chat opens
       ],
     });
   const { send, menu } = fakeMenu();
-  // The window's own reads, so the test can let one go as if it had never come back.
   const clients = vi.spyOn(QueryClient.prototype, "mount");
   const { user } = await openMainWindow({ engine, bridge: { menu } });
   const queries = clients.mock.contexts.at(-1) as QueryClient;
@@ -192,8 +179,6 @@ it("on Work, coming back while its starts draw late, Return on a rail chat opens
   act(() => start.focus());
   await railTo(user, "Calendar");
   await waitFor(() => expect(screen.queryByRole("region", { name: "Sales" })).toBeNull());
-  // While Calendar shows, the starts' read is let go and the next one is held: Sales comes back
-  // with them still to draw.
   const answers: (() => void)[] = [];
   const list = engine.handlers["skill.list"];
   engine.handlers["skill.list"] = (params, exchange) =>
@@ -209,7 +194,6 @@ it("on Work, coming back while its starts draw late, Return on a rail chat opens
     name: "Acme",
   });
   act(() => row.focus());
-  // The read lands and the starts draw under the user, focus still on the chat's row.
   await waitFor(() => expect(answers).not.toHaveLength(0));
   act(() => {
     for (const answer of answers) answer();

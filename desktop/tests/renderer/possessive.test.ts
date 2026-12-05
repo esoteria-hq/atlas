@@ -1,5 +1,4 @@
-// A name's possessive, as a custom connector's Manage panel and the consent sheet say it: "'s"
-// after most names, "'" after one ending in s, and a name already possessive left as it is.
+// A name's possessive, as a custom connector's Manage panel and the consent sheet say it.
 import { describe, expect, it } from "vitest";
 import { possessive } from "../../src/renderer/lib/words";
 

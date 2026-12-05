@@ -1,6 +1,4 @@
-// A helper's Take over card in a chat stays under the reply whose Task call started that helper,
-// whatever turn came later, where it was asked: only the hand-over
-// still waiting shows Take over, and one handed back keeps its settled line there.
+// A helper's Take over card in a chat stays under the reply whose Task call started that helper.
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { TaskView } from "../../src/contract/generated";
@@ -29,7 +27,6 @@ const task = (overrides: Partial<TaskView> & Pick<TaskView, "id">): TaskView => 
   ...overrides,
 });
 
-/** A helper of `parent`, started by its Task call `call`, that asked the user to sign in. */
 const helper = (id: string, parent: string, call: string, overrides: Partial<TaskView> = {}) =>
   task({
     id,
@@ -43,9 +40,6 @@ const helper = (id: string, parent: string, call: string, overrides: Partial<Tas
     ...overrides,
   });
 
-/** A chat whose first reply's Task call (`first-call`) started a helper, then a later turn of
- * Atlas's own (a decided card's wake) whose reply is the newest; `second` is that turn's own
- * helper, if any, started by `second-call`. */
 async function chatWithALaterTurn(engine: FakeEngine, first: TaskView, second?: TaskView) {
   engine.seed(
     "acme",

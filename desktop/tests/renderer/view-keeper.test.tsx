@@ -1,6 +1,4 @@
-// The keeper of a chat's view frames (FIX-SPEC-R6 S28, S29, S32, S36): how a view opens, fails,
-// is sized, told of its box, torn down, and kept apart from every other view; and which views
-// are live (`live-views.ts`).
+// The keeper of a chat's view frames.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { McpAppCard } from "../../src/contract/generated";
 import { CARD_MOST } from "../../src/renderer/app/views/host-context";
@@ -148,7 +146,6 @@ describe("a view's frame", () => {
     first.says(rpc({ method: "ui/notifications/initialized" }));
     first.says(rpc({ method: "ui/notifications/size-changed", params: { height: 200 } }));
     const going = keeper.release("m");
-    // The user leaves the chat and comes straight back, within the teardown's wait.
     const again = open(card("m"));
     vi.advanceTimersByTime(TEARDOWN_MS);
     await going;
@@ -210,7 +207,6 @@ describe("a view's frame", () => {
     two.frame.focus();
     one.says(rpc({ id: 9, method: "tools/call", params: { name: "x", arguments: {} } }));
     two.says(rpc({ id: 9, method: "tools/call", params: { name: "x", arguments: {} } }));
-    // Only the focused, clicked frame's call reaches the engine, and for its own card.
     expect(called).toEqual([["h", "x", {}]]);
   });
 

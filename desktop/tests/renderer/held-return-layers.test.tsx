@@ -1,8 +1,4 @@
-// A held Return's repeats in a box that sends on Return are refused by two layers, each tested
-// alone here (A-HELD-5 ruling 3): the box's own check (`components/ui/prompt-field.tsx`, G1) with
-// no window guard at all, and the window's guard (`components/fresh-press-guard.ts`, G2) on a
-// marked box that has no check of its own (the meeting write-up's Tell Atlas box). Each test fails
-// when its one layer is switched off, whatever the other does.
+// A held Return's repeats in a box that sends on Return are refused by two layers, each tested alone.
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PromptField } from "../../src/renderer/components/ui/prompt-field";

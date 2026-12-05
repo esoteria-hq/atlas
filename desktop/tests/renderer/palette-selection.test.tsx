@@ -1,5 +1,4 @@
-// ⌘K is one listbox where one row is selected (GLOSSARY, ⌘K): the row Return takes, told to a
-// screen reader by aria-activedescendant, and every row has an id of its own.
+// ⌘K is one listbox where one row is selected (GLOSSARY, ⌘K).
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { INVITE } from "./approvals-world";
@@ -13,7 +12,6 @@ const field = () => within(palette()).getByRole("combobox", { name: "Search" });
 const selected = () => options().filter((row) => row.getAttribute("aria-selected") === "true");
 const selectedWords = () => selected().map((row) => row.textContent);
 const raised = (row: HTMLElement) => row.classList.contains("bg-paper");
-/** The rows the listbox says are selected are the one row the field names as active. */
 const saidSelected = () => selected().map((row) => row.id);
 
 async function openPaletteWithWhatWaits() {
@@ -60,7 +58,6 @@ describe("⌘K's selection", () => {
     expect(ids).toEqual([...new Set(ids)]);
     const active = field().getAttribute("aria-activedescendant");
     expect(options().filter((row) => row.id === active)).toHaveLength(1);
-    // What waits leads, once: the counted row stands in for the page's own row.
     expect(options().filter((row) => row.textContent?.startsWith("Needs you"))).toHaveLength(1);
   });
 });

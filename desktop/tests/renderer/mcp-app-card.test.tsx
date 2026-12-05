@@ -1,6 +1,4 @@
-// An MCP App card in a chat (GLOSSARY: MCP App card): the app a custom MCP step answered with, under
-// that reply, in a frame sandboxed to scripts alone on a sealed page opened to just the origins it
-// declared, whose tool calls reach the engine only right after the user's click in it.
+// An MCP App card in a chat (GLOSSARY: MCP App card).
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { McpAppCard, McpAppPage } from "../../src/contract/generated";
@@ -28,8 +26,6 @@ const shown = (sessionId: string): McpAppCard => ({
   tool_result: resultOf("Priya"),
 });
 
-/** A chat whose run read Priya from the CRM, which answered with its app: the card's frame, what
- * the window posts into it, and a way for the frame to speak. */
 async function appInTheChat() {
   const engine = new FakeEngine();
   const opened = await openSessionPage(engine);
@@ -101,7 +97,6 @@ it("tells the app its tool's answer once it is ready", async () => {
 
   frameSays({ jsonrpc: "2.0", method: "ui/notifications/initialized" });
 
-  // The server's CallToolResult as it sent it.
   expect(posted).toContainEqual({
     jsonrpc: "2.0",
     method: "ui/notifications/tool-result",

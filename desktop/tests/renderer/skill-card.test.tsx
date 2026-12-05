@@ -1,5 +1,4 @@
-// The "Save as a skill?" card on Approvals (the weekly skill review): why Atlas offers it, the
-// skill's name and when it is used, its recipe folded, saved only by the user's press.
+// The "Save as a skill?" card on Approvals (the weekly skill review).
 import { waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { seedWorld } from "../../preview/world";

@@ -1,7 +1,4 @@
-// Routing the cloud computer's browsing through this Mac is a tile among this Mac's apps on the
-// Connectors page: off until the user switches it on in its drawer, which says plainly what they
-// lend (their address, for every sign-in, form and failed check; slower pages; their upload; their
-// country, which sites may answer in another language, currency or price). Only a Mac has it.
+// Routing the cloud computer's browsing through this Mac is a tile among this Mac's apps on Connectors.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { connector, FakeConnectors } from "./fake-connectors";

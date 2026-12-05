@@ -1,7 +1,4 @@
-// A computer signed out keeps its server but has no key (client.json loses its token), so the
-// app doesn't dial the engine's chat socket at all: every dial would be refused (live 2026-11-07:
-// 47 refused sockets in a few minutes after Sign out). The website dials with no key: its cookie
-// carries it.
+// A computer signed out keeps its server but has no key, so the app doesn't dial the engine's chat socket.
 import { afterEach, expect, it, vi } from "vitest";
 import { eventually } from "./eventually";
 import type { AtlasBridge } from "../../src/preload/bridge";

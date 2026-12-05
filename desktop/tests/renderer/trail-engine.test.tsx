@@ -1,7 +1,4 @@
-// What Atlas did over the engine (`trail.list`, `trail.read`), as a packaged build reads it: what
-// went out opens its receipt, an inbox read its run, a published file opens beside the list, Show
-// earlier and Find ask the engine, rows the rep hasn't seen are raised and then marked seen, and
-// the sidebar and ⌥⌘I open the page, which says what Atlas watches and sums its housekeeping.
+// What Atlas did over the engine (`trail.list`, `trail.read`), as a packaged build reads it.
 import { screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type {
@@ -26,7 +23,6 @@ const DANA = rolodexRow("Dana Kim", "dana@keelmarine.com", {
 const HOUR = 3600;
 const now = () => Date.now() / 1000;
 
-/** Today's work and yesterday's, as the engine serves it. */
 function records(): WireRecord[] {
   return [
     wireRecord({
@@ -100,7 +96,6 @@ const list = () => screen.getByRole("region", { name: /^What Atlas did: / });
 
 const LEARNED = "Learned how to do “Renewal account summary”";
 
-/** A skill the weekly review saved on its own, as What Atlas did records it. */
 function learned(more: Partial<WireRecord> = {}): WireRecord {
   return wireRecord({
     id: "card:learned",
@@ -145,7 +140,6 @@ describe("What Atlas did, from the engine", () => {
     const receipt = screen.getByRole("article", { name: "Emailed Priya Shah: Pilot terms" });
     expect(receipt).toHaveTextContent("Sent in your name");
     expect(receipt).toHaveTextContent("ToPriya Shah");
-    // Each paragraph of what went out is its own, its list kept a line an item.
     const said = within(receipt)
       .getAllByRole("paragraph")
       .map((p) => p.textContent);
@@ -156,7 +150,6 @@ describe("What Atlas did, from the engine", () => {
         "Best, Dana",
       ]),
     );
-    // Its card has left Home, so the receipt opens what went in its own app.
     expect(within(receipt).getByRole("link", { name: "Open in Gmail" })).toHaveAttribute(
       "href",
       "https://mail.google.com/mail/#all/thread-1",
@@ -166,7 +159,6 @@ describe("What Atlas did, from the engine", () => {
   });
 
   it("a done Rolodex delete opens its receipt, done for you, naming the pages it changed", async () => {
-    // verify-atlas K-03: pressing "Deleted from your Rolodex: Sam Cole" opened the chat.
     const engine = new FakeEngine();
     engine.trail.records = [
       wireRecord({
@@ -215,7 +207,6 @@ describe("What Atlas did, from the engine", () => {
     });
     const undone = screen.getByRole("article", { name: LEARNED });
     expect(await within(undone).findByText("Undone")).toBeInTheDocument();
-    // Live run 2026-11-26-05-23-21-7047: About and Undo's answer both said it.
     expect(
       within(undone).getAllByText("Atlas forgot how to do “Renewal account summary”."),
     ).toHaveLength(1);
@@ -338,16 +329,13 @@ describe("What Atlas did, from the engine", () => {
     const unseen = /^Emailed Priya Shah: Pilot terms, new$/;
 
     const unseenRow = await within(list()).findByRole("button", { name: unseen });
-    // R47: nothing is raised at rest; unseen is weight, 500 in ink, a seen row 400 in ink-2.
     expect(list().querySelectorAll(".raise")).toHaveLength(0);
     const title = unseenRow.querySelector("b");
     expect(title).toHaveClass("font-medium", "text-ink");
     const file = within(list()).getByRole("button", { name: /^territory\.pdf/ });
     expect(file.querySelector("b")).toHaveClass("font-normal", "text-ink-2");
-    // A file shows where it came from and nothing else of its detail (R47).
     expect(file).toHaveTextContent("from “Territory research”");
     expect(file).not.toHaveTextContent("PDF");
-    // The row's time, no longer in its name (R143: title, then state), is said after.
     expect(file).toHaveAccessibleDescription(/^PDF · from “Territory research”, \d{1,2}:\d{2}/);
     expect(
       within(list()).getByRole("button", { name: /^territory\.pdf/ }),
@@ -452,7 +440,6 @@ describe("What Atlas did, from the engine", () => {
     ];
     const { user } = await openMainWindow({ engine });
 
-    // A result Atlas brought is a line in Home's Today's output.
     const output = await screen.findByRole("region", { name: "Today" });
     expect(
       within(output).getByRole("button", { name: actOf("Wingtip is hiring 40 sales reps") }), // allow-word: rep
@@ -462,14 +449,12 @@ describe("What Atlas did, from the engine", () => {
 
     const behind = await within(list()).findByRole("button", { name: /^Behind the scenes · 10/ });
     expect(behind).toHaveAttribute("aria-expanded", "false");
-    // R47: the key reads its label and count alone; what it holds is its title and description.
     expect(behind).toHaveTextContent(/^Behind the scenes · 10$/);
     expect(behind).toHaveAccessibleDescription(
       "Kept 142 Rolodex pages up to date · Ran your mail digest routine · Checked 1 open item · " +
         "Looked into 1 thing on its own · Learned 3 things about how you work",
     );
     expect(behind.title).toMatch(/^Kept 142 Rolodex pages/);
-    // Closed, it names no one and quotes nothing of Atlas's own notes.
     expect(behind).not.toHaveTextContent("Tushar");
     expect(behind).not.toHaveTextContent("Red CI");
     await user.click(behind);
@@ -504,8 +489,6 @@ describe("What Atlas did, from the engine", () => {
     await railTo(user, "What Atlas did");
     expect(await screen.findByRole("heading", { level: 1, name: "What Atlas did" })).toBeVisible();
     expect(screen.queryByRole("complementary", { name: "What Atlas did" })).toBeNull();
-    // In the account row's menu since ESO-415: the row reads as current, and the item, with the
-    // page's own icon beside Connectors', is marked current.
     const profile = () => rail().getByRole("button", { name: /account and settings/ });
     expect(profile()).toHaveAttribute("aria-current", "page");
     const icons = (item: HTMLElement) =>
@@ -520,7 +503,6 @@ describe("What Atlas did, from the engine", () => {
     expect(icons(item)).toEqual(["layers"]);
     expect(icons(open.getByRole("menuitem", { name: "Connectors" }))).toEqual(["plug"]);
     await user.keyboard("{Escape}");
-    // Folded, the same menu from the account mark.
     await user.click(rail().getByRole("button", { name: "Collapse sidebar" }));
     open = await menu();
     expect(icons(open.getByRole("menuitem", { name: "What Atlas did" }))).toEqual(["layers"]);
@@ -531,7 +513,6 @@ describe("What Atlas did, from the engine", () => {
     await screen.findByRole("heading", { level: 1, name: "Connectors" });
     await user.keyboard("{Meta>}{Alt>}i{/Alt}{/Meta}");
     expect(await screen.findByRole("heading", { level: 1, name: "What Atlas did" })).toBeVisible();
-    // A rail page: Escape stays (Rule B); Back is ⌘[ or the swipe.
     await user.keyboard("{Escape}");
     expect(await screen.findByRole("heading", { level: 1, name: "What Atlas did" })).toBeVisible();
   });
@@ -583,8 +564,6 @@ describe("What Atlas did, from the engine", () => {
   });
 
   it("says what Atlas watches at Routines' foot: a connected app it reads, never nothing", async () => {
-    // Live 2026-11-04 the panel said "No sources are being monitored" with Google connected: it
-    // counted only apps that push changes, and a run on the user's own computer has none.
     const engine = new FakeEngine();
     const google = (product: string, state: SourceHealth["state"]): SourceHealth => ({
       connection_id: "google",
@@ -606,19 +585,16 @@ describe("What Atlas did, from the engine", () => {
         connections: [
           google("Gmail", "none"),
           google("Calendar", "monitoring"),
-          // Read only while Atlas works: not watched.
           google("Contacts", "none"),
           google("Drive", "unavailable"),
         ],
       });
     const { user } = await openMainWindow({ engine });
     await railTo(user, "Routines");
-    // Moved from What Atlas did's header to Routines' foot (REDESIGN-R5 12, 09).
 
     const line = await screen.findByText(/^Watching Google: Gmail and Calendar/);
     expect(line).toBeVisible();
     expect(screen.queryByText(/No sources are being monitored/)).toBeNull();
-    // R49: on Routines it names apps only, with no routines count and no live dot.
     expect(line).not.toHaveTextContent(/routines? on/);
     expect(document.querySelector("main .bg-done")).toBeNull();
   });
@@ -638,7 +614,6 @@ describe("What Atlas did, from the engine", () => {
     const engine = new FakeEngine();
     const thisMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime() / 1000;
     engine.trail.records = [
-      // This month's answer, even on the 1st.
       ...records().map((r) => (r.id === "answer:old" ? { ...r, at: now() - 60 } : r)),
       wireRecord({
         id: "answer:last-month",
@@ -649,7 +624,6 @@ describe("What Atlas did, from the engine", () => {
         answer: true,
       }),
     ];
-    // The month's oldest answer sits past the first page.
     engine.trail.pageSize = 2;
     engine.tally = {
       month: "this",
@@ -662,8 +636,6 @@ describe("What Atlas did, from the engine", () => {
 
     const answers = await screen.findByRole("button", { name: /^\d+ answers?$/ });
     expect(answers).toHaveTextContent("1");
-    // The financial engine holds no money yet, so Grow and Save have no $0 doors (issue 76);
-    // Answers stays.
     expect(screen.queryByRole("button", { name: /^Grow/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull();
     await user.click(answers);
@@ -677,8 +649,6 @@ describe("What Atlas did, from the engine", () => {
   });
 
   it("the Answers door lists a researched card the engine counts as an answer", async () => {
-    // Live 2026-11-06 the door read "Answers 3" while its list said "No answers yet": every card
-    // the money research had valued was left out of the list.
     const engine = new FakeEngine();
     engine.trail.records = [
       wireRecord({
@@ -743,7 +713,6 @@ describe("What Atlas did, from the engine", () => {
     const receipt = screen.getByRole("article", {
       name: "Answered “What did we agree last time?”",
     });
-    // The answer reads as it did on the page: its Markdown shown, never its marks.
     expect(within(receipt).getByText("renewal terms").tagName).toBe("STRONG");
     expect(receipt).not.toHaveTextContent("**");
     await user.click(within(receipt).getByRole("button", { name: "Open their page" }));

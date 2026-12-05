@@ -1,6 +1,4 @@
-// Two paused cards of different kinds open one at a time on Home and on Needs you, each line opening
-// its card in place (.scratch/home-today-output/issues/08-two-paused-cards-crash.md: opening the
-// second crashed the list with "Maximum update depth exceeded").
+// Two paused cards of different kinds open one at a time on Home and on Needs you.
 import { screen, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -86,7 +84,6 @@ function bothPaused() {
   return engine;
 }
 
-/** Opens the line of the card not open now, then the first one's again: each opens in its place. */
 async function openEachInTurn(user: UserEvent, place: HTMLElement) {
   const scope = () => within(place);
   await scope().findByRole("region", { name: cardOf(EMAIL.summary) });

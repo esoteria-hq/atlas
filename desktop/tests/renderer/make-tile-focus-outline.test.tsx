@@ -1,8 +1,4 @@
-// The keyboard's outline is drawn whole on an element skipped out of view. `content-visibility:
-// auto` clips paint to the element's box; a Make tile's button and a transcript line's speaker
-// button draw their outline 2 px outside it, so with no clip margin the outline was cut. Both carry
-// the 8 px clip margin RailSessions' rows already carry, and every skipped element under app/ is
-// held to it, with no exceptions.
+// The keyboard's outline is drawn whole on an element skipped out of view.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { waitFor, within } from "@testing-library/react";
@@ -14,7 +10,6 @@ import { NOW, calendar, openAcme, panel } from "./meeting-world";
 const APP = join(__dirname, "../../src/renderer/app");
 const SKIPPED = "[content-visibility:auto]";
 
-/** The class attribute holding `at`: from its `className=` to its closing quote or brace. */
 function classAttribute(source: string, at: number): string {
   const start = source.lastIndexOf("className=", at);
   const open = start + "className=".length;

@@ -1,6 +1,4 @@
-// One come-back signal (A-KEYS-7 ruling 7(c), note one): `$comingBackTo` says a page is being come
-// back to for every place it was left on, a row with no list key included (then it holds ""), and
-// says nothing once the row has focus back.
+// One come-back signal: `$comingBackTo` says a page is being come back to for every place it was left on.
 import { useStore } from "@nanostores/react";
 import { act, render, screen } from "@testing-library/react";
 import { atom, type WritableAtom } from "nanostores";
@@ -9,7 +7,6 @@ import { afterEach, expect, it } from "vitest";
 import { $comingBackTo, comingBack, useKeepPlace } from "../../src/renderer/app/shell/keep-place";
 import { back, navigate, navInit, type NavState } from "../../src/renderer/app/shell/nav-stack";
 
-/** Home with one row that has no list key, drawn once `$drawn` says its read has landed. */
 function Window({ $nav, $drawn }: { $nav: WritableAtom<NavState>; $drawn: WritableAtom<boolean> }) {
   const main = useRef<HTMLElement>(null);
   useKeepPlace(main, $nav);
@@ -47,8 +44,6 @@ it("coming back to a row with no list key says so until the row has focus back",
   act(() => $nav.set(navigate($nav.get(), "calendar")));
   await frame();
   expect($comingBackTo.get()).toBeNull();
-  // Led by the keyboard, so the row itself takes focus back (10.8: in a window the pointer led, a
-  // come-back with no key gives the row as its list's stop instead).
   document.documentElement.dataset.keyboard = "";
   act(() => $drawn.set(false));
   act(() => $nav.set(back($nav.get(), "home")));
@@ -60,7 +55,6 @@ it("coming back to a row with no list key says so until the row has focus back",
   expect($comingBackTo.get()).toBeNull();
 });
 
-/** Settings with one section row, drawn on Settings alone. */
 function SettingsWindow({ $nav }: { $nav: WritableAtom<NavState> }) {
   const main = useRef<HTMLElement>(null);
   useKeepPlace(main, $nav);
@@ -77,9 +71,6 @@ function SettingsWindow({ $nav }: { $nav: WritableAtom<NavState> }) {
 }
 
 it("a come-back up a crumb that stays on its page is over with that move: a later window opening the page is no come-back", async () => {
-  // Escape up Settings' crumb from a section a level down stays on Settings, so no page change
-  // took the come-back it noted; the next window's rail arrival on Settings did, and the row left
-  // there before became the section list's stop (CI run 44955288705: ArrowDown went to Privacy).
   const $nav = atom<NavState>(navInit("settings"));
   const first = render(<SettingsWindow $nav={$nav} />);
   act(() => key("Privacy").focus());

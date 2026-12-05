@@ -1,8 +1,4 @@
-// The saved-login row in a chat (GLOSSARY: Saved-login row): a fill of a saved login is a row
-// under Atlas's reply with the site, "Saved login · {username}" and a pill (Filling…, Filled,
-// Failed), with no keys. A Vault login on a website it isn't saved for asks first, a small card
-// with the lookalike warning under it and Don't allow · Allow; once answered it shows the fill's
-// row, or shrinks to its settled line.
+// The saved-login row in a chat (GLOSSARY: Saved-login row).
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { SavedLoginRow } from "../../src/contract/generated";
@@ -33,7 +29,6 @@ const ASKING = (sessionId: string): Omit<SavedLoginRow, "asked_at"> => ({
   state: "asking",
 });
 
-/** The user asks; Atlas's run fills a saved login (`row`) in its browser_fill step. */
 async function filling(engine: FakeEngine, row = FILLING) {
   const opened = await openSessionPage(engine);
   await opened.user.type(opened.messageBox(), "Sign in to Acme for me{Enter}");

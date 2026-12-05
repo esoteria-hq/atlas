@@ -1,6 +1,4 @@
-// The New mark on a starter and the search over all of an area's starters (FIX-SPEC-R6 S6, Builder
-// B's part): the first read marks nothing new; a starter listed later is new, first, until it is
-// opened or 14 days pass; typing finds starters by title and sentence.
+// The New mark on a starter and the search over all of an area's starters.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, renderHook, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

@@ -1,6 +1,4 @@
-// ESO-415 (option B): the rail gives its room to the chats. The five work areas are one Work row
-// whose menu opens beside the rail, and What Atlas did, Connectors and Settings leave the foot for
-// the account row's menu, which opens upward. A lost connector still shows on the account row.
+// The rail gives its room to the chats.
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { McpConnectionView } from "../../src/contract/generated";
@@ -29,7 +27,6 @@ function lostSlack() {
 }
 
 function stoppedInSales(engine: FakeEngine) {
-  // HubSpot is listed, so the rail can tell its business category.
   engine.providers = [...engine.providers, "hubspot" as never];
   atlasWork(
     engine,
@@ -64,7 +61,6 @@ describe("the Work row", () => {
       await user.click(workRow());
       const open = await menu("Work");
       expect(itemsOf(open)).toEqual(FIVE);
-      // Beside the rail, never inside it; the open menu hides the rail from a screen reader.
       expect(document.querySelector('nav[aria-label="Atlas"]')).not.toContainElement(open);
       await user.click(within(open).getByRole("menuitem", { name: area }));
       expect(await screen.findByRole("heading", { level: 1, name: area })).toBeVisible();
@@ -172,7 +168,6 @@ describe("the account row", () => {
 
   it("puts an ink dot on the avatar and says Connectors need a look while a connector is lost", async () => {
     const { user } = await openMainWindow({ engine: lostSlack() });
-    // Said in its name, so a screen reader hears it on reaching the row, not only on asking more.
     const row = await within(rail()).findByRole("button", {
       name: "You, account and settings, connectors need a look",
     });
@@ -266,7 +261,6 @@ describe("the account row", () => {
     const { user } = await openMainWindow({ engine });
     expect(accountRow()).toHaveAccessibleName("You, account and settings");
 
-    // Its server stops taking Atlas's sign-in; the engine tells every window its connections moved.
     erp = "needs_reconnect";
     for (const socket of engine.sockets)
       socket.deliver({
@@ -275,7 +269,6 @@ describe("the account row", () => {
         params: { type: "connections.changed", payload: {} },
       });
 
-    // Live 2026-11-26 (ESO-540) the row kept its old count until Connectors was opened.
     await user.click(
       await within(rail()).findByRole("button", { name: /connectors need a look$/ }),
     );

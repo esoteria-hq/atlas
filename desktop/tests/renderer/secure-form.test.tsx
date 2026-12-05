@@ -1,10 +1,4 @@
-// The Secure Form in a chat (GLOSSARY: Secure Form): a form with a secret field is a row under
-// Atlas's reply ("Opens a secure form", Open), and Open shows its fields in a panel (a password as
-// a hidden input) with Cancel and Submit; a form with no secret field shows its fields and Submit
-// inline. Neither offers Do it on the screen; the panel's Cancel declines the form, and Escape only
-// closes it. What the user types goes only on `secure_form.submit`, never into the chat, and the
-// inputs are emptied once it is sent or the panel closes. A form that ended shrinks to its settled
-// line.
+// The Secure Form in a chat (GLOSSARY: Secure Form).
 import { screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import { expect, it } from "vitest";
@@ -44,8 +38,6 @@ const CODE = (sessionId: string): Omit<SecureForm, "state" | "asked_at"> => ({
   code_only: true,
 });
 
-/** A login form the Vault can keep, with the page's password rules. */
-/** A form with no secret field, which stays inline. */
 const PLAIN = (sessionId: string): Omit<SecureForm, "state" | "asked_at"> => ({
   ...LOGIN(sessionId),
   reason: "Enter your Acme account number",
@@ -59,7 +51,6 @@ const SAVABLE = (sessionId: string): Omit<SecureForm, "state" | "asked_at"> => (
   password_rules: "At least 12 characters, one number and one symbol.",
 });
 
-/** The user asks; Atlas's run asks for `form` and ends, waiting for it. */
 async function asked(engine: FakeEngine, form = LOGIN) {
   const opened = await openSessionPage(engine);
   await opened.user.type(opened.messageBox(), "Sign in to Acme for me{Enter}");
@@ -75,14 +66,11 @@ async function asked(engine: FakeEngine, form = LOGIN) {
   return { ...opened, run, card };
 }
 
-/** The form's panel, once the user pressed its row's Open. */
 async function panelOf(user: UserEvent, card: ReturnType<typeof within>, name = "Sign in to Acme") {
   await user.click(card.getByRole("button", { name: "Open" }));
   return within(await screen.findByRole("dialog", { name }));
 }
 
-/** The login form, once it ended, shrinks to its settled line saying `outcome` (pill, then
- * detail). */
 async function settledAs(outcome: string) {
   await waitFor(() =>
     expect(
@@ -130,7 +118,6 @@ it("sends what the user typed on its own request only, empties the form and clos
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.queryByLabelText("Password")).toBeNull();
   expect((await engine.nextRun()).prompt).toBe("Filled in the form.");
-  // The value went nowhere else: no other request, the page, or anything the window keeps.
   const elsewhere = engine.requests.filter((request) => request.method !== "secure_form.submit");
   expect(JSON.stringify(elsewhere)).not.toContain(PASSWORD);
   expect(document.body.innerHTML).not.toContain(PASSWORD);
@@ -231,7 +218,6 @@ it("a background run's form is the same row in Needs you, filled in its panel", 
 
   const card = within(await screen.findByRole("region", { name: "Sign in to Acme" }));
   expect(card.getByText(/Opens a secure form/)).toBeVisible();
-  // Waiting on its form, the work asks no question of its own.
   expect(screen.queryByRole("region", { name: /Question/ })).toBeNull();
   const panel = await panelOf(user, card);
   await user.type(panel.getByLabelText("Email"), EMAIL);
@@ -350,7 +336,6 @@ it("an uncertain background form stays in Needs you and says the page may hold t
   expect(panel.getAllByRole("button").map((key) => key.textContent)).toEqual(["Cancel"]);
 });
 
-/** A login card's sign-in work, waiting on its form (`state`) in Needs you. */
 async function signInWaits(engine: FakeEngine, state: SecureForm["state"], taskId = "invoices") {
   const form: SecureForm = {
     ...LOGIN("job-invoices"),

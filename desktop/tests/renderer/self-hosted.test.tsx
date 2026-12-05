@@ -1,8 +1,4 @@
-// A self-hosted Atlas: the window's server is the user's own engine (client.json's `self_hosted`,
-// written by `atlas setup`), with no Esoteria gateway in front. What only the gateway backs is
-// left out: Billing and Invite in Settings, Tell us in the rail, and Sign out of Atlas, which would
-// leave the user at a sign-in their own engine doesn't have. Signed out, it asks for `atlas setup`
-// again rather than Esoteria's sign-in. The same window on Esoteria's server keeps them all.
+// A self-hosted Atlas.
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { ServerConnection } from "../../src/preload/bridge";

@@ -1,8 +1,4 @@
-// An app permission card (`mac_app.use`) in a chat: "Let Atlas use Numbers on your Mac?" from
-// Your Mac, no line under it, "Allow lasts for this request." left of Don't allow, Always allow
-// and Allow, each press sent as its decision, and once answered its settled line (Allowed,
-// Always allowed, Not allowed). Settings › Auto-review lists the apps the user always allows,
-// each removable (.scratch/card-parity/issues/13-mac-app-permission.md).
+// An app permission card (`mac_app.use`) in a chat.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -67,17 +63,14 @@ describe("an app permission card", () => {
     expect(within(card()).getByRole("heading")).toHaveTextContent(
       "Let Atlas use Numbers on your Mac?",
     );
-    // Its title is said once: no summary under it.
     expect(card()).not.toHaveTextContent("Atlas can see Numbers and click and type in it");
     expect(card()).toHaveTextContent(/^Your Mac/);
-    // Its top line already says where: no line under it says so again.
     expect(within(card()).queryByText(/^In Your Mac$/)).toBeNull();
     expect(within(card()).getByText("Allow lasts for this request.")).toBeVisible();
     const keys = within(card())
       .getAllByRole("button")
       .map((key) => key.textContent);
     expect(keys.slice(-3)).toEqual(["Don't allow", "Always allow", "Allow"]);
-    // A chat card has no Not now: the user's next message cancels it.
     expect(within(card()).queryByRole("button", { name: "Not now" })).toBeNull();
   });
 
@@ -116,7 +109,6 @@ describe("an app permission card", () => {
     const shown = said.querySelector("[data-tone]");
     expect(shown?.textContent).toBe(pill);
     expect(shown?.getAttribute("data-tone")).toBe(tone);
-    // The detail the engine decided for it ("Numbers for this request").
     expect(said).toHaveTextContent(engine.outcome(ASKING.id).detail ?? "");
     expect(within(card()).queryByRole("heading")).toBeNull();
   });

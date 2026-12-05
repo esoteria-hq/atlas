@@ -1,5 +1,4 @@
-// What Atlas did's month line counts every say-so an action went on, so its parts add up to the
-// month's total: a request the user made ("you asked for") and an earlier Allow once too.
+// What Atlas did's month line counts every say-so an action went on, so its parts add up to the total.
 import { describe, expect, it } from "vitest";
 import type { MonthBy } from "../../src/renderer/api/trail";
 import { byWords, monthSaid } from "../../src/renderer/app/trail/trail-words";
@@ -29,12 +28,10 @@ describe("the month's line", () => {
     );
   });
 
-  // "Send it" written in the chat while the card showed is the user pressing Send, in words.
   it("words a typed yes as the user's own", () => {
     expect(byWords({ kind: "typed" })).toBe("On your typed yes");
   });
 
-  // A Wake-up the hourly round started says so, with the round's one-line reason.
   it("words a Wake-up the hourly round started with the round's reason", () => {
     expect(byWords({ kind: "round", name: "Acme's deal moved to Contract sent." })).toBe(
       "Started by the hourly round: Acme's deal moved to Contract sent.",
@@ -42,14 +39,12 @@ describe("the month's line", () => {
     expect(byWords({ kind: "own" })).toBe("On its own");
   });
 
-  // A Wake-up the hourly tidy-up started to redo a card out of date says so, with what changed.
   it("words a Wake-up the hourly tidy-up started with what changed", () => {
     expect(byWords({ kind: "tidy_up", name: "The call moved to 4 pm." })).toBe(
       "Started by the hourly tidy-up: The call moved to 4 pm.",
     );
   });
 
-  // The round's Wake-ups are Atlas's own work, so the month counts them with it.
   it("counts a Wake-up the hourly round started as on its own", () => {
     const month = [
       out({ kind: "own" }),
@@ -59,7 +54,6 @@ describe("the month's line", () => {
     expect(monthSaid(month)).toBe("This month Atlas acted in your name 2 times: 2 on its own.");
   });
 
-  // R48: the seeded month, word for word, one line on the smallest window.
   it("says the seeded month in its short words", () => {
     const month = [
       out({ kind: "yes" }),

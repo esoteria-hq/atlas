@@ -1,5 +1,4 @@
-// The first sentence of Atlas's last message on a make that ended with nothing (FIX-SPEC-R6 S12),
-// as plain text: markdown's marks and a list's numbers out, a number in a sentence left in it.
+// The first sentence of Atlas's last message on a make that ended with nothing, as plain text.
 import { expect, it } from "vitest";
 import { firstSentence } from "../../src/renderer/app/make/make-words";
 

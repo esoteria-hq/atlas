@@ -1,5 +1,4 @@
-// Unsent words show at once and are saved once typing pauses, a box at a time, or at once when
-// the rep leaves the box, the window hides, or Atlas restarts to update.
+// Unsent words show at once and are saved once typing pauses, or at once when the user leaves the box.
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DraftBridge } from "../../src/preload/drafts";

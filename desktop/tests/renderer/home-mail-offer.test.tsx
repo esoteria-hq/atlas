@@ -1,8 +1,4 @@
-// Home's first screen after onboarding, while the user has no mail connected: the account they
-// signed in to Atlas with, offered filled in (its email, and the mail and calendar one sign-in
-// brings), one key that starts that sign-in right there with the email as its login hint, and Not
-// now, which folds the offer to the single Connect email key on this computer. Onboarding itself
-// connects nothing here, on Esoteria's server (docs/adr/2026-11-05-onboarding-connects-nothing.md).
+// Home's first screen after onboarding, while the user has no mail connected.
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { AccountProvider } from "../../src/contract/generated";
@@ -12,14 +8,12 @@ import { openMainWindow } from "./open-main-window";
 
 const DANA = "dana@northwind.io";
 
-/** An engine whose first check waits for mail, as it does right after onboarding. */
 function waitingForMail(): FakeEngine {
   const engine = new FakeEngine();
   engine.discovery = { ...engine.discovery, state: "waiting" };
   return engine;
 }
 
-/** Home for a user who signed in to Atlas as Dana with `provider`. */
 async function openHome(engine: FakeEngine, provider: AccountProvider | null = "google") {
   const account = new FakeAccount({
     email: DANA,
@@ -29,7 +23,6 @@ async function openHome(engine: FakeEngine, provider: AccountProvider | null = "
     mac_app: null,
   });
   const opened = await openMainWindow({ engine, bridge: { account: account.bridge } });
-  // Test pair P2 (merge B1): main's offer under the FE pass's first-run sentence (R30).
   await screen.findByText("Connect your email and Atlas starts looking.");
   return opened;
 }
@@ -41,7 +34,6 @@ const keysOf = (region: HTMLElement) =>
     .map((key) => key.textContent);
 const brings = (region: HTMLElement) =>
   within(region).getByRole("list", { name: "What connecting brings" });
-/** The user comes back from the browser, where the sign-in finished. */
 const comeBack = () =>
   act(async () => {
     fireEvent.focus(window);
@@ -80,17 +72,14 @@ it("its key starts that sign-in right there as the account's email, waits, and g
   engine.connect(DANA);
   await comeBack();
 
-  // P2 (merge B1): with mail in and nothing today, Home's empty state is the FE pass's one line (R29).
   expect(await screen.findByText("Atlas hasn't found anything yet today.")).toBeVisible();
   expect(screen.queryByRole("region", { name: "Waiting for Google" })).toBeNull();
   expect(screen.queryByRole("region", { name: `Signed in as ${DANA}` })).toBeNull();
   expect(screen.queryByRole("button", { name: "Connect email" })).toBeNull();
 });
 
-/** The box's set width (`w-[…]`), so its words never size it; undefined when it has none. */
 const widthOf = (region: HTMLElement) =>
   [...region.classList].find((name) => /^w-\[[^\]]+\]$/.test(name));
-/** The colours a mark is drawn in. */
 const coloursOf = (mark: HTMLElement) =>
   [...mark.querySelectorAll("[fill]")].map((part) => part.getAttribute("fill"));
 

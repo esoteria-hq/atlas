@@ -1,9 +1,4 @@
-// Loose words said over Atlas's window (docs/adr/2026-10-14-inside-atlas-compose-works-the-page.md):
-// words that aren't a phrase showing exactly go to the engine's reader with the phrases showing, and
-// the one phrase it says they fit does what saying it exactly does. Two or more that fit run
-// nothing: the capsule asks which. A phrase that sends runs from loose words only with a plain send
-// word, which the window checks again itself, whatever the reader says: dropped, the words go
-// into the window as any others do.
+// Loose words said over Atlas's window (docs/adr/2026-10-14-inside-atlas-compose-works-the-page.md).
 import { act, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PageAnswer, PageRef } from "../../src/renderer/api/page-ask";
@@ -14,7 +9,6 @@ import { openMainWindow, railTo } from "./open-main-window";
 import { NOW } from "./people-fixtures";
 import { WEEK } from "./rolodex-week";
 
-/** Opens the Rolodex on what the engine's own record holds, as the rep would. */
 async function openRolodexOn(engine: FakeEngine) {
   const page = await openMainWindow({ engine });
   await railTo(page.user, "Rolodex");
@@ -22,7 +16,6 @@ async function openRolodexOn(engine: FakeEngine) {
   return page;
 }
 
-/** The Calendar, with what Atlas suggests asking there. */
 async function openCalendarOn(engine: FakeEngine, sources = {}) {
   const page = await openMainWindow({
     engine,
@@ -32,7 +25,6 @@ async function openCalendarOn(engine: FakeEngine, sources = {}) {
   return page;
 }
 
-/** A phrase on the page that changes something, after its Undo; how many times it ran. */
 const CHANGER = "test-change";
 let changed = 0;
 const showChange = () =>
@@ -53,7 +45,6 @@ const showChange = () =>
     ]),
   );
 
-/** The Rolodex open with "Mark them done" and "Mark them read" showing. */
 async function withAChange() {
   const engine = new FakeEngine();
   engine.rolodexPages.fromRows(WEEK);
@@ -62,7 +53,6 @@ async function withAChange() {
   return { ...page, engine };
 }
 
-/** Five seconds and a little: a spoken change's Undo running out. */
 const undoRunsOut = () => act(() => vi.advanceTimersByTimeAsync(5_100));
 
 beforeEach(() => {
@@ -154,7 +144,6 @@ describe("a phrase that sends, read from loose words", () => {
   });
   afterEach(() => void hidePhrases(OWNER));
 
-  /** Find a time's send, as 07 declares it: it sends, after the Undo. */
   const showInvite = () =>
     act(() =>
       showPhrases(OWNER, [

@@ -1,7 +1,4 @@
-// P45 (built in the round 5 gate batch as R112): key trouble is said in the window, on the top
-// bar's health line, in the words Settings › Voice and keys prints for it, with Fix opening that
-// section. After Atlas out of reach and the model, before a lost connection. Not on Settings, whose
-// Voice and keys says it in place. The capsule is not involved.
+// Key trouble is said in the window, on the top bar's health line.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { HEALTHY, keyNotices, keysCapsuleLine } from "../../src/shared/key-health";
@@ -17,7 +14,6 @@ describe("key trouble on the window's health line", () => {
     keys.health = { ...HEALTHY, trouble: "helper_missing" };
     const { user } = await openMainWindow({ keys, platform: "darwin" });
     await waitFor(() => expect(line()).toHaveTextContent("Atlas can't hear fn on this Mac."));
-    // Eight words or fewer on the line; the reason is its title and a screen reader's.
     expect(
       (line()?.querySelector("span")?.textContent ?? "").split(/\s+/).length,
     ).toBeLessThanOrEqual(8);
@@ -28,7 +24,6 @@ describe("key trouble on the window's health line", () => {
     expect(
       await screen.findByRole("region", { name: "Atlas can't hear fn on this Mac." }),
     ).toBeVisible();
-    // On Settings the section says it in place: the line steps aside.
     expect(line()).toBeNull();
   });
 
@@ -37,7 +32,6 @@ describe("key trouble on the window's health line", () => {
     keys.health = { ...HEALTHY, trouble: "helper_missing" };
     await openMainWindow({ keys, platform: "linux" });
     const main = () => document.querySelector("main") as HTMLElement;
-    // The window has the keys' health once an invitation says Tap.
     await waitFor(() => expect(main()).toHaveTextContent(/Tap\s*Alt\s*Space/));
     expect(main().textContent).not.toMatch(/⌥/);
     expect(line()).toBeNull();

@@ -1,7 +1,4 @@
-// Mac file cards: a file on the rep's Mac that Atlas names on a MEDIA: line is a card in its reply
-// with Open preview (beside the chat, for what the pane can draw), Open (in its own app) and Show in
-// Finder, carried out on this Mac; a file that isn't on this computer says so
-// (.scratch/mac-files/issues/03-mac-file-cards-open-and-show-in-finder.md).
+// Mac file cards: a file on the user's Mac that Atlas names on a MEDIA: line is a card in its reply.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -79,7 +76,6 @@ describe("a Mac file card", () => {
       within(pane).getByRole("button", { name: "Showing Acme call notes.md" }),
     ).toBeInTheDocument();
     expect(await within(pane).findByText("Priya wants a pilot.")).toBeInTheDocument();
-    // It stays on the Mac: the pane opens it there, never downloads it.
     expect(within(pane).queryByRole("button", { name: "Download" })).toBeNull();
     await user.click(within(pane).getByRole("button", { name: "Show in Finder" }));
     expect(computer.macFilesOpened).toEqual([[NOTES, "finder"]]);
@@ -152,8 +148,6 @@ describe("a Mac file card", () => {
   });
 
   it("shows a coding job's file by its place in the job's repository, never the job's folder", async () => {
-    // The round 3 verify's tiles read the job's folder, which means nothing to the user (run
-    // 2026-11-12-21-41-51-87752, case 6):
     // "~/Atlas/coding-jobs/job-7f9fb8faf90b…/rep…" (allow-word: rep, the tile cut "repo" short)
     const repository = "~/Atlas/coding-jobs/job-7f9fb8faf90b80982ef1f490/repo";
     const SHOT = `${repository}/screenshots/desktop.png`;

@@ -1,8 +1,4 @@
-// Info cards under Atlas's reply in a chat (GLOSSARY: Info card): a headline, a product and a
-// shipment Atlas found, each in the card frame with its words and Open (Track package for a
-// shipment) to the page it came from, which main opens in the user's browser. Nothing to
-// approve. They come live with the step's `tool.complete`, and a reopened chat reads them from
-// the stored reply.
+// Info cards under Atlas's reply in a chat (GLOSSARY: Info card).
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { HeadlineCard, ProductCard, ShipmentCard } from "../../src/contract/generated";
@@ -43,7 +39,6 @@ const ANSWER = "Acme raised a Series C, and Dana's demo kit arrives today.";
 const twoHoursAgo = () => Date.now() / 1000 - 2 * 3600;
 const card = (name: string) => screen.getByRole("region", { name });
 
-/** The page a card opens, in the user's browser: main sends a new window's link there. */
 function opensInBrowser(link: HTMLElement, page: string) {
   expect(link).toHaveAttribute("href", page);
   expect(link).toHaveAttribute("target", "_blank");
@@ -77,10 +72,8 @@ describe("info cards", () => {
     expect(shipment).toHaveTextContent("UPS · Out for delivery · arrives today by 7 PM");
     opensInBrowser(within(shipment).getByRole("link", { name: "Track package" }), TRACKING_PAGE);
 
-    // Nothing to approve.
     for (const each of [news, product, shipment])
       expect(within(each).queryByRole("button")).not.toBeInTheDocument();
-    // Under the reply's words, in the order Atlas gave them.
     const words = within(sessionLog()).getByText(ANSWER);
     expect(words.compareDocumentPosition(news) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(news.compareDocumentPosition(product) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

@@ -1,6 +1,4 @@
-// The ask box on a Rolodex page and on a document, as a packaged build wires it: each asks the
-// engine about that page (page.ask) and opens with what was asked there before (page.history).
-// Asks on list pages stay hidden until the engine answers about them.
+// The ask box on a Rolodex page and on a document, as a packaged build wires it.
 import { screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -107,14 +105,12 @@ it("asks the engine about a document at its foot, by the document's id", async (
   expect(engine.requests.find((r) => r.method === "page.history")?.params).toEqual({
     page: { kind: "document", id: "morning-doc" },
   });
-  // What Atlas suggests there is asked by the document's id too.
   expect(engine.pageAsks.suggested.find((page) => page.kind === "document")?.subject).toEqual({
     kind: "document",
     id: "morning-doc",
   });
 });
 
-// No card shows the routine there (the user, 2026-11-06): Atlas's answer confirms it.
 it("a routine Atlas saves answering a typed question is confirmed in its answer, with no card", async () => {
   const engine = engineWithDana();
   engine.pageAsks.reply = "Saved: I'll check in with Dana every Monday at 9.";

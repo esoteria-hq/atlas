@@ -1,8 +1,4 @@
-// The Secret request card in a chat (GLOSSARY: Secret): under Atlas's
-// reply, a masked box to paste a key into, "Stored securely, never shown to Atlas", and Dismiss and
-// Submit. The value goes only on `secret_request.submit`, never into the chat, and the box is
-// emptied once it is sent; the card then says the key is saved and how commands use it. Settings
-// lists saved secrets by name, adds and deletes them.
+// The Secret request card in a chat (GLOSSARY: Secret).
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { SecretRequest } from "../../src/contract/generated";

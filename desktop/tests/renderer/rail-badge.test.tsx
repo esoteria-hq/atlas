@@ -1,6 +1,4 @@
-// The rail's Needs you count (FIX-SPEC-R5 R25, REDESIGN-R5 15.10): while anything stops Atlas,
-// the badge shows how many on ink and says "N stopping Atlas, M in all"; with nothing stopping it,
-// the total on grey.
+// The rail's Needs you count.
 import { screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";

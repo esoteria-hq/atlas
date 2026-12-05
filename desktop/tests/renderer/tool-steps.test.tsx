@@ -1,12 +1,9 @@
-// Tool steps in a chat: never shown, live or when a session is reopened. The user reads Atlas's
-// messages; its steps stay in the run's Trace
-// (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+// Tool steps in a chat: never shown, live or when a session is reopened.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { sessionLog, engineDoes, openSessionPage } from "./open-session";
 
-// The engine's words for the memory steps these tests take (`atlas.tools.step_words`).
 const REMEMBERING_NORDICS = {
   doing: "Remembering “Covers the Nordics.” about you",
   did: "Remembered “Covers the Nordics.” about you",

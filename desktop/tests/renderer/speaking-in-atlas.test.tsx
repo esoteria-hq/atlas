@@ -1,10 +1,4 @@
-// Speaking to Atlas in its own window: the rep's words, handed over by main as a Compose press
-// over the window does (window.atlas.compose.onHeard), are read by the engine (compose.app_act) and
-// land on the lit card on screen, which decides at once as spoken, with no Undo; "next" lights the
-// next waiting card. The window answers main with what the words did, for the capsule to say.
-// Every hint names the user's own Compose key and whether they hold or tap it
-// (docs/adr/2026-10-14-inside-atlas-compose-works-the-page.md,
-// docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md).
+// Speaking to Atlas in its own window.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -82,7 +76,6 @@ const TO_THE_LIST: ApprovalCard = {
   proposed_at: NOW - 1200,
 };
 
-/** Opens the main window with these cards waiting; `say` is the rep's words over it. */
 async function openWith(cards: ApprovalCard[], keys?: FakeKeys) {
   const engine = new FakeEngine();
   for (const card of cards) engine.cards.set(card.id, structuredClone(card));
@@ -94,12 +87,9 @@ async function toApprovals(user: Awaited<ReturnType<typeof openWith>>["user"]) {
   await screen.findByRole("heading", { level: 1, name: "Needs you" });
 }
 
-/** The user picks the open card, as a notice or a row they opened does: until then a card lit on
- * arrival takes only safe words (N6, FIX-SPEC-R5 R6). */
 const pick = (id: string) => act(() => show(id));
 
 const region = (name: string) => screen.getByRole("region", { name });
-/** The card wears the dot light: what is said goes to it. */
 const lit = (name: string) => region(name).closest(".dotlight") !== null;
 
 afterEach(() => {
@@ -206,7 +196,6 @@ describe("a verb heard over Atlas's window", () => {
   it("“next” lights the next waiting card, and the next verb lands there", async () => {
     const { user, engine, say } = await openWith([EMAIL, OLDER]);
     await toApprovals(user);
-    // The newest is open and lit; the older waits as a line. No card spells its words out.
     await screen.findByRole("button", { name: rowOf(OLDER.summary) });
     expect(lit(EMAIL.summary)).toBe(true);
     expect(screen.queryByRole("button", { name: "“Not now”" })).toBeNull();
@@ -216,7 +205,6 @@ describe("a verb heard over Atlas's window", () => {
       notice: "Showing the next one.",
     });
 
-    // "next" opens the next card in the newest's place, lit.
     await screen.findByRole("region", { name: OLDER.summary });
     expect(lit(OLDER.summary)).toBe(true);
     expect(screen.queryByRole("region", { name: EMAIL.summary })).toBeNull();
@@ -274,7 +262,6 @@ describe("a verb heard over Atlas's window", () => {
   });
 
   it("on Home, “next” brings the next card holding Atlas's work up in full", async () => {
-    // Drafts whose own work is paused on them hold Atlas's work up, so Home shows them.
     const engine = new FakeEngine();
     for (const card of [EMAIL, OLDER]) {
       const parked = { ...structuredClone(card), execution_id: `work-${card.id}` };
@@ -447,11 +434,8 @@ describe("hints name the rep's own Compose key", () => {
 
     const keycaps = (within: HTMLElement) =>
       [...within.querySelectorAll("kbd")].map((each) => each.textContent);
-    // Live 2026-10-22 every card's "Hold ⌥ Space and say …" took its room; now only the lit card
-    // says it, on its keys' line, where it costs no room (FIX-SPEC F2).
     expect(keycaps(card)).toEqual(["⌃", "⌥", "K"]);
     expect(card.querySelector("[data-card-say]")).toHaveTextContent(/^Tap/);
-    // The waiting line over the cards names it (the rail's ⌘K search aside).
     expect(keycaps(document.body).join(" ")).toContain("⌃ ⌥ K");
     expect(screen.getAllByText("Tap").length).toBeGreaterThan(1);
     expect(document.body.textContent).not.toContain("Hold");

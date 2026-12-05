@@ -1,6 +1,4 @@
-// Settings' Invite: the user's own invite link as a QR code to scan in person and a link to copy,
-// how many of its places are left, and who has joined through it, each with whether their free
-// week has started. Nothing broken where no gateway answers it.
+// Settings' Invite: the user's own invite link as a QR code and a link to copy.
 import { screen, within } from "@testing-library/react";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { InviteView } from "../../src/contract/generated";

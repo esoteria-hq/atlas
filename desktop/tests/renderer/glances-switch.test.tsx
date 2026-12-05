@@ -1,7 +1,4 @@
-// Settings › Privacy › On this Mac: the Glances switch, on unless the user turns it off, with one
-// line on what it reads and what it never reads, and a word when it waits for Accessibility. The
-// permissions themselves are Settings › This Mac's. A PC has it as On this PC, off until the user
-// switches it on; a computer with no Glances shows none.
+// Settings › Privacy › On this Mac: the Glances switch.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeComputer } from "./fake-grants";
@@ -35,7 +32,6 @@ async function openPrivacy({
   return { ...page, computer };
 }
 
-/** The Glances row, found once On this Mac has drawn. */
 async function glancesRow(): Promise<HTMLElement> {
   const here = await screen.findByRole("list", { name: "On this Mac" });
   const row = within(here)

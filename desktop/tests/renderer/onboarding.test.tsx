@@ -1,8 +1,4 @@
-// Onboarding (old Atlas views/atlas/GrantChecklist.tsx and GrantsScreen.tsx;
-// docs/adr/2026-11-05-onboarding-connects-nothing.md): Let Atlas in with this computer's
-// permissions (four that hold Open Atlas, then calls and files for now or later), then Home,
-// remembered, with no mail to connect first; shown too while a new Atlas is still being set up;
-// and Let Atlas back in when macOS takes a permission away.
+// Onboarding (docs/adr/2026-11-05-onboarding-connects-nothing.md).
 import { focusManager } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -76,8 +72,6 @@ describe("onboarding", () => {
     expect(await within(row("Microphone")).findByText("Allowed")).toBeInTheDocument();
     expect(screen.getByText("1 of 4 allowed")).toBeInTheDocument();
 
-    // A switch macOS only lets the user turn on in System Settings stays off after its press,
-    // and turns to Allowed by itself once they switch it on there.
     computer.answers.accessibility = "prompt";
     await user.click(
       within(row("Accessibility")).getByRole("button", { name: "Turn on: Accessibility" }),
@@ -96,13 +90,10 @@ describe("onboarding", () => {
       "input_monitoring",
       "screen_recording",
     ]);
-    // Calls and files are still off: they never hold Open Atlas.
     expect(await screen.findByText("4 of 4 allowed")).toBeInTheDocument();
     await user.click(await screen.findByRole("button", { name: "Open Atlas" }));
     expect(await screen.findByRole("navigation", { name: "Atlas" })).toBeInTheDocument();
     expect(computer.onboarded).toBe(true);
-    // It names Talk to Atlas's key, which works without the helper that fn waits on (live
-    // 2026-11-03 it said "Hold fn" while fn wasn't heard yet).
     await waitFor(() =>
       expect(statuses()).toContain(
         "Welcome in. Hold ⌥Space in any app and ask about what's on your screen.",
@@ -118,8 +109,6 @@ describe("onboarding", () => {
     expect(page).toHaveClass("[&>*]:shrink-0");
   });
 
-  // The user asked for one key a row and nothing else (2026-11-13): no sentence under a row, no
-  // second key. Pressed again, the same key asks again; the row turns to Allowed by itself.
   it("a switch still off after its ask keeps its one key and says nothing more, then turns to Allowed", async () => {
     const { user, computer } = await firstLaunch();
     computer.answers.accessibility = "prompt";
@@ -137,7 +126,6 @@ describe("onboarding", () => {
     expect(permissions()).not.toHaveTextContent("System Settings");
     expect(permissions()).not.toHaveTextContent("Reset");
 
-    // Pressed again, it asks again.
     await user.click(
       within(row("Accessibility")).getByRole("button", { name: "Turn on: Accessibility" }),
     );
@@ -236,8 +224,6 @@ describe("onboarding", () => {
     await firstLaunch();
     await heading("Let Atlas in on this Mac.");
 
-    // fn is Dictate, which types; Talk to Atlas is the Compose key (live 2026-11-03 it said "hold fn
-    // to talk to Atlas").
     expect(row("Microphone")).toHaveTextContent(
       `Hears you when you hold ${dictateKeyName()} to dictate, or hold ${composeKeyName()} to talk to Atlas.`,
     );
@@ -255,7 +241,6 @@ describe("onboarding", () => {
       "Desktop, Documents and Downloads. macOS asks once for each.",
     );
     expect(screen.queryByText(/fn key/)).toBeNull();
-    // The long line under the list is gone: a switch still off explains itself on its own row.
     expect(screen.queryByText(/The switches are in System Settings/)).toBeNull();
   });
 
@@ -267,7 +252,6 @@ describe("onboarding", () => {
     await heading("Let Atlas in on this Mac.");
 
     expect(row("Screen Recording")).toHaveTextContent(
-      // P19: what the look is for, with the user's own key; it makes no claim beyond Compose.
       "When you hold ⌥Space, Atlas looks at the window you're in, so you can ask about what's on your screen.",
     );
     await user.click(
@@ -313,8 +297,7 @@ describe("onboarding", () => {
   });
 });
 
-// The permissions are this computer's alone, so the minute a just-paid Atlas takes to build is
-// spent on them (docs/adr/2026-11-13-onboarding-asks-for-folders-and-requires-four.md).
+// This computer's permissions use the minute a new Atlas takes to build (docs/adr/2026-11-13-onboarding-asks-for-folders-and-requires-four.md).
 describe("onboarding while a new Atlas is set up", () => {
   async function settingUp(computer: FakeComputer) {
     vi.useFakeTimers();
@@ -417,7 +400,6 @@ describe("Let Atlas back in", () => {
 
     await user.click(screen.getByRole("button", { name: "Not now" }));
     expect(await screen.findByRole("navigation", { name: "Atlas" })).toBeInTheDocument();
-    // Not now lets it go; until then it stays on Let Atlas back in, launch after launch.
     expect(computer.lostLetGo).toBe(1);
   });
 
@@ -470,8 +452,6 @@ describe("Let Atlas back in", () => {
     await heading("Let Atlas back in.");
     const read = vi.spyOn(window.atlas.grants, "lost");
 
-    // The user turns it back on in System Settings, which main no longer counts as lost, and
-    // comes back to the window.
     computer.states.accessibility = "granted";
     computer.lost = [];
     await act(async () => {

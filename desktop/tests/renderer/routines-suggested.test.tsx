@@ -1,6 +1,4 @@
-// Suggested by Atlas on Routines: an opened suggestion says the people or companies its evidence
-// names and its money, as an area page's Atlas noticed tile draws them, and nothing more when the
-// engine sends neither.
+// Suggested by Atlas on Routines.
 import { within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { RoutineSuggestion } from "../../src/renderer/api/routines";

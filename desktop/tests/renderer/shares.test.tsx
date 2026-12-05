@@ -1,6 +1,4 @@
-// Share on a file: private until the user shares it, with named people or a link that ends;
-// every share listed with who or which link, when it ends, and Revoke
-// (.scratch/files-and-documents/issues/20).
+// Share on a file.
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { ArtifactView } from "../../src/contract/generated";
@@ -73,8 +71,6 @@ it("makes a link that ends in the days the user picks", async () => {
   });
 });
 
-// A self-hosted Atlas's app reaches its engine at its own computer's address, so a link would open
-// for nobody else: Share offers the file itself instead.
 it("offers Download and no link on an Atlas nobody else can reach", async () => {
   const engine = new FakeEngine();
   engine.handlers["share.list"] = (_params, { answer }) => answer({ shares: [], reachable: false });
@@ -101,8 +97,6 @@ it("offers Download and no link on an Atlas nobody else can reach", async () => 
   expect(engine.requests.some((r) => r.method === "share.create")).toBe(false);
 });
 
-// 2026-11-04: the developer took Share off a chat's file card and its preview; a file is shared
-// from its own page (What Atlas did, Documents).
 it("offers no Share on a chat's file card or its preview", async () => {
   const engine = new FakeEngine();
   engine.publishedFiles.set(NOTES.id, NOTES);
@@ -142,8 +136,6 @@ it("says it can't read who it's shared with, rather than that only the user can 
   expect(within(panel).queryByRole("button", { name: "Make link" })).not.toBeInTheDocument();
 });
 
-// Until the engine says whether anyone else can reach Atlas, the panel offers no link: a
-// self-hosted Atlas would otherwise flash a Make link it refuses.
 it("offers no way to share while it reads whether anyone else can reach Atlas", async () => {
   const engine = new FakeEngine();
   engine.handlers["share.list"] = () => undefined;

@@ -1,8 +1,4 @@
-// Anything else said over Atlas's window goes into the window (spec "The conversation target"):
-// words that are no say phrase and no card word become the rep's next message in the open chat,
-// or are asked in the page's ask, or start a new chat Atlas switches to, with Back to the page.
-// Each carries what was on screen: the page's name and the lit card. Main closes the capsule
-// quietly on `sent`. Stand-in words with no card lit go to an open chat, and are refused elsewhere.
+// Anything else said over Atlas's window goes into the window.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard, OnScreen, PromptSubmitParams } from "../../src/contract/generated";
@@ -13,7 +9,6 @@ import { FakeRoutines } from "./fake-routines";
 import { openMainWindow, railTo } from "./open-main-window";
 import { DAN } from "./rolodex-week";
 
-/** Dan's Rolodex page, where the page's asks are kept. */
 const DAN_PAGE = "people/dan-okafor.md";
 
 const NOW = Date.UTC(2026, 9, 9, 15, 0) / 1000;
@@ -54,7 +49,6 @@ const EMAIL: ApprovalCard = {
   yes_word: "Send",
 };
 
-/** Every message the window sent the engine, as sent, but for the random id each goes under. */
 const submitted = (engine: FakeEngine) =>
   engine.requests.flatMap((request) => {
     if (request.method !== "prompt.submit") return [];
@@ -123,7 +117,6 @@ describe("on a page with no ask", () => {
   });
 });
 
-/** A chat the rep had with Atlas, opened from the rail. */
 async function openChat(engine = new FakeEngine()) {
   engine.seed(
     "pipeline-chat",
@@ -191,8 +184,6 @@ describe("in an open chat", () => {
   });
 });
 
-/** A buyer call this morning, its transcript kept, opened from Calendar over the engine's own
- * meeting asks. */
 async function openBuyerCall() {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   vi.setSystemTime(new Date(2026, 9, 10, 11));
@@ -269,7 +260,6 @@ describe("on a person's page, with a draft to them waiting on Needs you", () => 
       within(screen.getByRole("tabpanel")).getByRole("button", { name: /Dan Okafor/ }),
     );
     await screen.findByRole("heading", { level: 1, name: "Dan Okafor" });
-    // A person's page shows their page alone (the user, 2026-11-07).
     expect(screen.queryByRole("region", { name: toDan.summary })).toBeNull();
 
     expect(await say("what does Dan want from me?")).toEqual({ kind: "sent", to: "page" });
@@ -285,8 +275,6 @@ describe("on a person's page, with a draft to them waiting on Needs you", () => 
   });
 });
 
-/** Dan's page, where Atlas's run answering the user saves a routine in the page's kept
- * conversation. */
 async function danWithARoutine() {
   const engine = new FakeEngine();
   engine.rolodexPages.fromRows([DAN]);
@@ -314,7 +302,6 @@ async function danWithARoutine() {
 }
 
 describe("a routine said on a person's page", () => {
-  // No card shows the routine there (the user, 2026-11-06): Atlas's answer confirms it.
   it("is asked there, and Atlas's answer confirms the routine it saves, with no card", async () => {
     const { say } = await danWithARoutine();
 
@@ -331,7 +318,6 @@ describe("on a page whose ask is still answering", () => {
     const engine = new FakeEngine();
     engine.rolodexPages.fromRows([DAN]);
     const asked: string[] = [];
-    // Atlas never finishes the first answer here.
     const askAboutPage = (_page: PageRef, question: string): Promise<PageAnswer> => {
       asked.push(question);
       return new Promise(() => undefined);

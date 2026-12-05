@@ -1,11 +1,4 @@
-// The Quote card, in the chat and on the Approvals page: a Sales quote for Atlas's own work, each
-// step with how many at most, the price each and the most it can cost, the "up to" total, the
-// rep's Atlas balance, what Pay and start sets aside and what it leaves (held back too); Pay and
-// start a click only, held back with its reason past the balance; Change in words; and once the
-// work is done, the receipt: found of quoted, misses free, total charged, returned and the
-// balance now, with no status line however the work ended (.scratch/card-system/spec.md decision
-// 5); and for a campaign Atlas runs, the mailbox it sends from, its sequence and the footer every email
-// ends with.
+// The Quote card, in the chat and on the Approvals page.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -28,7 +21,6 @@ import { engineDoes, openSessionPage, openSettled } from "./open-session";
 import { openMainWindow, railTo } from "./open-main-window";
 
 const card = () => screen.getByRole("region", { name: QUOTE_CARD.summary });
-/** Row `n` of `table` (0 is its head). */
 const rowOf = (table: HTMLElement, n: number) =>
   within(table).getAllByRole("row")[n] as HTMLElement;
 const cells = (row: HTMLElement) =>
@@ -53,7 +45,6 @@ describe("the Quote card", () => {
   it("shows each step, the up-to total and the balance, with Pay and start, Change and Deny", async () => {
     await proposed(new FakeEngine());
 
-    // Its top line names Atlas, whose own work it pays for.
     expect(card()).toHaveTextContent(/^Atlas/);
     expect(card()).toHaveTextContent("For The 25 people you listed");
     const table = within(card()).getByRole("table", { name: "What it costs" });
@@ -215,8 +206,6 @@ describe("the Quote card", () => {
     );
   });
 
-  // Verification 2026-11-07 (D2 bug 13): the quote's Change box suggested "Say Thursday instead",
-  // a meeting's change; it suggests a change a quote takes.
   it("Change suggests a change a quote takes, not a meeting's", async () => {
     const engine = new FakeEngine();
     const { user } = await proposed(engine);
@@ -234,7 +223,6 @@ describe("the Quote card", () => {
     await engineDoes(() => engine.settleCard(QUOTE_CARD.id, "sent"));
 
     await engineDoes(() => settleQuote(engine, QUOTE_CARD.id, RECEIPT));
-    // Its one status is the settled line's.
     expect(within(card()).getByRole("status")).toHaveTextContent("Paid");
     await openSettled(card());
 
@@ -252,7 +240,6 @@ describe("the Quote card", () => {
     const { user } = await proposed(engine);
     await user.click(within(card()).getByRole("button", { name: "Pay and start" }));
     await engineDoes(() => engine.settleCard(QUOTE_CARD.id, "sent"));
-    // While its work runs there is no receipt yet.
     expect(screen.queryByRole("region", { name: "Receipt" })).toBeNull();
 
     await engineDoes(() => settleQuote(engine, QUOTE_CARD.id, RECEIPT));
@@ -284,7 +271,6 @@ describe("the Quote card", () => {
     await engineDoes(() => engine.settleCard(QUOTE_CARD.id, "sent"));
 
     await engineDoes(() => settleQuote(engine, QUOTE_CARD.id, STOPPED_RECEIPT));
-    // Its one status is the settled line's.
     expect(within(card()).getByRole("status")).toHaveTextContent("Paid");
     await openSettled(card());
 
@@ -301,7 +287,6 @@ describe("the Quote card", () => {
     await engineDoes(() => engine.settleCard(QUOTE_CARD.id, "sent"));
 
     await engineDoes(() => settleQuote(engine, QUOTE_CARD.id, PAUSED_RECEIPT));
-    // Its one status is the settled line's.
     expect(within(card()).getByRole("status")).toHaveTextContent("Paid");
     await openSettled(card());
 

@@ -1,5 +1,4 @@
-// A Result opened on Home: Today's output's Did row opened in place, the Result under it (what
-// went, what let it go, its money and its way to the app), from home-todays-output.test.tsx's world.
+// A Result opened on Home: Today's output's Did row opened in place.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { eventually } from "./eventually";
 import { act, screen, within } from "@testing-library/react";
@@ -39,24 +38,19 @@ describe("a Result opened on Home", () => {
     const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
 
     const card = await openResult(user, PRIYA_TEXT);
-    // The row says what it is, what let it go and its tag; the body under it says none again
-    // (docs/adr/2026-11-06-cards-say-each-thing-once.md).
+    // Each thing is said once (docs/adr/2026-11-06-cards-say-each-thing-once.md): the row, never the body under it.
     const row = screen.getByRole("button", { name: actOf(PRIYA_TEXT) });
     expect(row).toHaveTextContent(`Allowed by your rule “${RULE}”`);
     expect(row).toHaveTextContent("$48,000 Grow");
     expect(card).not.toHaveTextContent(PRIYA_TEXT);
-    // The figure's own working is folded under Details (R131): nothing in sight says it again.
     for (const shown of within(card).queryAllByText(/\$48,000/)) expect(shown).not.toBeVisible();
     expect(card.querySelector("[data-card-state]")).toBeNull();
-    // The body shows no time.
     expect(card).not.toHaveTextContent("11:54 am");
     expect(card).toHaveTextContent("To Priya Shah <priya@acme.com>");
     expect(card).toHaveTextContent("Subject Acme pilot: security review notes");
     expect(card).toHaveTextContent("Hi Priya, here are the notes from Tuesday's security review.");
     await eventually(() => expect(engine.trail.read).toContain("card:priya"));
 
-    // Seen, it stays in Today's output the next time Home reads it, lighter (R104): Today
-    // counts what Atlas produced today, seen or not.
     await user.click(within(card).getByRole("button", { name: "Open the record" }));
     await screen.findByRole("heading", { level: 1, name: "What Atlas did" });
     vi.setSystemTime(new Date(2026, 10, 4, 12, 1));
@@ -76,8 +70,6 @@ describe("a Result opened on Home", () => {
 
     const card = await openResult(user, PRIYA_TEXT);
     await eventually(() => expect(engine.trail.read).toContain("card:priya"));
-    // The user looks at another app and comes back: Home reads its list again, which no longer
-    // lists the Result now it is seen.
     const reads = engine.calls.filter((method) => method === "trail.list").length;
     vi.setSystemTime(new Date(2026, 10, 4, 12, 1));
     act(() => {
@@ -121,7 +113,6 @@ describe("a Result opened on Home", () => {
   });
 
   it.each([
-    // R174: open under its row, the rule's box says it went by the rule; the row quotes it.
     [{ kind: "rule", name: RULE }, "Edit rule", true],
     [{ kind: "auto_review", name: null }, "Auto Review", true],
     [
@@ -151,8 +142,6 @@ describe("a Result opened on Home", () => {
     },
   );
 
-  // R174 (H4, the re-walk verdict): a rule is quoted once in an open Result, in its head line,
-  // marked as the user's content there too; the box says it went by the rule and offers Edit rule.
   it("quotes the rule once, in the head line, marked as content (R174)", async () => {
     const engine = new FakeEngine();
     engine.autoReview.seed(RULE, "allow_automatically");
@@ -165,7 +154,6 @@ describe("a Result opened on Home", () => {
     expect(quoted).toEqual([`“${RULE}”`]);
     const box = within(card).getByRole("region", { name: "Went without asking, by your rule." });
     expect(within(box).getByRole("button", { name: "Edit rule" })).toBeVisible();
-    // Once on screen: in the row's line, never again in what opened under it.
     expect(card).not.toHaveTextContent(RULE);
     expect(row.textContent?.split(RULE).length).toBe(2);
   });
@@ -192,8 +180,6 @@ describe("a Result opened on Home", () => {
     expect(within(box).queryByRole("button", { name: "Edit rule" })).toBeNull();
   });
 
-  // Home's opened Result shows no top line (its row says what it is); the Result's card, drawn
-  // without `bare`, still names its kind with its app.
   it("names a Result's kind with its app on its card's top line, and the kind alone when no app is known", () => {
     const record = (from: string, opens?: TrailRecord["opens"]): TrailRecord => ({
       id: from,

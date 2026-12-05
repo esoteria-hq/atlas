@@ -1,15 +1,9 @@
-// Home after a come-back with no key, in a window the pointer led (the verifier's F1; Fable's
-// restated 10.6 line 2, steward S-80 A-KEYS-16 ruling 2): focus rests on Home's one list, the row
-// left is its stop. ArrowDown lands on the row left, lit. Tab follows the page's order: the
-// section's head keys first (with a document to open, `Documents` is the first of them), then the
-// row left, lit, the only row in the list that takes Tab. The count of Tabs is not pinned; the
-// order is.
+// Home after a come-back with no key, in a window the pointer led.
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { FakeDocuments, type FakeDocument } from "./fake-documents";
 import { openMainWindow } from "./open-main-window";
 
-/** Friday Oct 9 2026, 9:30 am. */
 const NOW = new Date(2026, 9, 9, 9, 30);
 
 const DOCS: FakeDocument[] = [
@@ -37,8 +31,6 @@ const row = (name: RegExp) =>
   within(screen.getByRole("region", { name: "Today" })).getByRole("button", { name });
 const isRow = (element: Element | null) => !!element?.matches("[data-roving]");
 
-/** Home, `Pipeline check` opened by the pointer, then back by the top bar's Back pressed by the
- * pointer: a come-back with no key. */
 async function backToHome() {
   const opened = await openMainWindow({ sources: new FakeDocuments(DOCS, NOW).sources });
   await today();

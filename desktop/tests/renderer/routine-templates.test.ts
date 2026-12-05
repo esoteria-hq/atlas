@@ -1,5 +1,4 @@
-// Routine templates read in a short line or two on New routine, never Atlas's whole instruction,
-// which picking one still hands to Atlas (the user, 2026-11-06: the list was too much to read).
+// Routine templates read in a short line or two on New routine, never Atlas's whole instruction.
 import { describe, expect, it } from "vitest";
 import { TEMPLATES } from "../../src/renderer/app/routines/routine-templates";
 
