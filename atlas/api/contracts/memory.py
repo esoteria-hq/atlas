@@ -1,11 +1,5 @@
 """What Atlas knows, read from USER.md, MEMORY.md, the voice file, the memory log and the daily
-files.
-
-memory.overview serves the overview's points, memory.files every memory file line by line. Each
-line comes as stored (`text`, about "the user", as the model reads it), which names it in every
-change, and as the page shows it to the user (`shown`, said to them as "you":
-`atlas.memory.addressing.as_you`).
-"""
+files."""
 
 from typing import Literal
 
@@ -155,7 +149,7 @@ class VoiceLearned(BaseModel):
 class VoiceFile(BaseModel):
     """Your voice, line by line, with when it was read from the rep's sent mail.
 
-    `read_on`: that date (YYYY-MM-DD, the rep's time zone); `learned_at`: when, in Unix seconds,
+    `read_on`: that date (YYYY-MM-DD, the user's time zone); `learned_at`: when, in Unix seconds,
     which says whether its lines are new this week; `read_from`: how many emails, when known.
     """
 

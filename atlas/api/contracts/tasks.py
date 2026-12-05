@@ -109,7 +109,7 @@ class SessionMarksParams(BaseModel):
 
 
 # "working": the session's latest task is going or waiting on its subagents, a command or room to
-# run. "needs_you": it waits on the rep's answer, sign-in, allowance, a check-in or check of an
+# run. "needs_you": it waits on the user's answer, sign-in, allowance, a check-in or check of an
 # uncertain step.
 type SessionMark = Literal["working", "needs_you"]
 
@@ -197,7 +197,8 @@ class TaskQuestionsResult(BaseModel):
     question_id: str | None = None
     questions: list[AskedQuestion]
     # What happened, in Atlas's words, shown above the questions on an Atlas card: what changed and
-    # what is already prepared; '' for none, and always in a chat or the rep's discussion of a card.
+    # what is already prepared; '' for none, and always in a chat or the user's discussion of a
+    # card.
     happened: str = ""
-    # A chat's question the rep set aside with Not now: when it comes back (8am in their zone).
+    # A chat's question the user set aside with Not now: when it comes back (8am in their zone).
     set_aside_until: float | None = None

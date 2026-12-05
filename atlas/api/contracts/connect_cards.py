@@ -1,8 +1,7 @@
 """The Connect card on the wire (GLOSSARY: Connect card): in a chat, Atlas asks the user to connect
 a connector the request needs, with Connect (that connector's own steps on the Connectors page)
 and Not now; for an app that connects with only a key, the card asks for the key itself, with
-Save (`connect_card.save_key`). Connecting is the user's reply and Atlas carries on; Not now is
-too, and Atlas does what it can without it."""
+Save (`connect_card.save_key`)."""
 
 from typing import Literal
 
@@ -12,8 +11,8 @@ from atlas.api.contracts.connectors import KeyHelp
 from atlas.api.contracts.request_keys import Keyed
 from atlas.api.contracts.worth import ProductivityCategory
 
-# waiting: shown with Connect and Not now. connected: the rep connected it and Atlas carried on.
-# not_now: the rep said Not now and Atlas went on without it.
+# waiting: shown with Connect and Not now. connected: the user connected it and Atlas carried on.
+# not_now: the user said Not now and Atlas went on without it.
 type ConnectCardState = Literal["waiting", "connected", "not_now"]
 
 

@@ -686,7 +686,7 @@ DEVICE_METHODS = by_name(
 )
 
 
-# Events about the rep's profile as a whole, not a session, never numbered or replayed:
+# Events about the user's profile as a whole, not a session, never numbered or replayed:
 # each is sent to the clients it concerns (ProfileEventFrame).
 PROFILE_EVENTS: dict[str, EventContract] = {
     "connections.changed": EventContract(

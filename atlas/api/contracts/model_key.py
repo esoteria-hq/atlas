@@ -1,10 +1,9 @@
 """The user's own model key on the wire: Settings › Model's methods (model_key.get, .save,
 .remove), and the user's choice to run their chats on their own Claude or ChatGPT subscription
-instead (.use_subscription, .leave_subscription). The key, and a sign-in token from
-`claude setup-token`, cross the wire only into the engine, on the user's own save; no answer ever
-holds either
-(docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md,
-docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md)."""
+instead (.use_subscription, .leave_subscription).
+
+See docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md and
+docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md."""
 
 from typing import Annotated, Literal
 

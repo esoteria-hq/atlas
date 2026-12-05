@@ -2,15 +2,14 @@
 /account/billing`; `POST /account/billing/cancel` and `/keep`, which cancel the Plan at the end of
 its paid period or undo that; `POST /account/billing/card/start` and `/card`, the card changed in
 Stripe's box on Atlas's page; and `POST /account/billing/stripe`, which opens Stripe's customer
-portal at one step. The gateway may not import `atlas.api`, so it answers plain JSON these models
-check (`tests/gateway/test_billing.py`)."""
+portal at one step."""
 
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
 type BillingStep = Literal["card", "invoices", "cancel", "renew"]
-# Why the rep cancelled, in Stripe's own cancellation feedback words.
+# Why the user cancelled, in Stripe's own cancellation feedback words.
 type BillingCancelReason = Literal[
     "too_expensive",
     "unused",

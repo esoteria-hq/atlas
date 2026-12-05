@@ -102,7 +102,7 @@ from atlas.api.contracts.obsidian import (
 )
 from atlas.api.contracts.project_folders import CodingProjectsParams, CodingProjectsResult
 
-# A connector Atlas reaches only on the rep's computer, once the rep switches it on there.
+# A connector Atlas reaches only on the user's computer, once the user switches it on there.
 # mac_files is the user's files: anywhere on the Mac for chat, the Wiki folders for the LLM wiki;
 # mac_commands is read-only commands run in a sealed box on the Mac, for chat; mac_apps is apps on
 # the computer driven through the Helper, for a chat's userComputerUse Subagent; mac_contacts is
@@ -361,7 +361,7 @@ class MacFile(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    # Where it is, from the rep's home folder: "~/Desktop/Acme_orgchart.pdf".
+    # Where it is, from the user's home folder: "~/Desktop/Acme_orgchart.pdf".
     path: str
     # In bytes.
     size: int

@@ -1,6 +1,5 @@
 """Settings › What Atlas brings you: the RPC descriptors that read the page and change each part
-of it. Every change answers the whole page as it now reads; a change Atlas didn't take is refused
-(invalid params) with why in words."""
+of it."""
 
 from atlas.api.contracts.bringing import (
     BringingCheckParams,

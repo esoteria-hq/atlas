@@ -1,9 +1,7 @@
 """The user's Coding tool setup over the device line (`coding_tools.read`, under Files;
 `desktop/src/main/coding-tool-setup/`): a bounded summary of their Claude Code or Codex on their
 Mac, read by FetchConnectedActivity as a local source
-(docs/adr/2026-11-12-atlas-reads-the-users-coding-tool-setup-after-its-card.md). The Mac never
-sends a secret, link, file path, email or the assistant's replies, only names and the user's own
-prompts, shortened."""
+(docs/adr/2026-11-12-atlas-reads-the-users-coding-tool-setup-after-its-card.md)."""
 
 from typing import Annotated, Literal
 

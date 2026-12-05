@@ -1,7 +1,6 @@
 """The Rolodex's pages on the WebSocket: the list (rolodex.pages), one page whole
 (rolodex.page), a source note (rolodex.source), History (rolodex.history) and its undo
-(rolodex.undo), and the rolodex.changed event that follows every change
-(.scratch/rolodex-wiki/spec.md, The app)."""
+(rolodex.undo), and the rolodex.changed event that follows every change."""
 
 from typing import Literal
 

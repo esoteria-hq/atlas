@@ -1,8 +1,7 @@
 """The rep's Atlas balance on the wire (`balance.read`), in exact millionths of a dollar.
 
-What is available for Atlas-supplied sales work, what open holds set aside, and every entry (the
-testing grant, and each Sales quote's hold, charges and release), the newest written first. A
-charge's provider stays in the engine's ledger: the app never names Atlas's suppliers."""
+What is available for Atlas-supplied sales work, what open holds set aside, and every entry, the
+newest written first."""
 
 from typing import Literal
 
