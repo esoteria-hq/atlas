@@ -1,4 +1,4 @@
-// The chat's Cloud computer entry, at the top of a chat that used the cloud computer (Atlas's own
+// Browser controls at the top of a chat that used a browser. The Cloud computer entry (Atlas's own
 // browsing, a helper it handed browsing to, or Atlas asking the user for a step there): the
 // computer's stage (Sleeping, Waking up…, Awake; what that leaves out, such as why it can't be
 // used, in its description and tooltip), lit while the engine says a step on the cloud computer
@@ -13,11 +13,13 @@
 import { useStore } from "@nanostores/react";
 import { useEffect, useId, useState } from "react";
 import { Icon } from "../../components/icon";
+import { Button } from "../../components/ui/button";
 import { after } from "../../lib/timers";
 import { cn } from "../../lib/utils";
-import { useScreenStore } from "../../store/screen";
+import { type ScreenState, useScreenStore } from "../../store/screen";
 import { SCREEN_ITEM, useSidePane } from "../../store/side-pane";
-import { stageDetail, stageWords } from "../screen";
+import { stageDetail, stageWords, waitsForRep } from "../screen";
+import { useChatStores } from "./chat-context";
 
 /** How long the entry stays lit after Atlas leaves the computer. */
 const LIT_AFTER_MS = 2_500;
@@ -47,6 +49,11 @@ export function CloudComputerEntry({
   if (lit && !litHere) setLitHere(true);
   const used = litHere || (screen.available && screen.paneSessionId === sessionId) || usedInChat;
   if (!used) return null;
+  if (screen.browser === "atlas_chrome") {
+    return sessionId && screen.paneSessionId === sessionId ? (
+      <BrowserWindow state={screen} />
+    ) : null;
+  }
   const stage = stageWords(screen.lifecycle);
   const why = stageDetail(screen);
   // Only the ids of what is drawn: the stage, what it leaves out, Atlas on it now.
@@ -92,6 +99,29 @@ export function CloudComputerEntry({
         </>
       )}
     </button>
+  );
+}
+
+function BrowserWindow({ state }: { state: ScreenState }) {
+  const screen = useScreenStore();
+  const { chat } = useChatStores();
+  const held = state.holder === "user";
+  const press = () => {
+    if (held) return void screen.handBack();
+    const newest = chat.$chat.get().messages.at(-1);
+    void screen.takeOver(waitsForRep(state, newest?.role === "atlas" ? newest : null));
+  };
+  return (
+    <div className="flex flex-none flex-col items-end gap-1">
+      <Button variant="soft" size="sm" onClick={press}>
+        {held ? "Hand back" : "Open browser window"}
+      </Button>
+      {state.problem && (
+        <p role="status" className="m-0 max-w-48 text-right text-faint text-ink-3">
+          {state.problem}
+        </p>
+      )}
+    </div>
   );
 }
 

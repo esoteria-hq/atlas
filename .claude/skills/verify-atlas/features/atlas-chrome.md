@@ -14,10 +14,9 @@ key, WebSearch and WebFetch go through it.
 - `chrome-search`: with no search key, WebSearch reads DuckDuckGo's results in Atlas's Chrome; the
   engine logs `a web search went through Atlas's Chrome: <n> results`.
 - `chrome-card`: an input that sends a form waits on its website card, as on the cloud computer.
-- `chrome-show`: the Screen draws no picture, says `Atlas's browser runs hidden on this computer.`
-  and offers `Show Atlas's browser`; pressed, a visible Chrome window opens on the same page,
-  with no Chrome warning bar ("unsupported command-line flag") above it, and the pane says `Atlas's browser is open in its own window. Atlas waits until you hand back.`;
-  `Hand back` closes it.
+- `chrome-show`: the chat stays full width and its header offers `Open browser window`. The button
+  opens Chrome on the same page and changes to `Hand back`, which closes the window. A sign-in
+  card can open the same window and the header can hand it back.
 - `chrome-rerun`: running the installer again keeps `atlas-chrome/` (its sign-ins) and its key.
 - `chrome-gives-back`: within a minute of a run letting go of the browser its task's Chrome
   closes, any other after 10 idle minutes, and a closed one's caches go with it, so an idle Atlas
@@ -43,7 +42,8 @@ Skip, On this Mac, `wait button Next --exact --timeout 600000`, Next, `Use it` o
   the customer name, and click Submit order." A `browser.send` card waits (`sqlite3 -readonly
   <home>/atlas.db "select kind, status from approvals order by rowid desc limit 1"`); httpbin's
   test form reads as an order, so it offers `Discard` and `Send it myself`. Discard it.
-- Show: `click button "Show Atlas's browser" --exact`, then `DISPLAY=<the screen> xwininfo -root
+- Show: check that the chat has no Screen pane, then `click button "Open browser window" --exact`.
+  `DISPLAY=<the screen> xwininfo -root
   -tree` lists `<page> - Google Chrome…` whose class names the task's profile under
   `atlas-chrome/tasks/`; `ffmpeg -f x11grab` in the container pictures it. `click button "Hand
   back" --exact`, and the window is gone.

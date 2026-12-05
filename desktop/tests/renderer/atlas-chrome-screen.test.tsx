@@ -1,24 +1,27 @@
 // A self-hosted Atlas browses in its own Chrome on the user's computer (`browser: "atlas_chrome"`):
-// hidden while Atlas works, with no screen to draw. The Screen draws no stream and asks for no
-// ticket, says the browser runs hidden, and its Take over is Show Atlas's browser, which opens that
-// Chrome as a window of its own; Hand back hides it again. Every card that offers Take over names
-// Atlas's browser the same way. With the cloud computer, or an engine that doesn't say, nothing
-// changes (screen.test.tsx, cloud-computer-card.test.tsx, execution-sign-in.test.tsx).
-import { screen, waitFor, within } from "@testing-library/react";
+// The chat header opens its own window and hands it back. Sign-in cards can open the same window.
+// Full computers and older engines use the streamed Screen.
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { BrowserPlace } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { reviewingCard } from "./fake-execution-reviews";
 import { drawn } from "./fake-screen-view";
 import { openMainWindow, railTo, shownCard } from "./open-main-window";
-import { engineDoes, openSessionPage, sessionLog } from "./open-session";
+import { engineDoes, openFromRail, openSessionPage, sessionLog } from "./open-session";
 
 const PRICING = "https://acme.com/pricing";
 const HIDDEN = "Atlas's browser runs hidden on this computer.";
 const OPEN = "Atlas's browser is open in its own window.";
 const SHOW = "Show Atlas's browser";
+const OPEN_WINDOW = "Open browser window";
 
-const sidePane = () => screen.getByRole("complementary", { name: "Screen" });
+const sidePane = () => screen.queryByRole("complementary", { name: "Screen" });
+function chatHeader() {
+  const header = screen.getByRole("heading", { level: 1 }).closest("header");
+  if (!header) throw new Error("Chat title is outside its header");
+  return within(header);
+}
 const ticketsAsked = (engine: FakeEngine) =>
   engine.requests.filter((request) => request.method === "screen.open");
 
@@ -41,16 +44,13 @@ async function browsing(engine: FakeEngine, browser?: BrowserPlace) {
   return { user, run };
 }
 
-describe("the Screen beside the chat, with Atlas's Chrome", () => {
-  it("draws no stream and asks for no ticket: it names the page and says the browser runs hidden", async () => {
+describe("a chat with Atlas's Chrome", () => {
+  it("keeps the chat full width and puts Open browser window in its header", async () => {
     const engine = new FakeEngine();
     await browsing(engine, "atlas_chrome");
 
-    const pane = within(sidePane());
-    expect(pane.getByText("Acme pricing")).toBeVisible();
-    expect(pane.getByText(PRICING)).toBeVisible();
-    expect(pane.getByText(HIDDEN)).toBeVisible();
-    expect(screen.getByRole("button", { name: SHOW })).toBeVisible();
+    expect(sidePane()).toBeNull();
+    expect(chatHeader().getByRole("button", { name: OPEN_WINDOW })).toBeVisible();
     expect(screen.queryByRole("button", { name: "Take over" })).toBeNull();
     expect(screen.queryByText("Browsing from the cloud")).toBeNull();
     await engineDoes(() => undefined);
@@ -58,21 +58,20 @@ describe("the Screen beside the chat, with Atlas's Chrome", () => {
     expect(ticketsAsked(engine)).toEqual([]);
   });
 
-  it("Show Atlas's browser takes over as Take over does; held, it says the window is open, and Hand back gives it back", async () => {
+  it("opens the browser window and hands it back from the header", async () => {
     const engine = new FakeEngine();
     const { user, run } = await browsing(engine, "atlas_chrome");
 
-    await user.click(screen.getByRole("button", { name: SHOW }));
+    await user.click(chatHeader().getByRole("button", { name: OPEN_WINDOW }));
 
     expect(engine.screenControl).toEqual([{ asked: "take_over", session: run.sessionId }]);
-    await waitFor(() => expect(within(sidePane()).getByText(OPEN, { exact: false })).toBeVisible());
-    expect(within(sidePane()).queryByText(HIDDEN)).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Hand back" }));
+    await user.click(await chatHeader().findByRole("button", { name: "Hand back" }));
     expect(engine.screenControl.at(-1)).toMatchObject({
       asked: "hand_back",
       session: run.sessionId,
     });
-    await waitFor(() => expect(within(sidePane()).getByText(HIDDEN)).toBeVisible());
+    expect(await chatHeader().findByRole("button", { name: OPEN_WINDOW })).toBeVisible();
+    expect(sidePane()).toBeNull();
     expect(drawn).toHaveLength(0);
     expect(ticketsAsked(engine)).toEqual([]);
   });
@@ -82,9 +81,27 @@ describe("the Screen beside the chat, with Atlas's Chrome", () => {
     engine.cloud.browser = "atlas_chrome";
     await browsing(engine);
 
-    await waitFor(() => expect(within(sidePane()).getByText(HIDDEN)).toBeVisible());
-    expect(screen.getByRole("button", { name: SHOW })).toBeVisible();
+    expect(await chatHeader().findByRole("button", { name: OPEN_WINDOW })).toBeVisible();
+    expect(sidePane()).toBeNull();
     expect(drawn).toHaveLength(0);
+  });
+
+  it("restores Hand back in the header when a chat is reopened during takeover", async () => {
+    const engine = new FakeEngine();
+    engine.cloud.browser = "atlas_chrome";
+    const { user, run } = await browsing(engine, "atlas_chrome");
+    await engineDoes(() => run.complete("The price page is open."));
+    engine.title(run.sessionId, "Acme pricing");
+    await user.click(chatHeader().getByRole("button", { name: OPEN_WINDOW }));
+    await chatHeader().findByRole("button", { name: "Hand back" });
+
+    cleanup();
+    const { user: reopened } = await openMainWindow({ engine });
+    await openFromRail("Acme pricing");
+    await reopened.click(await chatHeader().findByRole("button", { name: "Hand back" }));
+    expect(await chatHeader().findByRole("button", { name: OPEN_WINDOW })).toBeVisible();
+    expect(sidePane()).toBeNull();
+    expect(ticketsAsked(engine)).toEqual([]);
   });
 });
 
@@ -117,7 +134,9 @@ describe("Atlas's ask for a step in its browser", () => {
     );
     await engineDoes(() => run.toolComplete("ask", "browser_ask_user", true, "Asked you"));
     await engineDoes(() => run.complete());
-    const card = within(sessionLog()).getByRole("region", { name: "Atlas needs you to sign in" });
+    const card = within(sessionLog()).getByRole("region", {
+      name: "Atlas needs you to sign in",
+    });
     return { engine, user, run, card };
   }
 
@@ -127,28 +146,36 @@ describe("Atlas's ask for a step in its browser", () => {
     expect(card).toHaveTextContent("Atlas's browser");
     expect(card).not.toHaveTextContent("Cloud computer");
     expect(card).toHaveTextContent(HIDDEN);
-    expect(within(card).queryByRole("button", { name: "Take over the cloud computer" })).toBeNull();
+    expect(
+      within(card).queryByRole("button", {
+        name: "Take over the cloud computer",
+      }),
+    ).toBeNull();
     expect(
       within(card)
-        .getAllByRole("button", { name: /^(Skip|I'm done|Take over|Show Atlas's browser)$/ })
+        .getAllByRole("button", {
+          name: /^(Skip|I'm done|Take over|Show Atlas's browser)$/,
+        })
         .map((key) => key.textContent),
     ).toEqual(["Skip", "I'm done", SHOW]);
     expect(drawn).toHaveLength(0);
     expect(ticketsAsked(engine)).toEqual([]);
   });
 
-  it("Show Atlas's browser takes over; the card then says the window is open, and I'm done hands back", async () => {
+  it("opens the browser from the sign-in card and hands it back from the header", async () => {
     const { engine, user, run, card } = await asked();
 
     await user.click(within(card).getByRole("button", { name: SHOW }));
 
     expect(engine.screenControl).toEqual([{ asked: "take_over", session: run.sessionId }]);
     await waitFor(() => expect(card).toHaveTextContent(OPEN));
-    await user.click(within(card).getByRole("button", { name: "I'm done" }));
+    expect(sidePane()).toBeNull();
+    await user.click(await chatHeader().findByRole("button", { name: "Hand back" }));
     await waitFor(() =>
       expect(engine.requests.find((r) => r.method === "screen.hand_back")?.params).toMatchObject({
         continue_session: true,
         ending: "done",
+        ask: "ask",
       }),
     );
     const line = await within(sessionLog()).findByRole("region", {
