@@ -60,7 +60,7 @@ it("opens with no forms, draws each page's annotations as paint only, and adds n
 
   await waitFor(() => expect(drawn).toHaveLength(1));
   expect(opened).toEqual([expect.objectContaining({ enableXfa: false })]);
-  expect(drawn[0]?.["annotationMode"] ?? MODES.ENABLE).toBe(MODES.ENABLE);
+  expect(drawn[0]?.["annotationMode"]).toBe(MODES.ENABLE);
   const pages = screen.getByRole("region", { name: "Pages" });
   expect(pages.querySelectorAll("a, input, select, textarea, button, iframe, form")).toHaveLength(
     0,
