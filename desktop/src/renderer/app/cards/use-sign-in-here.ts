@@ -1,5 +1,4 @@
-// An app's sign-in started where the user is (a chat's Connect card, Home's offer of the account
-// they signed in to Atlas with), in the browser.
+// An app's sign-in started where the user is (a chat's Connect card, Home's offer), in the browser.
 import { useQueryClient } from "@tanstack/react-query";
 import { reason } from "../../api";
 import { CONNECTORS_KEY, SignInNotConnected, useConnectors } from "../../api/connectors";
@@ -10,11 +9,6 @@ import { toast } from "../../components/toast";
 import { loginHint } from "../../lib/login-hint";
 import { useSignInWait } from "../connectors/ConsentSheet";
 
-/** Connect's sign-in for an app that signs in with nothing asked first: the same sign-in its tile's
- * drawer starts (`ConsentSheet`), waited on as long, as the email the user signed in to Atlas with
- * on a first Google or Microsoft connection. `start` is false for any other app, whose own steps
- * are on Connectors (`here` says so up front). A Connect card is settled by the engine once it
- * connects; what reads the mailbox reads it again. */
 export function useSignInHere(connector: string, name: string) {
   const sources = useSources();
   const queries = useQueryClient();
@@ -49,11 +43,9 @@ export function useSignInHere(connector: string, name: string) {
   };
   return {
     start,
-    /** Whether this app's sign-in can start here: this server offers it and it asks nothing first. */
     here: !!tile && plain,
     waiting,
     hint: how?.kind === "signIn" ? (how.hint ?? null) : null,
-    /** What the app is, as its tile says it: its shelf and what Atlas reads there. */
     about: [shelf, tile?.reads].filter(Boolean).join(" · "),
   };
 }

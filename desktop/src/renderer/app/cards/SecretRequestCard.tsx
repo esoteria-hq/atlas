@@ -1,10 +1,4 @@
-// The Secret request card (GLOSSARY: Secret): Atlas asks the user for an
-// API key or token a command on the cloud computer needs, and the user pastes it into a masked box.
-// It is an asked card under the reply whose request_secret step asked (`AskedCards.tsx`). The
-// value lives only in this card's own state while typed: Submit sends it on its own request
-// (`secret_request.submit`), never in the chat's messages, and the box is emptied once sent; the
-// engine saves it for every later command and Atlas learns only its name. Dismiss
-// (`secret_request.dismiss`) is a no.
+// The Secret request card: the user pastes an API key or token a command on the cloud computer needs.
 import { answerOf } from "../../api";
 import { useState } from "react";
 import type { SecretRequest } from "../../../contract/generated";
@@ -20,10 +14,8 @@ import {
 import { Button } from "../../components/ui/button";
 import { useCardRequest } from "./use-card-request";
 
-/** What the card says of where the value goes. */
 export const STORED_SECURELY = "Stored securely, never shown to Atlas.";
 
-/** What a settled card says in place of its box. */
 function settledWords(request: SecretRequest): string {
   switch (request.state) {
     case "waiting":
@@ -37,7 +29,6 @@ function settledWords(request: SecretRequest): string {
   }
 }
 
-/** One Secret request: its masked box while it waits, else how it ended. */
 export function SecretRequestCard({ request }: { request: SecretRequest }) {
   const engine = useEngine();
   const kept = useKeepAskedCard("secret_request");
@@ -45,7 +36,6 @@ export function SecretRequestCard({ request }: { request: SecretRequest }) {
   const [value, setValue] = useState("");
   const submit = () => {
     const sent = value;
-    // Emptied as it goes: nothing the user pasted stays on the page once sent.
     setValue("");
     return send(async () => {
       kept(

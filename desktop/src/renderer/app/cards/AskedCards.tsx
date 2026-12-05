@@ -1,6 +1,4 @@
-// The asked cards under one of Atlas's replies in a chat (GLOSSARY: Asked card): those whose
-// asking call the reply holds, in `ASKED_ORDER`, each kind's oldest first, each drawn by its own
-// component. Reading them and keeping them live is `api/asked-cards.ts`'s.
+// The asked cards under one of Atlas's replies in a chat, each drawn by its own component.
 import type { ReactNode } from "react";
 import {
   ASKED_ORDER,
@@ -22,7 +20,6 @@ const DRAWN: { [Name in AskedCardName]: (props: { card: AskedCards[Name] }) => R
   secret_request: ({ card }) => <SecretRequestCard request={card} />,
 };
 
-/** The asked cards the calls `callIds` asked for, under the reply's words. */
 export function AskedCardsFor({
   sessionId,
   callIds,

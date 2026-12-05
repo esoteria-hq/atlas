@@ -1,14 +1,4 @@
-// The coding job card (GLOSSARY: Coding job), under the words of the latest
-// message of Atlas's that lists the job (SendToUser `coding_jobs`), never in their place. One job:
-// "{coding agent} · Coding job" and its state in the pill (`CardHead`, `CardStatePill`), its title,
-// where it runs, then its Repository or "New project", its branch when it reads as words, "+N −N ·
-// N files" and its pull request's state, the screenshots and recordings it saved as tiles that open
-// full size and its other files as chips with their size; then Stop while it works (sent once per
-// press, `engine.once`), Open (its own work beside the chat, `CodingJobView`) and View PR. No code
-// and no diff. Several jobs in one message are one card of compact rows: each row's state, title
-// (which opens its work), its pull request or branch, and Stop while it works ("Stopping…",
-// "Couldn't stop"). It asks nothing, so it carries no Grow, Save or Answer tag; it follows the job
-// live (`coding_job.card`, `api/coding-jobs.ts`).
+// The coding job card, under the words of Atlas's message that lists the job.
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type {
   CodingJobArtifact,
@@ -46,7 +36,6 @@ import { MacFileCard } from "../session/MacFileCards";
 import { usePaneToggle } from "../side-pane/pane-toggle";
 import { useCardRequest } from "./use-card-request";
 
-/** Each state's pill. */
 export const PILL: Record<CodingJobState, CardState> = {
   waiting: { word: "Waiting", tone: "working" },
   starting: { word: "Starting", tone: "working" },
@@ -57,7 +46,6 @@ export const PILL: Record<CodingJobState, CardState> = {
   unknown: { word: "Outcome unknown", tone: "quiet" },
 };
 
-/** What a waiting job's card says under its title. */
 const WAITING = "Waiting for another coding job to finish. It starts on its own.";
 
 const WHERE: Record<CodingJobPlace, string> = {
@@ -65,8 +53,6 @@ const WHERE: Record<CodingJobPlace, string> = {
   mac: "On your Mac",
 };
 
-/** A pull request's state: its word and its ink. A state is never a colour:
- * cobalt is Grow and the warning colour is for what did not go (Fable 2026-11-13). */
 const PULL_REQUEST: Record<CodingJobPullRequestState, { word: string; ink: string }> = {
   draft: { word: "Draft", ink: "text-ink-3" },
   open: { word: "Open", ink: "text-done" },
@@ -74,9 +60,6 @@ const PULL_REQUEST: Record<CodingJobPullRequestState, { word: string; ink: strin
   closed: { word: "Closed", ink: "text-ink" },
 };
 
-/** The cards of the jobs a message lists, in its order: one job's whole card, or several jobs as
- * one card of compact rows. A job the chat's list doesn't have yet (one it began watching since)
- * reads the list again once. */
 export function CodingJobCards({ sessionId, ids }: { sessionId: string | null; ids: string[] }) {
   const { cards, loaded, readAgain } = useCodingJobCards(sessionId);
   const shown = ids.flatMap((id) => cards.find((card) => card.id === id) ?? []);
@@ -92,7 +75,6 @@ export function CodingJobCards({ sessionId, ids }: { sessionId: string | null; i
   return more.length === 0 ? <CodingJobCardInChat card={only} /> : <CodingJobGroup cards={shown} />;
 }
 
-/** One job's whole card. */
 export function CodingJobCardInChat({ card }: { card: CodingJobCard }) {
   const { open, toggle } = usePaneToggle(codingJobItem(card));
   const stop = useStop(card);
@@ -158,7 +140,6 @@ export function CodingJobCardInChat({ card }: { card: CodingJobCard }) {
   );
 }
 
-/** Several jobs a message lists, as one card of a compact row each. */
 function CodingJobGroup({ cards }: { cards: CodingJobCard[] }) {
   const label = `${cards.length} coding jobs` as const;
   return (
@@ -173,8 +154,6 @@ function CodingJobGroup({ cards }: { cards: CodingJobCard[] }) {
   );
 }
 
-/** One job in a group: its state, its title (which opens its work), its pull request or branch,
- * and Stop while it works. */
 function CodingJobRow({ card }: { card: CodingJobCard }) {
   const { toggle } = usePaneToggle(codingJobItem(card));
   const stop = useStop(card);
@@ -243,7 +222,6 @@ function CodingJobRow({ card }: { card: CodingJobCard }) {
   );
 }
 
-/** The card's Stop: the job's Stop sent once per press, and the card as its answer carried it. */
 function useStop(card: CodingJobCard) {
   const engine = useEngine();
   const keep = useKeepCodingJob();
@@ -251,7 +229,6 @@ function useStop(card: CodingJobCard) {
   const press = () =>
     request(async () => {
       const stood = await engine.once("coding_job.stop", { job_id: card.id });
-      // Done before with its answer gone: the card reads again as every page does.
       if (!(stood instanceof AlreadyDone)) keep(stood.card);
     }, "Atlas couldn't stop that coding job.");
   return { busy, problem, press };
@@ -266,7 +243,6 @@ function Field({ name, children }: { name: string; children: ReactNode }) {
   );
 }
 
-/** "+12 −3 · 2 files", as git counts them; a count of none is left out ("+1742 · 14 files"). */
 function Changes({ changes }: { changes: NonNullable<CodingJobCard["changes"]> }) {
   const files = `${changes.files} ${changes.files === 1 ? "file" : "files"}`;
   return (
@@ -278,8 +254,6 @@ function Changes({ changes }: { changes: NonNullable<CodingJobCard["changes"]> }
   );
 }
 
-/** What the job saved: its pictures and recordings as tiles, its other files as chips with their
- * size. A cloud computer job's are the copies Atlas kept at its end; a Mac job's stay on the Mac. */
 function Artifacts({
   artifacts,
   where,
@@ -384,7 +358,6 @@ function VideoTile({ artifact }: { artifact: CodingJobArtifact }) {
   );
 }
 
-/** A file the job saved, as a chip with its size; one Atlas kept a copy of opens beside the chat. */
 function FileChip({ artifact }: { artifact: CodingJobArtifact }) {
   const said = [artifact.name, artifact.bytes > 0 && sizeOf(artifact.bytes)]
     .filter(Boolean)

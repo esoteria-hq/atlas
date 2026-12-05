@@ -48,7 +48,14 @@ function useStoppedInArea(): (section: Section) => boolean {
   return (section) => isAreaId(section) && stoppedIn(section) > 0;
 }
 
-export function WorkMenu({ here, folded }: { here: boolean; folded: boolean }) {
+export function WorkMenu({
+  here,
+  folded,
+}: {
+  /** The window is on one of the areas' pages. */
+  here: boolean;
+  folded: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [{ keyRef, choose, onCloseAutoFocus }] = useState(() => new MenuChoice());
   const stoppedInArea = useStoppedInArea();

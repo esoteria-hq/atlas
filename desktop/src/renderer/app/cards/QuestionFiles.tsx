@@ -1,7 +1,4 @@
-// The files a question takes with its answer (`message_file.*`): on an Atlas card, keyed by its
-// task and question, those already attached, even after a reload; in a chat, files sent like the
-// composer's, which go on the rep's answer as its message's files. Each with Remove, and a picker
-// for up to ten.
+// The files a question takes with its answer (`message_file.*`), each with Remove, and a picker for up to ten.
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 import type { TaskQuestionsResult, TaskView } from "../../../contract/generated";
@@ -13,8 +10,7 @@ import { messageFile, sendFiles, type MessageFile } from "../../store/chat-files
 
 export type QuestionFilesState = ReturnType<typeof useQuestionFiles>;
 
-/** `inChat`: the question is a chat's own, whose answer is the rep's next message there, so the
- * files go as that message's and nothing ties them to the question first. */
+/** With `inChat`, the files go as the user's next message's and nothing ties them to the question first. */
 export function useQuestionFiles(
   task: TaskView,
   asked: UseQueryResult<TaskQuestionsResult>,
@@ -24,7 +20,6 @@ export function useQuestionFiles(
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [uploaded, setUploaded] = useState<MessageFile[]>([]);
-  // Taken back here, so a read that raced the removal can't show them again.
   const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
   const questionId = asked.data?.question_id ?? null;
   const ownsFiles = !!asked.data?.accepts_files;
@@ -57,7 +52,6 @@ export function useQuestionFiles(
   const remove = (file: MessageFile) =>
     run(async () => {
       if (!file.id || !questionId) return;
-      // A chat's file goes nowhere until the answer is sent: taking it off is enough.
       if (ownsFiles || !inChat)
         await engine.once("message_file.remove", {
           task_id: task.id,
@@ -79,7 +73,6 @@ export function useQuestionFiles(
   };
 }
 
-/** The files attached to the answer, each with Remove; nothing when none is. */
 export function QuestionFiles({ files }: { files: QuestionFilesState }) {
   if (files.files.length === 0) return null;
   return (
@@ -106,7 +99,6 @@ export function QuestionFiles({ files }: { files: QuestionFilesState }) {
   );
 }
 
-/** The paperclip that picks files for the answer, at the start of its answer box. */
 export function AttachKey({ files }: { files: QuestionFilesState }) {
   return (
     <label

@@ -1,11 +1,4 @@
-// Info cards under Atlas's reply in a chat (GLOSSARY: Info card): what its `show_info_cards`
-// steps showed, in the order Atlas gave them, each top line ending in when Atlas showed it. A
-// headline ("Headlines", the title, "{source} · {when} · {why}", Open), a product ("Product", a
-// picture tile, the name, "{price} · {seller} · Rated {rating} · {availability}", Open) and a shipment
-// ("Shipment", the item, "{carrier} · {status} · arrives {arrival}", Track package). Only what the engine said: a missing part is left out, and a
-// headline's pipeline worth is in the engine's `why`. Nothing to approve; Open goes to the page
-// the card came from, which main sends to the user's browser (`main/window-guards.ts`). The
-// product's tile is an icon: the renderer never loads a picture from the web.
+// Info cards under Atlas's reply in a chat: the headlines, products and shipments its `show_info_cards` steps showed.
 import type { HeadlineCard, ProductCard, ShipmentCard } from "../../../contract/generated";
 import { CardFoot, CardFrame, CardHead, CardHeading, CardSub } from "../../components/card-frame";
 import { Icon } from "../../components/icon";
@@ -39,7 +32,6 @@ function Headline({ card }: { card: HeadlineCard }) {
 }
 
 function Product({ card }: { card: ProductCard }) {
-  // In words: a typed star is the emoji rule's (Fable 2026-11-13).
   const rating = card.rating === null ? null : `Rated ${card.rating}`;
   return (
     <CardFrame label={card.name}>
@@ -73,7 +65,6 @@ function Shipment({ card }: { card: ShipmentCard }) {
   );
 }
 
-/** The card's one key: a link to its page, which main opens in the user's browser. */
 function OpenPage({ url, children }: { url: string; children: string }) {
   return (
     <CardFoot>
@@ -89,5 +80,4 @@ function OpenPage({ url, children }: { url: string; children: string }) {
   );
 }
 
-/** The parts the engine gave, on one line. */
 const said = (...parts: (string | null)[]) => parts.filter(Boolean).join(" · ");

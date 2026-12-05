@@ -1,24 +1,5 @@
-// The Secure Form (GLOSSARY: Secure Form): Atlas asks the user to type a password, code, card
-// detail or other private value, and what they type goes straight into a field on the cloud
-// computer's page; Atlas never sees it. In a chat it is an asked card under the reply whose
-// RequestUserForm step asked (`AskedCards.tsx`); a background run's form is on Approvals (`WorkAsks`). A form with
-// a secret field is a row (the site's tile, its title, "Opens a secure form", Open) whose Open shows
-// the form in a panel with Cancel and Submit; one with no secret field is a card with its fields
-// and Submit inline. Cancel is the user's no (`secure_form.dismiss`): the form ends, reads
-// Cancelled, and Atlas carries on knowing they declined; Escape or a click outside only closes the
-// panel, and the form still waits (docs/adr/2026-12-01-cancel-on-a-secure-form-ends-it.md). Neither
-// offers the Screen. Outside a chat it has Not
-// now, which sets its work aside until the morning, as every card there does, and Stop, which calls
-// its work off (`task.stop` on the form's task) while the form waits and while its fill runs.
-// Unlike a Dismiss, a Stop holds off no
-// new card: the next run may ask again (`store.login_cards`).
-// The values live only in the form's own state while typed: Submit sends them on their own
-// request (`secure_form.submit`), never in the chat's messages, and the inputs are emptied once
-// sent; closing the panel, by Cancel or not, drops them. A login the Vault can keep (`savable`) offers
-// "Save to the Vault", ticked already, sent with Submit as `saving`; the page's password rules show
-// word for word. An uncertain fill says the page may already hold what was typed, or have
-// submitted its code, and offers Cancel only. In a chat a form that ended (filled, cancelled, no
-// longer needed) shrinks to its settled line.
+// The Secure Form: what the user types goes straight into a field on the cloud computer's page.
+// Cancel ends the form (docs/adr/2026-12-01-cancel-on-a-secure-form-ends-it.md).
 import { answerOf } from "../../api";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -49,20 +30,17 @@ import type { WorkNotNow } from "./use-card-attention";
 import { NotNowKey } from "../../components/not-now-key";
 import { useCardRequest } from "./use-card-request";
 
-/** What an inline form says of where the values go; a form for a code alone says nothing. */
 export const STRAIGHT_IN =
   "What you type goes straight into the page on your cloud computer. Atlas never sees it.";
 
 const ROW =
   "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[10px] bg-paper-2 px-3 py-2.5 shadow-sheet";
 
-/** What a filled login form says of the user's choice. */
 const SAVED: Record<SecureFormSaving, string> = {
   vault: "Saved to your Vault.",
   once: "Used once, not saved.",
 };
 
-/** What a form says in place of its fields once it no longer waits. */
 function settledWords(form: SecureForm): string {
   switch (form.state) {
     case "waiting":
@@ -86,8 +64,6 @@ function settledWords(form: SecureForm): string {
   }
 }
 
-/** What a form that ended shrinks to in a chat (GLOSSARY: Settled line), by how it ended; null
- * while it waits, is uncertain or is on the Screen. */
 const ENDED: Record<
   SecureFormState,
   ((form: SecureForm) => Pick<SettledLine, "outcome" | "tone" | "detail">) | null
@@ -118,7 +94,6 @@ function settledLine(form: SecureForm): SettledLine | null {
   return { icon: "lock", source: siteOf(form.origin), detail: form.reason, ...ended(form) };
 }
 
-/** The page's site as a person reads it ("apollo.io"), from its origin. */
 export function siteOf(origin: string): string {
   try {
     return new URL(origin).host || origin;
@@ -127,19 +102,13 @@ export function siteOf(origin: string): string {
   }
 }
 
-/** The site's name under its subdomains ("acme-widgets" of app.acme-widgets.example): the app mark
- * Atlas knows it by, else its initial. */
 export function siteName(origin: string): string {
   const labels = siteOf(origin).split(".");
   return labels.length > 1 ? (labels.at(-2) ?? "") : (labels[0] ?? "");
 }
 
-/** Whether the user still has the form to fill: it waits, or its fill's outcome is unknown. */
 const awaitsUser = (form: SecureForm) => form.state === "waiting" || form.state === "uncertain";
 
-/** One Secure Form: a row with its panel when a field is secret, else a card with its fields
- * inline. `from` names the work outside a chat (Approvals); `settles`, in a chat, shrinks one that
- * ended to its settled line. */
 export function SecureFormCard({
   form,
   from,
@@ -148,7 +117,6 @@ export function SecureFormCard({
 }: {
   form: SecureForm;
   from?: CardFrom;
-  /** Outside a chat: Not now, setting the work aside until the morning; a row has Stop beside it. */
   notNow?: WorkNotNow;
   settles?: boolean;
 }) {
@@ -178,7 +146,6 @@ export function SecureFormCard({
   );
 }
 
-/** A form with a secret field: one row, its form in a panel while Open. */
 function SecureFormRow({
   form,
   from,
@@ -208,13 +175,11 @@ function SecureFormRow({
       {awaitsUser(form) && (
         <span className="flex flex-none items-center gap-1.5">
           {notNow && <NotNowKey disabled={notNow.busy} onClick={notNow.press} />}
-          {/* Stop says what it does here, as on a stuck card: Atlas stops this work. */}
           {notNow && form.task_id && (
             <Button size="sm" variant="ghost" disabled={stop.busy} onClick={stop.press}>
               Stop
             </Button>
           )}
-          {/* Black, like every card's main key (`CardMainKey`), the row staying compact. */}
           <Button size="sm" variant="primary" onClick={() => setPanel(true)}>
             Open
           </Button>
@@ -234,8 +199,6 @@ function SecureFormRow({
   );
 }
 
-/** Stop on a form's work off a chat: the user's Stop of its task (`task.stop`, as Task details'
- * "Stop this" sends), which stays stopped; why it didn't take, in `problem`. */
 function useStopWork(taskId: string | null) {
   const engine = useEngine();
   const queries = useQueryClient();
@@ -255,7 +218,6 @@ function useStopWork(taskId: string | null) {
   return { busy, problem, press };
 }
 
-/** The panel's form; what's typed lives here, so closing the panel drops it. */
 function SecureFormPanel({ form, close }: { form: SecureForm; close: () => void }) {
   const host = siteOf(form.origin);
   const cancel = useCancel(form, close);
@@ -290,8 +252,6 @@ function SecureFormPanel({ form, close }: { form: SecureForm; close: () => void 
   );
 }
 
-/** Cancel in a form's panel: the user's no (`secure_form.dismiss`), which ends the form and carries
- * its work on knowing they declined, then the panel closes; why it didn't take, in `problem`. */
 function useCancel(form: SecureForm, close: () => void) {
   const engine = useEngine();
   const queries = useQueryClient();
@@ -309,8 +269,6 @@ function useCancel(form: SecureForm, close: () => void) {
   return { busy, problem, press };
 }
 
-/** A waiting form's fields and Submit: `intro` above the fields, `note` beside the keys, and Cancel
- * before Submit when the form sits in a panel. */
 function FormFields({
   form,
   intro,
@@ -333,7 +291,6 @@ function FormFields({
   const complete = form.fields.every((field) => (values[field.id] ?? "") !== "");
   const submit = () => {
     const sent = values;
-    // Emptied as they go: nothing the user typed stays on the page once sent.
     setValues({});
     return request(async () => {
       const { form: settled } = await engine
