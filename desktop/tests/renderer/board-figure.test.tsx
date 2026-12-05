@@ -156,6 +156,17 @@ describe("the money picture (finance.picture)", () => {
     ).toBeInTheDocument();
   });
 
+  it("says when an app had more unpaid invoices than the picture reads", () => {
+    const { container } = board({
+      state: "read",
+      again: false,
+      picture: { ...PICTURE, cut: ["QuickBooks"] },
+    });
+    expect(container.querySelector("[data-picture-cut]")).toHaveTextContent(
+      "Owed and overdue count only the newest 1,000 unpaid invoices from QuickBooks.",
+    );
+  });
+
   it("keeps the figures while the user's refresh reads them again", () => {
     board({ state: "read", picture: PICTURE, again: true });
     expect(tiles()[0]).toHaveAccessibleName("Cash, $73,125");
