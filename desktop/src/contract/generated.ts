@@ -1031,7 +1031,7 @@ export interface ArtifactVerification {
 
 /** A published file's Drive file, the rep's own file in their Atlas folder. */
 export interface DriveFileView {
-  provider: "google" | "microsoft";
+  provider: MailProvider;
   account: string;
   app: string;
   link: string;
@@ -1142,7 +1142,7 @@ export interface ArtifactSheetsResult {
 
 /** Where a saved file is in the rep's drive: whose, and its link. */
 export interface DrivePlaceView {
-  provider: "google" | "microsoft";
+  provider: MailProvider;
   url: string;
 }
 
@@ -2158,7 +2158,7 @@ export interface ComposeAppActResult {
   words: string | null;
   amount: number | null;
   currency: string | null;
-  book: "grow" | "save" | null;
+  book: Book | null;
 }
 
 /** The lit card as the rep saw it when they spoke. */
@@ -3829,7 +3829,7 @@ export interface FinancialExplanation {
 
 export interface FinancialRecognition {
   event_id: string;
-  book: "grow" | "save";
+  book: Book;
   currency: string;
   allocation: string;
   coverage_start?: number | null;
@@ -3846,7 +3846,7 @@ export interface FinancialView {
   revision: number;
   assessed_revision: number | null;
   eligible: boolean;
-  category: "grow" | "save" | "answer" | null;
+  category: ProductivityCategory | null;
   amount_cents: number | null;
   currency: string | null;
   aggregate_cents?: number | null;
@@ -3859,7 +3859,7 @@ export interface FinancialView {
 }
 
 export interface FinancialFigure {
-  book: "grow" | "save";
+  book: Book;
   currency: string;
   amount_cents: number;
 }
@@ -3878,7 +3878,7 @@ export interface FinancialChangedPayload {
 
 export interface FinancialEntry {
   id: string;
-  category: "grow" | "save" | "answer";
+  category: ProductivityCategory;
   currency: string | null;
   amount_cents: number | null;
   aggregate_cents: number | null;
@@ -5040,7 +5040,7 @@ export type WhyMeetingUnwritten = WhyUnwritten | "failed";
 
 export interface CalendarAccount {
   id: string;
-  provider: "google" | "microsoft";
+  provider: MailProvider;
   address: string;
 }
 
@@ -5196,6 +5196,8 @@ export interface UnbackedLine {
   line: string;
 }
 
+export type WriteUpVerdict = "up" | "down";
+
 /** The meeting's newest write-up in parts, each decision and promise backed by the */
 export interface WriteUpParts {
   write_up_id: string;
@@ -5204,7 +5206,7 @@ export interface WriteUpParts {
   risks: MeetingRisk[];
   promises: MeetingPromise[];
   unbacked: UnbackedLine[];
-  verdict?: "up" | "down" | null;
+  verdict?: WriteUpVerdict | null;
   rewritten?: boolean;
   moments?: string[] | null;
 }
@@ -8707,8 +8709,6 @@ export interface WorthTallyResult {
 }
 
 // atlas.api.contracts.write_ups: Acting on a meeting's write-up: Tell Atlas to do one of the rep's promises, the rep's verdict,
-
-export type WriteUpVerdict = "up" | "down";
 
 export interface WriteUpTellParams {
   recording_id: string;

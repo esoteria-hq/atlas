@@ -8,6 +8,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validato
 
 from atlas.api.contracts.approvals import ApprovalCard, DecisionBy
 from atlas.api.contracts.compose import OnScreen
+from atlas.api.contracts.rep import MailProvider
 from atlas.api.contracts.request_keys import Keyed
 
 
@@ -25,7 +26,7 @@ type WhyMeetingUnwritten = WhyUnwritten | Literal["failed"]
 
 class CalendarAccount(Wire):
     id: str
-    provider: Literal["google", "microsoft"]
+    provider: MailProvider
     address: str
 
 
@@ -260,6 +261,9 @@ class UnbackedLine(Wire):
     line: str
 
 
+type WriteUpVerdict = Literal["up", "down"]
+
+
 class WriteUpParts(Wire):
     """The meeting's newest write-up in parts, each decision and promise backed by the
     transcript."""
@@ -271,7 +275,7 @@ class WriteUpParts(Wire):
     promises: list[MeetingPromise]
     unbacked: list[UnbackedLine]
     # The rep's thumbs up or down on this write-up.
-    verdict: Literal["up", "down"] | None = None
+    verdict: WriteUpVerdict | None = None
     # It is a rewrite, and the write-up it replaced can be put back.
     rewritten: bool = False
     # Questions that find a moment in the transcript, each backed by its words; none when the

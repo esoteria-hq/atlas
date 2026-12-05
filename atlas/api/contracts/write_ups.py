@@ -5,10 +5,8 @@ from typing import Literal
 
 from pydantic import Field
 
-from atlas.api.contracts.meetings import RecordingParams, Wire
+from atlas.api.contracts.meetings import RecordingParams, Wire, WriteUpVerdict
 from atlas.api.contracts.request_keys import Keyed
-
-type WriteUpVerdict = Literal["up", "down"]
 
 
 class WriteUpTellParams(Keyed, RecordingParams):

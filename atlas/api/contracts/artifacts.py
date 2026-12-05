@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from atlas.api.contracts.rep import MailProvider
 from atlas.api.contracts.request_keys import Keyed
 
 
@@ -45,7 +46,7 @@ class DriveFileView(BaseModel):
     """
 
     model_config = ConfigDict(extra="forbid")
-    provider: Literal["google", "microsoft"]
+    provider: MailProvider
     account: str
     app: str
     link: str
@@ -179,7 +180,7 @@ class DrivePlaceView(BaseModel):
     """Where a saved file is in the rep's drive: whose, and its link."""
 
     model_config = ConfigDict(extra="forbid")
-    provider: Literal["google", "microsoft"]
+    provider: MailProvider
     url: str
 
 

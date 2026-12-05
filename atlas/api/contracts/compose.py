@@ -7,6 +7,7 @@ from typing import Literal, Self, cast
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from atlas.api.contracts.request_keys import Keyed
+from atlas.api.contracts.worth import Book
 from atlas.compose.blocklist import Unseen
 
 type PictureMediaType = Literal["image/jpeg", "image/png"]
@@ -137,7 +138,7 @@ class ComposeAppActResult(BaseModel):
     # own currency, or the rep is asked which (`approval.value`).
     currency: str | None
     # value: grow (new business) or save (an existing customer), null when the rep didn't say.
-    book: Literal["grow", "save"] | None
+    book: Book | None
 
 
 class OnScreenCard(BaseModel):
