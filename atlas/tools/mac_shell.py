@@ -52,7 +52,7 @@ NEVER_ALLOWED = (
 )
 
 
-async def mac_shell(args: JsonObject, context: ToolContext) -> str:
+async def run_computer_command(args: JsonObject, context: ToolContext) -> str:
     command = text(args, "command")
     if command is None:
         return tool_error("command is required: what to run, as typed in the computer's shell.")
@@ -111,7 +111,7 @@ async def mac_shell(args: JsonObject, context: ToolContext) -> str:
     )
 
 
-async def mac_shell_check(args: JsonObject, context: ToolContext) -> str:
+async def check_computer_command(args: JsonObject, context: ToolContext) -> str:
     job_id = text(args, "job_id")
     if job_id is None:
         return tool_error(
@@ -141,7 +141,7 @@ async def mac_shell_check(args: JsonObject, context: ToolContext) -> str:
     )
 
 
-async def mac_shell_stop(args: JsonObject, context: ToolContext) -> str:
+async def stop_computer_command(args: JsonObject, context: ToolContext) -> str:
     job_id = text(args, "job_id")
     if job_id is None:
         return tool_error(
@@ -267,7 +267,7 @@ register(
             "required": ["command"],
         },
     },
-    mac_shell,
+    run_computer_command,
     needs=OnTheMac(_CONNECTOR),
     card=_card,
     namespace="computer",
@@ -304,7 +304,7 @@ register(
             "required": ["job_id"],
         },
     },
-    mac_shell_check,
+    check_computer_command,
     needs=OnTheMac(_CONNECTOR),
     namespace="computer",
     status="commands",
@@ -323,7 +323,7 @@ register(
             "required": ["job_id"],
         },
     },
-    mac_shell_stop,
+    stop_computer_command,
     needs=OnTheMac(_CONNECTOR),
     namespace="computer",
     status="commands",
