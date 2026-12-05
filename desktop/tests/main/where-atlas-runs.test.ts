@@ -82,6 +82,17 @@ describe("connecting to Atlas on another computer", () => {
     expect(at.clientHere()).toEqual(THIS_COMPUTER);
   });
 
+  it("sets aside an engine at this computer's address that isn't marked self-hosted too", async () => {
+    const here = { server_url: "http://127.0.0.1:41000", token: "dev" };
+    const at = world({ client: here, engines: MAC_MINI });
+
+    expect(await at.runs.connect(MAC_MINI_CODE)).toEqual({ ok: true });
+
+    expect(at.clientHere()).toEqual(here);
+    expect(at.runs.switchToThisComputer()).toBe("switched");
+    expect(at.client()).toEqual(here);
+  });
+
   it("from Welcome, where nothing was set up here, writes the app's client.json alone", async () => {
     const at = world({ engines: MAC_MINI });
 
@@ -214,6 +225,15 @@ describe("where Atlas runs now", () => {
       address: "http://100.64.0.9:8700",
       computer: null,
       thisComputerToo: false,
+    });
+  });
+
+  it("is this computer for an engine at this computer's address that isn't marked self-hosted", async () => {
+    const at = world({ client: { server_url: "http://127.0.0.1:41000", token: "dev" } });
+
+    expect(await at.runs.place()).toEqual({
+      on: "this-computer",
+      address: "http://127.0.0.1:41000",
     });
   });
 

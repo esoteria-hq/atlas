@@ -104,8 +104,8 @@ export function whereAtlasRuns(ports: WhereAtlasRunsPorts) {
       const now = readConnection(ports.clientFile);
       if (!now) return { on: "nowhere" };
       const address = now.serverUrl;
-      if (!now.selfHosted) return { on: "esoteria", address };
       if (onThisComputer(address)) return { on: "this-computer", address };
+      if (!now.selfHosted) return { on: "esoteria", address };
       const checked = await check(now);
       return {
         on: "another-computer",
@@ -124,8 +124,7 @@ export function whereAtlasRuns(ports: WhereAtlasRunsPorts) {
       if (checked.refused !== null)
         return { ok: false, why: checked.refused, address: server.serverUrl };
       const now = readConnection(ports.clientFile);
-      if (now?.selfHosted && onThisComputer(now.serverUrl))
-        renameSync(ports.clientFile, ports.clientHereFile);
+      if (now && onThisComputer(now.serverUrl)) renameSync(ports.clientFile, ports.clientHereFile);
       writeClient(ports.clientFile, server);
       return { ok: true };
     },
