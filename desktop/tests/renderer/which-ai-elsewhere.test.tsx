@@ -2,9 +2,14 @@
 // (docs/adr/2026-12-05-a-plan-for-atlas-on-another-computer-is-set-up-there.md): each plan's row
 // says what its engine finds on that computer, never what is on this one, and Set it up shows the
 // commands to run there, installs and starts nothing here, and takes a Claude sign-in token.
-import { screen, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { AtlasBridge, ServerConnection } from "../../src/preload/bridge";
+import { EngineContext } from "../../src/renderer/api/engine-context";
+import { programsQuery } from "../../src/renderer/api/model-key";
+import { ChooseAi } from "../../src/renderer/app/first-launch/ChooseAi";
+import type { EngineClient } from "../../src/shared/engine-client";
 import type { AtlasPlace } from "../../src/shared/where-atlas-runs";
 import { FakeEngine } from "./fake-engine";
 import { FakeComputer } from "./fake-grants";
@@ -135,6 +140,32 @@ describe("Which AI with Atlas on another computer", () => {
     expect(await heading("Let Atlas in on this Mac.")).toBeVisible();
     expect(engine.modelKey.view.use).toBe("chatgpt-subscription");
     expect(here.isInstalling("chatgpt") || here.isSigningIn("chatgpt")).toBe(false);
+  });
+
+  it("Set it up waits until main says where Atlas runs, though that engine's answer is at hand", async () => {
+    const here = new FakeSelfHosting();
+    const engine = new FakeEngine();
+    engine.modelKey.noKeyFile();
+    window.atlas = {
+      platform: "darwin",
+      selfHosting: here.bridge,
+      connection: () => new Promise<never>(() => undefined),
+    } as never;
+    const client = new QueryClient();
+    const asksNothing = {} as EngineClient;
+    const missing = { state: "missing", install: "install it", sign_in: "sign it in" } as const;
+    client.setQueryData(programsQuery(asksNothing).queryKey, { claude: missing, chatgpt: missing });
+    render(
+      <QueryClientProvider client={client}>
+        <EngineContext value={asksNothing}>
+          <ChooseAi model={engine.modelKey.view} />
+        </EngineContext>
+      </QueryClientProvider>,
+    );
+
+    const claude = rowOf("My Claude plan");
+    expect(within(claude).getByText("Looking for Claude Code on this computer…")).toBeVisible();
+    expect(within(claude).getByRole("button", { name: "Set it up" })).toBeDisabled();
   });
 
   it("a token Claude refuses says why, in the engine's words", async () => {

@@ -143,9 +143,9 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
             name={name}
             using={using === name}
             onUse={() => void use(name)}
-            onSetUp={(from) => {
+            onSetUp={(found) => {
               setProblem(null);
-              if (here) void setUp(name, from);
+              if (found.at === "here") void setUp(name, found.program);
               else setThere(name);
             }}
           />
@@ -210,28 +210,29 @@ function keyWords(model: ModelKeyView): string {
   return `${names}. You pay that provider for what Atlas uses${nothing}.`;
 }
 
-/** What each state of a plan's program says on its row, on `computer` the engine runs on: this
- * one (`here`), where Atlas installs it, or another, where the user does. */
-function programSays(
-  name: PlanName,
-  program: PlanProgram | undefined,
-  computer: string,
-  here: boolean,
-): string {
+/** A plan's program on the computer Atlas runs on: this one (`here`), as main finds it, or another
+ * (`there`), as its engine says. */
+interface Found {
+  at: "here" | "there";
+  program: PlanProgram;
+}
+
+/** What a plan's program says on its row, on `computer` the engine runs on: this one, where Atlas
+ * installs it, or another, where the user does; still looking until both are known. */
+function programSays(name: PlanName, found: Found | undefined, computer: string): string {
   const { program: app } = PLAN_WORDS[name];
-  switch (program) {
-    case undefined:
-      return `Looking for ${app} on ${computer}…`;
+  if (!found) return `Looking for ${app} on ${computer}…`;
+  switch (found.program) {
     case "signed-in":
       return `${app} is signed in on ${computer}.`;
     case "signed-out":
       return `${app} is on ${computer} but not signed in to your plan.`;
     case "missing":
-      return here
+      return found.at === "here"
         ? `${app} isn't on ${computer} yet. Atlas installs it for you.`
         : `${app} isn't on ${computer} yet. Set it up to see how to install it there.`;
     default: {
-      const _exhaustive: never = program;
+      const _exhaustive: never = found.program;
       return _exhaustive;
     }
   }
@@ -246,28 +247,30 @@ function PlanRow({
   name: PlanName;
   using: boolean;
   onUse: () => void;
-  onSetUp: (from: PlanProgram) => void;
+  onSetUp: (found: Found) => void;
 }) {
   const engine = useEngine();
   const here = useEngineHere();
   const onThis = useQuery({ ...planQuery(name), enabled: here === true }).data;
   const there = useQuery({ ...programsQuery(engine), enabled: here === false }).data?.[name].state;
-  const program = here ? onThis : there;
+  const at = here === undefined ? undefined : here ? "here" : "there";
+  const program = at === "here" ? onThis : at === "there" ? there : undefined;
+  const found: Found | undefined = at && program ? { at, program } : undefined;
   const computer = useEngineComputer();
   const words = PLAN_WORDS[name];
   return (
     <ChoiceRow
       mark={<span className="text-meta font-bold">{words.letter}</span>}
       title={`My ${words.plan} plan`}
-      says={programSays(name, program, computer, here !== false)}
-      ready={program === "signed-in"}
+      says={programSays(name, found, computer)}
+      ready={found?.program === "signed-in"}
     >
-      {program === "signed-in" ? (
+      {found?.program === "signed-in" ? (
         <Button variant="primary" disabled={using} onClick={onUse}>
           {using ? `Checking ${words.program}…` : "Use it"}
         </Button>
       ) : (
-        <Button variant="quiet" disabled={!program} onClick={() => program && onSetUp(program)}>
+        <Button variant="quiet" disabled={!found} onClick={() => found && onSetUp(found)}>
           Set it up
         </Button>
       )}
