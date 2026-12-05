@@ -16,6 +16,7 @@ const preset = (
   url: `https://${over.id}.example/mcp`,
   auth: "oauth",
   category: "communications",
+  business: "communication",
   about: `${over.name} tools`,
   advertised_scopes: [],
   offered: false,

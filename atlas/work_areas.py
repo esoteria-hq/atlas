@@ -6,7 +6,7 @@ type is `WorkArea`; on the wire the field is `area`. A leaf, so every layer may 
 
 import json
 from pathlib import Path
-from typing import Literal, NotRequired, TypedDict
+from typing import Literal, NotRequired, Protocol, TypedDict
 
 type WorkArea = Literal["make", "sales", "marketing", "finance", "operations"]
 
@@ -100,7 +100,7 @@ APP_CATEGORIES: dict[str, AppCategory] = {
 }
 
 # A hosted app's category (`hosted_mcp_catalog.json`): its own, by its preset's or service's id,
-# else its catalog category's.
+# else its catalog category's (`hosted_category`).
 HOSTED_APP_CATEGORIES: dict[str, AppCategory] = {
     "airops": "marketing",
     "athenahq": "marketing",
@@ -175,6 +175,29 @@ HOSTED_CATALOG_CATEGORIES: dict[str, AppCategory] = {
     "engineering": "engineering",
     "automation": "automation",
 }
+
+
+class HostedApp(Protocol):
+    """A hosted app as the catalog lists it (`hosted_mcp_catalog.HostedPreset`)."""
+
+    @property
+    def id(self) -> str: ...
+    @property
+    def service_id(self) -> str: ...
+    @property
+    def category(self) -> str: ...
+
+
+def hosted_category(app: HostedApp) -> AppCategory:
+    """The business category of a hosted app: the one place both its cards' area and Connectors'
+    shelf for it are read from (`mcp.catalog` sends it as each preset's `business`)."""
+    return (
+        HOSTED_APP_CATEGORIES.get(app.id)
+        or HOSTED_APP_CATEGORIES.get(app.service_id)
+        or HOSTED_CATALOG_CATEGORIES.get(app.category)
+        or "productivity"
+    )
+
 
 # The area whose apps are of each category. Communication is no area's: work in mail, calendar
 # and chat finds its area by the person it is with.

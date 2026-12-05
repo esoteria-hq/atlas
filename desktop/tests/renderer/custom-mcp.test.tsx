@@ -278,6 +278,7 @@ const hosted = (id: string, name: string, notes: boolean): McpPresetView => ({
   url: `https://mcp.${id}.example/mcp`,
   auth: "oauth",
   category: "productivity",
+  business: "productivity",
   about: `${name} tools.`,
   advertised_scopes: [],
   offered: true,

@@ -2962,6 +2962,20 @@ export interface McpPresetView {
   url: string;
   auth: McpAuth;
   category: string;
+  business:
+    | "communication"
+    | "sales"
+    | "marketing"
+    | "finance"
+    | "productivity"
+    | "support"
+    | "operations"
+    | "hr"
+    | "research"
+    | "data"
+    | "design"
+    | "engineering"
+    | "automation";
   about: string;
   advertised_scopes: string[];
   offered: boolean;

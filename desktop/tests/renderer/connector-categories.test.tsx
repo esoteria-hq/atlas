@@ -12,6 +12,7 @@ const preset = (
   service_id: over.id,
   url: `https://${over.id}.example/mcp`,
   auth: "oauth",
+  business: "productivity",
   about: `${over.name} tools`,
   advertised_scopes: [],
   offered: false,
@@ -32,9 +33,16 @@ async function openCatalog(more: McpPresetView[] = []) {
   engine.handlers["mcp.catalog"] = (_, { answer }) =>
     answer({
       presets: [
-        preset({ id: "gong", name: "Gong", category: "sales", offered: true, problem: null }),
-        preset({ id: "daloopa", name: "Daloopa", category: "research" }),
-        preset({ id: "buffer", name: "Buffer", category: "communications" }),
+        preset({
+          id: "gong",
+          name: "Gong",
+          category: "sales",
+          business: "sales",
+          offered: true,
+          problem: null,
+        }),
+        preset({ id: "daloopa", name: "Daloopa", category: "research", business: "finance" }),
+        preset({ id: "buffer", name: "Buffer", category: "communications", business: "marketing" }),
         ...more,
       ],
     });
