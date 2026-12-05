@@ -91,12 +91,24 @@ and a family missing from them was offered every time, refused at every Save.
 
 - **Save keeps what its try found of the model itself** (`store.tried_models`: provider, model,
   `runs`, `tried_at`, the latest try only). It ran a chat's call with a tool: `runs` 1. The
-  provider said the model can't: `runs` 0 (`model_tries.ModelCantRun`). That is a refusal naming
-  tools or function calling, or OpenAI's "not supported with the Responses API", which is how its
-  audio, search, transcription and realtime models answered a try live on 2026-12-05.
+  provider said the model can't: `runs` 0 (`model_tries.ModelCantRun`). The provider said so in
+  one of three ways:
+  - **The model takes no tools**, in that provider's own words: OpenRouter's "No endpoints found
+    that support tool use", Gemini's "Function calling is not enabled for models/…", OpenAI's
+    "'tools' is not supported with this model". Matching the bare word "function" would also
+    match a refusal of Atlas's own tool ("Invalid schema for function 'Ready'…", OpenAI and
+    DeepSeek live on 2026-12-05), which would hide every model tried.
+  - **The model never takes a setting every chat's call sends**: OpenAI's "Unsupported parameter:
+    'reasoning.effort' is not supported with this model" (`gpt-4.1` and `gpt-4o`, live
+    2026-12-05), Anthropic's "This model does not support the effort parameter", Gemini's "… is
+    not supported for this model". The try is built as a chat's call is, so such a model refuses
+    every chat too. For Atlas that is the model's fault, the same as having no tools.
+  - **OpenAI's Responses API doesn't serve it**: "not supported with the Responses API", which is
+    how its audio, search, transcription and realtime models answered a try live on 2026-12-05.
 - **Every other refusal is not kept**: the key, the account (OpenAI's "organization must be
-  verified"), Gemini's free tier, a busy provider, a chat's settings. Each of these belongs to
-  the key, the moment or Atlas's settings, so it says nothing about the model for later.
+  verified"), Gemini's free tier, a busy provider, anything else the provider says. Each of these
+  belongs to the key or the moment, or isn't known to be about the model, so it says nothing about
+  the model for later.
 - **The list reads the kept outcome first** for every provider. A model refused once is no
   longer offered, and a model a name rule leaves out that ran is offered. A model never tried
   falls back to the provider's own rule. "Another model…" still takes any name. Saving it tries
