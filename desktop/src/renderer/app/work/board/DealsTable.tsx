@@ -16,7 +16,7 @@ export function DealsHead() {
   return (
     <div
       aria-hidden="true"
-      className={cn(COLUMNS, "min-h-[38px] text-faint font-semibold text-ink-3")}
+      className={cn(COLUMNS, "min-h-[38px] text-faint font-medium text-ink-3")}
     >
       <span>{DEALS.deal}</span>
       <span>{DEALS.stage}</span>
@@ -77,14 +77,14 @@ export function DealLine({ row, now, onOpen }: { row: DealRow; now: number; onOp
         )}
       >
         <span className="flex min-w-0 flex-col">
-          <span className="truncate font-semibold text-ink">{company}</span>
+          <span className="truncate font-medium text-ink">{company}</span>
           <span className="truncate text-meta text-ink-3">{entry.name}</span>
         </span>
         <span className="flex min-w-0 flex-col items-start gap-1">
           <span
             data-deal-quiet={quiet !== null || undefined}
             className={cn(
-              "rounded-md px-2 py-0.5 text-faint font-semibold whitespace-nowrap",
+              "rounded-md px-2 py-0.5 text-faint font-medium whitespace-nowrap",
               quiet !== null ? "bg-warn-soft text-warn" : "bg-paper-3 text-ink-2",
             )}
           >
@@ -92,7 +92,7 @@ export function DealLine({ row, now, onOpen }: { row: DealRow; now: number; onOp
           </span>
           {under && <span className="truncate text-faint text-ink-3">{under}</span>}
         </span>
-        <span className="font-semibold text-ink tabular-nums">{value}</span>
+        <span className="font-medium text-ink tabular-nums">{value}</span>
         <span className="text-right text-meta text-ink-3">{touch}</span>
       </button>
     </li>
