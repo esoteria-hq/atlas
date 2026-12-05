@@ -28,11 +28,8 @@ INSTRUCTIONS = "Answer with one word."
 QUESTION = "Say OK."
 # The smallest model on every Claude plan, so the check spends as little of the plan as it can.
 _MODEL = "haiku"
-# The turn takes two seconds signed in; a slow network gets far longer before it reads unreached.
 _WAIT_SECONDS = 60.0
-# The sign-ins Claude Code reports that bill an API account instead of a Claude plan.
 _ON_AN_API_KEY = frozenset({"/login managed key", "ANTHROPIC_API_KEY", "apiKeyHelper"})
-# Claude's errors that still mean it is signed in: the plan has reached its usage limit.
 _SIGNED_IN_AT_A_LIMIT = frozenset({"rate_limit", "billing_error"})
 
 

@@ -28,7 +28,6 @@ from atlas.tools.registry import (
     waits_on_its_card,
 )
 
-# The undelivered-reply reminder, with its stay-quiet wording.
 UNDELIVERED_REPLY = (
     "You sent a progress update, kept working, and then wrote your result as plain assistant "
     f"text instead of a {SEND_TO_USER} call. Nobody saw that text, and a progress update does "
@@ -37,9 +36,6 @@ UNDELIVERED_REPLY = (
     f"end your turn now with no text and no {SEND_TO_USER}."
 )
 
-# The stay-quiet wording for words written straight after a message, with no work between:
-# not "kept working", and a correction named as news (the F1 chat, run 72d03f1c, 2026-11-07: the
-# right race time was written after the wrong one went out, and kept private).
 UNDELIVERED_AFTER_MESSAGE = (
     f"You sent a message without end_turn, then wrote more as plain assistant text instead of a "
     f"{SEND_TO_USER} call. Nobody saw that text. If it tells the user something they haven't "
@@ -48,11 +44,6 @@ UNDELIVERED_AFTER_MESSAGE = (
     f"now with no text and no {SEND_TO_USER}."
 )
 
-# For a run a helper's report woke that sent nothing: the stay-quiet reminder above, its
-# opening for a run that sent nothing, and the rule that only a SendToUser tells the user.
-# Untold, a woken run wrote "Nothing further to add, so
-# I'll stay quiet." and the user saw it (verify runs 2026-11-11-05-58-10-22847 and
-# 2026-11-16-10-22-33-50641).
 UNSENT_REPORT_REPLY = (
     "A Subagent's report woke you, and you wrote plain assistant text instead of a "
     f"{SEND_TO_USER} call. Nobody saw that text. If it is your answer, or news the user is "
@@ -61,8 +52,6 @@ UNSENT_REPORT_REPLY = (
     f"{SEND_TO_USER}."
 )
 
-# For a click's wake that sent nothing: the click's reply reminder ("This hidden turn is the
-# user's own click on your card … it needs a reply") with the undelivered-text nudge.
 UNSENT_WAKE_REPLY = (
     "This turn is the user's own click on your card, so it needs a reply, and you wrote it as "
     f"plain assistant text instead of a {SEND_TO_USER} call. Plain assistant text is NEVER shown "
@@ -72,10 +61,6 @@ UNSENT_WAKE_REPLY = (
     f"{SEND_TO_USER} tool invocation reaches them."
 )
 
-# For a Comeback that sent nothing and ended on words: the stay-quiet wording above, with
-# nothing sent before it. A Comeback owes no reply, but
-# its news written as words reached nobody (live re-drive 2026-11-16, P2 GHEN-cb1-forced: "One
-# thing changed since my take, and it flips it…").
 UNSENT_COMEBACK = (
     f"You wrote that as plain assistant text instead of a {SEND_TO_USER} call. Nobody saw that "
     f"text. If it is for the user, send it now with {SEND_TO_USER} and end_turn: true. If it was "
@@ -83,13 +68,6 @@ UNSENT_COMEBACK = (
     f"text and no {SEND_TO_USER}, and never tell the user about that note: they never saw it."
 )
 
-# Atlas's own, for a turn the user opened in a chat with coding jobs that sent nothing and ended on
-# words: sent for it they would show no job card ("what did it change?" and "what files did it
-# make?", answered from memory with no job word, live runs 2026-11-12-21-48-16-18994 and
-# 2026-11-12-21-41-51-87752), so the run sends them itself, where SendToUser's rule on a job's
-# words holds and the model judges which job they are about. What follows it says why: the words
-# would be refused as written (`WOULD_BE_REFUSED`), or the turn worked on no job (`ITS_JOBS`). A
-# turn that worked on a job needs neither: its words go with that job's card (`speaking`).
 UNSENT_ABOUT_A_JOB = (
     f"You wrote your answer as plain assistant text instead of a {SEND_TO_USER} call, so nobody "
     f"saw it. Send it now with {SEND_TO_USER} and end_turn: true."
@@ -101,8 +79,6 @@ ITS_JOBS = (
     "it stands."
 )
 
-# Atlas's own, for a turn that sent a file whose checks didn't pass and then said nothing: the
-# user saw only its card's "Unfinished" (PR #262's third run, 2 of 2). What is left follows it.
 UNFINISHED_UNSAID = (
     f"You sent a file marked Unfinished, and the user hasn't been told what is left: its card "
     f"says only that its checks failed. Tell them now with {SEND_TO_USER}, in plain words, each "
@@ -116,16 +92,11 @@ _NEWS_REQUESTS = (
     comeback_news.WOKEN,
 )
 
-# Added to either reminder above while the turn's Subagents still work: "You are revived when it
-# finishes". Told their words reached nobody, the
-# live chats wrote "Waiting on the research run to come back." (2026-11-08 and 09).
 HELPERS_WAKE_YOU = (
     "Your Subagents are still working and wake you when they finish: send only news, such as a "
     "correction or an answer, and never tell the user you are waiting on them."
 )
 
-# The delivery and bookkeeping tools: every other call is
-# work whose result the words after it may report.
 _NOT_WORK = frozenset({SEND_TO_USER, REACT_TO_MESSAGE, SET_STATUS, "TodoWrite"})
 
 
@@ -157,7 +128,6 @@ def due(
     if not told:
         return None
     if told == UNSENT_COMEBACK:
-        # Only its own send reaches the user: words it still ends on are a closing note.
         return Due(told, private=True)
     if told not in (UNDELIVERED_REPLY, UNDELIVERED_AFTER_MESSAGE, UNSENT_REPORT_REPLY):
         return Due(told, private=woken is not None)
@@ -209,10 +179,6 @@ def reminder(
     turn, opener = opened
     results = {m.tool_call_id: _arguments(m.content) for m in turn if m.role == "tool"}
     failed = {call_id for call_id, result in results.items() if "error" in result}
-    # A wake for news is a turn Atlas opened itself, which owes no reply. Once it spoke (a
-    # message, a reaction, a card), words after are its own: told, its closing words went out as
-    # a message. A Comeback that said nothing is told once that its words reached nobody, since
-    # they may be its news; another kind of news ends on them.
     if opener is not None and for_news(opener):
         told = _woken_by(opener, comeback_news.WOKEN) and not _spoke(turn, failed, carded)
         return UNSENT_COMEBACK if told else ""
@@ -247,8 +213,6 @@ def reminder(
         return UNSENT_REPORT_REPLY
     if clicked:
         return UNSENT_WAKE_REPLY
-    # The user's typed words: what the run ends on is sent for it (`speaking`), so it must be what
-    # a send could say, with the card it needs.
     if not clicked and (why := about_a_job(history[-1].content)):
         return f"{UNSENT_ABOUT_A_JOB} {why}"
     return ""
@@ -259,7 +223,6 @@ def _turn(history: Sequence[Message]) -> tuple[Sequence[Message], Message] | Non
         message = history[index]
         if message.role == "user":
             shown = message.display_metadata
-            # A click's wake is Atlas's own words too, for the model alone (`chat_wakes`).
             if message.summary or (shown.from_atlas and not shown.hidden):
                 return None
             return history[index + 1 :], message

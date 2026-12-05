@@ -13,14 +13,10 @@ from atlas.harness import subagent_type_text as types
 from atlas.harness.computer_sections import ATLAS_CHROME
 from atlas.harness.rep_time import CURRENT_TIME, conversation_started
 
-# The types whose whole opening is their own, beside the shared untrusted-content, user, identity
-# and time sections.
 _OWN_PROMPTS = {
     "watchVideo": types.WATCH_VIDEO,
     "videoReview": types.VIDEO_REVIEW,
 }
-# The Coordinator's runs, whose prompts are v2's (`coordinator_prompt`): their own opening, then
-# v2's sections in place of the shared ones.
 _COORDINATOR_TYPES = frozenset({"coordinator", "coordinatorRound"})
 
 
@@ -54,7 +50,6 @@ def build(
     own_context = [f"{conversation_started(started_at, zone)}.", *context, assignment]
     if subagent_type in _COORDINATOR_TYPES:
         v2 = coordinator_prompt.build(subagent_type, names, user=user, time=time)
-        # The main instructions' sections it shares sit at v2's level, under "##".
         parts = [*v2, *map(_v2_level, [*sections, task_note])]
         return session_context.appended(_joined(parts), own_context)
     about_the_user = [user, text.IDENTITY, time]

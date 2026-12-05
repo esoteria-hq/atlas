@@ -14,7 +14,6 @@ from atlas.time_zones import same_clock
 _UNKNOWN_ZONE = "UTC; the user's timezone is unknown"
 
 
-# After the session's start date: where each message's own time is.
 CURRENT_TIME = "The current date and time are on the [Now: …] line of each message."
 
 

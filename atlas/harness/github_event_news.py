@@ -5,7 +5,6 @@ import sqlite3
 
 from atlas.store import github_events
 
-# The request in the Task note of a run woken by GitHub's news of its coding job's pull request.
 WOKEN = (
     "[Atlas note, not from the user] GitHub told Atlas what happened on the pull request of a "
     "coding job you launched, above. When it asks for work (CI failed, a review asks for "

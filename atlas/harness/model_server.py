@@ -17,21 +17,13 @@ from atlas.model_providers import ServerAddress, ServerModel, server_address
 
 logger = logging.getLogger(__name__)
 
-# The chat's instructions and tools on its first call, measured with `atlas prompt` on
-# 2026-12-03 (231,395 characters; 52,067 tokens by qwen3's own count).
 INSTRUCTIONS_TOKENS = 58_000
-# The least window that holds them with a call's answer and reasoning room (32,000 tokens,
-# `loop.RUN_ANSWER_TOKENS` and `openai_transport.REASONING_HEADROOM_TOKENS`) and a short chat.
 LEAST_WINDOW = 96 * 1024
-# The window the user is told to set: Ollama's names for sizes are powers of two.
+# Ollama names window sizes in powers of two.
 GOOD_WINDOW = 131_072
-# Ollama keeps a window's cache at 16 bits unless told otherwise: qwen3:4b's at 96K is about
-# 14 GB. Flash attention lets it keep the cache at 8 bits, about half the memory with little loss
-# (Ollama's FAQ, docs.ollama.com/faq, "How can I enable Flash Attention?" and "How can I set the
-# quantization type for the K/V cache?", read 2026-12-05).
+# Flash attention lets Ollama keep its cache at 8 bits, about half the memory
+# (docs.ollama.com/faq).
 OLLAMA_LESS_MEMORY = "OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0"
-# How long one read of the server may take; the small call may take longer, as a model the
-# server hasn't loaded loads first, and on a computer without a graphics card that takes minutes.
 _ASK_SECONDS = 15.0
 _CALL_SECONDS = 180.0
 _PING = {
@@ -69,7 +61,6 @@ class _Answer(BaseModel):
 
 class _Listed(_Answer):
     id: str
-    # vLLM's window for the model.
     max_model_len: int | None = None
 
 

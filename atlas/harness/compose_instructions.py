@@ -26,12 +26,8 @@ from atlas.tools.registry import ASK_USER_QUESTION, agent_skills_block
 
 TOOLSET = "compose"
 
-# The line a press's final reply opens with, saying whether it is text for Tab to type (engine
-# ask 44, `MessageCompletePayload.to_type`). The loop takes it off before the reply is shown or
-# kept (`declared_kind`).
 TO_TYPE = "[to type]"
 TO_READ = "[to read]"
-# The tag first, then any blank lines after it; words on the tag's own line are kept.
 _KIND_LINE = re.compile(
     r"\A\s*(\[to type\]|\[to read\])[ \t]*(?:\r?\n(?:[ \t]*\r?\n)*)?", re.IGNORECASE
 )
@@ -46,8 +42,6 @@ def declared_kind(reply: str) -> tuple[bool | None, str]:
     return found.group(1).lower() == TO_TYPE, reply[found.end() :]
 
 
-# Compose's surface: one request, one result shown directly in the capsule, no opening
-# acknowledgement. Old Atlas's insert-text contract (ADR-608, ADR-759) for words to type.
 COMPOSE = (
     "## Compose\n"
     "The user pressed Compose over the app they're working in and asked for one thing. You're in "
@@ -84,8 +78,6 @@ COMPOSE = (
     "Rolodex page. None of it goes into text to type."
 )
 
-# The chat's sections a press reads, said for Compose: no chat to confirm in, and Markdown only in
-# an answer, since text to type goes into another app as written (`_for_compose`).
 _IN_COMPOSE = (
     (
         ONLY_THE_USER_IN_THIS_CHAT,
@@ -97,7 +89,6 @@ _IN_COMPOSE = (
         "- In an answer, write a URL as a Markdown link with a short descriptive label, like "
         "`[Go tour](https://go.dev/tour/)`. Text to type is plain: a link in it is the bare URL.",
     ),
-    # Compose saves no skills: a lasting change to a brief is the chat's to make.
     (
         A_BRIEFS_LASTING_CHANGE,
         "A lasting change to one of them is made in the chat, never as a new routine.",
@@ -111,7 +102,6 @@ _IN_COMPOSE = (
 )
 
 
-# Security's opening paragraph, said only to a run with Shell.
 _SHELL_ON_THEIR_COMPUTER = (
     f"{SHELL_ON_THEIR_COMPUTER} Don't change, post, delete, or send anything on that computer on "
     "the user's behalf without the user's explicit confirmation.\n"
@@ -124,7 +114,6 @@ def _for_compose(section: str) -> str:
     return section
 
 
-# With AskUserQuestion: the capsule shows its questions, and the next press answers them.
 ASKING = (
     "- When only the user can settle something the result depends on, finish what doesn't "
     f"depend on it, then ask with {ASK_USER_QUESTION} as your last call: the capsule shows the "
@@ -159,7 +148,6 @@ def build(
         text.NEVER_SEND,
         text.AUTONOMY,
         _for_compose(text.WHEN_YOUR_ACTION_NEEDS_APPROVAL),
-        # With no shell, the paragraph on running one on the user's computer goes.
         _for_compose(text.SECURITY).replace(_SHELL_ON_THEIR_COMPUTER, "")
         if "Shell" not in names
         else _for_compose(text.SECURITY),
@@ -171,11 +159,9 @@ def build(
             CURRENT_TIME,
             cloud_computer=cloud_computer,
         ),
-        # Atlas's own: a press is the user's own run, so it saves to memory and changes pages.
         text.memory(names),
         kept_as_it_is(text.PEOPLE_AND_COMPANIES),
         text.where_things_go(names),
-        # "Remind me every Monday" said over any app is a routine, as in the chat.
         _for_compose(text.ROUTINES_AND_BRIEFS) if "UpdateRoutine" in names else "",
     ]
     blocks = [
@@ -186,7 +172,6 @@ def build(
     ]
     context = [
         f"{conversation_started(started_at, zone)}.",
-        # The user's standing notes on their connectors hold for a press as for a chat.
         text.connector_instructions(list(facts.connector_notes)),
         text.memory_context(memory),
         rolodex_index,

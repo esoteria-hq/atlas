@@ -11,12 +11,8 @@ from atlas.harness.prompt_sentences import (
     REPLYING_IS_SENDING,
 )
 
-# The tools that send under the user's name, whose run reads `SENDING`.
 SENDS = frozenset({"DraftExternalMessage", "SendEmail", "SendSlackMessage", "SendIMessage"})
 
-# The send rules: the draft card is DraftExternalMessage's, the direct send SendEmail,
-# SendSlackMessage and SendIMessage, the saved send rules the user's Auto Review rules
-# (.scratch/approvals-auto-review/spec.md, "How a send goes out"; THIRD_PARTY_NOTICES.md).
 SENDING = (
     "# Never send email or messages unasked\n"
     "An email, Slack message or text to anyone but the user goes out under their name and can't "
@@ -56,9 +52,6 @@ SENDING = (
     "never send it yourself."
 )
 
-# "When your action needs approval": a retry with request_approval is what makes
-# the card, the run carries on, and Deny holds until the user's next message
-# (.scratch/approvals-auto-review/spec.md, Q15, Q16; THIRD_PARTY_NOTICES.md).
 _CHECKED = (
     "Auto Review checks an action that changes something before it runs: changes in the user's "
     "apps and MCP servers, invitations and comments, sends now, clicks and typing on the cloud "

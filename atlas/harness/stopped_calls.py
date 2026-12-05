@@ -18,10 +18,6 @@ from atlas.tools.registry import ToolOutcome, concrete_call
 if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
 
-# The results for calls a stop kept from running, after Hermes's (`agent/tool_executor.py`, a hard
-# stop's `interrupt_skip_wording`), saying what comes next: "did not run" when the stop came before
-# the calls' round began, "was not started" after some of them ran. They stay in the history, so
-# a later request may run the step again.
 _AFTER_A_STOP = (
     "Run nothing else from before the stop unless the user asks again; when you next reply, say "
     "in one line what was done and what was not."
@@ -29,21 +25,15 @@ _AFTER_A_STOP = (
 CANCELLED = "[Stopped by the user: {name} did not run. " + _AFTER_A_STOP + "]"
 SKIPPED = "[Stopped by the user: {name} was not started. " + _AFTER_A_STOP + "]"
 _NOT_RUN_STOPPED = "Not run: you stopped Atlas."
-# A correction cut the call that made them short (Hermes's "User sent a new message").
 _CANCELLED_FOR_CORRECTION = (
     "[Tool execution cancelled — {name} was skipped. The user sent a new message]"
 )
 _NOT_RUN_CORRECTED = "Not run: you sent a correction."
-# The engine stopped between a model call and the calls it made (a restart yield): the next
-# engine's run reads these and makes the calls again if they are still needed.
 RESTARTED = (
     "[Atlas restarted before this step ran: {name} did not run. "
     "Run it again if it is still needed.]"
 )
 NOT_RUN_RESTARTED = "Not run: Atlas restarted."
-# A call before these parked the run behind other work on an Open item or thread
-# (`ToolOutcome.parks`): the run that carries on after it reads these and makes the calls again if
-# they are still needed.
 PARKED = (
     "[Waiting for other work of Atlas: {name} did not run. Run it again if it is still needed.]"
 )
@@ -101,7 +91,6 @@ def not_run(
     that failed."""
     events: list[RunEvent] = []
     for index, call in enumerate(calls):
-        # What comes next after a stop is said once, with the first call kept from running.
         said = wording if index == 0 else wording.replace(" " + _AFTER_A_STOP, "")
         outcome = ToolOutcome(said.replace("{name}", call.name), False, summary)
         save_result(run, call, outcome)

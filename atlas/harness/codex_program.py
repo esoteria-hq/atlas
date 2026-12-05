@@ -22,11 +22,8 @@ from atlas.store.sessions import JsonObject
 
 logger = logging.getLogger(__name__)
 
-# The Codex every switch below was proven on; another version may add a tool of its own that
-# none of them switch off, so Atlas says so when the user's differs (`version_note`).
 KNOWN_GOOD = "0.172.0"
-# Codex's features that offer the model a tool of Codex's own, or run anything of the user's:
-# all off. An app-server accepts these as `--disable <feature>`.
+# An app-server accepts these as `--disable <feature>`.
 SWITCHED_OFF = (
     "shell_tool",
     "unified_exec",
@@ -48,8 +45,6 @@ SWITCHED_OFF = (
     "hooks",
     "memories",
 )
-# Codex's settings over the user's config.toml: no web search, no skills, none of Codex's notes on
-# the folder or its permissions, and the model entry below.
 _SETTINGS = {
     "web_search": '"disabled"',
     "skills.include_instructions": "false",
@@ -57,11 +52,7 @@ _SETTINGS = {
     "include_environment_context": "false",
     "include_permissions_instructions": "false",
 }
-# The model a chat runs on unless config.yaml's `chatgpt_model:` names another Codex serves.
 MODEL = "gpt-6.2-sol"
-# Codex 0.172.0's entry for the model, its tools offered as plain functions: no shell, no code
-# mode, no search, no patching, none of Codex's experimental tools. Codex's own instructions for
-# the model are left out: Atlas sends its own with each thread (`baseInstructions`).
 MODEL_ENTRY: JsonObject = {
     "display_name": "GPT-6.2-Sol",
     "description": "Fast, go-to model for coding and everyday work.",
@@ -108,10 +99,7 @@ MODEL_ENTRY: JsonObject = {
     "base_instructions": "Atlas gives its instructions with each thread.",
 }
 
-# What the user's Codex may see of the engine's environment: what it needs to find the user's
-# sign-in (their home, their Codex folder) and to run (node for npm's `codex`), and a company
-# proxy or certificate it reaches OpenAI through. Never an OpenAI key, which would bill the turn
-# to an API account instead of the plan, nor any other key of the engine's.
+# Never an OpenAI key: it would bill the turn to an API account instead of the plan.
 _CODEX_SEES = frozenset(
     {
         "PATH",
@@ -139,12 +127,9 @@ _CODEX_SEES = frozenset(
 )
 _CODEX_SEES_ALL_OF = ("LC_", "XDG_")
 
-# What a Codex turn may hold besides Atlas's own calls: the user's words, the model's words and
-# reasoning, its plan, a compaction. Any other item is a tool of Codex's own, which ends the turn.
 CODEX_MAY = frozenset(
     {"userMessage", "agentMessage", "reasoning", "plan", "contextCompaction", "dynamicToolCall"}
 )
-# Codex's approvals, each declined in the words its answer takes; any other request is refused.
 DECLINE: dict[str, JsonObject] = {
     "item/commandExecution/requestApproval": {"decision": "decline"},
     "item/fileChange/requestApproval": {"decision": "decline"},
@@ -152,10 +137,8 @@ DECLINE: dict[str, JsonObject] = {
     "applyPatchApproval": {"decision": "denied"},
     "mcpServer/elicitation/request": {"action": "decline"},
 }
-# What Codex reads when it asks Atlas to approve something of its own, or anything else.
 DECLINED = "Atlas doesn't allow that here: only Atlas's tools work."
 
-# Who Codex is signed in as (`account/read`): a ChatGPT plan, an API key, or nobody.
 type Account = Literal["chatgpt", "api-key", "signed-out"]
 
 
@@ -164,10 +147,8 @@ class Opened:
     """A Codex started and asked who it is signed in as."""
 
     connection: Connection
-    # The empty folder it works in.
     work: Path
     account: Account
-    # The ChatGPT plan it is signed in to (`plus`, `pro`), when it says.
     plan: str | None
     version: str | None
 
@@ -284,7 +265,6 @@ def _account(found: object) -> tuple[Account, str | None]:
         case "apiKey":
             return "api-key", None
         case other:
-            # Bedrock, Vertex AI: an account billed by the cloud, never a ChatGPT plan.
             logger.info("Codex is signed in to %s, not ChatGPT", other)
             return "api-key", None
 

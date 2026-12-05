@@ -13,7 +13,6 @@ from atlas.harness.openai_transport import ModelError, ModelRequest, OutputSchem
 from atlas.harness.side_calls import Asking, ask
 from atlas.store.sessions import Message
 
-# A field's value: words, a count, or words by label (a web page's text fields).
 type FieldValue = str | int | dict[str, str]
 type Outcome = Literal["revised", "unclear", "cannot"]
 _OUTCOMES: tuple[Outcome, ...] = ("revised", "unclear", "cannot")
@@ -49,7 +48,6 @@ INSTRUCTIONS = (
     "For unclear and cannot, fields holds the fields unchanged."
 )
 
-# Room for a low effort's reasoning and a rewritten email.
 _ANSWER_TOKENS = 6000
 _LONGEST_WORDS = 500
 

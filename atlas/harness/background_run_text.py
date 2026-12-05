@@ -9,8 +9,6 @@ from atlas.harness.prompt_sentences import (
 )
 
 ROUTINE_RUN = "## Routine run"
-# The line for email and messages to anyone but the user in a run nobody watches, said for
-# what the run was asked: a routine's saved instruction, a brief's skill and notes.
 _DRAFTS = (
     "Email or messages to anyone but the user go out only when {asked} that message and those "
     "recipients. Otherwise draft it with DraftExternalMessage, whose card waits for the user's "
@@ -21,7 +19,6 @@ _DRAFTS = (
 )
 
 
-# What more than one of these runs is told.
 _ONLY_CARDS = "The only cards your work may raise are Auto Review approvals"
 _ENDS_YOUR_TURN = (
     "It ends your turn immediately, so include the complete outcome and what the user's next move "
@@ -30,8 +27,6 @@ _ENDS_YOUR_TURN = (
 _STAY_QUIET = (
     "Stay quiet by default: no acknowledgements, progress narration, or unsolicited offers."
 )
-# Work nobody asked for builds on the earlier runs its Open item points to, opening the ones it
-# needs rather than being handed a record of them (.scratch/acts-ahead/spec.md).
 _WORK_SO_FAR = (
     "Reading an Open item shows on its Work so far line the runs that already worked on it, each "
     "by its session. When what one of them found, drafted or left matters, open it with "

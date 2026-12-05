@@ -52,7 +52,6 @@ from atlas.tools.registry import one_look
 if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
 
-# A Subagent's change the parent hears of: it finished, or it waits.
 _TOLD_STATUSES = TASKS.group("not_going")
 
 
@@ -106,8 +105,6 @@ def after_summary(run: "RunContext") -> None:
         run.noted = False
 
 
-# Sent once, with the call after a reply that reached its output limit (`OutputLimitReached`):
-# none of that reply was kept, and the same request would stop at the same place.
 OUTPUT_LIMIT_NOTE = (
     "Your last reply reached the output limit before it was finished, so none of it was kept: "
     "no words and no tool call. Do the same work again, with large content in parts: several "

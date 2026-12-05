@@ -50,7 +50,6 @@ async def take_corrections(run: "RunContext") -> list[CorrectionTaken]:
                 correction.taken.set_exception(refused)
             continue
         except BaseException:
-            # The run fails here: no submit waits forever on words it will never take.
             for left in corrections[index:]:
                 if not left.taken.done():
                     left.taken.set_exception(CorrectionRefused(ENDED_FIRST))
@@ -60,10 +59,7 @@ async def take_corrections(run: "RunContext") -> list[CorrectionTaken]:
             correction.taken.set_result(message_id)
     if accepted:
         run.reminding = False
-    # One turn of the event loop, so each waiting prompt.submit answers before the run's next
-    # event.
     await asyncio.sleep(0)  # noqa: TID251 - yields to the event loop, waits for nothing
-    # The user's words start a new turn: the next call writes the note after them.
     run.noted = run.noted and not accepted
     return [CorrectionTaken(message_id, correction.text) for correction, message_id in accepted]
 

@@ -14,8 +14,6 @@ from atlas.store.run_kind import DISCUSSIONS, started_by_the_user
 
 type Clock = Callable[[], datetime]
 
-# Where a change's source says someone else's words came from; any other source is Atlas's own
-# work.
 _HEARD_IN: dict[str, Where] = {
     "mail.changed": "email",
     "graph.mail": "email",

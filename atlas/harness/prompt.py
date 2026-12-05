@@ -136,8 +136,6 @@ type Surface = Literal[
     "items_cleanup",
 ]
 
-# A routine's run and an Open item's check are jobs; a wake-up is an event; a Round is the
-# Coordinator's (`api.rounds` names its surface; a session stored without one takes it here).
 SURFACE_OF: dict[Trigger, Surface] = {
     "chat": "chat",
     "compose": "compose",
@@ -231,8 +229,6 @@ class _Request:
 
 
 def _tidy_up(request: _Request) -> str:
-    # The jobs code starts read their own prompts in v2's style; the settle and the one-time
-    # cleanup share the tidy-up's rules with their own role.
     return background_prompts.tidy_up(
         task_note=_task_note(),
         zone=request.zone and request.zone.key,
@@ -272,8 +268,6 @@ def _financial(request: _Request) -> str:
     from atlas.harness.background_run_text import financial_run
 
     names = request.names
-    # The routine-run layout: who Atlas is, the run first, then the rules and the role. It
-    # speaks to nobody, so the rules, a disagreement and the task note are said for its findings.
     return session_context.appended(
         "\n\n".join(
             [
@@ -305,9 +299,6 @@ def _coordinator(request: _Request) -> str:
             task_note=_task_note(),
             context=[memory_context(prompt_blocks()), index_block(names)],
         )
-    # The Coordinator's hourly round: v2's sections (`coordinator_prompt`), then how its tools
-    # are found, later checks are set and work is handed on, its skills, its cloud computer and
-    # what it reads.
     return subagent_prompt.build(
         "coordinatorRound",
         tool_names=names,
@@ -324,7 +315,6 @@ def _coordinator(request: _Request) -> str:
             skill_catalog_prompt(
                 names, model=request.model, subagent=True, connected=request.connected
             ),
-            # The chat's own, as a Wake-up reads it: where its Shell starts once it has a folder.
             your_cloud_computer(None) if "Shell" in names else "",
         ],
         task_note=_task_note(),
@@ -446,8 +436,6 @@ def _main(request: _Request) -> str:
         who_you_are(chat=chat),
         _rules(can_ask=True, chat=chat),
         _doing_the_work(names, chat=chat),
-        # Early, beside how the work is done: placed after a long prompt's other sections, it lost
-        # to them (evals/task-routing).
         delegating(names, request.kind, chat=chat) if delegates else "",
         WHAT_THE_WORK_IS_WORTH,
         _chat_initiative(names) if chat else _acting(names),
@@ -464,7 +452,6 @@ def _main(request: _Request) -> str:
         _surface(request),
     ]
     skills = skill_catalog_prompt(names, model=request.model, connected=request.connected)
-    # What differs between two sessions of one kind, least likely to change first.
     context = [
         request.started,
         _task_folder(request.task_folder) if request.cloud_computer else "",
@@ -477,7 +464,6 @@ def _main(request: _Request) -> str:
     )
 
 
-# The surfaces whose own prompt every run of them reads, a Subagent's too.
 _OWN_PROMPTS: dict[Surface, Callable[[_Request], str]] = {
     "rolodex": _rolodex_reading,
     "tidy_up": _tidy_up,
@@ -486,8 +472,6 @@ _OWN_PROMPTS: dict[Surface, Callable[[_Request], str]] = {
     "financial": _financial,
     "coordinator": _coordinator,
 }
-# The surfaces with a prompt of their own unless the run is a Subagent's; any other surface reads
-# the main instructions (`_main`).
 _SURFACE_PROMPTS: dict[Surface, Callable[[_Request], str]] = {
     "compose": _compose,
     "chat": _chat,
@@ -572,14 +556,12 @@ def _task_note() -> str:
     return TASK_NOTE
 
 
-# What together is the record, where the run keeps Open items.
 _RECORD = "The Rolodex and Open items"
 
 
 def _people(names: frozenset[str]) -> str:
     if "SearchRolodex" not in names:
         return ""
-    # A run the user's own words started catches a page up itself; any other leaves a note.
     catch_up = {"UpdateRolodex": ROLODEX_CATCH_UP, "LeaveRolodexNote": ROLODEX_CATCH_UP_BY_NOTE}
     sentences = [
         ROLODEX_PAGES,
@@ -618,7 +600,6 @@ def _where_things_go(names: frozenset[str], *, chat: bool = False) -> str:
         *([WHICH_MEETINGS_GET_A_BRIEF] if "UpdateBriefNotes" in names else []),
         KEPT_ONLY_WHEN_SAVED,
     ]
-    # Every record it keeps, named as the chat's Memory names them (`chat_sections.what_you_keep`).
     return (
         f"{WHERE_THINGS_GO_HEADING}\n"
         + " ".join(sentences)
@@ -633,14 +614,10 @@ def _bigger_jobs(
     delegates: bool = False,
     level: str = "#",
 ) -> str:
-    # The user's conversations set up routines with `UpdateRoutine`; Atlas's own runs arrange their
-    # follow-ups with it and a goal (a saved routine's run manages its own: `_routine_run`;
-    # .scratch/routines-rework/issues/06).
     schedules = "UpdateRoutine" in names
     sentences = [
         text
         for offered, text in (
-            # A run that delegates keeps its to-do list as its queue (`delegating`).
             (
                 "TodoWrite" in names and not delegates,
                 chat_prompt.TO_DO_LISTS if chat else TO_DO_LISTS,
@@ -651,7 +628,6 @@ def _bigger_jobs(
         )
         if offered
     ]
-    # On the chat's prompt (a Wake-up's, an Open item check's) its heading is a level down.
     heading = BIGGER_JOBS_HEADING.replace("# ", f"{level} ", 1)
     return f"{heading}\n" + " ".join(sentences) if sentences else ""
 
@@ -689,8 +665,6 @@ def _open_item_check(names: frozenset[str]) -> list[str]:
     ]
 
 
-# The background kinds that read the chat's prompt, each with what it reads before the chat's
-# sections.
 _RUN_SECTIONS: dict[str, Callable[[frozenset[str]], list[str]]] = {
     "routine_run": _routine_run,
     "open_item_check": _open_item_check,

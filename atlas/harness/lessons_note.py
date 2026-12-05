@@ -38,7 +38,6 @@ _CLEARLY_NEEDS = (
     "or a decision only they can make that can't wait until they next open Atlas"
 )
 _EAGER = "The user set Atlas to Eager: bring them anything plausibly useful."
-# The bar each level sets for what a run of Atlas's own work brings.
 BAR: dict[Bringing, str] = {
     "quiet": (
         "The user set Atlas to Quiet: a card rings only for what clearly needs them, which is "
@@ -49,7 +48,6 @@ BAR: dict[Bringing, str] = {
     "balanced": "",
     "eager": _EAGER,
 }
-# The paragraph and the bars a run offered no `quiet` is told in their place.
 WITHOUT_QUIET: tuple[str, dict[Bringing, str]] = (
     f"{_WHAT_LESSONS_ARE} A lesson can make you skip a marginal card, nothing else.",
     {
@@ -62,8 +60,6 @@ WITHOUT_QUIET: tuple[str, dict[Bringing, str]] = (
         "eager": _EAGER,
     },
 )
-# Said once to a session told the Quiet or Eager bar when the user sets Atlas back to Balanced,
-# whose bar is no line, so the run stops acting on the one it heard.
 BALANCED = (
     "The user set Atlas back to Balanced: the bar told before no longer holds. Bring what is "
     "worth the user's attention as usual."
@@ -72,7 +68,6 @@ _BARS = (
     *dict.fromkeys(bar for bars in (BAR, WITHOUT_QUIET[1]) for bar in bars.values() if bar),
     BALANCED,
 )
-# Said once in place of the lessons to a session told some, once none is left to read.
 NO_LESSONS = "No lines now: the lessons told before no longer hold."
 
 

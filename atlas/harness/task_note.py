@@ -34,8 +34,7 @@ from atlas.tools.registry import (
 SKILLS_CHANGED = (
     "[Skills changed since this chat began; these lines replace the ones in your instructions]"
 )
-# A skill's steps can change while its line stays the same, so its loaded copy is compared by
-# package version (docs/adr/2026-10-17-skill-admission-binds-the-bytes-used.md).
+# Compared by package version (docs/adr/2026-10-17-skill-admission-binds-the-bytes-used.md).
 RELOAD = "Changed since you loaded it in this chat (reload it with Skill before relying on it): "
 
 
@@ -103,7 +102,6 @@ def task_note(
         )
         if part
     )
-    # Also after a rep message that cut into the report, so the results are still told.
     if (
         task
         and history

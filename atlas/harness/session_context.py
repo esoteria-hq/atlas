@@ -8,8 +8,6 @@ from collections.abc import Iterable
 
 OPEN = "<session_context>"
 CLOSE = "</session_context>"
-# Read with the frozen text, so a store or topic the context holds counts as held
-# (`memory.context.current_memory_context`).
 _LEAD = (
     "This conversation's context, part of your instructions, as it stood when the conversation "
     "started."

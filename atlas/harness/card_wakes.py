@@ -11,8 +11,6 @@ from atlas.store.approvals import Card
 from atlas.store.calendar_yes_words import calendar_yes_word_of
 from atlas.tools.registry import SEND_TO_USER
 
-# The reply reminder for a click's wake, with what the reply says first: a wake that wrote its
-# reply as plain words reached nobody (L-03, 2026-11-07).
 REPLY_REMINDER = (
     "This hidden turn is the user's own click on your card, not a background event, so unlike "
     "other hidden wakes it needs a reply: tell the user in a sentence what happened, then carry "
@@ -89,7 +87,6 @@ def after_rule_change(card: Card, *, pressed: str) -> str:
     )
 
 
-# How the user gave the screen back, as the wake after sending it themselves says it.
 _GAVE_IT_BACK = {
     "done": "said they're done",
     "skipped": "skipped it, so they may not have sent it",

@@ -17,7 +17,6 @@ from atlas.store.sessions import JsonObject, Message
 from atlas.store.users_name import users_name
 from atlas.tools.registry import ROLODEX_READS, definitions
 
-# What Atlas keeps itself, which a routine reads with no connection (GLOSSARY: Rolodex).
 BUILT_IN_SOURCES: list[JsonObject] = [
     {
         "name": "Rolodex",
@@ -117,7 +116,6 @@ def instructions(skill: str) -> str:
     )
 
 
-# What a routine can start on (the contract's RoutineEventSource).
 _EVENT_SOURCES = [
     "linear.issue",
     "slack.thread",
@@ -130,7 +128,6 @@ _EVENT_SOURCES = [
     "graph.teams",
     "custom.webhook",
 ]
-# What a routine may need besides an app by its id: mail or a calendar in any app.
 ANY_APP_OF = {"email": ("google", "microsoft"), "calendar": ("google", "microsoft")}
 _WORDS: JsonObject = {"type": "string"}
 _MAYBE_WORDS: JsonObject = {"type": ["string", "null"]}
@@ -146,8 +143,7 @@ def _strict(**properties: JsonObject) -> JsonObject:
     }
 
 
-# The reading the routine.read contract builds a draft routine from, held by strict structured
-# output: a field left out or put at the wrong level would fail the whole reading.
+# Strict structured output fails the whole reading for one field out of place.
 FORMAT = OutputSchema(
     "routine_reading",
     _strict(
@@ -187,7 +183,6 @@ FORMAT = OutputSchema(
     ),
 )
 
-# The most of one tool's line the reader is given: its name and its description's first sentence.
 _TOOL_LINE_CHARS = 200
 
 

@@ -7,7 +7,6 @@ from atlas.store import background_commands
 from atlas.store.background_commands import News
 from atlas.text_security import redact
 
-# The request in the Task note of a run woken by its background command's news.
 WOKEN = (
     "[Atlas note, not from the user] A background command you started has news, above. Carry "
     "on the work it was part of, and tell the user what came of it if they're waiting on it."

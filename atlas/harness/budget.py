@@ -8,7 +8,6 @@ from typing import Literal
 # Retained operating quantum; see docs/adr/2026-10-11-task-checkpoints-preserve-authorized-work.md.
 MAX_ITERATIONS = 90
 
-# Internal request, excluded from authored history and from what the user is shown.
 GRACE_REQUEST = (
     "Write a private checkpoint for yourself, not a reply: the user won't see it, and you'll "
     "carry on this same task from it straight after. Don't call tools. Record what you need to "
@@ -23,7 +22,6 @@ GRACE_REQUEST = (
     "them by id. Don't record anything as done that the task note doesn't show as done."
 )
 
-# Asked at a Check-in; the answer is shown to the user and stored as Atlas's reply.
 CHECK_IN_REQUEST = (
     "You've worked on this a long time. Without calling tools, tell the user in plain words what "
     "you've found and done so far, what is left and the next step, and ask whether to keep going. "
@@ -31,29 +29,22 @@ CHECK_IN_REQUEST = (
     "available tools and accounts. Describe a source or permission as unavailable only when "
     "earlier tool results establish it; this pause alone is not evidence of lost access."
 )
-# A Subagent's report at its own limit, for the agent that assigned it.
 SUBAGENT_LIMIT_REQUEST = (
     "You've reached your limit of model calls for this assignment. Without calling tools, report "
     "to the agent that assigned you what you've found and done so far, with its evidence, what is "
     "left and the next step."
 )
-# The start of that report as its parent reads it.
 SUBAGENT_LIMIT_NOTE = (
     "Stopped at its limit of {calls} model calls before finishing, so this report is partial. "
     "What it found and what is left:"
 )
 
-# A run past its web searches answers from what it found, as Hermes ends the turn at its
-# `loop_web_search_cap` (the user, 2026-11-06: a helper paused there, waiting on them, with most of
-# its answer found).
 SEARCHED_REQUEST = (
     "You've made as many web searches as this work allows, so the searching is over. Without "
     "calling tools, give your answer from what you've already found: what you found, with its "
     "sources, what you couldn't confirm, and what is left."
 )
 
-# The quantum's closing call: a private checkpoint, a Check-in, a Subagent's limit, or the answer
-# once its web searches are spent.
 type Closing = Literal["checkpoint", "check-in", "limit", "searched"]
 CLOSING_REQUESTS: dict[Closing, str] = {
     "checkpoint": GRACE_REQUEST,

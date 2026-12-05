@@ -8,7 +8,6 @@ from typing import Any, cast
 type JsonObject = dict[str, Any]
 
 _CHOICES = ("anyOf", "oneOf", "allOf")
-# How each choice joins its options in the words.
 _JOINED = {"anyOf": " or ", "oneOf": " or ", "allOf": " and "}
 
 

@@ -10,10 +10,6 @@ from typing import cast
 from atlas.store.sessions import Message
 from atlas.tools.registry import SEND_TO_USER, concrete_call
 
-# How a brief names its workflow and phase, by label (the skill's "The brief": "workflow:
-# new-plain", "Phase: build"), and quotes the user's words asking for one shot. The colon keeps a
-# word after "phase" in a sentence from reading as its label: "follow it for this phase. Build
-# with WriteDocument" refused a storyboard brief as a build (live run, 2026-11-10).
 _WORKFLOW = re.compile(r"\bworkflow\s*:\s*(new-plain|new-template|edit)\b", re.IGNORECASE)
 _PHASE = re.compile(r"\bphase\s*:\s*(family|storyboard|build|fix|finish)\b", re.IGNORECASE)
 _ONE_SHOT = re.compile(r"\bone shot\b\W{0,4}[\"“](.+?)[\"”]", re.IGNORECASE)

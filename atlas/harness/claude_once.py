@@ -30,7 +30,6 @@ from atlas.store.sessions import JsonObject, ToolCall
 
 logger = logging.getLogger(__name__)
 
-# Claude Code's rate and plan limits, as an HTTP status a caller reads as a busy model.
 _BUSY = 429
 
 

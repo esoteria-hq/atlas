@@ -21,15 +21,10 @@ from openai.types.responses import (
 
 from atlas.config import ExecutionPolicy
 
-# The events that mean the model has begun answering: its first token, reasoning or words.
 FIRST_TOKEN = (ResponseTextDeltaEvent, ResponseOutputItemAddedEvent)
 
-# Which silence ran out: waiting for the model to begin, between events after, or while it
-# thought without streaming its thoughts.
 type Silence = Literal["first-token", "idle", "thinking"]
 
-# Told of each event a model call's stream sends, with the silence the call is in after it; None
-# when nobody listens.
 type Heard = Callable[[Silence], None] | None
 
 
@@ -41,9 +36,6 @@ class Limits:
 
     first_token: float
     idle: float
-    # While a reasoning item is open on an API that keeps its thinking to itself (OpenAI: its
-    # summaries come now and then, or never once refused); None for an API that streams its
-    # thinking as it goes (DeepSeek's reasoning text, Kimi's summary), where silence is a stall.
     thinking: float | None
 
     @classmethod

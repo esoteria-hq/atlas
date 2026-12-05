@@ -24,9 +24,7 @@ class ModelError(Exception):
     ) -> None:
         super().__init__(message)
         self.status = status
-        # The fewer tries the call's route gives a model too busy to answer; None: the usual.
         self.busy_tries = busy_tries
-        # The seconds the API asked to be left before the next try (Retry-After); None: unsaid.
         self.retry_after = retry_after
         self.retryable = (
             retryable
@@ -52,7 +50,6 @@ class ModelError(Exception):
         return "too_slow" if self.status in _TOO_SLOW else "other"
 
 
-# The HTTP statuses of a model too busy to take the call, and of one that took too long.
 _BUSY = frozenset({429, 503, 529})
 _TOO_SLOW = frozenset({408, 504})
 
@@ -108,7 +105,6 @@ class YourKeyNeeded(ModelNotSetUp):
         return "your_key"
 
 
-# What the user reads of it: the health line, a held chat reply's error and a Compose press.
 ALLOWANCE_USED_UP = (
     "Your free week's AI allowance is used up. Start a plan and Atlas carries on where it left off."
 )

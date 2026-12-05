@@ -12,7 +12,6 @@ from atlas.harness.skill_loads import skill_loads
 from atlas.store.sessions import Message, active_messages
 from atlas.tools.registry import ToolContext, call_guides, concrete_call, parse_arguments
 
-# The guide reminder, in its Skill form; `skill` is the guide's name.
 GUIDE_REMINDER = (
     'Before your next {app} tool call, load the {app} guide with Skill (name "{skill}") and '
     "follow it."
@@ -20,7 +19,6 @@ GUIDE_REMINDER = (
 
 logger = logging.getLogger(__name__)
 
-# The guides of one call, by the name of the app the user knows it by.
 type GuidesOf = Callable[[str, str], Mapping[str, str]]
 
 

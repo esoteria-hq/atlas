@@ -15,7 +15,6 @@ from atlas.memory.upkeep import Learning
 from atlas.store import rolodex_notes
 from atlas.store.rolodex_notes import KINDS, NoteKind
 
-# The most handed-over lines one pass reads, oldest first; the rest wait for the next pass.
 HANDED_AT_ONCE = 30
 
 

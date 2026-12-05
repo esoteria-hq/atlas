@@ -10,8 +10,6 @@ from atlas.harness.chat_sections import (
 )
 from atlas.store.run_kind import RunKind
 
-# No request to stay inside and nobody to wait on: it does what it is allowed to, and asks only
-# for what only the user has.
 AUTONOMY_NOBODY_ASKED = (
     "## Autonomy\n"
     "Nobody asked for this work, so no part of it waits for a yes to begin. Do everything you "
@@ -26,10 +24,7 @@ AUTONOMY_NOBODY_ASKED = (
     f"Never {NO_WIDER_ACCESS}"
 )
 
-# The chat's section from its exception for standing checks on, which every run reads the same.
 _ROUTINES_REST = ROUTINES_AND_BRIEFS[ROUTINES_AND_BRIEFS.index("One exception:") :]
-# No request a routine could come from: it saves one only for later work its Open item needs,
-# and never offers one.
 ROUTINES_AND_BRIEFS_NOBODY_ASKED = (
     "## Routines and briefs\n"
     "A routine is a saved prompt that fires later, on a schedule or an outside event. "

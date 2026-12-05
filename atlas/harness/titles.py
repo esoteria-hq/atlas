@@ -27,11 +27,7 @@ from atlas.store.usage import record_usage
 
 logger = logging.getLogger(__name__)
 
-# What the prompt asks for when the words have no topic yet. It is a placeholder: the session
-# stays unnamed and the user's next message asks again.
 _GREETING = "Friendly greeting"
-# The prompt's example titles. A model that parrots one back has said nothing about the session,
-# so those answers are asked for again.
 _GOOD_EXAMPLES = ("Follow-up after Acme pricing call", "Q3 pipeline review for EMEA")
 _VAGUE_EXAMPLE = "Email help"
 
@@ -59,29 +55,19 @@ TITLE_PROMPT = (
     'Reply with JSON only: {"title": "..."}'
 )
 
-# Seconds before each new try of a title call that failed or named nothing; tests shorten them.
 RETRY_WAITS: tuple[float, ...] = (3.0, 15.0, 60.0)
-# A chat whose naming came to nothing this many times is no longer named as the engine starts;
-# the user's next message in it still asks.
 MOST_TRIES_AT_START = 8
-# How much of the user's words the title call sends.
 TITLE_INPUT_CHARS = 1_000
-# Room for a fenced or prefixed answer; one that honours the JSON stops after a few tokens.
 TITLE_ANSWER_TOKENS = 512
-# A longer name is shortened to the whole words that fit both.
 MAX_TITLE_WORDS = 12
 MAX_TITLE_CHARS = 80
 
 _EXAMPLE_ECHOES = {title.lower() for title in (*_GOOD_EXAMPLES, _VAGUE_EXAMPLE)}
 _GREETINGS = {_GREETING.lower(), f"{_GREETING} in chat".lower()}
-# Titles the model may replace (`store.session_titles.UNNAMED`).
 _UNNAMED: tuple[TitleSource | None, ...] = (None, "derived")
 
-# How one title call ended: a name landed or none is wanted any more, the words have no topic yet
-# (the next message asks), or it came to nothing and is worth trying again.
 type _Asked = Literal["done", "no_topic", "again"]
 
-# Told the session's id and new title each time one lands.
 type TitleListener = Callable[[str, str], None]
 
 
@@ -112,10 +98,7 @@ class Titler:
         self._clock = clock
         self._on_title = on_title
         self._one_offs = one_offs
-        # The sessions being named now, each by the one-off task naming it.
         self._naming: dict[str, asyncio.Task[Any]] = {}
-        # The sessions whose title call met a model nobody can call (`ModelNotSetUp`: a used-up
-        # Model allowance, no key): named when the chat goes on (`chat_goes_on`).
         self._held: set[str] = set()
 
     def rep_message_saved(self, session_id: str) -> None:
@@ -130,8 +113,7 @@ class Titler:
             "title", self._name(session_id), again=lambda: self.rep_message_saved(session_id)
         )
         self._naming[session_id] = naming
-        # Cut off before it began, `_name` never let the session go. Ended any other way, `_name`
-        # did, and a later naming may hold the session now.
+        # A task cancelled before it starts never runs `_name`, so the callback lets the session go.
         naming.add_done_callback(lambda done: self._let_go(session_id, done))
 
     def chat_goes_on(self, session_id: str) -> None:
@@ -175,7 +157,6 @@ class Titler:
                 if asked == "done":
                     return
                 if asked == "no_topic":
-                    # A message that came meanwhile may have the topic.
                     if count_rep_messages(self._connection, session_id) == messages:
                         return
                     continue
@@ -196,9 +177,6 @@ class Titler:
         try:
             reply = await self._transport.reply(title_request(words, self._effort))
         except ModelNotSetUp as error:
-            # Not the chat's try: nobody may call the model now (a used-up Model allowance, or
-            # on the own-key Plan no working key), and the chat's held run asks again as it goes
-            # on (`chat_goes_on`), as the engine's start does.
             logger.info("titling session %s waits for the model: %s", session_id, error)
             self._held.add(session_id)
             return "done"

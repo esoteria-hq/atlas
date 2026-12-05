@@ -12,19 +12,15 @@ from typing import cast
 from atlas.store.sessions import Message, active_messages
 from atlas.tools.registry import REACT_TO_MESSAGE, SEND_TO_USER, concrete_call
 
-# The thresholds: a reminder goes once more calls than these were made.
 ACK_AFTER = 1
 SEND_AFTER = 6
 
-# The voice memo clause, closing both reminders: a turn the user asked
-# to hear spoken stays silent until its memo (the voice skill, SendToUser's `voice_memo`).
 VOICE_MEMO_SILENCE = (
     "If they asked to hear the answer spoken, do not send an acknowledgement or status update. "
     f"Keep working in silence until the spoken answer is ready, then that first {SEND_TO_USER} is "
     "the memo."
 )
 
-# The start-of-turn acknowledgement reminder.
 START_OF_TURN_ACK = (
     f"You opened this turn by calling tools without first sending to the user, so they are "
     f"watching silence and may think the app froze. Acknowledge them RIGHT NOW by actually "
@@ -36,8 +32,6 @@ START_OF_TURN_ACK = (
     f"{VOICE_MEMO_SILENCE}"
 )
 
-# The send-to-user silence reminder: its opening, its body (the delegation wording when the
-# run can start a Subagent) and its progress-update clause.
 _OPENING = (
     f"You have made several tool calls without a {SEND_TO_USER}, so the user is currently "
     f"watching silence."

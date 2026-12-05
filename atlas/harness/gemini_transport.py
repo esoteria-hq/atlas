@@ -49,7 +49,6 @@ class GeminiTransport(OpenAITransport):
     """`OpenAITransport`'s calls, billing, spending cap, Traces and errors, through Gemini's
     `generateContent` with the key file's `key` (None: every call fails, saying it isn't set up)."""
 
-    # One request, silent while the model watches the video: never told of events, so never stuck.
     reports_events = False
 
     def __init__(
@@ -77,7 +76,6 @@ class GeminiTransport(OpenAITransport):
             reservation = allowances.reserve(self.estimated_cost(request), profile=self._database)
         except allowances.AllowanceExceeded as error:
             raise ModelError(str(error)) from error
-        # Nothing is charged until the call is sent: a break before it lets go of the hold.
         text, usage, first_token, actual, traced = "", Usage(), None, 0.0, None
         ending: traces.CallStatus = "cut"
         failure: tuple[int | None, str | None, str] | None = None
@@ -185,7 +183,7 @@ def _content(message: Message) -> dict[str, Any]:
     sent = redact(message.content if message.api_content is None else message.api_content)
     parts: list[dict[str, Any]] = [{"text": sent}] if sent else []
     parts += [
-        # A YouTube link Gemini fetches itself (.scratch/files-and-documents/issues/10).
+        # A YouTube link Gemini fetches itself.
         {"file_data": {"file_uri": picture.data}}
         if picture.media_type == YOUTUBE_LINK
         else {"inline_data": {"mime_type": picture.media_type, "data": picture.data}}

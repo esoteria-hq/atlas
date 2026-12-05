@@ -77,10 +77,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# What Claude reads when it asks for a tool that isn't Atlas's: the user's own Claude Code tools,
-# connectors and settings are never offered, so this is a guard, not a path.
 NOT_ATLAS = "Only Atlas's tools work here: use the mcp__atlas__ tools you were given."
-# Claude's own words for an Atlas tool the turn ended before it answered.
 _NOT_ANSWERED = "Not run: the turn ended."
 
 NOT_SIGNED_IN = (
@@ -91,7 +88,6 @@ AT_ITS_LIMIT = (
     "Your Claude plan has reached its usage limit for now. Send this again once it resets."
 )
 NOT_FINISHED = "Claude stopped before it finished this turn. Send it again."
-# Claude's errors, as the user reads them and as the run's failure counts them.
 _FAILURES: dict[str, tuple[str, RunFailure]] = {
     "authentication_failed": (NOT_SIGNED_IN, "your_key"),
     "billing_error": (AT_ITS_LIMIT, "model_busy"),
@@ -124,7 +120,6 @@ def _sdk_client(options: ClaudeAgentOptions) -> ClaudeClient:
     return ClaudeSDKClient(options)
 
 
-# The client each turn opens; only tests set another (`use_client`).
 _connect: list[Connect] = [_sdk_client]
 
 
@@ -182,7 +177,6 @@ class _Asked:
 
     call: ToolCall
     answer: asyncio.Future[str]
-    # The call's id came from the PreToolUse hook, so its step's message names it.
     hooked: bool
 
 
@@ -204,11 +198,9 @@ class _Turn:
         self._offered = offered
         self._step_cap = steps
         self.total = total
-        # Claude used every step the quantum had left: the run makes its closing call.
         self.spent = False
         self._names = {str(tool["name"]) for tool in _function_tools(run.tools)}
         self._queue: asyncio.Queue[Message | _Asked | _Over] = asyncio.Queue()
-        # Call ids the PreToolUse hook gave, by tool and arguments, oldest first.
         self._ids: defaultdict[tuple[str, str], deque[str]] = defaultdict(deque)
         self._seen: set[str] = set()
         self._early: dict[str, _Asked] = {}
@@ -218,7 +210,6 @@ class _Turn:
         self._usage: dict[str, Usage] = {}
         self._recorded: set[str] = set()
         self._error: str | None = None
-        # When the plan's usage limit Claude Code said it met resets (Unix seconds).
         self._resets_at: float | None = None
         self._ended = False
 
@@ -226,11 +217,10 @@ class _Turn:
         """The session's events, ending with the run's MessageComplete, or with none when the run
         goes on in a fresh session (the user sent a message while Claude worked)."""
         body = self._run.transport.responses_body(request)
-        # Yielded once the session is closed: the run's reader stops at it, and a generator
-        # closed inside the SDK's client would tear its task group down from the wrong frame.
+        # Closing a generator inside the SDK's client would tear its task group down from the wrong
+        # frame.
         ending: MessageComplete | None = None
-        # The instructions go as a file: on the command line they pass the longest argument
-        # Linux takes (128 KiB), and the `claude` program fails to start.
+        # On the command line the instructions would pass Linux's longest argument (128 KiB).
         folder = tempfile.TemporaryDirectory(prefix="atlas-claude-")
         instructions = Path(folder.name) / "instructions.md"
         instructions.write_text(str(body["instructions"]), encoding="utf-8")
@@ -307,7 +297,6 @@ class _Turn:
                 async for event in self._step(item):
                     yield event
             case _Asked(call=call):
-                # Asked before its message reached the runner: its step waits for its words.
                 self._early[call.call_id] = item
             case SystemMessage(subtype="init"):
                 if isinstance(model := item.data.get("model"), str) and model:
@@ -339,7 +328,6 @@ class _Turn:
 
     def _said(self, message: AssistantMessage) -> None:
         if message.error is not None:
-            # Claude Code's own words for what went wrong, never the model's reply.
             self._error = message.error
             return
         self._model = message.model or self._model
@@ -406,8 +394,6 @@ class _Turn:
         if run.control.restart_requested:
             return [self._end(MessageComplete("yielded", "", usage=self.total, restarting=True))]
         if run.control.has_corrections:
-            # Ended here without an ending: the run carries on in a fresh session that reads the
-            # user's message, even after a call that would end the turn, as the loop goes on.
             self._ended = True
             return []
         if done is not None and done.ends_run:
@@ -484,7 +470,6 @@ class _Turn:
             self._recorded.add(key)
 
     def _record(self, usage: Usage, message_id: int | None) -> None:
-        # The user's own plan pays for it: kept at no cost to Esoteria.
         record_usage(
             self._run.connection,
             self._run.session_id,

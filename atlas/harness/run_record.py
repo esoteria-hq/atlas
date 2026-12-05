@@ -14,7 +14,6 @@ from atlas.store.connections import list_connections
 from atlas.store.sessions import find_session
 from atlas.store.usage import Usage
 
-# A Subagent's toolset (`frozen_prompt._SUBAGENTS`): its prompt has no surface section.
 _SUBAGENTS = "child"
 logger = logging.getLogger(__name__)
 
@@ -124,7 +123,6 @@ def _ended(
             _logged(running, failure)
         ending: runs.Ending = "crashed" if crashed else "cancelled"
         detail = repr(failure) if crashed else None
-        # No last event says what it used: what its recorded calls did.
         usage = _recorded_usage(database, running.id)
         runs.end(database, running.id, ending=ending, detail=detail, usage=usage, now=now)
     else:
@@ -134,7 +132,6 @@ def _ended(
     _flagged(database, running.id, now=now)
 
 
-# Why a run the last process left going ended `cancelled` at the next start.
 ENGINE_STOPPED = "The engine stopped before this run ended."
 
 
@@ -173,7 +170,6 @@ def _recorded_usage(database: sqlite3.Connection, run_id: str) -> Usage:
     )
 
 
-# The note a crash's exception carries once its run logged it (`logged_with_its_run`).
 _LOGGED = "Logged with its run "
 
 
@@ -211,7 +207,6 @@ def _ending(last: MessageComplete, task: tasks.Task | None) -> tuple[runs.Ending
         case "failed":
             return "failed", (task.result if task else None) or last.error
         case "ready" | "running" | None:
-            # The task goes on in a later run: it checkpointed, or another execution has it.
             return ("yielded", None) if last.status == "yielded" else ("superseded", None)
         case _:
             assert_never(status)

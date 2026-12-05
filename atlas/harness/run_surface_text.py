@@ -7,8 +7,6 @@ from atlas.harness.prompt_sentences import (
 )
 from atlas.tools.registry import ASK_USER_QUESTION
 
-# Saved routine runs and Open item checks (trigger "job"); the routine's own instructions follow
-# it in the context tier.
 ROUTINE_SURFACE = (
     "# Running a routine\n"
     "You're running one of the user's saved routines, or a check on an Open item; its "
@@ -43,8 +41,6 @@ ROUTINE_SURFACE = (
     f"draft card, which waits for the user on Approvals. {READING_IS_NOT_ANSWERING}"
 )
 
-# A saved routine's run, among its run sections on the chat's prompt (`prompt._routine_firing`):
-# whose words started it, and what to read fresh; each sentence naming a tool comes only with it.
 ROUTINE_FIRING = (
     "This run is the user's routine firing on its trigger, not the user typing to you just now: "
     "no one is waiting on a reply, so stay quiet, finishing without a result, unless the "
@@ -67,10 +63,6 @@ ROUTINE_DELIVERED = (
     "over the past 7 days."
 )
 
-# Wake-ups (trigger "event"): seven steps, the item's one alarm, the ask when blocked and quiet
-# bookkeeping; a failure speaks when it blocks real work, as in a round.
-# What a Wake-up does when a missing input blocks it: ask, or (a first look, which can't) leave it
-# for later.
 WAKE_ASKS = (
     "If a necessary decision, fact, file or access blocks progress, finish unaffected work and use "
     f"{ASK_USER_QUESTION} to explain what is ready, the exact missing input, and what it would "
@@ -137,9 +129,6 @@ WAKE_SURFACE = (
     "card. Most changes need nothing. A quiet finish is a good outcome, not a failure."
 )
 
-# Only a Wake-up's and an Open item check's surface, which have open_items and proactive_result
-# (a saved routine's run and a brief's have no Open item of their own): an item's cards already in
-# front of the user come before a new one.
 LIVE_CARDS_FIRST = (
     "An item's live cards come first. Reading an Open item shows the cards about it that are in "
     "front of the user now (live_cards). When what you found is news about something one of "
@@ -153,10 +142,6 @@ LIVE_CARDS_FIRST = (
     "user a different thing is a card of its own."
 )
 
-# Rounds (trigger "round"): Atlas's regular open-ended look, which triages into Open items and
-# starts a Wake-up for each that needs work now, its card the Wake-up's
-# (.scratch/proactive-rounds/spec.md, Rounds; .scratch/round-starts-wake-ups/spec.md). The
-# Coordinator's round reads ROUND_WORK under its own heading (`coordinator_prompt`).
 ROUND_WORK = (
     "You're doing a round: your regular look, through the user's day, over everything they have "
     "going on. Nothing woke you and nobody asked; the first message is your own account of where "

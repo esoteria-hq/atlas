@@ -97,7 +97,6 @@ def rolodex_check(
     )
 
 
-# What every one of these runs is told of who reads it and what it may change.
 _NOBODY_READS = "Nobody asked and nobody reads your replies."
 _OPEN_ITEMS_ONLY = (
     "- Never make a card, never ask, never send or change anything outside Open items."
@@ -127,7 +126,6 @@ TIDY_UP = (
     "- Never make a card yourself, never ask, never send or change anything outside Open items. "
     "When nothing needs tidying, finish quietly."
 )
-# The settle before new cards ring (`api.notification_settle`), on the tidy-up's rules.
 SETTLE = (
     "## Settling new cards\n"
     "You are Atlas, comparing new cards before they reach the user, so one problem never rings "
@@ -139,7 +137,6 @@ SETTLE = (
     "approval.\n"
     f"{_OPEN_ITEMS_ONLY} When the cards are distinct, finish quietly."
 )
-# The one-time look over the Open items carried into OPEN_ITEMS.md (`api.tidy_up`).
 ITEMS_CLEANUP = (
     "## Open items cleanup\n"
     "You are Atlas, going once over the Open items carried into OPEN_ITEMS.md, so the list holds "

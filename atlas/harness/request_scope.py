@@ -6,15 +6,9 @@ from typing import Any, cast
 from atlas.store import stackless_campaigns, tasks
 from atlas.tools.registry import JsonObject, ToolContext
 
-# Checks of a card Atlas already made, asking whether it may run without the user's click.
 _MADE_CARDS = {"stacked_sales_action"}
-# A campaign's own record keeping: reversible, and never anyone's inbox or money.
 _RECORD_KEEPING = {"crm.change", "owned campaign correction"}
-# The paused draft a campaign Atlas runs makes as it launches (`LaunchCampaign`, which hands it
-# the campaign's people): it sends nothing until the launch, which the user already decided.
 _CAMPAIGN_DRAFT = "CreateInstantlyCampaign"
-# A change in one of the user's apps that the app itself says needs no card
-# (`AppActions.waits_on_card`; one that does is never checked here, `stacked_sales.execute`).
 _APP_CHANGE = "RunAppAction"
 
 

@@ -52,7 +52,6 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 _OPENING = "The chat so far, from Atlas's record. Call one tool at a time."
-# What Codex reads when it asks for a tool that isn't Atlas's: none is offered, so this is a guard.
 NOT_ATLAS = "Only Atlas's tools work here: use the tools you were given."
 
 NOT_SIGNED_IN = (
@@ -72,14 +71,12 @@ OWN_TOOL = (
     "Codex started a tool of its own, which Atlas doesn't allow, so Atlas stopped this turn. Send"
     " it again, or switch back to a key in Settings › Model."
 )
-# Codex's errors (`codexErrorInfo`), as the user reads them and as the run's failure counts them.
 FAILURES: dict[str, tuple[str, RunFailure]] = {
     "unauthorized": (NOT_SIGNED_IN, "your_key"),
     "usageLimitExceeded": (AT_ITS_LIMIT, "model_busy"),
     "rateLimitExceeded": (AT_ITS_LIMIT, "model_busy"),
     "serverOverloaded": (NOT_FINISHED, "model_busy"),
 }
-# Codex's errors for the user's plan at its usage limit, which the plan's reset ends.
 AT_THE_PLANS_LIMIT = frozenset({"usageLimitExceeded", "rateLimitExceeded"})
 
 
@@ -147,7 +144,6 @@ class _Turn:
         self._codex = codex
         self._offered = offered
         self.total = total
-        # Codex asked for a step past the quantum's last: the run makes its closing call.
         self.spent = False
         self._tools = _function_tools(run.tools)
         self._names = {str(tool["name"]) for tool in self._tools}
@@ -156,10 +152,8 @@ class _Turn:
         self._turn = ""
         self._words = ""
         self._model = codex_program.model()
-        # Each model call's usage, until a saved step takes it.
         self._usage: list[Usage] = []
         self._error: str | None = None
-        # When the plan's usage limit Codex last said was used up resets (Unix seconds).
         self._resets_at: float | None = None
         self._completed = False
         self._ended = False
@@ -168,7 +162,6 @@ class _Turn:
         """The thread's events, ending with the run's MessageComplete, or with none when the run
         goes on in a fresh thread (the user sent a message while Codex worked)."""
         body = self._run.transport.responses_body(request)
-        # Yielded once Codex has ended, so the run never goes on beside it.
         ending: MessageComplete | None = None
         folder = codex_subscription.work_folder()
         try:
@@ -183,7 +176,6 @@ class _Turn:
                         else:
                             yield event
                     if not self._completed:
-                        # The turn ended on Atlas's side: Codex's ends there too.
                         await self._connection.ask(
                             "turn/interrupt", {"threadId": self._thread, "turnId": self._turn}
                         )
@@ -365,8 +357,6 @@ class _Turn:
         if run.control.restart_requested:
             return [self._end(MessageComplete("yielded", "", usage=self.total, restarting=True))]
         if run.control.has_corrections:
-            # Ended here without an ending: the run carries on in a fresh thread that reads the
-            # user's message, even after a call that would end the turn, as the loop goes on.
             self._ended = True
             return []
         if done is not None and done.ends_run:

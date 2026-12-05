@@ -8,8 +8,6 @@ from collections.abc import Mapping, Sequence
 
 from atlas.pictures import Picture
 
-# The base64 every session's kept pictures may take together: about a hundred of Compose's
-# window pictures.
 BUDGET = 64 * 1024 * 1024
 
 _kept: OrderedDict[str, dict[int, tuple[Picture, ...]]] = OrderedDict()

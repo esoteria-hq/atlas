@@ -18,10 +18,7 @@ USER_MESSAGES = 2
 QUESTION_ANSWERS = 2
 ATLAS_MESSAGES = 4
 MESSAGE_CHARS = 4000
-# The newest computer steps kept (inputs and outputs counted apart), so a long session's
-# trajectory can't crowd the review out.
 COMPUTER_STEPS = 10
-# The most characters the whole excerpt holds: (2 + 4 + 2) messages of 4,000.
 EXCERPT_CHARS = (USER_MESSAGES + ATLAS_MESSAGES + QUESTION_ANSWERS) * MESSAGE_CHARS
 
 
@@ -42,7 +39,6 @@ class Excerpt:
     user_messages: tuple[str, ...]
     question_answers: tuple[str, ...]
     atlas_messages: tuple[str, ...]
-    # Untrusted too; only for a call that works the cloud computer (`computer_steps`).
     computer_steps: tuple[ComputerStep, ...] = ()
 
 

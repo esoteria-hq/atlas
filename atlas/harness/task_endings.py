@@ -113,17 +113,12 @@ def finished(
     children = [child for child in tasks.children(connection, task.id) if not child.superseded]
     answered = event.status == "complete" and action_reviews.answers_in_chat(task)
     cards_wait = action_reviews.waiting(connection, task.id)
-    # A question the run asked (or a sign-in, a Connect card) is what the work waits on: its
-    # approval cards wait on their own, and an approval wait would hide the question.
     if waiting is None and (
         action_reviews.carries_on_waiting(connection, task.id) if answered else cards_wait
     ):
         waiting = "approval"
     if not waiting and subagent_reports.unreported_subagents(connection, task.id):
         waiting = "children"
-    # Only a run that answered waits on its background commands and coding jobs: one that failed
-    # or was cut short stays failed or stopped, never revived by their news. A job's end also
-    # wakes a task waiting on its commands (`coding_jobs.wake`).
     if not waiting and event.status == "complete":
         if background_commands.awaited(connection, task.id):
             waiting = background_commands.WAIT
@@ -136,9 +131,6 @@ def finished(
         else {"complete": "completed", "error": "failed", "interrupted": "stopped"}[event.status]
     )
     current = tasks.find(connection, task.id)
-    # A wait the task already had stands over how the run ended, but a run marked to stop at its
-    # next turn that answered in this one: it has no next turn, its work is done, and the mark
-    # goes with it.
     kept = current.wait_reason if current else None
     done_when_marked = state == "completed" and task_suspension.stops_at_its_turn(connection, task)
     if waits.need(kept) == "stuck" and _nobody_continues(task):
@@ -160,7 +152,6 @@ def finished(
     if state == "stopped":
         tasks.stop(connection, task.id, now=now)
     elif state == "completed" and cards_wait:
-        # The turn is over, but its cards still need the user's yes: say so, as a wait would.
         notifications.tell(connection, task.id, "approval", now)
 
 

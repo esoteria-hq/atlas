@@ -52,32 +52,20 @@ from atlas.text_security import redact
 
 logger = logging.getLogger(__name__)
 
-# Hermes's rough count of the tokens in a text: four characters a token.
 CHARS_PER_TOKEN = 4
-# Pruning old tool results is enough, and no summary is written, when it brings the next request
-# under this share of the threshold, so the request after it doesn't compress again at once.
 PRUNE_TARGET = 0.8
-# The recent messages kept verbatim: Hermes's tail of 25K tokens, which whole messages may
-# overrun by half.
 TAIL_TOKENS = 25_000
 TAIL_CEILING_TOKENS = TAIL_TOKENS * 3 // 2
-# Each compacted message as the summarizer reads it: a longer one keeps its start and its end.
 MESSAGE_CHARS = 6_000
 MESSAGE_HEAD_CHARS = 4_000
 MESSAGE_END_CHARS = 1_500
 TOOL_ARGUMENTS_CHARS = 1_500
-# All of them together: about 100K tokens, well inside each configured model's best recall and
-# under gpt-6-luna's 272K price step (Hermes caps any summary model at 160K characters).
 SUMMARY_INPUT_CHARS = 400_000
-# The summary's target length: a fifth of what it summarizes, from 2K to 10K tokens.
 SUMMARY_RATIO = 0.20
 SUMMARY_MIN_TOKENS = 2_000
 SUMMARY_MAX_TOKENS = 10_000
-# Room for the longest summary, before the transport's reasoning headroom. A summary cut off at
-# the limit fails as a call, so it is never stored.
 SUMMARY_ANSWER_TOKENS = 16_000
 
-# Builds a session's system prompt afresh, for compression to freeze in place of the old one.
 type PromptBuilder = Callable[[str], str]
 
 
@@ -390,8 +378,6 @@ class Compressor:
         since = (stored.message for stored in history if stored.id > last.message_id)
         added = max(0, usage.output_tokens - usage.reasoning_tokens) + _tokens(since)
         if estimate is not None and request is not None:
-            # An estimate saved by an earlier release priced ciphertext, so it can exceed this
-            # request's while the messages since still grew it.
             added = max(added, input_tokens(request) - estimate[0])
         return sent + added
 

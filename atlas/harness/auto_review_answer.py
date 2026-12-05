@@ -23,8 +23,6 @@ type BlockedEffect = Literal[
 type OutboundAuthorization = Literal[
     "not_outbound", "trusted_destination", "unauthorized_destination"
 ]
-# Why a send to people was blocked: only that nobody asked for it to go, or what the message
-# contains or exposes, or who receives it.
 type SendConcern = Literal["not_asked", "the_message"]
 
 ANSWER_TOOL_NAME = "classify_auto_review_action"
@@ -230,11 +228,7 @@ class Verdict:
     proposed_allow_rule: str | None
     proposed_allow_rule_replaces: str | None
     applied_rules: tuple[str, ...]
-    # The user's Ask first rule, as saved, that holds a BLOCK (its card shows "Paused by your Ask
-    # first rule"); None for any other verdict.
     paused_by_rule: str | None = None
-    # On a BLOCK of a send to people: why (`SendConcern`); None for any other verdict, or when the
-    # reviewer didn't say.
     send_concern: SendConcern | None = None
 
 
@@ -290,7 +284,6 @@ def verdict_of(
     if asks is None:
         return verdict
     if verdict.decision == "ALLOW":
-        # The reason is the user's card's, so it speaks to them.
         return replace(
             verdict,
             decision="BLOCK",
@@ -303,7 +296,6 @@ def verdict_of(
         )
     if verdict.blocked_effect == "trusted_block_instruction":
         return replace(verdict, paused_by_rule=asks, send_concern=None)
-    # The user's Ask first rule matched: its card is what they asked for.
     return replace(verdict, send_concern=None)
 
 

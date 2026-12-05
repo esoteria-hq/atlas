@@ -15,7 +15,6 @@ from atlas.tools.registry import SUBAGENT_TOOLS, concrete_call, parse_arguments,
 if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
 
-# Calls that run the work's own bookkeeping, not the work: they don't make a round its own.
 _BOOKKEEPING = SUBAGENT_TOOLS | {"TodoWrite"}
 
 

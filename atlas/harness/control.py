@@ -12,15 +12,8 @@ from typing import Literal
 from atlas.harness.model_call_limits import Silence
 from atlas.pictures import Picture
 
-# How a correction reaches the run: "steered", once the step going now (a model call, a
-# compression, a tool) has finished, at the step boundary;
-# "redirected", the model call going cut short to take it because it was stuck (`STUCK_SECONDS`).
 type CorrectionStatus = Literal["redirected", "steered"]
 
-# A model call this long without an event from the model (a keep-alive line is none: the model
-# hasn't begun) is stuck, and a correction waiting cuts it short within about
-# 30 seconds. A model thinking quietly (an API that keeps its reasoning to itself)
-# is never stuck while it thinks. Tests shorten it.
 STUCK_SECONDS = 30.0
 
 STOPPED_FIRST = "You stopped Atlas before it read this message."
@@ -47,13 +40,9 @@ class Correction:
     """A message the rep sent while the run works, waiting for the run to take it."""
 
     text: str
-    # "steered" until a stuck model call is cut short for it ("redirected").
     status: CorrectionStatus
-    # The id the run stores the message under once it takes it; raises CorrectionRefused when
-    # the run never will.
+    # Raises CorrectionRefused when the run never takes it.
     taken: asyncio.Future[int]
-    # What the model reads of it, when that isn't the words alone (what Atlas's window showed as
-    # the rep said it); the stored message and its event keep the words.
     told: str | None = None
     # Called synchronously inside message persistence; never called for a stopped correction.
     prepare: Callable[[], str | None] | None = None
@@ -72,16 +61,11 @@ class RunControl:
         self._restart_requested = False
         self._in_call = False
         self._cancel_requested = False
-        # The task awaiting the model call's next part, only while it waits for one.
         self._waiting: asyncio.Task[object] | None = None
         self._corrections: list[Correction] = []
         self._ended = False
         self._handed_over = False
-        # Set by `stop`; the run's tools see it (ToolContext.stopped).
         self.stopped = asyncio.Event()
-        # The model call going may be cut short for a correction once stuck (`model_call`'s
-        # `cut_when_stuck`): when it last heard from the model, whether the model is thinking
-        # quietly, and the check due once it has been silent `STUCK_SECONDS`.
         self._cut_when_stuck = False
         self._last_event = 0.0
         self._thinking_quietly = False
@@ -141,7 +125,6 @@ class RunControl:
         if self._stop_requested or self._ended:
             raise CorrectionRefused(STOPPED_FIRST if self._stop_requested else ENDED_FIRST)
         if self._restart_requested:
-            # Taking it would cut the model call going short, to be paid for again.
             raise CorrectionRefused(RESTARTING_FIRST)
         correction = Correction(
             text,
@@ -208,7 +191,6 @@ class RunControl:
                 except StopAsyncIteration:
                     return
                 except asyncio.CancelledError:
-                    # Anyone else's cancel (the app shutting down) goes on as a cancel.
                     if not self._cancel_requested or task.uncancel() > 0:
                         raise
                     break
@@ -221,8 +203,6 @@ class RunControl:
             self._in_call = False
             self._cut_when_stuck = False
             self._unwatch()
-            # However the call ends (an error, a cancel, its reader stopping), its stream is
-            # closed here, on its own loop, never left for the garbage collector (ESO-324).
             await parts.aclose()
 
     def _watch_for_stuck(self) -> None:
@@ -262,6 +242,5 @@ class RunControl:
         self, why: str, refusal: type[CorrectionRefused] = CorrectionRefused
     ) -> None:
         for correction in self.take_corrections():
-            # A submit that stopped waiting (its client left) cancelled its future.
             if not correction.taken.done():
                 correction.taken.set_exception(refusal(why))

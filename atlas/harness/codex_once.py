@@ -27,7 +27,6 @@ from atlas.store.usage import Usage
 
 logger = logging.getLogger(__name__)
 
-# Codex's usage limits, as an HTTP status a caller reads as a busy model.
 _BUSY = 429
 
 

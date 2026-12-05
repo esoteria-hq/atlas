@@ -19,11 +19,8 @@ from atlas.store import checkpoints, task_progress, tasks
 from atlas.store.task_progress import Covers, Observation
 from atlas.tools.registry import in_a_run, makes_progress
 
-# Hermes's pollers by name, never counted, beside the calls each tool declares honest waiting
-# (`InARun.honest_waiting`). Steps that waited on a busy provider are exempt too (`exempt`).
 _POLLER_SUFFIXES = ("_get_result", "_poll")
 
-# Hermes's STALL_GUARD_IDENTICAL_CALL_THRESHOLD and _STALL_GUARD_MAX_CYCLE_PERIOD.
 _CYCLE_NOTE_LAPS = 3
 _LONGEST_CYCLE = 4
 _CYCLE_HISTORY = 64
@@ -34,7 +31,6 @@ def _stagnation_inputs() -> frozenset[str]:
     return page_inputs() - {"OpenUrl", "GoBack", "MoveInHistory"}
 
 
-# Hermes's _DECISION_MESSAGES, reworded for Atlas.
 _MESSAGES = {
     "repeated_exact_failure_block": (
         "Blocked {tool}: the same tool call failed {count} times with identical arguments. "
@@ -82,10 +78,8 @@ _IDENTICAL_CYCLE_NOTICE = (
     "with identical arguments and identical results. Do not repeat the batch — change arguments, "
     "use a different tool, or proceed with what you have."
 )
-# What the rep reads of a refused step.
 REFUSED_STEP = "Not run: Atlas was repeating itself."
 SEARCHES_SPENT = "Not run: Atlas had searched the web enough for now."
-# The Task's pause when Atlas calls a refused call again: the stalled notice from before.
 STALLED = (
     "Paused after repeated {tool} operations returned unchanged results. No new work or evidence "
     "was produced. Change the source or direction, or explicitly Continue to retry."
@@ -128,16 +122,13 @@ class _Counts:
     policy: ExecutionPolicy
     exact_failures: dict[tuple[str, str], int] = field(default_factory=dict[tuple[str, str], int])
     tool_failures: dict[str, int] = field(default_factory=dict[str, int])
-    # A call that changes something worked since this signature last failed.
     progress: dict[tuple[str, str], bool] = field(default_factory=dict[tuple[str, str], bool])
     no_progress: dict[tuple[str, str], tuple[str, int]] = field(
         default_factory=dict[tuple[str, str], tuple[str, int]]
     )
-    # (signature, result) of each call that ran, for repeating cycles.
     history: list[tuple[tuple[str, str], str]] = field(
         default_factory=list[tuple[tuple[str, str], str]]
     )
-    # What refusals have set aside (`_covered`): a call's arguments, or its whole tool.
     refused: set[tuple[Covers, str, str]] = field(default_factory=set[tuple[Covers, str, str]])
 
     download_state: str | None = None
@@ -223,8 +214,6 @@ class _Counts:
         if changed:
             self.progress.update(dict.fromkeys(self.exact_failures, True))
             self.tool_failures.clear()
-            # Atlas's one widening of Hermes's progress reset: rereading after a change (a page
-            # written, the list updated) is a new look, so a long task may reread its Notepad.
             self.no_progress.clear()
             return self._cycle_note(name)
         if browser_note:
@@ -302,7 +291,6 @@ class LoopGuard:
     task: tasks.Task | None
     policy: ExecutionPolicy
     web_searches: int = 0
-    # A search was refused past the cap: the run's next call answers without tools.
     searched_out: bool = False
     _revision: str | None = None
     _counts: _Counts | None = None

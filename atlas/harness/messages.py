@@ -8,7 +8,6 @@ from collections.abc import Sequence
 
 from atlas.store.sessions import Message, ToolCall
 
-# What the model reads for a call whose result never got saved (the run stopped mid-tool).
 UNANSWERED_RESULT = json.dumps(
     {"error": "No result: the run stopped before this tool call finished."}
 )

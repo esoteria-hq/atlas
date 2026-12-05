@@ -9,8 +9,6 @@ from atlas.store.usage import Usage
 
 _TOKENS_PER_RATE = 1_000_000
 
-# The kinds of token a call is billed for: input neither read from nor written to the prompt
-# cache, input read from it, input written to it, and everything generated.
 type Billing = Literal["uncached", "cached", "cache_write", "output"]
 
 
@@ -92,9 +90,7 @@ class Price:
         return Decimal(1), Decimal(1)
 
 
-# Kimi's rates, read 2026-10-24 (platform.kimi.ai/docs/guide/context-caching.md): K3.1's own table
-# didn't render, so these are K3's ($15 output from Moonshot's K3 list price), flat with no
-# long-context step; check them in Kimi's console before relying on costs.
+# K3's list rates, flat (platform.kimi.ai/docs/guide/context-caching.md).
 _KIMI_K3 = Price(
     input=Decimal("3.00"),
     cached=Decimal("0.30"),
@@ -105,10 +101,8 @@ _KIMI_K3 = Price(
     long_context_output=Decimal(1),
 )
 
-# DeepSeek's peak rates, read 2026-10-25 (api-docs.deepseek.com/quick_start/pricing): peak is
-# 01:00-04:00 and 06:00-10:00 UTC, Monday to Friday, every other hour half. Its off-peak Chinese
-# public holidays are billed here at peak, so a cost is never less than what is charged. It
-# reports no cache writes and charges nothing extra for them.
+# DeepSeek's peak is 01:00-04:00 and 06:00-10:00 UTC on weekdays
+# (api-docs.deepseek.com/quick_start/pricing).
 _DEEPSEEK_FLASH = Price(
     input=Decimal("0.30"),
     cached=Decimal("0.006"),
@@ -120,8 +114,6 @@ _DEEPSEEK_FLASH = Price(
     peak=PeakHours(hours=((1, 4), (6, 10)), off_peak=Decimal("0.5")),
 )
 
-# OpenAI's list prices, read 2026-10-09 (.scratch/chat/spec.md, "Model and transport"). The
-# configured model is in config/models.yaml; changing it needs only the new model's entry here.
 PRICES: dict[str, Price] = {
     "gpt-6-luna": Price(
         input=Decimal("0.10"),
@@ -132,8 +124,6 @@ PRICES: dict[str, Price] = {
         long_context_input=Decimal(2),
         long_context_output=Decimal("1.5"),
     ),
-    # The rollback model (config/models.yaml); rates and the same 272K step from old Atlas
-    # ADR-1352, which read both models' pages on 2026-09-23.
     "gpt-5.6-luna": Price(
         input=Decimal("0.20"),
         cached=Decimal("0.02"),
@@ -147,10 +137,8 @@ PRICES: dict[str, Price] = {
     "kimi-k3.1-pro-highspeed": _KIMI_K3,
     "kimi-k3": _KIMI_K3,
     "deepseek-flash": _DEEPSEEK_FLASH,
-    # The video Subagents' model (docs/specs/2026-11-01-subagents.md): $2.00 in and $12.00 out
-    # per million tokens to 200K, $4.00 and $18.00 above, as third-party listings read it on
-    # 2026-10-30 (benchlm.ai/google/api-pricing, pricepertoken.com); check ai.google.dev before
-    # relying on it. Gemini lists no cache-write charge; its cached rate isn't taken here.
+    # The video Subagents' model (docs/specs/2026-11-01-subagents.md); rates from third-party
+    # listings.
     "gemini-3.1-pro": Price(
         input=Decimal("2.00"),
         cached=Decimal("2.00"),

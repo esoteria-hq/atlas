@@ -10,8 +10,6 @@ from typing import cast
 from atlas.store.sessions import ToolCall
 from atlas.tools.registry import concrete_call
 
-# Reads with no state of their own: each call asks the provider afresh, and a long page it keeps
-# is saved under its own name.
 TOGETHER = frozenset({"WebSearch", "WebFetch"})
 
 

@@ -32,27 +32,16 @@ from atlas.store.usage import record_usage
 logger = logging.getLogger(__name__)
 
 EVERY = timedelta(hours=1)
-# The most of the user's and Atlas's words one pass reads; the rest waits for the next pass.
 READ_AT_ONCE = 40_000
-# The most Glance text one call reads; the rest is read in the same pass, a batch a call.
 GLANCES_AT_ONCE = 40_000
-# The most calls one run makes, so a backlog of Glances ends inside the longest a run may take
-# (`api.upkeep_jobs.LONGEST_RUN`) at under two minutes a call; the next hour's run carries on.
 GLANCE_CALLS_A_RUN = 8
-# What a learning resting on a Glance may be: about the user alone. Another person's side is the
-# Rolodex reading's, and nothing from a Glance waits in Heard
+# A Glance's learnings are about the user alone
 # (docs/adr/2026-11-05-both-hourly-jobs-read-glances.md).
 _GLANCE_KINDS = ("about_user", "fact", "preference")
-# Room for the learnings of an hour's messages.
 _ANSWER_TOKENS = 4_000
-# Atlas's replies are context only: the start of each is enough.
 _REPLY_CHARS = 1_000
-# How you sell's labels, as a line of its section starts: "'What we sell:', 'Who buys it:'".
 _SELLING_LABELS = ", ".join(f"'{label}:'" for label in SELLING_LABELS.values())
 
-# The side call's prompt in v2's style (background_prompt_sources.md): v2's safety preamble, the
-# upkeep's own sections, then v2's rules on facts, secrets and outside content. "Each learning"
-# says what each field of FORMAT holds, which code parses.
 INSTRUCTIONS = "\n\n".join(
     [
         SAFETY_PREAMBLE,
@@ -206,7 +195,6 @@ class MemoryUpkeep:
         if not forget_hold.free():
             return {"held": 1}
         counts: dict[str, int] = {}
-        # Glances past one call's batch are read in the same run, a batch a call.
         for _ in range(GLANCE_CALLS_A_RUN):
             done, more = await self._pass_once(in_job.job_run_id)
             for name, count in done.items():
@@ -232,11 +220,9 @@ class MemoryUpkeep:
             logger.warning("memory upkeep: a memory file can't be read; the next pass tries")
             return {"unreadable_memory": 1}, False
         if holds_text_outside("user") or holds_text_outside("memory"):
-            # Every write to such a file is refused, so its learnings would be read and lost.
             logger.warning("memory upkeep: a memory file holds text outside its sections")
             return {"outside_memory": 1}, False
         if vault.saved_details(database) is None:
-            # Nothing could be checked against the Vault's details, so nothing is asked.
             logger.warning("memory upkeep: the Vault can't be opened; the next pass tries")
             return {"vault_shut": 1}, False
         material = json.dumps(
@@ -274,7 +260,6 @@ class MemoryUpkeep:
             now=self._clock().timestamp(),
         )
         if not jobs.still_running(database, job_run_id):
-            # Forget everything ran while the model answered: what it read is forgotten.
             logger.info("memory upkeep: Forget everything ran during the pass; nothing kept")
             return {"forgotten_during": 1}, False
         sources = _Sources(
@@ -342,7 +327,6 @@ class MemoryUpkeep:
             and upkeep.section_of(learning) in stated_name.NAMED
             and not stated_name.states(line, message.words)
         ):
-            # Read from the whole message: the model picks where its quote is cut.
             logger.info("memory upkeep: a name the user's message only mentions was left out")
             return None
         if upkeep.taken_out(learning):

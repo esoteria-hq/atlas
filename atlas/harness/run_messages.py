@@ -118,7 +118,5 @@ class RunMessages:
         )
         if retained == model_text:
             return
-        # The model text holds the user's words (its saved whole has all of them, the bounded
-        # copy their start); only words it doesn't hold go ahead of it.
         read = retained if text in model_text else text + "\n\n" + retained
         set_model_text(self._connection, message_id, self.content(read, settled, now, zone))

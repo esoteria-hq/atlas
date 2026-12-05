@@ -26,7 +26,6 @@ _DOMAIN = (
 _SITE = r"(?:web ?sites?|sites?|web ?pages?|pages?|homepage|links?|portal|url|dashboard)"
 _BROWSE = r"\b(?:open|visit|browse|go to|navigate to|head to|look at|check|click)\b"
 
-# First match wins, so a request that signs in to a portal reads as a sign-in, not as browsing.
 _WORDS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
     (reason, re.compile(pattern, re.IGNORECASE))
     for reason, pattern in (
@@ -48,8 +47,6 @@ _WORDS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
 )
 
 
-# What still asks for the cloud computer in a request about email or the calendar, where naming a
-# site, a link or a quoted phrase is just what to look for: first match wins, as in `_WORDS`.
 _IN_AN_APPS_REQUEST: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
     (reason, re.compile(pattern, re.IGNORECASE))
     for reason, pattern in (
@@ -69,8 +66,6 @@ _IN_AN_APPS_REQUEST: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
     )
 )
 
-# A request about email or the calendar, which apps answer: only `_IN_AN_APPS_REQUEST` wakes the
-# cloud computer for one, and what a chat or a routine did before never does.
 _APPS_ONLY = re.compile(
     r"\b(?:e-?mails?|inbox|mail|mailbox|repl(?:y|ies|ied)|drafts?|calendar|meetings?|invites?"
     r"|schedule|availability|free (?:hour|slot|time))\b",

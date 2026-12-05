@@ -29,8 +29,6 @@ from atlas.tools.registry import ToolOutcome
 
 type JsonObject = dict[str, Any]
 
-# What work Atlas starts on its own may do, matching the main instructions' "What you can do on
-# your own".
 STANDING_PURPOSE = (
     "Work Atlas starts on its own (a wake-up, a check of its own) may investigate, prepare, "
     "keep Atlas's own tracking up to date (Open items, progress, and saving to memory what it "
@@ -42,7 +40,6 @@ STANDING_PURPOSE = (
     f"{ITS_CHANGES_FOLLOW_THE_USERS_SETTINGS}"
 )
 
-# The parts of an admitted routine's definition that say what it is for.
 _MANDATE = ("name", "instruction")
 
 

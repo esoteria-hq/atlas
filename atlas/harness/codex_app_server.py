@@ -18,7 +18,6 @@ logger = logging.getLogger(__name__)
 
 # A line of Codex's can carry a whole turn's items; asyncio's own limit is 64 KiB.
 _LONGEST_LINE = 64 * 1024 * 1024
-# How long Codex gets to end once asked, before it is killed.
 _CLOSING_SECONDS = 3.0
 # JSON-RPC's code for a method the other side doesn't answer.
 NOT_ANSWERED = -32601
@@ -70,7 +69,6 @@ class _Process:
         process = self._process
         if process.stdin is not None and not process.stdin.is_closing():
             process.stdin.close()
-        # Nothing of the thread is kept (`ephemeral`), so it ends at once, its turn with it.
         with suppress(ProcessLookupError):
             process.terminate()
         try:
@@ -94,7 +92,6 @@ async def _program(argv: list[str], env: dict[str, str], cwd: Path) -> AppServer
     return _Process(process)
 
 
-# How each Codex is started; only tests set another (`use_server`).
 _start: list[Start] = [_program]
 
 

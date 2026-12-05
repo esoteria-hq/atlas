@@ -45,15 +45,10 @@ __all__ = [
 ]
 
 INSTRUCTIONS = (Path(__file__).parent / "auto_review_prompt.txt").read_text(encoding="utf-8")
-# One try of 15 seconds, then the action waits on the user's card.
 TIMEOUT_SECONDS = 15.0
 TRIES = 1
-# The answer is a handful of short fields; the transport adds the reasoning headroom.
 _ANSWER_TOKENS = 1024
 
-# The `write_provenance` of a routine or trigger save: `user` on a live turn of the user's own
-# request, `untrusted` on any run processing outside content (an event, a routine's run, work
-# Atlas started on what it noticed).
 type WriteProvenance = Literal["user", "untrusted"]
 
 
@@ -70,16 +65,9 @@ class ProposedAction:
     account: str | None
     description: str = ""
     write_provenance: WriteProvenance | None = None
-    # For a call through one of the user's apps or MCP servers: that app's own tool (its server,
-    # name, description and MCP annotations), the definition the reviewer judges.
     app_tool: dict[str, Any] | None = None
-    # For a command on the cloud computer: the Shell call (the command, folder, surface).
     command: dict[str, Any] | None = None
-    # Whether Atlas started the work itself (a Wake-up, a check, a round), so no request of the
-    # user's asked for this action (.scratch/proactivity/spec.md, approvals).
     started_by_atlas: bool = False
-    # For a change to a saved routine (an update, a resume, a run now): the routine as saved,
-    # read by the engine, and each field the call changes: the saved spec's diff.
     saved_routine: dict[str, Any] | None = None
     saved_routine_diff: dict[str, Any] | None = None
 
@@ -175,8 +163,6 @@ async def check(
     return outcome
 
 
-# What the reviewer is told of work Atlas started itself: judge whether the user would want it,
-# more strictly than for what they asked, but never block it just for being unasked.
 STARTED_BY_ATLAS = (
     "Atlas started this work itself from what it noticed in the user's apps; nobody asked for "
     "this action. Judge whether the user would plausibly want it, given their rules and what "
@@ -200,7 +186,6 @@ def _input(
         trusted.append({"role": "firing_routine", "content": firing_routine.instruction})
     definition: dict[str, Any] = {"description": action.description}
     if action.app_tool is not None:
-        # An MCP call: the server's own tool and annotations, beside Atlas's tool it runs in.
         definition = {
             **action.app_tool,
             "called_through": {"tool": action.tool, "description": action.description},
@@ -213,7 +198,6 @@ def _input(
         "account": action.account,
     }
     if formerly := old_names(action.tool):
-        # A rule the user saved before the tool was renamed names it so.
         proposed["tool_formerly_named"] = list(formerly)
     if action.command is not None:
         proposed["command"] = action.command
@@ -284,7 +268,6 @@ def _input(
 
 
 def _section(name: str, note: str, content: object) -> str:
-    # `<` written as its JSON escape keeps every section's text from closing a tag.
     held = json.dumps(content, ensure_ascii=False).replace("<", "\\u003c")
     return f'<{name} note="{note}">\n{held}\n</{name}>'
 

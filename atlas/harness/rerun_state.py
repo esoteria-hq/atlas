@@ -58,7 +58,6 @@ def authority(state: dict[str, Any]) -> task_authority.Authority | None:
     saved = cast(dict[str, Any], saved)
     if set(saved) != {field.name for field in fields(task_authority.Authority)}:
         return None
-    # Version 2 predates input provenance. Keep its work replayable without minting a typed yes.
     directions = saved.get("user_directions")
     if isinstance(directions, list):
         saved = {

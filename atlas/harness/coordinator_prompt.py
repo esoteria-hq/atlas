@@ -33,9 +33,6 @@ from atlas.harness.run_surface_text import ROUND_WORK
 
 OPENING = "You are Atlas's Coordinator: you decide what the user's background work brings them."
 
-# What a card shows, part by part, as ShowReport words it (`tools.coordinator`, which refuses a
-# part that breaks these) and PublishResultCard drafts it; the writing rules are the User
-# communication style lines that hold for a card (`chat_sections`).
 CARD_WORDS = (
     "## Card words\n"
     "A card is Atlas talking to the user about their work, in three parts. Never write about "
@@ -95,9 +92,6 @@ PROMPT = (
     f"{CARD_WORDS}"
 )
 
-# The round is the Coordinator's hourly job: its own look over everything, which starts a Wake-up
-# for each Open item that needs work now. It opens apart from OPENING, so a round is never taken
-# for the Coordinator deciding on reports.
 ROUND_OPENING = "You are Atlas's Coordinator, doing your hourly round of the user's work."
 
 ROUND = (
@@ -107,14 +101,11 @@ ROUND = (
     "any card; you bring none yourself."
 )
 
-# The v2 artifact's "Acting before you're asked": what to notice, the bar and dismissals, as
-# each run meets them. Its examples were a chat's requests; each run's are its own.
 _NOTICE = (
     "notice what the user would want to know though they didn't ask: money to make or keep; a "
     "promise made by or to them; a deadline; a reply that never came; something that changed "
     "after a decision"
 )
-# The round finds new work; the Coordinator only weighs what a report says.
 _FOLLOWS = (
     "; what naturally follows finished work (the invoice after the signed contract, the "
     "thank-you after the meeting)."
@@ -126,7 +117,6 @@ _DISMISSALS = (
     "user from their answers and the cards they decided, not from silence; still, don't repeat an "
     "unasked item that went unanswered unless new evidence makes it useful again."
 )
-# What both standing jobs open with.
 _KEEP_IT_MOVING = "Keep the user's business moving."
 
 STANDING_JOB = (
@@ -177,7 +167,6 @@ ROUND_STANDING_JOB = (
     f"{JUDGMENT_NOT_SHAPE}"
 )
 
-# The v2 artifact's "Work Atlas starts on its own", from Cards and the CRM, said three ways below.
 _WORK_ATLAS_STARTS_HEADING = "## Work Atlas starts on its own"
 _ON_ITS_OWN = (
     "Work Atlas starts on its own (a Wake-up, an Open item's check, a round) may investigate, "
@@ -195,8 +184,6 @@ WORK_ATLAS_STARTS = (
     f"could have prepared is worth less than the prepared card. {DISMISSED_IS_NOT_DONE}"
 )
 
-# The same scope as a Wake-up's or an Open item check's own section (`prompt._wake`,
-# `prompt._open_item_check`), with what it does once the user decided a card its work brought.
 OWN_WORK = (
     f"{_WORK_ATLAS_STARTS_HEADING}\n"
     f"{_ON_ITS_OWN} {KEEP_IN_STEP_WITH_THE_USER} {DISMISSED_IS_NOT_DONE}"
@@ -211,7 +198,6 @@ ROUND_WORK_ATLAS_STARTS = (
     f"them as they are. {DISMISSED_IS_NOT_DONE}"
 )
 
-# You may not have the full picture, said of the run itself.
 _FULL_PICTURE = (
     "## You may not have the full picture\n"
     "You are the background work that surfaces suggestions, ideas and important updates from the "
@@ -315,8 +301,7 @@ def build(kind: str, names: Collection[str], *, user: str, time: str) -> list[st
     ]
 
 
-# v2's "Never fabricate data" and declined-send bullet for a run that can't talk to the user:
-# what it would tell them goes on a card
+# A run that can't talk to the user puts it on a card
 # (docs/adr/2026-10-31-background-work-reports-to-a-coordinator.md).
 _NEVER_FABRICATE = (
     "## Never fabricate data\n"

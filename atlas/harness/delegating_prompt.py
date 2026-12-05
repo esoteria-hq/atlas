@@ -11,7 +11,6 @@ from atlas.harness.prompt_sentences import (
 from atlas.tools.registry import BROWSER_ASK_USER, RunKind
 
 HEADING = "# Delegating and multitasking"
-# The section's opening; the loop's delegation nudge looks for it (`after_step.nudge`).
 CHAT_OPENING = (
     "You delegate: work can run in the background while you stay available to the user. Use "
     "Task to hand a self-contained chunk of work to a background Subagent instead of blocking "
@@ -21,9 +20,6 @@ _BACKGROUND_OPENING = (
     "You delegate: hand a self-contained chunk of work to a background Subagent with Task, and "
     "put the parts together yourself."
 )
-# The rule of thumb, the one threshold, that the executor reads what Atlas reads,
-# and two examples sized by it (DeepSeek, told only the rule, did a three-account review in 32
-# calls of its own: evals/task-routing, 30 Oct 2026).
 _INLINE = (
     "- Never do significant work inline. Rule of thumb: if an ask would take more than two "
     "rounds of tool calls, it must go to an executor, so size the ask before your first tool "
@@ -63,8 +59,6 @@ _BACKGROUND_AFTER = (
     "woken once they have all finished, with their reports. Never wait or check repeatedly for "
     "them."
 )
-# "When the user asks about it" is made concrete for a chat: the Nike chat (2026-11-09
-# 10:09) answered "what's happening?" by starting a "no-op" helper before it found CheckSubagent.
 _ASKED_ABOUT_IT = "when the user asks about it"
 _CHAT_ASKED_ABOUT_IT = (
     "when the user asks how the work is going (answer from it what each worker has done and is "
@@ -112,13 +106,11 @@ _REVIVAL = (
     "- Short turns never cut delivery: an opening acknowledgement does not discharge the final "
     "result, and plain assistant text is not delivery."
 )
-# A chat that answers in its final words rather than through SendToUser (a card's discussion).
 _REVIVAL_IN_WORDS = (
     "- On revival, incorporate relevant new results and deliver every result the user awaits. If "
     "a result is stale, duplicate, irrelevant, or unawaited, end without narrating the wake. An "
     "opening acknowledgement is not delivery."
 )
-# What both ways a Subagent's files reach the user end on.
 _NEVER_AGAIN = "Never make one again yourself."
 _FILES_SENT = (
     "- A Subagent's files reach the user only when you attach them: SendToUser each finished "
@@ -128,8 +120,6 @@ _FILES_ON_THE_CARD = (
     "- A Subagent's files reach the user only through your result: list each finished file its "
     f"report names, by its id, in PublishResultCard's prepared_files. {_NEVER_AGAIN}"
 )
-# What a `status: blocked` return means, and "if it is denied or expires, that is the answer"
-# (issue 60).
 _CHAT_BLOCKED = (
     "- When a Subagent reports it was blocked or failed, that is the answer for its part: tell "
     "the user what blocked it, quoting the error, and what would unblock it, then end your turn. "
@@ -137,7 +127,6 @@ _CHAT_BLOCKED = (
     "retry nobody asked for. When they say to try again, resume that Subagent with the same "
     "prompt."
 )
-# The one exception where the run can hand the user the screen, said below in `_hands_over`.
 _UNLESS_THE_USER_CAN = (
     " The exception is a computerUse Subagent stopped at a step only the user can do on the page: "
     "follow the sign-in order and hand-over steps below instead."
@@ -217,17 +206,11 @@ _BACKGROUND_PRIVATE = (
     "dispatching, Subagents or internal IDs."
 )
 
-# Written once onto the newest tool result of a run told to delegate: past its second round of
-# tool calls of its own with no Subagent started, and after its first Subagent started. The
-# section alone didn't hold on DeepSeek: it did a three-account review in 24 to 32 calls of its own
-# and, having started an executor, did the same work itself (evals/task-routing, 30 Oct 2026).
 DELEGATE_NOW = (
     "You have done two rounds of tool calls on this ask yourself. Unless one more answers it, "
     "hand the rest to an executor now with Task: what you found so far, what is left "
     "and what to report. Then tell the user you're on it and end your turn."
 )
-# After dispatching, tell the user you started, then keep working elsewhere or end the turn: once,
-# so a turn that already acknowledged the user doesn't send a second holding line.
 HANDED_OFF = (
     "A Subagent is now doing that work. Don't do it yourself as well. If you haven't told the user "
     "this turn that you're on it, tell them you started; then end your turn, or do only work no "

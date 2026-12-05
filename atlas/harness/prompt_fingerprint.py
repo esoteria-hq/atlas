@@ -13,9 +13,6 @@ from typing import cast
 
 from atlas.tools.registry import declared_now, registered_names
 
-# The modules whose code and words make a frozen prompt, each read as written. A module that a
-# source imports from is either here or in `tests/harness/test_prompt_fingerprint.py`'s list of
-# modules that only hand the builders state (memory, the Rolodex, config.yaml, the store).
 SOURCES: tuple[str, ...] = (
     "atlas.harness.prompt_fingerprint",
     "atlas.harness.frozen_prompt",
@@ -53,11 +50,8 @@ SOURCES: tuple[str, ...] = (
     "atlas.tools.toolsets",
     "atlas.tools.offered_toolsets",
     "atlas.tools.subagent_types",
-    # The names Code changes calls the user's own coding agents by.
     "atlas.coding_agent_kinds",
-    # What the computer whose files Files reads is called: a Mac, a computer or a PC.
     "atlas.files_computer",
-    # The kinds of run, by which the builders pick a prompt and a rebuild re-pins its tools.
     "atlas.store.run_kind",
 )
 

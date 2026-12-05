@@ -11,18 +11,11 @@ from atlas.memory.threats import scan_for_threats
 from atlas.store import rolodex_pages as pages
 from atlas.store.rolodex_index_lines import index_entry
 
-# 6,000 characters of index lines (about 1,500 tokens, some 60 lines of the reading's length) beside
-# USER.md's and MEMORY.md's 4,000 each: the people and companies of a week or two of the user's
-# work, kept in every session's cached prefix, while the rest stay one SearchRolodex away.
 BUDGET = 6_000
-# Names under their company for everyone past those lines: about as much again, some 400 names.
 MAP_BUDGET = 6_000
 HEADER = "The Rolodex's index (index.md)"
 PAGES_ADDED = "[Rolodex pages added since this chat began, as index.md lists them]"
-# At most this many added pages in one Task note: a reading writing a hundred pages mid-chat is
-# told as a count past them.
 _MOST_ADDED = 30
-# The tags the block sits between: a line holding one would end the session context early.
 _CONTEXT_TAG = re.compile(rf"<\s*/?\s*{re.escape(session_context.OPEN.strip('<>'))}", re.IGNORECASE)
 _KINDS = (
     ("people/", "People"),
@@ -31,8 +24,6 @@ _KINDS = (
     ("deals/", "Deals"),
     ("topics/", "Topics"),
 )
-# The pages the map names by kind rather than under a company, and the field naming the people
-# whose touches rank each.
 _BY_KIND = {
     "group": ("Groups", "members"),
     "deal": ("Deals", "people"),
@@ -57,8 +48,6 @@ def index_block(names: Collection[str]) -> str:
     if not entries:
         return ""
     recent = _last_in_touch()
-    # Touched pages first, the most recent first, then the rest by when they were last updated;
-    # index.md's order among equals.
     ranked = sorted(entries, key=lambda each: recent.get(each.path, (False, "", "")), reverse=True)
     shown: list[_Entry] = []
     used = 0

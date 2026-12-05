@@ -5,8 +5,7 @@ import json
 import re
 from typing import Any, cast
 
-# The full-width bar (U+FF5C) DeepSeek's special tokens use, or a plain one; doubled, spaced, or
-# cut off where the words end.
+# DeepSeek's special tokens use the full-width bar (U+FF5C), or a plain one.
 _DSML_TAG = re.compile(r"<\s*/?\s*[｜|]+\s*DSML\s*[｜|]+[^<>]*(?:>|$)")
 
 

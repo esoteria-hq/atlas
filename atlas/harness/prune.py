@@ -51,7 +51,6 @@ def pruned(
             shorter.append((stored.id, f"Same output as the later call {repeat}."))
             continue
         try:
-            # The label the result was bounded under, so its saved whole is stored once.
             with capture_sources(initial=message.source_refs):
                 saved = saved_results.save(
                     session_id,

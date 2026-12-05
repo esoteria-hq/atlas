@@ -34,8 +34,6 @@ _VERBS: tuple[AppVerb, ...] = (
     "approve", "not_now", "dismiss", "revise", "next", "value", "phrase", "none"
 )  # fmt: skip
 
-# Said alone (folded as `_folded` does), these are the verb with no doubt. "Skip" moves on
-# rather than dismissing: walking past a card never decides it.
 _PLAIN: dict[str, AppVerb] = {
     **dict.fromkeys(
         (
@@ -70,16 +68,11 @@ _CANCEL_CONFIRM = frozenset({
     "no", "no thanks", "cancel", "wait", "stop", "dont send it", "not now", "later",
 })  # fmt: skip
 
-# Words that plainly say to send, and words that take a send back. The window keeps the same
-# lists (desktop/src/renderer/store/say.ts `sendsPlainly`).
 _SEND_WORDS = frozenset({"send", "approve", "approved", "yes"})
 _GO_AHEAD = " go ahead "
 _NOT = frozenset({"no", "not", "dont", "never"})
-# Words that keep a yes from committing the card as it stands: a not-yet, a condition, or a change
-# joined to it, which the reader gives as a revise.
 _NOT_YET = frozenset({"wait", "hold", "until", "if", "unless", "once", "when", "after", "but"})
 
-# "Dollars" or "$" alone names no one currency; the words that say which dollar.
 _DOLLARS: dict[str, frozenset[str]] = {
     "USD": frozenset({"us", "american"}),
     "CAD": frozenset({"canadian"}),
@@ -88,7 +81,6 @@ _DOLLARS: dict[str, frozenset[str]] = {
     "SGD": frozenset({"singapore"}),
     "HKD": frozenset({"hong"}),
 }
-# Words naming a currency that isn't a dollar, which the reader turns into its code.
 _MONEY_WORDS = frozenset({
     "euro", "euros", "pound", "pounds", "quid", "sterling", "yen", "yuan", "renminbi", "rupee",
     "rupees", "franc", "francs", "krona", "kronor", "krone", "kroner", "peso", "pesos", "rand",
@@ -166,7 +158,6 @@ FORMAT = OutputSchema(
     },
 )
 
-# Room for a low effort's reasoning and the short answer.
 _ANSWER_TOKENS = 800
 _LONGEST_WORDS = 500
 
@@ -189,22 +180,17 @@ class Shown:
     card_lit: bool = True
     question_waits: bool = False
     confirm_waits: bool = False
-    # The lit card's yes word ("Book"): said alone or with "it", it approves the card.
     yes_word: str | None = None
 
 
-# The capsule's own card: one card, lit, and nothing else to say.
 A_LIT_CARD = Shown()
 
 
 @dataclass(frozen=True)
 class AppAct:
     verb: AppVerb
-    # phrase: the ids of the phrases the words fit; two or more fit about equally.
     phrase_ids: tuple[str, ...] = ()
-    # revise: the change, in the rep's words.
     words: str | None = None
-    # value: the rep's figure, its ISO currency only when their words named one, and its book.
     amount: float | None = None
     currency: str | None = None
     book: Book | None = None

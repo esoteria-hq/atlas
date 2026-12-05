@@ -8,10 +8,6 @@ from atlas.store.usage import Usage
 from atlas.tools.registry import SentMessage
 
 type RunStatus = Literal["complete", "interrupted", "error", "yielded"]
-# Why a run ended `error`, as the user can act on it: Atlas's model can't be called for anyone (its
-# key missing or refused, out of credit), a free week's Model allowance is used up, the user's own
-# key is wanted on the Own-key plan, the model is busy, took too long, or something else went
-# wrong.
 type RunFailure = Literal[
     "model_off", "allowance_used", "your_key", "model_busy", "too_slow", "other"
 ]
@@ -96,8 +92,6 @@ class ProviderWait:
     provider: str
     reason: str
     seconds: float
-    # A Mac tool waiting for macOS to let Atlas in: which Mac ("device_id", "device_name"), the
-    # connector and the permission (`atlas.tools.on_the_mac`); None for a busy provider.
     permission: Mapping[str, str] | None = None
 
 
@@ -153,33 +147,15 @@ class MessageComplete:
     usage: Usage = Usage()
     instruction_revision: str | None = None
     retry_after: float | None = None
-    # A yield because the engine is stopping (`RunControl.yield_for_restart`): the task goes back
-    # to ready for the next engine, with no checkpoint.
     restarting: bool = False
-    # A yield because a call named an Open item other work is at work on (`ToolComplete.parks`):
-    # the task goes back to ready, as for a restart, and pickup holds it until that work ends.
     parked: bool = False
-    # The answer a to-do reminder followed, kept as written; empty without a reminder.
     held: str = ""
-    # The answer is a Check-in: Atlas asking the rep whether to keep going.
     checked_in: bool = False
-    # The answer is the engine's notice that the task paused, stalled on repeated steps.
     stalled: bool = False
-    # The run ended on steps its last call made after writing `text` (a question asked in the
-    # same call): the words already stand before those steps, never after them.
     before_steps: bool = False
-    # The run was told its words after a message reached nobody (`undelivered_reply`): "sent",
-    # it still ended on words and they are sent for it; "private", the words it ends on stay
-    # private, as do those before the reminder when it ends on none (`undelivered_reply.Due`).
     told: Literal["sent", "private"] | None = None
-    # Why a model call ended the run `error` (`ModelError.failure`); None for any other ending.
     reason: RunFailure | None = None
-    # The run ended `error` because its task waits for a model nobody can call (`model_holds.hold`)
-    # and goes on by itself once the model works, so its reply is late, not lost.
     model_held: bool = False
-    # A Compose press's answer said it is text to type (True) or words to read (False) on its
-    # opening line (`compose_instructions.declared_kind`); None when it said neither, and on every
-    # other run.
     to_type: bool | None = None
 
 

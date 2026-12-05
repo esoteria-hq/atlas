@@ -45,7 +45,6 @@ from atlas.store.usage import Usage
 
 logger = logging.getLogger(__name__)
 
-# Atlas's efforts as the Messages API's `output_config.effort` takes them.
 _EFFORTS: dict[Effort, str] = {
     "none": "low",
     "minimal": "low",
@@ -56,11 +55,8 @@ _EFFORTS: dict[Effort, str] = {
     "max": "max",
 }
 _THINKING = ("thinking", "redacted_thinking")
-# Stop reasons of a reply cut off before it finished: its output limit, or the model's context
-# window filled while it wrote.
 _OUTPUT_LIMITS = ("max_tokens", "model_context_window_exceeded")
-# The status each error a stream can carry after answering 200 stands for (Anthropic's error
-# types; OpenRouter sends the same), so a busy or failing provider is tried again.
+# Anthropic's error types, which OpenRouter sends too, as HTTP statuses.
 _STREAM_ERRORS = {
     "invalid_request_error": 400,
     "authentication_error": 401,

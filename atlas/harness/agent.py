@@ -82,14 +82,11 @@ class Run:
     """A run that has started: the rep's message is stored, `events` streams the rest, and
     `control` stops it or hands it the rep's corrections."""
 
-    # The id the rep's message is stored under.
     message_id: int
     events: AsyncIterator[RunEvent]
     control: RunControl
-    # Its clients see its messages, cards, Status line and ending, never its steps, reasoning or
-    # words as they stream: a run that talks through SendToUser
-    # (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md), or a Compose press, whose
-    # capsule shows its result alone.
+    # Clients see no steps or streamed words
+    # (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
     quiet: bool = False
 
 
@@ -127,7 +124,6 @@ class Agent:
         one_offs: OneOffTasks | None = None,
     ) -> None:
         self.owner = uuid.uuid4().hex
-        # The engine's one-off tasks, its titles among them; one of its own without an engine.
         self.one_offs = one_offs or OneOffTasks()
         self._own_one_offs = one_offs is None
         self._messages = RunMessages(connection, self.owner)
@@ -160,13 +156,9 @@ class Agent:
         self._transport = OpenAITransport(
             openai, model=language_model.model, profile=profile, database=connection, clock=clock
         )
-        # The key file holds Atlas's key for the profile's model (`model_keys.atlas_stands_in`).
         self.atlas_key = self._transport.atlas_key
         self._openai, self._profile = openai, profile
-        # The videos and pictures a Subagent was started with, until its first run sends them
-        # with its prompt; never stored, as no message's pictures are.
         self._first_pictures: dict[str, tuple[int, Sequence[Picture]]] = {}
-        # A Subagent type's own model's transport, made once (`config.subagent_models`).
         self._transports = {language_model.model: self._transport}
         self._titler = Titler(
             connection,
@@ -250,7 +242,6 @@ class Agent:
                 control.stop()
             found = tasks.find(self._connection, current)
             if found is None or found.stop_requested or tasks.terminal(found):
-                # It never runs again, so never sends the pictures it was started with.
                 self._first_pictures.pop(current, None)
             pending.extend(child.id for child in tasks.children(self._connection, current))
 
@@ -408,7 +399,6 @@ class Agent:
             else:
                 task, message_id = resume_task, resume_task.message_id
                 if answer_text is not None:
-                    # What the model reads of the answer, when it differs (files sent with it).
                     told = sent if model_text is not None or settled else None
                     message_id = self._messages.record_answer(
                         task, answer_text, told, now, answer_authority, input_kind
@@ -448,13 +438,11 @@ class Agent:
             reviewed,
             control,
             model,
-            # A run that talks through SendToUser attaches its files to its messages instead.
             names_files=self._tool_answers is None
             and trigger == "chat"
             and not speaks
             and "PublishFile" in offered,
         )
-        # A computerUse Subagent's browser is its parent's, so its run lets go of that one.
         browsing = tasks.browser_owner(self._connection, task).session_id
         quiet = speaks or trigger == "compose"
         return Run(message_id, self._then_after_run(browsing, visible), control, quiet)
@@ -521,7 +509,6 @@ class Agent:
             transcriber=self._transcriber,
             blitz=self._blitz,
             trigger=task.trigger,
-            # Someone else's message never changes memory: its saves wait in Heard, not yet kept.
             memory_writes="full"
             if run_kind.started_by_the_user(self._connection, task)
             else "heard",
@@ -606,7 +593,6 @@ class Agent:
                 if isinstance(event, ToolStart):
                     started[event.call_id] = event
                 if isinstance(event, CorrectionTaken):
-                    # The user spoke: what the run asked them is theirs to have answered.
                     waiting = None
                 if isinstance(event, ToolComplete) and event.ok and event.ends_run:
                     begun = started.get(event.call_id)
@@ -671,7 +657,6 @@ class Agent:
     async def _titling_first(
         self, session_id: str, events: AsyncIterator[RunEvent]
     ) -> AsyncIterator[RunEvent]:
-        # Titled once the caller starts the run, so a title event follows its answer.
         self._titler.rep_message_saved(session_id)
         async for event in events:
             yield event

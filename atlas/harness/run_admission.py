@@ -12,7 +12,6 @@ from atlas.harness.events import MessageComplete, RunEvent
 from atlas.store import forget_hold, task_counts, tasks
 from atlas.store.db import transaction
 
-# Why a run was queued instead of started, and the ending its chat is told.
 type NotStarted = Literal["forgetting", "queued", "full"]
 NOT_STARTED: dict[NotStarted, MessageComplete] = {
     "forgetting": MessageComplete(

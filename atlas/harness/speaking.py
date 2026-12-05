@@ -51,10 +51,6 @@ from atlas.tools.registry import (
 
 UNSENT_ANSWER = "unsent_answer"
 
-# What a call is to the words a run ends on: Atlas talking (a send or a reaction), Atlas keeping
-# its own records, whose results it never tells the user, or a call bringing back something the
-# words after it may report. A message sent beside a call that reports was written before that
-# call's result, so it can't be the answer the words after the call give.
 type _CallKind = Literal["speaks", "keeps_records", "reports"]
 
 
@@ -155,14 +151,6 @@ async def _spoken(
                     )
                 )
             ):
-                # A stall notice is the engine's, and the user must hear each pause, even word
-                # for word as one before. While a card the turn raised waits, it is the whole ask
-                # and the answer on it wakes the run, so nothing else the run wrote goes out
-                # (live run 2026-11-12-21-41-51-87752: a refused send about the card, then words
-                # under it). A Check-in is the closing call's answer, which can't call
-                # SendToUser; words written after being told they reached nobody are meant for
-                # the user, unless the reminder left sending them to the model alone. A wake for
-                # news may end in silence, so its words alone are its own.
                 ended = turn.ended_on(text, jobs_worked_on(connection, session_id))
                 yield MessageSent(None, ended)
                 keep_sent(ended)
@@ -173,7 +161,6 @@ async def _spoken(
             if cleared := status_line.ended():
                 yield cleared
             if event.status != "yielded":
-                # A yield's text is the checkpoint its task carries on from, never shown.
                 event = replace(
                     event,
                     text=turn.last.content if turn.last else "",
@@ -232,7 +219,7 @@ class _Turn:
         for each in stored:
             message = each.message
             if message.role == "user":
-                turn.steps.heard()  # a message the user sent into a run
+                turn.steps.heard()
             if message.role != "assistant":
                 continue
             if message.display_metadata.sent:
@@ -278,12 +265,6 @@ class _Turn:
         return self.last
 
 
-# How the run before ended when its task carries on mid-turn with no new message from the user:
-# it yielded (a checkpoint, a clean restart); its model call failed and the task waits on the
-# model API to try it again (`task_progress.defer`) or on the user's plan to reset
-# (`task_progress.wait_for_plan`), on the model to be callable for anyone (`model_holds`), or on
-# the user's Try again once the API's tries ran out; or its checkpoint
-# couldn't be saved and Atlas picks the work up itself (`resumes`).
 _CUT_OFF: frozenset[tuple[runs.Ending | None, str | None]] = frozenset(
     {
         ("yielded", None),
@@ -337,14 +318,10 @@ class _Steps:
 
     def __init__(self) -> None:
         self._quiet = True
-        # The model step whose calls are running, by the stored message that made them.
         self._step: int | None = None
         self._open = False
-        # One of the open step's calls replied.
         self.replied = False
-        # The open step's calls that brought a result the words after it may report.
         self._reporting: set[str] = set()
-        # One of the open step's calls did more than keep Atlas's own records.
         self._counts = False
 
     def call(self, step: int | None, kind: _CallKind, call_id: str) -> None:
@@ -394,7 +371,6 @@ class _Status:
         self.set_by_atlas = False
         self.kind: StatusKind | None = None
         self.drawn: dict[StatusKind, int] = {}
-        # The calls on the cloud computer running now, and whether the last line sent said so.
         self.on_computer: set[str] = set()
         self.said_on_computer = False
 

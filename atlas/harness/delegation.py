@@ -56,13 +56,8 @@ from atlas.tools.registry import subagent_tools as kind_subagent_tools
 
 logger = logging.getLogger(__name__)
 
-# The switch that lets a command run on one of the user's computers (`devices.CONNECTOR_NAMES`).
 _MAC_COMMANDS = "mac_commands"
 
-# How long MessageSubagent waits for a running helper to read its words, to hear if it handed the
-# Screen to the user first. A helper reads only between steps, and a step (a command, a browser
-# action, a model call) can run for minutes: past this its words stay queued for its next step and
-# the chat's turn goes on. Tests shorten it.
 READ_WITHIN_SECONDS = 10.0
 
 
@@ -126,12 +121,9 @@ class Delegations:
             try:
                 steered = self.steer(child.id, said)
                 if steered is not None:
-                    # Read at its run's next step, or refused when the run ends first; still
-                    # unread after `READ_WITHIN_SECONDS`, it stays queued for that next step.
                     with contextlib.suppress(TimeoutError):
                         await asyncio.wait_for(asyncio.shield(steered.taken), READ_WITHIN_SECONDS)
             except HandedOver:
-                # It asked for Take over before it read the words: they are dropped.
                 return tool_error(_not_sent(child.id))
             except CorrectionRefused:
                 steered = None
@@ -141,8 +133,6 @@ class Delegations:
                 if waits.on_hand_back(again.status, again.wait_reason):
                     return tool_error(_not_sent(child.id))
             if steered is None:
-                # Not running in this engine now (waiting, or queued): it starts again with the
-                # words in its history, its instruction as it was so it reads them once.
                 with transaction(self.database):
                     tasks.correct(
                         self.database,
@@ -159,7 +149,6 @@ class Delegations:
                         task_id=child.id,
                     )
                 self.stop(child.id)
-        # The Subagent named, of any turn of the conversation, else this task's own.
         shown = (
             [found for c in selected if (found := tasks.find(self.database, c.id))]
             if child_id
@@ -167,7 +156,6 @@ class Delegations:
         )
         checked = name == "CheckSubagent"
         if checked:
-            # Results Atlas has read itself are not delivered again as a batch's message.
             subagent_reports.mark_reported(
                 self.database, [c.id for c in shown if tasks.terminal(c)]
             )
@@ -208,7 +196,6 @@ class Delegations:
                 held.append(child.id)
                 outcome["not_stopped"].append(child.id)
                 continue
-            # A helper under it waiting on Hand back stays, and so does it, waiting on that one.
             stopped = tasks.stop(self.database, child.id, now=self.now(), keeping_hand_overs=True)
             self.stop(child.id)
             below = [
@@ -319,7 +306,6 @@ class Delegations:
             )
         subagent_reports.mark_reported(self.database, [child.id])
         if child.status in TASKS.group("not_done"):
-            # Waited for, so the step says it didn't finish, as one the user stopped does.
             said = "was stopped" if child.status == "stopped" else "failed"
             return tool_error(
                 f"The Subagent {said} before it finished.", **self._view(parent, child), **lacks
@@ -486,7 +472,6 @@ def _cut(step: JsonObject, child: tasks.Task) -> str:
     return str(step["status"])
 
 
-# computerUse drives the cloud computer's browser, which a profile without one doesn't have.
 _NO_BROWSER = (
     "This profile has no cloud computer, so there is no browser for a computerUse Subagent: "
     "Atlas can't open a website or a sign-in page here."
@@ -494,12 +479,8 @@ _NO_BROWSER = (
 
 _FINISHED = "That Subagent has finished: continue it with Task and resume."
 
-# The steps `CheckSubagent` shows of each Subagent: its recent actions.
 _RECENT_STEPS = 5
 
-# A hand-over ends only on the user's press (Hand back, Skip, I'm done, or closing the Screen):
-# a Subagent waiting on it takes no message and no stop from the chat, refused as not running.
-# Live run 2026-11-17-07-41-04-32650: a message woke such a Subagent and its card went.
 _REVIVED = "You're revived automatically with its result when it finishes, so don't wait on it."
 
 
@@ -545,7 +526,6 @@ def _started(
     return subagent_type, description.strip(), prompt.strip(), readonly
 
 
-# A tool's name, told from a word: two capitalised parts or more (SendEmail).
 _TOOL_SHAPED = re.compile(r"^[A-Z][a-z0-9]+[A-Z][A-Za-z0-9]*$")
 
 

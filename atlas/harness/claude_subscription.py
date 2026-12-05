@@ -28,20 +28,17 @@ if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
     from atlas.harness.openai_transport import ModelReply, ModelRequest
 
-# What the user reads when work that isn't a chat turn has no key while chats run on Claude.
 NEEDS_A_KEY = subscription_choice.NEEDS_A_KEY["claude"]
 NOT_INSTALLED = (
     "Atlas can't use your Claude subscription: Claude Code isn't on this computer. Install it and"
     " run `claude` once to sign in, or choose another in Settings › Model."
 )
-# The engine was installed without its `claude` extra, the Agent SDK a turn runs through.
 NO_AGENT_SDK = (
     "Atlas can't use your Claude subscription: this Atlas was installed without what it needs for"
     " it. In Atlas's folder run `uv sync --extra claude` and restart Atlas, or choose another in"
     " Settings › Model."
 )
 
-# What the sign-in check found of the user's own Claude Code (`check`).
 type SignIn = Literal[
     "signed-in",
     "no-agent-sdk",
@@ -51,7 +48,6 @@ type SignIn = Literal[
     "api-account",
     "unreached",
 ]
-# What Settings › Model says when the check finds the subscription can't run the user's chats.
 SIGN_IN_WORDS: dict[SignIn, str] = {
     "no-agent-sdk": (
         "This Atlas was installed without what it needs to run on your Claude plan. In Atlas's"
@@ -79,9 +75,7 @@ SIGN_IN_WORDS: dict[SignIn, str] = {
 
 logger = logging.getLogger(__name__)
 
-# Where Claude Code's installers put `claude` when it isn't on the engine's PATH: the native
-# installer (`claude.exe` on a PC, which it leaves off the PATH), the old local install, npm's own
-# folder, Homebrew and /usr/local.
+# Claude Code's install places; its native installer leaves `claude.exe` off the PATH.
 INSTALL_PLACES = (
     "~/.local/bin/claude",
     "~/.local/bin/claude.exe",
@@ -91,9 +85,7 @@ INSTALL_PLACES = (
     "/usr/local/bin/claude",
 )
 
-# What the user's Claude Code may see of the engine's environment: what it needs to find the
-# user's login (their home, their Claude Code folder, the token `claude setup-token` gave) and to
-# run. The SDK sets its own CLAUDE_CODE_ENTRYPOINT over the engine's.
+# The SDK sets its own CLAUDE_CODE_ENTRYPOINT over the engine's.
 _CLAUDE_SEES = frozenset(
     {
         "PATH",
@@ -122,7 +114,7 @@ _CLAUDE_SEES = frozenset(
     }
 )
 _CLAUDE_SEES_ALL_OF = ("LC_", "XDG_")
-# A key that would bill the turn to an account instead of the user's plan: always emptied.
+# Either would bill the turn to an API account instead of the user's plan.
 _NEVER = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
 
 

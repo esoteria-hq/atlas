@@ -58,17 +58,12 @@ from atlas.tools.registry import BROWSER_ASK_USER, ToolContext, capability_line,
 logger = logging.getLogger(__name__)
 
 TASK_CONTEXT_MARKER = "\n\n[CURRENT TASK]\n"
-# The status card's size, the user's directions kept word for word within it, and how long a
-# field or a step's outcome may be before it becomes a line and a saved result.
 NOTE_CHARS = 12_000
 DIRECTIONS_CHARS = 4_000
 FIELD_CHARS = 2_000
 LINE_CHARS = 200
-# How far back, and how many of, the cards the user dismissed that work they didn't ask for reads.
 DISMISSED_DAYS = 30
 DISMISSED_MOST = 10
-# Reviewed action outcomes say what was already sent or bought, so they are kept whole, newest
-# first, within this many characters.
 ACTIONS_CHARS = 6_000
 
 KEEP_WORKING = (
@@ -98,7 +93,6 @@ def instructions(
     zone = rep_timezone()
     now = context.clock() if context else datetime.now(UTC)  # noqa: TID251 - written before the clock rule
     saving = _Saving(current, task_sources.references(database, current))
-    # Names and sizes only, so a summarized chat still knows its notes are there to reread.
     pages = notepad.sizes(database, root.session_id)
     origin = _origin(current, root, authority.origin)
     state: dict[str, object] = {
@@ -120,8 +114,6 @@ def instructions(
         ),
         "accepted_quote": authority.accepted_quote,
         **_sending(database),
-        # The limits carried down from the original task or routine, so the run sees the
-        # boundary it keeps.
         **(
             {"inherited_scope": authority.inherited_scope}
             if authority.inherited_scope is not None
@@ -172,7 +164,6 @@ def instructions(
     return head + json.dumps(state, ensure_ascii=False)
 
 
-# Heads what other work changed on what a run works on since its task began.
 CHANGED_MEANWHILE = (
     "Since this work began, other work of Atlas changed what it works on, maybe while this work "
     "waited for it, the user or a busy model. Act on it as it is now: news a waiting card's "
@@ -188,7 +179,6 @@ def _changed_meanwhile(
     return {"changed_meanwhile": {"note": CHANGED_MEANWHILE, "changes": changes}} if changes else {}
 
 
-# Heads the changes that joined a Wake-up before it started.
 ARRIVED_WITH = (
     "More changes on this same deal arrived before this work started, so this one run is for "
     "all of them: none gets a run of its own. Read each (its thread, in its account) before you "
@@ -449,7 +439,6 @@ def _steps(
         when = f" at {at}" if at else ""
         line = f"{call_id} {tool} {status}{when}: {outcome[:LINE_CHARS]}"
         if len(outcome) > LINE_CHARS:
-            # The label the result was bounded under, so its saved whole is stored once.
             with capture_sources(initial=references):
                 path = saving.path(f"tool result {call_id}", outcome)
             line += f"… ({len(outcome)} characters, saved as {path})" if path else "…"

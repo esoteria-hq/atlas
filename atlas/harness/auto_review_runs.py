@@ -27,7 +27,6 @@ from atlas.tools.registry import (
     works_a_screen,
 )
 
-# The routine saves that carry where the write came from.
 _ROUTINE_WRITES = frozenset({"create", "update"})
 
 
@@ -110,7 +109,6 @@ def _write_provenance(call: ReviewedCall, context: ToolContext) -> WriteProvenan
     return "user" if context.run.users_words else "untrusted"
 
 
-# What a routine call changes, by the field it names and the saved routine's own.
 _ROUTINE_FIELDS = {
     "name": "name",
     "prompt": "prompt",
@@ -118,7 +116,6 @@ _ROUTINE_FIELDS = {
     "trigger": "trigger",
     "ends_at": "ends_at",
 }
-# The calls that change or start a routine already saved.
 _SAVED_ROUTINE_CALLS = frozenset({"update", "resume", "run"})
 
 

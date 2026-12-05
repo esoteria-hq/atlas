@@ -50,8 +50,7 @@ from atlas.store.usage import Usage
 
 logger = logging.getLogger(__name__)
 
-# Atlas's efforts as Gemini's `thinkingLevel`: every Gemini model offered takes low, medium and
-# high; none turns thinking off on Gemini 3 or 4 (aistudio.google.com/docs/openai).
+# Every Gemini model offered takes low, medium and high; none turns thinking off on Gemini 3 or 4.
 _LEVELS: dict[Effort, str] = {
     "none": "low",
     "minimal": "low",
@@ -61,13 +60,9 @@ _LEVELS: dict[Effort, str] = {
     "xhigh": "high",
     "max": "high",
 }
-# The reasoning item a thought signature is stored as, `call_id` naming the call it came on, ""
-# for the reply's words.
 SIGNATURE = "thought_signature"
-# What Google takes in place of a signature on a call it didn't make (aistudio.google.com/docs/
-# thought-signatures, FAQs).
+# What Google takes in place of a signature on a call it didn't make.
 _UNSIGNED = "skip_thought_signature_validator"
-# The finish reasons of a reply Gemini withheld.
 _WITHHELD = frozenset(
     {"SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "LANGUAGE", "OTHER"}
 )
@@ -78,8 +73,7 @@ _TOO_LONG_FOR_USER = (
 )
 _CUT_OFF = "Atlas's reply was cut off before it finished."
 _DECLINED = "The model declined to answer this. Try asking another way."
-# Where a free tier's day is counted: its requests a day renew at midnight Pacific time
-# (aistudio.google.com/docs/rate-limits).
+# A free tier's requests a day renew at midnight Pacific time.
 _PACIFIC = ZoneInfo("America/Los_Angeles")
 _RPC = "type.googleapis.com/google.rpc."
 
@@ -377,8 +371,8 @@ class GenerateContentTransport:
             for violation in cast(list[JsonObject], detail.get("violations") or [])
         ]
         if violations and all(str(v.get("quotaValue") or "0") == "0" for v in violations):
-            # Google answers a model its free tier doesn't include with every quota at once,
-            # none with a value ("limit: 0"): no wait renews it, so the user must choose.
+            # Google answers a model its free tier doesn't include with every quota at once, none
+            # with a value.
             return ModelNotSetUp(
                 f"{self._name}'s free tier doesn't include {self.model}. Choose another"
                 f" {self._name} model in Settings › Model, or turn on billing for your key in"

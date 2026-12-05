@@ -16,25 +16,16 @@ from atlas.store import comebacks, next_checks, open_items, tasks
 from atlas.store.sessions import active_messages
 from atlas.tools.registry import concrete_call, parse_arguments
 
-# Its last line, read as the model decides: the look comes first, whatever it decides (live runs
-# 2026-11-16: a page's price dropped and 3 of 3 Comebacks said "nothing changed" unread).
 WOKEN = (
     "[Atlas note, not from the user] This turn owes no reply. Before you decide, re-read each "
     "source the item and this note name (reads only, nothing sent); then send one only when "
     'Proactivity\'s "When you come back to a quiet chat" calls for it.'
 )
-# An item that names no sources still has what its chat read: a Comeback told only "none
-# recorded" read nothing and stayed quiet (live re-drive 2026-11-16, P3 BERG-cb1), and one told to
-# "re-read what this chat used" read one of the two pages (live run 2026-11-17, Turku). So the
-# note names the chat's own reads, the newest few (`_reads`), and falls back to these words when
-# it has none.
 UNSOURCED = (
     "none recorded; re-read what this chat used (the pages, files or threads in its earlier turns)."
 )
 READ_HERE = "none recorded; re-read each thing this chat read:"
-# The most of the chat's reads the note names, the newest.
 _READS_NAMED = 6
-# The most of what an earlier Comeback said that the note repeats.
 _SAID_CHARS = 300
 
 
@@ -111,9 +102,6 @@ def _item(connection: sqlite3.Connection, item_id: str) -> str:
     return " ".join(parts)
 
 
-# How long before an item's deadline a Comeback is told to say so: the engine carries it, not
-# the model's arithmetic (live run 2026-11-17-01-59-13-1892, Tartu: reminded 63 minutes out, then
-# silent 20 minutes out, "I already told them the deadline once").
 _LAST_HOUR = 3600
 
 
@@ -145,7 +133,6 @@ def _since(
     if wrote is None:
         return "The user hasn't written here."
     came = comebacks.earlier(connection, task.session_id, since=wrote, besides=task.id)
-    # Only a Comeback that wrote uses up the one reminder; a silent one only looked.
     said = [words for each in came if (words := comebacks.said(connection, each))]
     times = "1 time" if len(said) == 1 else f"{len(said)} times"
     last = f'; the last time you said: "{said[-1][:_SAID_CHARS]}"' if said else ""
