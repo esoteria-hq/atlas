@@ -103,9 +103,7 @@ def test_piped_it_runs_the_installer_and_steps_of_the_commit_main_is_on(
     linux = computer(tmp_path)
 
     with github(refs, MAIN_COMMIT) as hub:
-        piped = linux.pipe(
-            hub.piped, "--from", str(linux.source), "--machine", REAL_PORTS=str(hub.port)
-        )
+        piped = linux.pipe(hub.piped, "--from", str(linux.source), "--machine", **hub.reach)
 
     assert piped.returncode == 0, piped.stdout + piped.stderr
     assert lines(piped.stdout)[-1] == ["done", "http://127.0.0.1:8700"]
@@ -149,7 +147,7 @@ def test_piped_with_no_ref_it_fetches_atlass_code_at_the_commit_main_is_on(
     refs = GITHUB_REFS.replace(MAIN_COMMIT.encode(), at_main.encode())
 
     with github(refs, at_main) as hub:
-        piped = linux.pipe(hub.piped, *flags, "--machine", REAL_PORTS=str(hub.port))
+        piped = linux.pipe(hub.piped, *flags, "--machine", **hub.reach)
 
     assert piped.returncode == 0, piped.stdout + piped.stderr
     assert ["note", f"Atlas {at_main[:7]}"] in lines(piped.stdout)
@@ -165,7 +163,7 @@ def test_piped_where_github_names_no_commit_for_main_it_ends_6_and_fetches_nothi
     refs = GITHUB_REFS.replace(b" refs/heads/main\n", b" refs/heads/trunk\n")
 
     with github(refs, MAIN_COMMIT) as hub:
-        piped = linux.pipe(hub.piped, *flags, REAL_PORTS=str(hub.port))
+        piped = linux.pipe(hub.piped, *flags, **hub.reach)
 
     assert piped.returncode == 6, piped.stdout + piped.stderr
     says = (
@@ -187,7 +185,7 @@ def test_piped_where_a_file_at_main_cant_be_fetched_it_says_which_and_ends_6(
     linux = computer(tmp_path)
 
     with github(GITHUB_REFS, MAIN_COMMIT, missing=(missing,)) as hub:
-        piped = linux.pipe(hub.piped, "--machine", REAL_PORTS=str(hub.port))
+        piped = linux.pipe(hub.piped, "--machine", **hub.reach)
 
     assert piped.returncode == 6, piped.stdout + piped.stderr
     at = f"{hub.address}/files/{MAIN_COMMIT}/scripts"
@@ -204,15 +202,14 @@ def test_piped_where_a_file_at_main_cant_be_fetched_it_says_which_and_ends_6(
 def test_piped_with_no_network_to_github_it_says_so_and_ends_6(tmp_path: Path) -> None:
     linux = computer(tmp_path)
     with github(GITHUB_REFS, MAIN_COMMIT) as hub:
-        script, port = hub.piped, hub.port
+        script, address, reach = hub.piped, hub.address, hub.reach
 
-    piped = linux.pipe(script, "--machine", REAL_PORTS=str(port))
+    piped = linux.pipe(script, "--machine", **reach)
 
     assert piped.returncode == 6, piped.stdout + piped.stderr
     [failed] = lines(piped.stdout)
     assert failed[2].startswith(
-        f"couldn't find the commit Atlas's main branch is on at http://127.0.0.1:{port}{LOOKUP}:"
-        " curl: (7) "
+        f"couldn't find the commit Atlas's main branch is on at {address}{LOOKUP}: curl: (7) "
     ), failed
 
 
@@ -235,4 +232,33 @@ def test_steps_named_at_an_address_that_isnt_https_are_refused(
             " address or a folder.",
         ]
     ]
+    assert not (linux.install_dir / ".atlas-install").exists()
+
+
+@pytest.mark.parametrize("fetch", ["lookup", "install.sh", "chrome.sh"])
+def test_piped_a_fetch_redirected_to_plain_http_is_refused_and_ends_6(
+    tmp_path: Path, fetch: str
+) -> None:
+    """The plain http address a fetch is sent to serves the same files, so only fetching over
+    https alone stops it."""
+    linux = computer(tmp_path)
+    at = f"/files/{MAIN_COMMIT}/scripts"
+    path, says = {
+        "lookup": (LOOKUP, "couldn't find the commit Atlas's main branch is on at {}"),
+        "install.sh": (f"{at}/install.sh", "couldn't fetch install.sh from {}"),
+        "chrome.sh": (
+            f"{at}/install-unix/chrome.sh",
+            f"couldn't read its own steps from {{}}{at}/install-unix (chrome.sh)",
+        ),
+    }[fetch]
+
+    with github(GITHUB_REFS, MAIN_COMMIT, to_plain=(path,)) as hub:
+        piped = linux.pipe(hub.piped, "--from", str(linux.source), "--machine", **hub.reach)
+
+    assert piped.returncode == 6, piped.stdout + piped.stderr
+    [failed] = lines(piped.stdout)
+    where = hub.address if fetch == "chrome.sh" else f"{hub.address}{path}"
+    assert failed[:2] == ["failed", "6"], failed
+    assert failed[2].startswith(f'{says.format(where)}: curl: (1) Protocol "http" '), failed
+    assert hub.plain_requests == []
     assert not (linux.install_dir / ".atlas-install").exists()

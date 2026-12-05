@@ -8,6 +8,8 @@ test writes another into its os-release (`Computer.os_release`), and it is no co
 test puts a container's mark in its `system_root`."""
 
 import contextlib
+import datetime
+import ipaddress
 import os
 import random
 import re
@@ -15,14 +17,21 @@ import shlex
 import shutil
 import signal
 import socket
+import ssl
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from collections.abc import Generator
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.x509.oid import NameOID
 
 from tests.waits import HANG_GUARD
 
@@ -152,7 +161,7 @@ exit 0
 host_curl="$(dirname "$FAKES")/host-tools/curl"
 for arg in "$@"; do
   for real in ${REAL_PORTS:-}; do
-    case "$arg" in http://127.0.0.1:"$real"/*) exec "$host_curl" "$@" ;; esac
+    case "$arg" in http*://127.0.0.1:"$real"/*) exec "$host_curl" "$@" ;; esac
   done
 done
 while [ $# -gt 0 ]; do
@@ -176,8 +185,8 @@ case "${url:-}" in
     [ -n "${authorized:-}" ] && printf 200 || printf 401
     exit 0 ;;
 esac
-# The Linux app's feed, its signature and AppImage are LINUX_FEED, LINUX_FEED_SIG and LINUX_APP
-# when a test gives them; else nothing is there (curl -f's 22).
+# The Linux app's feed, its signature and AppImage are LINUX_FEED, LINUX_FEED_SIG and LINUX_APP,
+# and uv's release UV_RELEASE, when a test gives them; else nothing is there (curl -f's 22).
 if [ "${out:-/dev/null}" != /dev/null ]; then
   echo "download $url" >> "$LOG"
   case "$url" in
@@ -185,6 +194,7 @@ if [ "${out:-/dev/null}" != /dev/null ]; then
     */latest-linux*.yml.sig)
       [ -n "${LINUX_FEED_SIG:-}" ] && cp "$LINUX_FEED_SIG" "$out" && exit 0; exit 22 ;;
     *.AppImage) [ -n "${LINUX_APP:-}" ] && cp "$LINUX_APP" "$out" && exit 0; exit 22 ;;
+    */astral-sh/uv/*) [ -n "${UV_RELEASE:-}" ] && cp "$UV_RELEASE" "$out" && exit 0 ;;
   esac
   echo "not chrome" > "$out"
   exit 0
@@ -599,43 +609,100 @@ GITHUB_FILES = "https://raw.githubusercontent.com/esoteria-hq/atlas"
 
 @dataclass
 class GitHub:
-    """GitHub as a piped install.sh reaches it, served here: `refs` as main's info/refs reply, and
-    this checkout's install.sh and steps at `commit`. `piped` is install.sh as GitHub serves it by
-    name, with the stand-in's addresses for GitHub's; the fake curl asks the stand-in itself once
-    its `port` is in REAL_PORTS. Every request's path is kept, in order, in `requests`."""
+    """GitHub as a piped install.sh reaches it, served here over https: `refs` as main's info/refs
+    reply, and this checkout's install.sh and steps at `commit`. `piped` is install.sh as GitHub
+    serves it by name, with the stand-in's addresses for GitHub's. `reach` is what the computer
+    needs to reach it: its port in REAL_PORTS, so the fake curl asks it with the host's curl, and
+    its certificate as curl's CURL_CA_BUNDLE. Every request's path is kept, in order, in
+    `requests`; `plain` is the same files over plain http, its requests in `plain_requests`."""
 
     piped: str
     requests: list[str]
     address: str
     port: int
+    reach: dict[str, str]
+    plain: str
+    plain_requests: list[str]
+
+
+def self_signed(folder: Path) -> tuple[Path, Path]:
+    """A certificate for 127.0.0.1 and its key, in `folder`."""
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "127.0.0.1")])
+    now = datetime.datetime.now(datetime.UTC)
+    certificate = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - datetime.timedelta(minutes=5))
+        .not_valid_after(now + datetime.timedelta(hours=1))
+        .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+        .add_extension(
+            x509.SubjectAlternativeName([x509.IPAddress(ipaddress.ip_address("127.0.0.1"))]),
+            critical=False,
+        )
+        .sign(key, hashes.SHA256())
+    )
+    cert_file, key_file = folder / "github.pem", folder / "github.key"
+    cert_file.write_bytes(certificate.public_bytes(serialization.Encoding.PEM))
+    key_file.write_bytes(
+        key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        )
+    )
+    return cert_file, key_file
 
 
 @contextlib.contextmanager
-def github(refs: bytes, commit: str, missing: tuple[str, ...] = ()) -> Generator[GitHub]:
+def github(
+    refs: bytes, commit: str, missing: tuple[str, ...] = (), to_plain: tuple[str, ...] = ()
+) -> Generator[GitHub]:
     """GitHub's stand-in, with the files `missing` names (`install.sh`, or `<step>.sh`) not found
-    at `commit`."""
+    at `commit`, and the paths `to_plain` names redirected to the same path over plain http."""
     files: dict[str, bytes] = {}
 
-    class Answers(BaseHTTPRequestHandler):
-        def do_GET(self) -> None:
-            seen.requests.append(self.path)
-            body = files.get(self.path)
-            self.send_response(200 if body is not None else 404)
-            self.end_headers()
-            self.wfile.write(body or b"Not Found")
+    def answers(requests: list[str], secure: bool) -> type[BaseHTTPRequestHandler]:
+        class Answers(BaseHTTPRequestHandler):
+            def do_GET(self) -> None:
+                requests.append(self.path)
+                if secure and self.path in to_plain:
+                    self.send_response(302)
+                    self.send_header("Location", f"{seen.plain}{self.path}")
+                    self.end_headers()
+                    return
+                body = files.get(self.path)
+                self.send_response(200 if body is not None else 404)
+                self.end_headers()
+                self.wfile.write(body or b"Not Found")
 
-        def log_message(self, format: str, *args: object) -> None:
-            pass
+            def log_message(self, format: str, *args: object) -> None:
+                pass
 
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Answers)
+        return Answers
+
+    held = Path(tempfile.mkdtemp(prefix="atlas-github-"))
+    cert_file, key_file = self_signed(held)
+    requests: list[str] = []
+    plain_requests: list[str] = []
+    server = ThreadingHTTPServer(("127.0.0.1", 0), answers(requests, secure=True))
+    tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    tls.load_cert_chain(cert_file, key_file)
+    server.socket = tls.wrap_socket(server.socket, server_side=True)
+    plain_server = ThreadingHTTPServer(("127.0.0.1", 0), answers(plain_requests, secure=False))
     port = server.server_address[1]
-    address = f"http://127.0.0.1:{port}"
+    address = f"https://127.0.0.1:{port}"
     script = (
         SCRIPT.read_text()
         .replace(GITHUB_REPOSITORY, f"{address}/repository")
         .replace(GITHUB_FILES, f"{address}/files")
     )
-    seen = GitHub(script, [], address, port)
+    reach = {"REAL_PORTS": str(port), "CURL_CA_BUNDLE": str(cert_file)}
+    plain = f"http://127.0.0.1:{plain_server.server_address[1]}"
+    seen = GitHub(script, requests, address, port, reach, plain, plain_requests)
     at = f"/files/{commit}/scripts"
     files["/repository.git/info/refs?service=git-upload-pack"] = refs
     files[f"{at}/install.sh"] = script.encode()
@@ -643,8 +710,11 @@ def github(refs: bytes, commit: str, missing: tuple[str, ...] = ()) -> Generator
         files[f"{at}/install-unix/{part.name}"] = part.read_bytes()
     for name in missing:
         del files[f"{at}/install.sh" if name == "install.sh" else f"{at}/install-unix/{name}"]
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    for serving in (server, plain_server):
+        threading.Thread(target=serving.serve_forever, daemon=True).start()
     try:
         yield seen
     finally:
         server.shutdown()
+        plain_server.shutdown()
+        shutil.rmtree(held, ignore_errors=True)
