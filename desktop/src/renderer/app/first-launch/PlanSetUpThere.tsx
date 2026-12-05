@@ -11,7 +11,6 @@ import type { PlanName } from "../../../shared/self-hosting";
 import { CopyKey } from "../../components/copy-key";
 import { TakeoverFoot, TakeoverFrame } from "../../components/takeover";
 import { Button } from "../../components/ui/button";
-import { deviceWord } from "../../lib/platform";
 import { Commands } from "../settings";
 import { PLAN_WORDS, type RowAt, Step } from "./PlanSetUp";
 
@@ -96,7 +95,7 @@ export function PlanSetUpThere({
                 {there(program.sign_in)}
                 {name === "claude"
                   ? "Then sign in with your Claude plan, and paste the token it prints here."
-                  : `Then open the page it shows, on this ${deviceWord()} or any computer, and enter its code.`}
+                  : "Then open the page it shows, here or on any computer, and enter its code."}
               </>
             ) : undefined
           }

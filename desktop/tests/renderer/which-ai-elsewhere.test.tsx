@@ -120,7 +120,7 @@ describe("Which AI with Atlas on another computer", () => {
     expect(within(signIn).getByText("codex login --device-auth")).toBeVisible();
     expect(signIn).toHaveTextContent("On Mac mini, run:codex login --device-auth");
     expect(signIn).toHaveTextContent(
-      "Then open the page it shows, on this Mac or any computer, and enter its code.",
+      "Then open the page it shows, here or on any computer, and enter its code.",
     );
     const use = screen.getByRole("button", { name: "Use my ChatGPT plan" });
     expect(use).toBeDisabled();
