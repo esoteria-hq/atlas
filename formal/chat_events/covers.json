@@ -1,5 +1,5 @@
 {
-  "sync": "efbc7273dc46cc2528827871d87164c53a2be424",
+  "sync": "19dcbecdec01ef13c2ac0b7d77004f167fb859b0",
   "skill": "formal-chat-socket",
   "covers": {
     "desktop/src/shared/followed-sessions.ts": {

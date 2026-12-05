@@ -1,5 +1,5 @@
 {
-  "sync": "efbc7273dc46cc2528827871d87164c53a2be424",
+  "sync": "19dcbecdec01ef13c2ac0b7d77004f167fb859b0",
   "skill": "formal-card-group-press",
   "covers": {
     "atlas/api/group_presses.py": {
@@ -10,9 +10,9 @@
     },
     "atlas/api/approval_cards.py": {
       "ApprovalDesk.decide": "f36bff7af8dbf4de",
-      "ApprovalDesk.dismiss": "46c7d5daf9dcf76a",
+      "ApprovalDesk.dismiss": "47d35e0d621d8831",
       "ApprovalDesk._try_again": "4d414ae1b46d38a0",
-      "ApprovalDesk._execute": "2ccc88961df7e60b",
+      "ApprovalDesk._execute": "33c201989889f7e3",
       "ApprovalDesk._ended_quietly": "5c47fb32295c01b6",
       "ApprovalDesk._written": "3dd1999c6e4cdb59"
     }

@@ -1,12 +1,12 @@
 {
-  "sync": "efbc7273dc46cc2528827871d87164c53a2be424",
+  "sync": "19dcbecdec01ef13c2ac0b7d77004f167fb859b0",
   "skill": "formal-money",
   "covers": {
     "atlas/api/approval_cards.py": {
       "ApprovalDesk.decide": "f36bff7af8dbf4de",
       "ApprovalDesk._try_again": "4d414ae1b46d38a0",
-      "ApprovalDesk.dismiss": "46c7d5daf9dcf76a",
-      "ApprovalDesk._execute": "2ccc88961df7e60b",
+      "ApprovalDesk.dismiss": "47d35e0d621d8831",
+      "ApprovalDesk._execute": "33c201989889f7e3",
       "ApprovalDesk._carry_out": "ad618c6590aa5be9"
     },
     "atlas/approvals/approvals.py": {
@@ -20,7 +20,7 @@
       "check_approval": "363928745a3dd003"
     },
     "atlas/approvals/spend_approval.py": {
-      "check": "43dd0b07cd1dd09e"
+      "check": "04323c579ec28ae9"
     },
     "atlas/store/passkeys.py": {
       "take": "ad5b5e22c7c31a10"

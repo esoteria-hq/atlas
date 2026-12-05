@@ -1,16 +1,16 @@
 {
-  "sync": "efbc7273dc46cc2528827871d87164c53a2be424",
+  "sync": "19dcbecdec01ef13c2ac0b7d77004f167fb859b0",
   "skill": "formal-chat-cards",
   "covers": {
     "atlas/api/approval_cards.py": {
       "ApprovalDesk.decide": "f36bff7af8dbf4de",
       "ApprovalDesk.typed_yes": "6d35e1f33570849c",
       "ApprovalDesk._try_again": "4d414ae1b46d38a0",
-      "ApprovalDesk.dismiss": "46c7d5daf9dcf76a",
-      "ApprovalDesk._execute": "2ccc88961df7e60b",
+      "ApprovalDesk.dismiss": "47d35e0d621d8831",
+      "ApprovalDesk._execute": "33c201989889f7e3",
       "ApprovalDesk._look_again": "9ec669ce20e08ece",
       "ApprovalDesk.carry_on": "b79d450499eeb17e",
-      "ApprovalDesk._recover_send": "9371758bb7e922b6",
+      "ApprovalDesk._recover_send": "e408939b753ec161",
       "ApprovalDesk.turn_ended": "5cc04ad6cb9eb413"
     },
     "atlas/api/chat_wakes.py": {
