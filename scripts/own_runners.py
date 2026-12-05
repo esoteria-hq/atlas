@@ -1,25 +1,11 @@
 """Where a run's Linux checks run: on our own CI machine while it is up, however long its line,
 else on GitHub-hosted runners (docs/adr/2026-11-28-a-run-waits-for-our-own-ci-machine.md,
-docs/adr/2026-11-30-cis-other-linux-checks-run-on-our-own-ci-machine-too.md). ci.yml's `changes`
-job runs this last, when the repository variable OWN_RUNNERS is `on`: the engine test shards it
-gives the machine, and the jobs it names the machine for (`machine=`), run on the machine's
-runner label and wait there for a slot.
+docs/adr/2026-11-30-cis-other-linux-checks-run-on-our-own-ci-machine-too.md).
 
-The machine is up while one of its runners is online. A job that has waited for it longer than
-STUCK while nothing runs on it means it is down though its runners still show online, and that
-leaves the shards on GitHub-hosted runners.
-
-A read that fails or is slow is asked again while there is time. A list of runners still
-unread at DEADLINE, any other error or a missing token leaves every job on GitHub-hosted runners:
-ci.yml takes the plan `pick` wrote. The job list is read only while the roster shows online runners
-and none is busy. If that read fails, the runners' answer stands.
-
-    python3 scripts/own_runners.py    reads SHARDS (the plan), GH_TOKEN, RUNNERS_TOKEN,
-                                      HEAD_REPOSITORY and the run's own variables; writes
-                                      `shards=` and, while the machine is up, `machine=` to
-                                      $GITHUB_OUTPUT, never for a fork's pull request
-
-Standard library only, so the job needs no install.
+python3 scripts/own_runners.py    reads SHARDS (the plan), GH_TOKEN, RUNNERS_TOKEN,
+HEAD_REPOSITORY and the run's own variables; writes
+`shards=` and, while the machine is up, `machine=` to
+$GITHUB_OUTPUT, never for a fork's pull request
 """
 
 from __future__ import annotations
@@ -35,8 +21,7 @@ from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import UTC, datetime
 from typing import Any
 
-# The label our machine's runners carry (infra/ci-runner/setup.sh), and what a shard's name and
-# its kept times' name say when it runs there: `python-tests (3/8 own)`, `engine-test-times-own-3`.
+# The label our machine's runners carry (infra/ci-runner/setup.sh).
 LABEL = "atlas-ci"
 OWN = " own"
 OWN_SHARD = "own-"
@@ -93,8 +78,7 @@ def routed(shards: list[dict[str, str]]) -> list[dict[str, str]]:
 
 def _patient(get: Get, until: float) -> Get:
     """`get`, asked again after a slow answer, a lost connection or GitHub's own error, while
-    another try fits before `until` (time.monotonic): one such read sent a whole run to Blacksmith
-    (run 46247174739, 29 Nov). An answer GitHub means, a 403 for a wrong token, is never retried."""
+    another try fits before `until`; a 403 for a wrong token is never retried."""
 
     def asked(path: str, token: str) -> Json:
         while True:
@@ -113,7 +97,6 @@ def _patient(get: Get, until: float) -> Get:
 def _asked[K](
     pool: ThreadPoolExecutor, get: Get, paths: dict[K, tuple[str, str]], until: float
 ) -> dict[K, Json]:
-    """Each path's answer, asked side by side with its token; TimeoutError past `until`."""
     futures = {key: pool.submit(get, path, token) for key, (path, token) in paths.items()}
     _, late = wait(futures.values(), timeout=max(0.0, until - time.monotonic()))
     if late:
@@ -124,7 +107,6 @@ def _asked[K](
 def _line(
     pool: ThreadPoolExecutor, get: Get, token: str, repo: str, run: int, until: float
 ) -> list[Json]:
-    """The jobs of ci.yml's other runs in progress or queued."""
     runs = f"repos/{repo}/actions/workflows/ci.yml/runs?per_page=100&status="
     listed = _asked(
         pool, get, {status: (runs + status, token) for status in ("in_progress", "queued")}, until

@@ -1,11 +1,6 @@
 """The desktop's test shards together ran every desktop test file, each once.
 
-Each shard of `scripts/check desktop-tests --shard=i/n` writes JUnit for its files (TEST_JUNIT_DIR),
-which CI keeps. A file no shard ran would pass silently: this reads every shard's results and
-fails naming each test file that ran in none, or in more than one, against the files the desktop's
-runner covers (`node desktop/scripts/test.mjs --list`).
-
-    python3 scripts/desktop_shards_ran.py <folder holding every shard's JUnit>
+python3 scripts/desktop_shards_ran.py <folder holding every shard's JUnit>
 """
 
 from __future__ import annotations

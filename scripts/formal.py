@@ -1,23 +1,9 @@
 """Atlas's formal models (`formal/`): installs the pinned model checker, checks each model, shows
 each one can fail, and holds the code each model describes to the model.
 
-Each model is a folder `formal/<name>/` holding the model, a TLA+ spec (`<Model>.tla` and
-`<Model>.cfg`, checked by TLC) or a Lean file (`<Model>.lean`, its proofs checked by Lean),
-with `breaks.json` and `covers.json`, and for a Lean model the `table.json` its `main` prints:
-
-- `breaks.json`: edits to the model, each the way the code could break, and the property TLC
-  must then find violated, or the theorem whose proof must then fail. A model none of whose
-  breaks fail proves nothing.
-- `table.json`: a Lean model's answers on representative cases, which a Python test holds the
-  real code to; `check` fails when it is not what the model prints.
-- `covers.json`: the code the model describes, by file or function, with a hash of each and the
-  commit it was last confirmed against. A covered piece of code that changed fails `covers`
-  until the model is brought in line (`/maintain-formal-verification-skill`) and the record is
-  refreshed with `covers --update`.
-
-    python scripts/formal.py install            pinned Java, TLC and Lean, in ~/.cache/atlas-formal
-    python scripts/formal.py check [--jobs N] [model...]   each model passes and catches its breaks
-    python scripts/formal.py covers [--update]  the covered code is what each model last described
+python scripts/formal.py install            pinned Java, TLC and Lean, in ~/.cache/atlas-formal
+python scripts/formal.py check [--jobs N] [model...]   each model passes and catches its breaks
+python scripts/formal.py covers [--update]  the covered code is what each model last described
 """
 
 from __future__ import annotations
@@ -105,7 +91,6 @@ def _pinned(table: dict[tuple[str, str], Download], what: str) -> Download:
 
 
 def _fetched(download: Download) -> Path:
-    """The file `download` names, from the cache or fetched into it, its hash checked."""
     path = CACHE / download.sha256 / download.url.rsplit("/", 1)[-1]
     if path.exists():
         return path
@@ -126,8 +111,6 @@ def _fetched(download: Download) -> Path:
 
 
 def _unpacked(download: Download, name: str, unpack: Callable[[Path, Path], None]) -> Path:
-    """The folder `download` unpacks to, from the cache or fetched, unpacked and its archive
-    deleted, so the cache keeps one copy."""
     folder = CACHE / download.sha256 / name
     if folder.exists():
         return folder
@@ -354,8 +337,6 @@ def covered_source(root: Path, path: str, name: str) -> str:
 
 
 def _typescript_member(text: str, path: str, name: str) -> str:
-    """`Class.method` in a TypeScript file: from the method's first line to the brace that closes
-    it at the same indent (the formatter's layout)."""
     cls, method = name.split(".")
     lines = text.splitlines()
     starts = [i for i, line in enumerate(lines) if re.match(rf"export class {cls}\b", line)]

@@ -54,8 +54,7 @@ class Target:
     manifest: str
     # The update payload's ending, which the manifest must list.
     payload: str
-    # Whether only a code-signed build may be published: Linux has no code signature, and Windows
-    # is signed once there is a certificate, as its stamp says (scripts/windows-release.mjs).
+    # Whether only a code-signed build may be published (Linux has no code signature).
     signature_required: bool
     # Whether the feed must carry Esoteria's signature beside it: Linux's, for want of a code one.
     feed_signed: bool
@@ -171,7 +170,6 @@ def sign_feeds(root: Path, targets: tuple[Target, ...], key: Ed25519PrivateKey) 
 
 
 def _signed_feed(feed: Path, keys: tuple[Ed25519PublicKey, ...]) -> Path:
-    """The feed's signature, when a key the apps carry verifies it."""
     if not keys:
         raise ValueError(f"no key in {KEYS_FILE} to check a Linux feed's signature against")
     path = signature_path(feed)
@@ -338,7 +336,6 @@ def publish(plan: ReleasePlan, bucket: str, prefix: str) -> None:
                 "no-cache,max-age=0",
                 *condition,
             )
-            # After its feed: a feed whose conditional write failed keeps its old signature.
             if manifest.signature:
                 aws(
                     "put-object",
@@ -353,7 +350,6 @@ def publish(plan: ReleasePlan, bucket: str, prefix: str) -> None:
                     "--cache-control",
                     "no-cache,max-age=0",
                 )
-        # Last, once the channel names the version: the Download button's newest, replaced each time
         for installer in plan.latest:
             saved_as = "Atlas" + Path(installer.key).suffix
             aws(
@@ -376,7 +372,6 @@ def publish(plan: ReleasePlan, bucket: str, prefix: str) -> None:
 
 
 def _follows(plan: ReleasePlan, published: dict[str, Any]) -> None:
-    """Refuse a release that would take a channel back, or give a published version other bytes."""
     if stable_version(published["version"]) > stable_version(plan.version):
         raise ValueError("stable promotion cannot downgrade")
     if published["version"] == plan.version and published["releaseName"] != plan.commit:
@@ -407,7 +402,6 @@ def publish_to_folder(plan: ReleasePlan, folder: Path, prefix: str = "") -> None
 
 
 def _put(source: Path, path: Path) -> None:
-    """Writes `source` at `path` whole: a server reading it never sees half a file."""
     path.parent.mkdir(parents=True, exist_ok=True)
     partial = path.with_name(path.name + ".partial")
     shutil.copyfile(source, partial)

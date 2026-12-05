@@ -132,9 +132,7 @@ export type DeviceAsk = {
   };
 }[DeviceMethod];
 """
-# The answers read with a guard (desktop/src/shared/gateway-answer.ts): the gateway's, which a
-# desktop or website of another version reads. The engine's frames are trusted as sent, since a
-# guard that wrongly refused one would stop the app.
+# The answers read with a guard (desktop/src/shared/gateway-answer.ts): the gateway's.
 _GUARDED: tuple[type[BaseModel], ...] = (
     AccountView,
     PlanView,
@@ -271,9 +269,6 @@ def _json_rpc() -> str:
 
 
 def _screen_constants() -> list[str]:
-    """What the desktop's Screen reads of the cloud computer: the tools whose steps it follows,
-    the helpers a hand-off puts on it, and the states that say what the ready computer is doing
-    rather than its stage."""
     return [
         "/** The tools whose steps put something on the cloud computer's screen"
         " (atlas.browser_state), and the one that hands it to the user, by the names the engine"
@@ -364,7 +359,6 @@ def _message_file_kinds() -> list[str]:
 
 def _exports(module: types.ModuleType) -> list[Any]:
     def defined_here(value: Any) -> bool:
-        # A model named `_X` is the module's own base for the models it shares fields with.
         if getattr(value, "__name__", "").startswith("_"):
             return False
         if isinstance(value, TypeAliasType):
@@ -427,8 +421,6 @@ def _alias(name: str, ts: str, members: list[str] | None = None) -> str:
 
 
 def _members(annotation: Any) -> list[str] | None:
-    """A union's or a Literal's members as TypeScript, each once (an Annotated one's too); None
-    for anything else."""
     origin, args = get_origin(annotation), get_args(annotation)
     if origin is Annotated:
         return _members(args[0])
@@ -469,13 +461,10 @@ def _ts(annotation: Any) -> str:
 
 
 def _in_contracts(alias: TypeAliasType) -> bool:
-    """Whether a contracts module defines `alias`, so the output names it; an alias from outside
-    (`atlas.card_kinds.CardKind`) is written out where it is used."""
     return (alias.__module__ or "").startswith(contracts.__name__)
 
 
 def _kind_facts() -> list[str]:
-    """Each card kind's facts the app reads, one object per kind, as Prettier lays it out."""
     lines: list[str] = []
     for kind in KINDS:
         each = facts(kind)
@@ -493,8 +482,6 @@ def _kind_facts() -> list[str]:
 
 
 def _app_sites_entry(app: str, hosts: tuple[str, ...]) -> list[str]:
-    """One app's line of `APP_SITES`, its hosts one a line when they don't fit on one, as Prettier
-    writes it."""
     one_line = f"  {_key(app)}: [{', '.join(_literal(host) for host in hosts)}],"
     if len(one_line) <= 100:
         return [one_line]
@@ -502,7 +489,6 @@ def _app_sites_entry(app: str, hosts: tuple[str, ...]) -> list[str]:
 
 
 def _key(name: str) -> str:
-    """A property name, quoted only when it isn't an identifier (as Prettier writes it)."""
     return name if re.fullmatch(r"[A-Za-z_$][A-Za-z0-9_$]*", name) else _literal(name)
 
 
@@ -521,7 +507,6 @@ def _wrap(ts: str) -> str:
 
 
 def _method(key: str, params: str, result: str) -> list[str]:
-    """A method's line in RpcMethods, broken over lines as Prettier breaks one too long."""
     line = f"  {key}: {{ params: {params}; result: {result} }};"
     if len(line) <= _PRINT_WIDTH:
         return [line]
@@ -566,7 +551,6 @@ class Guards:
         )
 
     def _guard(self, annotation: Any) -> str:
-        """The guard for `annotation`, writing the guards of the named things it holds first."""
         origin, args = get_origin(annotation), get_args(annotation)
         if annotation in _GUARD_OF:
             return self._check(_GUARD_OF[annotation])

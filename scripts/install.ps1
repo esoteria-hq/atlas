@@ -5,13 +5,8 @@
 #   powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/esoteria-hq/atlas/main/scripts/install.ps1 | iex"
 #   powershell -ExecutionPolicy Bypass -File install.ps1 -From C:\code\atlas -NoBrowser
 #
-# It takes install.sh's flags in either spelling (-NoBrowser or --no-browser), never asks, keeps
-# its exit codes and -Machine lines, and writes the files the app reads (.atlas-install, settings,
-# the profile's client.json). The engine and Atlas's Chrome run as two Scheduled Tasks of the
-# user's own, started at sign-in by scripts/windows_service.py, which starts each again whenever
-# it ends; the tasks also fire every minute, which does nothing while one runs and starts it again
-# if its service runner itself was stopped. Written for Windows PowerShell 5.1, which every
-# Windows 10 and 11 PC has, and kept to ASCII, which it reads a file without a BOM as.
+# It takes install.sh's flags in either spelling, never asks, and keeps its exit codes and lines.
+# Written for Windows PowerShell 5.1 and kept to ASCII, which it reads a file without a BOM as.
 #
 # Exit codes: 0 done; 1 a step failed (its lines are in install.log); 2 a flag it doesn't know;
 # 3 a program it needs is missing; 4 this computer isn't one it supports (as for --cloud-computer
@@ -24,10 +19,8 @@
 #   step <id> <words> | note <words> | next <words> | done <engine address> |
 #   failed <code> <words> [<a command that fixes it, for the user to run>]
 
-# Atlas's engine side is x64 on every PC, an ARM one included: four of the engine's packages
-# (onnxruntime, cryptography, httptools, claude-agent-sdk) have no build for Windows on ARM, and
-# Windows 11 runs x64 programs on ARM. So uv, Python and its packages, git, the Visual C++ runtime
-# and Chrome for Testing below are each x64's build, and uv is told the x64 Python by name.
+# Atlas's engine side is x64 on every PC, an ARM one included: four of its packages have no build
+# for Windows on ARM, which runs x64 programs. So uv, Python, git and Chrome below are x64's.
 $UvVersion = "0.11.2"
 $UvSha256 = "171b7ccda1bbd562da6babeffcf533a1c6cc7862cf998da826e1db534fc43e48"
 $Python = "cpython-3.12-windows-x86_64-none"
@@ -35,16 +28,15 @@ $DefaultSource = "https://github.com/esoteria-hq/atlas"
 $DefaultPort = 8700
 $DefaultChromePort = 8791
 $ChromeVersion = "158.0.8127.88"
-# Chrome for Testing's win64 zip (measured 2026-12-03).
+# Chrome for Testing's win64 zip.
 $ChromeSha256 = "fda73ca9ffc7f02c5c85165cb472152540a76a7cecd8ec11314ea781e4454109"
 # Git for Windows's MinGit, the git made for programs to carry: the Rolodex keeps its pages in git,
 # and a PC has none.
 $GitVersion = "2.56.1"
 $GitUrl = "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.1/MinGit-2.56.1-64-bit.zip"
 $GitSha256 = "4a92850b6e917da4fd010669b614b55dccf5b0ec333a534cc4be4700dfefdafd"
-# Microsoft's Visual C++ runtime DLLs, as the msvc-runtime wheel carries them: onnxruntime (which
-# markitdown's file-type check loads) needs msvcp140.dll, which Python doesn't bring and a PC
-# without the runtime installed lacks. Putting them beside Python needs no admin rights.
+# Microsoft's Visual C++ runtime DLLs, from the msvc-runtime wheel: onnxruntime needs msvcp140.dll,
+# which Python doesn't bring and a PC without the runtime lacks.
 $RuntimeUrl = "https://files.pythonhosted.org/packages/98/33/be9ef68901200813fc174a06758b4ae48ca4eb58fa783280dd879d5fd048/msvc_runtime-14.51.36231-cp312-cp312-win_amd64.whl"
 $RuntimeSha256 = "89f70d1a37bb64164cdb09d02dd82d6b1400e1310be2995b4ed5a9f23efe2222"
 $CodexVersion = "0.172.0"
@@ -272,11 +264,8 @@ function Release-Lock {
   }
 }
 
-# What a PowerShell with administrator rights makes belongs to the Administrators group, and Python
-# gives a private folder (the profile's credentials) only SYSTEM, Administrators and its owner.
-# Where UAC is on, the tasks run with the user's normal rights, in which Administrators counts for
-# nothing, so the engine could read none of it. With UAC off, or as the built-in Administrator
-# (whose rights UAC leaves whole by default), the tasks run with the same rights as the install.
+# What an elevated PowerShell makes belongs to Administrators, which counts for nothing in the
+# tasks' normal rights where UAC is on, so the engine could read none of it.
 function Test-NotElevated {
   $me = [Security.Principal.WindowsIdentity]::GetCurrent()
   if (-not ([Security.Principal.WindowsPrincipal]$me).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { return }
@@ -522,10 +511,8 @@ function Test-Task([string]$Service) {
 
 function Get-TaskFile([string]$Service) { return "$($script:InstallDir)\tasks\$Service.xml" }
 
-# A task of the user's own that runs $Command through scripts/windows_service.py at their
-# sign-in, with no window and at their own rights, and is fired every minute, which starts it
-# again if its service runner was stopped and does nothing while it runs. Its file is kept, so a
-# later run can read what it runs.
+# A task of the user's own that runs $Command through scripts/windows_service.py at their sign-in,
+# with no window, fired every minute to start it again if its runner was stopped.
 function Register-Task([string]$Service, [string]$Words, [string]$Directory, [string[]]$Runner) {
   $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
   $runnerArguments = Join-Arguments (@("$($script:Code)\scripts\windows_service.py") + $Runner)
@@ -667,9 +654,7 @@ function Get-GoogleChrome {
 }
 
 # Sets Chrome to the Chrome the service runs: an installed Google Chrome that starts, else Chrome
-# for Testing, fetched once, that starts. When that one can't start either and no Google Chrome
-# is installed, ChromeBlocked says to install it (the PC's security settings may let a program
-# installed for everyone start where one in the user's own folders can't).
+# for Testing, fetched once, that starts; else ChromeBlocked says to install Google Chrome.
 function Get-Chrome {
   $script:Chrome = ""
   $installed = Get-GoogleChrome

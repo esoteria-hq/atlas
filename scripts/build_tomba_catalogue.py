@@ -1,13 +1,5 @@
 """Builds atlas/integrations/catalogues/tomba.json from Tomba's published OpenAPI description of its
-API (`https://api.tomba.io/v1`), as its API reference pages carry it: each page at
-`https://docs.tomba.io/api/<tag>` holds its methods with their parameters and request bodies.
-(`https://docs.tomba.io/openapi.md` renders the same description as Markdown, but leaves out
-every method's parameters.)
-
-Left out: the methods an OAuth access token can't call (`/usage` and `/logs`: Tomba's
-Authentication page), its MCP server (`/mcp`), and every `webhook_url`, which would have Tomba
-send what it finds to another address. What Atlas never does (API keys, deletes, the bulk webhook
-secret) stays in, for the apps table's sheet to name and refuse.
+API (`https://api.tomba.io/v1`), as its API reference pages carry it.
 
 Run by hand when Tomba's API changes (`uv run python scripts/build_tomba_catalogue.py`), and
 commit the result: Atlas never fetches it at runtime.
@@ -67,7 +59,6 @@ def main() -> None:
 
 
 def _page(tag: str) -> list[Json]:
-    """The queries a reference page carries, as its documentation site hands them to the page."""
     found = _DATA.search(fetched(f"{PAGES}/{tag}").decode())
     if found is None:
         raise SystemExit(f"Tomba's {tag} page no longer carries its API description")
@@ -75,7 +66,6 @@ def _page(tag: str) -> list[Json]:
 
 
 def _navigation(queries: list[Json]) -> list[str]:
-    """Every tag of the API, by its page's name."""
     for query in queries:
         if str(query["queryKey"][0]).startswith("query GetNavigationOperations"):
             tags = cast(list[Json], query["state"]["data"]["schema"]["tags"])
@@ -125,7 +115,6 @@ def _entry(operation: Json) -> Json:
 
 
 def _body(operation: Json) -> Json:
-    """One level of the request body: each field's type and what it is."""
     asked = cast(Json, operation.get("requestBody") or {})
     content = cast(list[Json], asked.get("content") or [])
     schema = cast(Json, content[0].get("schema") or {}) if content else {}

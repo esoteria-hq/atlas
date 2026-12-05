@@ -1,26 +1,15 @@
 """How long the model's past-chat search (`SearchPastChats`) takes on a large profile, and whether
-a change to its query returns the same chats in the same order.
+a change to its query returns the same chats in the same order. Run by hand, never from
+scripts/check or the tests; it makes no calls and writes only a throwaway ATLAS_HOME.
 
-Run by hand, never from scripts/check or the tests; it makes no calls and writes only a throwaway
-ATLAS_HOME, deleted when it ends. It builds a profile through every migration with 2,000 chats
-of 200 messages each (400,000), every chat's title holding "renewal", one in five of them "acme",
-and a few messages naming a company. Then it times `store.session_search.matching_messages` as
-the tool calls it (its first 300 chats), and keeps every matching chat of each search with its
-rank:
+uv run python scripts/probe_past_chat_search.py --out /tmp/after.json
 
-    uv run python scripts/probe_past_chat_search.py --out /tmp/after.json
+To compare with the commit before a change, run the same probe with that commit's engine first on
+the path, then compare:
 
-To set a change to the search beside the commit before it, run the same probe with that commit's
-engine first on the path (a worktree of it), then compare. The comparison fails unless both list
-every matching chat in the same order, but for messages of equal rank, which SQLite may list in
-any order and of which either may be a chat's best.
-
-    git worktree add /tmp/before <commit>
-    PYTHONPATH=/tmp/before uv run python scripts/probe_past_chat_search.py --out /tmp/before.json
-    uv run python scripts/probe_past_chat_search.py --compare /tmp/before.json /tmp/after.json
-
-The search returns no rank, so the probe asks the index for each row's rank itself, with the
-search's own column weights and message columns; the SQL around them is the probe's.
+git worktree add /tmp/before <commit>
+PYTHONPATH=/tmp/before uv run python scripts/probe_past_chat_search.py --out /tmp/before.json
+uv run python scripts/probe_past_chat_search.py --compare /tmp/before.json /tmp/after.json
 """
 
 import argparse

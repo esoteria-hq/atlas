@@ -1,21 +1,13 @@
 #!/bin/bash
 # Starts a Self-hosted Atlas in its Docker container: the image's command (Dockerfile,
 # docs/adr/2026-12-03-a-self-hosted-atlas-runs-in-docker.md).
-#
-# The profile is ATLAS_HOME, in the container's volume. The first start makes it, its token and its
-# Vault key with the installer's own steps (scripts/install.sh, read for its functions), and every
-# later start keeps them. Atlas's Chrome runs beside the engine when the container lets Chrome's
-# sandbox start; when it doesn't, Atlas says it can't browse and what to start the container with.
-# The engine is the container's main process: when it stops, the container stops, and Docker's
-# restart policy starts it again.
 
 here=$(dirname "$(readlink -f "$0")")
 # shellcheck source=scripts/install.sh
 . "$here/../install.sh"
 
 ENGINE_PORT=8700
-# The command that starts Atlas's container again with the setting Chrome's sandbox needs, for the
-# app's Copy command: the README's own, with its name, port and volume.
+# The README's command to start the container again with the setting Chrome's sandbox needs.
 CONTAINER_AGAIN="docker rm -f atlas && docker run -d --name atlas --restart unless-stopped --cap-add=SYS_ADMIN --stop-timeout 120 -p 127.0.0.1:8700:8700 -v atlas-data:/data ghcr.io/esoteria-hq/atlas"
 
 # The installer's steps read these.
@@ -28,8 +20,7 @@ log=$(mktemp "${TMPDIR:-/tmp}/atlas-start.XXXXXX")
 app_elsewhere=""
 chrome_said=""
 
-# Atlas runs as the image's own user, atlas (uid 1000): the engine names its profile by its user,
-# which a uid given with --user has no name for.
+# Atlas runs as the image's own user (uid 1000): a uid given with --user has no name.
 if ! id -un >/dev/null 2>&1; then
   echo "Atlas start: Atlas runs as the image's own user, uid 1000, and this container runs as uid $(id -u), which has no name here. Start it without --user; give a folder you mount to uid 1000 (sudo chown -R 1000:1000 <folder>)." >&2
   exit 1
@@ -47,8 +38,7 @@ if [ -e "$atlas_home" ] && ! { [ -O "$atlas_home" ] && [ -w "$atlas_home" ]; }; 
   exit 1
 fi
 
-# Atlas's Chrome: started once to check its sandbox, then kept running as the installer's service
-# is, its command run again two seconds after it stops.
+# Atlas's Chrome: started once to check its sandbox, then restarted two seconds after it stops.
 run_atlas_chrome() {
   chrome=$(command -v chromium) || chrome=""
   if [ -n "$chrome" ] && chrome_starts "$chrome"; then

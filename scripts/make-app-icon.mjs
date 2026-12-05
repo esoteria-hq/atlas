@@ -1,8 +1,5 @@
-// Draw the Atlas app icon from the orb engine: the logo frame (orbDots, yaw 0.6, gathered) on the ink
-// tile, in the ink palette esoteria.ai's own icon uses. Writes desktop/build/icon.icns (Mac) and
-// desktop/build/icon.png (Windows, 1024 px), the menu bar's mark (renderMark) and the capsule's
-// mark (renderCapsuleMark). Below 64 px the icon takes the engine's small-size
-// orb, as the favicon does. Run on a Mac (iconutil) after the orb's geometry or palette changes.
+// Draw the Atlas app icon, the menu bar's mark and the capsule's mark from the orb engine.
+// Run on a Mac (iconutil) after the orb's geometry or palette changes.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -29,7 +26,6 @@ function render(size) {
   const dots = orbDots({ level: size < 64 ? "small" : "full", yaw: 0.6, gather: 1 })
     .sort((a, b) => a.z - b.z)
     .map((d) => ({ x: c + d.x * R, y: c - d.y * R, r: d.r * R, col: d.role === "find" ? mix(ink, spectrum(d.u), d.w) : ink }));
-  // Each pixel takes k x k samples; a grid of cells keeps each sample's dot check short.
   const k = size >= 512 ? 4 : size >= 128 ? 6 : 8, cell = Math.max(1, Math.ceil(size / 32)), cols = Math.ceil(size / cell);
   const grid = Array.from({ length: cols * cols }, () => []);
   for (const d of dots)
@@ -58,9 +54,7 @@ function render(size) {
   return png(size, px);
 }
 
-// The menu bar's mark (desktop/resources/trayIcon.png and @2x): the same logo frame, the small-size
-// orb, its dots alone in black on clear, a template image macOS tints for a light or dark bar. 22 pt
-// square, the orb 18 pt across, as Apple's menu bar extras sit.
+// The menu bar's mark: a template image macOS tints for a light or dark bar, 22 pt square.
 function renderMark(size) {
   const c = size / 2, R = (size * 9) / 22;
   const dots = orbDots({ level: "small", yaw: 0.6, gather: 1 }).map((d) => ({ x: c + d.x * R, y: c - d.y * R, r: d.r * R }));
@@ -78,9 +72,7 @@ function renderMark(size) {
   return png(size, px);
 }
 
-// The capsule's mark (desktop/src/renderer/assets/brand/mark-small-ink.svg), shown as the capsule
-// closes: the same logo frame as the icon, the small-size orb at the menu bar's proportions, in the
-// ink palette for the ink capsule.
+// The capsule's mark (desktop/src/renderer/assets/brand/mark-small-ink.svg).
 function renderCapsuleMark() {
   const c = 50, R = (100 * 9) / 22, f = (n) => +n.toFixed(2);
   const toHex = (col) => "#" + col.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("").toUpperCase();

@@ -1,41 +1,11 @@
 """The engine test files a pull request's change can reach, which ci.yml's engine test shards run
-on a pull request. The merge queue runs every file, so a change this misses
-still meets the whole suite before it reaches main
+on a pull request. The merge queue runs every file, so a change this misses still meets the whole
+suite before it reaches main
 (docs/adr/2026-11-21-a-pull-requests-engine-tests-are-chosen-by-what-its-change-reaches.md).
 
-A changed file selects the test files that can reach it:
-
-- A Python module (under atlas/, tests/, evals/, scripts/, infra/ or formal/, importable by name
-  from pytest's `pythonpath`): every test file that imports it, directly or through other modules,
-  at the top of a file or inside a function. Importing a module runs its packages' __init__ files;
-  a test file also imports every conftest.py in its folder and the folders above it; a module
-  named in a string (a patch target, a plugin, `import_module("atlas.x")`, an f-string's leading
-  `"atlas.x."`) counts as imported where the string is written; `pkgutil.iter_modules(p.__path__)`
-  imports every module of `p`. A dynamic import none of these follow is in KNOWN_DYNAMIC with how
-  its target is reached, and tests/scripts/test_selected_tests.py fails on one that isn't.
-- Any other file of the tooling folders (TOOLING: verify-atlas, evals, scripts, formal), or an
-  input only code outside the engine reads as text (READ_AS_TEXT): the code outside the engine
-  that spells its top folder's name in a string, lives in that tooling folder, or walks a folder
-  holding it, and the test files that reach that code. The engine never reads these: it reaches
-  outside atlas/ only through atlas/paths.py, which names none of them (the same tests hold both).
-  A walk's folder is where a path climbed from the file's own place or an imported module's
-  lands, a root bound at the top of any module the file imports, or the working folder; a test
-  lists each file that lists files and names a root yet walks none of the repo but its own.
-- A module is also read as text by that same code, so it selects that code's tests too. Code
-  that only lists files by name (LISTS_NAMES_ONLY: the dealing of test files into shards and
-  processes, which every test imports) reads none.
-
-An input that changes no test (NAMED_ONLY: the shard times) selects the tests of the code that
-names it. Everything else reruns every test file: an input on RERUN_EVERYTHING, and any path this
-script can't place. A change to docs or to the desktop's own files selects none
-(scripts/ci_changes.py).
-
-    python3 scripts/selected_tests.py               this branch's selection against origin/main
-    python3 scripts/selected_tests.py --replay=60   what each of the last 60 merged PRs would
-                                                    have run, by today's import graph (needs gh)
-
-ci.yml's `changes` job plans the shards through scripts/ci_changes.py. Standard library only, so
-that job needs no install.
+python3 scripts/selected_tests.py               this branch's selection against origin/main
+python3 scripts/selected_tests.py --replay=60   what each of the last 60 merged PRs would
+have run, by today's import graph (needs gh)
 """
 
 from __future__ import annotations
@@ -56,8 +26,7 @@ from pathlib import Path
 import ci_changes
 from shard_parts import cores
 
-# The folders whose Python the graph reads, and the folders pytest's `pythonpath` imports from
-# (pyproject.toml): a module's name is its path below one of them.
+# The folders whose Python the graph reads, as pytest's `pythonpath` (pyproject.toml) imports them.
 SCANNED = ("atlas", "tests", "evals", "scripts", "infra", "formal")
 IMPORT_ROOTS = ("", "scripts", "infra/server")
 SKIPPED = {"__pycache__", "node_modules", ".venv", ".git"}
@@ -97,17 +66,12 @@ RERUN_EVERYTHING: tuple[tuple[str, str], ...] = (
     ("tests/", "test data, read by helpers every test loads"),
 )
 CANT_PLACE = "a path the selection can't place"
-# Inputs that change no test, which select only the tests of the code that names them. That code
-# is looked for outside DEALS_ONLY, which every test imports and which only deals the test files
-# by the shard times.
+# Inputs that change no test, which select only the tests of the code that names them.
 NAMED_ONLY: dict[str, str] = {
     "tests/durations.json": "how the test files are dealt into shards, which changes no test",
 }
 DEALS_ONLY = "tests/conftest.py"
-# Inputs outside the tooling folders that only code outside the engine reads, as text, and no
-# program an engine test starts reads: each selects the tests of the code that reads it, as a
-# tooling file does (Graph.readers). The engine names none of them in atlas/paths.py, its one way
-# out of atlas/ (tests/scripts/test_selected_tests.py holds that).
+# Inputs outside the tooling folders that only code outside the engine reads, as text.
 READ_AS_TEXT: dict[str, str] = {
     "desktop/src/renderer/app/": (
         "the app map's test walks it, the routine suggestions test reads New routine's templates"
@@ -180,8 +144,7 @@ GIT_LISTS = re.compile(r"ls-files|ls-tree|[\"']grep[\"']")
 WALKS = re.compile(
     r"rglob\(|os\.walk\(|\.glob\(|iterdir\(|scandir\(|listdir\(|" + GIT_LISTS.pattern
 )
-# A path built from a module's place, the file's own (`__file__`) or another's (`atlas.__file__`):
-# how far up it climbs, by `.parent`, `.parents[n]` or `dirname`, then the folders it spells below.
+# A path built from a module's place (`__file__`): how far up it climbs, then the folders below.
 PLACE = r"(?<![\w.])(?P<of>(?:[A-Za-z_]\w*\.)*)__file__"
 FROM_HERE = re.compile(
     PLACE + r"\s*\)+(?:\s*\.\s*(?:resolve|absolute)\(\))?"
@@ -271,9 +234,6 @@ Climb = tuple[str, int, list[str]]
 
 
 def _climbs_in(text: str) -> list[Climb]:
-    """Each path `text` builds from a module's place: the module ("" for its own file, else the
-    name it is reached by), how many folders up it lands (one is the file's own folder), and the
-    folders it spells below."""
     if "__file__" not in text:
         return []
     climbs: list[Climb] = []
@@ -287,8 +247,6 @@ def _climbs_in(text: str) -> list[Climb]:
 
 
 def _landed(path: str, up: int, down: Iterable[str]) -> str:
-    """Where a climb `up` folders from the file at `path`, then down `down`, lands ("" for the
-    repo's root, and for anything above it)."""
     here = path.split("/")[:-1]
     landed = posixpath.normpath("/".join([*here[: max(0, len(here) - (up - 1))], *down]))
     return "" if landed == "." or landed.startswith("..") else landed
@@ -316,8 +274,6 @@ def _git_elsewhere(calls: list[ast.Call]) -> bool:
 
 
 def _climbs(path: str, text: str, tree: ast.Module) -> dict[str, str]:
-    """The module-level names the file at `path` binds to a folder it climbs to from its own place,
-    to the working folder, or to a folder an earlier such name holds."""
     climbs: dict[str, str] = {}
     for node in tree.body:
         if isinstance(node, ast.Assign):
@@ -346,8 +302,6 @@ def _climbs(path: str, text: str, tree: ast.Module) -> dict[str, str]:
 
 
 def _segments(text: str) -> set[str]:
-    """The path segments a string spells: the whole string's, or in one holding several words (a
-    command, a sentence), those of each word that is a path."""
     words = text.split()
     if len(words) > 1:
         words = [word for word in words if "/" in word or "\\" in word]
@@ -458,7 +412,6 @@ class Graph:
         return graph
 
     def _targets(self, path: str, facts: Facts, tops: set[str]) -> set[str]:
-        """The files `path` imports, and the names of modules it imports that nothing defines."""
         targets: set[str] = set()
         for name in facts.names:
             if name.split(".")[0] in tops:
@@ -483,8 +436,6 @@ class Graph:
         return targets
 
     def _climbs_imported(self, facts: Facts) -> set[str]:
-        """The folders every module a file imports climbed to, however the file uses the names
-        that hold them (`from release import ROOT`, `release.ROOT`)."""
         found: set[str] = set()
         for name in facts.names:
             for module in (name, name.rpartition(".")[0]):
@@ -493,8 +444,6 @@ class Graph:
         return found
 
     def _from_modules(self, facts: Facts) -> set[str]:
-        """Where the paths a file builds from another module's place land (`atlas.__file__`). A
-        module outside the repo (the standard library's) lands nowhere in it."""
         return {
             _landed(self.modules[module], up, down)
             for module, up, down in facts.from_modules
@@ -502,7 +451,6 @@ class Graph:
         }
 
     def _resolve(self, name: str) -> set[str]:
-        """The files importing `name` runs: the module and its packages' __init__ files."""
         parts = name.split(".")
         # A name no file defines may be a module since deleted, or a name inside one.
         missing: set[str] = set() if name in self.modules else {f"module:{name}"}
@@ -527,11 +475,7 @@ class Graph:
 
     def readers(self, path: str) -> set[str]:
         """The code outside the engine that can read `path` as a file: it walks a folder holding
-        `path`, lives in the tooling folder holding `path`, or spells the path. A module's
-        path is spelled by its file name (code reading one module's source names that file, or
-        names the module, which counts as importing it); any other file's by its top folder,
-        since its readers may list the folders below that. A file on LISTS_NAMES_ONLY reads
-        none: what it does read it names, and NAMED_ONLY or RERUN_EVERYTHING lists that."""
+        `path`, lives in the tooling folder holding `path`, or spells the path."""
         top, name = path.split("/")[0], path.rsplit("/", 1)[-1]
         spelled = name if module_names(path) else top
         area = next((folder for folder in TOOLING if path.startswith(folder)), None)
@@ -581,9 +525,6 @@ def _read(root: Path, path: str) -> Facts:
 
 
 def _read_all(root: Path, files: list[str]) -> list[Facts]:
-    """Each file's facts. Parsing is most of the selection's time, so a tree the size of the
-    repo's is read on every core this process may use; a small one isn't worth starting the
-    processes."""
     if len(files) < 500:
         return [_read(root, path) for path in files]
     with ProcessPoolExecutor(cores()) as pool:
@@ -647,7 +588,6 @@ def select(changed: list[str], root: Path, graph: Graph | None = None) -> Select
 
 
 def _named(graph: Graph, named: list[str]) -> set[str]:
-    """What reaches the code outside the engine that names one of `named` (NAMED_ONLY)."""
     names = {path.rsplit("/", 1)[-1] for path in named}
     naming = {
         file
@@ -694,8 +634,7 @@ def plan(chosen: frozenset[str] | None, durations: dict[str, float]) -> list[dic
 
 def by_folder(paths: Iterable[str]) -> list[str]:
     """`paths` as pytest collects a folder: each folder's files together, its own before its
-    subfolders'. pytest 9 loses a folder's conftest fixtures for a file of it collected after a
-    file of its parent folder that came after another file of it (run 44932821562, PR #490)."""
+    subfolders' (pytest loses a folder's conftest fixtures otherwise)."""
     return sorted(paths, key=lambda path: (path.split("/")[:-1], path))
 
 

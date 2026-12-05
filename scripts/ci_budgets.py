@@ -85,7 +85,6 @@ def _epoch_ns(stamp: str) -> int:
 
 
 def _runner_parts(job: Job, timing: RunnerTiming, record: str) -> dict[str, float]:
-    """Use a same-job record that encloses the check, keeping GitHub's full job duration."""
     check, attempt, sha, *markers = record.split()
     if (
         check != str(job["id"])
