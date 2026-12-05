@@ -1,5 +1,5 @@
 """A meeting saved again through a new connection of the same calendar account is the meeting
-Atlas keeps (ESO-333), and its row stays as the release before wrote it."""
+Atlas keeps, its row as the release before wrote it."""
 
 import sqlite3
 from pathlib import Path
@@ -52,8 +52,6 @@ def test_the_release_before_still_saves_the_event_beside_a_reconnected_meeting(
     database = database_in_memory
     first = _event(database, "first", ACCOUNT)
     _event(database, "second", ACCOUNT)
-    # The release before names no account and knows the meeting by its first connection: it
-    # saves the event under the new connection's own id, and nothing it can't write is in the way.
     assert _event(database, "second", None) != first
     assert database.execute("SELECT count(*) FROM meetings").fetchone()[0] == 2
 

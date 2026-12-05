@@ -31,7 +31,6 @@ def test_chat_delivers_finished_subagents_early_but_compose_keeps_batches(
         if trigger == "compose":
             assert subagent_reports.reported_subagents(database, parent.id) == {first.id, second.id}
         else:
-            # The queued parent takes the first report; a second result cannot queue it twice.
             assert subagent_reports.reported_subagents(database, parent.id) == {first.id}
 
 

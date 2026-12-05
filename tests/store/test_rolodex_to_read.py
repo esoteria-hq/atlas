@@ -9,7 +9,6 @@ from atlas.store.rolodex_envelopes import Item
 
 
 def test_a_headers_name_that_is_only_an_address_names_nobody(database: sqlite3.Connection) -> None:
-    """Live 2026-11-03 13 Rolodex rows were bare addresses."""
     (connection_id,) = database.execute("SELECT id FROM connections").fetchone()
     envelopes.read_of(database, connection_id, "mail", connected_at=0.0, reads_back_to=0.0)
     envelopes.read_back(

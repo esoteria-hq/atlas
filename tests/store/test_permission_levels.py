@@ -1,6 +1,4 @@
-"""Each connected account's actions' permission levels as the store keeps them: on, Auto-review and
-drafts on until the user changes them, Off as the row's toggle keeping its level, a custom MCP
-tool's toggle read and written through its own selection, and gone with the connection."""
+"""Each connected account's actions' permission levels as the store keeps them."""
 
 import sqlite3
 
@@ -38,7 +36,6 @@ def test_a_level_and_drafts_off_are_kept_for_that_account_and_action_alone(
     assert levels.drafts_off(database, gmail, "email_send") is True
     assert levels.permission(database, gmail, "EditCalendarEvent").level == "auto_review"
     assert levels.permissions(database, gmail) == {
-        # Kept under the send's old name, it is the renamed send's (`atlas.tool_names`).
         "SendEmail": levels.ActionPermission(True, "always_allow", True)
     }
 
@@ -47,7 +44,6 @@ def test_a_level_kept_under_a_tools_old_name_is_the_level_of_the_tool_now(
     database: sqlite3.Connection,
 ) -> None:
     gmail = _gmail(database)
-    # The user switched "Other Google requests" off before its tool took its name now.
     database.execute(
         "INSERT INTO permission_levels (connection_id, action, enabled, level, drafts_off,"
         " changed_at) VALUES (?, 'google_api_call', 0, 'needs_approval', 0, 1.0)",
@@ -69,7 +65,6 @@ def test_a_research_tools_level_kept_under_its_old_name_holds_with_no_migration(
         "INSERT INTO connections (id, provider, address, account_key, name, connected_at)"
         " VALUES ('c_apollo', 'apollo', 'maya', 'apollo:maya', 'Maya', 1)"
     )
-    # Set on the Connectors page while the tool was still called prospects_find.
     database.execute(
         "INSERT INTO permission_levels (connection_id, action, enabled, level, drafts_off,"
         " changed_at) VALUES ('c_apollo', 'prospects_find', 1, 'needs_approval', 0, 1.0)"

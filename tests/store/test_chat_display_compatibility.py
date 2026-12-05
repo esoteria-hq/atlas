@@ -11,8 +11,6 @@ from atlas.store.display_metadata import DisplayMetadata, display_of, mark_sent
 
 @dataclass
 class PreviousDisplayMetadata:
-    """The metadata constructor shipped before SendToUser, including its closed field set."""
-
     interrupted: bool = False
     out_of_band: bool = False
     ok: bool | None = None

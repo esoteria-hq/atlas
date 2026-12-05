@@ -1,6 +1,5 @@
 """Forgetting in the Rolodex: what the user forgets goes from the pages and from every commit, so
-History holds no copy; Forget everything deletes the folder; Export gives it whole. Someone Left
-out stays Left out by their addresses alone, whatever is forgotten."""
+History holds no copy; Forget everything deletes the folder; Export gives it whole."""
 
 import os
 import subprocess
@@ -142,7 +141,7 @@ def test_forgetting_a_page_alone_takes_its_name_handles_and_notes_from_everywher
     assert "people/tom-reed" not in everything
     assert read("raw/2026/10/gm-7.md") is None
     company = read("companies/acme.md")
-    assert company is not None and company.top is not None  # still a valid page
+    assert company is not None and company.top is not None
     assert "Founded 2010." in company.text
     assert listed("company")[0].path == "companies/acme.md"
 
@@ -183,7 +182,6 @@ def _left_out_pages() -> None:
 
 
 def _only_left_out(address: str) -> LeftOut:
-    """Who holds `address`, whose page must be only their addresses and Left out."""
     holder = page_for_handle(address)
     assert holder is not None
     page = read(holder)
@@ -205,7 +203,6 @@ def test_forgetting_someone_left_out_keeps_their_addresses_left_out_and_nothing_
     everything = _everything_in_git()
     assert "Jane Roe" not in everything and "Old Co" not in everything
     assert read("people/jane-roe.md") is None
-    # Someone else Left out stays as they were.
     still = read("people/sam-lee.md")
     assert still is not None and still.top is not None and still.top.left_out == "user"
 
@@ -220,7 +217,6 @@ def test_forgetting_an_address_of_someone_left_out_keeps_that_address_left_out()
     jane = read("people/jane-roe.md")
     assert jane is not None and jane.top is not None
     assert (jane.top.handles, jane.top.left_out) == (("jane@new.com",), "them")
-    # A name forgotten alone leaves the page Left out by its addresses.
     assert forget(lines=["Jane Roe"], pages=[], why="forget the name") == 0
     assert page_for_handle("jane@new.com") == "people/jane-roe.md"
 

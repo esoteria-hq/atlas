@@ -1,7 +1,5 @@
-"""Undo of a Rolodex change, through the page store: what code alone keeps on a page (its top
-block's overview, written when the app opens the page, and its Touches section, written after a
-reading) is never the later change that refuses an undo; a later change to the page's words or to
-another field of its top block still is (GLOSSARY.md, History)."""
+"""Undo of a Rolodex change: what code alone keeps on a page never refuses an undo; a later
+change to the page's words still does."""
 
 from typing import Any, cast
 
@@ -64,7 +62,6 @@ def _a_wrong_edit() -> Commit:
 
 
 def _overview_written() -> Commit:
-    """What opening the page in the app commits (`api/rolodex_overviews.py`)."""
     page = _page()
     raw, body = split_page(page.text)
     fields = cast("dict[str, Any]", yaml.safe_load(raw or ""))
@@ -80,7 +77,6 @@ def _overview_written() -> Commit:
 
 
 def _touches_listed(section: str = TOUCHES) -> Commit:
-    """What a reading's end commits (`rolodex_touches.refresh`)."""
     page = _page()
     body, _ = touch_section.split(page.text)
     return write(

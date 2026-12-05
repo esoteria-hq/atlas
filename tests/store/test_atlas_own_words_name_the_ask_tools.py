@@ -1,7 +1,5 @@
 """Atlas's own words that named the ask tools by their old names read back with the new ones
-after the migration: a message marked as Atlas's own, the message that starts a routine's run or a
-wake-up, and the instructions of those tasks and of a Subagent's. The user's typed words, a chat
-request, a card discussion's question and an answer typed in a run's session, stay as they were."""
+after the migration."""
 
 import sqlite3
 from contextlib import closing

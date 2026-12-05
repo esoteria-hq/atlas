@@ -1,8 +1,5 @@
-"""A Comeback that ended leaving nothing of its own waiting on the user (silent, spoke, failed or
-let go) is passed over where the chat's newest turn is read: a card an earlier turn left waiting
-keeps the chat's "needs you" mark and keeps that turn open, while a Comeback's own waiting card,
-or a Comeback still to run or running, marks the chat as any turn does; the user's own later turn
-is read as before (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
+"""A Comeback that ended leaving nothing of its own waiting on the user is passed over where the
+chat's newest turn is read."""
 
 from contextlib import closing
 
@@ -52,7 +49,6 @@ def test_a_comebacks_own_waiting_card_marks_its_chat() -> None:
 
 
 def test_a_comeback_at_work_marks_its_chat_working_over_an_earlier_waiting_card() -> None:
-    """As an unfinished turn after a waiting card does today: the newest turn's state wins."""
     with closing(connect()) as database:
         chat, item = chats_item(database)
         drafted(database, chat)

@@ -68,7 +68,6 @@ def test_a_closed_item_moves_to_closed_items_md_with_when_and_why() -> None:
     closed = paths.closed_items_file().read_text()
     assert f"## PR #42 review (id: {item.id})" in closed
     assert "- Closed: 2026-11-03, done" in closed
-    # Its Closed line says where it stands: it is no longer tracked or checked.
     assert "- Tracking:" not in closed
     assert "- Next check:" not in closed
 
@@ -131,8 +130,6 @@ def test_forget_everything_leaves_both_files_empty_of_items() -> None:
 
 @pytest.mark.parametrize("when", ["now", "2026-10-27 08:59", "2026-10-27 09:00"])
 def test_a_next_check_of_now_or_a_time_passed_is_due_at_the_write(when: str) -> None:
-    # Issue 67: the Coordinator's one change, an item's check set to now, was refused when the
-    # minute it wrote had passed by the time the write was checked, and "now" wasn't a time.
     parsed = open_items_file.parse(
         "## Kush's intro call\n- Done when: replied\n- Deadline: none\n- Opened: 2026-10-23\n"
         "- People: Kush\n- Whose move: them\n- Tracking: active\n"
@@ -188,8 +185,6 @@ def test_an_empty_id_is_no_part_of_the_heading(heading: str) -> None:
     assert parsed.values["text"] == "Kush's intro call"
 
 
-# Live run 2026-11-17-01-59-13-1892 (Tartu, F12): the hold ended at 03:15, and at 02:55 the
-# Comeback moved the item's check to 03:20, after it, with the user's go-ahead still owed.
 TARTU = (
     "## Tartu hold\n- Done when: the user says go or drop\n- Deadline: 2026-10-27 10:15\n"
     "- Opened: 2026-10-27\n- People: none\n- Whose move: {move}\n- Tracking: active\n"
@@ -211,9 +206,7 @@ def test_a_check_after_a_deadline_the_user_still_owes_is_refused() -> None:
 @pytest.mark.parametrize(
     ("move", "now"),
     [
-        # Someone else's reply due by then: a check after it sees whether it came.
         ("them", NOW),
-        # A deadline already passed: a check after it sees how it ended.
         ("user", datetime(2026, 10, 27, 10, 16, tzinfo=UTC).timestamp()),
     ],
 )

@@ -1,9 +1,4 @@
-"""A Comeback's turn ends its Open item's check as a check's Wake-up does, found through the
-firing's row: a later Next check it wrote is kept, a quiet end clears it, a failure sets it again
-with backoff and, once it repeats, raises the item's one stuck card; the user's Stop ends following
-the item; and it is one run per Open item, holding and waiting on the item as a check does while
-the user's own turns hold nothing
-(docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
+"""A Comeback's turn ends its Open item's check as a check's Wake-up does."""
 
 import sqlite3
 from contextlib import closing
@@ -55,8 +50,6 @@ def test_a_later_next_check_the_comeback_wrote_is_kept() -> None:
 
 
 def test_a_failed_comeback_tries_again_later_and_tells_the_user_once_it_repeats() -> None:
-    """15 minutes after the first failure, with no card; 30 after the second, with the item's one
-    stuck card and its Try again."""
     with closing(connect()) as database:
         chat, item = chats_item(database)
         first = came_back(database, chat, item.id, DUE)

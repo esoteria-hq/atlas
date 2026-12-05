@@ -7,7 +7,6 @@ from atlas.proactive.declared_sources import CAPABILITIES, CRM
 from atlas.store import app_items
 from atlas.store.observations import Observation, ObservationSource
 
-# Every app Atlas hears events from, as the card-system spec lists them (decision 3).
 EVENT_APPS = {
     "gmail",
     "outlook",
@@ -85,14 +84,10 @@ def test_a_gmail_thread_reads_with_its_subject_sender_and_link() -> None:
     )
     assert item is not None
     assert (item.app, item.title, item.people) == ("Gmail", "Pilot PO", ("Dana Buyer",))
-    # As a sent Gmail links to its thread (`atlas.item_links.gmail`).
     assert item.link == "https://mail.google.com/mail/?authuser=rep%40acme.com#all/thread-9"
 
 
 def test_an_email_is_named_on_the_about_line_by_its_subject() -> None:
-    """Live 2026-11-25 a card from an invoice email read only "Gmail", as if from no email in
-    particular: the about line names an item by its app and short reference (`ref`)."""
-
     def read(message: dict[str, object]) -> app_items.AppItem | None:
         observation = observed("mail.changed", "m-1", {"provider": "google", "message": message})
         return app_items.describe(observation, "google", "sam@acme.com")
@@ -101,7 +96,6 @@ def test_an_email_is_named_on_the_about_line_by_its_subject() -> None:
     invoice = read({"thread_id": "t-1", "subject": "Your renewal invoice", "sender": sender})
     untitled = read({"thread_id": "t-2", "subject": "", "sender": sender})
     assert invoice is not None and invoice.ref == "Your renewal invoice"
-    # An email with no subject is named by who sent it.
     assert untitled is not None and untitled.ref == "Northwind Billing"
 
 
@@ -121,7 +115,6 @@ def test_a_crm_deal_reads_with_its_stage() -> None:
 
 
 def test_a_crm_record_links_where_a_changed_one_does() -> None:
-    """The about line's CRM links are the approved card's (`atlas.item_links.crm_record`)."""
     for provider, address, resource, link in [
         ("hubspot", "4421", "crm:deals:42", "https://app.hubspot.com/contacts/4421/deal/42"),
         (

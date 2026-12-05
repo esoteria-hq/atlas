@@ -1,9 +1,5 @@
-"""One answer to "is this Atlas card live?" (`store.card_liveness`): every reader of a card's
-standing (Home, the tidy-up, an Open item's one card and its live cards as Atlas is told them, an
-item that closes, Bring back) reads the same stored facts and the same fade, so a card the user
-can't see isn't treated as on Home, one set aside isn't treated as gone, one back on Home isn't
-treated as dismissed, and one still to come isn't delivered about a closed item
-(.scratch/state-machines/issues/07-card-liveness.md, 09-cards-that-ended.md)."""
+"""One answer to "is this Atlas card live?" (`store.card_liveness`), read the same by every
+reader of a card's standing."""
 
 from contextlib import closing
 from datetime import UTC, datetime
@@ -26,8 +22,6 @@ from atlas.store import (
 from atlas.store.db import connect
 from tests.api.document_records import routine, work
 
-# 11:00 in New York on 9 October; the working day there ends at 20:00, midnight UTC, and the
-# next morning's 8am is 12:00 UTC on the 10th.
 AT = datetime(2026, 10, 9, 15, 0, tzinfo=UTC).timestamp()
 END = datetime(2026, 10, 10, 0, 0, tzinfo=UTC).timestamp()
 MORNING = datetime(2026, 10, 10, 12, 0, tzinfo=UTC).timestamp()
@@ -40,8 +34,6 @@ def in_new_york() -> None:
 
 
 def a_card(status: str, wait: str | None = None) -> tuple[str, str]:
-    """A card shown at AT on an open item, saying what Atlas found, its work `status`
-    (waiting on `wait`): (card, item)."""
     task = work("event", "Atlas looked", datetime.fromtimestamp(AT, UTC))
     with closing(connect()) as database:
         item = open_items.add(
@@ -133,8 +125,6 @@ def test_a_finding_that_fades_between_atlass_read_and_its_write_leaves_the_write
         block = open_items_file.block_of(database, item, now=AT + HOUR)
         assert block is not None and f"- Live card: {card}" in block
 
-        # The Finding fades off Home before Atlas writes the block it read back: the item's
-        # version is the one Atlas read, and its Live card line is passed over.
         written_at = END + HOUR
         assert open_items.get(database, item) == found
         assert open_items_file.parse(block, now=written_at).item_id == item

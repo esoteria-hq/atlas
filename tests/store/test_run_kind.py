@@ -90,7 +90,6 @@ def test_a_context_given_another_task_reads_that_tasks_run() -> None:
 
 
 def test_each_stored_shape_of_a_task_is_one_kind() -> None:
-    # (toolset, subagent type, has a parent) as the API stores them, and the kind each one is.
     stored = {
         ("chat", None, False): "chat",
         ("compose", None, False): "compose",
@@ -123,7 +122,6 @@ def test_each_stored_shape_of_a_task_is_one_kind() -> None:
 
 
 def test_a_resumed_run_named_by_its_toolset_alone_is_still_its_kind() -> None:
-    # Task recovery resumes a run with the task's toolset, not its type.
     assert run_kind.kind_of("financial").sealed
     assert run_kind.kind_of("routine").name == "routine_run"
     assert run_kind.kind_of("child").name == "executor"
@@ -143,7 +141,6 @@ def test_a_subagent_of_the_users_chat_is_not_their_own_conversation() -> None:
 
 
 def test_kinds_that_share_a_toolset_agree_on_what_its_offering_reads() -> None:
-    # The offered toolsets are keyed by toolset, so these hold for every kind of one toolset.
     for kind in run_kind.KINDS:
         alike = run_kind.kind_of(kind.toolset)
         assert (kind.sealed, kind.own_conversation, kind.never_asks, kind.drives_the_screen) == (

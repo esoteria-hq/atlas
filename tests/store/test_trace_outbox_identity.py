@@ -97,7 +97,6 @@ def test_the_side_call_upgrade_keeps_rows_indexes_and_never_reuses_an_id() -> No
                 " VALUES (?, 'run', ?, 10, 20, 30)",
                 (row_id, f"run-{row_id}"),
             )
-        # The newest was sent: its id must never come back.
         database.execute("DELETE FROM trace_outbox WHERE id = 9")
         before = database.execute("SELECT * FROM trace_outbox").fetchall()
 
@@ -151,6 +150,4 @@ def test_the_side_call_upgrade_copies_none_of_the_side_calls_made_before_it() ->
         )
 
         copied = dict(database.execute("SELECT id, copied_at FROM trace_calls").fetchall())
-        # Never to be copied: the side call made before the upgrade. A run's or a job's call goes
-        # with its run or job, as before.
         assert copied == {"side": -1, "of-a-run": None, "of-a-job": None}

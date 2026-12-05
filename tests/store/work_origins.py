@@ -21,8 +21,6 @@ def _begin(
     now: float = NOW,
     directed: bool = True,
 ) -> tasks.Task:
-    """A new root task as `Agent.run` begins one: its message, the task, and (unless not
-    `directed`) its first authority row, the words it began with."""
     session_id = uuid.uuid4().hex
     sessions.create_session(database, session_id, source=trigger, model="gpt-6-luna", now=now)
     message = sessions.add_message(

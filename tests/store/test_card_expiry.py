@@ -1,8 +1,5 @@
-"""Every card Atlas brings ends on time (.scratch/card-lifecycle/spec.md): a question, a
-ready-to-approve card and a stuck card end at the earlier of their Open item's deadline and the end
-of the user's working day, withdrawn as gone unanswered and never answered for the user; the Open
-item behind one stays open, an expired question marked not responded; a result fades at the end of
-its day."""
+"""Every card Atlas brings ends on time: at the earlier of its Open item's deadline and the end
+of the user's working day."""
 
 import json
 import sqlite3
@@ -30,7 +27,6 @@ from atlas.store.db import connect
 from atlas.store.waits import Wait
 from tests.api.document_records import work
 
-# 11:00 in New York on 9 October; the working day there ends at 20:00, midnight UTC.
 AT = datetime(2026, 10, 9, 15, 0, tzinfo=UTC).timestamp()
 END = datetime(2026, 10, 10, 0, 0, tzinfo=UTC).timestamp()
 NEXT_END = datetime(2026, 10, 11, 0, 0, tzinfo=UTC).timestamp()
@@ -50,8 +46,6 @@ def in_new_york() -> None:
 
 
 def waiting_card(waits_on: str, at: float = AT) -> tuple[str, str]:
-    """A card shown at `at` whose work waits on the user for `waits_on`, on an open item:
-    (card, item)."""
     task = work("chat", "Atlas asked", datetime.fromtimestamp(at, UTC))
     with closing(connect()) as database:
         item = open_items.add(
@@ -83,7 +77,6 @@ def waiting_card(waits_on: str, at: float = AT) -> tuple[str, str]:
 
 
 def asked(database: sqlite3.Connection, task_id: str, call: str, question: str) -> None:
-    """The card's work asked `question` in the ask_user call `call`."""
     arguments = json.dumps({"questions": [{"question": question, "options": ["Yes", "No"]}]})
     database.execute(
         "INSERT INTO task_steps(task_id,call_id,name,arguments,status,output) "
@@ -140,7 +133,6 @@ def test_a_deadline_after_the_working_day_leaves_the_end_of_the_day() -> None:
 
 
 def test_a_deadline_already_past_when_the_card_came_leaves_the_end_of_the_day() -> None:
-    # An outcome past its deadline has a card saying so, which must not leave as it comes.
     card, item = waiting_card("blocked")
     with closing(connect()) as database:
         give_deadline(database, item, AT - HOUR)
@@ -151,7 +143,7 @@ def test_a_deadline_already_past_when_the_card_came_leaves_the_end_of_the_day() 
 def test_a_card_that_came_after_the_working_day_lasts_until_the_next_days_end(
     waits_on: str,
 ) -> None:
-    evening = datetime(2026, 10, 10, 1, 0, tzinfo=UTC).timestamp()  # 21:00 in New York
+    evening = datetime(2026, 10, 10, 1, 0, tzinfo=UTC).timestamp()
     card, _ = waiting_card(waits_on, evening)
     with closing(connect()) as database:
         assert card_expiry.of(database, card) == card_expiry.Expiry(KINDS[waits_on], NEXT_END)
@@ -163,8 +155,6 @@ def test_a_card_that_came_after_the_working_day_lasts_until_the_next_days_end(
 def test_a_card_that_came_late_in_the_working_day_lasts_until_the_next_days_end(
     waits_on: str,
 ) -> None:
-    # Live 2026-11-16 (evals/noise, pr-watch): Dana's draft came at 19:53, seven minutes before
-    # the day ended, and went unanswered at 20:00 before anyone could see it.
     late = END - 7 * 60
     card, _ = waiting_card(waits_on, late)
     with closing(connect()) as database:
@@ -191,7 +181,6 @@ def test_the_working_day_ends_at_the_hour_the_rounds_use() -> None:
     )
     card, _ = waiting_card("answer")
     with closing(connect()) as database:
-        # Midnight in New York, 04:00 UTC.
         assert card_expiry.of(database, card) == card_expiry.Expiry("question", END + 4 * HOUR)
 
 
@@ -212,7 +201,6 @@ def test_a_result_fades_off_home_at_the_end_of_the_day() -> None:
 
 
 def decisions_asked(item: str) -> str:
-    """The item's Decisions asked line in OPEN_ITEMS.md as it is on disk."""
     block = paths.open_items_file().read_text().split(f"(id: {item})", 1)[1]
     return next(line for line in block.splitlines() if line.startswith("- Decisions asked: "))
 
@@ -313,7 +301,7 @@ def test_a_stuck_card_raised_again_the_same_day_stays_one_card() -> None:
 
 def test_a_card_set_aside_until_morning_isnt_withdrawn_and_comes_back_for_that_day() -> None:
     card, _ = waiting_card("answer")
-    morning = datetime(2026, 10, 10, 12, 0, tzinfo=UTC).timestamp()  # 8:00 in New York
+    morning = datetime(2026, 10, 10, 12, 0, tzinfo=UTC).timestamp()
     with closing(connect()) as database:
         execution_attention.not_now(database, card, morning)
         card_expiry.expire_due(database, END + 60)
@@ -350,7 +338,7 @@ def test_expiry_stops_waiting_work_anywhere_on_the_card(relationship: str, waits
 def test_a_new_decision_on_an_old_card_lasts_until_the_end_of_its_own_day(waits_on: Wait) -> None:
     card, item = waiting_card("blocked")
     with closing(connect()) as database:
-        later = END + 9 * HOUR  # 9:00 in New York the next day
+        later = END + 9 * HOUR
         task_states.wait_on_the_rep(database, card, waits_on, now=later)
         asked(database, card, "new-call", "Offer Wednesday too?")
         open_item_notes.asked(database, item, "new-call", "Offer Wednesday too?", later)

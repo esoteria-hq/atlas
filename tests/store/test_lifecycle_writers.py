@@ -1,36 +1,4 @@
-"""Seeded random sequences of the store's own writers of tasks and cards, on a migrated database.
-Every row any of them adds starts where its declaration says rows start, every state they write
-is a declared move (`atlas.store.lifecycles`), and each writer makes only the moves its own code
-makes: the restart that settles cards cut off mid-send never touches a waiting one, though a
-purchase's pending -> unknown is declared. And each keeps the promises its writers make, every
-one exercised at least once in the seeded run, or the test fails naming the one never met:
-
-A task (`atlas.store.tasks`, `atlas.store.task_states`):
-- only the run that holds it (owner and epoch) ends it or gives it back (`finish`, `requeue`);
-- a claim takes only free work, with a fresh epoch (`claim`), and a heartbeat never brings back
-  a run whose lease ran out (`heartbeat`);
-- work that ended stays ended (`finish`, `fail`, `wait_on_the_rep`;
-  docs/adr/2026-11-10-every-lifecycle-is-declared-once.md) but for the writers that carry it on:
-  Continue and Try again (`continue_task`), a corrected instruction (`correct`), a chat's
-  refinement (`chat_questions.reopen_completed`), a failed task waiting on Try again
-  (`wait_on_the_rep`), and a Stop of a turn still sending a card (`stop`);
-- work the user stopped stays stopped until Continue (`finish`; the ADR above);
-- queued or waiting work is held by no run, and running work by one (`queued_or_waiting`);
-- ready work is what task recovery takes up (`task_recovery.take_up_ready`, which reads
-  `tasks.ready`; docs/adr/2026-10-26-background-work-keeps-going-or-says-it-stopped.md);
-- work waiting aside never takes a place in the queue (`queued_count`, `waits.SET_ASIDE`).
-
-A card (`atlas.store.approvals`):
-- a yes, or a Try again, takes only a card waiting for it, and a yes that names a revision takes
-  only that revision (docs/adr/2026-10-26-card-decisions-bind-reviewed-content.md);
-- what a card shows changes only while it waits, and its content revision moves with it;
-- a waiting card holds no decision (`Card.decided_by`, `undismiss`);
-- a card Atlas withdrew reads as expired or cancelled only when that withdrawal was why, never
-  for one before Bring back (`undismiss`, `card_expiries`, `card_cancellations`,
-  `card_outcomes.endings`);
-- the model hears of each settled card once, and again only when its outcome changed
-  (`take_outcomes`; the ADR above, on a later confirmed outcome) or an edit or regenerate took
-  away the message that told it (`tell_again_from`)."""
+"""Seeded random sequences of the store's own writers of tasks and cards, on a migrated database."""
 
 import functools
 import sqlite3
@@ -78,7 +46,6 @@ PICK = st.integers(min_value=0, max_value=99)
 OWNERS = st.sampled_from(("one", "two"))
 WAITS = st.sampled_from(tuple[Wait, ...](("answer", "command", "budget", "blocked")))
 LATER = st.sampled_from((1.0, 30.0, 61.0, 120.0))
-# How callers end a run (`task_endings`, `event_context`, `fresh_reads`): never running.
 ENDINGS = st.sampled_from(
     tuple[TaskStatus, ...](("ready", "waiting", "completed", "failed", "stopped"))
 )
@@ -92,23 +59,18 @@ def _to(froms: Iterable[str], *tos: str) -> Moves:
 
 
 def writer(**drawn: st.SearchStrategy[Any]) -> Callable[[Callable[..., None]], Any]:
-    """A rule whose moves are judged against its writer's own (`Writers.moves`)."""
-
     def wrap(body: Callable[..., None]) -> Any:
         @functools.wraps(body)
         def run(self: "Writers", **values: Any) -> None:
             self.rule = body.__name__
             body(self, **values)
 
-        # A spread of strategies matches none of `rule`'s typed overloads.
         return cast(Any, rule)(**drawn)(run)
 
     return wrap
 
 
 def _watch_every_lifecycle(database: sqlite3.Connection) -> None:
-    """Each row added to, and each state written in, a declared lifecycle's column, kept in the
-    temporary table `written` until `Writers.judged` reads it."""
     database.execute(
         "CREATE TEMP TABLE written (lifecycle INTEGER, key TEXT, added INTEGER, was TEXT, now TEXT)"
     )
@@ -125,11 +87,6 @@ def _watch_every_lifecycle(database: sqlite3.Connection) -> None:
 
 
 class Writers(RuleBasedStateMachine):
-    """One sequence of writers in its own transaction, undone at its end, on the test's database;
-    each starts with two rows to write. `moves` names, for each rule, the moves of `lifecycle`
-    its writer makes from where it stands; `reopens`, those that carry on a row in an ended state
-    (`ended`). `checked` counts each promise as it is put to the test."""
-
     database: ClassVar[sqlite3.Connection]
     lifecycle: ClassVar[Lifecycle[Any, Any]]
     moves: ClassVar[dict[str, Moves]]
@@ -163,8 +120,6 @@ class Writers(RuleBasedStateMachine):
 
     @invariant()
     def judged(self) -> None:
-        """Every row added starts where its declaration says, every state written is a declared
-        move, and each move of `lifecycle` is one the rule's writer makes."""
         if self.held_ended and self.rule is not None and self.rule not in self.reopens:
             self.kept("ended stays ended")
         written = self.database.execute("SELECT * FROM written").fetchall()
@@ -206,7 +161,6 @@ class TaskWriters(Writers):
     lifecycle = TASKS
     ended = TASKS.group("finished")
     moves = {
-        # Ready work, or a run whose lease ran out; its helpers paused for an allowance carry on.
         "claim": _to(("ready", "running"), "running") | _to(("waiting",), "ready"),
         "heartbeat": frozenset(),
         "finish": _to(_UNFINISHED, "ready", "waiting", "completed", "failed", "stopped"),
@@ -259,7 +213,6 @@ class TaskWriters(Writers):
 
     @initialize()
     def two_runs(self) -> None:
-        """A chat's run, and an event's whose account needs connecting again."""
         self.begin("one")
         self.begin("two")
         account = connections.save_connection(
@@ -411,8 +364,6 @@ class TaskWriters(Writers):
 
     @rule()
     def count_the_queue(self) -> None:
-        """What a Round, a routine or a brief asks before it starts (`queued_count`), which reads
-        the settings each time: asked now and then, not after every step."""
         counted = 0
         for task in map(self._task, range(len(self.ids))):
             aside = task.status == "waiting" and task.wait_reason in waits.SET_ASIDE
@@ -546,8 +497,6 @@ class CardWriters(Writers):
 
     @writer(pick=PICK, why=st.sampled_from(("expired", "cancelled", "withdrawn")))
     def withdrawn(self, pick: int, why: str) -> None:
-        """Atlas withdraws the card: nobody answered in time, the user's new message cancelled
-        it, or it is withdrawn for no reason kept (`api.approval_cards.ApprovalDesk.dismiss`)."""
         card_id = self._card(pick).id
         with transaction(self.database):
             if approvals.dismiss(self.database, card_id, now=self.now) is None:
@@ -603,7 +552,6 @@ class CardWriters(Writers):
 
     @writer()
     def tell_the_model(self) -> None:
-        """The user's next message, which carries every outcome the model hasn't heard."""
         with transaction(self.database):
             message = sessions.add_message(
                 self.database, self.session, sessions.Message("user", "And?"), now=self.now
@@ -622,8 +570,6 @@ class CardWriters(Writers):
 
     @writer(pick=PICK)
     def edit_from(self, pick: int) -> None:
-        """The user edits or regenerates a message the model was told outcomes with, or one
-        before it: what it and the messages after it told is told again."""
         if not self.messages:
             return
         message = self.messages[pick % len(self.messages)]

@@ -25,7 +25,6 @@ def _task(database: sqlite3.Connection) -> tasks.Task:
 
 
 def _read_on(task: tasks.Task, sent: str) -> tuple[str, list[str], int]:
-    """The start as sent, the saved lines, and the offset the header says to read on from."""
     found = re.search(r"(saved/([a-z0-9-]+)\.txt).*?Read with offset (\d+)", sent)
     assert found is not None, sent[:400]
     lines = list(saved_results.lines(task.session_id, found[2]))
@@ -36,8 +35,6 @@ def _read_on(task: tasks.Task, sent: str) -> tuple[str, list[str], int]:
 def test_a_multibyte_result_over_the_limit_is_sent_once_within_it(
     database: sqlite3.Connection,
 ) -> None:
-    # 45K bytes but 15K characters: a start of 20,000 characters and an end of 4,000 counted the
-    # whole text twice over and sent its end twice.
     text = "\n".join(
         f"[{n}] お客様からのメールの本文です。来週の打ち合わせの件でご連絡します。"
         for n in range(500)

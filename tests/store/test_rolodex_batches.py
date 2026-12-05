@@ -1,7 +1,5 @@
-"""A reading's batch settles everyone its `not kept` and `own` headings name, however the model
-wrote the address; the user's own plus-addressed mail names no one to read; and a batch dates each
-meeting on the user's clock, once however many of the user's calendars hold it, saying how many of
-its invitations a guest never answered."""
+"""A reading's batch settles everyone its `not kept` and `own` headings name, and dates each
+meeting on the user's clock once."""
 
 import sqlite3
 from datetime import datetime
@@ -76,7 +74,6 @@ def test_a_not_kept_heading_settles_the_people_it_names_however_written(
 
 
 def test_the_users_plus_address_is_no_one_to_read(database: sqlite3.Connection) -> None:
-    """Mail the user sent themselves at a +tag of their own address."""
     note = Item(
         "email",
         "m-1",
@@ -95,8 +92,6 @@ def test_the_users_plus_address_is_no_one_to_read(database: sqlite3.Connection) 
 def test_a_batch_dates_a_meeting_on_the_users_clock_once_for_both_calendars(
     database: sqlite3.Connection,
 ) -> None:
-    """A meeting at 18:00 on Tuesday in Los Angeles is Tuesday's, though it is Wednesday in UTC;
-    held on two of the user's calendars it is one meeting."""
     config.save_rep_timezone("America/Los_Angeles")
     second = save_connection(
         database, provider="microsoft", address="maya@personal.io", name="Maya", scopes=(), now=0

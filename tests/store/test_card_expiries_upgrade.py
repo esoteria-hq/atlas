@@ -25,7 +25,6 @@ def test_a_card_expired_before_the_upgrade_is_still_expired_after_it(tmp_path: P
     with closing(open_database()) as database:
         migrate(database, before)
         sessions.create_session(database, "chat", source="chat", model="", now=1)
-        # Written as the release before wrote them, without today's columns.
         expired, denied, withdrawn = (
             create_legacy_card(
                 database,

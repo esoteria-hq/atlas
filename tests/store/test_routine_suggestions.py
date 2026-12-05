@@ -1,6 +1,5 @@
 """Routines Atlas suggests: each of the fixed catalogue shows only while its evidence check finds
-something in the user's work (the Rolodex's pages, the calendar Atlas read, their connections) and
-no equivalent routine exists, saying what it found; a dismissed one stays away 30 days."""
+something, and a dismissed one stays away 30 days."""
 
 import datetime
 import json
@@ -28,7 +27,6 @@ def days_ago(days: int) -> datetime.date:
 
 
 def client(name: str, touched: int, **fields: Any) -> Any:
-    """A client at Contoso last in touch `touched` days ago."""
     address = f"{name.split()[0].lower()}@contoso.com"
     return person(
         name,
@@ -133,7 +131,6 @@ def test_replies_i_owe_counts_who_waits_on_the_user_and_what_the_user_promised(
     keep(
         client("Elena Ruiz", 3, waiting_on_user=True),
         client("Kai Moto", 2, waiting_on_user=True),
-        # Answered already; wrote only an hour ago; waiting too long to still count; a vendor.
         client("Uma Lind", 3, waiting_on_user=False),
         client("Sol Berg", 0, waiting_on_user=True),
         client("Ivo Penn", 20, waiting_on_user=True),
@@ -249,7 +246,6 @@ def test_overnight_prospecting_needs_customers_to_find_more_like_and_a_mailbox_f
         company("Supply Co", relationship="vendor"),
         company("Tailspin", deals=[deal("Tailspin pilot", "lost")]),
     )
-    # Prospects alone, a vendor and a lost deal are no customers to find more like.
     assert "overnight-prospecting" not in shown(database)
 
     keep(
@@ -295,7 +291,6 @@ def test_manager_one_on_one_prep_needs_a_meeting_with_one_colleague_this_week(
     database: sqlite3.Connection,
 ) -> None:
     keep(person("Sam Lee", "sam@northwind.io", colleague=True))
-    # With people outside the company; with two colleagues; past; too far ahead.
     on_the_calendar(database, "Acme sync", NOW + DAY, "maya@northwind.io", "priya@acme.com")
     on_the_calendar(
         database, "Team standup", NOW + DAY, "maya@northwind.io", "sam@northwind.io",
@@ -320,13 +315,11 @@ def test_companies_to_contact_counts_the_companies_the_user_sells_to_with_no_crm
         company("Initech", relationship="partner"),
         company("Umbrella", relationship="investor"),
     )
-    # Vendors, partners and investors are no one to sell to.
     assert "companies-to-contact" not in shown(database)
 
     keep(
         company("Contoso", relationship="prospect"),
         company("Fabrikam", relationship="client"),
-        # An open deal says the user sells there, with no word on the relationship.
         company("Globex", deals=[deal("Globex renewal", "negotiating")]),
     )
 
@@ -336,7 +329,6 @@ def test_companies_to_contact_counts_the_companies_the_user_sells_to_with_no_crm
 
 
 def desktop_templates() -> dict[str, str]:
-    """New routine's templates, each name to its sentence, as `routine-templates.ts` has them."""
     source = (
         Path(__file__).resolve().parents[2]
         / "desktop/src/renderer/app/routines/routine-templates.ts"
@@ -351,8 +343,6 @@ def desktop_templates() -> dict[str, str]:
     }
 
 
-# The sales routines offered both as a template and as Atlas's suggestion: when the template's
-# sentence says it runs, and the suggestion's schedule.
 BOTH = {
     "Replies I owe": ("Every weekday at 8 am", "0 8 * * 1-5"),
     "Overnight prospecting": ("Every weekday at 3 am", "0 3 * * 1-5"),
@@ -363,8 +353,6 @@ BOTH = {
 
 
 def test_a_template_and_its_suggestion_go_by_one_name_and_say_the_same_thing() -> None:
-    """A picked template is saved under its name, which hides the suggestion of that name; the
-    template's sentence is the suggestion's instruction with when it runs in front."""
     templates = desktop_templates()
     catalogue = {t.name: t for t in routine_suggestions.CATALOGUE}
     for name, (when, schedule) in BOTH.items():
@@ -375,8 +363,6 @@ def test_a_template_and_its_suggestion_go_by_one_name_and_say_the_same_thing() -
 
 
 def found(database: sqlite3.Connection, suggestion_id: str, now: float = NOW) -> Any:
-    """The suggestion `suggestion_id` as the catalogue offers it now: its evidence, the pages it
-    names and what is at stake."""
     offered = routine_suggestions.suggestions(database, now=now)
     return next(s for s in offered if s.template.id == suggestion_id)
 
@@ -527,8 +513,6 @@ def test_renewals_closing_soon_names_the_save_deals_closing_within_sixty_days(
                        close=closing_in(24)),
                 priced("Contoso expansion", "meeting", 20_000, "people/kai-moto",
                        close=closing_in(40)),
-                # New business, a renewal too far off, one that closed already, and one with no
-                # close date.
                 priced("Contoso pilot", "meeting", 90_000, "people/kai-moto", close=closing_in(5)),
                 priced("Contoso 2028 renewal", "replied", 70_000, close=closing_in(200)),
                 priced("Contoso old renewal", "negotiating", 30_000, close=closing_in(-3)),

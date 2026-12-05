@@ -1,8 +1,5 @@
-"""A routine's state is written in one place (`atlas.store.routine_states`): stopping, pausing and
-resuming it, and an Open item's own pause, stop and Resume of its check, leave every store a
-routine's state lives in agreeing, so a stopped routine never runs again, a routine shown paused
-never runs, and Resume carries on
-(docs/adr/2026-11-10-every-lifecycle-is-declared-once.md)."""
+"""A routine's state is written in one place (`atlas.store.routine_states`), so every store it
+lives in agrees (docs/adr/2026-11-10-every-lifecycle-is-declared-once.md)."""
 
 import sqlite3
 import uuid
@@ -45,7 +42,6 @@ def _item(database: sqlite3.Connection, task: tasks.Task) -> open_items.Item:
 
 
 def _run(database: sqlite3.Connection, routine: routines.Routine) -> tasks.Task:
-    """A run of `routine` as the scheduler records one, running."""
     task = run_of(database, routine, check=True)
     database.execute(
         "INSERT INTO routine_runs VALUES (?,?,?,?,NULL)",
@@ -67,8 +63,6 @@ def _state(database: sqlite3.Connection, routine_id: str) -> str:
 def test_resume_after_the_user_stopped_an_old_check_keeps_its_item_followed_by_its_next_check() -> (
     None
 ):
-    """A check routine's run of the release before, still in flight: the user's Stop pauses its
-    item, and Resume follows the item again by its Next check, its routine left switched off."""
     with closing(connect()) as database:
         asking = asked(database, "Follow Acme's contract")
         item = _item(database, asking)
@@ -79,10 +73,8 @@ def test_resume_after_the_user_stopped_an_old_check_keeps_its_item_followed_by_i
         )
         run = _run(database, check)
 
-        # The user's Stop on the check's run (`task.stop`).
         next_checks.stopped_by_user(database, tasks.stop(database, run.id, now=NOW + 1), NOW + 1)
         next_checks.resume(database, item.id, NOW + 2)
-        # Every pass of Atlas's own work keeps items in step with their checks' goals.
         open_item_checks.align_controls(database, NOW + 3)
 
         followed = open_items.get(database, item.id)
@@ -104,13 +96,11 @@ def test_a_check_the_user_stopped_reads_as_paused_everywhere() -> None:
         )
         run = _run(database, check)
 
-        # The user's Stop on the check's run (`task.stop`).
         next_checks.stopped_by_user(database, tasks.stop(database, run.id, now=NOW + 1), NOW + 1)
 
         paused = open_items.get(database, item.id)
         assert paused is not None and paused.monitoring == "paused"
         assert _state(database, check.id) == "paused"
-        # A ready run of a paused routine waits for Resume (`routines.blocked`).
         later = _run(database, check)
         tasks.requeue(database, later, now=NOW + 2)
         assert routines.blocked(database, later.id, now=NOW)
@@ -134,9 +124,7 @@ def test_closing_an_item_from_its_routines_own_run_stops_that_routines_other_run
         assert _state(database, follow_up.id) == "stopped"
         left = tasks.find(database, queued.id)
         assert left is not None and left.status == "stopped"
-        # Try again can't carry the stopped run on: its routine was stopped.
         assert not stuck_cards.carries_on(database, queued.id)
-        # The run that closed the item carries on, and isn't held once given back.
         kept = tasks.find(database, closing_run.id)
         assert kept is not None and kept.status == "running"
         tasks.requeue(database, kept, now=NOW + 2)
@@ -144,7 +132,6 @@ def test_closing_an_item_from_its_routines_own_run_stops_that_routines_other_run
         given_back = tasks.claim(database, closing_run.id, "engine", now=NOW + 2)
         assert given_back is not None
         tasks.finish(database, given_back, "completed", now=NOW + 2, result="Closed it.")
-        # Any other run of the stopped routine that comes to be ready stays held.
         later = _run(database, follow_up)
         tasks.requeue(database, later, now=NOW + 3)
         assert routines.blocked(database, later.id, now=NOW)
@@ -184,7 +171,6 @@ def test_a_stop_pause_and_resume_leave_every_store_agreeing() -> None:
         stopped = routines.find(database, follow_up.id)
         assert stopped is not None and not stopped.enabled and stopped.next_at is None
         assert _state(database, follow_up.id) == "stopped"
-        # A stopped goal stays stopped: Resume leaves it so.
         routine_automation.resume_tree(database, follow_up.id, NOW + 4, _an_hour_on)
         assert _state(database, follow_up.id) == "stopped"
 
@@ -198,14 +184,12 @@ def test_the_run_that_closed_its_routines_item_keeps_try_again_and_continue() ->
         closing_run = _run(database, follow_up)
         open_item_routines.stop_for(database, replace(item, status="dropped"), closing_run, NOW + 1)
 
-        # The run fails after closing the item, and its card is stuck with Try again.
         tasks.finish(database, closing_run, "failed", now=NOW + 2, result="Lost the mailbox.")
         assert stuck_cards.stuck(database, closing_run.id, "It lost the mailbox.", now=NOW + 2)
 
         assert stuck_cards.carries_on(database, closing_run.id)
         assert tasks.continue_task(database, closing_run.id, now=NOW + 3)
         assert routine_states.run_fence(database, closing_run.id) is None
-        # Any other run of the stopped routine stays fenced.
         later = _run(database, follow_up)
         assert routine_states.run_fence(database, later.id) == "stopped"
 
@@ -218,7 +202,6 @@ def test_resume_brings_back_only_the_work_its_pause_held() -> None:
         held = tasks.find(database, run.id)
         assert held is not None and held.status == "stopped"
 
-        # Try again on its stuck card carries the run on, and it completes while paused.
         assert tasks.continue_task(database, run.id, now=NOW + 2)
         again = tasks.claim(database, run.id, "engine", now=NOW + 2)
         assert again is not None

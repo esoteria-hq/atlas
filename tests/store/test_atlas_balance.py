@@ -1,6 +1,5 @@
-"""The Atlas balance ledger (the spec's allowed extra seam, for what no chat reaches yet or can't
-schedule deterministically): a Sales quote's hold, its exact charges within its maximum and its
-settlement, in whole cents on the balance, and the interleavings of two connections at once."""
+"""The Atlas balance ledger: a Sales quote's hold, its exact charges within its maximum and its
+settlement, in whole cents on the balance."""
 
 import sqlite3
 import threading
@@ -13,14 +12,13 @@ import pytest
 from atlas.store import atlas_balance
 from atlas.store.db import connect
 
-GRANT = 1_000_000_000  # the $1,000.00 testing grant, in millionths of a dollar
+GRANT = 1_000_000_000
 AT = 1_791_558_000.0
 
 
 def test_a_settled_quote_is_charged_its_rounded_sum_and_the_rest_comes_back(
     database: sqlite3.Connection,
 ) -> None:
-    # The spec's example: up to $106.20; $60 of mailboxes, $45 of domains and 1,085 data results.
     atlas_balance.hold(database, "quote-1", 106_200_000, at=AT)
     held = atlas_balance.read(database)
     assert (held.available, held.held) == (893_800_000, 106_200_000)
@@ -36,13 +34,11 @@ def test_a_settled_quote_is_charged_its_rounded_sum_and_the_rest_comes_back(
             database, "quote-1", records * 1_000, provider="blitz", reference=request, at=AT + 3
         )
     running = atlas_balance.read(database)
-    # Charges sit inside the hold: the balance moves only when the quote settles.
     assert (running.available, running.held) == (893_800_000, 106_200_000)
     assert running.entries[0].provider == "blitz"
     assert running.entries[0].provider_reference == "r-3"
 
     release = atlas_balance.settle(database, "quote-1", at=AT + 10)
-    # $106.085 charged rounds once, half up, to $106.09: $0.11 comes back.
     assert (release.kind, release.amount, release.quote_id) == ("release", 110_000, "quote-1")
     settled = atlas_balance.read(database)
     assert (settled.available, settled.held) == (GRANT - 106_090_000, 0)
@@ -67,7 +63,6 @@ def test_a_hold_the_balance_does_not_cover_sets_nothing_aside(
 ) -> None:
     atlas_balance.hold(database, "quote-3", 999_000_000, at=AT)
     with pytest.raises(atlas_balance.BalanceShort):
-        # $1.000001 rounds up to $1.01, a cent more than is left.
         atlas_balance.hold(database, "quote-4", 1_000_001, at=AT + 1)
     after = atlas_balance.read(database)
     assert (after.available, after.held) == (1_000_000, 999_000_000)
@@ -94,7 +89,6 @@ def test_a_charge_is_refused_past_its_hold_without_one_or_once_settled(
 def test_a_quote_s_charges_never_pass_its_maximum_though_its_hold_rounds_up_to_the_cent(
     database: sqlite3.Connection,
 ) -> None:
-    # Up to $0.025: $0.03 is set aside, but only $0.025 of it may be charged.
     atlas_balance.hold(database, "quote-7", 25_000, at=AT)
     atlas_balance.charge(database, "quote-7", 25_000, provider="blitz", reference="a", at=AT)
     with pytest.raises(atlas_balance.NotCovered):
@@ -109,8 +103,6 @@ _REFUSALS = (atlas_balance.BalanceShort, atlas_balance.NotCovered)
 def _at_once[T](
     *work: Callable[[sqlite3.Connection], T],
 ) -> list[T | atlas_balance.BalanceShort | atlas_balance.NotCovered]:
-    """Each piece of `work` on its own connection and thread, all let go together: what each gave
-    back, or the ledger's refusal it raised."""
     start = threading.Barrier(len(work))
 
     def run(

@@ -1,9 +1,5 @@
-"""Every row of the Wake-up inbox ends visibly
-(.scratch/one-inbox/issues/03-every-row-ends-visibly.md): how each reason Atlas woke ended, read
-from the row and the work it started, for the endings no
-model's turn decides: still new, waiting with why, held behind another run on its thread, working,
-dropped with why and failed. The endings a run's turn decides (asleep, and done: did it, asked,
-told, nothing) are proved through the whole engine in `tests/api/test_proactive_cases_ends.py`."""
+"""Every row of the Wake-up inbox ends visibly: how each reason Atlas woke ended, for the endings
+no model's turn decides."""
 
 from contextlib import closing
 

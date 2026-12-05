@@ -1,4 +1,4 @@
-"""Not now's morning: the first 8am in the rep's time zone after now."""
+"""Not now's morning: the first 8am in the user's time zone after now."""
 
 from datetime import datetime
 from zoneinfo import ZoneInfo
