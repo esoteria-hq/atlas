@@ -196,6 +196,24 @@ async def test_a_held_reply_streams_up_to_the_hold_until_released(
     assert (held, deltas) == (["Hel"], ["Hel", "lo"])
 
 
+async def test_a_hold_nobody_releases_lets_the_reply_go_on_and_fails_its_late_release(
+    fake_openai: FakeOpenAI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("tests.fakes.holds.HANG_GUARD", 0.1)
+    hold = Hold()
+    fake_openai.reply("Hel", hold, "lo")
+    stream = await fake_openai.client().responses.create(
+        model="gpt-6-luna", input="hi", stream=True
+    )
+    deltas: list[str] = []
+
+    await read_deltas(stream, deltas)
+
+    assert deltas == ["Hel", "lo"]
+    with pytest.raises(AssertionError, match="nothing released the hold"):
+        hold.release()
+
+
 async def test_a_held_reply_can_be_abandoned(fake_openai: FakeOpenAI) -> None:
     hold = Hold()
     fake_openai.reply("Hel", hold, "lo")

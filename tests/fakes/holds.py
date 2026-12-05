@@ -29,6 +29,9 @@ class Hold:
         # Why the test must not wait here: the turn whose reply holds it came only by luck
         # (`tests/fakes/report_turns.py`).
         self.unowed: str | None = None
+        # Why the work held here went on without the test's release: no one released it before
+        # `HANG_GUARD`.
+        self.gave_up: str | None = None
         self._lock = threading.Lock()
         self._waiters: list[tuple[asyncio.AbstractEventLoop, asyncio.Event]] = []
 
@@ -44,6 +47,7 @@ class Hold:
             raise AssertionError(self.unowed)
 
     def release(self) -> None:
+        """Let the work held here go on; fails when it already went on after `HANG_GUARD`."""
         with self._lock:
             self._released = True
             self.released_at = time.monotonic()
@@ -51,11 +55,14 @@ class Hold:
             _PARKED.pop(self, None)
         for loop, event in waiters:
             loop.call_soon_threadsafe(event.set)
+        if self.gave_up is not None:
+            raise AssertionError(self.gave_up)
 
     async def reach(self, *, session: str | None = None) -> None:
         """Called by the stream or a fake: mark this hold reached, then wait until it is released.
         It holds the run of `session`, which a scripted reply's stream names; a fake's hold holds
-        the run it is reached in (a tool step's), or else the task being prepared there."""
+        the run it is reached in (a tool step's), or else the task being prepared there. Past
+        `HANG_GUARD` unreleased, it lets the work go on and the test's `release` fails."""
         if session is None:
             run = runs.current.get()
             session = run.session_id if run is not None else PREPARING.get()
@@ -67,7 +74,9 @@ class Hold:
             self._waiters.append((asyncio.get_running_loop(), event))
             _PARKED[self] = session
         try:
-            await event.wait()
+            await asyncio.wait_for(event.wait(), HANG_GUARD)
+        except TimeoutError:
+            self.gave_up = f"nothing released the hold in {HANG_GUARD:.0f}s, so its work went on"
         finally:
             _PARKED.pop(self, None)
 
