@@ -8,6 +8,10 @@ import { NEEDS } from "../../shared/notification-words";
 import { oneTimer } from "../lib/timers";
 import { show } from "../store/voice";
 
+/** The window claims its notifications this long after it opens, then this often. */
+export const FIRST_CLAIM_MS = 1_000;
+export const CLAIM_EVERY_MS = 5_000;
+
 export function taskNotifications(engine: EngineClient, navigator: Navigator): () => void {
   const openChat = (target: NotificationTarget) => {
     if (target.card_id) show(target.card_id);
@@ -62,10 +66,10 @@ export function taskNotifications(engine: EngineClient, navigator: Navigator): (
     } catch {
       // The durable queue waits for the connection to return.
     } finally {
-      if (!stopped) timer.start(5000, () => void poll());
+      if (!stopped) timer.start(CLAIM_EVERY_MS, () => void poll());
     }
   }
-  timer.start(1000, () => void poll());
+  timer.start(FIRST_CLAIM_MS, () => void poll());
   return () => {
     unsubscribe();
     stopped = true;
