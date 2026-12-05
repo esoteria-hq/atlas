@@ -1,7 +1,7 @@
 """Proof suite, sources: the user's own signed webhooks: what a delivery carries and where it goes:
 its route, its fields and size, and its routine deleted, paused or resumed. Each row is what is
-delivered, what it is heard as, the rows kept and the runs started (docs/specs/2026-10-15-atlas-
-event-workflows.md)."""
+delivered, what it is heard as, the rows kept and the runs started
+(docs/specs/2026-10-15-atlas-event-workflows.md)."""
 
 import pytest
 from fastapi.testclient import TestClient

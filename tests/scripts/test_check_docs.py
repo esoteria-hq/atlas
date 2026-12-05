@@ -45,6 +45,32 @@ def test_reference_to_an_existing_adr_passes(tmp_path: Path) -> None:
     assert problems(tmp_path, [adr, doc]) == []
 
 
+def test_a_reference_to_a_missing_spec_is_rejected_and_an_existing_one_or_a_glob_passes(
+    tmp_path: Path,
+) -> None:
+    spec = write(tmp_path, "docs/specs/2026-10-11-here.md")
+    doc = write(
+        tmp_path,
+        "atlas/a.py",
+        "# Cards keep their order (docs/specs/2026-10-11-here.md).\n"
+        "# Cards keep their order (docs/specs/2026-11-09-gone.md).\n"
+        'SOURCES = ["docs/specs/2026-10-11-public-research-*.md"]\n',
+    )
+    assert problems(tmp_path, [spec, doc]) == [
+        "atlas/a.py:2: docs/specs/2026-11-09-gone.md does not exist"
+    ]
+
+
+def test_a_change_that_removes_a_spec_reads_every_file_for_references_to_it(
+    tmp_path: Path,
+) -> None:
+    left = write(tmp_path, "notes/left.md", "See docs/specs/2026-10-09-gone.md.\n")
+
+    assert changed_problems(tmp_path, [left], ["docs/specs/2026-10-09-gone.md"]) == [
+        "notes/left.md:1: docs/specs/2026-10-09-gone.md does not exist"
+    ]
+
+
 def test_numbered_migration_is_rejected(tmp_path: Path) -> None:
     migration = write(tmp_path, "atlas/store/migrations/0002_jobs.sql", "")
     assert problems(tmp_path, [migration]) == [

@@ -1,9 +1,10 @@
 """Naming and reference rules that keep parallel worktrees from colliding.
 
-ADRs and migrations are never numbered in sequence, and every docs/adr reference points at a file
-that exists. The atomic batch manifest is the only non-SQL file allowed in migrations. A guide's
-topic file (`docs/guides/`) is named in some guide's map, and every reference to one outside
-`.scratch/` points at a file that exists, so detail moved out of a guide stays reachable from it.
+ADRs and migrations are never numbered in sequence, and every reference to an ADR or spec
+(docs/adr, docs/specs) points at a file that exists; a glob over them names no one file. The atomic
+batch manifest is the only non-SQL file allowed in migrations. A guide's topic file
+(`docs/guides/`) is named in some guide's map, and every reference to one outside `.scratch/`
+points at a file that exists, so detail moved out of a guide stays reachable from it.
 Run with no arguments to check every file git knows about.
 """
 
@@ -17,7 +18,8 @@ ADR_DIR = "docs/adr/"
 MIGRATIONS_DIR = "atlas/store/migrations/"
 ADR_NAME = re.compile(r"\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*\.md")
 MIGRATION_NAME = re.compile(r"\d{12}_[a-z0-9]+(?:_[a-z0-9]+)*\.sql")
-ADR_REFERENCE = re.compile(r"docs/adr/([A-Za-z0-9_.-]*[A-Za-z0-9])")
+SPECS_DIR = "docs/specs/"
+RECORD_REFERENCE = re.compile(r"docs/(?:adr|specs)/[A-Za-z0-9_.-]*[A-Za-z0-9](?![\w.-]*\*)")
 TOPICS_DIR = "docs/guides/"
 # This repo's path, not another site's address that happens to hold one ("…/docs/guides/x.md").
 TOPIC_REFERENCE = re.compile(r"(?<![\w./-])docs/guides/[A-Za-z0-9_/.-]*\.md")
@@ -45,7 +47,8 @@ def changed_problems(root: Path, files: Iterable[Path], changed: Iterable[str]) 
     files = list(files)
     changed = set(changed)
     removed = any(
-        path.startswith((ADR_DIR, TOPICS_DIR)) and not (root / path).exists() for path in changed
+        path.startswith((ADR_DIR, SPECS_DIR, TOPICS_DIR)) and not (root / path).exists()
+        for path in changed
     )
     read = (
         files
@@ -99,10 +102,10 @@ def _reference_problems(root: Path, rel: str, path: Path) -> list[str]:
     text = path.read_text(errors="ignore")
     lines = list(enumerate(text.splitlines(), start=1))
     return [
-        f"{rel}:{number}: docs/adr/{name} does not exist"
+        f"{rel}:{number}: {name} does not exist"
         for number, line in lines
-        for name in ADR_REFERENCE.findall(line)
-        if not (root / ADR_DIR / name).is_file()
+        for name in RECORD_REFERENCE.findall(line)
+        if not (root / name).is_file()
     ] + [
         f"{rel}:{number}: {name} does not exist: {MISSING_TOPIC}"
         for number, line in lines
