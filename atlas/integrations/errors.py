@@ -146,7 +146,9 @@ def provider_error(provider: str, response: httpx.Response) -> ProviderError:
         "AccessDenied",
     }:
         return ProviderError("not_allowed", f"The user didn't allow Atlas this in {provider}.")
-    if status == 404:
+    # Drive's refusal of a file `drive.file` doesn't cover, which it hides as it does with a 404
+    # (https://developers.google.com/workspace/drive/api/guides/handle-errors).
+    if status == 404 or status == 403 and "appNotAuthorizedToFile" in reasons:
         return ProviderError("not_found", f"{provider} has no such item.")
     return ProviderError("failed", f"{provider} answered with an error ({status}).", status=status)
 
