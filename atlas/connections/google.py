@@ -55,8 +55,8 @@ class _Gmail:
     sent_lags_by = timedelta(minutes=2)
 
     async def search(self, line: Line, fields: SearchFields, *, limit: int) -> list[ThreadSummary]:
-        """The threads the fields find, newest first, each thread's summary its own request, so
-        that each keeps within Gmail's quota however many a search finds."""
+        """Newest first; each thread's summary is its own request, so each keeps within Gmail's
+        quota."""
         http, query = line.http, gmail.search_query(fields, config.rep_timezone() or UTC)
         ids = await _paced(
             line,
@@ -152,13 +152,10 @@ class _Gmail:
 class _GmailReading:
     @property
     def per_minute(self) -> int:
-        # A metadata read costs 5 of Gmail's quota units and a listing 5 a page: 600 a minute,
-        # spread evenly, is 50 units a second, leaving most of the mailbox's quota to the user's
-        # own chats and sends meanwhile.
+        # Gmail charges 5 quota units a read or page: 600 a minute leaves most of it to the user.
         return 600
 
     async def own_addresses(self, line: Line) -> list[str]:
-        """The account's send-as addresses, its own included."""
         http = line.http
         return await _paced(
             line, gmail.SETTINGS_UNITS, lambda token: gmail.send_as_addresses(http, token)
@@ -171,7 +168,6 @@ class _GmailReading:
     async def page(
         self, line: Line, *, after: float, before: float | None, cursor: str | None, now: float
     ) -> MailPage:
-        """A listing of up to 100 messages, then each one's headers, a few read at a time."""
         http = line.http
         ids, next_cursor = await _paced(
             line,
@@ -183,10 +179,8 @@ class _GmailReading:
         return MailPage(await _headers(line, ids), next_cursor)
 
     async def changes(self, line: Line, marker: str, *, cursor: str | None) -> MailChanges | None:
-        """Gmail's history since the id, up to 100 messages added a page, then each one's
-        headers; None once Gmail no longer keeps history back to the id. The marker is the
-        mailbox's history id as the first page was read (carried in the cursor), so whatever
-        arrives while the pages are read is read again next time."""
+        """None once Gmail no longer keeps history back to the id. The marker is the history id as
+        the first page was read, so what arrives meanwhile is read again next time."""
         http = line.http
         first, _, page_token = cursor.partition(" ") if cursor is not None else ("", "", None)
         added = await _paced(
@@ -212,7 +206,6 @@ _HEADERS_AT_ONCE = 5
 
 
 async def _headers(line: Line, message_ids: list[str]) -> list[MailHeaders]:
-    """Each message's headers, a few read at a time, leaving out those reading passes over."""
     found: list[MailHeaders | None] = []
     for start in range(0, len(message_ids), _HEADERS_AT_ONCE):
         batch = message_ids[start : start + _HEADERS_AT_ONCE]
@@ -229,9 +222,6 @@ def _summary_of(
 
 
 async def _paced[T](line: Line, units: int, request: Callable[[str], Awaitable[T]]) -> T:
-    """`request` made on the line, each try first kept within Gmail's per-user quota for its
-    `units` (`gmail.LIMITS`), across every run in this process: bursts past it are what Gmail
-    refuses as asking too often."""
 
     async def paced(token: str) -> T:
         await line.keep_within(gmail.LIMITS, gmail.QUOTA, units=units)
@@ -247,7 +237,6 @@ def _headers_of(
 
 
 async def _filed_away(line: Line, quiet: list[tuple[str, str]]) -> list[tuple[MailHeaders, str]]:
-    """Who sent each message the mailbox filed in spam or the bin, and its subject, with which."""
     found: list[tuple[MailHeaders, str]] = []
     for start in range(0, len(quiet), _HEADERS_AT_ONCE):
         batch = quiet[start : start + _HEADERS_AT_ONCE]
@@ -324,9 +313,6 @@ class _GoogleCalendar:
 
 
 class _GoogleCalendarReading:
-    """The rep's primary calendar. The marker is Google's sync token and how far ahead it follows
-    meetings, held together as one JSON object."""
-
     async def marker(self, line: Line, *, since: float, until: float) -> str:
         http = line.http
         page: str | None = None
@@ -358,7 +344,6 @@ class _GoogleCalendarReading:
     async def changes(
         self, line: Line, marker: str, *, cursor: str | None, ahead_to: float
     ) -> CalendarChanges | None:
-        """A page of what changed since the sync token; the cursor is the next page's token."""
         held = json.loads(marker)
         token, until, http = str(held["token"]), float(held["until"]), line.http
         if until < ahead_to:
@@ -393,7 +378,6 @@ class _Drive:
         return await line.call(lambda token: google_drive.download(http, token, file_id))
 
     async def native_text(self, line: Line, found: FileItem, *, sheet: str | None) -> str | None:
-        """Docs as Markdown, Slides through the common Office reader, Sheets as CSV per sheet."""
         http, file_id = line.http, found.file_id
         if found.mime_type in (google_drive.GOOGLE_DOC, google_drive.GOOGLE_SLIDES):
             wanted = (
@@ -449,10 +433,6 @@ class _Drive:
 
 
 class _DriveFiles:
-    """Drive files: a workbook, document or deck converted on upload to a Google Sheet, Doc or
-    Slides file in the Atlas folder, read back to see what the conversion kept, and read as they
-    are now: a Sheet's cells through the Sheets API, its pages and its Office file exported."""
-
     def kind(self, office: OfficeKind) -> DriveFileKind:
         return _GOOGLE_KINDS[office][0]
 
@@ -522,20 +502,17 @@ class _DriveFiles:
         return await line.call(lambda token: google_drive.sheet_values(http, token, file_id))
 
 
-# The biggest Office file Drive converts to each Google kind, in bytes: 50 MB for a document and
-# 100 MB for a spreadsheet or deck (support.google.com/drive/answer/37603).
+# Drive converts up to 50 MB a document, 100 MB else (support.google.com/drive/answer/37603).
 MOST_CONVERTED: dict[OfficeKind, int] = {
     "document": 50 * 1024 * 1024,
     "spreadsheet": 100 * 1024 * 1024,
     "presentation": 100 * 1024 * 1024,
 }
-# The Office file a Google Sheet, Doc or Slides file is exported as, for Download and email.
 _EXPORTED_AS: dict[OfficeKind, str] = {
     "spreadsheet": file_text.XLSX,
     "document": file_text.DOCX,
     "presentation": file_text.PPTX,
 }
-# The Drive file each kind of Office file becomes, and the Google type Drive converts it to.
 _GOOGLE_KINDS: dict[OfficeKind, tuple[DriveFileKind, str]] = {
     "spreadsheet": ("google_sheet", google_drive.GOOGLE_SHEET),
     "document": ("google_doc", google_drive.GOOGLE_DOC),
@@ -543,24 +520,18 @@ _GOOGLE_KINDS: dict[OfficeKind, tuple[DriveFileKind, str]] = {
 }
 
 
-# How long a warm-up of Google's contact search counts: Google says only to warm up before
-# searching, so a contact the rep added since is found within minutes, while the searches of one
-# chat turn share a warm-up rather than each paying two more requests.
+# Google says to warm up before a contact search; the searches of one chat turn share a warm-up.
 _WARM_FOR = 5 * 60
 
 
 class _People:
     def __init__(self) -> None:
-        # When each account's contact search was last warmed up (Unix seconds, the run's clock),
-        # by the provider's HTTP client (one a process).
         self._warmed: WeakKeyDictionary[httpx.AsyncClient, dict[str, float]] = WeakKeyDictionary()
-        # The accounts Google said have no directory (personal ones), by the provider's client.
         self._no_directory: WeakKeyDictionary[httpx.AsyncClient, set[str]] = WeakKeyDictionary()
 
     async def search(self, line: Line, query: str, *, limit: int) -> PeopleFound:
-        """Google's contacts, people emailed and directory, its search warmed up first when the
-        account's last warm-up is `_WARM_FOR` old or more; an account Google said has no
-        directory (a personal one) isn't asked for it again in this process."""
+        """An account Google said has no directory (a personal one) isn't asked for it again in
+        this process."""
         http = line.http
         warmed = self._warmed.setdefault(http, {})
         last = warmed.get(line.account)

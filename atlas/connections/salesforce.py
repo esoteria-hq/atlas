@@ -1,8 +1,5 @@
-"""Salesforce's clients: reading the rep's Salesforce into the Rolodex (`crm_reading`, its
-contacts and leads searched by words for a live lookup too), changing an opportunity, contact or
-lead the rep approved a change to (`crm_changing`), and none of the kinds email, calendars, files,
-people and Slack go through. Every request goes to the CRM account's address and keeps within the
-pace Atlas keeps there (`salesforce.LIMITS`) before it goes (`_paced`)."""
+"""Salesforce's clients: reading the user's Salesforce into the Rolodex and changing an
+opportunity, contact or lead the user approved a change to."""
 
 import json
 import logging
@@ -130,8 +127,6 @@ async def _on_records(
     cursor: str | None,
     on: ReadIn,
 ) -> CrmPage:
-    """A page of an object read only on the records read in: their ids are named a few hundred
-    at a time, each list's pages asked in turn (`crm_lists`)."""
     lists = salesforce_records.lists_on(on)
 
     async def listed(at: int, after: str | None) -> tuple[list[CrmRecord], str | None]:
@@ -215,8 +210,6 @@ class _SalesforceChanging:
 async def _records(
     line: Line, object: CrmObject, found: list[dict[str, Any]], *, rep: str
 ) -> list[CrmRecord]:
-    """Salesforce's records of `object` as every CRM's are read, with what each Lightning note is
-    linked to, and its whole words, read beside them."""
     linked: dict[str, tuple[str, ...]] = {}
     if object.name in salesforce_records.LINKED:
         ids = [str(record.get("Id")) for record in found]
@@ -231,8 +224,7 @@ async def _records(
 
 
 async def _in_full(line: Line, found: dict[str, Any]) -> dict[str, Any]:
-    """A Lightning note with its whole words, its latest version's body; with only its preview
-    when Salesforce won't give the body, which the log says."""
+    """Falls back to the note's preview when Salesforce won't give its latest version's body."""
     address, version = crm_address(line, "Salesforce"), salesforce_records.version(found)
     try:
         body = await _paced(
@@ -259,9 +251,7 @@ async def _query(line: Line, soql: str, *, every: bool) -> QueryPage:
 
 
 async def _every_batch(line: Line, soql: str, *, every: bool) -> list[dict[str, Any]]:
-    """Every record `soql` finds, batch after batch: Salesforce may answer fewer than a query's
-    LIMIT a batch, with where the next is (`headers_queryoptions`: "no guarantee that the
-    requested batch size is the actual batch size")."""
+    """Salesforce may answer fewer than a query's LIMIT per batch, so every batch is read."""
     found = await _query(line, soql, every=every)
     records = list(found.records)
     while found.next is not None:
@@ -276,8 +266,6 @@ async def _more(line: Line, next: str) -> QueryPage:
 
 
 async def _paced[T](line: Line, request: Callable[[str], Awaitable[T]]) -> T:
-    """`request` made with a fresh token, once it keeps within the pace Atlas keeps in
-    Salesforce."""
     await line.keep_within(salesforce.LIMITS, salesforce.REQUEST)
     return await line.call(request)
 

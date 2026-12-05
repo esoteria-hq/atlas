@@ -1,7 +1,5 @@
-"""The names behind Slack's codes in one workspace, for one call: who wrote each message, who each
-mention and DM is, who is in a group DM, and each channel a message mentions. They are looked up
-through users.info, conversations.members and conversations.info, at most once each, and kept no
-longer than the call (Slack's terms allow no lasting copies)."""
+"""The names behind Slack's codes in one workspace, for one call, kept no longer than the call
+(Slack's terms allow no lasting copies)."""
 
 import asyncio
 from collections.abc import Iterable
@@ -14,13 +12,11 @@ from atlas.integrations.errors import ProviderError
 from atlas.integrations.slack_text import mentioned, readable
 from atlas.integrations.slack_web import SlackChannel, SlackPerson
 
-# How `Directory.place` names a DM and a group DM, before the other people's names.
 DM_WITH, GROUP_DM_WITH = "DM with ", "Group DM with "
 
 
 class Directory:
-    """The people and channels of one workspace Atlas has looked up during one call. A name Slack
-    can't say is left as Slack's code; the call still answers."""
+    """A name Slack can't say is left as Slack's code; the call still answers."""
 
     def __init__(self, reach: Reach, slack: Slack) -> None:
         self._reach, self._slack = reach, slack
@@ -31,9 +27,6 @@ class Directory:
     async def learn(
         self, channels: Iterable[SlackChannel], authors: Iterable[str], texts: Iterable[str]
     ) -> None:
-        """Look up everything needed to show messages from `authors` (member ids) with `texts`
-        in `channels`: the authors, each DM's other person, the people of each group DM, and
-        every person and channel the texts mention."""
         channels, texts = list(channels), list(texts)
         mentions = [mentioned(text) for text in texts]
         await self._learn_groups(c.channel_id for c in channels if c.kind == "mpim")
@@ -52,7 +45,6 @@ class Directory:
         return person.name if person else fallback or member_id
 
     def names_in(self, text: str) -> tuple[dict[str, str], dict[str, str]]:
-        """The names of the people and of the channels `text` mentions, by id, as learned."""
         people, channels = mentioned(text)
         return (
             {member: self.name(member) for member in people},
@@ -60,7 +52,6 @@ class Directory:
         )
 
     def others_in(self, channel: SlackChannel) -> list[str]:
-        """The names of everyone in a group DM but the rep."""
         return [
             self.name(member)
             for member in self._groups.get(channel.channel_id, [])
@@ -68,14 +59,10 @@ class Directory:
         ]
 
     def addresses_in(self, channel: SlackChannel) -> list[str]:
-        """The email addresses of a DM's other person, or of a group DM's people but the rep, as
-        learned; none for a channel."""
         people = [self._people.get(member) for member in self.members_of(channel)]
         return [person.email for person in people if person and person.email]
 
     def members_of(self, channel: SlackChannel) -> list[str]:
-        """The member ids of a DM's other person, or of a group DM's people but the user, as
-        learned; none for a channel."""
         if channel.kind == "im":
             return [channel.name]
         if channel.kind == "mpim":
@@ -84,8 +71,6 @@ class Directory:
         return []
 
     def place(self, channel: SlackChannel) -> str:
-        """The channel as the rep reads it: `#acme-deal`, `DM with Priya Rao`, `Group DM with
-        Priya Rao, Sam Lee` (everyone in it but the rep)."""
         if channel.kind == "im":
             return f"{DM_WITH}{self.name(channel.name)}"
         if channel.kind == "mpim":
@@ -94,12 +79,10 @@ class Directory:
         return f"#{channel.name}"
 
     def readable(self, text: str) -> str:
-        """`text` as the rep reads it in Slack, with the names learned."""
         names = {member: person.name for member, person in self._people.items() if person}
         return readable(text, names, self._channels)
 
     def by_the_user(self, member_id: str) -> bool:
-        """Whether `member_id` is the user: the member whose email is the connected account's."""
         return self._is_rep(member_id)
 
     def _is_rep(self, member_id: str) -> bool:

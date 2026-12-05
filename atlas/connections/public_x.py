@@ -16,8 +16,7 @@ RECENT_DAYS = 7
 
 
 class PublicX:
-    """A page under X's minimum size is read whole: the rest of a page X counted can't be
-    reached again by its next_token."""
+    """X's next_token can't reach the rest of a page it counted, so a short page is read whole."""
 
     async def search(
         self,

@@ -1,8 +1,4 @@
-"""Reading Instantly's campaigns and replies through a connection: the workspace's campaigns with
-their numbers (one analytics read for them all), one campaign's sequence, sending accounts and
-schedule, and the replies leads sent, newest first, as plain text. Reads only. Every campaign
-read asks for those an AI Sales Agent manages too, and every replies read for both of the
-Unibox's tabs: Instantly leaves either out unless asked."""
+"""Reading Instantly's campaigns and replies through a connection; reads only."""
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -15,9 +11,7 @@ from atlas.integrations.mail_text import html_to_text
 
 type Json = dict[str, Any]
 
-# Instantly's numbers for a campaign's status.
 DRAFT, ACTIVE, PAUSED, COMPLETED = 0, 1, 2, 3
-# Instantly's campaign statuses, in the rep's words.
 STATUSES: dict[int, str] = {
     DRAFT: "draft",
     ACTIVE: "active",
@@ -28,13 +22,9 @@ STATUSES: dict[int, str] = {
     -2: "bounce protection",
     -99: "account suspended",
 }
-# The statuses of a campaign that sends nothing.
 NOT_SENDING = frozenset({DRAFT, PAUSED})
-# The statuses the rep can ask for by name, by their words.
 NAMED_STATUSES = {STATUSES[status]: status for status in (DRAFT, ACTIVE, PAUSED, COMPLETED)}
-# The most Instantly gives a page.
 PER_PAGE = 100
-# Pages of campaigns read to name the campaigns replies came to.
 _NAMED_PAGES = 10
 # Every campaign read asks for these: Instantly leaves out an AI Sales Agent's otherwise.
 _EVERY_CAMPAIGN = {"include_ai_sales_agent_campaigns": "true"}
@@ -44,12 +34,9 @@ _DAYS = ("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
 @dataclass(frozen=True)
 class Numbers:
     leads: int = 0
-    # People the sequence has started for.
     contacted: int = 0
     sent: int = 0
-    # People who opened at least one email.
     opened: int = 0
-    # People who replied (each once).
     replied: int = 0
     bounced: int = 0
     unsubscribed: int = 0
@@ -59,7 +46,6 @@ class Numbers:
 class CampaignSummary:
     id: str
     name: str
-    # In words (`status_words`), and Instantly's number for it (None when it didn't say).
     status: str
     status_code: int | None
     numbers: Numbers
@@ -68,14 +54,12 @@ class CampaignSummary:
 @dataclass(frozen=True)
 class Variant:
     subject: str
-    # Its words as plain text, and the HTML Instantly sends.
     text: str
     html: str
 
 
 @dataclass(frozen=True)
 class Step:
-    # Days Instantly waits after this email before the next one.
     wait_days: float
     variants: tuple[Variant, ...]
 
@@ -84,11 +68,9 @@ class Step:
 class Campaign:
     summary: CampaignSummary
     steps: tuple[Step, ...]
-    # The sending accounts' addresses, and who every email is copied to.
     accounts: tuple[str, ...]
     cc: tuple[str, ...]
     bcc: tuple[str, ...]
-    # When it sends, as "Mon-Fri 09:00-17:00 Europe/Berlin", one line a schedule.
     schedule: tuple[str, ...]
     start_date: str | None
     end_date: str | None
@@ -100,10 +82,8 @@ class Campaign:
 @dataclass(frozen=True)
 class Reply:
     id: str
-    # The lead's address, and the address they wrote from.
     lead: str
     sender: str
-    # The sending account it came back to.
     to: str
     subject: str
     text: str
@@ -118,15 +98,13 @@ class Reply:
 @dataclass(frozen=True)
 class Replies:
     replies: list[Reply]
-    # Where the next page starts; None on the last.
     cursor: str | None
 
 
 async def campaigns(
     reach: Reach, *, status: int | None = None, words: str | None = None, most: int
 ) -> tuple[list[CampaignSummary], bool]:
-    """Up to `most` of the workspace's campaigns in Instantly's order, each with its numbers,
-    and whether there are more. Raises ProviderError, httpx errors."""
+    """In Instantly's order, and whether there are more. Raises ProviderError, httpx errors."""
     found: list[Json] = []
     cursor: str | None = None
     seen: set[str] = set()
@@ -152,16 +130,14 @@ async def campaigns(
 
 
 async def named_like(reach: Reach, words: str) -> list[tuple[str, str]]:
-    """The id and name of each campaign Instantly finds by `words` in its name, the first
-    page's worth. Raises ProviderError, httpx errors."""
+    """The first page's worth. Raises ProviderError, httpx errors."""
     params = {"search": words, "limit": PER_PAGE} | _EVERY_CAMPAIGN
     page = await reach.instantly().request(reach, "GET", "/campaigns", params=params)
     return [(str(c.get("id")), str(c.get("name") or "")) for c in _items(page)]
 
 
 async def names(reach: Reach) -> dict[str, str]:
-    """Every campaign's name by its id, up to `_NAMED_PAGES` pages. Raises ProviderError, httpx
-    errors."""
+    """Up to `_NAMED_PAGES` pages. Raises ProviderError, httpx errors."""
     named: dict[str, str] = {}
     cursor: str | None = None
     for _ in range(_NAMED_PAGES):
@@ -176,8 +152,7 @@ async def names(reach: Reach) -> dict[str, str]:
 
 
 async def campaign(reach: Reach, campaign_id: str) -> Campaign:
-    """One campaign, with its numbers. Raises ProviderError (`not_found` for an id the
-    workspace doesn't have), httpx errors."""
+    """Raises ProviderError (`not_found` for an id the workspace doesn't have), httpx errors."""
     found = await reach.instantly().request(reach, "GET", f"/campaigns/{campaign_id}")
     numbers = await _numbers(reach, campaign_id)
     # Instantly uses only the first sequence.
@@ -216,9 +191,8 @@ async def replies(
     most: int,
     cursor: str | None,
 ) -> Replies:
-    """A page of up to `most` replies leads sent, newest first. Raises ProviderError, httpx
-    errors."""
-    # `mode`: the Unibox's primary tab and its Others tab both.
+    """Newest first. Raises ProviderError, httpx errors."""
+    # `emode_all` asks for both Unibox tabs: Instantly leaves the Others tab out unless asked.
     params: Json = {"email_type": "received", "mode": "emode_all", "limit": min(most, PER_PAGE)}
     given: Json = {
         "campaign_id": campaign_id,
@@ -271,12 +245,11 @@ def _counted(entry: Json) -> Numbers:
 
 
 def status_code(status: object) -> int | None:
-    """Instantly's number for a campaign's status as it gave it; None when it gave none."""
+    """None when Instantly gave none."""
     return status if isinstance(status, int) and not isinstance(status, bool) else None
 
 
 def status_words(status: int | None) -> str:
-    """A campaign's status in the rep's words ("draft", "active"; "unknown" for None)."""
     if status is None:
         return "unknown"
     return STATUSES.get(status, f"status {status}")
