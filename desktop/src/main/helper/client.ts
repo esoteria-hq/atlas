@@ -1,5 +1,6 @@
 // Talks to one atlas-helper process: JSON-lines requests, replies matched in order, key and focus
 // events.
+import { StringDecoder } from "node:string_decoder";
 import { errorCode, isFiniteNumber, isRecord, readJson } from "../../shared/narrow";
 import { doublingWait } from "../../shared/redial";
 import type { FocusEvent, HelperReply, KeyEvent } from "./protocol";
@@ -66,10 +67,12 @@ export class HelperClient {
     const child = this.options.spawn();
     this.child = child;
     this.buffered = "";
+    // A character's bytes can arrive in two reads.
+    const utf8 = new StringDecoder("utf8");
     child.stdout?.on("data", (chunk) => {
       if (child !== this.child) return;
       this.missing = false;
-      this.read(chunk.toString());
+      this.read(utf8.write(chunk));
     });
     child.on("exit", () => this.retire(child, "helper_exited"));
     child.on("error", (error) =>
