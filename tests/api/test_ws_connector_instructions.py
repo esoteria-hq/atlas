@@ -194,7 +194,7 @@ def test_a_note_cleared_mid_chat_from_two_is_said_changed_though_the_rest_reads_
     connect_hubspot()
     with closing(connect()) as database:
         connections.save_connection(
-            database, provider="pipedrive", address="rep@acme.com", name="Acme", scopes=(), now=1
+            database, provider="pipedrive", address="you@acme.com", name="Acme", scopes=(), now=1
         )
         connector_instructions.save(database, "pipedrive", "Log every call as an activity.", now=0)
     save_note(OWNER)

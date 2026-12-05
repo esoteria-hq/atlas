@@ -41,7 +41,7 @@ def _routine_run_with_a_waiting_card(database: sqlite3.Connection) -> tasks.Task
         session_id="routine",
         tool_call_id="call-1",
         connection_id=None,
-        account="rep@acme.com",
+        account="you@acme.com",
         kind="email.send",
         payload={"to": ["priya@acme.com"], "subject": "Renewal", "body": "Hi Priya."},
         summary="Email Priya about the renewal",
