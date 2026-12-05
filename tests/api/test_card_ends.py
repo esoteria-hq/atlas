@@ -1,4 +1,4 @@
-"""A waiting card says when it leaves Needs you only when its time is real (V62)."""
+"""A waiting card says when it leaves Needs you only when its time is real."""
 
 from contextlib import closing
 from datetime import timedelta

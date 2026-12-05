@@ -119,6 +119,7 @@ def test_an_atlas_cards_stamped_send_that_broke_shows_atlas_checking_not_stuck(
     [review] = card["reviews"]
     assert (review["status"], review["checking"], review["problem"]) == ("unknown", True, None)
     assert not card["stuck_reason"]
+    # Past when the send could still land and Gmail's search still not list it.
     clock.now += timedelta(minutes=5)
 
     deadline = time.monotonic() + HANG_GUARD

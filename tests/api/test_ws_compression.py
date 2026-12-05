@@ -107,6 +107,7 @@ def test_what_openai_measured_decides_and_is_never_raised_to_a_character_count(
 def test_encrypted_reasoning_counts_nothing_toward_the_models_request_budget(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
+    # 2.4M characters pass the 512K budget at four a token; OpenAI counts ciphertext far smaller.
     fake_openai.reply(Reasoning("x" * 2_400_000), "Acme renews in March.")
     fake_openai.reply("Globex is stalled.")
     session_id = rpc.call("session.create")["session_id"]

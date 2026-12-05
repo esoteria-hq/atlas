@@ -173,6 +173,7 @@ def test_a_malformed_source_url_remains_text_in_the_downloadable_workbook(
 def test_a_long_link_the_page_wraps_still_passes_the_text_check(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
+    # A PDF's text reader puts a space where the page wraps a link mid-word.
     link = (
         "https://www.reuters.com/business/paypal-shares-fall-after-report-advent-stripe-"
         "consortium-abandons-takeover-2026-08-28"

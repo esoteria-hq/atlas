@@ -382,6 +382,7 @@ def test_a_gmail_push_as_google_sends_it_is_accepted(
     from tests.api.google_push_tokens import token
 
     callback, sender = gmail_door(rpc, browser, fake_google, fake_openai, clock)
+    # Google may send historyId as a number, add fields later, and run its clock a little ahead.
     notice = {"emailAddress": "rep@acme.com", "historyId": 4410925, "labelIds": ["INBOX"]}
     authorization = {
         "Authorization": "Bearer " + token(fake_google, callback, sender, issued_ahead=5)

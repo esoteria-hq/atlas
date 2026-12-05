@@ -33,6 +33,7 @@ def test_the_business_address_is_unset_until_the_rep_saves_it(rpc: Rpc) -> None:
 
 
 def test_any_character_typed_in_the_address_is_kept_and_atlas_reads_on(rpc: Rpc) -> None:
+    # A character YAML can't print (U+FFFF) once left config.yaml unreadable.
     expected = {"company": "Acme ￿ Inc", "address": "1 Main St 😀, “Springfield”"}
 
     assert rpc.call("rep.save_business_address", expected) == expected

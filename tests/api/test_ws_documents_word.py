@@ -231,6 +231,7 @@ def test_skill_word_template_preserves_styling(
 def test_text_with_markdown_characters_passes_a_word_documents_check(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
+    # A Markdown rendering reads gh_jid back as gh\_jid.
     called = run_tool(
         fake_openai,
         rpc,

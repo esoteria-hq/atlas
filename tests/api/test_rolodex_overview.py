@@ -132,6 +132,7 @@ def test_opening_a_page_without_one_has_atlas_write_its_overview_once(
 def test_writing_an_overview_keeps_the_pages_other_fields_as_written(
     rpc: Rpc, answered: FakeOpenAI
 ) -> None:
+    # yaml.safe_load reads an unquoted +14155550100 as a number.
     phone = "+14155550100"
     _write(_top(handles=("sasha@example.com", phone)).replace(f"'{phone}'", phone) + WORDS)
 

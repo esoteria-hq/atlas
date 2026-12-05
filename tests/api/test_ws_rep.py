@@ -30,6 +30,7 @@ def test_a_connected_mailbox_never_names_the_user_only_their_rename_does(
 
 
 def test_any_character_the_user_types_in_their_name_is_kept_and_atlas_reads_on(rpc: Rpc) -> None:
+    # A character YAML can't print (U+FFFF) once left config.yaml unreadable.
     name = "Dana ￿ Reyes 😀 “Dee”"
 
     assert rpc.call("rep.rename", {"name": name}) == {"name": name}

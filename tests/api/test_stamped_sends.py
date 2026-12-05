@@ -43,6 +43,7 @@ MEETING = {
 }
 FOUND_IN_SENT = "Atlas checked: Atlas found it in your Sent folder."
 FOUND_ON_CALENDAR = "Atlas checked: Atlas found the meeting on your calendar."
+# Past when a Gmail send could still land and Gmail's search still not list it.
 PAST_GMAILS_LAG = timedelta(minutes=5)
 
 
@@ -366,6 +367,7 @@ def test_an_outlook_send_the_outbox_held_for_six_minutes_goes_once(
     assert _still_checking(rpc, session, card)
     with pytest.raises(RpcError, match="Only a card that didn.t go can be tried again"):
         decide(rpc, card, "try_again")
+    # Past Gmail's four minutes, Outlook's Outbox may still hold it.
     clock.now += timedelta(minutes=3, seconds=30)
     assert _still_checking(rpc, session, card)
     for mail in fake_microsoft.mailbox(OUTLOOK).mail:
@@ -420,6 +422,7 @@ def test_try_again_after_outlook_refused_a_send_waits_only_until_a_cut_off_send_
     decide(rpc, card, "try_again")
 
     _shown_when(rpc, session, card, lambda shown: bool(shown.get("checking")))
+    # Outlook refused the last try, so its Outbox holds nothing and Outlook's lag isn't waited out.
     clock.now += timedelta(minutes=2, seconds=30)
     settled = _shown_when(rpc, session, card, lambda shown: shown["status"] != "sending")
     assert settled["status"] == "sent"

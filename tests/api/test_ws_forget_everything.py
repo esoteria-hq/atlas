@@ -185,6 +185,7 @@ def _prompt_of(session_id: str) -> str:
 
 @contextmanager
 def _reading(*, for_seconds: float | None = None) -> Generator[None]:
+    # A read held open on another connection keeps SQLite from emptying its log.
     reader = sqlite3.connect(paths.database(), isolation_level=None, check_same_thread=False)
     reader.execute("BEGIN")
     reader.execute("SELECT count(*) FROM sessions").fetchone()

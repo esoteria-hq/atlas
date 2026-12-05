@@ -124,6 +124,7 @@ def test_reply_uses_the_selected_account_and_original_thread(
 def test_a_reply_answers_the_newest_email_received_not_the_reps_draft_after_it(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
 ) -> None:
+    # Gmail's thread holds the user's unsent draft as its newest message, labelled DRAFT.
     fake_google.mailbox(ACCOUNT).add(
         Mail("t9", "Priya Rao <priya@acme.com>", "Contract", text="Signed?"),
         Mail("t9", "Rowan <rowan@example.com>", "Re: Contract", to="", labels=("DRAFT",)),

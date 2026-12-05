@@ -69,6 +69,7 @@ def test_a_decks_result_lists_the_layouts_its_slides_can_go_on(
 def test_an_edit_of_a_deck_built_from_a_deck_keeps_that_decks_look(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
+    # Rebuilt without its start file, a deck takes python-pptx's blank deck and loses its look.
     def read(result: dict[str, Any]) -> bytes:
         return base64.b64decode(rpc.call("artifact.read", {"id": result["file"]["id"]})["data"])
 

@@ -179,6 +179,7 @@ def test_a_ramp_purchase_key_names_its_amount() -> None:
 
 
 def test_a_link_purchase_has_no_key_of_its_own() -> None:
+    # Link asks the user itself, so the card has only Cancel.
     bought = card("finance.buy", purchase=ns(provider="link", amount=ns(display="$59.00")))
 
     assert yes_key(bought, lambda address: address) is None

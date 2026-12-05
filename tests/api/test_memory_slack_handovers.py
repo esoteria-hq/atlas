@@ -293,6 +293,7 @@ def test_a_slack_message_the_reading_never_read_is_refused_without_reading_slack
     clock: MovableClock,
     isolated_home: Path,
 ) -> None:
+    # Slack lets an app outside its Marketplace read history about once a minute.
     _slack_connected(rpc, browser, fake_slack)
 
     [told] = _the_days_reading(

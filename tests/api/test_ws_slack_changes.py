@@ -92,6 +92,7 @@ def test_atlas_fixes_the_words_of_a_message_it_sent_once_auto_review_lets_it(
     [asked] = reviewed(fake_openai)[before:]
     assert "Acme signs Thursday." in json.dumps(asked["input"], ensure_ascii=False)
     [update] = fake_slack.calls("chat.update")
+    # Slack reads an edit's words as written: a plain "@channel" stays words, never a mention.
     assert update.form["parse"] == "none"
 
 
