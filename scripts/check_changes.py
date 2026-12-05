@@ -10,7 +10,8 @@ rule and say why (`suppressions`), adds a comment excusing a stopgap that names 
 it stays (`workaround_comments`), changes a prompt's words without recording them in its sources
 file (`prompt_sources`), edits or deletes a migration the base holds, loosens an enforced
 boundary without an ADR (`boundary_moves`), says a phrase GLOSSARY.md avoids (`glossary_words`),
-or points into the gitignored `.scratch/` (`scratch_links`). It also fails a
+points into the gitignored `.scratch/` (`scratch_links`), or adds a desktop comment line past 100
+characters (`comment_width`). It also fails a
 change that raises the total of desktop/page-effects.json or leaves a line there for a file that
 is gone, so page code's effects only go down. The base is where this branch left `origin/main`
 (CI's PR checkout, fetched two deep, uses the merge commit's first parent); uncommitted and
@@ -28,6 +29,7 @@ from pathlib import Path
 from typing import cast
 
 import boundary_moves
+import comment_width
 import glossary_words
 import prompt_sources
 import scratch_links
@@ -322,6 +324,7 @@ def problems(root: Path, base: str | None = None) -> list[str] | None:
         + user_facing_words.problems(root, added)
         + glossary_words.problems(root, added)
         + scratch_links.problems(added)
+        + comment_width.problems(added)
         + suppressions.problems(root, code)
         + workaround_comments.problems(root, code)
         + prompt_sources.problems(root, added, changed | set(added))

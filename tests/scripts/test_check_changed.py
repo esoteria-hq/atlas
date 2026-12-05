@@ -26,6 +26,7 @@ COPIED = (
     "scripts/desktop_packages.py",
     "scripts/affected_tests.py",
     "scripts/boundary_moves.py",
+    "scripts/comment_width.py",
     "scripts/formal.py",
     "scripts/glossary_words.py",
     "scripts/scratch_links.py",

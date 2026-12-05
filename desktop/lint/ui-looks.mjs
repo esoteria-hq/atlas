@@ -3,7 +3,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-/** The components/ui controls that own their look (docs/guides/desktop/renderer.md, One look), by module. */
+/** The components/ui controls that own their look (docs/guides/desktop/renderer.md, One look), by
+ * module. */
 const UI_CONTROLS = ["button", "chip", "keycap", "textarea"];
 /** What a call site may put on one's className: where it sits, never how it looks. Each is a whole
  * utility once its variants (`md:`, `group-hover:`) and a leading `-` or `!` are taken off. */

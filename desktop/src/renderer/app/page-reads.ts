@@ -48,7 +48,8 @@ import type { Section } from "./shell/nav";
 /** One read asked ahead; settles once it is answered, refused, or already held. */
 type Ahead = (queries: QueryClient) => Promise<void>;
 
-/** Every page's first reads, so a new page can't be missed: one with none says why beside its []. */
+/** Every page's first reads, so a new page can't be missed: one with none says why beside its
+ * []. */
 export type PageReads = Record<Section, Ahead[]>;
 
 /** A read asked ahead that fails is let go, so its page asks as if it never was, drawing its
