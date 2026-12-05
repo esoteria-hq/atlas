@@ -75,8 +75,8 @@ def say(line):
 """
 
 FAKES = {
-    # `uv sync` makes the environment: the engine's `atlas` and the pythonw its tasks run, or in
-    # cloud_computer\ the service's `cloud-computer`.
+    # `uv sync` makes the environment: the engine's `atlas`, the pythonw its tasks run and the
+    # pyvenv.cfg naming the Python it runs on, or in cloud_computer\ the service's `cloud-computer`.
     "uv": """
 if os.environ.get("FAIL_UV"):
     sys.exit(1)
@@ -92,6 +92,8 @@ if here.name == "cloud_computer":
 else:
     registry = os.environ.get("UV_PYTHON_INSTALL_REGISTRY", "")
     say("uv " + " ".join(args) + " UV_PYTHON_INSTALL_REGISTRY=" + registry)
+    home = Path(os.environ["UV_PYTHON_INSTALL_DIR"]) / "cpython-3.12.13-windows-x86_64-none"
+    (here / ".venv" / "pyvenv.cfg").write_text("home = " + str(home) + "\\n")
     shutil.copy(standin, scripts / "atlas.exe")
     shutil.copy(standin, scripts / "pythonw.exe")
 """,
