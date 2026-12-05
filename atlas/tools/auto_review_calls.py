@@ -103,15 +103,20 @@ def site_of(evidence: JsonObject | None) -> str | None:
     """The site a cloud computer input acts on, from the live evidence the engine read of its
     target (`ToolContext.action_evidence`), never from the model: the registrable domain of the
     page's host (www.calendly.com is calendly.com), an address's own host for an IP. None when
-    no page is named (a native app's input) or its address has no host."""
+    no page is named (a native app's input), its address has no host, or Chrome may read its host
+    otherwise than Python: a backslash, which Chrome reads as a slash
+    (`https://evil.example\\@known.example/` opens evil.example), or a user name before the host."""
     if not evidence:
         return None
     source: object = evidence.get("source")
     page = cast(JsonObject, source) if isinstance(source, dict) else evidence
     url = page.get("url")
-    if not isinstance(url, str):
+    if not isinstance(url, str) or "\\" in url:
         return None
-    host = (urlsplit(url).hostname or "").rstrip(".")
+    parts = urlsplit(url)
+    if "@" in parts.netloc:
+        return None
+    host = (parts.hostname or "").rstrip(".")
     try:
         return str(ipaddress.ip_address(host))
     except ValueError:
