@@ -80,7 +80,10 @@ describe("Welcome on a Mac that can run Atlas itself", () => {
       ),
     ).toBeVisible();
     expect(screen.getByText("Free. Uses your Claude or ChatGPT plan, or an AI key.")).toBeVisible();
-    expect(screen.getAllByRole("button").map((key) => key.textContent)).toEqual(["Get started"]);
+    expect(screen.getAllByRole("button").map((key) => key.textContent)).toEqual([
+      "Get started",
+      "Connect to it",
+    ]);
     expect(screen.queryByRole("button", { name: /Continue with/ })).toBeNull();
     expect(fake.runs).toBe(0);
 
