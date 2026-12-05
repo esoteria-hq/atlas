@@ -22,6 +22,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { boxEnvironment, jobBoxProfile } from "../../src/main/coding-jobs/box";
+import { projectGit } from "../../src/main/coding-jobs/side-copy";
 
 describe.runIf(process.platform === "darwin")(
   "a Project folder job's box on this Mac",
@@ -77,7 +78,14 @@ describe.runIf(process.platform === "darwin")(
       temp: join(home, "var-folders", "T"),
       ownTemp,
       agent: "atlas",
-      project: { checkout: project, common, admin },
+      project: projectGit({
+        folder: project,
+        name: "billing",
+        common,
+        base: "",
+        into: null,
+        admin,
+      }),
     });
     const env = boxEnvironment(
       { PATH: process.env.PATH, HOME: home },

@@ -9,7 +9,7 @@
 // the box, with no hook and no file system monitor, and the worktree's `.git` file, which the job
 // may rewrite, is read once, before the job ever ran
 // (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
-import { existsSync, lstatSync, realpathSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import type { CodingJobOnTheMac, CodingStartParams } from "../../contract/generated";
 import { DeviceRefused } from "../device/asks";
@@ -137,7 +137,42 @@ export async function makeSideCopy(
 
 /** What the job's box knows of its Project folder (`box.ts`); none for a job with no side copy. */
 export function projectGit(copy: SideCopy | undefined): ProjectGit | null {
-  return copy ? { checkout: copy.folder, common: copy.common, admin: copy.admin } : null;
+  if (!copy) return null;
+  const { folder, common, admin } = copy;
+  return { checkout: folder, common, admin, held: checkedOutElsewhere(common, admin) };
+}
+
+/** The branches checked out now in every worktree of the project but the side copy (`admin`):
+ * the user's checkout's, named in the git folder's own HEAD, and each other worktree's. */
+function checkedOutElsewhere(common: string, admin: string | null): string[] {
+  const worktrees = join(common, "worktrees");
+  const others = readdirOrNone(worktrees)
+    .map((name) => join(worktrees, name))
+    .filter((place) => realOrNull(place) !== admin);
+  const branches = [common, ...others].flatMap((place) => {
+    const head = readOrNull(join(place, "HEAD"));
+    const branch = head && /^ref: refs\/heads\/(\S+)$/m.exec(head)?.[1];
+    return branch && !branch.split("/").some((step) => step === ".." || step === ".")
+      ? [branch]
+      : [];
+  });
+  return [...new Set(branches)];
+}
+
+function readdirOrNone(folder: string): string[] {
+  try {
+    return readdirSync(folder);
+  } catch {
+    return [];
+  }
+}
+
+function readOrNull(file: string): string | null {
+  try {
+    return readFileSync(file, "utf8");
+  } catch {
+    return null;
+  }
 }
 
 /** Whether the project's origin is on GitHub, where its job's end opens a pull request. */

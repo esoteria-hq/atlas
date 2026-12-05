@@ -77,6 +77,10 @@ export interface ProjectGit {
   checkout: string;
   common: string;
   admin: string | null;
+  /** The branches the project's other worktrees have checked out as the box is made (the user's
+   * checkout's, another job's side copy's), which the job's git may read but never move: git
+   * refuses a second checkout of one, but `update-ref` would move it under that worktree's files. */
+  held: string[];
 }
 
 /** Where a coding agent or a build tool keeps its own state and caches in the home folder: Claude

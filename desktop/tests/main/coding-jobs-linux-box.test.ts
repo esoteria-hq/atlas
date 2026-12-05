@@ -256,7 +256,7 @@ describe("a coding job's box on Linux", () => {
     const checkout = `${HOME}/code/billing`;
     const common = `${checkout}/.git`;
     const admin = `${common}/worktrees/repo`;
-    const project = { checkout, common, admin };
+    const project = { checkout, common, admin, held: [] };
     const gitFolder = (more: string[] = []) =>
       computer({
         folders: [

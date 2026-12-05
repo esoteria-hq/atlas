@@ -250,7 +250,7 @@ function usersOwn(places: LinuxBoxPlaces, look: Look): Mount[] {
  * branch -D` or `git tag -d`, `git pack-refs` and `git gc` fail in the box. `objects/info` is
  * read-only (other places to read objects from, `alternates`), which fails `git commit-graph
  * write`. git's measured runs are in the ADR. */
-function projectGit({ common, admin }: ProjectGit, look: Look): Mount[] {
+function projectGit({ common, admin, held }: ProjectGit, look: Look): Mount[] {
   const writable = new Set(["objects", "refs", "logs"]);
   const info = join(common, "objects", "info");
   const own = admin && look.found(admin) ? admin : null;
@@ -268,8 +268,24 @@ function projectGit({ common, admin }: ProjectGit, look: Look): Mount[] {
       .filter((place) => !look.found(place))
       .map(nothing),
     look.found(info) ? read(info) : { at: info, show: "sealed" },
+    ...held.flatMap((branch) => heldBranch(common, branch, look)),
     ...(own ? sideCopysOwn(own, look) : []),
   ];
+}
+
+/** A branch another worktree has checked out, which the job's git reads but can't move or delete:
+ * its loose ref and reflog bound read-only, so replacing the ref or appending to its log fails;
+ * or, where the branch is packed alone, an empty, unwritable folder where its loose ref would be
+ * made, which git reads past to the packed one and can't remove. bubblewrap leaves that folder in
+ * the project's `refs` once the box is gone, and git outside reads past it as well and removes it
+ * at the branch's next update; an empty file there instead would break the branch. */
+function heldBranch(common: string, branch: string, look: Look): Mount[] {
+  const ref = join(common, "refs", "heads", branch);
+  const log = join(common, "logs", "refs", "heads", branch);
+  const loose = look.found(ref);
+  if (!loose || loose.folder) return [{ at: ref, show: "sealed" }];
+  const logged = look.found(log);
+  return [read(ref), ...(logged && !logged.folder ? [read(log)] : [])];
 }
 
 /** The side copy's own folder in the project's git folder, writable but for the files naming
