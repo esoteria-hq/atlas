@@ -11,7 +11,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { GRANT_KEYS, type GrantKey, MAC_FOLDERS, type MacFolder } from "../preload/bridge";
 import { type KeyChoices, keyChoicesOf, keptKeyChoices } from "../shared/keys";
-import { isFiniteNumber, isRecord, readJson } from "../shared/narrow";
+import { errorCode, isFiniteNumber, isRecord, readJson } from "../shared/narrow";
 import {
   audioPreferences,
   DEFAULT_AUDIO,
@@ -45,7 +45,28 @@ function writeRaw(path: string, change: Record<string, unknown>): void {
   mkdirSync(dirname(path), { recursive: true });
   const next = `${path}.${process.pid}.tmp`;
   writeFileSync(next, JSON.stringify({ ...readRaw(path), ...change }, null, 2));
-  renameSync(next, path);
+  swapIn(next, path);
+}
+
+/** How long a save waits for another program to let go of the file, and between tries. */
+const SWAP_GIVE_UP_MS = 1_000;
+const SWAP_TRY_MS = 20;
+const PAUSE = new Int32Array(new SharedArrayBuffer(4));
+
+/** Windows refuses to replace a file another program has open, even for a moment (Atlas
+ * relaunching and reading it, a virus scanner), where a Mac or Linux swaps it in under the reader:
+ * there the swap is tried again until the reader lets go, for a second at most. */
+function swapIn(next: string, path: string): void {
+  for (let waited = 0; ; waited += SWAP_TRY_MS) {
+    try {
+      renameSync(next, path);
+      return;
+    } catch (error) {
+      const held = ["EPERM", "EACCES", "EBUSY"].includes(String(errorCode(error)));
+      if (process.platform !== "win32" || !held || waited >= SWAP_GIVE_UP_MS) throw error;
+      Atomics.wait(PAUSE, 0, 0, SWAP_TRY_MS);
+    }
+  }
 }
 
 export function readDesktopState(path = PATH): DesktopState {
