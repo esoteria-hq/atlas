@@ -15,7 +15,7 @@ import socket
 import subprocess
 import sys
 import threading
-from collections.abc import Iterator
+from collections.abc import Generator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -500,7 +500,7 @@ def a_program(computer: Computer, name: str, body: str) -> Path:
 
 
 @contextlib.contextmanager
-def another_program(kind: str) -> Iterator[int]:
+def another_program(kind: str) -> Generator[int]:
     """A program that isn't Atlas's Chrome holding a port on 127.0.0.1 whose next port is free, for
     as long as the block runs: `silent` takes each connection and never answers, `banner` answers
     each with an SSH greeting and hangs up. Yields the port."""
