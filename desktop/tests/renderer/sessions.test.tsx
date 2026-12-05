@@ -1,6 +1,6 @@
 // The user's sessions: listed in the rail, started from Home, opened, renamed, found and deleted.
 import { act, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { MessageRole } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { fakeLayout, scrollPageTo } from "./fake-layout";
@@ -15,7 +15,6 @@ const session = (name: string) => within(group() as HTMLElement).getByRole("butt
 const menuItem = async (title: string, item: "Rename" | "Delete") => {
   const { default: userEvent } = await import("@testing-library/user-event");
   await userEvent.dblClick(screen.getByRole("button", { name: title }));
-  await act(() => new Promise<void>((frame) => requestAnimationFrame(() => frame())));
   await userEvent.click(await screen.findByRole("menuitem", { name: item }));
 };
 
@@ -324,6 +323,42 @@ describe("session titles", () => {
     await waitFor(() => expect(listed()).toEqual(["Acme renewal"]));
     expect(engine.renames).toEqual([{ session_id: "acme", title: "Acme renewal" }]);
   });
+
+  it.each([
+    ["while its menu is open", true],
+    ["once its rename field is open", false],
+  ])(
+    "the chat a double-click opens arriving %s leaves the rename field focus",
+    async (_, early) => {
+      const engine = new FakeEngine();
+      engine.seed("acme", [["rep", "How is Acme doing?"]], "Acme");
+      const { user } = await openSessionPage(engine);
+      await screen.findByRole("button", { name: "Acme" });
+      const frames = new Map<number, FrameRequestCallback>();
+      let asked = 0;
+      const ask = vi.spyOn(window, "requestAnimationFrame").mockImplementation((run) => {
+        frames.set(++asked, run);
+        return asked;
+      });
+      const cancel = vi
+        .spyOn(window, "cancelAnimationFrame")
+        .mockImplementation((id) => void frames.delete(id));
+      const arrive = () => {
+        const held = [...frames.values()];
+        frames.clear();
+        act(() => held.forEach((run) => run(performance.now())));
+      };
+
+      await user.dblClick(screen.getByRole("button", { name: "Acme" }));
+      if (early) arrive();
+      await user.click(await screen.findByRole("menuitem", { name: "Rename" }));
+      ask.mockRestore();
+      cancel.mockRestore();
+      arrive();
+
+      expect(screen.getByRole("textbox", { name: "Rename Acme" })).toHaveFocus();
+    },
+  );
 
   it("Escape leaves a rename without changing anything", async () => {
     const engine = new FakeEngine();
