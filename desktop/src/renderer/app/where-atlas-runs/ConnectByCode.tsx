@@ -34,10 +34,11 @@ type Step =
 
 export function ConnectByCode({
   className,
-  autoFocus,
+  takesFocus,
 }: {
   className?: string;
-  autoFocus?: boolean;
+  /** The field takes focus as it shows: the takeover's one field. */
+  takesFocus?: boolean;
 }) {
   const [code, setCode] = useState("");
   const [step, setStep] = useState<Step>({ at: "typing" });
@@ -79,7 +80,7 @@ export function ConnectByCode({
           type="password"
           autoComplete="off"
           spellCheck={false}
-          autoFocus={autoFocus}
+          autoFocus={takesFocus}
           value={code}
           disabled={checking}
           onChange={(event) => {

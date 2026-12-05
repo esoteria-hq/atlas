@@ -20,7 +20,7 @@ export function ConnectElsewhere() {
         paste the code here. Your chats, what Atlas knows and your connections stay on that
         computer.
       </p>
-      <ConnectByCode autoFocus className="w-full max-w-[460px]" />
+      <ConnectByCode takesFocus className="w-full max-w-[460px]" />
       <Button variant="quiet" onClick={() => navigator.go("signedOut")}>
         Back
       </Button>
