@@ -285,45 +285,76 @@ put_command_on_path() {
   case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) new_terminal=yes ;; esac
 }
 
-# client.json's field `$2`, or nothing: "self_hosted" reads as true or false.
+# client.json's field `$1`, or another client file's ($2), or nothing: "self_hosted" reads as true
+# or false.
 client_field() {
   "$python" -c 'import json, sys
 try:
     value = json.load(open(sys.argv[1])).get(sys.argv[2])
 except Exception:
     value = None
-print("" if value is None else str(value).lower() if isinstance(value, bool) else value)' "$client" "$1" </dev/null 2>/dev/null
+print("" if value is None else str(value).lower() if isinstance(value, bool) else value)' "${2:-$client}" "$1" </dev/null 2>/dev/null
 }
 
-# The profile: made self-hosted the first time; one that exists keeps its data and keys.
-set_up_profile() {
-  say_step profile "Setting up your Atlas profile in $atlas_home"
-  mkdir -p "$atlas_home" && chmod 700 "$atlas_home"
-  address="http://127.0.0.1:$port"
-  if [ -f "$client" ]; then
-    if [ "$(client_field self_hosted)" = true ]; then
-      say_note "Kept your profile: the app on this computer already connects to this engine."
-      if [ "$(client_field server_url)" != "$address" ]; then
-        "$python" -c 'import json, os, sys
+# Whether client file $1 names this computer's own engine: self-hosted, at a loopback address, as
+# atlas connect tells (connect_command.on_this_computer). One at another address is the app's
+# choice of Atlas on another computer.
+names_this_engine() {
+  "$python" -c 'import ipaddress, json, sys
+from urllib.parse import urlsplit
+fields = json.load(open(sys.argv[1]))
+host = urlsplit(str(fields.get("server_url"))).hostname or ""
+try:
+    loopback = host == "localhost" or ipaddress.ip_address(host).is_loopback
+except ValueError:
+    loopback = False
+sys.exit(0 if fields.get("self_hosted") is True and loopback else 1)' "$1" </dev/null 2>/dev/null
+}
+
+# Points client file $1 at this engine's $address; its token and other fields stay.
+point_at_this_engine() {
+  "$python" -c 'import json, os, sys
 path, address = sys.argv[1], sys.argv[2]
 fields = json.load(open(path))
 fields["server_url"] = address
 staged = path + ".install"
 with open(os.open(staged, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as file:
     json.dump(fields, file)
-os.replace(staged, path)' "$client" "$address" </dev/null || fail 1 "couldn't point $client at $address."
-        say_note "The app now connects to $address."
-      fi
-    else
-      say_note "Kept your profile. The app on this computer still connects to $(client_field server_url)."
-      app_elsewhere=yes
+os.replace(staged, path)' "$1" "$address" </dev/null || fail 1 "couldn't point $1 at $address."
+}
+
+# The profile: made self-hosted the first time; one that exists keeps its data and keys. While the
+# app here uses Atlas on another computer, client.json is that one's and stays, and the app keeps
+# this computer's own aside in client-here.json, which follows this engine instead. engine_client
+# names the file that holds this engine's token.
+set_up_profile() {
+  say_step profile "Setting up your Atlas profile in $atlas_home"
+  mkdir -p "$atlas_home" && chmod 700 "$atlas_home"
+  address="http://127.0.0.1:$port"
+  client_here="$atlas_home/client-here.json"
+  if [ -f "$client" ] && names_this_engine "$client"; then
+    engine_client=$client
+    say_note "Kept your profile: the app on this computer already connects to this engine."
+    if [ "$(client_field server_url)" != "$address" ]; then
+      point_at_this_engine "$client"
+      say_note "The app now connects to $address."
     fi
+  elif [ -f "$client" ] && [ "$(client_field self_hosted)" = true ] && [ -f "$client_here" ]; then
+    engine_client=$client_here
+    point_at_this_engine "$client_here"
+    app_on_another=yes
+    if [ "${os:-}" = macos ]; then this=Mac; else this=computer; fi
+    say_note "Kept your profile. The app on this computer uses Atlas on another computer ($(client_field server_url)); Settings › Where Atlas runs › Use this $this switches it to this one."
+  elif [ -f "$client" ] && { [ "$(client_field self_hosted)" != true ] || [ -f "$atlas_home/token.sha256" ]; }; then
+    say_note "Kept your profile. The app on this computer still connects to $(client_field server_url)."
+    app_elsewhere=yes
   elif [ -f "$atlas_home/token.sha256" ]; then
     say_note "Kept your profile, which already has a token; the app needs client.json to connect."
     app_elsewhere=yes
   else
     (cd "$atlas_home" && quietly env ATLAS_HOME="$atlas_home" "$atlas" setup --address "$address") ||
       fail 1 "couldn't set up the profile."
+    engine_client=$client
     say_note "Made a new profile; the app on this computer connects to $address."
   fi
 }
@@ -777,10 +808,10 @@ engine_log_tail() {
   fi
 }
 
-# Up once /health answers: 200 with the token client.json holds, any answer without one.
+# Up once /health answers: 200 with the token engine_client holds, any answer without one.
 wait_for_engine() {
   token=""
-  [ -f "$client" ] && [ -z "$app_elsewhere" ] && token=$(client_field token)
+  [ -n "$engine_client" ] && token=$(client_field token "$engine_client")
   tries=0
   while [ "$tries" -lt 120 ]; do
     if [ -n "$token" ]; then
@@ -903,7 +934,9 @@ next_steps() {
     return 0
   fi
   if [ -n "$machine" ]; then :; else printf '\nAtlas is running on this computer at http://127.0.0.1:%s.\n\nNext:\n' "$port"; fi
-  if [ "$os" = macos ]; then
+  if [ -n "$app_on_another" ]; then
+    :
+  elif [ "$os" = macos ]; then
     if [ -n "$app_place" ]; then
       say_next "Open Atlas ($app_place). It connects to this engine with no sign-in."
     else
@@ -1697,6 +1730,8 @@ main() {
   system_root=${ATLAS_INSTALL_SYSTEM_ROOT:-}
   install_dir=${ATLAS_INSTALL_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/atlas}
   app_elsewhere=""
+  app_on_another=""
+  engine_client=""
   app_place=""
   cloud_failed=""
   chrome_failed=""
