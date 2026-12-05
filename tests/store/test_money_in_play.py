@@ -9,15 +9,21 @@ from typing import Any
 
 import pytest
 
+from atlas.approvals import card_worth
 from atlas.store import (
     approvals,
     execution_attention,
     failed_cards,
     financial,
     financial_accounting,
+    financial_corrections,
+    rolodex_history,
+    rolodex_people,
+    sessions,
 )
 from atlas.store.db import connect
 from atlas.store.month_worth import month_of
+from tests.api.rolodex_page_seeds import write_pilot
 from tests.store.test_financial import (
     NOW,
     QUOTE,
@@ -30,6 +36,7 @@ from tests.store.test_financial import (
 )
 
 _IN_PLAY = [{"book": "grow", "currency": "USD", "amount_cents": 74_000_000}]
+_ORDER = "order-7 pays 800 USD; direct costs 50 USD."
 
 
 def _money(database: sqlite3.Connection) -> tuple[list[dict[str, Any]], int]:
@@ -153,6 +160,63 @@ def test_an_atlas_card_the_user_dismissed_puts_nothing_in_play() -> None:
 
         execution_attention.dismiss(database, work.removeprefix("execution:"), NOW)
 
+        assert _money(database) == ([], 0)
+
+
+def _settled_under_the_users_figure(database: sqlite3.Connection, key: str) -> None:
+    """Research settles the goal while the user's figure stands, then research says it is live
+    again with no evidence it reopened."""
+    apply(database, key, finding().model_copy(update={"goal_status": "lost"}))
+    apply(database, key, finding())
+    assert _money(database) == ([], 0)
+
+
+def test_clearing_the_users_figure_keeps_a_goal_research_settled_out_of_play() -> None:
+    with closing(connect()) as database:
+        key = prepare(database)
+        apply(database, key, finding())
+        assert financial_corrections.say(database, key, 60_000, "USD", "grow", NOW)
+        _settled_under_the_users_figure(database, key)
+
+        assert financial_corrections.say(database, key, None, None, None, NOW)
+
+        assert viewed(database, key)["amount_cents"] == 75_000
+        assert _money(database) == ([], 0)
+        apply(database, key, finding())
+        assert _money(database) == ([], 0)
+
+
+def test_undoing_the_users_figure_on_its_deal_keeps_a_goal_research_settled_out_of_play() -> None:
+    write_pilot()
+    with closing(connect()) as database:
+        sessions.create_session(database, "to-priya", source="chat", model="test", now=NOW)
+        card = approvals.create_card(
+            database,
+            session_id="to-priya",
+            tool_call_id="prepare",
+            connection_id=None,
+            account="user@example.test",
+            kind="email.send",
+            payload={"to": ["priya@acme.com"], "subject": "order-7", "body": _ORDER},
+            summary="Follow up order-7",
+            now=NOW,
+        )
+        key = f"approval:{card.id}"
+        card_worth.value(database, card)
+        apply(database, key, finding())
+        figure = card_worth.say(database, card, 60_000, currency="USD", book=None, now=NOW)
+        assert figure is not None
+        assert financial_corrections.say(database, key, 60_000, "USD", None, NOW)
+        card_worth.onto_the_deal(figure, now=NOW)
+        _settled_under_the_users_figure(database, key)
+
+        before = rolodex_people.deals()
+        [change] = rolodex_history.history("companies/acme.md", 1)
+        rolodex_history.undo(change.id, by="user", why="Undone", users_word="Undone")
+        taken = card_worth.off_the_cards(database, before, now=NOW)
+
+        assert [card.id for card in taken] == [card.id]
+        assert viewed(database, key)["amount_cents"] == 75_000
         assert _money(database) == ([], 0)
 
 
