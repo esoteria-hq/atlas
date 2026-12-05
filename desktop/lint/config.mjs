@@ -471,6 +471,7 @@ const config = {
     "./lint/ui-looks.mjs",
     "./lint/you-might-not-need-an-effect.mjs",
     "./lint/hidden-consoles.mjs",
+    "./lint/tests.mjs",
     ...["locales", "set-aside", "memos", "effect-reads", "edges"].map((name) => ({
       name,
       specifier: "./lint/restricted-syntax.mjs",
@@ -537,6 +538,8 @@ const config = {
     { files: ["src/main/update-identity.ts"], rules: { "hidden-consoles/windows-hide": "off" } },
     // It runs on Linux alone, which opens no console.
     { files: ["src/main/appimage.ts"], rules: { "hidden-consoles/windows-hide": "off" } },
+
+    { files: ["tests/**/*.{ts,tsx}"], rules: { "tests/wait-reads-at-once": "error" } },
 
     // no-restricted-syntax, built in: the storage selectors on shipped code, the waits in tests.
     { files: ["tests/**/*.tsx"], rules: { "no-restricted-syntax": ["error", ...TEST_WAITS] } },

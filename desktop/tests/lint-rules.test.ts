@@ -9,7 +9,7 @@ import { lintProbe } from "./lint-probe";
 
 /** The shape rules: the config's own plugins, and the built-in restricted ones it sets. */
 const OURS =
-  /^((set-aside|effect-reads|page-effects|memos|ui-looks|edges|locales|hidden-consoles|react-you-might-not-need-an-effect)\/|no-restricted-(globals|properties|imports|syntax)$)/;
+  /^((set-aside|effect-reads|page-effects|memos|ui-looks|edges|locales|hidden-consoles|tests|react-you-might-not-need-an-effect)\/|no-restricted-(globals|properties|imports|syntax)$)/;
 
 /** What the shape rules say of `code` were it the renderer's file at `path`. */
 function said(path: string, code: string): string[] {
@@ -636,6 +636,48 @@ describe("processes main starts", () => {
           "const options = { timeout: 5 };\n" +
           'export const a = () => spawn("uv", [], { ...options, windowsHide: true });\n' +
           'export const b = () => run("powershell.exe", [], { windowsHide: true });\n',
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("waits in tests", () => {
+  it("refuse a wait whose callback waits itself, naming getBy", async () => {
+    const words = await said(
+      "tests/renderer/probe.test.tsx",
+      'import { screen, waitFor } from "@testing-library/react";\n' +
+        'import { expect, it } from "vitest";\n' +
+        'import { eventually } from "./eventually";\n' +
+        "declare const later: () => Promise<void>;\n" +
+        'it("waits", async () => {\n' +
+        '  await waitFor(async () => expect(await screen.findByText("Saved")).toBeVisible());\n' +
+        '  await eventually(() => screen.findAllByRole("row"));\n' +
+        "  await eventually(async () => {\n" +
+        "    await later();\n" +
+        "  });\n" +
+        "});\n",
+    );
+    expect(words).toEqual(
+      Array.from({ length: 3 }, () =>
+        expect.stringMatching(/^tests\/wait-reads-at-once: .*read it at once with getBy/),
+      ),
+    );
+  });
+
+  it("let a wait read at once, and a function inside it wait", async () => {
+    expect(
+      await said(
+        "tests/renderer/probe.test.tsx",
+        'import { screen, waitFor } from "@testing-library/react";\n' +
+          'import { expect, it } from "vitest";\n' +
+          'it("reads", async () => {\n' +
+          '  await waitFor(() => expect(screen.getByText("Saved")).toBeVisible());\n' +
+          '  expect(await screen.findByText("Saved")).toBeVisible();\n' +
+          "  await waitFor(() => {\n" +
+          '    const later = async () => screen.findByText("Saved");\n' +
+          "    expect(later).toBeDefined();\n" +
+          "  });\n" +
+          "});\n",
       ),
     ).toEqual([]);
   });

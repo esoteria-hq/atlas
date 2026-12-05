@@ -18,6 +18,7 @@
     "./lint/ui-looks.mjs",
     "./lint/you-might-not-need-an-effect.mjs",
     "./lint/hidden-consoles.mjs",
+    "./lint/tests.mjs",
     { "name": "locales", "specifier": "./lint/restricted-syntax.mjs" },
     { "name": "set-aside", "specifier": "./lint/restricted-syntax.mjs" },
     { "name": "memos", "specifier": "./lint/restricted-syntax.mjs" },
@@ -672,6 +673,7 @@
       "rules": { "hidden-consoles/windows-hide": "off" }
     },
     { "files": ["src/main/appimage.ts"], "rules": { "hidden-consoles/windows-hide": "off" } },
+    { "files": ["tests/**/*.{ts,tsx}"], "rules": { "tests/wait-reads-at-once": "error" } },
     {
       "files": ["tests/**/*.tsx"],
       "rules": {
