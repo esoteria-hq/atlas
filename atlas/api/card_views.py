@@ -294,7 +294,7 @@ def _cards_viewed(
                 if execution_id and card.status == "pending"
                 else None,
                 "place": "chat" if card.session_id in in_chats else "approvals",
-                "area": chat_areas.area_of(database, card.session_id),
+                "area": card.area or chat_areas.area_of(database, card.session_id),
                 "always_allowed": held_actions.always_allowed(database, card),
                 "allow_next_time": expired_cards.allow_next_time(database, card),
                 "review_problem": review_problem(database, card, now),

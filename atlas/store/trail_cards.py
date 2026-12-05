@@ -57,7 +57,7 @@ def decided_cards(database: sqlite3.Connection) -> list[Entry]:
         "  (SELECT task_id FROM requested_actions WHERE action_id = a.id)), a.account,"
         " EXISTS(SELECT 1 FROM requested_actions WHERE action_id=a.id),"
         f" r.allowed_by, r.allowed_rule, a.decided_by, {month_worth.ANSWERED},"
-        f" {sends_not_made_again.TIMES}, a.outcome"
+        f" {sends_not_made_again.TIMES}, a.outcome, a.area"
         " FROM approvals a JOIN sessions s ON s.id = a.session_id"
         " LEFT JOIN requested_actions r ON r.action_id = a.id"
         f" WHERE {month_worth.DECIDED}",
@@ -76,13 +76,13 @@ def decided_cards(database: sqlite3.Connection) -> list[Entry]:
     pages = places(database)
     names = rolodex_people.names_of(
         each
-        for _, _, kind, payload, *_, account, _, _, _, _, _, _, _ in rows
+        for _, _, kind, payload, *_, account, _, _, _, _, _, _, _, _ in rows
         for each in recipients(kind, json.loads(payload), str(account))
     )
     entries: list[Entry] = []
     for card_id, session_id, kind, stored, summary, status, problem, at, *where in rows:
         source, task_id, account, requested, allowed_by, rule, decided_by, answered, *rest = where
-        again, outcome = rest
+        again, outcome, area = rest
         payload = json.loads(stored)
         kept = keeps_with_atlas(kind, payload)
         decided = decided_by is not None or not requested
@@ -137,6 +137,7 @@ def decided_cards(database: sqlite3.Connection) -> list[Entry]:
                 task_id=str(task_id) if task_id else None,
                 undo=undo,
                 session_id=session_id,
+                area=area,
             )
         )
     return entries

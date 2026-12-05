@@ -441,10 +441,10 @@ def summary(
     )
 
 
-# Each benefit with the session of each card it is behind: an approval card's own, Atlas's work's
-# task's.
+# Each benefit with the area and session of each card it is behind: an approval card's own area
+# and session, Atlas's work's task's session.
 _BENEFIT_SESSIONS = (
-    "SELECT f.outcome_id, COALESCE(a.session_id, t.session_id) FROM financial_cards f"
+    "SELECT f.outcome_id, a.area, COALESCE(a.session_id, t.session_id) FROM financial_cards f"
     " LEFT JOIN approvals a ON f.card_key = 'approval:' || a.id"
     " LEFT JOIN tasks t ON f.card_key = 'execution:' || t.id"
     " WHERE f.outcome_id IS NOT NULL"
@@ -452,13 +452,16 @@ _BENEFIT_SESSIONS = (
 
 
 def outcomes_in(database: sqlite3.Connection, area: WorkArea) -> set[str]:
-    """The benefits that are `area`'s: those whose cards' chats are in it. A benefit behind cards
-    of two areas is the first's in `WorkArea`'s order, so it counts in one area only."""
-    rows = [(outcome, session) for outcome, session in database.execute(_BENEFIT_SESSIONS)]
-    areas = chat_areas.areas(database, (session for _, session in rows if session))
+    """The benefits that are `area`'s: those whose cards are in it, by a card's own area or else
+    its chat's. A benefit behind cards of two areas is the first's in `WorkArea`'s order, so it
+    counts in one area only."""
+    rows = [
+        (outcome, own, session) for outcome, own, session in database.execute(_BENEFIT_SESSIONS)
+    ]
+    areas = chat_areas.areas(database, (session for _, _, session in rows if session))
     placed: dict[str, WorkArea] = {}
-    for outcome, session in rows:
-        found = areas.get(session)
+    for outcome, own, session in rows:
+        found = own or areas.get(session)
         held = placed.get(outcome)
         if found and (held is None or _ORDER.index(found) < _ORDER.index(held)):
             placed[outcome] = found

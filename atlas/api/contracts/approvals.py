@@ -475,7 +475,8 @@ class ApprovalCard(BaseModel):
 
     id: str
     session_id: str
-    # The work area of the chat it was raised in; null for none.
+    # Its work area: the one its own rules gave it when it was made, else its chat's; null for
+    # none.
     area: WorkArea | None = None
     content_revision: int = Field(default=1, ge=1)
     state_revision: int = Field(default=1, ge=1)

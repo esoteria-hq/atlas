@@ -16,6 +16,7 @@ from atlas.store import published_files, rolodex_pages, round_wake_ups
 from atlas.store.briefs import plain
 from atlas.store.lifecycles import TASKS
 from atlas.store.worth import Worth
+from atlas.work_areas import WorkArea
 
 type Kind = Literal["made", "did", "learned"]
 # A record's Undo: the user can press it, or it took.
@@ -124,8 +125,12 @@ class Entry:
     # The task whose work it was, where the store knows it; a Wake-up's end reads its Results by
     # it (`wake_up_ends`).
     task_id: str | None = None
-    # The session it was done or made in, where the store knows it: its work area is that chat's.
+    # The session it was done or made in, where the store knows it: its work area is that chat's,
+    # unless it has its own (`area`).
     session_id: str | None = None
+    # Its own work area: a card's, as its rules gave it when it was made; None to read its
+    # session's.
+    area: WorkArea | None = None
     # The user's Undo of it: offered while it can be pressed, undone once it took; None for
     # anything with no Undo (a skill the review saved itself has one, `trail_cards`).
     undo: Undo | None = None

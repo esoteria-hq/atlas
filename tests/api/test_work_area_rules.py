@@ -231,8 +231,9 @@ def test_the_first_rule_that_answers_keeps_the_chat(fake_openai: FakeOpenAI, rpc
     to_vendor = _card(from_finance, "email.send", _email("tomas@freightco.eu"))
     also_to_vendor = _card(by_skill, "email.send", _email("tomas@freightco.eu"))
 
-    assert _card_area(rpc, to_vendor) == "finance"
-    assert _card_area(rpc, also_to_vendor) == "sales"
+    assert _task_areas(rpc, from_finance) == {"finance"}
+    assert _task_areas(rpc, by_skill) == {"sales"}
+    assert _card_area(rpc, to_vendor) == _card_area(rpc, also_to_vendor) == "operations"
 
 
 def test_financial_summary_counts_only_the_areas_money(rpc: Rpc) -> None:

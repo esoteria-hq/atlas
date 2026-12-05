@@ -13,7 +13,10 @@
 
 The area is the chat's, kept once (`chat_areas.place`): a Subagent's work places the chat it
 works for. Rules 1 and 2 answer before the run starts, so nothing later moves them; between 3
-and 4 or 5 the first to happen places the chat, and a run loads its skill before it acts."""
+and 4 or 5 the first to happen places the chat, and a run loads its skill before it acts.
+
+A card keeps the area rules 4 and 5 give it, whatever its chat's, since one chat can hold a
+prospect's email and a Brex memo; only a card they give none reads its chat's."""
 
 import sqlite3
 from typing import cast
@@ -22,7 +25,9 @@ from atlas import apps, native_connectors, work_areas
 from atlas.card_kinds import CardKind, facts
 from atlas.store import card_recipients, chat_areas, rolodex_pages, rolodex_people, routines
 from atlas.store.approvals import Card
+from atlas.store.chat_lifecycles import CARD_WORK_AREAS
 from atlas.store.connections import PROVIDER_NAMES
+from atlas.store.db import transaction
 from atlas.work_areas import AppCategory, WorkArea
 
 # Card kinds whose area is their own, whatever app they name.
@@ -57,9 +62,15 @@ def skill_loaded(database: sqlite3.Connection, session_id: str, skill: str) -> N
     chat_areas.place(database, session_id, work_areas.area_of_skill(skill))
 
 
-def card_made(database: sqlite3.Connection, card: Card) -> None:
-    """Rules 4 and 5, as `card` is proposed."""
-    chat_areas.place(database, card.session_id, card_area(database, card))
+def card_made(database: sqlite3.Connection, card: Card) -> WorkArea | None:
+    """Rules 4 and 5, as `card` is proposed: the card keeps the area they give, and places its
+    chat. The area, None when they give none."""
+    area = card_area(database, card)
+    if area is not None:
+        with transaction(database):
+            CARD_WORK_AREAS.move(database, card.id, area, sources=("unset",))
+    chat_areas.place(database, card.session_id, area)
+    return area
 
 
 def stuck_on(database: sqlite3.Connection, task_id: str, provider: str) -> None:

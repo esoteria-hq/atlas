@@ -13,6 +13,7 @@ from atlas.store.campaign_lifecycles import (
     CAMPAIGNS,
 )
 from atlas.store.chat_lifecycles import (
+    CARD_WORK_AREAS,
     COMPACTION_ATTEMPTS,
     DEMONSTRATIONS,
     SECRET_REQUESTS,
@@ -769,6 +770,7 @@ DECLARED: tuple[Lifecycle[Any, Any], ...] = (
     COMPACTION_ATTEMPTS,
     DEMONSTRATIONS,
     WORK_AREAS,
+    CARD_WORK_AREAS,
     WAKE_UPS,
     FAILED_YESES,
 )

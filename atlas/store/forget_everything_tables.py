@@ -85,6 +85,7 @@ TABLES: dict[str, Fate] = {
         "allowed_recipient_choices",
         "approval_attention",
         "approval_decisions",
+        # A card's own work area (`area`) is a name, not words: it goes with the card.
         "approvals",
         "auto_review_blocks",
         "background_commands",

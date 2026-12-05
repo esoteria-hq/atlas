@@ -6,7 +6,7 @@ import json
 import sqlite3
 import uuid
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Literal, cast
 
 from atlas.card_kinds import CardKind, facts
@@ -14,6 +14,7 @@ from atlas.store import card_cancellations, card_expiries, runs
 from atlas.store.db import transaction
 from atlas.store.lifecycles import APPROVALS, CardStatus
 from atlas.tool_names import current_arguments, current_name
+from atlas.work_areas import WorkArea
 
 type JsonObject = dict[str, Any]
 # How the rep decided a card: a click, a word through Compose, or their typed "send it" while its
@@ -68,6 +69,9 @@ class Card:
     state_revision: int = 1
     decided_lit: LitBy | None = None
     proposed_run_id: str | None = None
+    # The work area its own rules gave it when it was made (`work_area_rules.card_made`); None
+    # when they gave none, and its chat's area is its.
+    area: WorkArea | None = None
 
     @property
     def edited(self) -> bool:
@@ -110,7 +114,7 @@ _COLUMNS = (
     "id, session_id, tool_call_id, connection_id, account, kind, payload, proposed_payload,"
     " summary, status, problem, result_id, result_link, outcome, created_at, decided_at,"
     " decided_by, revised_from, heading, content_revision, state_revision,"
-    " decided_lit, proposed_run_id"
+    " decided_lit, proposed_run_id, area"
 )
 
 
@@ -161,8 +165,7 @@ def create_card(
     # Here, not at the top: the rules read the Rolodex and card recipients, which import this.
     from atlas.store import work_area_rules
 
-    work_area_rules.card_made(database, card)
-    return card
+    return replace(card, area=work_area_rules.card_made(database, card))
 
 
 def set_heading(database: sqlite3.Connection, card_id: str, heading: str) -> None:
@@ -738,6 +741,7 @@ def _card(row: tuple[Any, ...]) -> Card:
         state_revision,
         decided_lit,
         proposed_run_id,
+        area,
     ) = row
     return Card(
         id=id_,
@@ -763,6 +767,7 @@ def _card(row: tuple[Any, ...]) -> Card:
         state_revision=state_revision,
         decided_lit=cast(LitBy | None, decided_lit),
         proposed_run_id=proposed_run_id,
+        area=cast(WorkArea | None, area),
     )
 
 

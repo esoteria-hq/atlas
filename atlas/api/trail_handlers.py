@@ -167,7 +167,7 @@ def _answer(
                 seen=_seen(e, seen, now),
                 opens=opens.get(e.id),
                 financial_value=figures.get(_financial_key(e) or ""),
-                area=areas.get(e.session_id or ""),
+                area=e.area or areas.get(e.session_id or ""),
             )
             for e in page
         ],
