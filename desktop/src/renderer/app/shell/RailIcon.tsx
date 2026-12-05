@@ -1,9 +1,6 @@
-// The rail's own glyphs, from the sidebar mockup: its rows', keys' and menus' icons, drawn larger on
-// old Atlas's grid at a 1.7 stroke. They live beside the rail, not in `components/icon.tsx`, so only
-// the rail and the menus it opens draw them; every other page keeps old Atlas's set.
+// The rail's own glyphs, drawn larger on old Atlas's grid at a 1.7 stroke.
 import { drawIcon, type IconName, type IconSize } from "../../components/icon";
 
-/** The mockup's drawings; a name it doesn't draw is old Atlas's drawing at the rail's stroke. */
 const RAIL_PATHS: Partial<Record<IconName, string>> = {
   home: '<path d="M3.5 10.5 12 3.5l8.5 7V20h-5.5v-6h-6v6H3.5z"/>',
   yes: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
@@ -25,7 +22,6 @@ const RAIL_PATHS: Partial<Record<IconName, string>> = {
   chevu: '<path d="M7 15l5-5 5 5"/>',
 };
 
-/** One of the rail's icons, decorative: the words beside it name what it means. */
 export function RailIcon({
   name,
   size = "m",
@@ -38,9 +34,6 @@ export function RailIcon({
   return drawIcon({ name, size, drawing: RAIL_PATHS[name], stroke: 1.7, className });
 }
 
-/** The pause bars a rail row or menu item wears while Atlas is stopped on the user there, the
- * mark Needs you's stopped rows wear, so "stopped on you" is one mark across the app. Never on a
- * row that is only new. */
 export function StoppedMark() {
   return drawIcon({
     name: "pause",

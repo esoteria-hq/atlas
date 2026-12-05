@@ -1,6 +1,4 @@
-// The server compatibility takeover, the update preparing screen, and the update note on a screen
-// with no rail, independent of engine reach; with the rail, a newer build's card sits in it
-// (UpdateCard.tsx).
+// The too-old takeover, the update preparing screen, and the update note on a screen with no rail.
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef } from "react";
 import appIcon from "../../assets/brand/app-icon.png";
@@ -12,13 +10,10 @@ import { Button } from "../../components/ui/button";
 import { reinstall, UPDATING, useInstallUpdate, useUpdateState } from "./use-update";
 import { useSelfHosted } from "../../api/self-hosted";
 
-/** A newer Atlas on a screen with no rail (Welcome, Signed out, the plan): the version and Restart
- * to update, or nothing. */
 export function UpdateNote() {
   const state = useUpdateState();
   const { busy, failure, install, check } = useInstallUpdate();
   const version = state?.latest;
-  // A build that can't install itself still shows it: the press says why.
   if (!state || state.tooOld) return null;
   if ((!version || !state.available) && state.error && state.checks)
     return (
@@ -62,7 +57,6 @@ export function UpdateNote() {
   );
 }
 
-/** The window, held under the too-old notice while this app is older than the server talks to. */
 export function UpdateRequired({
   children,
   preparing = false,
@@ -87,7 +81,6 @@ export function UpdateRequired({
   );
 }
 
-/** What the notice says as the update goes: being fetched, ready to restart, or held. */
 function noticeWords(state: NonNullable<ReturnType<typeof useUpdateState>>) {
   const version = state.latest ?? "the new version";
   if (readyToInstall(state))
@@ -103,17 +96,13 @@ function noticeWords(state: NonNullable<ReturnType<typeof useUpdateState>>) {
   return { title: "Update Atlas to keep going", line: null };
 }
 
-/** The whole window while this build is too old: Atlas's icon, where the
- * update is, its progress, the version, one key, and the download for when a restart can't. */
 function TooOld({ state }: { state: NonNullable<ReturnType<typeof useUpdateState>> }) {
   const { busy, failure, install, check } = useInstallUpdate();
   const box = useRef<HTMLDivElement>(null);
   const download = useDownloadPage();
   const selfHosted = useSelfHosted();
   useEffect(() => {
-    // The notice itself takes focus: its key may be held while Atlas hasn't answered.
     box.current?.focus();
-    // The window's own keys (⌘K, Escape-back) hear nothing while the notice holds it.
     const hold = (event: KeyboardEvent) => {
       const target = event.target instanceof Node ? event.target : null;
       const inside = box.current?.contains(target) ?? false;
@@ -129,8 +118,6 @@ function TooOld({ state }: { state: NonNullable<ReturnType<typeof useUpdateState
   const fetching = state.phase === "downloading" || state.phase === "checking";
   const words = noticeWords(state);
   const progress = ready ? 100 : fetching ? (state.progress ?? 0) : 0;
-  // Plum only while it moves (Fable 2026-11-13): downloading or checking. Finished or waiting is
-  // ink; an update that did not go wears the warning colour.
   const fill = fetching ? "bg-work" : state.phase === "failed" ? "bg-warn" : "bg-ink";
   return (
     <div
@@ -219,8 +206,6 @@ function TooOld({ state }: { state: NonNullable<ReturnType<typeof useUpdateState
   );
 }
 
-/** The newest Mac app's page at this Atlas's own address (the gateway's `/download`), or null for
- * a developer's local engine, which has none. */
 function useDownloadPage(): string | null {
   const server = useQuery({
     queryKey: ["connection-server"],
