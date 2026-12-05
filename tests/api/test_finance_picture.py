@@ -1,0 +1,238 @@
+"""Finance's money picture (`finance.picture`): cash, what is owed to the user, what of it is
+overdue and what was spent this month, read from the connected money apps when asked, each figure
+in each currency on its own and never added across currencies. An app that doesn't answer leaves
+its figures out and is named; nothing is kept, so each ask reads the apps again, and nothing reads
+them before the user asks (docs/adr/2026-11-18-the-round-never-reads-money-apps.md)."""
+
+import re
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+import atlas
+from tests.api.finance_chat import switch_finance
+from tests.api.rpc import Rpc
+from tests.fakes.clock import MovableClock
+from tests.fakes.fake_quickbooks import Company, FakeQuickBooks, IntuitUser
+from tests.fakes.fake_stripe import FakeStripe, StripeAccount
+from tests.fakes.fake_xero import FakeXero, Organisation, XeroUser
+
+type Json = dict[str, Any]
+
+ACME = StripeAccount("acct_acme", "billing@esoteria.ai", "Esoteria")
+KEY = "rk_test_atlas"
+BOOKS = Company("9130350000000002", "Esoteria Inc", currency="USD")
+MAYA = IntuitUser("intuit-maya", "maya@example.com", "Maya", "Patel")
+# 2026-09-30 and 2026-11-01, either side of the clock's 2026-10-09.
+LAST_MONTH = 1_790_726_400
+NEXT_MONTH = 1_793_491_200
+
+
+def stripe_invoice(id: str, currency: str, remaining: int, due: int, status: str = "open") -> Json:
+    return {
+        "id": id,
+        "customer": "cus_acme",
+        "status": status,
+        "currency": currency,
+        "amount_due": remaining,
+        "amount_paid": 0,
+        "amount_remaining": remaining,
+        "due_date": due,
+    }
+
+
+def books_invoice(id: str, balance: float, due: str) -> Json:
+    return {
+        "Id": id,
+        "DocNumber": id,
+        "CustomerRef": {"value": "58", "name": "Acme"},
+        "TxnDate": "2026-09-01",
+        "DueDate": due,
+        "TotalAmt": balance or 900,
+        "Balance": balance,
+    }
+
+
+PROFIT_AND_LOSS: Json = {
+    "Header": {"ReportName": "ProfitAndLoss", "Currency": "USD"},
+    "Columns": {"Column": [{"ColTitle": "", "ColType": "Account"},
+                           {"ColTitle": "Total", "ColType": "Money"}]},
+    "Rows": {"Row": [
+        {"group": "Income", "Summary": {"ColData": [{"value": "Total Income"},
+                                                    {"value": "12000.00"}]}},
+        {"group": "COGS", "Summary": {"ColData": [{"value": "Total Cost of Goods Sold"},
+                                                  {"value": "1000.00"}]}},
+        {"group": "Expenses", "Summary": {"ColData": [{"value": "Total Expenses"},
+                                                      {"value": "3321.25"}]}},
+        {"group": "NetIncome", "Summary": {"ColData": [{"value": "Net Income"},
+                                                       {"value": "7678.75"}]}},
+    ]},
+}  # fmt: skip
+
+
+@pytest.fixture(autouse=True)
+def apps(
+    rpc: Rpc, browser: TestClient, fake_stripe: FakeStripe, fake_quickbooks: FakeQuickBooks
+) -> None:
+    """Esoteria's Stripe, billing in dollars and yen, and its QuickBooks books in dollars."""
+    switch_finance(stripe=True, quickbooks=True)
+    fake_stripe.add_account(ACME)
+    fake_stripe.add_key(KEY, ACME.id)
+    fake_stripe.set_balance(
+        ACME.id,
+        {
+            "available": [
+                {"amount": 731250, "currency": "usd"},
+                {"amount": 90000, "currency": "eur"},
+            ],
+            "pending": [{"amount": 5000, "currency": "usd"}],
+        },
+    )
+    for invoice in (
+        stripe_invoice("in_late", "usd", 500000, LAST_MONTH),
+        stripe_invoice("in_yen", "jpy", 120000, NEXT_MONTH),
+        stripe_invoice("in_paid", "usd", 0, LAST_MONTH, status="paid"),
+    ):
+        fake_stripe.add(ACME.id, "invoices", invoice)
+    rpc.call("connection.add_key", {"connector": "stripe", "key": KEY, "settings": {}})
+
+    fake_quickbooks.add_company(BOOKS)
+    fake_quickbooks.add_user(MAYA, admin_of=BOOKS.realm)
+    for invoice in (
+        books_invoice("1037", 1500.5, "2026-10-01"),
+        books_invoice("1038", 2000, "2026-10-20"),
+        books_invoice("1039", 0, "2026-09-01"),
+    ):
+        fake_quickbooks.add(BOOKS.realm, "Invoice", invoice)
+    fake_quickbooks.set_report(BOOKS.realm, "ProfitAndLoss", PROFIT_AND_LOSS)
+    url = rpc.call("connection.start", {"provider": "quickbooks"})["url"]
+    browser.get("/oauth/callback", params=fake_quickbooks.returned(url, MAYA, BOOKS))
+
+
+def amounts(figure: Json) -> dict[str, int]:
+    return {a["currency"]: a["amount_minor"] for a in figure["amounts"]}
+
+
+def test_the_picture_reads_each_app_and_keeps_each_currency_apart(
+    rpc: Rpc, clock: MovableClock, fake_stripe: FakeStripe, fake_quickbooks: FakeQuickBooks
+) -> None:
+    picture = rpc.call("finance.picture")
+
+    assert amounts(picture["cash"]) == {"USD": 731250, "EUR": 90000}
+    assert picture["cash"]["apps"] == ["Stripe"]
+    assert amounts(picture["owed_to_you"]) == {"USD": 500000 + 150050 + 200000, "JPY": 120000}
+    assert picture["owed_to_you"]["apps"] == ["Stripe", "QuickBooks"]
+    assert amounts(picture["overdue"]) == {"USD": 500000 + 150050}
+    assert amounts(picture["spent_this_month"]) == {"USD": 100000 + 332125}
+    assert picture["spent_this_month"]["apps"] == ["QuickBooks"]
+    assert picture["read_at"] == clock().timestamp()
+    assert picture["failed"] == []
+    [report] = [r for r in fake_quickbooks.reads if r.path.endswith("/ProfitAndLoss")]
+    assert (report.query["start_date"], report.query["end_date"]) == ("2026-10-01", "2026-10-09")
+    [listed] = [r for r in fake_stripe.requests if r.path == "/v1/invoices"]
+    assert listed.params["status"] == "open"
+
+
+def test_an_app_that_does_not_answer_leaves_its_figures_out_and_is_named(
+    rpc: Rpc, fake_stripe: FakeStripe
+) -> None:
+    fake_stripe.down = True
+
+    picture = rpc.call("finance.picture")
+
+    assert picture["failed"] == ["Stripe"]
+    assert picture["cash"] == {"amounts": [], "apps": []}
+    assert amounts(picture["owed_to_you"]) == {"USD": 150050 + 200000}
+    assert picture["owed_to_you"]["apps"] == ["QuickBooks"]
+    assert amounts(picture["overdue"]) == {"USD": 150050}
+
+
+def test_an_app_refusing_one_read_leaves_all_of_its_figures_out(
+    rpc: Rpc, fake_quickbooks: FakeQuickBooks
+) -> None:
+    fake_quickbooks.fail_on_its_side("GET", r".*/reports/ProfitAndLoss")
+
+    picture = rpc.call("finance.picture")
+
+    assert picture["failed"] == ["QuickBooks"]
+    assert picture["spent_this_month"] == {"amounts": [], "apps": []}
+    assert amounts(picture["owed_to_you"]) == {"USD": 500000, "JPY": 120000}
+    assert picture["owed_to_you"]["apps"] == ["Stripe"]
+
+
+def test_nothing_owed_is_said_by_the_apps_that_answered(
+    rpc: Rpc, fake_stripe: FakeStripe, fake_quickbooks: FakeQuickBooks
+) -> None:
+    fake_stripe.change(ACME.id, "invoices", "in_late", status="paid", amount_remaining=0)
+    fake_stripe.change(ACME.id, "invoices", "in_yen", status="paid", amount_remaining=0)
+    for invoice in ("1037", "1038"):
+        fake_quickbooks.change(BOOKS.realm, "Invoice", invoice, Balance=0)
+
+    picture = rpc.call("finance.picture")
+
+    assert picture["overdue"] == {"amounts": [], "apps": ["Stripe", "QuickBooks"]}
+
+
+def test_nothing_is_kept_so_each_ask_reads_the_apps_again_and_none_before(
+    rpc: Rpc, fake_stripe: FakeStripe
+) -> None:
+    balance = [r for r in fake_stripe.requests if r.path == "/v1/balance"]
+    assert balance == [], "the money apps were read before the user asked"
+
+    rpc.call("finance.picture")
+    rpc.call("finance.picture")
+
+    assert len([r for r in fake_stripe.requests if r.path == "/v1/balance"]) == 2
+
+
+def test_with_no_money_app_connected_the_picture_is_empty(rpc: Rpc) -> None:
+    switch_finance(stripe=False, quickbooks=False)
+
+    picture = rpc.call("finance.picture")
+
+    empty: Json = {"amounts": [], "apps": []}
+    assert [picture[f] for f in ("cash", "owed_to_you", "overdue", "spent_this_month")] == [
+        empty
+    ] * 4
+    assert picture["failed"] == []
+
+
+def test_xeros_unpaid_sales_invoices_are_owed_and_overdue_from_the_day_after_their_due_day(
+    rpc: Rpc, browser: TestClient, fake_xero: FakeXero
+) -> None:
+    switch_finance(xero=True)
+    books = Organisation("e5e5e5e5-0000-4000-8000-0000000e5o71", "Esoteria Ltd", currency="NZD")
+    maya = XeroUser("xero-maya", "maya@example.com", "Maya", "Patel")
+    fake_xero.add_organisation(books)
+    fake_xero.add_user(maya, books.tenant_id)
+    for number, due, owed in (("1", "2026-10-08", 1500.5), ("2", "2026-10-09", 300), ("3", "", 0)):
+        fake_xero.add(books.tenant_id, "Invoices", {
+            "InvoiceID": f"1a1a1a1a-0000-4000-8000-00000000000{number}",
+            "Type": "ACCREC", "Status": "AUTHORISED" if owed else "PAID", "CurrencyCode": "AUD",
+            "AmountDue": owed, "DueDateString": f"{due}T00:00:00" if due else None,
+        })  # fmt: skip
+    url = rpc.call("connection.start", {"provider": "xero"})["url"]
+    browser.get("/oauth/callback", params=fake_xero.returned(url, maya, books))
+
+    picture = rpc.call("finance.picture")
+
+    assert amounts(picture["owed_to_you"]) == {"AUD": 150050 + 30000}
+    assert amounts(picture["overdue"]) == {"AUD": 150050}
+    assert picture["overdue"]["apps"] == ["Xero"]
+    assert picture["failed"] == []
+
+
+def test_only_the_users_ask_reaches_the_picture_never_the_engines_own_work() -> None:
+    root = Path(atlas.__file__).parent
+    reaching = sorted(
+        str(path.relative_to(root))
+        for path in root.rglob("*.py")
+        if re.search(r"atlas\.api\.finance_picture\b|from atlas\.api import .*\bfinance_picture\b",
+                     path.read_text())
+    )  # fmt: skip
+    assert reaching == ["api/area_handlers.py"], (
+        "only finance.picture's handler may read the money picture: no Round, routine, tick or"
+        " other job of the engine's (ADR 2026-11-18)"
+    )

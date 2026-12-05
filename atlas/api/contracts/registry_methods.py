@@ -18,6 +18,7 @@ from atlas.api.contracts.registry_custom_mcp import MCP_METHODS
 from atlas.api.contracts.registry_desktop import DESKTOP_METHODS
 from atlas.api.contracts.registry_feedback import FEEDBACK_METHODS
 from atlas.api.contracts.registry_files import FILE_METHODS
+from atlas.api.contracts.registry_finance import FINANCE_METHODS
 from atlas.api.contracts.registry_linkedin import LINKEDIN_METHODS
 from atlas.api.contracts.registry_mac_app_grants import MAC_APP_GRANT_METHODS
 from atlas.api.contracts.registry_mac_execution import MAC_EXECUTION_METHODS
@@ -65,6 +66,7 @@ METHODS = by_name(
     *DESKTOP_METHODS,
     *FEEDBACK_METHODS,
     *FILE_METHODS,
+    *FINANCE_METHODS,
     *LINKEDIN_METHODS,
     *MAC_APP_GRANT_METHODS,
     *MAC_EXECUTION_METHODS,
