@@ -93,11 +93,18 @@ function Wait-Stopped {
   for ($try = 0; $try -lt 10 -and (Get-InstallProcesses).Count -gt 0; $try++) { Start-Sleep 1 }
 }
 
+# The address the engine listens on: every one of this PC's with -Listen, so other computers reach
+# it, else this PC's own only.
+function Get-EngineHost {
+  if ($script:Listen) { return "0.0.0.0" }
+  return "127.0.0.1"
+}
+
 function Start-Engine {
   Say-Step service "Starting the engine and keeping it running"
   $home_ = $script:AtlasHome
   $runner = @("--log", "$($script:InstallDir)\logs\engine.log", "--cwd", $home_, "--keys", "$home_\keys.env",
-    "--atlas-home", $home_, "--path", (Get-GitFolder), "--", $script:Atlas, "serve", "--host", "127.0.0.1", "--port", [string]$script:Port)
+    "--atlas-home", $home_, "--path", (Get-GitFolder), "--", $script:Atlas, "serve", "--host", (Get-EngineHost), "--port", [string]$script:Port)
   if (-not (Register-Task "engine" "Atlas's engine, started when you sign in and kept running (scripts/install.ps1)" $home_ $runner)) {
     Fail 8 "Task Scheduler wouldn't start the engine ($(Get-TaskName "engine"))."
   }
@@ -108,10 +115,10 @@ function Add-ServiceLog([string]$Name) {
   if (Test-Path $file) { Add-Log ((Get-Content $file -Tail 30) -join "`n") }
 }
 
-# Up once /health answers: 200 with the token client.json holds, any answer without one.
+# Up once /health answers: 200 with the token EngineClient holds, any answer without one.
 function Wait-Engine {
   $token = ""
-  if ((Test-Path $script:Client) -and -not $script:AppElsewhere) { $token = Get-ClientField "token" }
+  if ($script:EngineClient) { $token = Get-ClientField "token" $script:EngineClient }
   for ($try = 0; $try -lt 120; $try++) {
     $status = Get-Status "http://127.0.0.1:$($script:Port)/health" $token
     if (($token -and $status -eq 200) -or (-not $token -and $status -ne 0)) { return }
