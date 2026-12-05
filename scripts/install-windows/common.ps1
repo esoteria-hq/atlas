@@ -123,6 +123,15 @@ function Expand-Zip([string]$Zip, [string]$Folder) {
   }
 }
 
+# A file's SHA-256 by .NET itself. Get-FileHash is a script in Windows PowerShell's own module,
+# which it can't find when PowerShell 7 started it (7 passes on its module paths), as it does on a
+# PC whose terminal opens PowerShell 7.
+function Get-Sha256([string]$Path) {
+  $stream = [IO.File]::OpenRead($Path)
+  try { $hash = [Security.Cryptography.SHA256]::Create().ComputeHash($stream) } finally { $stream.Dispose() }
+  return -join ($hash | ForEach-Object { $_.ToString("x2") })
+}
+
 # The one way a pinned download is fetched: the zip at $Url, downloaded into a fresh $Scratch,
 # kept only when its SHA-256 is $Sha256, and unpacked to $Scratch\unpacked. Returns nothing once
 # it is unpacked, else what went wrong, for the caller to say with what it was getting.
@@ -131,7 +140,7 @@ function Get-PinnedZip([string]$Url, [string]$Sha256, [string]$Scratch) {
   New-Folder $Scratch
   $zip = "$Scratch\download.zip"
   if (-not (Save-Download $Url $zip)) { return "it didn't download from $Url" }
-  if ((Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash -ne $Sha256) {
+  if ((Get-Sha256 $zip) -ne $Sha256) {
     Remove-Folder $Scratch
     return "what $Url served isn't the one Atlas pins, so none of it was kept"
   }

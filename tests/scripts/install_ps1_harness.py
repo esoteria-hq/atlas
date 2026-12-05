@@ -304,8 +304,8 @@ def call(part: str, command: str) -> str:
         encoding="utf-8",
         errors="replace",
         timeout=HANG_GUARD,
-        check=True,
     )
+    assert ran.returncode == 0, ran.stdout + ran.stderr
     return ran.stdout.strip()
 
 
