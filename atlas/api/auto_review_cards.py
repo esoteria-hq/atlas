@@ -10,7 +10,8 @@ too (`allow_alike`); its Deny lets the held card go. Cards never expire."""
 
 import asyncio
 import sqlite3
-import time
+from collections.abc import Callable
+from datetime import datetime
 
 from atlas.approvals import approvals
 from atlas.approvals.approvals import DecidedBy
@@ -135,7 +136,11 @@ def retried_in_its_run(card: Card) -> bool:
 
 
 async def carry_run_on(
-    database: sqlite3.Connection, card: Card, outcome: JsonObject | None = None
+    database: sqlite3.Connection,
+    card: Card,
+    outcome: JsonObject | None = None,
+    *,
+    clock: Callable[[], datetime],
 ) -> Card:
     """The allowed card done, once the run that made it has ended, saying to make the call again
     (`outcome`, else `RETRY_NOW`); publishing it readies the work waiting on it
@@ -147,5 +152,5 @@ async def carry_run_on(
     said = outcome or {"said": RETRY_NOW.format(tool=card.payload["tool"])}
     done = approvals.cards.finish(database, card.id, "sent", outcome=said)
     if task is not None and task.parent_id is not None:
-        heard(database, card.id, now=time.time())  # noqa: TID251 - written before the clock rule
+        heard(database, card.id, now=clock().timestamp())
     return done or card

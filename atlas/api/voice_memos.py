@@ -7,7 +7,6 @@ from __future__ import annotations
 import asyncio
 import base64
 import re
-import time
 from collections.abc import Callable
 from datetime import datetime
 from typing import TYPE_CHECKING
@@ -92,7 +91,9 @@ async def memo_audio(
         audio = voice_memo_audio.kept(database, *key)
         if audio is None:
             audio = await _speak(database, cut[params.segment], voice, connection.accounts.clock)
-            voice_memo_audio.keep(database, *key, audio, now=time.time())  # noqa: TID251 - written before the clock rule
+            voice_memo_audio.keep(
+                database, *key, audio, now=connection.accounts.clock().timestamp()
+            )
     _making.pop(key, None)
     return VoiceMemoAudioResult(
         data=base64.b64encode(audio).decode(), media_type=deepgram_speak.MEDIA_TYPE

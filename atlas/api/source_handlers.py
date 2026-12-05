@@ -4,7 +4,6 @@ waiting on setup, interrupted, or an app that tells Atlas nothing."""
 from __future__ import annotations
 
 import sqlite3
-import time
 from collections.abc import Callable
 from dataclasses import asdict
 from typing import TYPE_CHECKING, cast
@@ -54,10 +53,9 @@ async def listing(connection: RpcConnection, params: SourceListParams) -> Source
 
 
 def describe(
-    database: sqlite3.Connection, device_lines: Devices | None, now: float | None = None
+    database: sqlite3.Connection, device_lines: Devices | None, now: float
 ) -> SourceListResult:
     """The current Profile's declarations and installed health; neither grants read permission."""
-    now = time.time() if now is None else now  # noqa: TID251 - written before the clock rule
     capabilities = catalogue()
     by_provider = {entry.provider: entry for entry in capabilities}
     health: list[SourceHealth] = []

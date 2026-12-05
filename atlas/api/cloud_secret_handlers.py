@@ -4,7 +4,6 @@ secrets for the cloud computer's commands, listed by name, saved and deleted
 
 from __future__ import annotations
 
-import time
 from typing import TYPE_CHECKING
 
 from atlas.api.contracts.cloud_secrets import (
@@ -35,7 +34,12 @@ async def listing(connection: RpcConnection, _: SecretListParams) -> SecretListR
 
 async def save(connection: RpcConnection, params: SecretSaveParams) -> SavedSecret:
     try:
-        saved = cloud_secrets.save(connection.database, params.name, params.value, now=time.time())  # noqa: TID251 - written before the clock rule
+        saved = cloud_secrets.save(
+            connection.database,
+            params.name,
+            params.value,
+            now=connection.accounts.clock().timestamp(),
+        )
     except SecretRefused as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
     except VaultUnavailable as error:

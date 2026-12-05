@@ -2,11 +2,13 @@
 kept (docs/adr/2026-11-02-desktop-crash-reports-go-to-the-users-own-server.md)."""
 
 import stat
+from datetime import timedelta
 
 from fastapi.testclient import TestClient
 
 from atlas import paths
 from atlas.api.desktop_crashes import KEPT_CRASHES, MAX_CRASH_BYTES
+from tests.fakes.clock import MovableClock
 
 DESKTOP = {"X-Atlas-Client-Version": "0.1.5"}
 
@@ -40,11 +42,12 @@ def test_a_report_too_big_or_empty_is_refused_and_nothing_is_kept(client: TestCl
     assert list(paths.desktop_crashes_dir().glob("*")) == []
 
 
-def test_only_the_newest_reports_are_kept(client: TestClient) -> None:
-    sent = [
-        client.post("/client/crashes", content=f"MDMP {n}".encode(), headers=DESKTOP).json()["id"]
-        for n in range(KEPT_CRASHES + 2)
-    ]
+def test_only_the_newest_reports_are_kept(client: TestClient, clock: MovableClock) -> None:
+    sent: list[str] = []
+    for n in range(KEPT_CRASHES + 2):
+        clock.now += timedelta(seconds=1)
+        report = client.post("/client/crashes", content=f"MDMP {n}".encode(), headers=DESKTOP)
+        sent.append(report.json()["id"])
 
     assert kept() == sorted(f"{id}.dmp" for id in sent[2:])
 

@@ -4,7 +4,6 @@ answered, only replaced."""
 
 from __future__ import annotations
 
-import time
 from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
@@ -65,7 +64,11 @@ async def listing(connection: RpcConnection, _: VaultListParams) -> VaultListRes
 
 async def save(connection: RpcConnection, params: VaultSaveParams) -> VaultEntry:
     try:
-        return _view(vault.save_contact(connection.database, params.details, now=time.time()))  # noqa: TID251 - written before the clock rule
+        return _view(
+            vault.save_contact(
+                connection.database, params.details, now=connection.accounts.clock().timestamp()
+            )
+        )
     except VaultUnavailable as error:
         raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
 
@@ -73,7 +76,12 @@ async def save(connection: RpcConnection, params: VaultSaveParams) -> VaultEntry
 async def update(connection: RpcConnection, params: VaultUpdateParams) -> VaultEntry:
     try:
         return _view(
-            vault.change_contact(connection.database, params.id, params.details, now=time.time())  # noqa: TID251 - written before the clock rule
+            vault.change_contact(
+                connection.database,
+                params.id,
+                params.details,
+                now=connection.accounts.clock().timestamp(),
+            )
         )
     except EntryUnreadable as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, _UNREADABLE) from error
@@ -86,7 +94,11 @@ async def update(connection: RpcConnection, params: VaultUpdateParams) -> VaultE
 async def save_login(connection: RpcConnection, params: VaultSaveLoginParams) -> VaultEntry:
     login = LoginDetails.model_validate({**params.login.sealed_form(), "created_by": "user"})
     try:
-        return _view(vault.save_login(connection.database, login, now=time.time()))  # noqa: TID251 - written before the clock rule
+        return _view(
+            vault.save_login(
+                connection.database, login, now=connection.accounts.clock().timestamp()
+            )
+        )
     except VaultUnavailable as error:
         raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
 
@@ -98,7 +110,11 @@ async def update_login(connection: RpcConnection, params: VaultUpdateLoginParams
         login = LoginDetails.model_validate(
             {**edit.model_dump(), "password": password.get_secret_value()}
         )
-        return _view(vault.change_login(connection.database, params.id, login, now=time.time()))  # noqa: TID251 - written before the clock rule
+        return _view(
+            vault.change_login(
+                connection.database, params.id, login, now=connection.accounts.clock().timestamp()
+            )
+        )
     except ValidationError as error:
         wrong = sorted({".".join(map(str, each["loc"])) for each in error.errors()})
         raise RpcError(

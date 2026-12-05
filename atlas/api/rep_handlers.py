@@ -4,7 +4,6 @@ See docs/adr/2026-12-03-the-engine-reads-files-itself-where-no-mac-app-does.md."
 
 from __future__ import annotations
 
-import time
 from typing import TYPE_CHECKING, get_args
 
 from atlas import business_address, config, time_zones
@@ -152,7 +151,7 @@ async def clock(connection: RpcConnection, params: RepClockParams) -> RepClockRe
         raise RpcError(
             RpcErrorCode.INVALID_PARAMS, f"Atlas doesn't know the zone {params.timezone}."
         )
-    now = time.time()  # noqa: TID251 - written before the clock rule
+    now = connection.accounts.clock().timestamp()
     moved = devices.website_zone_moved(connection.database, connection.website, current, now=now)
     if moved:
         config.save_rep_timezone(current)
