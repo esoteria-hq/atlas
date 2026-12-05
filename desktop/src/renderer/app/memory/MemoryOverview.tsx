@@ -20,6 +20,7 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { SearchField } from "../../components/ui/search-field";
 import { ROVING_ROW, useRovingList } from "../../components/use-roving-list";
+import { deviceWord } from "../../lib/platform";
 import { cn } from "../../lib/utils";
 import { useNow } from "../../lib/use-now";
 import { useNavigator } from "../../store/nav";
@@ -330,7 +331,7 @@ function PointRow({
   const offline = useOffline();
   const at = point.at ? Date.parse(point.at) : null;
   const fresh = at !== null && at <= now && at >= now - WEEK_MS;
-  const cite = citeOf(point.source, point.at, new Date(now));
+  const cite = citeOf(point.source, point.at, new Date(now), deviceWord());
   const editing = changes.edit?.point.id === point.id;
   const resting = changes.busy || offline || changes.edit !== null;
   return (

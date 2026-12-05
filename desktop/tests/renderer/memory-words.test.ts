@@ -271,7 +271,7 @@ describe("the prototype's header and cites", () => {
       ["Opens with “Hey”.", "voice"],
       ["Covers the Nordics.", "learned"],
     ]);
-    expect(week.map(learnedFrom)[0]).toBe("your sent mail");
+    expect(week.map((line) => learnedFrom(line, "Mac"))[0]).toBe("your sent mail");
     const lastWeek = {
       ...files.voice,
       learnedAt: new Date(2026, 8, 18, 9, 0).toISOString(),

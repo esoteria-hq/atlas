@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { ArchivedLine } from "../../api/memory";
 import { Button } from "../../components/ui/button";
+import { deviceWord } from "../../lib/platform";
 import { whenOf } from "../../lib/time";
 import { useOffline } from "../../store/reach";
 import { ForgetLine } from "./ForgetLine";
@@ -40,7 +41,7 @@ export function ArchivedSection({
       {lines.length ? (
         <ol className={LINES}>
           {lines.slice(0, shown).map((line) => {
-            const cite = citeOf(line.source, line.at, now);
+            const cite = citeOf(line.source, line.at, now, deviceWord());
             return (
               <li className={LINE} key={`${line.file}:${line.text}`}>
                 <span className="col-start-1">{line.shown}</span>

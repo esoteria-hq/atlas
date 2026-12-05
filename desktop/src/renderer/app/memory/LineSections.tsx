@@ -174,7 +174,7 @@ function KeptLine({
   changes: FileChanges;
 }) {
   const offline = useOffline();
-  const cite = citeOf(line.source, line.at, now);
+  const cite = citeOf(line.source, line.at, now, deviceWord());
   return (
     <li className={LINE}>
       <span className="col-start-1">{line.shown}</span>
@@ -389,7 +389,7 @@ function LearnedRow({
     >
       <span className="col-start-1">{line.shown}</span>
       {line.said && <span className="col-start-1 text-meta text-ink-2">“{line.said}”</span>}
-      <Cite>{learnedCite(line, now)}</Cite>
+      <Cite>{learnedCite(line, now, deviceWord())}</Cite>
       <div
         className={cn(
           "col-start-2 row-start-1 flex items-start gap-1",
