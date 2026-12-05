@@ -192,12 +192,10 @@ def run_case(
     key: str = "sk-eval-synthetic",
     seconds: float = 12,
 ) -> dict[str, Any]:
-    """Use a fresh profile and restore ATLAS_HOME. Scripted runs cannot claim model judgment."""
     if mode not in {"live", "scripted"}:
         raise ValueError("Choose live or scripted provenance explicitly.")
     previous = os.environ.get("ATLAS_HOME")
     started = time.monotonic()
-    # A live run reaches the model's own API; a scripted one, the fake that answers as OpenAI.
     audit = (
         AuditTransport(upstream, api_of(model).base_url)
         if mode == "live"

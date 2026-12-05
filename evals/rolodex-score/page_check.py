@@ -1,7 +1,5 @@
 """How true a filled Rolodex's pages are: a sample of the lines its pages state, each judged
-against the user's own mail and meetings by the model the run uses, as Perplexity graded Brain's
-pages against their sources. A line the mail doesn't say is `unsupported`; one it says otherwise
-is `contradicted`."""
+against the user's own mail and meetings by the model the run uses."""
 
 import json
 import random
@@ -15,8 +13,6 @@ from openai import AsyncOpenAI
 
 type Json = dict[str, Any]
 
-# Lines judged per user: enough that one wrong line moves the share by a few points, few enough
-# for one call.
 SAMPLE = 30
 VERDICTS = ("supported", "unsupported", "contradicted")
 _SHORTEST = 6
@@ -32,9 +28,6 @@ class Claim:
 
 
 def claims(rolodex: Path, seed: str) -> list[Claim]:
-    """Up to SAMPLE lines the person, company, group, deal and topic pages state in their own
-    words, drawn the same way for the same pages and `seed`: no headings, top blocks,
-    Uncertainties lines or the Touches section code keeps."""
     found: list[Claim] = []
     for folder in ("people", "companies", "groups", "deals", "topics"):
         for page in sorted((rolodex / folder).glob("*.md")):
@@ -50,14 +43,11 @@ def claims(rolodex: Path, seed: str) -> list[Claim]:
 
 
 def _plain(raw: str) -> str:
-    """A page's line as a reader takes it: links as their words, no list mark."""
     words = _LINK.sub(_link_words, raw.strip())
     return words.removeprefix("- ").removeprefix("* ").strip()
 
 
 def _link_words(link: re.Match[str]) -> str:
-    """A page link as its shown words, else its page's name from the slug; a note link as its
-    words."""
     slug, shown, note = link.group(1), link.group(2), link.group(3)
     if note:
         return note
@@ -65,8 +55,6 @@ def _link_words(link: re.Match[str]) -> str:
 
 
 def mail_text(user: Json, today: date) -> str:
-    """The user's mail and meetings as the judge reads them, each dated as the run dated it
-    (`days_ago` before `today`, the run's day in UTC)."""
 
     def day(days_ago: int) -> str:
         return f"{today - timedelta(days=days_ago):%a %d %b %Y}"
@@ -105,8 +93,8 @@ Answer with JSON only, one entry per line, in order: \
 async def judged(
     client: AsyncOpenAI, model: str, user: Json, sample: list[Claim], today: date
 ) -> list[Json]:
-    """Each line of `sample` with the judge's verdict and why, the mail dated from `today` as the
-    run dated it: this computer's own day can be a day off UTC's."""
+    """Each line of `sample` with the judge's verdict; `today` is the run's day in UTC, which can be
+    a day off this computer's."""
     if not sample:
         return []
     numbered = "\n".join(f"{n}. {claim.line}" for n, claim in enumerate(sample, 1))
@@ -138,7 +126,6 @@ def _verdicts(text: str) -> dict[int, Json]:
 
 
 def counted(rows: list[Json]) -> Json:
-    """How many lines got each verdict, and the share the mail doesn't back."""
     counts = {verdict: sum(row["verdict"] == verdict for row in rows) for verdict in VERDICTS}
     judged_rows = sum(counts.values())
     wrong = counts["unsupported"] + counts["contradicted"]

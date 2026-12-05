@@ -24,9 +24,8 @@ def models(description: str | None) -> list[str]:
 
 
 def token_trials() -> list[str]:
-    """The token trials the command line switches on with --token-trial (repeatable), each once
-    and in order; a name that isn't one of `config.TOKEN_TRIALS` is refused, since the profile
-    would ignore it while the report is named for it."""
+    """The token trials --token-trial switches on, each once and in order; a name that isn't one
+    of `config.TOKEN_TRIALS` is refused, since the profile would ignore it."""
     from atlas import config
 
     parser = argparse.ArgumentParser(add_help=False)
@@ -37,8 +36,6 @@ def token_trials() -> list[str]:
 
 
 def trial_switches() -> str:
-    """config.yaml's `token_trials:` block switching on the command line's token trials, for each
-    case's profile; "" when it names none."""
     trials = token_trials()
     if not trials:
         return ""

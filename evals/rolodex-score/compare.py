@@ -16,7 +16,6 @@ from typing import Any
 type Json = dict[str, Any]
 
 HERE = Path(__file__).parent
-# The sums set side by side, with how each reads and whether more is better.
 SUMS = (
     ("correct", "right answers", "{:.0%}", True),
     ("evidence_recall", "evidence opened", "{:.0%}", True),
@@ -47,13 +46,11 @@ def _by_question(report: Json) -> dict[tuple[str, str], list[Json]]:
 
 
 def _steady(tries: list[Json]) -> bool | None:
-    """True when every try was right, False when none was, None when they differ."""
     right = {bool(each["passed"]) for each in tries}
     return right.pop() if len(right) == 1 else None
 
 
 def compare(before: Json, after: Json) -> Json:
-    """What changed between two reports, on the questions both asked."""
     scoring = _scoring()
     old, new = _by_question(before), _by_question(after)
     shared = sorted(old.keys() & new.keys())
@@ -97,7 +94,6 @@ def compare(before: Json, after: Json) -> Json:
 
 
 def _fills(before: Json, after: Json) -> list[Json]:
-    """Each user's reading before and after: pages written by kind, seconds and cost."""
     old: dict[str, Json] = {fill["user"]: fill for fill in before.get("fills", [])}
     new: dict[str, Json] = {fill["user"]: fill for fill in after.get("fills", [])}
 
@@ -126,7 +122,6 @@ def _fills(before: Json, after: Json) -> list[Json]:
 
 
 def not_backed(report: Json) -> float | None:
-    """The share of every judged page line the user's mail doesn't back, over all users."""
     checks = [fill["page_check"] for fill in report.get("fills", []) if "page_check" in fill]
     judged = sum(c["supported"] + c["unsupported"] + c["contradicted"] for c in checks)
     wrong = sum(c["unsupported"] + c["contradicted"] for c in checks)
@@ -152,7 +147,6 @@ def _share(value: float | None) -> str:
 
 
 def lines(comparison: Json) -> str:
-    """The comparison as text, the regressions first."""
     out = [
         f"Before {comparison['before'] or '?'}, after {comparison['after'] or '?'}:"
         f" {comparison['questions']} questions both asked.",

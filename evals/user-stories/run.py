@@ -35,12 +35,10 @@ type Json = dict[str, Any]
 
 HERE = Path(__file__).parent
 FIXTURES = HERE / "fixtures"
-# Each task's and the whole run's ceiling, read by the engine's own spending limits.
 LIMITS = "execution:\n  task_usd: 2\n  profile_day_usd: 20\n  iterations: 24\n"
 
 
 def load_cases(path: Path = HERE / "cases.json") -> Json:
-    """The corpus: its setup message and its 16 arcs of 6 cases each, in the order they run."""
     return json.loads(path.read_text())
 
 
@@ -56,8 +54,6 @@ def _scoring() -> Any:
 
 @contextmanager
 def profile(model: str, *, openai: AsyncOpenAI | None = None) -> Generator[Rpc]:
-    """A fresh Atlas on `model` with nothing real connected, through its own socket; `openai`
-    stands in for the model's API (the tests' fake), else the key in the environment is used."""
     from atlas import config, paths
     from atlas.api.app import create_app
     from atlas.integrations.providers import Providers
@@ -78,8 +74,6 @@ def profile(model: str, *, openai: AsyncOpenAI | None = None) -> Generator[Rpc]:
             )
             with rep_client(app) as client, client.websocket_connect("/ws") as socket:
                 rpc = Rpc(socket)
-                # Only the cases are scored: a built-in brief the clock makes due would run
-                # beside them and bill the suite.
                 for routine in rpc.call("routine.list")["routines"]:
                     if routine["enabled"]:
                         rpc.call("routine.set", {"routine_id": routine["id"], "enabled": False})
@@ -92,7 +86,6 @@ def profile(model: str, *, openai: AsyncOpenAI | None = None) -> Generator[Rpc]:
 
 
 def attach(rpc: Rpc, session: str, relative: str) -> str:
-    """A fixture file sent as the user attaches one in the chat, by its own name."""
     from atlas.store.message_files import media_type_of
 
     path = FIXTURES / relative
@@ -114,8 +107,6 @@ def attach(rpc: Rpc, session: str, relative: str) -> str:
 
 
 def _settled(rpc: Rpc, session: str) -> list[Json]:
-    """Every event of the session's turn until no task of it is ready or running: a message sent
-    into a running turn, or work it handed off, can end it in a later completion."""
     events = rpc.events_until_complete(session_id=session)
     for _ in range(8):
         tasks = rpc.call("task.list", {"session_id": session})["tasks"]
@@ -126,7 +117,6 @@ def _settled(rpc: Rpc, session: str) -> list[Json]:
 
 
 def _chains(cases: list[Json]) -> Iterator[list[Json]]:
-    """The cases in order, each with the ones sent while it runs (`joins_running_turn`)."""
     chain: list[Json] = []
     for case in cases:
         if chain and not case.get("joins_running_turn"):
@@ -138,8 +128,6 @@ def _chains(cases: list[Json]) -> Iterator[list[Json]]:
 
 
 def run_arc(rpc: Rpc, arc: Json, setup: str, scoring: Any) -> list[Json]:
-    """One arc in its own chat: the setup message, then each case; the cases sent while another
-    runs join its turn and share its result."""
     session = rpc.call("session.create")["session_id"]
     rpc.call("prompt.submit", {"session_id": session, "text": setup.format(arc=arc["id"])})
     _settled(rpc, session)
@@ -176,8 +164,6 @@ def run_suite(
     arcs: set[str] | None = None,
     openai: AsyncOpenAI | None = None,
 ) -> list[Json]:
-    """Every case of the chosen arcs (all by default) on `model`, in one profile, in order: later
-    arcs build on what earlier ones saved (preferences, skills, routines)."""
     scoring = _scoring()
     chosen = [arc for arc in document["arcs"] if arcs is None or arc["id"] in arcs]
     with profile(model, openai=openai) as rpc:

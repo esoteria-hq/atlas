@@ -31,12 +31,9 @@ HERE = Path(__file__).parent
 
 type Json = dict[str, Any]
 
-# The user in HubSpot, owner of the deals on the board.
 ROWAN = HubSpotUser("401", 9401, REP_ADDRESS, "Rowan", "Rao")
-# The user's Stripe account, connected with a restricted key.
 ESOTERIA = StripeAccount("acct_esoteria", "billing@esoteria.ai", "Esoteria")
 STRIPE_KEY = "rk_test_atlas"
-# What each app holds, exactly: the picture shows each only rounded ("$4.2K").
 ACME_DEAL_AMOUNT = "4213"
 ACME_OWES_CENTS = 421350
 
@@ -46,7 +43,6 @@ def _now() -> datetime:
 
 
 def hubspot() -> App:
-    """HubSpot, connected as the user, with the board's four deals; Acme's is 4,213 USD."""
     fake = FakeHubSpot(_now)
     now = _now()
     fake.crm.add(
@@ -68,8 +64,6 @@ def hubspot() -> App:
 
 
 def stripe() -> App:
-    """The user's Stripe, switched on and connected by key, where Acme has one open invoice of
-    4,213.50 USD and one paid."""
     fake = FakeStripe(_now)
     fake.add_account(ESOTERIA)
     fake.add_key(STRIPE_KEY, ESOTERIA.id)
@@ -125,7 +119,6 @@ def screen_of(case: Json) -> Json:
 
 
 def run_case(model: str, case: Json, *, openai: AsyncOpenAI | None = None) -> Press:
-    """One case's press, on a fresh profile with the case's app connected."""
     with engine(model, [], openai=openai, apps=[APPS[case["app"]]()]) as atlas:
         return atlas.press(case["instruction"], screen_of(case))
 

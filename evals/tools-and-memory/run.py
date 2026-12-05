@@ -53,7 +53,6 @@ type Json = dict[str, Any]
 
 
 def _direct_session(session: str, model: str, surface: str) -> None:
-    """Reproducible equal-capability baseline using the supported legacy session format."""
     tools = definitions("compose" if surface == "compose" else "chat")
     with closing(connect()) as db:
         if find_session(db, session) is None:
@@ -77,7 +76,6 @@ def _direct_session(session: str, model: str, surface: str) -> None:
                 tool_names=[t["name"] for t in tools],
             ),
         )
-        # The frozen prompt is current, so the run keeps this baseline instead of rebuilding it.
         set_prompt_version(db, session, prompt_version())
 
 
@@ -172,10 +170,8 @@ def _effects(events: list[Json]) -> Json:
 
 @contextmanager
 def _isolated_profile() -> Generator[None, None, None]:
-    """Keep each case's files and configured services separate from the rep's real profile."""
     previous_home = os.environ.get("ATLAS_HOME")
     try:
-        # The bounded OpenAI client already holds its key; no other secret may activate a service.
         with (
             tempfile.TemporaryDirectory() as home,
             patch.object(config, "secret", return_value=None),
@@ -193,7 +189,6 @@ def _isolated_profile() -> Generator[None, None, None]:
 def run_case(
     case: Json, kind: str, mode: str, model: str, client: AsyncOpenAI, budget: EvaluationBudget
 ) -> Json:
-    """One isolated profile with fake providers; observe memory, replies and actual tool steps."""
     start, first_request = time.monotonic(), len(budget.requests)
     with _isolated_profile():
         store = MemoryStore()

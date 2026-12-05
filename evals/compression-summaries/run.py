@@ -37,7 +37,6 @@ def module(name: str) -> ModuleType:
 
 
 async def summary_of(case: Any, model: str, openai: AsyncOpenAI) -> str:
-    """Compress the case's session in a throwaway profile with `model`; the summary written."""
     from atlas.harness.compression import Compressor
     from atlas.harness.openai_transport import OpenAITransport
     from atlas.store import frozen_prompts, sessions
@@ -84,7 +83,6 @@ def run(model: str, openai: AsyncOpenAI) -> list[Json]:
 def main() -> None:
     os.environ["ATLAS_HOME"] = tempfile.mkdtemp(prefix="atlas-eval-")
     if switches := trial_switches():
-        # Imported here: atlas reads ATLAS_HOME when it is used, and the eval sets it first.
         from atlas import paths
 
         paths.config_file().write_text(switches)

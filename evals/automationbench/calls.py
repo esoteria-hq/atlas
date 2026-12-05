@@ -11,7 +11,6 @@ import httpx
 from evals.automationbench.world import Asked
 
 type Json = dict[str, Any]
-# Asks AutomationBench's world one call; its answer's text.
 type Fetch = Callable[[Asked], Awaitable[str]]
 
 
@@ -27,28 +26,20 @@ class App(Protocol):
         (Gmail's profile, Salesforce's organization); None to ask AutomationBench."""
         ...
 
-    def asked(self, request: httpx.Request) -> Asked:
-        """The call in AutomationBench's terms."""
-        ...
+    def asked(self, request: httpx.Request) -> Asked: ...
 
-    def response(self, request: httpx.Request, text: str) -> httpx.Response:
-        """AutomationBench's answer as the real API would give it."""
-        ...
+    def response(self, request: httpx.Request, text: str) -> httpx.Response: ...
 
     async def answer(self, request: httpx.Request, fetch: Fetch) -> httpx.Response:
-        """The real API's answer to the request, from as many world calls as it takes (one, but
-        for a batch such as Salesforce's composite requests)."""
+        """The real API's answer, from as many world calls as it takes (more for a batch)."""
         ...
 
 
 async def one_call(app: App, request: httpx.Request, fetch: Fetch) -> httpx.Response:
-    """The answer to a request the world answers in one call."""
     return app.response(request, await fetch(app.asked(request)))
 
 
 def asked_as_sent(request: httpx.Request, *, url: str | None = None) -> Asked:
-    """The request as AutomationBench takes it: the URL without its query, the query's repeated
-    keys as lists, a JSON or form body as a dict."""
     params: Json = {}
     for key, value in request.url.params.multi_items():
         if key in params:
@@ -78,7 +69,6 @@ def body_of(request: httpx.Request) -> Any:
 
 
 def answer(request: httpx.Request, status: int, body: Any = None) -> httpx.Response:
-    """A JSON response to `request` (no body when `body` is None)."""
     if body is None:
         return httpx.Response(status, request=request)
     return httpx.Response(status, json=body, request=request)
@@ -92,12 +82,10 @@ def parsed(text: str) -> Any:
 
 
 def json_object(value: Any) -> Json | None:
-    """`value` when it is a JSON object, else None."""
     return cast(Json, value) if isinstance(value, dict) else None
 
 
 def json_objects(value: Any) -> list[Json]:
-    """The JSON objects in `value` when it is a list, else none."""
     if not isinstance(value, list):
         return []
     return [cast(Json, item) for item in cast(list[Any], value) if isinstance(item, dict)]

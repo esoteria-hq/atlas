@@ -1,15 +1,7 @@
-"""Does the Decision model wake Atlas for what matters, and only that? Each case in
-`gate_cases.json` is one change in the user's apps with the user's open items, rules and standing
-checks, labelled `wake`, `asleep` or `either`. The runner builds each change as Atlas records it,
-asks the real Decision model through Atlas's own rubric and state (`api.ambient_decision`), and
-scores the verdict Atlas would reach: a miss is a `wake` case left asleep, noise an `asleep` case
-woken, and a flip a case whose verdict differs between repeats. An `either` case is reported,
-never scored.
+"""Does the Decision model wake Atlas for what matters, and only that?
 
-    TYPESAFE_API_KEY=... uv run python -m evals.noise.gate [--repeat 3] [--case <id>]
-
-`--cases <file>` runs another file of cases in the same format, such as the misses `atlas trace
-misses` writes. Each run writes `results/gate-<UTC time>.json`."""
+TYPESAFE_API_KEY=... uv run python -m evals.noise.gate [--repeat 3] [--case <id>]
+"""
 
 import argparse
 import asyncio
@@ -43,7 +35,6 @@ class Verdict:
 
 
 def _observation(case: dict[str, Any], at: float) -> Any:
-    """The change as Atlas records it: an email with its thread and list marks, else its preview."""
     from atlas.store.observations import Observation, ObservationSource
 
     source: ObservationSource = {
@@ -95,8 +86,6 @@ def _observation(case: dict[str, Any], at: float) -> Any:
 
 
 def load(path: Path = CASES) -> dict[str, Any]:
-    """The cases at `path` and the open items they name, each checked the way the runner builds
-    it, so a case in a format the runner can't read fails here, not mid-run."""
     corpus: dict[str, Any] = json.loads(path.read_text())
     items: dict[str, Any] = corpus["items"]
     for case in corpus["cases"]:
@@ -115,8 +104,6 @@ def load(path: Path = CASES) -> dict[str, Any]:
 
 
 def _world(home: Path, case: dict[str, Any], items: dict[str, Any]) -> list[Any]:
-    """The user's rules and standing checks written where Atlas reads them, and the case's open
-    items, which `_item_line` reads as Atlas's own."""
     memories = home / "memories"
     memories.mkdir(parents=True, exist_ok=True)
     rules = "".join(f"- {rule}\n" for rule in case.get("rules", []))
@@ -148,15 +135,13 @@ async def _decide(
     open_now = _world(home, case, items)
     observation = _observation(case, time.time())
     asked = ambient_decision.questions(observation.source, open_now)
-    reads = cast(Any, SimpleNamespace(database=database))  # state reads only its database
+    reads = cast(Any, SimpleNamespace(database=database))
     state = ambient_decision.state(reads, observation, open_now)
     setting = config.decision_model()
     key = os.environ["TYPESAFE_API_KEY"]
     answers = await TypeSafe(key).decide(setting.model, state, asked, within=15)
     answers = ambient_decision.settled(observation, answers)
     picked = answers.picked.get("which_item")
-    # As `ambient_decision.watched`, for the eval's made-up items: news Jev matches to an item the
-    # user asked Atlas to watch always wakes Atlas, whatever the stops say.
     watched = any(item.id == picked and item.asked for item in open_now)
     return Verdict(
         ambient_decision.woke(answers, setting) or watched,
@@ -211,7 +196,6 @@ async def main() -> int:
         from atlas.api import ambient_decision
         from atlas.store.db import connect
 
-        # The eval's items are made up, not from a run: whether the user asked for one is its own.
         def asked(_database: sqlite3.Connection, item: "Item") -> str | None:
             return getattr(item, "asked", None)
 
