@@ -16,6 +16,7 @@ import type { CodingJobOnTheMac } from "../../src/contract/generated";
 import { DeviceRefused } from "../../src/main/device/asks";
 import { macCodingJobs } from "../../src/main/coding-jobs/jobs";
 import {
+  COMPUTER,
   files,
   JOB,
   mac,
@@ -88,9 +89,17 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
 
       await expect(runner.handlers["coding.start"](START)).rejects.toThrow(DeviceRefused);
       await expect(runner.handlers["coding.start"](START)).rejects.toThrow(
-        /Claude Code isn't installed/,
+        `Claude Code isn't installed on this ${COMPUTER}: Atlas runs the user's own Claude Code there and never installs it.`,
       );
       expect(existsSync(join(home, "Atlas"))).toBe(false);
+    });
+
+    it("names this computer, never a Mac off a Mac, for a job it doesn't have", async () => {
+      const { runner } = mac("commit");
+
+      await expect(runner.handlers["coding.status"]({ job_id: "job-ffffffffffffffff" })).rejects.toThrow(
+        `This ${COMPUTER} has no coding job with that id.`,
+      );
     });
 
     it("writes its transcript into its folder for a dump", async () => {

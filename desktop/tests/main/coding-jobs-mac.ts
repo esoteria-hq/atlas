@@ -32,6 +32,9 @@ export const JOB = "job-0123456789abcdef01234567";
  * (src/main/device/index.ts). */
 export const STANDS_IN_FOR_A_MAC = process.platform !== "win32";
 
+/** What a job's words call the computer it runs on: a Mac, else a computer. */
+export const COMPUTER = process.platform === "darwin" ? "Mac" : "computer";
+
 /** The Python the pretend coding agents run on: the real program, not macOS's /usr/bin/python3,
  * whose xcrun shim writes caches outside a job's box. Asked for only by a test that makes a Mac,
  * which never runs on Windows, where `python3` may be missing. */

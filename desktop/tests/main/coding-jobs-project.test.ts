@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { DeviceRefused } from "../../src/main/device/asks";
 import {
   BRANCH,
+  COMPUTER,
   git,
   IN_PROJECT,
   JOB,
@@ -210,7 +211,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
 
       expect(ended[0]).toMatchObject({ state: "done", pr_url: null });
       expect(ended[0]?.not_pushed).toBe(
-        `The project billing has no remote, so nothing was pushed: ${BRANCH} is in the project on this Mac.`,
+        `The project billing has no remote, so nothing was pushed: ${BRANCH} is in the project on this ${COMPUTER}.`,
       );
       expect(git(join(home, PROJECT), "rev-parse", BRANCH)).toBe(ended[0]?.commits?.[0]?.sha);
     });

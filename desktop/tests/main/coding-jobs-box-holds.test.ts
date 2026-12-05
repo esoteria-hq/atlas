@@ -22,6 +22,7 @@ import { isRecord } from "../../src/shared/narrow";
 import {
   boxed,
   BRANCH,
+  COMPUTER,
   JOB,
   mac,
   outside,
@@ -288,7 +289,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
       await until(() => ended.length === 1);
 
       const gh = readText(join(scratch, "gh.log"));
-      expect(gh).toContain("Made by a coding job Atlas ran on the user's Mac.");
+      expect(gh).toContain(`Made by a coding job Atlas ran on the user's ${COMPUTER}.`);
       expect(gh).not.toContain(`(${JOB})`);
     });
   },

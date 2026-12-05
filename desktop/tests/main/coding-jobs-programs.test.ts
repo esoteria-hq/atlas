@@ -18,6 +18,7 @@ import {
   newest,
   openCodeEntries,
 } from "../../src/main/coding-jobs/transcript";
+import { COMPUTER } from "./coding-jobs-mac";
 
 const spec: SessionSpec = {
   binary: "/Users/dana/.local/bin/claude",
@@ -546,7 +547,7 @@ describe("the user's own coding agents on this Mac", () => {
         expect(PROGRAMS[agent].outcome(ranProcess(agent, null), false)).toMatchObject({
           state: "failed",
           trouble: "not_installed",
-          error: `${PROGRAMS[agent].name} isn't installed on this Mac.`,
+          error: `${PROGRAMS[agent].name} isn't installed on this ${COMPUTER}.`,
         });
       }
     },
