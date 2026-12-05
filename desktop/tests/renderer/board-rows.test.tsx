@@ -112,6 +112,21 @@ describe("Operations' Still open", () => {
     expect(within(shelf).getByRole("button", { name: "Open item 63" })).toBeVisible();
   });
 
+  it("never lets the page say it has nothing to show above Still open, whole or past its first page", async () => {
+    const engine = engineWith();
+    engine.openItems.items = Array.from({ length: 63 }, (_, i) =>
+      openItem(`item-${i}`, `Open item ${i + 1}`),
+    );
+    const { user } = await open(engine, "Operations");
+    const shelf = await screen.findByRole("region", { name: /^Still open/ });
+    expect(screen.queryByText("Atlas has nothing to show here yet.")).toBeNull();
+    await user.click(within(shelf).getByRole("button", { name: "All 63" }));
+    await waitFor(() =>
+      expect(within(shelf).getAllByRole("button", { name: /^Open item/ })).toHaveLength(63),
+    );
+    expect(screen.queryByText("Atlas has nothing to show here yet.")).toBeNull();
+  });
+
   it("draws nothing while the read fails, and the page still draws", async () => {
     const failing = engineWith();
     failing.openItems.items = [LEASE];
@@ -163,6 +178,7 @@ describe("Marketing's Going out", () => {
     expect(shown).toHaveLength(2);
     expect(names(going)).toHaveLength(1);
     expect(names(going).filter((name) => shown.includes(name))).toEqual([]);
+    expect(screen.queryByText("Atlas has nothing to show here yet.")).toBeNull();
   });
 
   it("draws nothing when Needs you already shows every card going out", async () => {
