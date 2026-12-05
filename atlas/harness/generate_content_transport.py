@@ -263,7 +263,11 @@ class GenerateContentTransport:
         reservation = allowances.reserve(0.0, profile=self._database)
         started = time.time()  # noqa: TID251 - a Trace's times are the real clock's
         traced = traces.begin(
-            self._database, {"model": self.model, **sent}, model=self.model, now=started
+            self._database,
+            {"model": self.model, **sent},
+            model=self.model,
+            now=started,
+            runs_own=request.runs_own,
         )
         reading = _Reading()
         failure: tuple[int | None, str | None, str] | None = None

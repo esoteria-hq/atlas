@@ -245,7 +245,13 @@ class MessagesTransport:
         if tokens > self.usable_tokens(request.answer_tokens, REASONING_HEADROOM_TOKENS):
             raise InputTooLarge(_TOO_LONG_FOR_USER)
         reservation = allowances.reserve(0.0, profile=self._database)
-        traced = traces.begin(self._database, sent, model=self.model, now=time.time())  # noqa: TID251 - a Trace's times are the real clock's, as the Responses transport's
+        traced = traces.begin(
+            self._database,
+            sent,
+            model=self.model,
+            now=time.time(),  # noqa: TID251 - a Trace's times are the real clock's, as the Responses transport's
+            runs_own=request.runs_own,
+        )
         reply = ModelReply(self.model, text="")
         thoughts: list[str] = []
         failure: tuple[int | None, str | None, str] | None = None

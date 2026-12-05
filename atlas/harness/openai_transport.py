@@ -108,6 +108,8 @@ class ModelRequest:
 
     picture: Picture | None = None
     cache_scope: str = field(kw_only=True)
+    # The run's loop makes it, as against a side call beside the run (a title, Auto Review).
+    runs_own: bool = field(default=False, kw_only=True)
     # An API with no way to forbid calls (Kimi's) gets a wrap-up call without its tools.
     calls_allowed: bool = field(default=True, kw_only=True)
     recorded_tool_outputs: Mapping[str, str] = field(default_factory=dict[str, str], kw_only=True)
@@ -330,7 +332,7 @@ class OpenAITransport:
         ending: traces.CallStatus = "cut"
         failure: tuple[int | None, str | None, str] | None = None
         try:
-            traced = traces.begin(self._database, _sent(body), model=self.model, now=time.time())  # noqa: TID251 - written before the clock rule
+            traced = self._begun(body, request)
             sent = True
             async with asyncio.timeout_at(begin_by := limits.begin_by()):
                 events = await self._client.responses.create(**body, stream=True, timeout=read)
@@ -406,6 +408,15 @@ class OpenAITransport:
                 error=failure,
             )
         raise cut_off(failure)
+
+    def _begun(self, body: dict[str, Any], request: ModelRequest) -> traces.Begun | None:
+        return traces.begin(
+            self._database,
+            _sent(body),
+            model=self.model,
+            now=time.time(),  # noqa: TID251 - written before the clock rule
+            runs_own=request.runs_own,
+        )
 
     def _limits(self, policy: config.ExecutionPolicy) -> Limits:
         return Limits.of(

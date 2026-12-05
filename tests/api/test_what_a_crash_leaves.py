@@ -138,12 +138,8 @@ def _spent_then(database: sqlite3.Connection, task: tasks.Task, *, now: float) -
     running = _running(database, task, now=now)
     token = runs.current.set(running)
     try:
-        body: dict[str, object] = {
-            "model": "gpt-6-luna",
-            "input": [],
-            "prompt_cache_key": f"x:{task.session_id}",
-        }
-        begun = traces.begin(database, body, model="gpt-6-luna", now=now + 1)
+        body: dict[str, object] = {"model": "gpt-6-luna", "input": []}
+        begun = traces.begin(database, body, model="gpt-6-luna", now=now + 1, runs_own=True)
         traces.ended(
             begun,
             status="failed",
@@ -258,12 +254,8 @@ def test_a_run_the_engine_was_killed_during_mid_call_is_not_marked_corrected() -
         running = _running(database, task, now=10)
         token = runs.current.set(running)
         try:
-            body: dict[str, object] = {
-                "model": "gpt-6-luna",
-                "input": [],
-                "prompt_cache_key": f"x:{task.session_id}",
-            }
-            traces.begin(database, body, model="gpt-6-luna", now=12)
+            body: dict[str, object] = {"model": "gpt-6-luna", "input": []}
+            traces.begin(database, body, model="gpt-6-luna", now=12, runs_own=True)
         finally:
             runs.current.reset(token)
 

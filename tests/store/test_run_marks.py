@@ -9,8 +9,6 @@ from atlas.store.db import connect
 from atlas.store.usage import Usage
 from tests.store.test_notifications import card_work
 
-PROFILE = "dana"
-
 
 def _run(database: sqlite3.Connection) -> runs.Running:
     task = card_work(database)
@@ -30,19 +28,15 @@ def _run(database: sqlite3.Connection) -> runs.Running:
 def _call(
     database: sqlite3.Connection,
     running: runs.Running,
-    scope: str,
     status: traces.CallStatus,
     *,
+    runs_own: bool,
     error_code: str | None = None,
 ) -> None:
     token = runs.current.set(running)
     try:
-        body: dict[str, object] = {
-            "model": "gpt-6-luna",
-            "input": [],
-            "prompt_cache_key": f"{PROFILE}:{scope}",
-        }
-        begun = traces.begin(database, body, model="gpt-6-luna", now=11)
+        body: dict[str, object] = {"model": "gpt-6-luna", "input": []}
+        begun = traces.begin(database, body, model="gpt-6-luna", now=11, runs_own=runs_own)
     finally:
         runs.current.reset(token)
     traces.ended(
@@ -69,8 +63,8 @@ def _marks_as_it_ends(
 def test_a_side_call_cut_short_does_not_mark_its_run_corrected() -> None:
     with closing(connect()) as database:
         running = _run(database)
-        _call(database, running, running.session_id, "answered")
-        _call(database, running, "auto_review", "cut")
+        _call(database, running, "answered", runs_own=True)
+        _call(database, running, "cut", runs_own=False)
 
         assert _marks_as_it_ends(database, running, "answered") == {}
 
@@ -78,9 +72,11 @@ def test_a_side_call_cut_short_does_not_mark_its_run_corrected() -> None:
 def test_a_side_call_that_failed_or_stopped_at_its_length_marks_nothing() -> None:
     with closing(connect()) as database:
         running = _run(database)
-        _call(database, running, "title", "failed")
-        _call(database, running, "auto_review", "failed", error_code="incomplete:max_output_tokens")
-        _call(database, running, running.session_id, "answered")
+        _call(database, running, "failed", runs_own=False)
+        _call(
+            database, running, "failed", runs_own=False, error_code="incomplete:max_output_tokens"
+        )
+        _call(database, running, "answered", runs_own=True)
 
         assert _marks_as_it_ends(database, running, "answered") == {}
 
@@ -88,13 +84,7 @@ def test_a_side_call_that_failed_or_stopped_at_its_length_marks_nothing() -> Non
 def test_the_runs_own_call_that_failed_or_stopped_at_its_length_marks_it() -> None:
     with closing(connect()) as database:
         running = _run(database)
-        _call(database, running, running.session_id, "failed")
-        _call(
-            database,
-            running,
-            running.session_id,
-            "failed",
-            error_code="incomplete:max_output_tokens",
-        )
+        _call(database, running, "failed", runs_own=True)
+        _call(database, running, "failed", runs_own=True, error_code="incomplete:max_output_tokens")
 
         assert _marks_as_it_ends(database, running, "failed") == {"model_error": 1, "length": 1}
