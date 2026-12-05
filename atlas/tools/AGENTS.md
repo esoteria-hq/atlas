@@ -6,8 +6,8 @@ that topic.
 
 ## How a card is decided
 
-`AGENTS.md` at the repo root ("When a card comes, and when it doesn't") is the rule for when a
-card comes. These are the rest:
+When a card comes is `docs/guides/tools/action-decision.md` ("Cards: the full rules"). These are
+the rules every tool change keeps:
 
 - The action decision (`atlas/tools/action_decision/`,
   `docs/adr/2026-11-05-one-action-decision-answers-two-questions.md`) is the one place whether a
@@ -46,34 +46,20 @@ These rules in full, with the floor and Auto Review as this guide first held the
 
 ## Writing a handler
 
-- A tool is `registry.register(...)` at the bottom of its module, and needs no import: start
-  imports every module in `atlas/tools/`. Its handler is `handler(args, context) -> str`, run on
-  the event loop: async when it waits on the network, so other sessions go on meanwhile. It returns
-  a JSON string, and a JSON object with `"error"` when it failed; the step's one line is that
-  error or the result's `"message"`.
-- A call reaches its run only through `ToolContext` (`tool_context`). Add a field there when a tool
-  needs more of the run. `context.offered` names the tools the session was offered, so a result
-  never points at a tool the session lacks.
+- A handler runs on the event loop: async when it waits on the network, so other sessions go on
+  meanwhile.
 - Reach the user's connections through `connected.py` and `atlas.connections`, never a provider's
   client, and never ask which provider an account is: each connection carries its provider's
   clients, and a new operation is a method on its kind's protocol there, written once per
-  provider. `Reach.call` runs once more with a refreshed token when the provider refuses one, and
-  marks a sign-in that is gone, can't be refreshed or is still refused `needs_reconnect`; every
-  Slack Web API call goes through `atlas.integrations.slack.call`, whose `_PROBLEMS` turns Slack's
-  error codes into those kinds.
+  provider.
 - Read arguments with `arguments.py` (`text`, `exact_text`, `count`, `flag`, `moment` in the
   user's timezone), not from `args` by hand.
 - The web tools and the browser label every result holding a page's text, a picture's answer or
   tab titles (`untrusted.FROM_THE_WEB`), and `Read`, `SearchFiles` and `EditFile` every result
   holding a file's words (`FROM_OTHERS`).
-- A result that carries a credential passes through `text_security.redact` before it is kept or
-  sent.
-- A tool that makes a card for the user returns `proposes(ProposedCard(card.id), result)`. Which
-  card a call proposed is that typed value, never read from its result's words.
 - Every provider retry rechecks the task's ownership and authority. A send cut off midway is
   uncertain: it pauses the task for reconciliation and is never repeated automatically. A result
   for an action that waits or is uncertain never claims it is done.
-- `check_fn` answers "is this configured?" (credentials present). Per-run state stays out of it.
 - The pattern source is Hermes: `tools/AGENTS.md`, `tools/registry.py`, `toolsets.py`.
 
 ## Declaring a tool
@@ -89,64 +75,36 @@ In order. Each step says what fails when it is skipped, or "no check" where only
 Each field in full: `docs/guides/tools/tool-declaration.md`. Why a new tool is a file and a line in
 its Subagent group: `docs/adr/2026-11-14-tools-are-found-by-folder.md`.
 
-1. A module in `atlas/tools/` itself. A tool file in a subfolder, or a second tool registering a
-   taken name, stops the start (`tests/tools/test_tools_found_by_folder.py`).
-2. A name in PascalCase, or one of `Shell`, `Read`, `Skill`, `Screenshot`, `Task`, `Computer`; a
-   description saying when not to use it and what it returns; every argument described
-   (`tests/tools/test_tool_format.py`). The verb first (`ReadFeed`): no check.
-3. `namespace=`: `atlas`, its app's (`slack`, `google`, …), `research` or `atlas-data`. Type
-   checking fails a missing or unknown one.
-4. `step=`: a `step_verbs.Verb` and what it acts on. Type checking fails an unknown verb or none.
-5. `effects=Effects(...)`, the gates a call goes through (`Effects()` only reads). `register`
-   refuses `review="card"` with no `card=`.
-6. `needs=Account(...)` or `OnTheMac(...)` for a tool that reaches an account or a Mac
-   (`tests/tools/test_discovery_availability.py`). With an `Account`, `row=` on its Connectors page
-   (`row=None` for no action of its own; `register` refuses a tool with no `row=`), and `target=`
-   when the call's account isn't the one its arguments name (`NAMED_ACCOUNT`, the default).
-7. A send whose draft card Drafts off skips: `drafts=Drafts(card=..., called=...)` with its row.
-   The floor keeps its card for more than 10 people, an email entry that isn't one address,
-   attachments, private file links (with a scheme or none, and shortened links), a campaign's
-   footer or a whole-channel mention (`floor.send_clear`). A tool taking `body` beside
-   `attachments` writes a message, so dispatch refuses a call whose words say a file goes with it
-   when none does (`attachment_claims.py`), before any card or draft.
-8. A tool that makes a card: `Effects(makes_card=True)` gives it the `heading` input, and in work
+1. The verb first in its name (`ReadFeed`): no check.
+2. `target=` when the call's account isn't the one its arguments name (`NAMED_ACCOUNT`, the
+   default): no check.
+3. A tool taking `body` beside `attachments` writes a message, so dispatch refuses a call whose
+   words say a file goes with it when none does (`attachment_claims.py`), before any card or
+   draft.
+4. A tool that makes a card: `Effects(makes_card=True)` gives it the `heading` input, and in work
    the user's own words didn't start the `quiet` input that brings its card with no ring
-   (`card_arrival`), unless the floor keeps its every card (`floor.kept_effect`); neither reaches the handler (`tests/tools/test_card_heading_input.py`).
-   A run that isn't Atlas's own work (a routine's run, a check finishing the user's request) is
-   offered no `quiet` at all, PublishResultCard's and AskUserQuestion's own included
-   (`frozen_prompt.on_the_line`). A tool that reaches people says
-   `action_words.REACHES_PEOPLE` of its card; DraftExternalMessage and the direct sends say
-   `action_words.SENT_DIRECTLY`, the accepted campaign quote exception included: no check.
-9. `spends_credits=True` for a call that can cost money or credits, `makes_file=True` for one that
-   publishes a file (`tests/tools/test_tool_costs.py`). A research, enrichment or campaign tool
-   that can spend the user's credits says `action_words.USES_CREDITS`: no check.
-10. `ends_run` and `waits_on` for a call that ends the run on the user (`register` refuses
-    `waits_on` on a tool that never ends it); `in_a_run=` for how the loop counts the call.
-    `open_items=` for a tool whose call names an Open item by id (reads, cites, writes it, or
-    joins or withdraws a card of it): dispatch holds the item for Atlas's own work and parks the
-    run while other work is at work on it (`store.open_item_runs.touch`): no check that a tool
-    naming one declares it. `in_thread=` for a tool whose call acts in a conversation (a reply
-    drafted, sent or saved in an email or Slack thread), named as that app's change names its
-    thread: dispatch holds it the same way once the call is bound to its account; no check.
-11. A toolset in `atlas/tools/toolsets.py` names it, or no run is offered it; its description names
-    only tools that toolset offers: no check (`docs/guides/tools/toolsets.md`).
-12. A group in `atlas/tools/subagent_types.py`: `_WORK` for executor and knowledgeWork, else the
-    group whose reason withholds it (`tests/tools/test_subagent_manifests.py`).
-13. Task words in `discovery_tools._TASK_WORDS` when a request would miss it;
-    `tests/tools/test_tool_search.py` holds the requests that must find their tool in the first
-    three: no check that a new tool is among them.
-
-A rename registers the new name only, adds the old one to `atlas.tool_names.OLD_TOOL_NAMES` and
-names it the new way everywhere in the engine: no check.
+   (`card_arrival`), unless the floor keeps its every card (`floor.kept_effect`); neither reaches
+   the handler (`tests/tools/test_card_heading_input.py`). A run that isn't Atlas's own work (a
+   routine's run, a check finishing the user's request) is offered no `quiet` at all,
+   PublishResultCard's and AskUserQuestion's own included (`frozen_prompt.on_the_line`).
+5. `open_items=` for a tool whose call names an Open item by id (reads, cites, writes it, or
+   joins or withdraws a card of it): dispatch holds the item for Atlas's own work and parks the
+   run while other work is at work on it (`store.open_item_runs.touch`): no check that a tool
+   naming one declares it. `in_thread=` for a tool whose call acts in a conversation (a reply
+   drafted, sent or saved in an email or Slack thread), named as that app's change names its
+   thread: dispatch holds it the same way once the call is bound to its account; no check.
+6. Its description names only tools each toolset that lists it offers: no check
+   (`docs/guides/tools/toolsets.md`).
+7. Task words in `discovery_tools._TASK_WORDS` when a request would miss it;
+   `tests/tools/test_tool_search.py` holds the requests that must find their tool in the first
+   three: no check that a new tool is among them.
 
 ## Words the model and the user read
 
-- A result's `message` (or `error`) is shown beside its step, less any sentence naming a tool, a
-  field or the LLM wiki (`shown_summary`). Put instructions for the model in such a sentence, and
-  say where the user acts in the app's words ("on the Connectors page").
-- Every word the model reads (descriptions, parameter descriptions, results and errors) calls the
-  person Atlas works for "the user" (`tests/harness/test_the_user_in_model_words.py` checks the
-  definitions). Write "the user", never "they" or "their", which the step can't turn into "you".
+- Put instructions for the model in a result's sentence that names a tool or a field, which the
+  step beside it leaves out, and say where the user acts in the app's words ("on the Connectors
+  page").
+- Write "the user", never "they" or "their", which the step can't turn into "you".
 
 ## Map
 
@@ -203,9 +161,5 @@ it. A tool found by neither has no detail beyond its module's docstring.
 
 ## Keeping this guide
 
-A topic's detail goes in its file, never here; a new topic is a new file in `docs/guides/tools/`
-with a line in the map. `scripts/check_docs.py` fails a topic file no guide names and a pointer
-outside `.scratch/` to one that doesn't exist. This guide and each topic file are capped at 10,000
-words (`scripts/check_changes.py`); a topic file past it splits by topic. Why a guide holds only
-rules and a map: `docs/adr/2026-11-14-a-guide-holds-rules-and-a-map.md`. Where a guide's words go:
-`CODING_STANDARDS.md`, Definition of done, item 4.
+Why a guide holds only rules and a map: `docs/adr/2026-11-14-a-guide-holds-rules-and-a-map.md`.
+Where a guide's words go: `CODING_STANDARDS.md`, Definition of done, item 4.

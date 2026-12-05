@@ -4,7 +4,7 @@ How a call is decided and how its card is made, kept and carried out: the card r
 
 ## Cards: the full rules
 
-The root `AGENTS.md` says when a card comes; this is the rest, moved from there unchanged.
+These are the rules for when a card comes, and the rest of how a card is decided.
 The user's request authorizes ordinary work. Permitted research, navigation and private
 preparation proceed directly. Supported requested reversible edits to notes/files, CRM,
 shared documents, issues and private calendar entries execute within checked scope. Anything

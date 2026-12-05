@@ -150,6 +150,14 @@ class Declaration:
     hands_on: tuple[str, ...] = ()
 
 
+# The sends on a card of their own that declare no `drafts`, as no Drafts off may skip their card.
+_SENDS_NO_DRAFTS_SKIP = frozenset(
+    {
+        # Its Launch card emails a whole campaign, which the floor keeps (`floor.kept_effect`).
+        "LaunchInstantlyCampaign",
+    }
+)
+
 # The argument names that are always a file handed on: a tool taking one declares it `hands_on`.
 _ATTACHMENT_SLOTS = ("attachments", "file_attachments")
 
@@ -309,6 +317,14 @@ def _check(name: str, tool: Declaration, *, row_declared: bool) -> None:
         raise DeclarationRefused(f"{name} declares a Connectors row but works through no account")
     if tool.drafts is not None and (tool.row is None or tool.row[1] != "sends"):
         raise DeclarationRefused(f"{name} makes a draft card first but its row is no send")
+    sends = tool.row is not None and tool.row[1] == "sends"
+    own_card = tool.effects.makes_card and tool.card is None
+    if sends and own_card and tool.drafts is None and name not in _SENDS_NO_DRAFTS_SKIP:
+        raise DeclarationRefused(
+            f"{name} sends on a card of its own: declare drafts=Drafts(card=, called=) with its"
+            " card's kind, so the account's Drafts off skips it, or add it to"
+            " declarations._SENDS_NO_DRAFTS_SKIP saying why its card always stays"
+        )
     acts = tool.row is not None and tool.row[1] not in ("reads", "drafts")
     if tool.effects.always_asks and not (acts and tool.effects.makes_card):
         raise DeclarationRefused(f"{name} always asks but makes no card on a row that acts")

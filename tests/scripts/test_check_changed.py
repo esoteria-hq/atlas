@@ -30,6 +30,7 @@ COPIED = (
     "scripts/glossary_words.py",
     "scripts/scratch_links.py",
     "scripts/shard_parts.py",
+    "scripts/prompt_sources.py",
     "scripts/suppressions.py",
     "scripts/user_facing_words.py",
     "scripts/workaround_comments.py",

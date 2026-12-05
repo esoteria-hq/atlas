@@ -43,6 +43,11 @@ def test_no_sentence_of_the_prompts_is_written_twice() -> None:
             where[sentence].append(f"{module.rsplit('.', 1)[1]}:{line}")
     copies = {sentence: places for sentence, places in where.items() if len(places) > 1}
 
-    assert not copies, "\n".join(
-        f"{', '.join(places)}: {sentence[:90]}" for sentence, places in sorted(copies.items())
+    assert not copies, (
+        "Each sentence below is written more than once: make a sentence two modules say one "
+        "constant in prompt_sentences.py, and one a module says twice a constant of that module "
+        "(a copy that only looks alike is a different sentence: reword one).\n"
+        + "\n".join(
+            f"{', '.join(places)}: {sentence[:90]}" for sentence, places in sorted(copies.items())
+        )
     )
