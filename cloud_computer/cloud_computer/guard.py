@@ -1,7 +1,8 @@
 """The HTTP guard every request passes: the cloud computer's key, the user's clock, on the user's
 own computer only the browser's routes, then what the request's route (`routes.ROUTES`)
 declares: sleep, use, its task's lease, the task's browser, the session's turn, the browser's
-control, a site the user holds and LinkedIn's pace."""
+control, a site the user holds and LinkedIn's pace. A route the table doesn't declare reaches no
+guard and no handler, only FastAPI's 404 or 405."""
 
 import json
 from collections.abc import Awaitable, Callable

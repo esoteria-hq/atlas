@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Provisions a stand-in cloud computer in Docker (Debian 13, systemd) from this checkout and runs
-# the conformance suite in it. KEEP=1 keeps the container for a look inside.
+# the conformance suite in it. KEEP=1 keeps the container for a look inside. The container runs
+# privileged, for systemd and nftables.
 #
 #   in-docker.sh [--use-built-image] [--system | --only <script> [its options]]
 set -euo pipefail

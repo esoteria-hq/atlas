@@ -99,6 +99,7 @@ def test_a_timeout_longer_than_one_hour_is_refused(service: TestClient) -> None:
 
 
 def _stops(pid: int, within: float = 2.0) -> bool:
+    """Whether `pid` stops within `within` seconds; a SIGKILL lands when the CPU gets to it."""
     deadline = time.monotonic() + within
     while _running(pid):
         if time.monotonic() > deadline:

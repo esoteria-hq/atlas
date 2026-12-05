@@ -6,6 +6,8 @@
 #   provision.sh set-key-hash <sha256 hex>      # the hash of the key the user's profile sends
 #   provision.sh update <cloud_computer project dir>   # a release from the server, at boot
 #   provision.sh data-disk                      # at boot: the data disk at /data, its folders
+#
+# Every step is fatal; safe to run again.
 set -euo pipefail
 
 DATA=/data

@@ -2,7 +2,9 @@
 """A stand-in for Codex: `codex app-server`, JSON-RPC lines as Codex's app server speaks them, and
 `codex login --device-auth`. A key holding "refused" gets OpenAI's 401 for a minute; a message
 holding SLOW starts a long command a later turn joins, CRASH dies mid-turn once `$HOME/fake-crash`
-appears; the device sign-in waits for `$CODEX_HOME/fake-device-approved`.
+appears; the device sign-in waits for `$CODEX_HOME/fake-device-approved`. As Codex's app server
+does, it never reads a key from its environment, fails a thread started before its sign-in
+completed, and fails resuming a thread it never started.
 """
 
 from __future__ import annotations

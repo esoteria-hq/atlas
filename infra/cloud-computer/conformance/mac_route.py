@@ -1,4 +1,5 @@
-"""Proves the Mac route end to end on a provisioned cloud computer, behind its real firewall.
+"""Proves the Mac route end to end on a provisioned cloud computer, behind its real firewall
+(docs/adr/2026-10-24-a-mac-may-carry-its-cloud-computers-browsing.md).
 
 /opt/cloud-computer/current/.venv/bin/python mac_route.py --key <the profile's key>
 """

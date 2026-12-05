@@ -1,6 +1,7 @@
 """The user's saved sign-ins: one store of cookies and local storage by origin for every task
 (docs/adr/2026-10-29-sign-ins-are-saved-once-for-every-task.md,
-docs/adr/2026-11-15-commands-never-read-the-saved-sign-ins.md).
+docs/adr/2026-11-15-commands-never-read-the-saved-sign-ins.md,
+docs/adr/2026-10-31-one-home-folder-on-the-cloud-computer.md).
 """
 
 import asyncio

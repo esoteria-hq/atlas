@@ -5,7 +5,9 @@
 lines on standard input and writing stream-json lines as Claude Code does: each user message
 echoed as it is taken (`isReplay`), then a turn and its `result`.
 A key holding "refused" gets Anthropic's 401 for a minute; a message holding SLOW starts a long
-command a later message steers, and CRASH dies mid-turn once `$HOME/fake-crash` appears.
+command a later message steers, and CRASH dies mid-turn once `$HOME/fake-crash` appears. As Claude
+Code does, it says it isn't logged in without `ANTHROPIC_API_KEY`, and `--resume` of a session it
+never started fails.
 """
 
 from __future__ import annotations

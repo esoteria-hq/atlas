@@ -1,5 +1,6 @@
 """The user's password managers' own state, kept once for every task's browser
-(docs/adr/2026-10-29-password-managers-are-signed-in-once-for-every-task.md).
+(docs/adr/2026-10-29-password-managers-are-signed-in-once-for-every-task.md,
+docs/adr/2026-11-15-commands-never-read-the-saved-sign-ins.md).
 
 Both managers keep their unlock in chrome.storage.session, so each browser starts locked.
 """

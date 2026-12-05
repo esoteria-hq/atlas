@@ -3,6 +3,9 @@
 environment (it imports `cloud_computer.chrome`):
 
     password_managers.py --key <the key the user's profile sends>
+
+(docs/adr/2026-10-29-password-managers-are-signed-in-once-for-every-task.md,
+docs/adr/2026-11-15-commands-never-read-the-saved-sign-ins.md)
 """
 
 import argparse
