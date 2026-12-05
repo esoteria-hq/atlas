@@ -1,6 +1,7 @@
 // A meeting's page (ported from old Atlas MeetingScreen.tsx, MeetingDocs.tsx and
 // MeetingIdentity.tsx).
-import { screen, waitFor, within } from "@testing-library/react";
+import { focusManager } from "@tanstack/react-query";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Meeting } from "../../src/renderer/api/meetings";
 import { FakeMeetings } from "./fake-meetings";
@@ -520,6 +521,30 @@ describe("a meeting's page", () => {
     await user.click(screen.getByRole("button", { name: "Put the earlier write-up back" }));
     await waitFor(() => expect(statuses()).toContain("The earlier write-up is back."));
     expect(meetings.calls).toEqual(["undo rewrite rec-acme"]);
+  });
+
+  it("a verdict pressed here gives way to the one a fresh read of the write-up brings", async () => {
+    const meetings = calendar();
+    const { user } = await openAcme(meetings);
+    const good = screen.getByRole("button", { name: "Good" });
+    await user.click(good);
+    await waitFor(() => expect(meetings.calls).toContain("verdict rec-acme up"));
+    expect(good).toHaveAttribute("aria-pressed", "true");
+
+    meetings.pages.set("acme", { record: { ...RECORD, verdict: "down" } });
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+      focusManager.setFocused(undefined);
+    });
+
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Not good" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      ),
+    );
+    expect(screen.getByRole("button", { name: "Good" })).toHaveAttribute("aria-pressed", "false");
   });
 
   it("a verdict Atlas couldn't keep is taken back", async () => {
