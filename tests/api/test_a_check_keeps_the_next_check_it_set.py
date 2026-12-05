@@ -1,6 +1,5 @@
 """A check's run that sets its item's Next check keeps it."""
 
-import time
 from contextlib import closing
 from datetime import timedelta
 
@@ -10,6 +9,7 @@ from atlas import config
 from atlas.store import execution_cards, open_items, tasks
 from atlas.store.db import connect
 from atlas.store.lifecycles import TASKS
+from tests.api.loop_passes import move_clock
 from tests.api.open_item_writes import file_call
 from tests.api.rpc import Rpc
 from tests.api.test_a_due_next_check_starts_a_wake_up import (
@@ -97,9 +97,7 @@ def test_a_check_its_run_set_that_came_due_while_it_ran_still_runs(
     clock.now = at(9, 5)
     slow.wait_reached()
     assert _item(item).check_at == later
-    for seconds in (20, 40, 60, 80):
-        time.sleep(0.5)
-        clock.now = at(9, 5) + timedelta(seconds=seconds)
+    move_clock(clock, at(9, 7))
     wait_until(lambda: len(check_rows(item)) == 2)
     slow.release()
 

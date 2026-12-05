@@ -1,16 +1,77 @@
 """Waiting on the engine's background loops in a test for whole passes of a loop rather than real
-time (`Passes`, `engine_passes`, `engine_acted`), and the count of a card's notifications."""
+time (`Passes`, `engine_passes`, `engine_acted`), moving the clock no faster than a running task's
+lease is renewed (`move_clock`, `wait_out`), and the count of a card's notifications."""
 
+import asyncio
+from collections.abc import Callable
 from contextlib import closing
+from datetime import datetime, timedelta
 from typing import Any
 
 import pytest
 
-from atlas.api import brief_delivery, rolodex_envelopes, task_recovery
-from atlas.store import db
+from atlas.api import brief_delivery, engine_work, rolodex_envelopes, task_recovery
+from atlas.store import db, tasks
+from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.runs_due import Settle
 from tests.waits import until
+
+LEASE_SAFE_STEP = timedelta(seconds=tasks.LEASE / 3)
+"""The furthest a test moves the clock at once while a run holds a lease: a third of a task's
+lease, which outlives two such moves with no renewal between."""
+
+
+def running_leases(now: float) -> list[float]:
+    """When each running task's lease ends, of those still held at `now`."""
+    with closing(db.connect()) as database:
+        return [
+            end
+            for (end,) in database.execute(
+                "SELECT lease_until FROM tasks WHERE status='running' AND lease_until>?", (now,)
+            )
+        ]
+
+
+def move_clock(
+    clock: MovableClock,
+    to: datetime,
+    leases: Callable[[float], list[float]] = running_leases,
+) -> None:
+    """Moves the clock to `to` as time passes for a run holding a lease (`leases`, by default each
+    running task's): at once while none is held, else a `LEASE_SAFE_STEP` at a time, each once
+    every lease outlives it. Fails, after `HANG_GUARD`, a move no renewal makes safe: a run that
+    stopped renewing its lease, or a step as long as the lease."""
+    while clock.now < to:
+        if not leases(clock.now.timestamp()):
+            clock.now = to
+            return
+        clock.now = _outlived_step(clock, to, leases)
+
+
+def _outlived_step(
+    clock: MovableClock, to: datetime, leases: Callable[[float], list[float]]
+) -> datetime:
+    """The clock's next `LEASE_SAFE_STEP` toward `to`, once every lease outlives it."""
+    step = min(to, clock.now + LEASE_SAFE_STEP)
+
+    def every_lease_outlives_the_step() -> bool:
+        return all(end > step.timestamp() for end in leases(clock.now.timestamp()))
+
+    until(every_lease_outlives_the_step)
+    return step
+
+
+async def wait_out(clock: MovableClock, seconds: float) -> None:
+    """A provider's wait of `seconds`, on the engine's own loop: the clock moved on a
+    `LEASE_SAFE_STEP` at a time, each lasting three of the pass loop's passes, which renew the
+    waiting run's lease."""
+    left = timedelta(seconds=seconds)
+    while left > timedelta(0):
+        step = min(LEASE_SAFE_STEP, left)
+        clock.now += step
+        left -= step
+        await asyncio.sleep(engine_work.PASS_EVERY * 3)
 
 
 def notifications_of(task_id: str) -> int:

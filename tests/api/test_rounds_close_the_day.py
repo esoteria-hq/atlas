@@ -8,7 +8,7 @@ import pytest
 
 from atlas import config, paths
 from atlas.store.db import connect
-from tests.api.loop_passes import engine_acted
+from tests.api.loop_passes import engine_acted, move_clock
 from tests.api.open_item_steps import into_an_ask_box, perform
 from tests.api.rpc import Rpc
 from tests.api.test_open_item_identity import initial
@@ -124,7 +124,7 @@ def test_a_full_queue_leaves_the_rest_of_the_slots_checks_and_its_round_for_late
     for item in items:
         strand(item, (at(9) - timedelta(minutes=1)).timestamp())
 
-    clock.now = at(9)
+    move_clock(clock, at(9))
     until(lambda: len(checked(fake_openai)) == 5 and len(openings(fake_openai)) == 1)
     engine_acted(fake_openai)
 
