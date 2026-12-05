@@ -200,6 +200,7 @@ export function seedWorld(engine: FakeEngine, computer: FakeComputer): void {
   engine.work.suggestions = [
     {
       id: "replies-i-owe",
+      area: "sales",
       name: "Replies I owe",
       what: "lists the buyers waiting on a reply from you",
       cadence: "every weekday at 8 am",

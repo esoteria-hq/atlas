@@ -202,8 +202,16 @@ it("draws the faces and the money the engine sends with a finding, and nothing e
 it("places Finance's two findings on the Finance page", async () => {
   const engine = engineWith();
   engine.work.suggestions = [
-    quiet("renewals-closing-soon", "Brightwell renewal closes on 12 December, in 24 days."),
-    quiet("weekly-money-read", "Mercury is connected, and none of your routines reads it."),
+    quiet(
+      "renewals-closing-soon",
+      "Brightwell renewal closes on 12 December, in 24 days.",
+      "finance",
+    ),
+    quiet(
+      "weekly-money-read",
+      "Mercury is connected, and none of your routines reads it.",
+      "finance",
+    ),
   ];
   await open(engine, "Finance");
   expect(
@@ -212,6 +220,42 @@ it("places Finance's two findings on the Finance page", async () => {
     }),
   ).toBeVisible();
   expect(tiles()).toHaveLength(2);
+});
+
+it("places each finding on the page of the area the engine says, whatever its name", async () => {
+  const engine = engineWith();
+  engine.work.suggestions = [
+    quiet(
+      "weekly-competitor-brief",
+      "Fieldline's page fieldline.com/pricing changed today.",
+      "marketing",
+    ),
+    quiet(
+      "overdue-tasks",
+      "3 things Atlas is keeping track of are past their deadline.",
+      "operations",
+    ),
+  ];
+  await open(engine, "Marketing");
+  expect(
+    await within(main()).findByRole("button", {
+      name: "Fieldline's page fieldline.com/pricing changed today.",
+    }),
+  ).toBeVisible();
+  expect(tiles()).toHaveLength(1);
+  cleanup();
+
+  await open(engine, "Operations");
+  expect(
+    await within(main()).findByRole("button", {
+      name: "3 things Atlas is keeping track of are past their deadline.",
+    }),
+  ).toBeVisible();
+  expect(tiles()).toHaveLength(1);
+  cleanup();
+
+  await open(engine, "Sales");
+  expect(noticed()).toBeNull();
 });
 
 it("reads up to three people the evidence names, and none from anything else", () => {
@@ -282,7 +326,7 @@ it("adds the routine once from the opened card on the page", async () => {
   const engine = engineWith();
   engine.work.suggestions = [
     {
-      ...quiet("brief-before-meetings", "Three meetings tomorrow have no brief."),
+      ...quiet("brief-before-meetings", "Three meetings tomorrow have no brief.", "operations"),
       turns_on: "pre-meeting-brief",
     } as never,
   ];

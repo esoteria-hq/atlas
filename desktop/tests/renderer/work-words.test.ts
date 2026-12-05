@@ -4,7 +4,7 @@ import { globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { underWay } from "../../src/renderer/api/campaigns";
-import { AREAS, areaById } from "../../src/renderer/app/work/areas";
+import { type AreaId, AREAS, areaById } from "../../src/renderer/app/work/areas";
 import { nextFor, quoted } from "../../src/renderer/app/work/next-moves";
 import { campaignCaption } from "../../src/renderer/app/work/board/board-words";
 import { accountSentences, allOf, workOf } from "../../src/renderer/app/work/work-words";
@@ -80,15 +80,22 @@ describe("Next's one move", () => {
   const sales = areaById("sales");
   if (!sales) throw new Error("table");
   const listed = sales.starters.map((s) => ({ ...s, canRun: true, needsName: null }));
-  const suggestion = (id: string) => ({ id, name: id, what: "", cadence: "", evidence: id });
+  const suggestion = (id: string, area: AreaId) => ({
+    id,
+    area,
+    name: id,
+    what: "",
+    cadence: "",
+    evidence: id,
+  });
 
   it("takes the area's first opening and queues the rest", () => {
     const moves = nextFor(
       sales,
       [
-        suggestion("brief-before-meetings"),
-        suggestion("deals-gone-cold"),
-        suggestion("account-news"),
+        suggestion("brief-before-meetings", "operations"),
+        suggestion("deals-gone-cold", "sales"),
+        suggestion("account-news", "sales"),
       ],
       listed,
     );

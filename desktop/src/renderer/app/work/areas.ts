@@ -75,8 +75,6 @@ export interface Area {
   also: readonly string[];
   /** Connector categories whose things belong here. */
   apps: readonly Category[];
-  /** Routine suggestion ids that belong here (atlas/store/routine_suggestions.py). */
-  suggestions: readonly string[];
   /** The page's one fixed sentence, or null. Null on every area since FIX-SPEC-AREAS A-R3. */
   ask: string | null;
   /** The kinds its starters are of, in tab order. */
@@ -93,7 +91,6 @@ export const AREAS: readonly Area[] = [
     inWords: "in Make",
     also: ["visuals", "creative", "assets", "images", "pictures", "design", "decks"],
     apps: ["design"],
-    suggestions: [],
     ask: null,
     // Make's kinds are its starters (S11).
     kinds: [],
@@ -107,14 +104,6 @@ export const AREAS: readonly Area[] = [
     inWords: "in sales",
     also: ["outreach", "prospecting", "pipeline", "campaigns", "deals", "crm"],
     apps: ["sales"],
-    suggestions: [
-      "deals-gone-cold",
-      "replies-i-owe",
-      "weekly-pipeline-read",
-      "overnight-prospecting",
-      "account-news",
-      "companies-to-contact",
-    ],
     // The page prints no example sentence beside the keys (A-R3): the box and the tiles invite.
     ask: null,
     kinds: [
@@ -133,7 +122,6 @@ export const AREAS: readonly Area[] = [
     inWords: "in marketing",
     also: ["ads", "content", "social", "launch", "competitors", "seo"],
     apps: ["marketing"],
-    suggestions: [],
     // The page prints no example sentence beside the keys (A-R3): the box and the tiles invite.
     ask: null,
     kinds: [
@@ -151,7 +139,6 @@ export const AREAS: readonly Area[] = [
     inWords: "in finance",
     also: ["invoices", "cash", "spend", "payments", "subscriptions", "books"],
     apps: ["finance"],
-    suggestions: ["renewals-closing-soon", "weekly-money-read"],
     // The page prints no example sentence beside the keys (A-R3): the box and the tiles invite.
     ask: null,
     kinds: [
@@ -169,7 +156,6 @@ export const AREAS: readonly Area[] = [
     inWords: "in operations",
     also: ["ops", "contracts", "vendors", "hiring", "events", "tasks", "scheduling"],
     apps: ["productivity", "operations", "support", "hr"],
-    suggestions: ["brief-before-meetings", "manager-one-on-one-prep"],
     // The page prints no example sentence beside the keys (A-R3): the box and the tiles invite.
     ask: null,
     kinds: [

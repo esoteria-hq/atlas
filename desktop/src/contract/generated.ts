@@ -7189,7 +7189,9 @@ export interface EventIngestParams {
   payload?: { [key: string]: JsonValue };
 }
 
-export type RoutineSuggestionsParams = Record<string, never>;
+export interface RoutineSuggestionsParams {
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
+}
 
 /** A Rolodex page a suggestion's evidence names: a person or a company. */
 export interface RoutineSuggestionSubject {
@@ -7200,6 +7202,7 @@ export interface RoutineSuggestionSubject {
 /** A routine Atlas suggests from its fixed catalogue, while its evidence holds. */
 export interface RoutineSuggestionView {
   id: string;
+  area: "make" | "sales" | "marketing" | "finance" | "operations";
   name: string;
   what: string;
   cadence: string;

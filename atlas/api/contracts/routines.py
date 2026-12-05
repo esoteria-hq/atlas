@@ -432,8 +432,8 @@ class RoutineView(BaseModel):
     cadence: str | None = None
     id: str
     name: str
-    # The work area its runs take: the chat's it was made in, or the task's it finishes; null
-    # for none.
+    # The work area its runs take: the suggestion's it was added from, the chat's it was made in,
+    # or the task's it finishes; null for none.
     area: WorkArea | None = None
     instruction: str
     description: str | None = None
@@ -585,6 +585,8 @@ class EventIngestParams(Keyed):
 
 class RoutineSuggestionsParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    # Only this work area's suggestions; every area's when null.
+    area: WorkArea | None = None
 
 
 class RoutineSuggestionSubject(BaseModel):
@@ -601,6 +603,8 @@ class RoutineSuggestionView(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     id: str
+    # The work area whose page offers it; the routine its Add saves runs in that area.
+    area: WorkArea
     name: str
     # What it does and when it runs, in the rep's words.
     what: str

@@ -23,7 +23,7 @@ export function nextFor(
   suggestions: readonly RoutineSuggestion[],
   starters: readonly ListedStarter[],
 ): NextMoves {
-  const mine = suggestions.filter((s) => areaOfSuggestion(s.id) === area.id);
+  const mine = suggestions.filter((s) => areaOfSuggestion(s) === area.id);
   return { opening: mine[0] ?? null, waiting: mine.slice(1), starters: [...starters] };
 }
 

@@ -64,7 +64,7 @@ export function areaView(id: AreaId, reads: AreaReads): AreaView {
     ready: needs.filter((need) => need.kind === "yes" && need.when !== "now"),
     acts,
     actsThisWeek: acts.filter((record) => record.at && Date.parse(record.at) >= since).length,
-    suggestions: reads.suggestions.filter((s) => areaOfSuggestion(s.id) === id),
+    suggestions: reads.suggestions.filter((s) => areaOfSuggestion(s) === id),
     connected: mine.filter((c) => c.status === "on" || c.status === "need"),
     notConnected: mine.filter((c) => c.status === "off"),
     starters: area

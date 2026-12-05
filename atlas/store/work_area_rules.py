@@ -1,9 +1,9 @@
 """How Atlas's work finds its work area. The first rule that answers wins:
 
 1. The desktop said so: the chat was started from an area page (`chat_areas.started_from`).
-2. A routine's run takes its routine's area (`routine_area`): a routine made in a chat takes that
-   chat's, one Atlas made to finish a task that task's chat's. A routine made from a suggestion
-   has none until the suggestions say their area.
+2. A routine's run takes its routine's area (`routine_area`): a routine made from a suggestion
+   takes the suggestion's, one made in a chat that chat's, one Atlas made to finish a task that
+   task's chat's.
 3. The skill the run loads, by the starter table (`work_areas.area_of_skill`).
 4. The business category of the app a card acts in, a hosted one's included, or the work stopped
    on until the user connects it again (`work_areas.CATEGORY_AREAS`); a campaign's work is Sales,
@@ -25,7 +25,14 @@ from typing import cast
 
 from atlas import apps, hosted_mcp_catalog, native_connectors, work_areas
 from atlas.card_kinds import CardKind, facts
-from atlas.store import card_recipients, chat_areas, rolodex_pages, rolodex_people, routines
+from atlas.store import (
+    card_recipients,
+    chat_areas,
+    rolodex_pages,
+    rolodex_people,
+    routine_suggestions,
+    routines,
+)
 from atlas.store.approvals import Card
 from atlas.store.chat_lifecycles import CARD_WORK_AREAS
 from atlas.store.connections import PROVIDER_NAMES
@@ -41,8 +48,10 @@ _KIND_AREAS: dict[CardKind, WorkArea] = {
 
 
 def routine_area(database: sqlite3.Connection, routine_id: str) -> WorkArea | None:
-    """Rule 2: the area of the chat the routine was made in, or of the task Atlas made it to
-    finish; None for any other routine."""
+    """Rule 2: the area of the suggestion the routine was added from, of the chat it was made in,
+    or of the task Atlas made it to finish; None for any other routine."""
+    if area := routine_suggestions.area_of_added(database, routine_id):
+        return area
     if chat := routines.asked_in(database, routine_id):
         return chat_areas.area_of(database, chat)
     made = routines.made_by(database, routine_id)
