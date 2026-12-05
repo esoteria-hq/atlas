@@ -1,7 +1,4 @@
-// The user's Coding tool setup read on this Mac (FetchConnectedActivity for claude_code
-// and codex): connector names and transports, plugins, skill and command names and recent prompts,
-// shortened, up to 40 items, from a fake ~/.claude and ~/.codex full of secrets, links, paths and
-// emails, none of which, nor the assistant's replies, comes back.
+// The user's Coding tool setup read on this Mac (FetchConnectedActivity for claude_code and codex).
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -28,7 +25,6 @@ afterEach(() => {
   for (const home of homes.splice(0)) rmSync(home, { recursive: true, force: true });
 });
 
-// What the fake folders hold that must never come back, whatever field it hides in.
 const NEVER = [
   "sk-ant-api03-PRIMARYKEYvalue0123456789",
   "ghp_GITHUBTOKENvalue0123456789abcd",
@@ -224,7 +220,6 @@ describe("the user's Claude Code setup", () => {
         occurred_at_ms: 1_762_900_000_000,
       },
     ]);
-    // One session file, four prompts read: at least as many sessions as prompts.
     expect(setup.session_count).toBe(4);
     expect(setup.last_active_at_ms).toBeGreaterThanOrEqual(1_762_900_400_000);
   });

@@ -1,10 +1,4 @@
-// A coding job on this Mac in one of the user's Project folders: it works in a side copy of the
-// project (a git worktree at the job folder's `repo`) on its Work branch, which lands in the project
-// itself, never touching the user's checkout, uncommitted work or git settings; at its end the
-// branch is pushed from the project's own git folder to its origin, its pull request opened when
-// that is GitHub, and with no origin it stays in the project; a folder the job may not work in is
-// refused at the start (.scratch/self-hosted-coding/issues/04-a-coding-job-works-in-a-project-folder.md).
-// What the box lets it write of the project's git data is coding-jobs-box-project.test.ts'.
+// A coding job on this Mac in one of the user's Project folders.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -24,8 +18,6 @@ import {
 
 afterEach(stopRunners);
 
-/** What the user has of the project that a job must leave as it was: their branch and commit,
- * their uncommitted work, and git's own files. */
 function whatTheUserHas(project: string) {
   return {
     head: git(project, "rev-parse", "--abbrev-ref", "HEAD"),
@@ -52,11 +44,9 @@ describe("a coding job in a Project folder on this Mac", { timeout: 30_000 }, ()
     const [end] = ended;
     expect(end).toMatchObject({ state: "done", branch: BRANCH });
     expect(end?.commits?.map((each) => each.subject)).toEqual(["Fix the login loop"]);
-    // The branch is the project's own, started from its commit, made by the user's name.
     expect(git(project, "rev-parse", `refs/heads/${BRANCH}`)).toBe(end?.commits?.[0]?.sha);
     expect(git(project, "rev-parse", `${BRANCH}~1`)).toBe(before.commit);
     expect(git(project, "log", "-1", "--format=%an <%ae>", BRANCH)).toBe("Dana <dana@example.com>");
-    // The side copy started from what the project committed, never the user's own edits.
     expect(readFileSync(join(side, "login.py"), "utf8")).toBe("redirect()\n");
     expect(existsSync(join(side, "notes.txt"))).toBe(false);
     expect(whatTheUserHas(project)).toEqual(before);
@@ -210,7 +200,6 @@ describe("a Project folder job's push on this Mac", { timeout: 30_000 }, () => {
     await until(() => ended.length === 2);
 
     expect(ended[0]).toMatchObject({ not_pushed: null, pushed_users_commits: 1 });
-    // The second push takes nothing of the user's the first didn't.
     expect(ended[1]).toMatchObject({ not_pushed: null, pushed_users_commits: 0 });
   });
 
@@ -223,7 +212,6 @@ describe("a Project folder job's push on this Mac", { timeout: 30_000 }, () => {
     const project = join(home, PROJECT);
     const pushed = ended[0]?.commits?.[0]?.sha;
     expect(git(project, "rev-parse", `refs/remotes/origin/${BRANCH}`)).toBe(pushed);
-    // A later job's count of the user's unpushed commits leaves out what this push took.
     expect(git(project, "rev-list", "--count", BRANCH, "--not", "--remotes=origin")).toBe("0");
   });
 
@@ -282,8 +270,6 @@ describe("a Project folder a coding job may not work in", { timeout: 30_000 }, (
   });
 });
 
-/** A folder in the test's home with a file: no git, a git repository with no commit yet, or a
- * project with one. */
 function made(
   home: string,
   path: string,

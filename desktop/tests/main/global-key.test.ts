@@ -58,7 +58,6 @@ describe("a key taken from other apps by more than one part of Atlas", () => {
     dictate.arm(() => pressed.push("dictate"));
     escape.suspend();
     expect(shortcuts.registered.has("Escape")).toBe(false);
-    // Letting go while a menu is open: nothing to unregister, nothing taken back afterwards.
     dictate.disarm();
     escape.resume();
     expect(shortcuts.registered.has("Escape")).toBe(false);
@@ -71,7 +70,6 @@ describe("a key taken from other apps by more than one part of Atlas", () => {
   });
 });
 
-/** A native menu as far as quietWhileOpen uses it: its open and close, and its submenus. */
 class FakeMenu {
   private readonly listeners = new Map<string, () => void>();
   constructor(readonly items: { submenu?: FakeMenu }[] = []) {}

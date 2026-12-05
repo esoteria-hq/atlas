@@ -1,7 +1,4 @@
-// The bead (FIX-SPEC-PILL P2): a key bound to a chord with a real key answers in one frame, the
-// capsule's closed bead shown before the press-time checks come back; a refusal replaces it with
-// its notice, a press spoiled before it began fades it with no sound; a modifier-only key, a mouse
-// button and fn show nothing until the press begins.
+// The bead: a key bound to a chord with a real key answers in one frame.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Listening } from "../../src/main/listening";
 import { beadAtKeyDown, DEFAULT_KEYS } from "../../src/shared/keys";

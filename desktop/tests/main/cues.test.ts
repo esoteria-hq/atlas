@@ -1,6 +1,4 @@
-// The sounds a press makes (old Atlas shared/cue-spec.ts, assist/controller.ts): the start tone
-// once the mic is live and the press has begun (old Atlas ADR-2012), then one sound for how it
-// ended: the text typed or the answer shown, the text left on the clipboard, a cancel, a refusal.
+// The sounds a press makes (old Atlas shared/cue-spec.ts, assist/controller.ts).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { composeHarness } from "./compose-harness";
 import { harness } from "./take-harness";

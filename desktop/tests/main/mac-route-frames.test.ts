@@ -1,5 +1,4 @@
-// The tunnel frames against the examples the cloud computer's codec must also pass
-// (cloud_computer/tests/tunnel_frames.json): byte for byte, both ways, and the same refusals.
+// The tunnel frames against the cloud computer's shared examples (cloud_computer/tests/tunnel_frames.json).
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, test } from "vitest";
@@ -23,7 +22,6 @@ function bytesOf(value: Bytes): Uint8Array {
   return new Uint8Array(Buffer.from(hexOf(value), "hex"));
 }
 
-/** A frame as the examples write it: its data as hex. */
 function written(frame: Frame): Fields {
   return frame.type === "data"
     ? { ...frame, data: Buffer.from(frame.data).toString("hex") }

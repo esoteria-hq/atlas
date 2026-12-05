@@ -1,6 +1,4 @@
-// This computer signing out (main/sign-in.ts `answerSignOut`): its Device ends at the gateway, its
-// device line stops and its key goes, and then what it kept of the user signing out (the log, crash
-// reports not yet sent) goes too, so none of it reaches the next user's server.
+// This computer signing out (main/sign-in.ts `answerSignOut`).
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const main = vi.hoisted(() => ({

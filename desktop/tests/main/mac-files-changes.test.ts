@@ -1,6 +1,4 @@
-// Changing files on this Mac for chat (files.change): rename, move, copy, trash and make a folder, in
-// a home folder made for the test, never overwriting what is there unless asked to replace it (and
-// then it goes to the Trash first), never where passwords are kept or inside an Obsidian vault.
+// Changing files on this Mac for chat (files.change).
 import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { FilesChangeParams } from "../../src/contract/generated";

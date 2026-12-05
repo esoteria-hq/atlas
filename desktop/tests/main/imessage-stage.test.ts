@@ -1,6 +1,4 @@
-// Staging a text's files on this Mac: written a chunk at a time only into Atlas's own folder in
-// Messages' attachments (<card>/<name>), whole with the last chunk, the name made safe, a chunk
-// out of order refused, and never through a link out of that folder.
+// Staging a text's files on this Mac.
 import {
   chmodSync,
   existsSync,

@@ -1,6 +1,4 @@
-// Main answers every call the window can make, once: a second answer for a channel throws naming
-// both callers, and once main has started, a call no answer() took fails naming its member, its
-// edge and the main module that edge's file says answers it (main/answer.ts, answeredAll).
+// Main answers every call the window can make, once.
 import { existsSync, readFileSync } from "node:fs";
 import { beforeEach, expect, it, vi } from "vitest";
 import { type Edge, invoke, namedChannels, readEdgeFiles } from "../../src/preload/edge";
@@ -19,7 +17,6 @@ beforeEach(async () => {
   main = await import("../../src/main/answer");
 });
 
-/** Answers every channel `edge` declares for main, as its own answerX() would. */
 function answeredAsMainDoes(edge: Edge): void {
   const handlers = Object.fromEntries(
     namedChannels(edge)

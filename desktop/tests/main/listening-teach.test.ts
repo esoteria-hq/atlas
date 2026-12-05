@@ -1,6 +1,4 @@
-// The gesture taught where it happens (FIX-SPEC-PILL P11): the first three presses that hear words
-// carry it beside the wave; a tap that latched and heard nothing says how to speak, in the key's
-// own caps, once a minute at most, with the cancel tone; nothing else is printed while listening.
+// The gesture taught where it happens.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Listening } from "../../src/main/listening";
 import { DEFAULT_KEYS, keyHintOf } from "../../src/shared/keys";
@@ -29,7 +27,6 @@ function key(mode: "hold" | "tap" = "hold") {
       key: () => keyHintOf({ ...DEFAULT_KEYS, composeMode: mode }, "compose", "darwin"),
     },
   });
-  /** One press that heard `words`, held or latched. */
   const press = async (words: string, latched = false) => {
     voice.final = async () => words;
     listening.handle({ kind: "prepare" });

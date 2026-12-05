@@ -1,8 +1,4 @@
-// Escape closes one layer, and a press that says nothing loses nothing (FIX-SPEC-PILL-2 P-R201).
-// A follow-up press over an answer, a waiting card or questions that ends without words (Esc, a
-// spoiled press, four silent seconds after a latch, nothing heard) brings back what stood: an
-// answer with no Tab and at least 20 s on its clock, a card with its 60 s afresh, questions with
-// their clock as it was. The cancel tone sounds; no words are shown. A second Esc then closes it.
+// Escape closes one layer, and a press that says nothing loses nothing.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AskedQuestion } from "../../src/contract/generated";
 import type { CapsuleView } from "../../src/preload/bridge";
@@ -24,7 +20,6 @@ const questions: AskedQuestion[] = [
   { question: "Which day?", options: ["Monday", "Tuesday"], answer_kind: "choice" },
 ] as AskedQuestion[];
 
-/** What stands before the follow-up press: an answer, a waiting card or questions. */
 const STANDING = {
   answer: async (compose: Harness) => {
     await press(compose, "reply saying Thursday works");
@@ -42,7 +37,6 @@ const STANDING = {
   },
 } as const;
 
-/** The follow-up press ends without words, three ways. */
 const WORDLESS = {
   "key down then Esc": async (compose: Harness) => {
     compose.controller.handle({ kind: "prepare" });
@@ -96,7 +90,6 @@ describe("a follow-up press that says nothing brings back what stood (P-R201)", 
         await endWordless(compose);
 
         expect(compose.capsule.view).toMatchObject(sameAs(before));
-        // No words on the way: nothing but listening views and the return.
         const between = compose.capsule.views.slice(shownBefore, -1);
         expect(between.filter((view) => view.kind === "notice")).toEqual([]);
         expect(between.filter((view) => view.kind === "hidden")).toEqual([]);
@@ -113,7 +106,6 @@ describe("a follow-up press that says nothing brings back what stood (P-R201)", 
           ]);
           return;
         }
-        // A second Esc closes it.
         compose.escape.press();
         expect(compose.capsule.view).toEqual({ kind: "hidden", closing: "fast" });
       });
@@ -121,7 +113,6 @@ describe("a follow-up press that says nothing brings back what stood (P-R201)", 
   it("an answer comes back with at least 20 s on its clock", async () => {
     const compose = composeHarness();
     await STANDING.answer(compose);
-    // Its own clock (8 s and the write-out) has nearly run out.
     await vi.advanceTimersByTimeAsync(7_000);
     await WORDLESS["key down then Esc"](compose);
     await vi.advanceTimersByTimeAsync(19_900);

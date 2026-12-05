@@ -1,6 +1,4 @@
-// The apps Atlas reaches on this Mac: switched on and off by the rep (remembered with this Device's id
-// in ~/.atlas/device.json), each switch told to the engine, and the permission each still needs;
-// and Files' folders, each switched on or off, and each macOS lets Atlas into or not.
+// The apps Atlas reaches on this Mac.
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -84,8 +82,6 @@ describe("this Device", () => {
     expect(helloOf({ ...device, connectors: [] }, said, opens)).not.toHaveProperty("files_open");
   });
 
-  // iCloud Drive starts left out: onboarding's Your files asks macOS for three folders, and
-  // switching iCloud Drive in is the press that asks for it.
   it("a new Mac starts with Files and Glances on, and Desktop, Documents and Downloads in", () => {
     const mac = readThisDevice(fresh(), () => "id-1", "darwin");
     const pc = readThisDevice(fresh(), () => "id-2", "win32");
@@ -194,7 +190,6 @@ function mac(
 ) {
   let saved: string[] = [];
   let foldersOff: MacFolder[] = [];
-  /** The folders macOS keeps Atlas out of. */
   const refused = new Set<MacFolder>();
   const opened: string[] = [];
   const ports: MacConnectorPorts = {
@@ -340,7 +335,6 @@ describe("the apps on this Mac", () => {
     expect(opened).toEqual([
       "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles",
     ]);
-    // Messages' Automation is asked at switch-on, so its prompt never lands on a send.
     expect(ports.messagesAutomation).toHaveBeenCalledTimes(1);
     vi.mocked(ports.fullDiskAccess).mockReturnValue("allowed");
     expect((await connectors.read())[1]?.needsPermission).toBe(false);
@@ -403,7 +397,6 @@ describe("Files on this Mac", () => {
       "documents",
       "icloud_drive",
     ]);
-    // The user's press: only now may opening a folder bring up macOS's prompt for it.
     expect(vi.mocked(ports.folderAsked).mock.calls).toEqual([
       [["desktop", "documents", "icloud_drive"]],
     ]);
@@ -444,8 +437,7 @@ describe("Files on this Mac", () => {
     });
   });
 
-  // A user who skipped onboarding's Your files has Files on and no folder asked for: its page in
-  // System Settings doesn't list Atlas yet, so the tile's key asks macOS first.
+  // System Settings lists Atlas for a folder only once macOS has asked, so the tile's key asks macOS first.
   it("Files' Open settings asks macOS into the folders, and opens System Settings only if one stays refused", async () => {
     const { connectors, ports, refused, opened } = mac();
     await connectors.switchOn("mac_files");
@@ -497,8 +489,7 @@ describe("Files on this Mac", () => {
     expect(now?.needsPermission).toBe(true);
   });
 
-  // macOS answers a folder's prompt after the press told the engine of the switch, so the engine
-  // hears again once it has, and knows the folder is open.
+  // macOS answers a folder's prompt after the press told the engine of the switch, so the engine hears again.
   it("tells the engine again once macOS has answered for the folders the user pressed for", async () => {
     const { connectors, ports } = mac();
     const toldLast = () => Math.max(...vi.mocked(ports.switched).mock.invocationCallOrder);

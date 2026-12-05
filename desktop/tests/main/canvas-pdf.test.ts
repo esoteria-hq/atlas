@@ -1,5 +1,4 @@
-// A Canvas saved as a PDF: its sealed page printed and saved to Downloads under its title
-// (src/main/canvas-pdf.ts). The hidden window's printing is Electron's; here a printer stands in.
+// A Canvas saved as a PDF to Downloads under its title (src/main/canvas-pdf.ts).
 import { mkdtemp, readdir, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,7 +6,6 @@ import { expect, it, vi } from "vitest";
 import { drawn, hiddenWindowPrinter, pdfName, saveCanvasPdf } from "../../src/main/canvas-pdf";
 import { saveToDownloads } from "../../src/main/downloads";
 
-/** Electron's hidden windows, each a page that never finishes loading. */
 const windows = vi.hoisted(() => ({ destroyed: 0 }));
 vi.mock("electron", () => ({
   BrowserWindow: class {

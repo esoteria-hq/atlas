@@ -1,8 +1,4 @@
-// Screen plus connected data, the part the contract carries today (FIX-SPEC-PILL P20 as amended):
-// a Compose run that put up the catalog's Connect card shows its compact form in the capsule, its
-// one line and the key `Connect {name}`, which opens Atlas's window on Connectors and closes the
-// capsule. Nothing is connected from the capsule, ever. `used` and `seen.pictured` are not in the
-// contract, so nothing is drawn for them.
+// Screen plus connected data: a Compose run's Connect card in its compact form in the capsule.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

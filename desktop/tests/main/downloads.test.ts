@@ -1,4 +1,4 @@
-// Download: a file saved to the rep's Downloads under its own name, never over another file.
+// Download: a file saved to the user's Downloads under its own name, never over another file.
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

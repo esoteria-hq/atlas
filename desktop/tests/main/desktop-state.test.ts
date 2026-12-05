@@ -1,5 +1,4 @@
-// What this computer remembers about itself: whether onboarding finished, the permissions last
-// seen allowed, and the keys the rep chose here.
+// What this computer remembers about itself.
 import {
   closeSync,
   mkdtempSync,
@@ -52,9 +51,6 @@ describe("the desktop's own state", () => {
     expect(readDesktopState(path)).toEqual({ onboarded: true, grantsSeen: ["mic"] });
   });
 
-  // Live 2026-11-06: a relaunch read the file while the closing app rewrote it in place, found it
-  // empty and opened on onboarding again. A save swaps a whole new file in: whatever opened the
-  // file before reads the whole old one, never a cut one.
   it("a save never rewrites the file in place, so a read meanwhile sees it whole", () => {
     const path = fresh();
     writeDesktopState({ onboarded: true, grantsSeen: ["mic"] }, path);
@@ -134,8 +130,6 @@ describe("the desktop's own state", () => {
   });
 });
 
-// A press asks how many presses were taught as its key goes down: the file is read once, not on
-// every press for the life of the app, and written only while a press still counts.
 describe("the presses taught", () => {
   it("are read from the file once and kept in step with it as presses count", () => {
     const path = fresh();
@@ -143,7 +137,6 @@ describe("the presses taught", () => {
     const presses = pressesTaught(path);
     expect(presses.taught()).toBe(1);
 
-    // Another write to the file isn't read again: the count already read stands.
     writePressesTaught(5, path);
     expect(presses.taught()).toBe(1);
 

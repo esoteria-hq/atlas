@@ -1,7 +1,4 @@
-// Setting Atlas up on this computer runs the app's copy of scripts/install.sh with `--no-app
-// --machine` (install.ps1 with `-NoApp -Machine` on Windows), follows its step lines, and ends
-// done or failed with its exit code (main/self-hosting/installer.ts). A stand-in installer prints
-// the real one's lines.
+// Setting Atlas up on this computer runs the app's copy of scripts/install.sh and follows its step lines.
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,8 +6,6 @@ import { describe, expect, it } from "vitest";
 import type { SetUp } from "../../src/shared/self-hosting";
 import { installer, installerCommand, installerPath } from "../../src/main/self-hosting/installer";
 
-/** A stand-in for scripts/install.sh: it notes its arguments and environment, prints `lines` (each
- * after a beat, as the real one's steps take time), then exits with `code`. */
 function standIn({ lines, code, hold = "" }: { lines: string[]; code: number; hold?: string }) {
   const folder = mkdtempSync(join(tmpdir(), "atlas-installer-"));
   const said = join(folder, "said");
@@ -261,8 +256,6 @@ describe("the installer's command line on each computer", () => {
 });
 
 describe("the installer the app carries", () => {
-  // The release carries it in its resources, where Windows's uninstaller runs it too
-  // (scripts/windows-release.mjs); a development run uses the repository's.
   const app = { resources: "/Atlas/resources", appPath: "/code/atlas/desktop" };
 
   it("is install.ps1 in a packaged Windows app's resources", () => {

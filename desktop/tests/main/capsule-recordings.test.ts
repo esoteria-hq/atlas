@@ -1,6 +1,4 @@
-// Show the capsule in recordings (main/capsule-recordings.ts): off on a computer that
-// never chose, kept across a relaunch with this computer's own settings, and told to the capsule
-// window at start and on each change.
+// Show the capsule in recordings (main/capsule-recordings.ts).
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

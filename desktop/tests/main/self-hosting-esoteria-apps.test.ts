@@ -1,6 +1,4 @@
-// The installer the app runs is given the IDs of Esoteria's desktop apps the build carries
-// (esoteria-apps.json, main/self-hosting/esoteria-apps.ts), each only when the build has it, so it
-// keeps them in the profile's key file. A stand-in installer writes down what it was given.
+// The installer the app runs is given the IDs of Esoteria's desktop apps the build carries.
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,8 +16,6 @@ const NAMES = [
 ];
 const NOT_GIVEN = "(not given)";
 
-/** Runs the app's installer with a build whose resource holds `resource` (no file when null): what
- * the stand-in installer was given for each name, and what the desktop's log got. */
 async function installerGiven(resource: string | null) {
   const folder = mkdtempSync(join(tmpdir(), "atlas-esoteria-apps-"));
   const file = join(folder, "esoteria-apps.json");

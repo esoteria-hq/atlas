@@ -1,5 +1,4 @@
-// Developer mode on a team member's install: scripts/desktop-developer-mode writes the developer
-// file where an installed Atlas looks for it, and takes it away again.
+// Developer mode on a team member's install.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,7 +15,6 @@ vi.mock("electron", () => ({
   ipcMain: { on: () => undefined },
 }));
 
-/** Runs the script as a team member would, with only `env` set besides PATH. */
 function run(env: Record<string, string>, ...args: string[]): string {
   return execFileSync("bash", [SCRIPT, ...args], {
     env: { PATH: process.env["PATH"] ?? "", ...env },

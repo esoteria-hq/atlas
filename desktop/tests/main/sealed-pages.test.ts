@@ -1,5 +1,4 @@
-// Web pages Atlas made are served sealed for the side pane's frame: each on its own atlas-page:
-// address, under a policy that loads nothing from anywhere and reaches no network.
+// Web pages Atlas made are served sealed for the side pane's frame.
 import { describe, expect, it } from "vitest";
 import { SealedPages } from "../../src/main/sealed-pages";
 

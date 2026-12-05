@@ -1,5 +1,4 @@
-// The main window opens where the rep left it, on a display it still fits, and never smaller than
-// its least size or bigger than the display; what it saved survives desktop-state's other writes.
+// The main window opens where the user left it, on a display it still fits.
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

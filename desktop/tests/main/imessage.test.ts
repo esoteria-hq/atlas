@@ -1,6 +1,4 @@
-// iMessage on this Mac, read from Messages' own database at the moment the engine asks: texts found
-// by words, person and time, a conversation a page at a time, SMS like iMessage, reactions and
-// system rows left out, and a database Atlas can't open read as missing Full Disk Access.
+// iMessage on this Mac, read from Messages' own database at the moment the engine asks.
 import { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
 import { DeviceRefused } from "../../src/main/device/asks";
@@ -46,7 +44,6 @@ describe("searching texts", () => {
     expect(found.messages[0]).toMatchObject({ chat: "Acme deal", group: true, sender: SAM });
     expect(found.messages[2]).toMatchObject({ sender: "me", from_me: true });
     expect(found.more).toBe(false);
-    // The whole history: back to the first text there is.
     expect(found.searched_from).toBe("2026-06-01T09:00:00.000Z");
   });
 
@@ -146,7 +143,6 @@ describe("one person's handle", () => {
   });
 
   it("never matches a number in another country that ends in the same ten digits", () => {
-    // Mexico City and New Jersey: +52 55 1234 5678 and +1 551-234-5678.
     expect(sameHandle("+15512345678", "+52 55 1234 5678")).toBe(false);
     expect(sameHandle("+525512345678", "+1 551 234 5678")).toBe(false);
   });

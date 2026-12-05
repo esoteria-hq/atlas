@@ -1,8 +1,4 @@
-// A coding job's folder on this Mac cleared away: all of it when the job is deleted
-// (`coding.remove`), and a Project folder job's side copy alone once its Work branch is done, when
-// Atlas starts (`clearAway`), so side copies don't pile up and the user can delete the branch. The
-// branch itself always stays in the project
-// (.scratch/self-hosted-coding/issues/05-the-side-copy-is-cleared-away.md).
+// A coding job's folder on this Mac cleared away.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -22,7 +18,6 @@ import {
 
 afterEach(stopRunners);
 
-/** A finished job in a side copy of the user's billing project, its origin as `project` says. */
 async function finished(mode: string, project: "github" | "other" | "none") {
   const made = mac(mode, { project });
   await made.runner.handlers["coding.start"](IN_PROJECT);
@@ -33,12 +28,10 @@ async function finished(mode: string, project: "github" | "other" | "none") {
     project: join(made.home, PROJECT),
     folder,
     side: join(folder, "repo"),
-    /** Atlas starts again and clears away what is done. */
     restarted: () => made.reopen().clearAway(),
   };
 }
 
-/** The project's worktrees, its own checkout first. */
 function worktrees(project: string): string[] {
   return git(project, "worktree", "list", "--porcelain")
     .split("\n")
@@ -58,7 +51,6 @@ describe("a finished Project folder job's side copy when Atlas starts", { timeou
     expect(git(project, "rev-parse", "--verify", BRANCH)).toBe(git(project, "rev-parse", "main"));
     expect(existsSync(join(folder, "job.json"))).toBe(true);
     expect(existsSync(join(folder, "transcript.jsonl"))).toBe(true);
-    // Nothing holds the branch now: the user can delete it.
     git(project, "branch", "-d", BRANCH);
   });
 

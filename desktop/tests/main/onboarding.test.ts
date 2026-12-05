@@ -1,6 +1,4 @@
-// What main tells the window about onboarding and permissions, over this computer's remembered
-// state: permissions seen allowed are kept, finishing happens once and starts Dictate, and the
-// launch check opens Let Atlas back in for a permission macOS took away.
+// What main tells the window about onboarding and permissions, over this computer's remembered state.
 import { describe, expect, it, vi } from "vitest";
 import type { GrantStates } from "../../src/preload/bridge";
 import type { DesktopState } from "../../src/main/desktop-state";
@@ -10,7 +8,6 @@ import { createOnboarding } from "../../src/main/onboarding";
 vi.mock("electron", () => ({ app: { on: () => undefined }, ipcMain: { handle: () => undefined } }));
 vi.mock("../../src/main/windows", () => ({ showLostGrants: () => undefined }));
 
-/** A Mac whose permissions read `now`, and the state this computer remembered. */
 function computer(remembered: DesktopState, now: GrantStates) {
   let state = remembered;
   const shown: string[] = [];
@@ -190,8 +187,6 @@ describe("onboarding, on main", () => {
     expect(mac.onboarding.lost()).toEqual(["accessibility"]);
   });
 
-  // Live 2026-11-06: Reopen Atlas relaunched onto a Let Atlas back in that had dropped the switches
-  // still off, since each was told only once.
   it("a lost permission stays lost, launch after launch, until it is back on", async () => {
     const now: GrantStates = { ...ALLOWED, accessibility: "prompt", screen_recording: "prompt" };
     const remembered: DesktopState = {

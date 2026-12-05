@@ -1,6 +1,4 @@
-// Files' folders as one permission (`folderGrants`): never opened before the user's press, since a
-// folder's first opening is what brings up macOS's prompt; after it, each is opened and what macOS
-// says is read back.
+// Files' folders as one permission (`folderGrants`).
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,7 +9,6 @@ vi.mock("electron", () => ({ app: { isPackaged: false }, shell: {} }));
 
 const { folderGrants } = await import("../../src/main/permissions");
 
-/** A home folder holding `there`, and the folders the user was asked for so far. */
 function home(there: readonly string[]) {
   const dir = mkdtempSync(join(tmpdir(), "atlas-folders-"));
   for (const folder of there) mkdirSync(join(dir, folder), { recursive: true });

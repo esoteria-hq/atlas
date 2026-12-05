@@ -1,7 +1,4 @@
-// Writes a text's attributedBody as Messages archives one, for tests: an NSMutableAttributedString in
-// NeXT's typedstream format (version 4, "streamtyped", system version 1000), its string an
-// NSMutableString, each run its attributes' number and length, and each new set of attributes an
-// NSDictionary of NSString keys to NSNumber or NSString values.
+// Writes a text's attributedBody as Messages archives one, for tests.
 
 const TAG_INTEGER_2 = 0x81;
 const TAG_INTEGER_4 = 0x82;
@@ -56,7 +53,6 @@ class Writer {
     this.unshared(Buffer.from(value, "latin1"));
   }
 
-  /** A class and its superclasses, nearest first. */
   className(chain: string[]): void {
     const [name, ...rest] = chain;
     if (name === undefined) return void this.out.push(TAG_NIL);
@@ -96,7 +92,6 @@ class Writer {
   }
 }
 
-/** The archived NSMutableAttributedString of `runs`, as Messages keeps it in attributedBody. */
 export function archivedText(runs: Run[]): Buffer {
   const out = new Writer();
   out.raw([4]);

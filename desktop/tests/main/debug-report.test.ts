@@ -1,6 +1,4 @@
-// Help, Save a debug report…: the user chooses whether the open chat goes in and where the file
-// goes, the engine makes the report, and the user is told it's saved, with the warning that GitHub
-// issues are public, or in one sentence why there is none. Cancel at any question ends it quietly.
+// Help › Save a debug report…: the user chooses whether the open chat goes in and where the file goes.
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -214,7 +212,6 @@ describe("when there is no report", () => {
   });
 });
 
-// verify-atlas can't press a native dialog's buttons, so a verify run hands its answers in.
 describe("a verify run's answers", () => {
   it("are read from what the driver sent, anything else refused", () => {
     expect(scriptedAnswers({ chat: "include", saveTo: "/tmp/r.zip", then: "done" })).toEqual({

@@ -1,5 +1,4 @@
-// On Windows Narrator speaks only what the focused window raises, and the helper has no
-// announcement: an announcement goes to the main window's live region there, the helper on a Mac.
+// An announcement goes to the main window's live region on Windows and to the helper on a Mac.
 import { describe, expect, it } from "vitest";
 import { announcer } from "../../src/main/announcer";
 

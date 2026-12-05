@@ -1,6 +1,4 @@
-// The receipt an update writes before it installs, read back at the next launch: a receipt an
-// older or broken app left is no receipt, so no "the update did not finish" shows for it. And
-// the server's compatibility answer, where only the oldest desktop version it takes is read.
+// The receipt an update writes before it installs, read back at the next launch.
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

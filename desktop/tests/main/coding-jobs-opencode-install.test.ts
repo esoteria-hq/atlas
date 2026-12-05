@@ -1,6 +1,4 @@
-// Atlas's coding agent on this Mac is installed at the version the cloud computer's lockfile pins,
-// checked against it, and keeps only that version's download once a new desktop release moves the
-// pin (coding-jobs/opencode-install.ts).
+// Atlas's coding agent on this Mac is installed at the version the cloud computer's lockfile pins.
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

@@ -1,5 +1,4 @@
-// A program the app starts finds what the user installed, though an app opened from the Dock gets
-// launchd's short PATH (main/login-environment.ts).
+// A program the app starts finds what the user installed, beyond launchd's short PATH.
 import { describe, expect, it } from "vitest";
 import { loginEnvironment, withFullPath } from "../../src/main/login-environment";
 import { shellOf } from "../../src/main/mac-commands/shell";

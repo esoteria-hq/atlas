@@ -1,5 +1,4 @@
-// Errors in the capsule (FIX-SPEC-PILL P8): eight words at most and, where there is a fix, one key
-// that does it. Every row of the spec's table, word for word; the keys main carries out.
+// Errors in the capsule: eight words at most and, where there is a fix, one key that does it.
 import { describe, expect, it } from "vitest";
 import { capsuleSays } from "../../src/main/compose/atlas-window";
 import { NOT_SET_UP, SIGNED_OUT, UNREACHABLE } from "../../src/main/compose/capsule-words";
@@ -86,7 +85,6 @@ describe("the capsule's errors", () => {
       text: "Copied. Atlas can't type here yet.",
       act: { label: "Allow typing", does: "typing-settings" },
     });
-    // A card that needs a click, named by the window: `Open` shows it there.
     expect(capsuleSays({ kind: "refused", notice: NEEDS_A_CLICK, card: "card-7" })).toEqual({
       view: {
         kind: "notice",
@@ -95,7 +93,6 @@ describe("the capsule's errors", () => {
       },
       cue: "cancel",
     });
-    // The window asked about a first spoken yes (Q-R7): the capsule says nothing and goes.
     expect(capsuleSays({ kind: "asked" })).toEqual({ view: { kind: "hidden" }, cue: null });
     expect(
       capsuleSays({ kind: "refused", notice: "No card here for Atlas to act on." }).view,

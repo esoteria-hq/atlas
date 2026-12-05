@@ -1,19 +1,14 @@
-// window.atlas reads what main answers at once (the keys, the saved drafts) as main says it, and
-// an answer in another shape as nothing read, never as the shape it claims.
+// window.atlas reads what main answers at once as main says it, and another shape as nothing read.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AtlasBridge } from "../../src/preload/bridge";
 import { DEFAULT_KEYS, type KeyChoices, keptKeyChoices } from "../../src/shared/keys";
 
-/** What main answers each synchronous ask with. */
 const answers = new Map<string, unknown>();
 const invocations: { channel: string; args: unknown[] }[] = [];
-/** What the window told main, in order. */
 const told: { channel: string; args: unknown[] }[] = [];
-/** What hears each channel main sends on. */
 const hearers = new Map<string, ((event: unknown, value: unknown) => void)[]>();
 let exposed: AtlasBridge | undefined;
 
-/** Main sends `value` on `channel`, as `webContents.send` does. */
 const mainSends = (channel: string, value: unknown) =>
   hearers.get(channel)?.forEach((hear) => hear({}, value));
 

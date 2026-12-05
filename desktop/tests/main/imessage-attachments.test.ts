@@ -1,6 +1,4 @@
-// A text's files: listed on each text read whole (name, kind, size, whether Messages has it on
-// this Mac), and read a chunk at a time from Messages' own folder only, at most 100 MiB, a HEIC
-// picture as a JPEG; a file not on this Mac, or one outside that folder, is refused.
+// A text's files: listed on each text, and read a chunk at a time from Messages' own folder only.
 import {
   copyFileSync,
   mkdirSync,
@@ -29,7 +27,6 @@ beforeEach(() => {
 });
 
 const open = () => new DatabaseSync(path, { readOnly: true });
-/** A HEIC picture made a JPEG as `sips` would, here by copying it under the new name. */
 const toJpeg = async (from: string, to: string) => copyFileSync(from, to);
 const files = () => textFiles({ open, home, toJpeg });
 const inMessages = (name: string) => join(home, "Library", "Messages", "Attachments", "ab", name);
@@ -163,7 +160,6 @@ describe("a text's files", () => {
 
     expect([first.end, last.end, again.end]).toEqual([false, true, false]);
     expect(Buffer.from(last.data, "base64")).toEqual(Buffer.alloc(10, 3));
-    // Read whole, its JPEG is let go; read again, it is made again.
     expect(made).toBe(2);
   });
 

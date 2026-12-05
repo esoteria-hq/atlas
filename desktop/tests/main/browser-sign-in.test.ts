@@ -1,6 +1,4 @@
-// Signing this computer in through the rep's browser: main listens on 127.0.0.1 only while it
-// waits, sends the browser to the gateway with a PKCE challenge, takes the one-time code the
-// browser brings back, trades it with the verifier for this computer's own key, and saves it.
+// Signing this computer in through the user's browser.
 import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { signInThroughBrowser } from "../../src/main/browser-sign-in";
@@ -10,7 +8,6 @@ const realFetch = globalThis.fetch;
 
 afterEach(() => vi.unstubAllGlobals());
 
-/** The gateway's token endpoint, checking the verifier against the challenge the browser saw. */
 function gateway(answer: { status: number; body?: unknown }) {
   const trades: URLSearchParams[] = [];
   const fetch = vi.fn(async (url: string | URL, init?: RequestInit) => {
@@ -22,8 +19,6 @@ function gateway(answer: { status: number; body?: unknown }) {
   return trades;
 }
 
-/** The rep's browser: it goes where main sent it, the rep says yes, and the gateway sends it on
- * to the app's loopback address with `code` (and the state, unless `state` is given). */
 function browser(code = "one-time", state?: string) {
   const seen: URL[] = [];
   const open = vi.fn(async (url: string) => {

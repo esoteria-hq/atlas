@@ -1,7 +1,4 @@
-// After the app updated itself, a Self-hosted Atlas the installer set up is brought to the app's
-// version by running the app's installer again, once nothing on this computer is working; a hosted
-// Atlas, an engine already there and one the installer didn't set up are left alone
-// (main/self-hosting/engine-update.ts).
+// After the app updated itself, a Self-hosted Atlas the installer set up is brought to the app's version.
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,8 +11,6 @@ import {
   installedHere,
 } from "../../src/main/self-hosting/engine-update";
 
-/** The app's installer as the update drives it: each run waits for the test to end it, telling
- * its steps on the way. */
 class FakeInstaller {
   runs = 0;
   stops = 0;
@@ -96,7 +91,6 @@ function world({
   return { update, installer, kept, seen, tooLong: () => overdue() };
 }
 
-/** Lets the update's awaits run. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("updating a Self-hosted Atlas after the app updated", () => {

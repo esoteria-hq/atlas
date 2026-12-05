@@ -1,5 +1,4 @@
-// Only web and mail links leave Atlas for the rep's browser or mail app, and Open in {app} opens
-// only a Drive file's link on its provider's own host.
+// Only web and mail links leave Atlas for the user's browser or mail app.
 import { describe, expect, it } from "vitest";
 import { isOutsideLink } from "../../src/main/links";
 import { isDriveFileLink } from "../../src/shared/drive-file-links";

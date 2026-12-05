@@ -1,6 +1,4 @@
-// Coding jobs on this Mac, past their first turn: a follow-up on the same session and pull
-// request, a session taken up again after its process died, and what a job is handed and writes
-// as it goes (coding-jobs.test.ts has its start, its folder and its stop; split for time).
+// Coding jobs on this Mac, past their first turn.
 import {
   chmodSync,
   existsSync,
@@ -49,7 +47,6 @@ describe("coding jobs on this Mac, past their first turn", { timeout: 30_000 }, 
     expect(ended[1]?.commits).toHaveLength(2);
     const created = readFileSync(join(scratch, "gh.log"), "utf8").match(/pr create/g);
     expect(created).toHaveLength(1);
-    // The first end is no longer told.
     runner.heard(JOB);
     runner.tellAgain();
     expect(ended).toHaveLength(2);
@@ -135,7 +132,6 @@ describe("coding jobs on this Mac, past their first turn", { timeout: 30_000 }, 
 
     expect(ended[0]).toMatchObject({ state: "done", summary: "Fixed the redirect loop." });
     expect(ended[0]?.commits).toHaveLength(1);
-    // One process took both: one start, the steer echoed inside the first turn.
     expect(readFileSync(join(scratch, "agent.log"), "utf8").trim().split("\n")).toHaveLength(1);
     const said = readFileSync(events, "utf8")
       .trim()

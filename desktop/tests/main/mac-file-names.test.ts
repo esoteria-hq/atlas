@@ -1,7 +1,4 @@
-// A Mac file named the way the model retypes it: macOS names a screenshot with a narrow no-break
-// space (U+202F) before AM or PM, and keeps some names with their accents decomposed (NFD). A name
-// Atlas listed opens by the name it saw, and one that isn't there is refused with the folder's
-// closest names, never only "isn't on this Mac" (live run be8e811b, 2026-11-07).
+// A Mac file named the way the model retypes it.
 import { existsSync, mkdirSync, symlinkSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { TestMac } from "./anywhere-mac";
