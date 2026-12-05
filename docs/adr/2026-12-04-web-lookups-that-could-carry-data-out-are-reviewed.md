@@ -66,3 +66,7 @@ site alone, as for `OpenUrl`.
   whether it fetches at all, are choices an injected email can steer and the sites can see. A
   site learns a few bits per fetch at most, and only from addresses a search returned or the user
   wrote, never a text of its choosing. Closing it would mean reviewing every fetch.
+- WebSearch and WebFetch now carry Auto Review's two retry fields, so the model can ask for a card
+  after a block. That is about 230 more tokens in the slim chat on a model server, whose budget
+  goes from 10,000 to 10,200 estimated tokens: about three seconds more before the first word at
+  80 tokens a second.
