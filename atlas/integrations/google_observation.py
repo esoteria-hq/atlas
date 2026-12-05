@@ -13,7 +13,6 @@ CALENDAR = "https://www.googleapis.com/calendar/v3"
 DRIVE = "https://www.googleapis.com/drive/v3"
 # The change feed includes the user's shared drives, not only My Drive.
 ALL_DRIVES = {"supportsAllDrives": "true", "includeItemsFromAllDrives": "true"}
-MEET = "https://meet.googleapis.com/v2"
 
 
 async def request(

@@ -9,7 +9,7 @@ from atlas import paths
 from atlas.integrations.tokens import write_private
 from atlas.source_event_route import ROUTE
 
-type Product = Literal["gmail", "calendar", "drive", "chat", "meet"]
+type Product = Literal["gmail", "calendar", "drive"]
 # A Drive binding's resource for every change in the rep's Drive (files they own or that are
 # shared with them), rather than one file.
 WHOLE_DRIVE = "my-drive"
@@ -34,7 +34,7 @@ def save(route: str, binding: Binding) -> None:
 def validate(route: str, binding: Binding) -> None:
     if not ROUTE.fullmatch(route) or not binding.connection_id or binding.revision < 1:
         raise ValueError("Select a random route and current connection revision.")
-    if binding.product not in {"gmail", "calendar", "drive", "chat", "meet"}:
+    if binding.product not in {"gmail", "calendar", "drive"}:
         raise ValueError("Unsupported Google observation product.")
     if not 1 <= len(binding.resources) <= 64 or any(
         not r or len(r) > 500 for r in binding.resources
@@ -55,12 +55,6 @@ def validate(route: str, binding: Binding) -> None:
         raise ValueError(
             "Gmail push needs a project topic and exact authenticated Pub/Sub identity."
         )
-    if binding.product in {"chat", "meet"} and binding.callback_url:
-        raise ValueError("Workspace Events push is not installed; select bounded resource checks.")
-    if binding.product == "chat" and any(not r.startswith("spaces/") for r in binding.resources):
-        raise ValueError("Google Chat monitoring selects exact spaces.")
-    if binding.product == "meet" and any(not r.startswith("spaces/") for r in binding.resources):
-        raise ValueError("Google Meet monitoring selects exact meeting spaces.")
 
 
 def load(route: str) -> Binding | None:
