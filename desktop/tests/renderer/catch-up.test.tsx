@@ -14,7 +14,6 @@ import {
   sessionCalls,
 } from "./open-session";
 
-/** A message Atlas sent, as session.history keeps it. */
 const sent = (callId: string, content: string): HistoryPart => ({
   kind: "message",
   tool_call_id: callId,
@@ -25,11 +24,8 @@ const sent = (callId: string, content: string): HistoryPart => ({
   voice_memo: false,
 });
 
-/** The window's socket is open again: no banner says Atlas is out of reach. */
 const reconnected = (engine: FakeEngine) =>
   waitFor(() => {
-    // R191 (merge B2): a short drop shows no banner at all, so the window's newest socket being
-    // open is what says it is back.
     expect(engine.sockets.at(-1)?.readyState).toBe(FakeSocket.OPEN);
     expect(screen.queryByRole("status", { name: "Reconnecting" })).not.toBeInTheDocument();
     expect(screen.queryByRole("status", { name: "Connecting" })).not.toBeInTheDocument();
@@ -44,7 +40,6 @@ describe("catching up", () => {
     await engineDoes(() => run.delta("Hel"));
 
     await engineDoes(() => engine.drop());
-    // R191 (merge B2): a drop healed inside 2 s says nothing in the top bar.
     expect(screen.queryByRole("status", { name: "Reconnecting" })).not.toBeInTheDocument();
     await engineDoes(() => run.delta("lo, "));
     await reconnected(engine);
@@ -70,8 +65,6 @@ describe("catching up", () => {
     const run = await engine.nextRun();
     await engineDoes(() => run.delta("One, "));
 
-    // The socket dialled again stays opening until all three are sent: the app redials after a
-    // wait at random (up to 250 ms), and one back sooner misses fewer than the engine keeps.
     const letOpen = engine.holdOpening();
     await engineDoes(() => engine.drop());
     for (const word of ["two, ", "three, ", "four, "]) await engineDoes(() => run.delta(word));
@@ -100,7 +93,6 @@ describe("catching up", () => {
     await user.type(messageBox(), "Count to five{Enter}");
     const run = await engine.nextRun();
     await engineDoes(() => run.delta("One, "));
-    // The reload's first read is cut off, and Atlas stays out of reach for a while.
     const resume = engine.handlers["session.resume"];
     engine.handlers["session.resume"] = (_params, { socket }) => {
       engine.handlers["session.resume"] = resume;
@@ -108,17 +100,12 @@ describe("catching up", () => {
       socket.lose();
     };
 
-    // The socket dialled again stays opening until all three are sent: the app redials after a
-    // wait at random (up to 250 ms), and one back sooner misses fewer than the engine keeps.
     const letOpen = engine.holdOpening();
     await engineDoes(() => engine.drop());
     for (const word of ["two, ", "three, ", "four, "]) await engineDoes(() => run.delta(word));
     await engineDoes(letOpen);
     const line = await screen.findByRole("status", { name: "Out of date" });
-    expect(line).toHaveTextContent(
-      // R192: R147's words.
-      "This may be out of date.",
-    );
+    expect(line).toHaveTextContent("This may be out of date.");
 
     engine.refusing = false;
     await waitFor(() =>
@@ -129,8 +116,6 @@ describe("catching up", () => {
     );
   });
 
-  // The real-app run 2026-11-10-18-51-52-20 showed a second line under it: "Atlas couldn't read how
-  // this is going. Reconnecting will try again." One is enough.
   it("a chat opened again while Atlas is out of reach says one line: that it may be out of date", async () => {
     const engine = new FakeEngine();
     engine.seed("acme", [["rep", "How is Acme doing?"]], "Acme");
@@ -147,16 +132,11 @@ describe("catching up", () => {
     await openFromRail("Acme");
 
     const line = await screen.findByRole("status", { name: "Out of date" });
-    expect(line).toHaveTextContent(
-      // R192: R147's words.
-      "This may be out of date.",
-    );
+    expect(line).toHaveTextContent("This may be out of date.");
     await waitFor(() => expect(said()).toEqual(["youHow is Acme doing?"]));
     expect(screen.queryByText(/couldn't read how this is going/)).not.toBeInTheDocument();
   });
 
-  // The real-app run 2026-11-10-20-21-41-20: opening the chat already open kept its copy with no
-  // line, where opening another said it.
   it("the chat already open, opened again while Atlas is out of reach, says it may be out of date too, and refreshes once back", async () => {
     const engine = new FakeEngine();
     engine.seed("acme", [["rep", "How is Acme doing?"]], "Acme");
@@ -170,12 +150,8 @@ describe("catching up", () => {
     await openFromRail("Acme");
 
     const line = await screen.findByRole("status", { name: "Out of date" });
-    expect(line).toHaveTextContent(
-      // R192: R147's words.
-      "This may be out of date.",
-    );
+    expect(line).toHaveTextContent("This may be out of date.");
     expect(said()).toEqual(["youHow is Acme doing?"]);
-    // Kept while the chat was out of reach, with no event to replay: only reading it again shows it.
     engine.stored.store("acme", "atlas", "Acme is up 4% this week.");
 
     signIn.verdict = "signed-in";
@@ -439,8 +415,6 @@ describe("catching up", () => {
       expect(said().slice(2)).toEqual(["youDid the renewal move?", "atlasIt moved"]),
     );
     await user.type(messageBox(), "And Globex?");
-    // While Atlas answers, what the rep types turns stop back into Send: it would go now, as a
-    // correction.
     expect(screen.getByRole("button", { name: "Send" })).toBeInTheDocument();
     await engineDoes(() => run.delta("to April."));
     await engineDoes(() => run.complete());
@@ -450,8 +424,6 @@ describe("catching up", () => {
   });
 });
 
-// R192 (merge B2): a loss is said once a page. While the top bar says Atlas can't be reached, a chat
-// draws no out-of-date line of its own.
 it("a chat opened while Atlas is offline says nothing of its own beside the top bar's line", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   try {

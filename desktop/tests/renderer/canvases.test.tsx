@@ -1,7 +1,4 @@
-// A Canvas opens in the side pane in a sealed frame: its newest version's module, served by main
-// on an atlas-page: address (no network, no window.atlas) in the app's theme
-// (.scratch/files-and-documents/issues/16), following each new version while it is open (17); a part pointed at goes on the next message,
-// and a reply button sends its words (18); Download saves a PDF of the newest version (19).
+// A Canvas opens in the side pane in a sealed frame, follows new versions, and sends parts and replies.
 import { focusManager } from "@tanstack/react-query";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
@@ -59,7 +56,6 @@ it("opens a Canvas in a sealed frame with no network, drawn from its newest vers
 
 it("follows a Canvas a routine rewrites while it is open", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
-  // An open window: a hidden one reads nothing again.
   focusManager.setFocused(true);
   try {
     const engine = engineWithACanvas();
@@ -101,7 +97,6 @@ const CANVAS_IN_ACME: ArtifactView = {
   created_at: 1791696600,
 };
 
-/** The Acme chat, whose answer made the Q4 pipeline Canvas, open beside it. */
 async function canvasBesideAcme() {
   const engine = engineWithACanvas();
   engine.publishedFiles.set(CANVAS_IN_ACME.id, CANVAS_IN_ACME);
@@ -118,7 +113,6 @@ async function canvasBesideAcme() {
   await page.user.click(await screen.findByRole("button", { name: "Open preview" }));
   const pane = await screen.findByRole("complementary", { name: "Preview" });
   const frame = await within(pane).findByTitle("Q4 pipeline");
-  /** The Canvas's frame saying `said` to the window, as the kit's runtime does. */
   const frameSays = (said: object) =>
     act(() => {
       window.dispatchEvent(
@@ -128,7 +122,6 @@ async function canvasBesideAcme() {
         }),
       );
     });
-  /** The user's click in the frame: focus moves into it, and Chromium activates the window. */
   const clickInFrame = () =>
     act(() => {
       frame.focus();
@@ -154,7 +147,6 @@ const submitted = (engine: FakeEngine) =>
     request.method === "prompt.submit" ? [request.params as PromptSubmitParams] : [],
   );
 
-// The user, 2026-11-06: above the Canvas it took room the Canvas should have.
 it("beside a chat, Point at a part sits in the pane's top bar, above the Canvas's whole pane", async () => {
   await canvasBesideAcme();
 
@@ -310,8 +302,6 @@ it("stops pointing at a part when a new version replaces the Canvas", async () =
   }
 });
 
-/** The Acme chat with its Canvas cards (the Q4 pipeline's unless `engine` says), the pane still
- * closed. */
 async function acmeWithACanvasCard(engine?: FakeEngine) {
   if (engine === undefined) {
     engine = engineWithACanvas();
@@ -331,12 +321,10 @@ async function acmeWithACanvasCard(engine?: FakeEngine) {
   return { ...page, engine };
 }
 
-// The user, 2026-11-08: the preview took a second to show a Canvas, longest the first time.
 it("draws a chat's Canvas out of sight before Open preview, and the pane shows that drawing", async () => {
   const { user, computer } = await acmeWithACanvasCard();
   await waitFor(() => expect(computer.sealedCanvases).toHaveLength(1));
   const drawn = screen.getByTitle("Q4 pipeline");
-  // Out of sight: nothing reaches it, by pointer, key or screen reader.
   expect(drawn.closest("[inert]")).not.toBeNull();
   expect(screen.queryByRole("complementary", { name: "Preview" })).not.toBeInTheDocument();
 
@@ -362,7 +350,6 @@ it("shows a closed Canvas again from the same drawing", async () => {
 
 it("draws ahead only a chat's newest Canvases", async () => {
   const engine = new FakeEngine();
-  // Listed newest first, as the engine lists a chat's files.
   for (const at of [5, 4, 3, 2, 1]) {
     engine.publishedFiles.set(`canvas-${at}`, {
       ...CANVAS_IN_ACME,
@@ -460,7 +447,6 @@ it("downloads a Canvas as a PDF of the version it shows now, through window.atla
     ]),
   );
 
-  // Rewritten since: the next PDF is of the newest version.
   const rewritten = 'const canvas_1 = require("atlas/canvas"); // with last quarter';
   engine.canvasFiles.set("canvas-v1", "c1");
   engine.canvases = engine.canvases.map((canvas) => ({

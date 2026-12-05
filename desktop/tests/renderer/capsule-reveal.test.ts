@@ -1,6 +1,4 @@
-// An answer written out on the sheet (old Atlas pill-sheet.ts): a word at a time on capsule-pace's
-// clock, markdown's marks riding with their words, every prefix keeping the answer's own lines; and
-// the sheet as wide as its line, between its floor and 420px.
+// An answer written out on the sheet a word at a time, and the sheet as wide as its line, up to 420px.
 import { describe, expect, it } from "vitest";
 import { revealedAt } from "../../src/renderer/app/capsule/reveal";
 import { sheetWidthPx } from "../../src/renderer/app/capsule/sheet-width";

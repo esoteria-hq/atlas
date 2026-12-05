@@ -1,6 +1,4 @@
-// The wait (FIX-SPEC-PILL P25): the answer lands whole within 600 ms, not at 45 ms a word; short
-// answers keep the word-by-word pace. No invented progress: a working capsule prints only what
-// Atlas heard, the look, the two notes on the press, the busy line and the engine's Status line.
+// The wait: the answer lands whole within 600 ms; a working capsule prints no invented progress.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";

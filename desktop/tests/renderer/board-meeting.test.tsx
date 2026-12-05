@@ -1,6 +1,4 @@
-// Meeting tiles (FIX-SPEC-AREAS 4.2, 6): Operations' `Today` holds the rest of the user's day, not
-// declined, in order; none with the calendar off; a tile says its time, who is on it in the
-// Calendar's words, and `Brief ready` once the brief is a document, which it then opens.
+// Meeting tiles: Operations' `Today` holds the rest of the user's day, each tile its time, people and brief.
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -168,7 +166,6 @@ describe("a meeting tile", () => {
       (f) => f.textContent,
     );
     expect(faces).toEqual(["DO", "SL", "PS"]);
-    // Whole and side by side, never overlapped (M-14): 28 px, 4 px apart, no ring.
     expect(container.querySelector("[data-meeting-faces]")).toHaveClass("gap-1");
     for (const face of container.querySelectorAll("[data-meeting-faces] [data-face]")) {
       expect(face).toHaveClass("size-7", "text-label");

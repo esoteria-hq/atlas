@@ -1,6 +1,4 @@
-// The running tile (FIX-SPEC-AREAS 4.2, 7, A-R17): a start made here is drawn only while its chat's
-// job works, the newest wearing the plum dot light; when the work ends it is gone, and a document
-// that work wrote opens into `Reads`.
+// The running tile: drawn only while its chat's job works; when the work ends it is gone.
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { boardShelves, BoardView } from "../../src/renderer/app/work/board";
@@ -25,7 +23,6 @@ describe("the running tile", () => {
     const { container } = draw(view(reads));
     const tiles = [...container.querySelectorAll("[data-board-tile=running]")];
     expect(tiles).toHaveLength(2);
-    // A-R17 as amended: the working orb beside its words is the sign; no tile wears a light.
     expect(container.querySelectorAll(".dotlight")).toHaveLength(0);
     expect(screen.getAllByText("Atlas is on it.")).toHaveLength(2);
   });

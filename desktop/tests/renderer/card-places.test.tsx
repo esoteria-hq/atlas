@@ -1,8 +1,4 @@
-// One card format in a chat and on Home and Approvals (`.scratch/card-parity/issues/16-home-and-chat.md`,
-// the design page's "Home and chat", the user 2026-11-02: "not pixel-identical, generally the same
-// format"): each kind that can be in both places shows the same top line (its app alone, no time),
-// title (said once, no summary under it), keys and main key with its book's dot; outside a chat it adds only where it came from (its about line)
-// and Not now, and a chat has neither.
+// One card format in a chat and on Home and Approvals: the same top line, title, keys and main key.
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard, SecureForm, TaskView, Worth } from "../../src/contract/generated";
@@ -14,11 +10,9 @@ import { moreItems, openMainWindow, railTo, shownCard, cardOf } from "./open-mai
 import { engineDoes, messageBox, openFromRail, openSessionPage, sessionLog } from "./open-session";
 
 const ROUTINE = "Weekly prospects";
-/** When the work asked, in this computer's zone, and its top line's words for it. */
 const ASKED_AT = new Date(2026, 10, 2, 14, 14).getTime() / 1000;
 const ASKED_CLOCK = "2:14 pm";
 
-/** A card's top line: its words before its title. */
 const topLineOf = (card: HTMLElement) => {
   const text = card.textContent ?? "";
   return text.slice(0, text.indexOf(within(card).getAllByRole("heading")[0]?.textContent ?? ""));
@@ -67,14 +61,10 @@ const BASE: ApprovalCard = {
   no_word: "Deny",
 };
 
-/** A kind as the engine sends it, and what its card shows in either place. */
 interface Kind {
   card: ApprovalCard;
-  /** The top line: the app's name alone. */
   top: string;
-  /** The title, when it isn't Atlas's heading (a purchase's "item · amount"). */
   title?: string;
-  /** The main key's words. */
   yes: string;
 }
 
@@ -350,7 +340,6 @@ const KINDS: Record<string, Kind> = {
       yes_key: "Buy $399.00",
       no_word: "Dismiss",
     },
-    // Its title says what and how much: "{purchase} · {amount}".
     { top: "Ramp", title: "SaaStr Annual 2027 ticket · $399.00", yes: "Buy $399.00" },
   ),
   quote: kind(
@@ -379,22 +368,18 @@ const KINDS: Record<string, Kind> = {
       },
       click_only: true,
       yes_word: "Add rule",
-      // An "Add rule?" card's no is Not now (the engine's `held_policies.RULE`).
       no_word: "Not now",
     },
     { top: "Auto Review", yes: "Add rule" },
   ),
 };
 
-/** Every key on the card, in order, by its words; Details is a fold, not a key, and Close card
- * (off a chat) closes the card to its row, deciding nothing. */
 const keysOf = (card: HTMLElement) =>
   within(card)
     .getAllByRole("button")
     .map((key) => key.getAttribute("aria-label") ?? key.textContent)
     .filter((words) => words !== "Details" && words !== "Close card");
 
-/** `card` raised in a chat, as the engine places it: no about line there. */
 async function inChat(card: ApprovalCard, engine = new FakeEngine()) {
   const page = await openMainWindow({ engine });
   await page.user.type(messageBox(), "Take care of Acme{Enter}");
@@ -411,7 +396,6 @@ async function inChat(card: ApprovalCard, engine = new FakeEngine()) {
   return screen.findByRole("region", { name: cardOf(card.summary) });
 }
 
-/** `card` from the user's routine, waiting on Needs you. */
 async function onApprovals(card: ApprovalCard) {
   const engine = new FakeEngine();
   engine.cards.set(card.id, {
@@ -424,11 +408,9 @@ async function onApprovals(card: ApprovalCard) {
   return screen.findByRole("region", { name: cardOf(card.summary) });
 }
 
-/** What both places must agree on. */
 function shownOf(card: HTMLElement, { top, yes }: Omit<Kind, "card">) {
   const shown = within(card);
   return {
-    // The top line leads the card.
     top: shown.getAllByText(top, { exact: true })[0]?.textContent,
     title: shown.getByRole("heading").textContent,
     yes: shown.getByRole("button", { name: yes }).getAttribute("data-variant"),
@@ -442,20 +424,14 @@ describe.each(Object.entries(KINDS))("the %s card", (_, kindOf) => {
     const chat = await inChat(card);
     const chatShown = shownOf(chat, shown);
     const chatKeys = keysOf(chat);
-    // A card whose own no is Not now (an "Add rule?" card) shows it in both places, and gets no
-    // second one off a chat.
     const ownNotNow = card.no_word === "Not now";
     expect(within(chat).queryByText(FROM)).toBeNull();
     expect(chatKeys.filter((words) => words === "Not now")).toHaveLength(ownNotNow ? 1 : 0);
-    // The title is said once: no summary under it.
     expect(within(chat).queryByText(card.summary)).toBeNull();
-    // No time on its top line.
     expect(topLineOf(chat)).not.toMatch(/\d:\d\d [ap]m/);
     cleanup();
 
     const approvals = await onApprovals(card);
-    // Off a chat a card keeps three keys and the rest behind More (FIX-SPEC-R5 R4): the keys and
-    // what More holds are the chat's keys.
     const more = approvals.querySelector('button[aria-label="More"]')
       ? await moreItems(userEvent.setup(), approvals)
       : [];
@@ -465,7 +441,6 @@ describe.each(Object.entries(KINDS))("the %s card", (_, kindOf) => {
     expect(chatShown.yes).toBe("yes");
     expect(chatShown.title).toBe(shown.title ?? card.heading);
     expect(within(approvals).getByText(FROM)).toBeVisible();
-    // Send it myself is offered only in the chat the card is in, where the Screen is.
     expect([...approvalsKeys.filter((words) => words !== "Not now"), ...more].sort()).toEqual(
       chatKeys.filter((words) => words !== "Send it myself" && words !== "Not now").sort(),
     );
@@ -482,7 +457,6 @@ describe("a stuck approval card", () => {
     problem: "Gmail refused it.",
   });
   const email = KINDS.email?.card ?? BASE;
-  /** The user's mailbox is still connected: Gmail's refusal, not a lost sign-in, stopped it. */
   const connected = () => {
     const engine = new FakeEngine();
     engine.connect("rowan@example.com");
@@ -524,7 +498,6 @@ describe("an email draft's title", () => {
 
     const chat = await inChat(draft);
     expect(within(chat).getByRole("heading")).toHaveTextContent("Email dana@acme.com");
-    // Its subject is a field.
     expect(within(chat).getByRole("textbox", { name: "Subject" })).toHaveValue(
       "Following up on the pilot",
     );
@@ -546,7 +519,6 @@ describe("an email draft's title", () => {
   });
 });
 
-/** A task waiting on the user, in the chat "acme" or as a piece of Atlas's work. */
 const waitingTask = (overrides: Partial<TaskView>): TaskView => ({
   steps: [],
   id: "job",
@@ -565,7 +537,6 @@ const waitingTask = (overrides: Partial<TaskView>): TaskView => ({
   ...overrides,
 });
 
-/** The chat "acme", open, with `task` waiting in it. */
 async function chatWaiting(engine: FakeEngine, task: TaskView) {
   engine.tasks.set(task.id, task);
   engine.seed(
@@ -581,7 +552,6 @@ async function chatWaiting(engine: FakeEngine, task: TaskView) {
   await within(sessionLog()).findByText("One thing first.");
 }
 
-/** Needs you, with `task` waiting as the user's routine's work. */
 async function workWaiting(engine: FakeEngine, task: TaskView, forms: SecureForm[] = []) {
   routineRun(
     engine,
@@ -594,7 +564,6 @@ async function workWaiting(engine: FakeEngine, task: TaskView, forms: SecureForm
   await railTo(user, /^Needs you/);
 }
 
-/** The keys a card of Atlas's asks shows, by their words: none of a question's options. */
 const asksKeysOf = (card: HTMLElement) => {
   const options = within(card).queryByRole("group");
   return within(card)
@@ -616,7 +585,6 @@ const asks = (engine: FakeEngine) => {
 };
 
 describe("a question card", () => {
-  // In a chat the question is the card: no top line (the user, 2026-11-06).
   it("in a chat: no top line, the question, a quiet Skip and Done", async () => {
     const engine = new FakeEngine();
     asks(engine);
@@ -640,9 +608,7 @@ describe("a question card", () => {
     await workWaiting(engine, waitingTask({ session_id: "job-job", updated_at: ASKED_AT }));
 
     const card = await shownCard(QUESTION.question);
-    // Its top line names where it came from, never "Question" once that is named
-    // (docs/adr/2026-11-06-cards-say-each-thing-once.md); Stop says what its decline does there:
-    // Atlas stops that work (the user, 2026-11-06).
+    // Its top line never says "Question" once where it came from is named (docs/adr/2026-11-06-cards-say-each-thing-once.md).
     expect(topLineOf(card)).not.toContain("Question");
     expect(topLineOf(card)).not.toContain(ASKED_CLOCK);
     expect(within(card).getByRole("heading")).toHaveTextContent(QUESTION.question);
@@ -688,7 +654,6 @@ describe("a did-it-go-through card", () => {
     await workWaiting(engine, { ...UNSURE, session_id: "job-job", updated_at: ASKED_AT });
 
     const card = await shownCard("Did this go through?");
-    // Its about line names where it came from, so its top line leaves out "Question".
     expect(within(card).queryByText("Question")).toBeNull();
     expect(topLineOf(card)).not.toContain(ASKED_CLOCK);
     expect(within(card).getByRole("heading")).toHaveTextContent(heading);
@@ -737,7 +702,6 @@ describe("a Secure Form row", () => {
     const row = await screen.findByRole("region", { name: cardOf("Sign in to Acme") });
     expect(within(row).getByText("Opens a secure form")).toBeVisible();
     expect(keysOf(row)).toEqual(["Open"]);
-    // Black, like every card's main key.
     expect(within(row).getByRole("button", { name: "Open" })).toHaveAttribute(
       "data-variant",
       "primary",

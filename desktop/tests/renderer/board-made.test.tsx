@@ -1,6 +1,4 @@
-// `Made` (RULINGS-AREAS S-3): a piece from a chat started on this area is drawn with Make's own tile;
-// one from another area's chat is not; a sheet goes to `Lists`, never both; on Sales a campaign's
-// chat counts as Sales'.
+// `Made`: a piece from a chat started on this area is drawn with Make's own tile; a sheet goes to `Lists`.
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -117,7 +115,6 @@ describe("Made", () => {
     ];
     expect(new Set(ids).size).toBe(ids.length);
     expect(shelves.made.map((p) => p.id).sort()).toEqual(["brief", "deck", "pic", "sheet"]);
-    // Marketing draws no `Lists`: its sheet is a List tile among the pieces, its row left out (S-23).
     expect(shelves.lists).toEqual([]);
     expect(shelves.reads.map((d) => d.id).sort()).toEqual(["loose", "plan-doc"]);
   });

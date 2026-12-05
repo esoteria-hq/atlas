@@ -1,7 +1,4 @@
-// A card group shows the total money of its cards (GLOSSARY: Card group; the developer,
-// 2026-11-13): its head, its row on Needs you, the page's line and the sort count the group by the
-// figures its cards show, never its first card's alone. Figures in different currencies, books or
-// cadences are never added: the head then shows none and each open letter its own.
+// A card group shows the total money of its cards; different currencies, books or cadences never add.
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard, FinancialView } from "../../src/contract/generated";

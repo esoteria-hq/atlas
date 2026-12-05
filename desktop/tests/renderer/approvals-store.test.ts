@@ -1,5 +1,4 @@
-// The approvals store's waits for set-aside cards: one per card, its latest morning, and none
-// left once nothing shows the list.
+// The approvals store's waits for set-aside cards: one per card, and none once nothing shows the list.
 import { afterEach, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
 import type { EngineClient } from "../../src/renderer/api";
@@ -8,7 +7,6 @@ import { PRICING_DRAFT } from "./fake-execution-reviews";
 
 afterEach(() => vi.useRealTimers());
 
-/** An engine that counts its list reads and lets the test say a card changed. */
 function listening() {
   const heard = new Map<string, (event: { payload: { card: ApprovalCard } }) => void>();
   const engine = {
@@ -55,9 +53,6 @@ it("reads the list again once, at a card's latest morning, and not after nothing
   expect(engine.reads).toBe(first + 1);
 });
 
-// R147 (N1, checkpoint 21): a list read that fails after the first one succeeded is recorded, from
-// when its failure was first seen, so Needs you can say its cards may be out of date; a read that
-// succeeds clears it. Before the first read, a failure is `failed` as before (R144).
 it("records a refresh that fails after the first read, from when it was first seen", async () => {
   vi.useFakeTimers();
   vi.setSystemTime(1_000_000);
@@ -87,7 +82,6 @@ it("records a refresh that fails after the first read, from when it was first se
   expect(approvals.$approvals.get()).toMatchObject({ loaded: true, refreshFailedAt: 1_000_000 });
   expect(approvals.$approvals.get().failed).toBeFalsy();
 
-  // A second failure keeps the time the first was seen.
   await vi.advanceTimersByTimeAsync(3000);
   (open as ((state: string) => void) | null)?.("open");
   await vi.advanceTimersByTimeAsync(0);

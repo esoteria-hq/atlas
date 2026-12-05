@@ -1,11 +1,4 @@
-// Every card's pill says the one thing the user needs now, decided in one place (`pillSays`,
-// components/card-frame.tsx; GLOSSARY: Card state, Card category): a card Atlas works on, or that
-// stopped, failed, paused or closed, says its state alone; one that went says its state and its
-// money ("Sent · $14,000 Grow", "Sent · Answer"); one waiting says its tag, Grow or Save beside a
-// figure, else Answer. Never a state and a tag that read as two instructions (live 2026-11-07
-// "Paused · Answer"); Answer stays where it says no money is involved (the user, 2026-11-07).
-// Every state and every money kind is listed, so a new state fails the typecheck until its pill is
-// decided here.
+// Every card's pill says the one thing the user needs now, decided in one place (`pillSays`).
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { FinancialView, ProductivityCategory } from "../../src/contract/generated";
@@ -26,14 +19,12 @@ const researched = (category: "grow" | "save"): FinancialView => ({
   error: null,
 });
 
-/** Each kind of money a card may have: a Grow figure, a Save figure, or none (an Answer). */
 const MONEY: Record<ProductivityCategory, { financial: FinancialView | null; said: string }> = {
   grow: { financial: researched("grow"), said: "$14,000 Grow" },
   save: { financial: researched("save"), said: "$14,000 Save" },
   answer: { financial: null, said: "Answer" },
 };
 
-/** Each state, its word, and whether its pill says money after it. */
 const STATES: Record<CardStateTone, { word: string; money: boolean }> = {
   working: { word: "Sending…", money: false },
   success: { word: "Sent", money: true },

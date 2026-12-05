@@ -1,16 +1,13 @@
-// The sheet over the capsule comes up whole: drawn only once its window holds it, the height it
-// asks for its own, whatever the window's height now. jsdom has no layout, so the stack's height
-// is laid out here as a browser would lay it out from its content.
+// The sheet over the capsule comes up whole, at the height it asks for.
+// jsdom has no layout, so the stack's height is laid out here from its content.
 import { act } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CapsuleView } from "../../src/preload/bridge";
 import { ANSWER_WORD_MS, REVEAL_MOST_MS } from "../../src/shared/capsule-pace";
 import { openCapsule } from "./capsule-harness";
 
-/** The window's light over the stack and shadow under it (capsule.css's `#root` padding). */
 const ROOM_PX = 40 + 38;
 
-/** The stack lays out `px` tall, the height its content takes. */
 function stackLaysOut(px: () => number) {
   const own = HTMLElement.prototype.getBoundingClientRect;
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
@@ -21,7 +18,6 @@ function stackLaysOut(px: () => number) {
   });
 }
 
-/** Main sized the window `px` tall, as it does to a height report. */
 function windowIs(px: number) {
   Object.defineProperty(window, "innerHeight", { configurable: true, value: px });
   act(() => {

@@ -1,6 +1,4 @@
-// The shelves that stay rows (FIX-SPEC-AREAS 6; round 6's Marketing and Operations rows, carried
-// over, A-R22): `Going out` and `Open` draw nothing until their reads answer (RULINGS-AREAS S-5),
-// then each row as round 6 drew it.
+// The shelves that stay rows: `Going out` and `Open` draw nothing until their reads answer.
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { boardShelves, BoardView } from "../../src/renderer/app/work/board";

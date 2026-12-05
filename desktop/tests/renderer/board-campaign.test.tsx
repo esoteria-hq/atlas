@@ -1,5 +1,4 @@
-// A campaign tile (FIX-SPEC-AREAS 4.2): its funnel's three bars from the engine's own counts, a
-// field it does not send drops its row, the paused and stopped marks, and the words exact.
+// A campaign tile: its funnel's three bars from the engine's counts, its paused and stopped marks.
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";

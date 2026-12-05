@@ -1,6 +1,4 @@
-// The kit's runtime draws a compiled Canvas module in the frame, in either theme
-// (.scratch/files-and-documents/issues/16). The module here is shaped as the engine's compiler
-// writes one: CommonJS, its default export the Canvas, its kit elements carrying `__at`.
+// The kit's runtime draws a compiled Canvas module in the frame, in either theme.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { jsx, jsxs } from "react/jsx-runtime";
 import { afterEach, expect, it, vi } from "vitest";

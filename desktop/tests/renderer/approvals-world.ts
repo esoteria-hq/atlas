@@ -1,5 +1,4 @@
-// The cards approvals-page.test.tsx and approvals-groups.test.tsx wait on (an invite, an email,
-// a send to a list), and Needs you opened with them.
+// The cards the Approvals page tests wait on, and Needs you opened with them.
 import { act, screen, within } from "@testing-library/react";
 import { hear, type SpokenVerb, UNDO_MS } from "../../src/renderer/store/voice";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -91,21 +90,18 @@ export async function openApprovals(cards: ApprovalCard[] = [INVITE, EMAIL]) {
   return { ...page, engine };
 }
 
-/** The cards still waiting, in order, by name: the open one and the lines after it (ESO-101). */
+/** The cards still waiting, in order, by name: the open one and the lines after it. */
 export const waiting = () => {
   const list = screen.getByRole("region", { name: "What needs you" });
-  return (
-    [
-      ...within(list).queryAllByRole("region", { name: /^(Invite|Email)/ }),
-      ...within(list).queryAllByRole("button", { name: /^(Invite|Email)/ }),
-    ]
-      .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
-      // A row is named by its printed title, then its state (R120): the title is what is compared.
-      .map((shown) =>
-        shown
-          .getAttribute("aria-label")
-          ?.replace(/, needs (your yes|your answer|you to unblock)$/, ""),
-      )
-  );
+  return [
+    ...within(list).queryAllByRole("region", { name: /^(Invite|Email)/ }),
+    ...within(list).queryAllByRole("button", { name: /^(Invite|Email)/ }),
+  ]
+    .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
+    .map((shown) =>
+      shown
+        .getAttribute("aria-label")
+        ?.replace(/, needs (your yes|your answer|you to unblock)$/, ""),
+    );
 };
 export const card = (name: string) => screen.getByRole("region", { name });

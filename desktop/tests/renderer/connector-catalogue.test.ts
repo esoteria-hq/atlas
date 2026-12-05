@@ -1,6 +1,4 @@
-// The engine's connector catalogue (tests/api/connector_catalogue.json, written by
-// scripts/connector_catalogue.py from the engine): every entry the fake engine lists, or a test
-// adds, is the engine's entry with its id, so the Connectors page's tests show the user's words.
+// The engine's connector catalogue: every entry the fake engine lists is the engine's own, by its id.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
@@ -8,7 +6,6 @@ import { describe, expect, it } from "vitest";
 import * as fake from "./fake-catalogue";
 import type { ConnectorEntry } from "./fake-catalogue";
 
-// Written by the engine's script, in the shape it writes (`connector_catalogue.render`).
 const ENGINE = new Map(
   (
     JSON.parse(
@@ -28,7 +25,6 @@ const FAKE = Object.entries(fake).flatMap(([name, value]) =>
       : [],
 );
 
-/** The entry as the wire sends it, with what the wire leaves out when it is false. */
 function sent(entry: ConnectorEntry): Record<string, unknown> {
   return {
     ...entry,

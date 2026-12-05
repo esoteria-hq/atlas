@@ -1,10 +1,4 @@
-// The Connect card in a chat (GLOSSARY: Connect card;
-// docs/adr/2026-10-22-a-connect-card-is-a-row-under-the-answer.md): one row under Atlas's answer,
-// the app's mark and name, Connect (the app's sign-in, started from the chat; an app
-// that asks something first opens its own steps on Connectors) and a quiet Not now; never "Stuck",
-// with no Grow/Save/Answer line. It arrives live by `connect.card`, a reopened chat reads it from
-// `connect_card.list`, and settled it says which account answered it, or that the app isn't
-// connected, with no keys.
+// The Connect card in a chat, one row under Atlas's answer (docs/adr/2026-10-22-a-connect-card-is-a-row-under-the-answer.md).
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { ConnectCard, McpConnectionView } from "../../src/contract/generated";
@@ -26,7 +20,6 @@ const asked = (sessionId: string): Omit<ConnectCard, "state" | "asked_at"> => ({
   category_reason: "",
 });
 
-/** The rep asks; Atlas's run asks to connect HubSpot and ends, waiting for the answer. */
 async function askedToConnect(engine: FakeEngine) {
   const opened = await openSessionPage(engine);
   await opened.user.type(opened.messageBox(), "How did Acme's deals go?{Enter}");
@@ -44,19 +37,14 @@ async function askedToConnect(engine: FakeEngine) {
 
 it("arrives live as a row under Atlas's answer: the app, what it is, and Connect alone", async () => {
   const engine = new FakeEngine();
-  // This Atlas server can sign in to HubSpot, so Connectors lists it.
   engine.providers.push("hubspot");
   const { card } = await askedToConnect(engine);
 
   const row = screen.getByRole("region", { name: HEADING });
   const reply = row.closest<HTMLElement>("article[data-role='atlas']");
   if (!reply) throw new Error("The row isn't in Atlas's reply.");
-  // Answer first, the offer under it.
   const answer = within(reply).getByText("I need HubSpot for that.");
   expect(answer.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  // One row (the user, 2026-11-06): the app's name, its shelf and what Atlas reads there,
-  // never Atlas's why (the reply above says it), and Connect alone: no Not now, since the user's
-  // next message answers it as it does every chat card.
   expect(card.getByRole("heading", { name: "HubSpot" })).toBeVisible();
   expect(
     await card.findByText("CRM · your contacts, companies, deals and their activity"),
@@ -65,7 +53,6 @@ it("arrives live as a row under Atlas's answer: the app, what it is, and Connect
   expect(card.getAllByRole("button").map((key) => key.textContent)).toEqual(["Connect"]);
   expect(card.getByRole("button", { name: "Connect" })).toBeEnabled();
   expect(card.queryByText(/^From /)).toBeNull();
-  // One row: no head line naming the kind, no time.
   expect(card.queryByText("HubSpot · Connect")).toBeNull();
   expect(card.queryByText(/\d:\d\d/)).toBeNull();
 });
@@ -113,8 +100,6 @@ const lostCustom = (id: string, name: string, url: string): McpConnectionView =>
   tools: [],
 });
 
-/** Atlas's action through the lost custom connection `lost` was turned back: its chat asks for
- * that server again, naming the connection when `named`. */
 async function askedForServer(engine: FakeEngine, lost: McpConnectionView, named = true) {
   const opened = await openSessionPage(engine);
   await opened.user.type(opened.messageBox(), "Update the Acme account{Enter}");
@@ -175,11 +160,8 @@ it("is an offer, never a stuck card, and carries no Grow/Save/Answer line", asyn
   expect(card.queryByText(/\$/)).toBeNull();
 });
 
-// The user, 2026-11-06: Connect starts the app's sign-in from the chat,
-// in the browser, never a trip to Connectors to press Connect again.
 it("Connect starts HubSpot's sign-in from the chat; once connected Atlas carries on and the card asks no more", async () => {
   const engine = new FakeEngine();
-  // This Atlas server can sign in to HubSpot.
   engine.providers.push("hubspot");
   const { user, card } = await askedToConnect(engine);
 
@@ -199,7 +181,6 @@ it("Connect starts HubSpot's sign-in from the chat; once connected Atlas carries
   expect(waiting.getByText(/Sign in to HubSpot in your browser/)).toBeVisible();
   expect(waiting.getAllByRole("button").map((key) => key.textContent)).toEqual(["Reopen"]);
 
-  // Reopen starts the sign-in again, and the row keeps waiting.
   await user.click(waiting.getByRole("button", { name: "Reopen" }));
   await waitFor(() =>
     expect(engine.requests.filter((request) => request.method === "connection.start")).toHaveLength(
@@ -314,7 +295,6 @@ it("a card for another account adds it: Manage opens on Add another account, and
   const drawer = await screen.findByRole("dialog", { name: /HubSpot/ });
   expect(within(drawer).getByText(/Sign in with another HubSpot account/)).toBeVisible();
 
-  // Maya signs in again: the row says so and asks again, and Atlas doesn't carry on.
   await engineDoes(() => {
     engine.connectApp("hubspot", "maya@acme.com", "Maya");
     engine.fixes.recover();
@@ -324,7 +304,6 @@ it("a card for another account adds it: Manage opens on Add another account, and
   const missed = within(await screen.findByRole("region", { name: "Connected maya@acme.com" }));
   expect(missed.getByText("That isn't jordan@acme.com. Add the account that is.")).toBeVisible();
   expect(missed.getByRole("button", { name: "Add account" })).toBeEnabled();
-  // Still waiting: Atlas hasn't been told it's connected.
   expect(engine.fixes.connectCards[0]?.state).toBe("waiting");
 
   await engineDoes(() => {
@@ -340,7 +319,6 @@ it("a Connect card answered while the engine restarted reads as answered once it
   const engine = new FakeEngine();
   await askedToConnect(engine);
 
-  // Its change went out while the window had no connection to hear it.
   await engineDoes(() => {
     const card = engine.fixes.connectCards[0];
     if (!card) throw new Error("The card was not asked.");

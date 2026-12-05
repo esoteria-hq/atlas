@@ -1,7 +1,4 @@
-// An area's reads (FIX-SPEC-AREAS 6; RULINGS-AREAS S-10, A-R23): a document is placed by the chat it
-// was started from (a started-here chat, or a campaign's on Sales), then by the skill that wrote it,
-// never by its title; one from another area's chat is that area's alone; one with neither is in no
-// area. Operations adds today's briefs, first.
+// An area's reads: a document is placed by the chat it was started from, then by the skill that wrote it.
 import { describe, expect, it } from "vitest";
 import { boardShelves } from "../../src/renderer/app/work/board";
 import { readsOf } from "../../src/renderer/app/work/board/reads-of";
@@ -109,7 +106,6 @@ describe("a thing on the page once (S-22)", () => {
   });
 
   it("keeps a document in Reads when its file is not on the page", () => {
-    // Its file was made in another area's chat: this area draws no piece of it.
     const shelves = withRows(
       [file("deck", "Launch deck.pptx", "chat-x")],
       [doc("deck-doc", { session: "chat-m", file: "deck" })],
@@ -147,8 +143,6 @@ describe("Operations' reads", () => {
   });
 
   it("hold no post-meeting write-up, nor does any area, though Sales' starter shares its skill", () => {
-    // The engine stamps a brief with the skill that wrote it: `bundled:<skill>`, or the bare name
-    // when the brief failed before its skill loaded.
     const writeUps = [
       doc("write-up", { kind: "post", skillId: "bundled:meeting-write-up" }),
       doc("failed-write-up", { kind: "post", skillId: "meeting-write-up" }),

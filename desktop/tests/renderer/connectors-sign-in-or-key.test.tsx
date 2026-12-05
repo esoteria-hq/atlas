@@ -1,8 +1,4 @@
-// Connecting an app that takes a sign-in or a pasted key (Linear, GitHub, Stripe): where Atlas can
-// sign in, Connect comes first and the key is folded under "Paste a key instead"; where only the
-// user's own app could sign in and none is saved yet, the key comes first and the own app is folded;
-// where only an admin may sign in (Stripe's app), the key stays in view; and where Atlas can't sign
-// in at all, the key alone.
+// Connecting an app that takes a sign-in or a pasted key: which comes first depends on who can sign in.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";

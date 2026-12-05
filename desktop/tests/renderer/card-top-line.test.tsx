@@ -1,10 +1,4 @@
-// Every card's top line says where the card came from, built in one place (`CardHead`,
-// components/card-frame.tsx; GLOSSARY: Top line): its icon and, outside a chat, its routine, its app
-// item, else its origin's words; its kind word ("Question", "Found") only when nothing names where
-// it came from (docs/adr/2026-11-06-cards-say-each-thing-once.md). Never a lone icon (live
-// 2026-11-07: a paused card from Atlas's own check showed the "i" and nothing else). Every origin, every kind
-// word and every fix a paused card offers is listed, so a new one fails the typecheck until its
-// top line is checked here.
+// Every card's top line says where the card came from, built in one place (`CardHead`); never a lone icon.
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ExecutionOriginKind, StuckFix } from "../../src/contract/generated";
@@ -22,8 +16,6 @@ const ORIGINS: Record<ExecutionOriginKind, true> = {
   connection: true,
 };
 
-/** The kind word each fix gives a paused card, which its top line leaves out once it names where
- * the work came from. */
 const FIXES: Record<StuckFix, RegExp> = {
   connect: /^(Connect|Reconnect)$/,
   take_over: /^Sign-in$/,
@@ -32,7 +24,6 @@ const FIXES: Record<StuckFix, RegExp> = {
 
 const origins = Object.keys(ORIGINS) as ExecutionOriginKind[];
 
-/** The top line's words beside its icon, each part on its own, its tag left out. */
 function topLine(region: HTMLElement): string[] {
   const top = region.querySelector("[data-card-top]");
   if (!(top instanceof HTMLElement)) throw new Error("The card has no top line.");
@@ -107,9 +98,7 @@ describe("a card's top line", () => {
         const card = await screen.findByRole("region", { name: "Main still red" });
         const line = topLine(card);
         expect(line.length).toBeGreaterThan(0);
-        // Where it came from is named, so its kind word is left out.
         expect(line.some((words) => word.test(words))).toBe(false);
-        // The pill says it is paused; the top line never says it again.
         expect(line).not.toContain("Paused");
         expect(within(card).getByText("Paused")).toBeVisible();
       });

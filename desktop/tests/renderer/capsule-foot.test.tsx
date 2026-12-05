@@ -1,6 +1,4 @@
-// The answer's foot (FIX-SPEC-PILL P22, P17 with P38, P18, P21 as FIX-SPEC-PILL-2 amends them): its
-// left holds one thing, by precedence (a Connect key, the Tab hint, the ask-more hint, else the
-// look); a settled answer drops its Tab hint and its ✕ comes to full strength.
+// The answer's foot: its left holds one thing by precedence; a settled answer drops its Tab hint.
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { CapsuleView } from "../../src/preload/bridge";

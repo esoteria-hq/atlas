@@ -1,5 +1,4 @@
-// Atlas's questions as one card inside its answer: the session's own are answered as the rep's next
-// message, a subagent's through task.answer; the task panel steps aside while it waits.
+// Atlas's questions as one card inside its answer, answered as the user's next message or through task.answer.
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { TaskView } from "../../src/contract/generated";
@@ -28,7 +27,6 @@ function waiting(engine: FakeEngine, id: string, session: string, parent: string
   engine.tasks.set(id, task);
 }
 
-/** The card's keys, as their words, in order. */
 const keysOf = (card: HTMLElement) => {
   const options = within(card).queryByRole("group");
   return within(card)
@@ -70,20 +68,15 @@ it("one question: a card in the answer above its keys; a click on a lettered opt
   const asks = await screen.findByRole("region", { name: "Which contract version?" });
   expect(within(asks).getByText("Which contract version?")).toBeInTheDocument();
   expect(within(asks).queryByText(/of 1/)).toBeNull();
-  // In a chat the question is the card: no top line, so no kind word and no tag
-  // (the user, 2026-11-06).
   expect(within(asks).queryByText("Answer")).toBeNull();
   expect(within(asks).queryByText("Question")).toBeNull();
-  // The one question waiting, where words said over the window go: it wears the dot light.
   expect(asks.closest(".dotlight")).not.toBeNull();
-  // Inside Atlas's answer, before its copy and thumbs keys.
   const reply = asks.closest("article[data-role='atlas']") as HTMLElement;
   expect(within(reply).getByText("Which version should it follow?")).toBeInTheDocument();
   const copy = within(reply).getByRole("button", { name: /copy/i });
   expect(asks.compareDocumentPosition(copy) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(screen.queryByRole("region", { name: "Task progress" })).toBeNull();
 
-  // Lettered A, B, then "Something else…"; a pick needs no Answer key.
   const options = within(within(asks).getByRole("group")).getAllByRole("button");
   expect(options.map((option) => option.textContent)).toEqual([
     "ACurrent",
@@ -119,12 +112,10 @@ it("the lit question takes its letter keys from anywhere but a box the user type
   const { user } = await openAcme(engine);
   const asks = await screen.findByRole("region", { name: "Which contract version?" });
   expect(asks.closest(".dotlight")).not.toBeNull();
-  // Typed in the chat's box, B is a letter of the message.
   await user.click(messageBox());
   await user.keyboard("b");
   expect(messageBox()).toHaveValue("b");
   expect(engine.calls).not.toContain("task.answer");
-  // Pressed with nothing to type into, it picks Previous.
   await user.clear(messageBox());
   messageBox().blur();
   await user.keyboard("b");
@@ -150,15 +141,12 @@ it("several questions: one at a time, Back, Skip and Next to move, then Done ans
     });
   const { user } = await openAcme(engine);
   const asks = await screen.findByRole("region", { name: "Which region?" });
-  // Which one of how many sits at the left of the keys, not in the top line.
   expect(within(asks).getByText("1 of 3")).toBeInTheDocument();
   expect(within(asks).queryByRole("button", { name: "Previous question" })).toBeNull();
   expect(within(asks).getByRole("button", { name: "Back" })).toBeDisabled();
-  // Next shows the next question without answering this one, and Back returns.
   await user.click(within(asks).getByRole("button", { name: "Next" }));
   expect(within(asks).getByText("Which segment?")).toBeInTheDocument();
   await user.click(within(asks).getByRole("button", { name: "Back" }));
-  // A pick moves on, and Back goes back to it.
   await user.click(within(asks).getByRole("button", { name: "India" }));
   expect(within(asks).getByText("2 of 3")).toBeInTheDocument();
   await user.click(within(asks).getByRole("button", { name: "Back" }));
@@ -167,12 +155,10 @@ it("several questions: one at a time, Back, Skip and Next to move, then Done ans
     "true",
   );
   await user.click(within(asks).getByRole("button", { name: "Next" }));
-  // Skip moves on too.
   await user.click(within(asks).getByRole("button", { name: "Skip" }));
   expect(within(asks).getByText("3 of 3")).toBeInTheDocument();
   expect(within(asks).queryByRole("button", { name: "Next" })).toBeNull();
   expect(within(asks).getByRole("button", { name: "Done" })).toHaveClass("btn-primary");
-  // The user's own words answer the last one, and Enter sends them all.
   expect(engine.calls).not.toContain("prompt.submit");
   await user.click(within(asks).getByRole("button", { name: "Something else…" }));
   await user.type(within(asks).getByRole("textbox", { name: "Your answer" }), "A call{Enter}");
@@ -198,14 +184,12 @@ it("several questions: Done waits until each is answered or skipped", async () =
   const { user } = await openAcme(engine);
   const asks = await screen.findByRole("region", { name: "Which region?" });
   await user.click(within(asks).getByRole("button", { name: "Next" }));
-  // A letter key picks that option on the question showing; in a chat the last one waits for Done.
   within(asks).getByRole("button", { name: "Startup" }).focus();
   await user.keyboard("b");
   expect(within(asks).getByRole("button", { name: "Startup" })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
-  // Done waits: pressed with a question unanswered, it shows that one and sends nothing.
   await user.click(within(asks).getByRole("button", { name: "Done" }));
   expect(engine.calls).not.toContain("prompt.submit");
   expect(within(asks).getByText("Which region?")).toBeInTheDocument();
@@ -232,13 +216,11 @@ it("one question: Something else opens the user's own words, and Answer sends th
   const { user } = await openAcme(engine);
   const asks = await screen.findByRole("region", { name: "Send it from dana@northwind.io?" });
   expect(within(asks).queryByRole("textbox")).toBeNull();
-  // C, the letter after the options, opens the box and puts the user in it.
   within(asks).getByRole("button", { name: "Yes" }).focus();
   await user.keyboard("c");
   const box = within(asks).getByRole("textbox", { name: "Your answer" });
   expect(box).toHaveFocus();
   expect(within(asks).getByRole("button", { name: "Answer" })).toBeDisabled();
-  // Typed there, the letters are words, not picks.
   await user.type(box, "From my Gmail");
   expect(engine.calls).not.toContain("task.answer");
   await user.click(within(asks).getByRole("button", { name: "Answer" }));
@@ -256,7 +238,6 @@ it("a question answered with a file offers a picker, and the file goes with the 
     });
   const { user } = await openAcme(engine);
   const asks = await screen.findByRole("region", { name: "Which pricing sheet?" });
-  // The picker is the paperclip at the start of the user's own answer, not a line of its own.
   const picker = within(asks).getByLabelText("Files for this question");
   expect(picker.closest("label")?.parentElement).toContainElement(
     within(asks).getByRole("textbox", { name: "Your answer" }),
@@ -294,7 +275,6 @@ it("a question answered by a choice or in words offers no file picker in a chat"
   const asks = await screen.findByRole("region", { name: "Which version?" });
 
   expect(within(asks).queryByLabelText("Files for this question")).toBeNull();
-  // The pen leads the answer box in the paperclip's place.
   await userEvent.click(within(asks).getByRole("button", { name: "Something else…" }));
   const box = within(asks).getByRole("textbox", { name: "Your answer" });
   expect(box.parentElement?.querySelector("[data-icon]")).toHaveAttribute("data-icon", "pen");
@@ -312,7 +292,6 @@ it("a question with no options asks for the rep's answer in their own words", as
     });
   const { user } = await openAcme(engine);
   const asks = await screen.findByRole("region", { name: "Anything Priya asked to change?" });
-  // No options to pick from: no empty group of options and no "Something else…".
   expect(within(asks).queryByRole("group")).toBeNull();
   expect(within(asks).queryByRole("button", { name: "Something else…" })).toBeNull();
   await user.type(within(asks).getByRole("textbox", { name: "Your answer" }), "The start date");
@@ -338,9 +317,7 @@ it("one question: no Answer for a pick; a quiet Skip lets it go", async () => {
   const { user } = await openAcme(engine);
   const asks = await screen.findByRole("region", { name: "Send it from dana@northwind.io?" });
   const keys = () => keysOf(asks);
-  // A chat's own question is put away with a quiet Skip alone: no Not now.
   expect(keys()).toEqual(["Skip"]);
-  // The user's own words bring Answer, rightmost.
   await user.click(within(asks).getByRole("button", { name: "Something else…" }));
   expect(keys()).toEqual(["Skip", "Answer"]);
 });
@@ -537,7 +514,6 @@ it("a choose-all-that-apply question sends every pick, one per line; a destructi
 
   expect(within(asks).getByText("Choose all that apply")).toBeInTheDocument();
   expect(within(asks).getByText("Drop them all")).toHaveClass("text-warn");
-  // Done with nothing picked does nothing: it isn't a dismissal.
   expect(within(asks).getByRole("button", { name: "Done" })).toBeDisabled();
   await user.click(within(asks).getByRole("button", { name: "Northwind" }));
   await user.click(within(asks).getByRole("button", { name: "Halcyon Labs" }));

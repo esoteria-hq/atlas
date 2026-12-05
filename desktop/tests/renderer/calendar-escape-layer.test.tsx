@@ -1,7 +1,4 @@
-// Find a time and the New meeting form are open things on the Calendar, so one Escape closes them
-// wherever focus is, as it closes a card or a sheet (ESO-896, Rule B,
-// components/open-layer.tsx): a field being edited gives its focus up first and the next press
-// closes the layer. Close and Cancel still close them.
+// Find a time and the New meeting form close on one Escape wherever focus is, as a card or sheet does.
 import { screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";

@@ -1,9 +1,4 @@
-// Note five as Fable ruled it (DESIGN-ROUND-START-TILES 10.8, NORTH-STAR A-KEYS-11 and A-KEYS-12):
-// a come-back made with a key (Escape up a crumb; Command-[ and Command-], the menu's Back and
-// Forward, a menu-bar pick included) puts focus on the row that was left, lit: the window turns
-// keyboard-led in the same step that gives the row focus. A come-back with no key (a swipe, the top
-// bar's Back pressed by pointer) in a window the keyboard did not lead gives the row back as its
-// list's stop, with focus on the list. Led by the keyboard already, any come-back gives the row.
+// A come-back made with a key puts focus on the row that was left, lit; one without a key gives the list.
 import { QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -14,7 +9,6 @@ import { FakeEngine } from "./fake-engine";
 import { entryOf, pageOf } from "./fake-rolodex-pages";
 import { openCard, openMainWindow, railTo, rowOf } from "./open-main-window";
 
-/** main's menu, as the window hears it: `send` plays an item chosen (Command-[ is "back"). */
 function fakeMenu() {
   let listener: (cmd: MenuCommand) => void = () => undefined;
   return {
@@ -53,13 +47,11 @@ const keyboardLed = () => root().dataset.keyboard !== undefined;
 const cleo = () => screen.getByRole("button", { name: /Cleo Diaz/ });
 const rail = () => screen.getByRole("navigation", { name: "Atlas" });
 
-/** The window led by the keyboard (a walking key) or by the pointer (a press), as he comes back. */
 function lead(by: "keyboard" | "pointer") {
   if (by === "keyboard") fireEvent.keyDown(document.body, { key: "Tab" });
   else fireEvent.pointerDown(document.body);
 }
 
-/** Rolodex, focus left on Cleo, then Cleo's own page opened from that row. */
 async function onCleosPage(engine = rolodexEngine()) {
   const { send, menu } = fakeMenu();
   const clients = vi.spyOn(QueryClient.prototype, "mount");
@@ -71,12 +63,10 @@ async function onCleosPage(engine = rolodexEngine()) {
   act(() => row.focus());
   await user.keyboard("{Enter}");
   await screen.findByRole("heading", { level: 1, name: "Cleo Diaz" });
-  // The Rolodex's kept read, let go: coming back reads its pages again.
   const forget = () => act(() => queries.removeQueries({ type: "inactive" }));
   return { user, send, engine, forget };
 }
 
-/** Rolodex, focus left on Cleo, then Calendar from the rail. */
 async function onCalendarFromRolodex() {
   const { send, menu } = fakeMenu();
   const { user } = await openMainWindow({ engine: rolodexEngine(), bridge: { menu } });
@@ -97,14 +87,12 @@ async function swipeBack() {
   await new Promise((resolve) => setTimeout(resolve, SWIPE_GAP_MS + 10));
 }
 
-/** Back on Rolodex, its rows drawn and the arrival's frames run. */
 async function backOnRolodex() {
   await screen.findByRole("heading", { level: 1, name: "Rolodex" });
   await screen.findByRole("button", { name: /Cleo Diaz/ });
   await act(() => new Promise<void>((done) => setTimeout(done, 100)));
 }
 
-/** What the come-back gave: the row lit, or the row as its list's stop with focus on the list. */
 function given() {
   const active = document.activeElement;
   return {
@@ -177,7 +165,6 @@ it("the swipe and the menu's Back share one move, and only the menu's counts as 
   await swipeBack();
   await backOnRolodex();
   expect(given()).toEqual(ON_LIST);
-  // Out again from the same row, and back the other way: the menu's Back.
   act(() => cleo().focus());
   await railTo(user, "Calendar");
   await waitFor(() =>
@@ -206,7 +193,6 @@ it("the window turns keyboard-led in the same step as the row takes focus, read 
   expect(at.every((flag) => flag === "")).toBe(true);
 });
 
-/** Cleo's page, with the Rolodex's next read held: the rows come back late. */
 async function heldRolodex(engine: FakeEngine) {
   const answers: (() => void)[] = [];
   const list = engine.handlers["rolodex.pages"];
@@ -303,8 +289,6 @@ const EMAIL_CARD: ApprovalCard = {
   yes_word: "Send",
 };
 
-// Escape closing a card is not a come-back (10.8 (d), C.5): its row takes focus back, and the window
-// stays as the pointer left it. Passes before and after.
 it("Escape closing a card opened by pointer puts focus on its row and leaves the window pointer-led", async () => {
   const engine = new FakeEngine();
   const other: ApprovalCard = {

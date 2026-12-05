@@ -1,5 +1,4 @@
-// Corrections on the Session page: the rep sends while Atlas works, and the message shows inside the reply
-// where the run took it in.
+// Corrections on the Session page: the user sends while Atlas works, and the message shows in the reply.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { RPC_ERROR_CODES } from "../../src/contract/generated";
@@ -8,7 +7,6 @@ import { sessionLog, engineDoes, openSessionPage, said, sessionCalls } from "./o
 
 const button = (name: string) => screen.queryByRole("button", { name });
 
-/** The Session page with the rep's question answered so far by "Acme renews ". */
 async function midReply(engine: FakeEngine) {
   const page = await openSessionPage(engine);
   await page.user.type(page.messageBox(), "How are my deals?{Enter}");
@@ -66,7 +64,6 @@ describe("corrections", () => {
         name: "Home",
       }),
     );
-    // Bold in the rail, it says it waits on the user (R25).
     await user.click(await screen.findByRole("button", { name: /^How are my deals\?/ }));
 
     await waitFor(() =>
@@ -124,9 +121,6 @@ it("shows a correction waiting for acceptance until the engine stores it", async
 it("keeps a disconnected correction uncertain and reconciles its accepted replay once", async () => {
   const engine = new FakeEngine();
   const { user, messageBox, run } = await midReply(engine);
-  // The engine has the correction but its answer is lost with the connection. As the engine does
-  // (atlas/api/session_corrections.py), prompt.status waits for the run to take it in, then says
-  // it landed, so the test does not depend on when the window dials again.
   let taken: (messageId: number) => void = () => undefined;
   const landed = new Promise<number>((resolve) => (taken = resolve));
   engine.handlers["prompt.submit"] = () => undefined;
@@ -167,8 +161,6 @@ it("keeps an accepted correction accepted if its RPC acknowledgement connection 
   expect(within(sessionLog()).getAllByText("Omit Globex")).toHaveLength(1);
 });
 
-/** Holds every correction unread until the returned call refuses them, as the engine does when
- * the run stops or ends before reading them. */
 function holdCorrections(engine: FakeEngine) {
   const held: (() => void)[] = [];
   engine.handlers["prompt.submit"] = (_params, { refuse }) => {
@@ -214,9 +206,7 @@ it("a correction still unread stays waiting when the user leaves the chat and co
       name: "Home",
     }),
   );
-  // Bold in the rail, it says it waits on the user (R25).
   await user.click(await screen.findByRole("button", { name: /^How are my deals\?/ }));
-  // Once the chat has caught up with the run going, after the engine's snapshot of it.
   await engineDoes(() => run.delta("Globex stalled."));
   await within(sessionLog()).findByText(/Globex stalled\./);
 
@@ -236,7 +226,6 @@ it("a correction refused while the user was in another chat stays with why when 
   await user.click(atlasNav().getByRole("button", { name: "Home" }));
   await engineDoes(() => refuseHeld());
   await engineDoes(() => run.stop());
-  // Bold in the rail, it says it waits on the user (R25).
   await user.click(await screen.findByRole("button", { name: /^How are my deals\?/ }));
 
   expect(await within(sessionLog()).findByText("Omit Globex")).toBeVisible();

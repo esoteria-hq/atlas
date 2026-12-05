@@ -1,5 +1,4 @@
-// Messaging setup stays in the connecting drawer: secondary credentials travel privately and
-// provider callback instructions are shown once, without entering the connections page copy.
+// Messaging setup stays in the connecting drawer, its credentials kept out of the page copy.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { KeyProvider } from "../../src/contract/generated";
@@ -91,7 +90,6 @@ describe("Messaging connector setup", () => {
     expect(await within(page.drawer).findByText(INSTRUCTIONS)).toBeInTheDocument();
     expect(within(page.drawer).getByLabelText("Callback URL")).toHaveValue(CALLBACK);
     expect(within(page.drawer).getByLabelText("Callback URL")).toHaveAttribute("readonly");
-    // Not on the page, nor in the accessibility tree, until the user shows it.
     const verification = within(page.drawer).getByLabelText("Verification token");
     expect(verification).toHaveTextContent("Hidden");
     expect(page.drawer.textContent).not.toContain(VERIFY_TOKEN);

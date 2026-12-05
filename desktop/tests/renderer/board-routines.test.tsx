@@ -1,6 +1,4 @@
-// The `Routines` shelf (A-R29): a routine is placed only by a record of this area's `Add routine`
-// press (by the built-in it turns on, else by name); its tile says its cadence, its next run in the
-// Routines page's words and its runs this week, from the routine's own fields.
+// The `Routines` shelf: a routine placed by this area's `Add routine` press, with its cadence and runs.
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -83,7 +81,6 @@ describe("the routine tile's mark (2.5)", () => {
       <BoardView reads={reads} shelves={boardShelves(reads)} offline={false} arrived={new Set()} />,
     );
     const tile = must(container.querySelector<HTMLElement>("[data-shelf=routines] li"));
-    // C5, restated: was the repeat glyph at 28 px before the name; now 13 px in its line.
     expect(tile.querySelector('svg[width="28"]')).toBeNull();
     const glyphs = tile.querySelectorAll('svg[data-icon="repeat"]');
     expect(glyphs).toHaveLength(1);

@@ -1,5 +1,4 @@
-// R57: "Added" is said only of a routine that was just added. The baseline is the first list read
-// from the engine after the page opened, never the page copy a reload draws first.
+// "Added" is said only of a routine that was just added, never of one the page copy lacked.
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { Routine } from "../../src/renderer/api/routines";
@@ -21,12 +20,10 @@ describe("useAnnounceAdded", () => {
         useAnnounceAdded(own, () => undefined, fresh),
       { initialProps: { own: copy, fresh: false } },
     );
-    // The first fresh read holds Pipeline check, which the copy lacked: no toast, no flash.
     const first = [...copy, r("pipeline", "Pipeline check")];
     rerender({ own: first, fresh: true });
     expect(toasts).toEqual([]);
     expect(result.current[0]).toBeNull();
-    // A later read adds Friday recap: said, with its flash.
     rerender({ own: [...first, r("recap", "Friday recap")], fresh: true });
     expect(toasts).toEqual(["Added Friday recap."]);
     expect(result.current[0]).toBe("recap");

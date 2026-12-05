@@ -1,6 +1,4 @@
-// The list view (FIX-SPEC-AREAS 6, A-R13, A-R14), from its typed fixture until areas ask 4 (V66):
-// its head and waiting card, how full each column Atlas fills is, the sources it tried in order, the
-// column being filled, the signals, and no key that buys, sends or writes to a CRM.
+// The list view: its head and waiting card, its columns, the sources it tried, and no key that buys or sends.
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";

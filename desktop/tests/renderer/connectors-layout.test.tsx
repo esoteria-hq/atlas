@@ -1,8 +1,4 @@
-// Connectors as ESO-429 lays it out: what is connected first, as cards with Manage in sight; a
-// banner for each app that stopped working, with its Reconnect; Add an app with its section keys
-// always in sight, All grouped by section, one section alone, a search across every section; each
-// tile's Connect in sight with no hover, the whole tile connecting; a letter where there is no
-// logo; and Manage's panel in its groups, with Disconnect behind its confirm and a level saved.
+// Connectors' layout: connected first as cards, banners for what stopped, Add an app with section keys.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { McpConnectionView } from "../../src/contract/generated";
@@ -48,7 +44,6 @@ const ATTIO = connector({ id: "attio", name: "Attio", shelf: "crm", what: "Recor
 const NOTION = connector({ id: "notion", name: "Notion", shelf: "docs", what: "Pages you share" });
 const ACME = connector({ id: "acmetool", name: "Acmetool", shelf: "docs", what: "No logo here" });
 
-/** A custom MCP connection, connected unless `state` says otherwise. */
 const custom = (name: string, state = "connected", problem: string | null = null) =>
   ({
     id: `conn-${name.toLowerCase().replace(/\W/g, "")}`,
@@ -63,7 +58,6 @@ const custom = (name: string, state = "connected", problem: string | null = null
     tools: [{ name: "find", description: "Find", input_schema: {}, digest: "a", enabled: true }],
   }) satisfies McpConnectionView;
 
-/** An engine whose custom MCP connections are `connections`. */
 function withCustom(...connections: McpConnectionView[]) {
   const engine = new FakeEngine();
   engine.handlers["mcp.list"] = (_, { answer }) => answer({ connections });
@@ -112,7 +106,6 @@ describe("Connectors: what is connected first", () => {
     expect(within(google).getByRole("button", { name: "Manage Google" })).toBeVisible();
     const slack = within(region).getByRole("article", { name: "Slack, needs you" });
     expect(within(slack).getByText("Needs reconnecting")).toBeInTheDocument();
-    // No tab switches between what is connected and what to add.
     expect(screen.queryByRole("tab", { name: /^Add more/ })).toBeNull();
     expect(screen.getByText("2 connected, and 1 needs you.")).toBeInTheDocument();
   });
@@ -206,7 +199,6 @@ describe("Connectors: what is connected first", () => {
       banner.compareDocumentPosition(connected()) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     const reconnect = within(banner).getByRole("button", { name: "Reconnect Slack" });
-    // The page's one black key.
     expect(document.querySelectorAll('main [data-variant="primary"]')).toHaveLength(1);
     expect(reconnect).toHaveAttribute("data-variant", "primary");
     await user.click(reconnect);
@@ -236,7 +228,6 @@ describe("Connectors: adding an app", () => {
 
     await pickKind(user, "Productivity 2");
     expect(await shownKind()).toBe("Productivity 2");
-    // The section picked keeps its heading.
     expect(headings()).toEqual(["Productivity"]);
     expect(within(adding()).queryByRole("article", { name: "HubSpot" })).toBeNull();
     expect(tile("Notion")).toBeInTheDocument();
@@ -262,8 +253,6 @@ describe("Connectors: adding an app", () => {
     const find = screen.getByRole("searchbox", { name: "Search connectors" });
     expect(find).toHaveAttribute("placeholder", "Find an app");
     await user.type(find, "o");
-    // HubSpot and Notion both hold an "o", on two sections, and every section shows: All is the
-    // key marked, not Productivity.
     expect(headings()).toEqual(["Sales", "Productivity"]);
     expect(await shownKind()).toBe("All");
     expect(tile("HubSpot")).toBeInTheDocument();
@@ -276,7 +265,6 @@ describe("Connectors: adding an app", () => {
         .getAllByRole("article")
         .map((a) => a.getAttribute("aria-label")),
     ).toEqual(["HubSpot"]);
-    // A section picked during a search shows that section, the search cleared.
     await pickKind(user, "Sales 2");
     expect(find).toHaveValue("");
     expect(await shownKind()).toBe("Sales 2");
@@ -318,7 +306,6 @@ describe("Connectors: adding an app", () => {
     const what = "Email for your selected agents' inboxes, threads and replies";
     const long = connector({ id: "agentmail", name: "AgentMail", shelf: "chat", what });
     await openConnectors(new FakeConnectors([GOOGLE, long]));
-    // Two lines at most is the layout's, proven in the real app at three, two and one columns.
     const agentmail = await screen.findByRole("article", { name: "AgentMail" });
     expect(agentmail).toHaveAccessibleDescription(what);
     expect(within(agentmail).getByText(what)).toBeVisible();
@@ -334,7 +321,6 @@ describe("Connectors: adding an app", () => {
       note: "Not switched on for this Atlas yet.",
     });
     const { user } = await openConnectors(new FakeConnectors([GOOGLE, off]));
-    // A switched-off app shows only to a search (ESO-530).
     await user.type(await screen.findByRole("searchbox", { name: "Search connectors" }), "micro");
     const ms = await screen.findByRole("article", { name: "Microsoft 365" });
     expect(within(ms).getByText("Not switched on for this Atlas yet.")).toBeVisible();

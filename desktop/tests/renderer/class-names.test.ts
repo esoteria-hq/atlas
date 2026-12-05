@@ -1,5 +1,4 @@
-// cn: a later class wins over an earlier one of the same kind, and the theme's own sizes, corners
-// and shadows count as their kind, so a size beside a colour is never dropped.
+// cn: a later class wins over an earlier one of the same kind, the theme's sizes, corners and shadows too.
 import { describe, expect, it } from "vitest";
 import { cn } from "../../src/renderer/lib/utils";
 

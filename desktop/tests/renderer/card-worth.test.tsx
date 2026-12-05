@@ -1,9 +1,4 @@
-// What a card and a meeting are worth, as the engine works it out from the Rolodex's deals: a card
-// carrying a value shows its figure and its book as the tag on its top line, which opens what it
-// rests on, how it was worked out and where the amount was read; one without is an Answer and shows
-// no figure.
-// Needs you and Home say the dollars in play, a figure in another currency on its own and never
-// added to dollars; meeting views carry no monetary figure.
+// What a card and a meeting are worth, as the engine works it out from the Rolodex's deals.
 import { screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard, Meeting, Worth } from "../../src/contract/generated";
@@ -107,7 +102,6 @@ function engineWith(cards: ApprovalCard[] = CARDS, meetings: Meeting[] = []) {
   return engine;
 }
 
-/** The paragraph whose words match, however its figures are marked up. */
 const line = (words: RegExp) =>
   screen.findByText(
     (_, element) => element?.tagName === "P" && words.test(element.textContent ?? ""),
@@ -126,14 +120,11 @@ describe("what a card is worth", () => {
     const pilot = await openCard(user, "Email to priya@acme.com: Pilot");
 
     expect(pilot).toHaveTextContent("Grow: $40,000 Grow");
-    // The tag sits at the end of the card's top line, above its heading.
     const tag = within(pilot).getByText("$40,000");
     expect(
       tag.compareDocumentPosition(within(pilot).getByRole("heading")) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    // A label (the user, 2026-10-26): the tag opens nothing. How it was worked out is under the
-    // card's Details, read only (R131): no Wrong?.
     expect(within(pilot).queryByRole("button", { name: /^Grow: / })).toBeNull();
     await user.click(tag);
     expect(within(pilot).getByText("HubSpot deal 18273645")).not.toBeVisible();
@@ -165,8 +156,6 @@ describe("what a card is worth", () => {
       rows.getByRole("button", { name: rowOf("Email to sam@globex.com: Renewal") }),
     ).toHaveTextContent("Save $22,500");
 
-    // Home says the same count in the same words as Needs you, and one money line only: the
-    // figure that waits on a yes is Needs you's (audit A21), and never "in play".
     await railTo(user, "Home");
     expect(
       await screen.findByText("Atlas is waiting on your yes for 4 things."),
@@ -184,7 +173,6 @@ describe("what a card is worth", () => {
       waiting.getByRole("button", { name: rowOf("Email to sam@globex.com: Renewal") }),
     );
 
-    // Still Needs you: the renewal is open with its keys, and the pilot is a line of its own.
     expect(screen.getByRole("region", { name: "What needs you" })).toBeInTheDocument();
     const renewal = waiting.getByRole("region", { name: "Email to sam@globex.com: Renewal" });
     expect(within(renewal).getByRole("button", { name: /^Send$/ })).toBeInTheDocument();
@@ -238,7 +226,6 @@ describe("a meeting carries no money", () => {
     expect(screen.getByRole("button", { name: /Team lunch/ })).not.toHaveTextContent("$");
 
     await railTo(user, "Calendar");
-    // Calendar also keeps informational meeting rows without money.
     const row = await screen.findByRole("button", {
       name: /Pilot review/,
       expanded: true,

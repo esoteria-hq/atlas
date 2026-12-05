@@ -1,10 +1,4 @@
-// The coding job card (GLOSSARY: Coding job): under
-// the words of the latest message that lists the job, which it never replaces, so it shows once; the coding agent and its kind
-// on the top line, its state in the pill, where it runs, its Repository or "New project", a branch
-// that reads as words, its change counts, its pull request's state and View PR, the files it saved,
-// Stop while it works (sent once per press) and Open, which shows its work beside the chat. Several
-// jobs in one message are one card of rows, each with Stop while it works. It asks nothing, carries
-// no Grow, Save or Answer tag, and follows the job live without holding the chat's working line.
+// The coding job card under the message that lists the job: its agent, state, repository, branch and PR.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { CodingJobCard, CodingJobState, HistoryPart } from "../../src/contract/generated";
@@ -33,13 +27,11 @@ const ENDED = "The login fix is done and its pull request is open.";
 
 const theCard = (name = TITLE) => screen.findByRole("region", { name });
 const pill = (card: HTMLElement) => within(card).getAllByRole("status")[0];
-/** The names of the cards under the message of Atlas's whose words are `words`. */
 const cardsUnder = (words: string) => {
   const message = screen.getByText(words).closest<HTMLElement>("[data-msgrow]");
   return message ? within(message).queryAllByRole("region").map(nameOf) : [];
 };
 const nameOf = (card: HTMLElement) => card.getAttribute("aria-label") ?? "";
-/** A message Atlas sent, as the engine stores it, listing `jobs`. */
 const listing = (content: string, jobs: string[]): HistoryPart => ({
   kind: "message",
   tool_call_id: content,
@@ -51,8 +43,6 @@ const listing = (content: string, jobs: string[]): HistoryPart => ({
   coding_jobs: jobs,
 });
 
-/** A chat whose run started `jobs` (the first by default) and told the user so in a message
- * listing them (`listed`, every job by default), then ended its turn. */
 async function launched({
   jobs,
   listed,
@@ -83,11 +73,9 @@ describe("the coding job card", () => {
     expect(pill(card)).toHaveTextContent("Starting");
     expect(card).toHaveTextContent("On the cloud computer");
     expect(card).toHaveTextContent("Repositorynorthwind/site");
-    // Atlas's own Work branch is an id: no Branch, no changes and no pull request yet.
     expect(card).not.toHaveTextContent(/Branch|Changes|Pull request/);
     expect(within(card).getByRole("button", { name: "Stop" })).toBeEnabled();
     expect(within(card).getByRole("button", { name: "Open" })).toBeEnabled();
-    // It asks nothing: no Grow, Save or Answer tag, no View PR yet.
     expect(card).not.toHaveTextContent(/Grow|Save|Answer/);
     expect(within(card).queryByRole("link")).toBeNull();
   });
@@ -385,8 +373,6 @@ describe("the coding job card", () => {
   });
 
   it("opens the job's own work beside the chat, its steps arriving as it goes", async () => {
-    // The window reads a running job's work again every few seconds: its clock moves past the
-    // next read rather than the test sitting it out.
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"], shouldAdvanceTime: true });
     onTestFinished(() => void vi.useRealTimers());
     const { engine, user } = await launched({ jobs: [{ state: "working" }] });
@@ -406,7 +392,6 @@ describe("the coding job card", () => {
     expect(within(work).getByRole("list", { name: "Its steps" })).toHaveTextContent(
       "Readsrc/login.ts",
     );
-    // Its work is never in the chat.
     expect(screen.getByRole("log", { name: "Messages" })).not.toHaveTextContent("src/login.ts");
 
     engine.codingJobs.said("job-1", {
@@ -545,7 +530,6 @@ describe("the coding job card", () => {
     await engineDoes(() => {
       engine.codingJobs.launch(job(run.sessionId));
       run.send(MESSAGE, { codingJobs: ["job-1"] });
-      // The turn answered; its job waits on the coding job it launched.
       engine.tasks.set("t-login", {
         steps: [],
         id: "t-login",

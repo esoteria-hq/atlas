@@ -1,5 +1,4 @@
-// A list tile (FIX-SPEC-AREAS 4.2, A-R13): the sheet's first 3 rows by 3 columns as its peek, its
-// row count (`N+ rows` when the sheet was cut), and no read of the sheet before it is near view.
+// A list tile: the sheet's first 3 rows by 3 columns as its peek, its row count, no read before near view.
 import { screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ListTile, peekOf } from "../../src/renderer/app/work/board/ListTile";
@@ -92,7 +91,6 @@ describe("a list tile", () => {
     await waitFor(() => expect(observed).toHaveLength(1));
     expect(asked.filter((a) => a.startsWith("fileSheets"))).toEqual([]);
     expect(screen.getByRole("button", { name: "NY fintech" })).toBeVisible();
-    // Not near view yet: it waits in its room, with no glyph (M-21).
     expect(document.querySelector("[data-tile-waiting]")).not.toBeNull();
     expect(document.querySelector("[data-cover-glyph]")).toBeNull();
   });
@@ -110,7 +108,6 @@ describe("a list tile", () => {
   });
 });
 
-/** Whether `el`'s class list holds every class of `constant`. */
 const holdsAll = (el: Element | null, constant: string) =>
   !!el && constant.split(" ").every((one) => el.classList.contains(one));
 
@@ -124,7 +121,6 @@ describe("a list tile's waiting room is the peek's inset, empty and still (M-22b
     const rooms = container.querySelectorAll("[data-tile-waiting]");
     expect(rooms).toHaveLength(1);
     const room = must(rooms[0]);
-    // The marker sits on the room itself, not on the face (M-21a).
     expect(room.getAttribute("class")).toBe(PEEK_INSET);
     expect(room.childElementCount).toBe(0);
     expect(room.textContent).toBe("");
@@ -215,14 +211,12 @@ describe("a list tile while its read is unanswered (M-21)", () => {
     );
     const titles = ["A", "B", "C"].map((t) => must(screen.getByText(t)).className);
     expect(new Set(titles).size).toBe(1);
-    // 9.3 H10: a board title breaks balanced, as a key's does.
     for (const t of ["A", "B", "C"]) expect(screen.getByText(t)).toHaveClass("[text-wrap:balance]");
     expect(container.childElementCount).toBeGreaterThan(0);
   });
 });
 
 describe("a .csv (live run F1, S-27 (3))", () => {
-  // The engine keeps a .csv as text: Make's gallery leaves it out, the board makes its piece.
   const face = file("csv-1", "Contoso finance team.csv", "chat-c1", { kind: "text" });
   const csv = { id: "csv-1", kind: "sheet" as const, versions: [face], made: null, at: 0 };
 
@@ -259,8 +253,6 @@ describe("a .csv (live run F1, S-27 (3))", () => {
     await waitFor(() => expect(asked).toContain("fileSheets:csv-1"));
     await settled();
     const cover = must(container.querySelector("[data-cover]"));
-    // The list's glyph, `people`: C5, restated from 28 px hanging in the tile to 22 px in ink-3,
-    // centred in the peek tile's own inset, under the meta row with its age (2.4).
     const mark = must(cover.querySelector("[data-cover-mark]"));
     expect(mark).toHaveAttribute("data-tile-visual");
     expect(mark).toHaveAttribute("data-cover-glyph", "people");
