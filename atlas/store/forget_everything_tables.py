@@ -561,5 +561,8 @@ TABLES: dict[str, Fate] = {
     "owed_mac_coding_stops": NoWords(
         "a Stop owed to a coding job on the user's Mac: ids and a time"
     ),
+    "mac_pull_request_reads": NoWords(
+        "when a Mac coding job's pull request was read: its address, times and state"
+    ),
     "rejected_notices": NoWords("a refused notice's provider, route and reason, never its content"),
 }
