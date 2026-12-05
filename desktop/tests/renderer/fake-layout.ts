@@ -1,4 +1,5 @@
 // A screen's layout for the window under test, which jsdom has none of: the page, a long list's parts, scrolling.
+// Without it a long list draws nothing, since nothing is in view.
 import { act, screen } from "@testing-library/react";
 import { onTestFinished, vi } from "vitest";
 

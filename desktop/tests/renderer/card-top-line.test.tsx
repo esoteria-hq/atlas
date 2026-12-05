@@ -1,4 +1,5 @@
-// Every card's top line says where the card came from, built in one place (`CardHead`); never a lone icon.
+// Every card's top line says where the card came from, built in one place (`CardHead`); never a lone icon
+// (docs/adr/2026-11-06-cards-say-each-thing-once.md).
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ExecutionOriginKind, StuckFix } from "../../src/contract/generated";

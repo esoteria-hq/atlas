@@ -122,6 +122,7 @@ async function canvasBesideAcme() {
         }),
       );
     });
+  /** The user's click in the frame: focus moves into it, and Chromium activates the window. */
   const clickInFrame = () =>
     act(() => {
       frame.focus();

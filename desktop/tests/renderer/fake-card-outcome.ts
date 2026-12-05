@@ -1,4 +1,6 @@
 // What became of a card, as the fake engine decides it for every card it sends (`ApprovalCard.outcome`).
+// The engine's examples (tests/api/card_outcome_examples.json) hold it to the engine's answers
+// (`card-outcome-examples.test.ts`).
 import {
   type ApprovalCard,
   type CardOutcome,
