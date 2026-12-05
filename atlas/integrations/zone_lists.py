@@ -1,6 +1,6 @@
-"""A provider's list of the timezones it takes, and the one on it that keeps the rep's clock: the
-rep's own when listed, else one whose offsets from UTC match the rep's in winter and summer, from
-the rep's part of the world first."""
+"""A provider's list of the timezones it takes, and the one on it that keeps the user's clock: the
+user's own when listed, else one whose offsets from UTC match the user's in winter and summer, from
+the user's part of the world first."""
 
 import zoneinfo
 from collections.abc import Mapping, Sequence
@@ -41,7 +41,6 @@ def listed_zone(
 
 
 def _known(listed: Sequence[str], means: Mapping[str, str]) -> list[tuple[str, zoneinfo.ZoneInfo]]:
-    """Each listed zone with the clock it keeps, but any this machine doesn't know."""
     known: list[tuple[str, zoneinfo.ZoneInfo]] = []
     for name in listed:
         try:
@@ -52,5 +51,4 @@ def _known(listed: Sequence[str], means: Mapping[str, str]) -> list[tuple[str, z
 
 
 def _offsets(zone: zoneinfo.ZoneInfo, year: int) -> tuple[timedelta | None, ...]:
-    """The zone's offsets from UTC in mid-January and mid-July of `year`."""
     return tuple(datetime(year, month, 15, 12, tzinfo=zone).utcoffset() for month in (1, 7))

@@ -31,9 +31,7 @@ const BUILDS = {
     },
     helper: { make: () => execFileSync(join(desktop, "native/mac/build-universal.sh"), { stdio: ["ignore", "ignore", "inherit"] }), path: join(desktop, "native/mac/.build/universal/atlas-helper"), to: "atlas-helper" },
   },
-  // A PC builds either chip's release (--arch=arm64 on an x64 PC): electron-builder fetches that
-  // chip's Electron, the app has no native module of its own, and dotnet publishes the helper for
-  // either. Only a PC of that chip can run the result, so the release builds each on its own.
+  // A PC builds either chip's release; only a PC of that chip can run it, so each builds its own.
   win32: {
     chips: ["x64", "arm64"], arch: (chip) => chip, builder: Platform.WINDOWS, installer: ["install.ps1", "install-windows"], sign: windowsSigning, buildsOtherChips: true,
     helper: { make: (chip) => execFileSync("dotnet", ["publish", join(desktop, "native/windows"), "-c", "Release", "-r", `win-${chip}`, "--self-contained", "true", "-p:PublishSingleFile=true", "-o", join(desktop, "native/windows/bin/publish")], { stdio: "inherit" }), path: join(desktop, "native/windows/bin/publish/atlas-helper.exe"), to: "atlas-helper.exe" },
@@ -59,18 +57,12 @@ const output = join(desktop, "dist", `${platform}-${arch}`);
 if (existsSync(output) && readdirSync(output).length) throw new Error("Use a fresh desktop/dist directory for each release build.");
 const resources = join(desktop, "dist", "identity");
 mkdirSync(resources, { recursive: true });
-// What's new in this version, as the developer reviewed it (scripts/release_notes.py writes it):
-// a release refuses to build without it, or with notes the app would refuse, by the app's own
-// rules (desktop/scripts/check-release-notes.ts, which says how to write them). It goes in the
-// stamp, for this build's own Settings and first launch, and in the feed (releaseNotes), so an
-// older Atlas shows it before it restarts.
+// The release notes scripts/release_notes.py writes: a release refuses to build without them.
 if (!smoke) execFileSync("bun", ["scripts/check-release-notes.ts", "--release"], { cwd: desktop, stdio: "inherit" });
 const notesFile = join(desktop, "release-notes", `${version}.json`);
 const notes = existsSync(notesFile) ? JSON.parse(readFileSync(notesFile, "utf8")) : null;
-// builtAt: when this build was made, so it knows when it is past the most a build may age
-// (MAX_BUILD_AGE_DAYS in src/shared/client-version.ts).
-// release: a build a release may carry, never a smoke build; signed: code-signed, which Linux isn't
-// and Windows is once its signing settings are given.
+// builtAt: when this build was made (MAX_BUILD_AGE_DAYS in src/shared/client-version.ts).
+// release: a build a release may carry, never a smoke build; signed: code-signed.
 const stamp = { version, commit, platform, arch, release: !smoke, signed: signing.signed, builtAt: new Date().toISOString(), notes };
 writeFileSync(join(resources, "atlas-release.json"), JSON.stringify(stamp));
 writeFileSync(join(resources, "esoteria-apps.json"), JSON.stringify(esoteriaApps(process.env)));
@@ -105,25 +97,19 @@ const config = {
     target: smoke ? ["dir"] : ["dmg", "zip"], category: "public.app-category.productivity",
     // The orb's logo frame on the ink tile, drawn by scripts/make-app-icon.mjs.
     icon: "build/icon.icns",
-    // A smoke build is signed ad hoc ("-"): macOS ties a permission switch to a signature, so one
-    // not signed at all shows its switch on in System Settings and never gets the permission. No
-    // hardened runtime there: signed ad hoc, it refuses the app's own frameworks and won't open.
+    // A smoke build is signed ad hoc: macOS ties a permission switch to a signature.
     hardenedRuntime: !smoke, notarize: !smoke, identity: smoke ? "-" : undefined,
     entitlements: "build/entitlements.mac.plist", entitlementsInherit: "build/entitlements.mac.plist",
     binaries: ["Contents/Resources/atlas-helper"],
     extendInfo: { NSMicrophoneUsageDescription: "Atlas uses the microphone for Dictate and Compose.", NSAudioCaptureUsageDescription: "Atlas captures meeting audio only after you choose to record.", NSAppleEventsUsageDescription: "Atlas uses Messages to send the texts and files you approve, Notes to read and add to your notes, and Mail to read your mail and save drafts.", NSContactsUsageDescription: "Atlas finds people in your Contacts when you ask, and names the people in your texts." },
   },
-  // The DMG is signed here and notarized after the build (`notarizeDmg`); stapling changes its
-  // bytes, so it stays out of latest-mac.yml, which Macs never update from.
+  // Stapling changes the DMG's bytes, so it stays out of latest-mac.yml.
   dmg: { artifactName: names.dmg, sign: !smoke, writeUpdateInfo: false },
   win: { target: smoke ? ["dir"] : ["nsis"], icon: "build/icon.png", ...signing.win },
   nsis: { include: nsisInclude, oneClick: true, perMachine: false, allowElevation: false, runAfterFinish: true, deleteAppDataOnUninstall: false },
-  // The AppImage is both the download and what the app updates itself from (latest-linux.yml, or
-  // latest-linux-arm64.yml), so a smoke build is one too, with no feed. syncDesktopName names the
-  // menu entry for extraMetadata's desktopName, the window's WM_CLASS, so a desktop matches them.
+  // The AppImage is both the download and what the app updates itself from (latest-linux.yml).
   linux: { target: ["AppImage"], icon: "build/icon.png", category: "Office", synopsis: "Your sales agent", description: "Your sales agent", syncDesktopName: true },
-  // The static AppImage runtime: the legacy one needs libfuse2, which Ubuntu 22.04 and later don't
-  // install, so the AppImage wouldn't open there ("dlopen(): error loading libfuse.so.2").
+  // The static AppImage runtime: the legacy one needs libfuse2, which Ubuntu 22.04 and later lack.
   toolsets: { appimage: "1.0.3" },
 };
 await build({ projectDir: desktop, targets: made.builder.createTarget(undefined, Arch[arch]), config, publish: "never" });

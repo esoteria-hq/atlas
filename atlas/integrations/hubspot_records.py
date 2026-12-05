@@ -1,9 +1,6 @@
 """HubSpot's records as every CRM's are read (`crm_types`): the objects Atlas reads in HubSpot, in
-order, the properties it asks each for, the records each is associated with, and each record in
-the shared shapes (old Atlas's crm/hubspot-import.ts mapping). A meeting or call counts as held
-only when HubSpot marks it completed; a contact whose lifecycle stage is customer is a client, and
-so is everyone on a won deal, while everyone on an open deal is a prospect, as Salesforce's and
-Pipedrive's deals prove."""
+order, the properties it asks each for, the records each is associated with, and each record in the
+shared shapes. Ported from old Atlas's crm/hubspot-import.ts mapping."""
 
 import html
 import json
@@ -42,11 +39,10 @@ OBJECTS: tuple[CrmObject, ...] = (
 )
 # The object whose records are each kind (the people and companies on a deal).
 BY_KIND = {"person": "contacts", "company": "companies"}
-# The objects whose records are the rep's own (by `hubspot_owner_id`): their companies, contacts
-# and deals, and their own meetings, calls and logged emails (a teammate's weren't the rep's).
+# The objects whose records are the user's own (by `hubspot_owner_id`); a teammate's aren't.
 OWNED = frozenset({"companies", "contacts", "deals", "meetings", "calls", "emails"})
-# The objects read only where associated with the contacts and deals read in: notes, whoever
-# wrote them (a teammate's note on the rep's contact is still what the rep's team knows).
+# The objects read only where associated with the contacts and deals read in: notes, whoever wrote
+# them.
 ON_RECORDS = frozenset({"notes"})
 
 # Each object's last-modified property, which reading pages by.
@@ -304,7 +300,6 @@ def _activity(
 
 
 def _meeting_outcome(outcome: str) -> Outcome:
-    """Held only when HubSpot marks it completed (old Atlas's ADR-2046)."""
     upper = outcome.upper()
     if upper == "COMPLETED":
         return "completed"
@@ -345,13 +340,11 @@ def _headers(
 
 
 def _plain(value: str) -> str:
-    """HubSpot's rich text as plain words: tags gone, breaks as new lines, entities read."""
     text = html.unescape(_TAG.sub("", _BREAK.sub("\n", value)))
     return "\n".join(line.strip() for line in text.splitlines() if line.strip())
 
 
 def _label(value: str) -> str:
-    """An enumerated value as words: COMPUTER_SOFTWARE is Computer software."""
     if value.isupper() and "_" in value:
         words = value.replace("_", " ").lower()
         return words[:1].upper() + words[1:]
@@ -359,7 +352,6 @@ def _label(value: str) -> str:
 
 
 def _seconds(value: str) -> float | None:
-    """A HubSpot time (ISO, or milliseconds) in Unix seconds; None when there is none."""
     if not value:
         return None
     if value.isdigit():

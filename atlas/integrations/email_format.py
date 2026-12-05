@@ -1,15 +1,8 @@
-"""An email's few marks, as the rep sees them on its card and as it goes: paragraphs (a blank line
-between), line breaks, `- ` or `* ` bullets, `1. ` numbered lines, **bold**, [words](https://link)
-and bare https links. Two more are kept from showing as symbols though the model is told not to
-write them: a `# heading` line goes as a bold line, and *italic* or _italic_ as italic. It goes as
-both: HTML, where the marks show as such, and plain text for a mail app that shows no HTML, where
-**bold** is just the words and a link with words is the words then the link in brackets. Anything
-else is the rep's words, kept as typed; nothing the body says becomes HTML of its own.
-
-The rep's own signature, as their mail service keeps it (HTML), goes under the body: as it is in
-the HTML, and as its words after "-- " in the plain text. A campaign Atlas runs adds its footer
-last (the rep's company and postal address, then the reply-stop line: `atlas.business_address`),
-as its plain lines, never read for marks."""
+"""An email's few marks, as the user sees them on its card and as it goes: paragraphs, line breaks,
+bullets, numbered lines, **bold**, [words](https://link) and bare https links. It goes as both HTML
+and plain text; anything else is the user's words, kept as typed, and nothing the body says becomes
+HTML of its own. The user's own signature goes under the body, and a campaign Atlas runs adds its
+footer last (`atlas.business_address`)."""
 
 import html
 import re
@@ -39,7 +32,7 @@ def to_plain(body: str, signature: str = "", footer: str = "") -> str:
 
 
 def to_html(body: str, signature: str = "", footer: str = "") -> str:
-    """The body as HTML: each paragraph, list and line as the rep sees it on the card; then the
+    """The body as HTML: each paragraph, list and line as the user sees it on the card; then the
     signature as their mail service keeps it; then the footer's lines, small and grey."""
     blocks = [
         block
@@ -58,8 +51,6 @@ def to_html(body: str, signature: str = "", footer: str = "") -> str:
 
 
 def _blocks(paragraph: str) -> list[str]:
-    """One paragraph's HTML: its lines of words, and bullet or numbered lines in a row as a list,
-    even under a line of words ("**Agenda**")."""
     blocks: list[str] = []
     words: list[str] = []
     listed: tuple[str, list[str]] | None = None
@@ -90,7 +81,6 @@ def _list(tag: str, items: list[str]) -> str:
 
 
 def _inline(line: str) -> str:
-    """One line's words as HTML: escaped, its links and bold made so."""
     pieces: list[str] = []
     at = 0
     for match in _LINK.finditer(line):
@@ -103,7 +93,6 @@ def _inline(line: str) -> str:
 
 
 def _plain_run(words: str) -> str:
-    """Words with no link in words: escaped, bare links made links, bold made bold."""
     out: list[str] = []
     at = 0
     for match in _BARE.finditer(words):

@@ -166,7 +166,6 @@ async def _install_runtime(http: httpx.AsyncClient, archive: _Asset, target: Pat
         try:
             await asyncio.shield(unpacked)
         except asyncio.CancelledError:
-            # Keep the archive and install lock until the worker stops using them.
             with suppress(Exception):
                 await unpacked
             raise

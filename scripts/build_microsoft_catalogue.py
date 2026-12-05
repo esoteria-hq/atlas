@@ -1,6 +1,6 @@
 """Builds atlas/integrations/catalogues/microsoft.json from Microsoft's published OpenAPI
-description of Graph v1.0: the operations on the rep's own mail, calendar, files (SharePoint's too),
-contacts, To Do, OneNote and Teams, as `SearchMicrosoftMethods` and `RunMicrosoftMethod` read them.
+description of Graph v1.0: the operations on the user's own mail, calendar, files (SharePoint's
+too), contacts, To Do, OneNote and Teams.
 
 Run by hand when Graph changes (`uv run python scripts/build_microsoft_catalogue.py`), and commit
 the result: Atlas never fetches it at runtime. The source is about 45 MB of YAML, so this takes a
@@ -18,7 +18,7 @@ from catalogue_steps import CATALOGUES, Json, field, short, write_catalogue
 SOURCE = "https://raw.githubusercontent.com/microsoftgraph/msgraph-metadata/master/openapi/v1.0/openapi.yaml"
 OUT = CATALOGUES / "microsoft.json"
 
-# Each product the rep ticks on Microsoft's consent page, and the paths it covers.
+# Each product the user ticks on Microsoft's consent page, and the paths it covers.
 PRODUCTS: list[tuple[str, tuple[str, ...]]] = [
     ("Outlook", ("/me/messages", "/me/mailFolders", "/me/outlook", "/me/sendMail")),
     (
@@ -31,15 +31,14 @@ PRODUCTS: list[tuple[str, tuple[str, ...]]] = [
     ("OneNote", ("/me/onenote",)),
     ("Teams", ("/me/chats", "/me/joinedTeams", "/me/onlineMeetings", "/chats", "/teams")),
 ]
-# Atlas may only read these (SharePoint is asked for with Sites.Read.All), and only a site's
-# files, lists, pages and subsites: the rest is how a site is administered.
+# Atlas only reads these (Sites.Read.All), and only a site's files, lists, pages and subsites.
 _READ_ONLY = ("/sites",)
 _SITE_ADMIN = re.compile(
     r"/termStores?\b|/contentTypes|/columns|/externalColumns|/createdByUser|/lastModifiedByUser"
     r"|/getByPath|/getActivitiesByInterval|/getApplicableContentTypes|/permissions|/onenote"
     r"|/subscriptions"
 )
-# Too many operations for too little use, or not for a rep.
+# Too many operations for too little use, or not for a user.
 _LEFT_OUT = re.compile(
     r"/workbook/|/\$ref|/\$count|/\$value$|/extensions|/multiValueExtendedProperties"
     r"|/singleValueExtendedProperties|/thumbnails|/analytics|/retentionLabel|/tabs|/installedApps"
@@ -48,7 +47,7 @@ _LEFT_OUT = re.compile(
 _MAX_SEGMENTS = 7
 _ABOUT, _FIELD = 300, 100
 _METHODS = ("get", "post", "patch", "put", "delete")
-# Words a rep would use for what an operation does, which its summary doesn't say.
+# Words a user would use for what an operation does, which its summary doesn't say.
 HINTS: dict[str, str] = {
     "me.todo.lists.CreateTasks": "add create new task todo to-do reminder",
     "me.onlineMeetings.ListTranscripts": "meeting transcript transcripts notes what was said",
@@ -128,7 +127,6 @@ def _operation(
 
 
 def _body(operation: Json, schemas: Json) -> Json:
-    """One level of the request body: each field's type and what it is."""
     content = operation.get("requestBody", {}).get("content", {}).get("application/json", {})
     schema: Json = content.get("schema", {})
     if "$ref" in schema:

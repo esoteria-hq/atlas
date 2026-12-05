@@ -1,11 +1,7 @@
 """Google's shipped catalogue of Workspace API methods (`catalogues/google.json`, built by
-`scripts/build_google_catalogue.py`), with which methods only read, which change only what the
-rep sees (labels; new files of their own), what Atlas never does (deleting or trashing, and Gmail
-settings or calendar sharing, which change who receives the user's mail or can act for them), what
-it writes only on a file it made (a Drive comment or reply), and which edits destroy what a file
-holds (a Sheets batch deleting a tab, rows or a range), so keep their card. Outbound mail uses the
-native email Send card. The catalogue also carries the tips the model needs to edit Docs, Sheets
-and Slides safely."""
+`scripts/build_google_catalogue.py`), with which methods only read, which change only what the user
+sees, what Atlas never does, what it writes only on a file it made, and which edits destroy what a
+file holds; and the tips the model needs to edit Docs, Sheets and Slides safely."""
 
 import functools
 import json
@@ -27,7 +23,7 @@ _READS = frozenset(
         "sheets.spreadsheets.values.batchGetByDataFilter",
     }
 )
-# Changes to the rep's own labels, which nobody else sees.
+# Changes to the user's own labels, which nobody else sees.
 _OWN = frozenset(
     {
         "gmail.users.messages.modify",
@@ -38,7 +34,7 @@ _OWN = frozenset(
         "gmail.users.labels.update",
     }
 )
-# Methods that make a file in the rep's Drive: the answer's id field, and the file's link.
+# Methods that make a file in the user's Drive: the answer's id field, and the file's link.
 _MAKES = {
     "docs.documents.create": ("documentId", "https://docs.google.com/document/d/{}/edit"),
     "sheets.spreadsheets.create": (
@@ -60,9 +56,8 @@ _EDITS = {
     "sheets.spreadsheets.values.append": "spreadsheetId",
     "sheets.spreadsheets.values.batchUpdate": "spreadsheetId",
 }
-# Comments and replies, which Google lets Atlas write only on a file it made (drive.file), by the
-# parameter naming the file (docs/adr/2026-11-05-google-drive-is-read-only-plus-atlas-files.md).
-# Deleting one is refused like any delete.
+# Comments and replies, which Google lets Atlas write only on a file it made (drive.file)
+# (docs/adr/2026-11-05-google-drive-is-read-only-plus-atlas-files.md).
 _MADE_ONLY = {
     "drive.comments.create": "fileId",
     "drive.comments.update": "fileId",
@@ -77,10 +72,8 @@ COMMENT_REFUSAL = (
 # revision it was worked out from, so Google refuses it once the file has changed.
 _GUARDED = frozenset({"docs.documents.batchUpdate", "slides.presentations.batchUpdate"})
 _POSITION_FREE = frozenset({"replaceAllText"})
-# Edits whose batch may carry requests that delete what the file holds, by the requests' names: in
-# a sheet any delete (a tab, rows or columns, a range, a named range); in a doc a tab; in slides a
-# slide or shape. Such a batch is a destructive delete, which keeps its card (the floor). Deleting
-# text in a doc or on a slide is how text is edited, so it stays an ordinary edit.
+# Edits whose batch may carry requests that delete what the file holds: such a batch is a
+# destructive delete, which keeps its card (the floor).
 _DELETES_WITHIN: dict[str, re.Pattern[str]] = {
     "sheets.spreadsheets.batchUpdate": re.compile(r"delete\w*"),
     "docs.documents.batchUpdate": re.compile(r"deleteTab"),

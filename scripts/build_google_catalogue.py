@@ -13,7 +13,7 @@ from catalogue_steps import CATALOGUES, Json, field, short, write_catalogue
 
 OUT = CATALOGUES / "google.json"
 
-# Each API, its version, and the product the rep ticks for it on Google's consent page.
+# Each API, its version, and the product the user ticks for it on Google's consent page.
 APIS: dict[str, tuple[str, str]] = {
     "gmail": ("v1", "Gmail"),
     "calendar": ("v3", "Calendar"),
@@ -27,7 +27,7 @@ APIS: dict[str, tuple[str, str]] = {
     "chat": ("v1", "Chat"),
     "forms": ("v1", "Forms"),
 }
-# Words a rep would use for what a generic method does, which its own description doesn't say.
+# Words a user would use for what a generic method does, which its own description doesn't say.
 HINTS: dict[str, str] = {
     "sheets.spreadsheets.batchUpdate": (
         "format formatting bold italic colour color font style borders merge sort filter add"
@@ -112,7 +112,6 @@ def _method(api: str, base: str, method: Json) -> Json:
 
 
 def _schema(schema: Json) -> Json:
-    """One level of a request body: each field's type and what it is."""
     fields: Json = {}
     for name, described in schema.get("properties", {}).items():
         kind = described.get("type") or described.get("$ref", "object")

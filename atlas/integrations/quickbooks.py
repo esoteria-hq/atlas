@@ -1,19 +1,10 @@
 """QuickBooks Online, through Intuit's REST accounting API (`finance_api`), connected by a
-QuickBooks admin with Esoteria's Intuit app (`.scratch/finance-connections/catalogue.md`, QuickBooks
-Online): Intuit's OAuth 2.0 authorization code (no PKCE: a confidential client, its secret in the
-key file, the code exchanged by HTTP Basic), asking for the accounting scope and OpenID's to say who
-signed in, never QuickBooks Payments'. Intuit sends the browser back with the company's `realmId`
-beside the code (`Tokens.company`); the connection is that company and who signed in (OpenID's
-userinfo `sub`), named by the company's name, its API at the company's own address
-(`CrmAccount.address`, `/v3/company/<realmId>` on production's host, or the sandbox's on a profile
-set to it, which Esoteria's development keys alone reach). Access lasts an hour; the refresh token
-is new on every refresh. Removing the connection revokes it at Intuit.
-
-Every request asks for JSON at one pinned minor version, and keeps within QuickBooks' limits for the
-company: 10 requests a second and 500 a minute. A busy answer (429) is waited out for the minute
-Intuit asks. Every POST of a change carries `requestid`, QuickBooks' idempotency, made from its
-Finance card's id. Amounts come as decimal numbers of the record's currency (its `CurrencyRef`, a
-report's header currency, or for items the company's home currency) and become Atlas's money."""
+QuickBooks admin with Esoteria's Intuit app: Intuit's OAuth 2.0 authorization code (no PKCE, a
+confidential client), asking for the accounting scope and OpenID's, never QuickBooks Payments'. The
+connection is the company Intuit returns (`realmId`) and who signed in. Access lasts an hour; the
+refresh token is new on every refresh. Every request keeps within 10 a second and 500 a minute for
+the company, and every POST of a change carries `requestid`, QuickBooks' idempotency, made from its
+Finance card's id."""
 
 import base64
 from dataclasses import dataclass
@@ -234,7 +225,6 @@ def _money(value: object, currency: str | None) -> object:
 
 
 def _report(report: Json, currency: str) -> Json:
-    """A report with each value in its money columns (ColType `Money`) as Atlas's money."""
     columns = cast(list[Json], cast(Json, report.get("Columns") or {}).get("Column") or [])
     kinds = [str(column.get("ColType") or "") for column in columns]
 
@@ -333,7 +323,6 @@ def _problem(response: httpx.Response) -> ProviderError:
 
 
 def _fault_words(answer: Json) -> str:
-    """QuickBooks' own words for a refusal: each error's message and detail."""
     fault = cast(Json, answer.get("Fault") or {})
     said: list[str] = []
     for error in cast(list[Json], fault.get("Error") or []):

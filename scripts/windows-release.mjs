@@ -1,6 +1,5 @@
-// What a Windows release adds to electron-builder's: how it is signed, from the settings given, and
-// what its NSIS installer carries beyond electron-builder's own (docs/specs/2026-10-10-desktop-updates-and-releases.md,
-// Signing a Windows release).
+// What a Windows release adds to electron-builder's: how it is signed and what its NSIS installer
+// carries (docs/specs/2026-10-10-desktop-updates-and-releases.md, Signing a Windows release).
 
 const PUBLISHER = "ATLAS_WINDOWS_PUBLISHER";
 
@@ -25,11 +24,9 @@ const WAYS = {
   },
 };
 
-/** Whether the release is signed and electron-builder's `win` options for it. Signed only when
- * every setting of one way is given, with ATLAS_WINDOWS_PUBLISHER, the name the updater then holds
- * each later update's signature to. Unsigned, no publisher reaches the app's app-update.yml, so the
- * updater checks none: a publisher there with no signature would refuse every update. Throws on
- * settings half given, or on a publisher without a signature. */
+/** Whether the release is signed and electron-builder's `win` options for it. Unsigned, no
+ * publisher reaches app-update.yml: one there with no signature would refuse every update. Throws
+ * on settings half given, or on a publisher without a signature. */
 export function windowsSigning(env) {
   const given = (name) => Boolean(env[name]);
   const started = Object.values(WAYS).filter((way) => way.settings.some(given));
@@ -44,11 +41,8 @@ export function windowsSigning(env) {
   return { signed: true, win: { verifyUpdateCodeSignature: true, ...way.win(env) } };
 }
 
-/** The Electron fuses a build gets, or null for Electron's defaults. A Windows release turns off
- * running Atlas as Node and Node's options and inspector, so nothing can run its own code as Atlas,
- * and loads only its app.asar, checked against the digest sealed in Atlas.exe. A smoke build
- * stays open for verify-atlas, which drives it through the inspector; a Mac or Linux release
- * keeps the defaults until its own package is proven with them. */
+/** The Electron fuses a build gets, or null for Electron's defaults: a Windows release turns off
+ * running Atlas as Node and loads only its checked app.asar. */
 export function releaseFuses(platform, release) {
   if (platform !== "win32" || !release) return null;
   return {

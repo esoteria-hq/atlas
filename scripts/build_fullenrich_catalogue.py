@@ -1,11 +1,5 @@
 """Builds atlas/integrations/catalogues/fullenrich.json from FullEnrich's published OpenAPI
-description of its API v2 (`https://docs.fullenrich.com/api/v2/reference/openapi.yaml`): each
-method under the API's base (`https://app.fullenrich.com/api/v2`), its id the description's
-`operationId`, its path and query parameters, and its JSON body's fields one level down, a list of
-objects showing what each holds (an enrichment's contacts and the fields each asks for).
-
-Left out: every `webhook_url` and `webhook_events` field (they have FullEnrich send its results to
-another address); results are read by polling instead.
+description of its API v2 (`https://docs.fullenrich.com/api/v2/reference/openapi.yaml`).
 
 Run by hand when FullEnrich's API changes (`uv run python scripts/build_fullenrich_catalogue.py`),
 and commit the result: Atlas never fetches it at runtime.
@@ -35,7 +29,7 @@ LEFT_OUT_FIELDS = frozenset({"webhook_url", "webhook_events"})
 READING_POSTS = frozenset(
     {"postPeopleSearch", "postCompanySearch", "postPeopleLookup", "postCompanyLookup"}
 )
-# Words a rep would use for what a method does, which FullEnrich's don't say.
+# Words a user would use for what a method does, which FullEnrich's don't say.
 HINTS: dict[str, str] = {
     "postContactBulkEnrich": "find someone's work email personal email mobile phone number"
     " enrich contacts",
@@ -96,7 +90,6 @@ def _entry(path: str, method: str, operation: Json, schemas: Json) -> Json:
 
 
 def _about(operation: Json, more: str) -> str:
-    """Its summary, its description and what more Atlas says of it, as sentences."""
     parts = (str(operation.get("summary") or ""), str(operation.get("description") or ""), more)
     said = [_short(part, _ABOUT) for part in parts if part.strip()]
     return _short(" ".join(f"{part}." for part in said), _ABOUT)
@@ -119,8 +112,6 @@ def _parameters(operation: Json) -> Json:
 
 
 def _body(operation: Json, schemas: Json) -> Json:
-    """The request body's fields, one level, each "type: what it is" (cut short) and what each item
-    of a list holds (whole), less those left out."""
     content = cast(Json, cast(Json, operation.get("requestBody") or {}).get("content") or {})
     asked = cast(Json, content.get("application/json") or {})
     schema = _resolved(cast(Json, asked.get("schema") or {}), schemas)
@@ -136,8 +127,6 @@ def _body(operation: Json, schemas: Json) -> Json:
 
 
 def _each(listed: Json, schemas: Json) -> str:
-    """What each item of a list of objects holds, as `each {a, b, c: [x | y]}`; empty for any
-    other field."""
     items = _resolved(cast(Json, listed.get("items") or {}), schemas)
     if listed.get("type") != "array" or not items.get("properties"):
         return ""
@@ -161,8 +150,6 @@ def _resolved(schema: Json, schemas: Json) -> Json:
 
 
 def _short(text: str, limit: int) -> str:
-    """`catalogue_steps.short`, less a closing full stop and with a Markdown link as its words:
-    FullEnrich's descriptions carry both, and `_about` adds its own full stops."""
     flat = re.sub(r"\s+", " ", str(text)).strip().removesuffix(".").strip()
     flat = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", flat)
     return flat if len(flat) <= limit else flat[: limit - 1].rstrip() + "…"

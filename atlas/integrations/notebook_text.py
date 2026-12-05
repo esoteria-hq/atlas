@@ -64,7 +64,6 @@ def _output(output: Json) -> str:
 
 
 def _fenced(text: str, language: str) -> str:
-    """Fenced longer than any run of backticks inside, so the text can't close it."""
     fence = "```"
     while fence in text:
         fence += "`"
@@ -80,7 +79,6 @@ def _language(metadata: object) -> str:
 
 
 def _joined(source: object) -> str:
-    """A notebook keeps text as one string or a list of lines."""
     if isinstance(source, str):
         return source
     return "".join(str(line) for line in json_list(source))

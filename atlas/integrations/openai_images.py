@@ -34,9 +34,7 @@ REFERENCE_TYPES = frozenset({"image/png", "image/jpeg", "image/webp"})
 _TOKENS_PER_RATE = 1_000_000
 # A picture takes a few minutes at most.
 _WAIT_SECONDS = 300.0
-# What a call is reserved at before it is sent: every character of the description a text token,
-# and at most this many tokens a reference picture and for the picture made. The usage OpenAI
-# reports settles it.
+# What a call is reserved at before it is sent; the usage OpenAI reports settles it.
 _MOST_TOKENS_A_REFERENCE = 6_000
 _MOST_TOKENS_MADE = 10_000
 
@@ -57,8 +55,7 @@ class Price:
         return float(total / _TOKENS_PER_RATE)
 
 
-# OpenAI's list prices, read 2026-11-02 (developers.openai.com/api/docs/pricing). A model has no
-# text output rate listed; any output token is billed here at the picture rate.
+# OpenAI's list prices (developers.openai.com/api/docs/pricing); output tokens at the picture rate.
 PRICES: Mapping[str, Price] = {
     "gpt-image-2": Price(Decimal("5.00"), Decimal("8.00"), Decimal("30.00")),
 }

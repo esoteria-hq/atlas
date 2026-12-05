@@ -1,4 +1,4 @@
-"""The rep's task-owned cloud computer: authenticated transport, wake/turn ordering and fences."""
+"""The user's task-owned cloud computer: authenticated transport, wake/turn ordering and fences."""
 
 import asyncio
 import logging
@@ -143,7 +143,7 @@ def _task(asker: Asker) -> dict[str, Any]:
 
 
 class CloudComputer:
-    """One rep's cloud computer at `address`, sending `key` with every request. `wait` is how it
+    """One user's cloud computer at `address`, sending `key` with every request. `wait` is how it
     waits between asks for its turn or for it to wake (tests record instead of sleeping);
     `waker` wakes it, when it sleeps when idle (the server's machine broker)."""
 
@@ -171,9 +171,7 @@ class CloudComputer:
         self._clock = clock
         self._wait = wait
         self._open_screen = open_screen or WebSocketScreen.opener(address, key)
-        # The sessions holding (or last holding) the browser, with their run's trigger.
         self._holding: dict[str, Asker] = {}
-        # When each session last acted on a page (`ACTS_ON_PAGE`), on `clock`.
         self._acted: dict[str, float] = {}
         self._claims: dict[str, int] = {}
         self._storage_policy: tuple[int, int] | None = None
@@ -514,7 +512,6 @@ class CloudComputer:
             )
         except (httpx.ConnectError, httpx.ConnectTimeout) as error:
             if self.wake_recovery.enabled:
-                # A connect gives up seconds after it began: a wake since then is newer news.
                 if self._wakes == wakes:
                     self._known_asleep = True
                 raise Asleep(pending) from error
@@ -744,11 +741,10 @@ class CloudComputer:
             clock=self._clock,
         )
         if path.startswith(("/browser/", "/computer/")) and response.status_code != 401:
-            self._holding[asker.session_id] = asker  # past the key, it had its turn
+            self._holding[asker.session_id] = asker
         if response.status_code == CHROME_CANT_START:
             note_chrome_cant_start(chrome_refused())
         if response.status_code == 409 and path in SCREEN_ON_REFUSAL:
-            # On the task's Screen still, for private Take over, or as the user holds it.
             held = await screens.screen_holder(self._http, asker.task_id)
             ready = ComputerUpdate("ready", task_id=asker.task_id)
             self.updates.tell(asker.session_id, ready, learnt=held)

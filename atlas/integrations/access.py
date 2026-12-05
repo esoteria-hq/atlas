@@ -1,11 +1,6 @@
-"""Fresh access tokens for the rep's connections, refreshed one at a time per connection, each
-provider its own way (`Refresh`).
-
-Two runs that need a fresh token at once make one refresh, in one process or across two (`atlas
-serve` and `atlas worker` each refresh, under the connection's `TokensLock`): the second waits
-for the first and uses what it stored, which matters where each refresh token works once (Slack,
-Microsoft). A reconnect while a refresh is out wins: the refresh's tokens are dropped. A refresh
-the provider refuses as signed out means the user must reconnect.
+"""Fresh access tokens for the user's connections, refreshed one at a time per connection, each
+provider its own way (`Refresh`). Two runs that need a fresh token at once make one refresh, even
+across processes, which matters where each refresh token works once (Slack, Microsoft).
 """
 
 import asyncio
@@ -31,8 +26,7 @@ _LOCK_LOOK_SECONDS = 0.1
 
 class Refresh(Protocol):
     """A provider's way of refreshing a connection's tokens, `now` being Unix seconds. Raises
-    oauth.SignedOut when the rep's sign-in is gone, OAuthError for any other refusal (the
-    provider busy or failing: tried again later, the connection left as it is)."""
+    oauth.SignedOut when the user's sign-in is gone, OAuthError for any other refusal."""
 
     def __call__(
         self, app: OAuthApp, http: httpx.AsyncClient, tokens: Tokens, *, now: float
@@ -59,10 +53,9 @@ class Access:
         refused: str | None = None,
     ) -> str:
         """An access token for the connection that is good for at least another minute,
-        `refresh`ed when it isn't; `in_logs` is how logs name the connection (its provider, and
-        in Slack its workspace's id; never its address). With `refused`, the provider just
-        refused that token: a newer one is returned, refreshed unless another run already did.
-        Raises ProviderError (`needs_reconnect`: the rep must connect the account again)."""
+        `refresh`ed when it isn't; `in_logs` is how logs name the connection. With `refused`, the
+        provider just refused that token: a newer one is returned, refreshed unless another run
+        already did. Raises ProviderError (`needs_reconnect`: the user must connect again)."""
         async with self._locks.setdefault(connection_id, asyncio.Lock()):
             tokens = _stored(connection_id)
             if _usable(tokens, now=now, refused=refused):
@@ -85,7 +78,6 @@ class Access:
 
     @asynccontextmanager
     async def _held(self, connection_id: str) -> AsyncGenerator[None]:
-        """The connection's tokens lock, waited for while another process holds it."""
         lock = TokensLock(connection_id)
         while not lock.take():
             await self._wait(_LOCK_LOOK_SECONDS)
@@ -103,8 +95,6 @@ def _stored(connection_id: str) -> Tokens:
 
 
 def _usable(tokens: Tokens, *, now: float, refused: str | None) -> bool:
-    """Whether the stored access token will do: good for another minute, or, when the provider
-    just refused one, a newer one than that."""
     if refused is not None:
         return tokens.access_token != refused
     return tokens.expires_at is None or tokens.expires_at - now > _MARGIN_SECONDS

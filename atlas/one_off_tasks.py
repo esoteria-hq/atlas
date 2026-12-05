@@ -1,14 +1,8 @@
 """The engine's one-off background tasks, every kind under one owner: work started beside a request
-or a loop's pass that nobody awaits (a chat's title, a recording's transcript, a Rolodex page's
-overview, a card's action carried out). Forget everything stops each kind that reads the user's
-data, waits, and then writes (`hold`): those going are cancelled, and one started while it runs is
-cancelled before it begins. The kinds that go on (`GOES_ON_THROUGH_FORGET`) carry on what the user
-asked for or touch only what Forget everything keeps; while one writes the user's data (a card's
-action through the tools, `writing`), Forget everything waits for that write to end first, and
-one that begins writing while it runs writes nothing then and can wait for it to finish
-(`forget_finished`). The engine's stop cancels them all (`aclose`).
-Nothing else in the engine starts a task nobody awaits: `scripts/check_background_tasks.py`
-fails one started any other way (docs/adr/2026-11-09-engine-services-declare-what-they-need.md)."""
+or a loop's pass that nobody awaits. Forget everything stops each kind that reads the user's data
+(`hold`) but those that go on (`GOES_ON_THROUGH_FORGET`); the engine's stop cancels them all
+(`aclose`). `scripts/check_background_tasks.py` fails a task started any other way
+(docs/adr/2026-11-09-engine-services-declare-what-they-need.md)."""
 
 import asyncio
 import logging
@@ -52,13 +46,8 @@ type OneOffKind = Literal[
     "device_sign_in",
 ]
 
-# The kinds Forget everything leaves going. A card's action is what the user decided, and stopping
-# it partway could leave their app half changed or a send unknown; a reply or an answer waits only
-# for a run to end, and the run it starts next waits for Forget everything to finish
-# (`store.forget_hold`); a file's pages are drawn from the user's files and kept with them, which
-# Forget everything keeps; a sign-in by code is the user's own and writes only a connection,
-# which it keeps too. Every other kind reads the user's data, waits, then writes, so it is
-# stopped.
+# The kinds Forget everything leaves going: each carries on what the user decided or asked for, or
+# writes only what Forget everything keeps.
 GOES_ON_THROUGH_FORGET: frozenset[OneOffKind] = frozenset(
     {"card_action", "reply_after_run", "answer_after_run", "page_drawing", "device_sign_in"}
 )
@@ -82,9 +71,7 @@ class OneOffTasks:
         self._going: dict[asyncio.Task[Any], _OneOff] = {}
         self._held = False
         self._closed = False
-        # What starts again once Forget everything has finished: the `again` of each cut off.
         self._cut_off: list[Callable[[], object]] = []
-        # Each write of the user's data going now (`writing`), done once it ends, with its task.
         self._writing: dict[asyncio.Future[None], asyncio.Task[Any] | None] = {}
 
     def spawn[T](
@@ -114,12 +101,9 @@ class OneOffTasks:
 
     @asynccontextmanager
     async def writing(self) -> AsyncGenerator[None]:
-        """The running task writes the user's data meanwhile (a card's action carried out through
-        the tools: a held Rolodex write, a CRM change read back into its page). Forget everything,
-        beginning, waits for this block to end before it deletes anything, so nothing written here
-        outlives the delete; the rest of the task goes on unwaited (a rate limit, a run ending, a
-        later look). Begun while Forget everything runs, it raises `ForgetEverythingRuns` and
-        writes nothing; the task may wait for it to finish (`forget_finished`) and begin again."""
+        """The running task writes the user's data meanwhile. Forget everything, beginning, waits
+        for this block to end before it deletes anything; begun while Forget everything runs, it
+        raises `ForgetEverythingRuns` and writes nothing."""
         if self._held:
             raise ForgetEverythingRuns("Forget everything is running, so Atlas changed nothing.")
         ended = asyncio.get_running_loop().create_future()

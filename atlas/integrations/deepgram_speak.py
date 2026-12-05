@@ -14,8 +14,7 @@ SPEAK_URL = "https://api.deepgram.com/v1/speak"
 # Deepgram refuses more than this many characters a request (413).
 MOST_CHARACTERS = 2_000
 MEDIA_TYPE = "audio/mpeg"
-# Aura-2's pay-as-you-go list price, read 2026-11-04 on deepgram.com/pricing: $0.030 per 1,000
-# characters of input text.
+# Aura-2's pay-as-you-go list price on deepgram.com/pricing: $0.030 per 1,000 characters.
 _PRICE_PER_CHARACTER = Decimal("0.030") / 1_000
 _TIMEOUT = httpx.Timeout(60.0, connect=10.0)
 

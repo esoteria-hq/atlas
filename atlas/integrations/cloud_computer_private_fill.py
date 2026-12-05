@@ -1,14 +1,7 @@
 """Private values on their way into a page on the cloud computer, and the receipt that comes back.
-
-A saved password, a code the user typed into a Secure Form: the engine holds each in memory only,
-as a `PrivateValue` (its text shows nothing of it, and it has no JSON, pickled or copied form), and
-`private_fill_body` is its one way out: the body of the cloud computer's fill-private request
-(`PrivateFillRequest` in `cloud_computer/cloud_computer/contracts_private_fill.py`), which the
-service types into the page itself. Each names its kind (the Secure Form's), and the service types
-a password only into a password field and no other secret into a search box or a text area. Only a
-receipt per field comes back (docs/adr/2026-10-29-sign-ins-are-saved-once-for-every-task.md).
-Before a Secure Form is shown, `PrivateFills.preflight` checks the same targets on the live page,
-with no values at all.
+A saved password or a code the user typed into a Secure Form is held in memory only, as a
+`PrivateValue`, and `private_fill_body` is its one way out
+(docs/adr/2026-10-29-sign-ins-are-saved-once-for-every-task.md).
 """
 
 from collections.abc import Awaitable, Callable, Sequence

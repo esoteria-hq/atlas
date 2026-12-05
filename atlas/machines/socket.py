@@ -1,7 +1,6 @@
 """The broker's Unix socket: any local user may connect, and the kernel says who did (peer
 credentials, never the request), so root and each profile's own Linux user (`atlas-<name>`) are
-answered and anyone else refused. One JSON line in, one JSON line out (Old Atlas's
-sandbox-broker pattern, `docs/old-atlas.md`)."""
+answered and anyone else refused. Pattern: old Atlas's sandbox broker."""
 
 import asyncio
 import contextlib
@@ -23,7 +22,6 @@ logger = logging.getLogger(__name__)
 _REFUSED = "Only root and Atlas's profiles may use the machine broker."
 type Answer = Callable[[Caller, dict[str, Any]], Awaitable[dict[str, Any]]]
 _LONGEST_REQUEST = 4 * 1024 * 1024
-# Users named like a profile that aren't one (infra/server/provision-ec2.sh makes them).
 _NOT_PROFILES = frozenset({"atlas-gateway"})
 
 
@@ -61,7 +59,7 @@ async def serve_broker(
                 reply = {"error": str(error)}
             writer.write(json.dumps(reply).encode() + b"\n")
             await writer.drain()
-        except (OSError, ValueError) as error:  # the connection, or a line over the limit
+        except (OSError, ValueError) as error:
             logger.warning("a broker request failed: %s", error)
         finally:
             writer.close()
@@ -87,13 +85,11 @@ async def serve_broker(
 async def _answered_first(
     replying: asyncio.Future[dict[str, Any]], reader: asyncio.StreamReader
 ) -> bool:
-    """Whether `replying` ended before its asker hung up (one line in, so anything more read is
-    the end); else it is cancelled."""
     hung_up = asyncio.ensure_future(reader.read(1))
     try:
         await asyncio.wait({replying, hung_up}, return_when=asyncio.FIRST_COMPLETED)
     except asyncio.CancelledError:
-        replying.cancel()  # the broker is stopping
+        replying.cancel()
         raise
     finally:
         hung_up.cancel()
@@ -105,7 +101,6 @@ async def _answered_first(
 
 
 def _op(line: bytes) -> object:
-    """The op `line` asks for; None when it isn't a JSON object."""
     try:
         request: object = json.loads(line)
     except ValueError:
@@ -126,7 +121,6 @@ def _peer_uid(connection: socket.socket) -> int:
             socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i")
         )
         return struct.unpack("3i", credentials)[1]
-    # macOS, in development: LOCAL_PEERCRED (level SOL_LOCAL, 0) gives a struct xucred, whose
-    # uid follows its version.
+    # macOS: LOCAL_PEERCRED (SOL_LOCAL, 0) gives a struct xucred, whose uid follows its version.
     credentials = connection.getsockopt(0, 1, 76)
     return struct.unpack_from("2I", credentials)[1]

@@ -1,16 +1,8 @@
-"""Link (Stripe's agent wallet), through its REST API at api.link.com
-(`.scratch/finance-connections/catalogue.md`, Link): the rep's own Link wallet, connected with
-Esoteria's confidential Link client (its id and secret, and Esoteria's Stripe publishable key, in
-the key file): OAuth 2.0 authorization code with PKCE (S256) at login.link.com, asking for
-`payment_methods.agentic` (purchases) and `userinfo:read`. Access lasts an hour; the refresh token
-is new on every refresh. Removing the connection revokes its sign-in at Link.
-
-Link pays only for customers in the US and Canada. Atlas reads two things here as a finance app
-(`me`: who the rep is in Link and their agent spending limits; `payment_methods_list`: the cards in
-their wallet, each a brand and last four digits) and changes nothing through `ProposeFinanceChange`:
-buying is `RequestCardPurchase`'s, through Link's spend requests (`link_spend`), each answered by
-the user's Allow or Deny in Link. With config.yaml's `finance.link.test` on, every spend request is
-made in Link's test mode, which hands over test cards and charges nothing.
+"""Link (Stripe's agent wallet), through its REST API at api.link.com: the user's own Link wallet,
+connected with Esoteria's confidential Link client, OAuth 2.0 with PKCE at login.link.com. Access
+lasts an hour; the refresh token is new on every refresh. Link pays only for customers in the US
+and Canada. Buying is `RequestCardPurchase`'s, through Link's spend requests (`link_spend`); with
+config.yaml's `finance.link.test` on, every spend request is made in Link's test mode.
 """
 
 from typing import Any, cast
@@ -34,7 +26,7 @@ AUTHORIZE_URL = "https://login.link.com/auth"
 TOKEN_URL = "https://login.link.com/auth/token"
 REVOKE_URL = "https://login.link.com/auth/revoke"
 API = "https://api.link.com"
-# Purchases with a one-time card, and who the rep is with their limits.
+# Purchases with a one-time card, and who the user is with their limits.
 PAYMENTS_SCOPE = "payment_methods.agentic"
 SCOPES = (PAYMENTS_SCOPE, "userinfo:read")
 REGION = "Link pays only for customers in the US and Canada."
@@ -151,7 +143,7 @@ async def revoke(app: OAuthApp, http: httpx.AsyncClient, tokens: Tokens) -> None
 
 
 async def account(http: httpx.AsyncClient, tokens: Tokens) -> Account:
-    """Who signed in to Link (its userinfo). Raises AccountRefused when the rep didn't let Atlas
+    """Who signed in to Link (its userinfo). Raises AccountRefused when the user didn't let Atlas
     ask for cards, OAuthError when Link doesn't say who it is."""
     if tokens.scopes and PAYMENTS_SCOPE not in tokens.scopes:
         raise AccountRefused(
@@ -172,7 +164,7 @@ async def account(http: httpx.AsyncClient, tokens: Tokens) -> Account:
 
 
 async def send(http: httpx.AsyncClient, token: str, request: Request, *, once: str | None) -> Json:
-    """Link's answer to one request, as the rep: JSON both ways. Raises ProviderError
+    """Link's answer to one request, as the user: JSON both ways. Raises ProviderError
     (`token_refused` for a 401, `not_allowed`, `not_found`, `rate_limited`, `failed` with Link's
     words and status), httpx errors when Link doesn't answer."""
     given = {k: v for k, v in request.params.items() if v is not None}

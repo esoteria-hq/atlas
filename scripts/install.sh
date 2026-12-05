@@ -6,10 +6,7 @@
 #   curl -fsSL …/install.sh | bash -s -- --from ~/code/atlas --cloud-computer docker
 #
 # It never asks anything, so a program (the Mac app's first launch) can run it as a person does.
-# On Linux with no systemd user session (a container, WSL without systemd) it starts the engine
-# and Atlas's Chrome itself, and `atlas-service start` in its folder starts them after a restart.
-# Running it again updates the code and its packages and restarts the engine; the profile's data
-# and keys are never replaced. Written for macOS's /bin/bash 3.2 and both BSD and GNU tools.
+# Written for macOS's /bin/bash 3.2 and both BSD and GNU tools.
 #
 # Exit codes: 0 done; 1 a step failed (its lines are in install.log); 2 a flag it doesn't know;
 # 3 a program it needs is missing; 4 this computer isn't one it supports; 5 another install is
@@ -31,8 +28,7 @@ MAC_APP_URL=https://downloads.esoteria.ai/atlas/stable/darwin/universal/Atlas-la
 # Each Linux chip's feed folder, beside its newest AppImage (scripts/publish_desktop.py).
 LINUX_APP_FEEDS=https://downloads.esoteria.ai/atlas/stable/linux
 LINUX_APP_PLACE="$HOME/Applications/Atlas.AppImage"
-# The keys a Linux feed must be signed by: desktop/build/linux-update-keys.pem as it is, copied here
-# because this script runs on its own (tests/scripts/test_install_linux_app.py holds them equal).
+# desktop/build/linux-update-keys.pem as it is, since this script runs on its own.
 LINUX_UPDATE_KEYS='# The Ed25519 public keys a Linux update feed must be signed by, one PEM block each
 # (docs/adr/2026-12-04-linux-updates-are-signed-by-esoterias-release-key.md). The app is built
 # with them, scripts/publish_desktop.py checks each signature against them before it publishes,
@@ -48,8 +44,7 @@ CHROME_LABEL=ai.esoteria.atlas.chrome
 CHROME_UNIT="atlas-chrome.service"
 CHROME_PORT=8791
 CHROME_VERSION=158.0.8127.88
-# The Codex the app installs for the ChatGPT plan, into ~/.local/bin as Codex's own installer does
-# (codex_program.KNOWN_GOOD, desktop/src/main/self-hosting/plan-installs.ts).
+# The Codex the app installs for the ChatGPT plan (codex_program.KNOWN_GOOD).
 CODEX_VERSION=0.172.0
 ESOTERIA_APPS="GOOGLE_DESKTOP_CLIENT_ID GOOGLE_DESKTOP_CLIENT_SECRET MS_DESKTOP_CLIENT_ID SLACK_DESKTOP_CLIENT_ID LINEAR_DESKTOP_CLIENT_ID ATLAS_GITHUB_DESKTOP_CLIENT_ID"
 
@@ -268,9 +263,8 @@ link_command() {
   put_command_on_path
 }
 
-# A new terminal's PATH comes from its login shell's startup files, never from this script's: the
-# app runs it with ~/.local/bin added. A Mac's Terminal starts zsh as a login shell, which reads
-# all four of zsh's files; a login bash reads only the first of its three that exists.
+# A new terminal's PATH comes from its login shell's startup files: a Mac's Terminal starts zsh as a
+# login shell, which reads all four of zsh's files; a login bash reads only the first of its three.
 put_command_on_path() {
   case "${SHELL:-}" in
     */zsh) login=.zprofile; read_too=".zshenv .zshrc .zlogin" ;;
@@ -310,9 +304,7 @@ except Exception:
 print("" if value is None else str(value).lower() if isinstance(value, bool) else value)' "${2:-$client}" "$1" </dev/null 2>/dev/null
 }
 
-# Whether client file $1 names this computer's own engine: self-hosted, at a loopback address, as
-# atlas connect tells (connect_command.on_this_computer). One at another address is the app's
-# choice of Atlas on another computer.
+# Whether client file $1 names this computer's own engine: self-hosted, at a loopback address.
 names_this_engine() {
   "$python" -c 'import ipaddress, json, sys
 from urllib.parse import urlsplit
@@ -337,10 +329,8 @@ with open(os.open(staged, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as
 os.replace(staged, path)' "$1" "$address" </dev/null || fail 1 "couldn't point $1 at $address."
 }
 
-# The profile: made self-hosted the first time; one that exists keeps its data and keys. While the
-# app here uses Atlas on another computer, client.json is that one's and stays, and the app keeps
-# this computer's own aside in client-here.json, which follows this engine instead. engine_client
-# names the file that holds this engine's token.
+# The profile: made self-hosted the first time; one that exists keeps its data and keys.
+# engine_client names the file that holds this engine's token.
 set_up_profile() {
   say_step profile "Setting up your Atlas profile in $atlas_home"
   mkdir -p "$atlas_home" && chmod 700 "$atlas_home"
@@ -374,8 +364,7 @@ set_up_profile() {
 }
 
 # The Vault's key, made once in the profile's key file (keys.env) and never replaced: what the
-# Vault seals (the user's own AI key, a pasted Claude token, saved logins) opens only with it.
-# The same rule as the server's ATLAS_VAULT_KEY in /etc/atlas/keys.env.
+# Vault seals opens only with it.
 make_vault_key() {
   keys="$atlas_home/keys.env"
   grep -q '^ATLAS_VAULT_KEY=.' "$keys" 2>/dev/null && return 0
@@ -393,11 +382,9 @@ os.chmod(path, 0o600)' "$keys" </dev/null || fail 1 "couldn't make your Vault's 
   say_note "Made your Vault's key in $keys. Keep a copy: what your Vault holds opens only with it."
 }
 
-# The IDs of Esoteria's desktop apps for Google and Microsoft, which only the signed Mac app carries
-# (docs/adr/2026-12-04-the-signed-mac-app-carries-esoterias-desktop-app-ids.md), kept in keys.env
-# where the engine reads them. Each given name replaces its own line; every other line stays.
-# The LaunchAgent's shell sources the file, so an ID holding anything a shell reads as code is
-# left out.
+# The IDs of Esoteria's desktop apps, kept in keys.env where the engine reads them
+# (docs/adr/2026-12-04-the-signed-mac-app-carries-esoterias-desktop-app-ids.md). The LaunchAgent's
+# shell sources the file, so an ID holding anything a shell reads as code is left out.
 keep_esoteria_apps() {
   given=""
   for name in $ESOTERIA_APPS; do
@@ -480,9 +467,8 @@ mac_plist() {
 mac_logs() { echo "$HOME/Library/Logs/Atlas"; }
 linux_unit() { echo "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/$LINUX_UNIT"; }
 
-# launchd and atlas-service never rotate a log, so each service runs through this: it becomes the
-# service, keeping its process id and signals, and a reader it leaves behind writes what the
-# service and its children say to log $1, moving it aside at 5 MB and keeping three old ones.
+# launchd and atlas-service never rotate a log, so each service runs through this writer, which
+# moves log $1 aside at 5 MB and keeps three old ones.
 write_log_writer() {
   cat >"$install_dir/log-writer" <<'EOF'
 """Runs a command with its output in a log that stays within 20 MB, for scripts/install.sh.
@@ -551,10 +537,8 @@ write_mac_service() {
   logs=$(mac_logs)
   mkdir -p "$(dirname "$plist")" "$logs"
   write_log_writer
-  # launchd has no EnvironmentFile, and `launchctl print` shows a job's environment, so the plist
-  # holds no key: a shell reads the profile's keys.env and then becomes the engine (exec), so
-  # launchd still holds the engine's own process. The log writer becomes it too; launchd's own
-  # output path is the same log, for a shell or writer that can't start to say why there.
+  # launchd has no EnvironmentFile and `launchctl print` shows a job's environment, so the plist
+  # holds no key: a shell reads keys.env and then becomes the engine (exec).
   cat >"$plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -621,10 +605,8 @@ WantedBy=default.target
 EOF
 }
 
-# Whether this login has a systemd user session to keep Atlas running: its manager answers. A
-# container, WSL without systemd and a distribution with another init have none, so Atlas runs as
-# processes the installer starts (atlas-service). su and sudo -u leave XDG_RUNTIME_DIR unset though
-# the user's manager may run, as Hermes Agent found.
+# Whether this login has a systemd user session: its manager answers. su and sudo -u leave
+# XDG_RUNTIME_DIR unset though the user's manager may run.
 systemd_user_session() {
   command -v systemctl >/dev/null 2>&1 || return 1
   if [ -z "${XDG_RUNTIME_DIR:-}" ] && [ -O "/run/user/$(id -u)" ]; then
@@ -894,10 +876,8 @@ signed_by_esoteria() {
   return "$verified"
 }
 
-# The app on Linux: the AppImage the feed names for this chip, the one the app updates itself from
-# (docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md), kept only when Esoteria's release key
-# signed the feed and the AppImage's SHA-512 is the feed's, then put in ~/Applications with an entry
-# in the apps menu. A feed that doesn't download is a note; one that isn't Esoteria's stops here.
+# The app on Linux, the AppImage the feed names for this chip
+# (docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md), kept only when Esoteria's key signed it.
 get_linux_app() {
   linux_app=$LINUX_APP_PLACE
   if [ -x "$linux_app" ]; then
@@ -910,8 +890,6 @@ get_linux_app() {
   [ "$chip" = arm64 ] && feed=latest-linux-arm64.yml
   scratch=$(mktemp -d "${TMPDIR:-/tmp}/atlas-app.XXXXXX") || return 0
   if quietly curl -fL --retry 3 -o "$scratch/feed.yml" "$LINUX_APP_FEEDS/$chip/$feed"; then
-    # A release from before Linux feeds were signed has no signature beside its feed: Atlas is
-    # installed and the app waits for a signed release.
     if ! quietly curl -fL --retry 3 -o "$scratch/feed.yml.sig" "$LINUX_APP_FEEDS/$chip/$feed.sig"; then
       rm -rf "$scratch"
       say_note "The newest Atlas app for Linux isn't signed yet, so it wasn't installed. Run this installer again after the next release to get it."
@@ -1047,13 +1025,10 @@ show_connect_code() {
   fi
 }
 
-# Atlas's Chrome (.scratch/eso-621/spec.md): the cloud computer's own service run on this
-# computer, browser only, headless on a profile of its own in $atlas_home/atlas-chrome, on
-# 127.0.0.1:$chrome_port (choose_chrome_port) behind the key `atlas chrome set-up` makes. It
-# starts before the engine, which reads its config line at start. A failure leaves the engine to run without it (exit 10).
+# Atlas's Chrome: the cloud computer's own service run on this computer, browser only, headless,
+# behind the key `atlas chrome set-up` makes. Failing, it leaves the engine without it (exit 10).
 
-# Chrome for Testing's build for this computer and its zip's SHA-256 (measured 2026-11-30).
-# There is none for ARM64 Linux.
+# Chrome for Testing's build for this computer and its zip's SHA-256; there is none for ARM64 Linux.
 chrome_for_testing() {
   case "$os-$arch" in
     macos-aarch64) echo "mac-arm64 6caf16b007aafaf6d4a4db252262be8ebbf0d91a2af005257e388996dbe463d6" ;;
@@ -1064,9 +1039,6 @@ chrome_for_testing() {
 
 # Ubuntu 23.10 and later let only a program its AppArmor names make an unprivileged user
 # namespace, which Chrome's sandbox needs: Chrome for Testing aborts there ("No usable sandbox!").
-# Ubuntu names Google Chrome's own package, which also brings a setuid sandbox, so that starts.
-# A container reads its host's setting, but its own rules decide: on such a host, Docker's
-# defaults stop every Chrome's sandbox, and with --cap-add=SYS_ADMIN any Chrome's starts.
 userns_restricted() {
   [ "$os" = linux ] && ! in_container &&
     [ "$(PATH="$PATH:/usr/sbin:/sbin" sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1 ]
@@ -1100,12 +1072,8 @@ snap_chrome() {
   [ "$(head -c 2 "$1" 2>/dev/null)" = '#!' ] && grep -q '/snap/' "$1" 2>/dev/null
 }
 
-# Whether Chrome $1 starts with its sandbox on: headless, on a throwaway profile, never with
-# --no-sandbox, since Atlas browses pages nobody checked. chrome_said is this trial's: empty when
-# it starts, else the line it stopped on (a fatal error, a missing sandbox, which Debian's Chromium
-# says as an error, or a library it couldn't load), a missing sandbox's without Chrome's advice to
-# turn it off; chrome_tried is the Chrome that said it. It runs in a subshell that writes no core
-# file and keeps the shell's own "Aborted" line off the screen.
+# Whether Chrome $1 starts with its sandbox on, headless on a throwaway profile, never with
+# --no-sandbox; chrome_said is empty when it starts, else the line it stopped on.
 chrome_starts() {
   chrome_said=""
   trial=$(mktemp -d "${TMPDIR:-/tmp}/atlas-chrome-trial.XXXXXX") || return 1
@@ -1146,9 +1114,7 @@ installed_chrome_found() {
   return 1
 }
 
-# Unpacks zip $1 into folder $2 with unzip, or on Linux with none (a minimal Debian or Ubuntu)
-# with Atlas's own Python, keeping each file's mode. A Mac always has unzip, which keeps the app
-# bundle's links.
+# Unpacks zip $1 into folder $2 with unzip, or on Linux with none with Atlas's own Python.
 # shellcheck disable=SC2317 # reached through quietly
 unpack_zip() {
   if command -v unzip >/dev/null 2>&1; then
@@ -1195,11 +1161,8 @@ how_to_get_chrome() {
   esac
 }
 
-# The Debian and Ubuntu packages that hold every library Chrome for Testing loads (ldd on it in a
-# bare ubuntu:24.04, 2026-12-03), GTK for the window Take over shows, and fonts for the pages it
-# draws. Debian 13 and Ubuntu 24.04 renamed those marked @ for 64-bit time (t64); the releases
-# before kept the old names. Each list installed and started Chrome for Testing on its release
-# (ubuntu:24.04, debian:bookworm).
+# The Debian and Ubuntu packages that hold every library Chrome for Testing loads; Debian 13 and
+# Ubuntu 24.04 renamed those marked @ for 64-bit time (t64).
 CHROME_LIBRARY_PACKAGES="fonts-liberation libasound2@ libatk-bridge2.0-0@ libatk1.0-0@ libatspi2.0-0@ libcairo2 libcups2@ libdbus-1-3 libexpat1 libgbm1 libglib2.0-0@ libgtk-3-0@ libnspr4 libnss3 libpango-1.0-0 libx11-6 libxcb1 libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2"
 BEFORE_T64="stretch buster bullseye bookworm bionic focal jammy kinetic lunar mantic"
 CHROME_LIBRARIES_WORDS="Atlas can't browse the web yet: Atlas's Chrome can't start, as this computer lacks libraries it needs."
@@ -1224,13 +1187,7 @@ how_to_get_libraries() {
 }
 
 # Sets chrome to the Chrome the service runs: an installed one, else Chrome for Testing, fetched
-# once. Where user namespaces are restricted none is fetched, since it couldn't start, and
-# chrome_problem is blocked. On Linux the one chosen has started once (chrome_starts), so a Chrome
-# that can't start here is said at install with Chrome's reason, or as blocked when its sandbox
-# stopped it, never found by the user's first web ask; in a container, whose own settings stop
-# every Chrome's sandbox alike, as contained, with nothing fetched after an installed one. Where
-# Chrome for Testing has no build (ARM64 Linux), an installed Chrome's reason is the last word,
-# and with none installed chrome_problem is missing.
+# once. On Linux the one chosen has started once (chrome_starts), else chrome_problem says why.
 get_chrome() {
   chrome=""
   chrome_said=""
@@ -1481,13 +1438,8 @@ still_runs() {
   return "$runs"
 }
 
-# A run that fails to set Atlas's Chrome up while its service names a Chrome that can no longer
-# run (Google Chrome removed since) takes that service away, so nothing serves from a Chrome
-# that's gone, and points the engine at no Atlas's Chrome (`atlas chrome off`), as a first install
-# whose Chrome failed leaves it; --no-browser does too, service or none. A service whose Chrome
-# still runs (a download or a set-up that failed this once, or a service this run just set up that
-# was slow to answer) stays for systemd or launchd to retry. The profile and key stay, so a run
-# once Chrome works sets it up again with the user's sign-ins.
+# A run that fails to set Atlas's Chrome up takes away a service whose Chrome can no longer run;
+# one whose Chrome still runs stays for systemd or launchd to retry. The profile and key stay.
 stop_atlas_chrome() {
   remove_atlas_chrome
   (cd "$atlas_home" && quietly env ATLAS_HOME="$atlas_home" "$atlas" chrome off) ||

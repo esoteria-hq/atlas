@@ -1,32 +1,10 @@
 """Signing in to an MCP server the MCP way, for a provider that takes no client of Esoteria's
 (Apollo, and each app of the apps table that signs in through its MCP server, or through its API
-where the vendor's authorization server registers clients the same way: Tomba's): the server's
-protected-resource metadata names its authorization server, whose metadata names its endpoints;
-the profile registers itself there as a public client (dynamic client registration: no secret,
-PKCE S256) with the sign-in's return address (keeping the secret a server gives it anyway,
-Day.ai's, and sending it with every token and revocation request, as `client_secret_post`), or,
-where the server registers no clients but reads a client's description (a client ID metadata
-document: Affinity's), is known there by the address of Esoteria's client description naming that
-return address (`atlas.client_description`, served by the gateway), or, where it does neither
-(Asana's), signs in as the client Esoteria registered with the vendor, its id and secret from the
-key file (the secret never kept in the profile), and keeps which in its credentials folder for
-every later sign-in.
-Esoteria's client is used wherever the app's entry names one; otherwise registration wins wherever
-the server offers it, so a server that takes both (TheirStack's) is registered with. The consent
-page and every token request name the MCP server as their `resource`: the resource its metadata
-names when that is the server's address or a part of it (Hunter names its host), as the MCP SDKs
-ask, else the server's address; an app's API names one only where its metadata does (Tomba's names
-none, so none is asked). The authorization server's metadata must name the issuer it was asked of
-(an empty path the same as `/`, as RFC 3986 has it: Dropcontact's names its host with a closing
-slash), or the one the provider says it names instead (Prospeo's). A server that gives no refresh
-token (Anymail Finder's) is registered for codes alone, and its sign-in lasts until its access runs
-out or is refused: then the rep reconnects.
-
-A registration is kept for each return address the profile has signed in from (the gateway's,
-or the engine's own in development), and each connection's tokens name the client they were
-issued to, so a new return address never breaks an older connection's refresh. A server at the
-rep's own address (n8n's) is registered with for that address alone: two reps' instances, or
-one rep's two, never share a client.
+where the vendor's authorization server registers clients the same way): the profile registers
+itself as a public client (dynamic client registration, PKCE S256), or is known by Esoteria's
+client description (`atlas.client_description`), or signs in as the client Esoteria registered with
+the vendor. A registration is kept for each return address, and each connection's tokens name the
+client they were issued to, so a new return address never breaks an older connection's refresh.
 """
 
 import json
@@ -42,7 +20,7 @@ from atlas.integrations.json_shapes import json_object
 from atlas.integrations.oauth import OAuthError, SignedOut, lasting
 from atlas.integrations.tokens import Tokens, write_private
 
-# The refusals of a refresh that mean the rep's sign-in, or the profile's registration, is gone.
+# The refusals of a refresh that mean the user's sign-in, or the profile's registration, is gone.
 _SIGNED_OUT = frozenset({"invalid_grant", "invalid_client", "unauthorized_client"})
 _ENDPOINTS = ("authorization_endpoint", "token_endpoint")
 
@@ -52,7 +30,7 @@ class McpServer:
     """One provider's MCP server and what Atlas asks of its sign-in."""
 
     provider: str
-    # As the rep knows it, for messages: "Apollo".
+    # As the user knows it, for messages: "Apollo".
     name: str
     # The MCP server's address, which every token is asked for unless its metadata names a part.
     resource: str
@@ -68,7 +46,7 @@ class McpServer:
     refreshes: bool = True
     refresh_optional: bool = False
     resource_metadata_url: str | None = None
-    # The address the rep gave, for a server at the rep's own address (n8n's), whose registration
+    # The address the user gave, for a server at the user's own address (n8n's), whose registration
     # is kept for it alone; None for a server of the provider's own.
     at: str | None = None
     # Whether every sign-in request names `resource` where its protected-resource metadata names
@@ -91,9 +69,6 @@ class McpServer:
 
 @dataclass(frozen=True)
 class _Registration:
-    """What the profile keeps of its registration: the authorization server's endpoints, and
-    its client for each return address."""
-
     authorization_endpoint: str
     token_endpoint: str
     revocation_endpoint: str | None
@@ -241,10 +216,6 @@ async def _register(
     redirect_uri: str,
     registration: _Registration | None,
 ) -> _Registration:
-    """Register the profile's client for `redirect_uri`, beside those it has, and keep it: as
-    Esoteria's client where the app's entry names one (its secret not kept), else by dynamic
-    registration where the server offers it, else by Esoteria's client description where the
-    server reads one."""
     resource, issuer = await _protected_resource(server, http)
     metadata = await _metadata(server, http, issuer)
     registration_endpoint = metadata.get("registration_endpoint")
@@ -309,9 +280,6 @@ async def _register(
 async def _registered(
     server: McpServer, http: httpx.AsyncClient, endpoint: str, redirect_uri: str
 ) -> tuple[str, str | None]:
-    """The client id the server's dynamic registration gives a public client returning to
-    `redirect_uri`, and the secret it gives that client anyway, if it gives one. Raises
-    OAuthError."""
     body: dict[str, Any] = {
         "client_name": "Atlas",
         "redirect_uris": [redirect_uri],
@@ -333,8 +301,6 @@ async def _registered(
 
 
 async def _metadata(server: McpServer, http: httpx.AsyncClient, issuer: str) -> dict[str, Any]:
-    """The authorization server's metadata, its consent and token endpoints https. Raises
-    OAuthError."""
     metadata = _answer(await http.get(_well_known(issuer, "oauth-authorization-server")))
     named = metadata.get("issuer")
     if not any(_same_issuer(named, asked) for asked in (issuer, server.issuer_named or issuer)):
@@ -345,10 +311,6 @@ async def _metadata(server: McpServer, http: httpx.AsyncClient, issuer: str) -> 
 
 
 async def _protected_resource(server: McpServer, http: httpx.AsyncClient) -> tuple[str | None, str]:
-    """The resource and authorization server the MCP server's protected-resource metadata names
-    (at its own path, then at the host's root); the server's address (none, for an app's API) and
-    known issuer where it names none. A resource that isn't the address or a part of it is not
-    taken."""
     origin = urlsplit(server.resource)
     for url in (
         server.resource_metadata_url,
@@ -391,8 +353,6 @@ def _rooted(url: str) -> str:
 
 
 def _secret(server: McpServer, registration: _Registration, client_id: str) -> dict[str, str]:
-    """A token or revocation request's `client_secret`, where `client_id` has one: Esoteria's
-    client's from the key file (never kept in the profile), or one the server gave anyway."""
     if server.client is not None and server.client[0] == client_id:
         return {"client_secret": server.client[1]}
     secret = registration.secrets.get(client_id)
@@ -400,7 +360,6 @@ def _secret(server: McpServer, registration: _Registration, client_id: str) -> d
 
 
 def _naming(resource: str | None) -> dict[str, str]:
-    """A sign-in request's `resource`, where it names one."""
     return {"resource": resource} if resource is not None else {}
 
 
@@ -419,13 +378,11 @@ def _resource(server: McpServer, named: object) -> str | None:
 
 
 def _well_known(url: str, name: str) -> str:
-    """The well-known address of `name` for `url`, its path kept after the name (RFC 8414)."""
     parts = urlsplit(url)
     return f"{parts.scheme}://{parts.netloc}/.well-known/{name}{parts.path.rstrip('/')}"
 
 
 def _load(server: McpServer) -> _Registration | None:
-    """The profile's registration with the server; None when it has none."""
     try:
         kept = paths.sign_in_registration(server.provider, server.at)
         stored = json_object(json.loads(kept.read_text()))
@@ -438,7 +395,6 @@ def _load(server: McpServer) -> _Registration | None:
         token_endpoint=str(stored.get("token_endpoint", "")),
         revocation_endpoint=revocation if isinstance(revocation, str) else None,
         clients={str(uri): str(client) for uri, client in clients.items()},
-        # A registration kept before resources were kept asked for the server's address.
         resource=resource if isinstance(resource, str) else _unnamed(server),
         secrets={str(client): str(secret) for client, secret in secrets.items()},
         scopes=tuple(str(scope) for scope in stored.get("scopes", [])),
@@ -453,9 +409,6 @@ def _tokens(
     before: Tokens | None = None,
     refreshes: bool = True,
 ) -> Tokens:
-    """The tokens a token answer gives. Without a refresh token, a sign-in's access lasts as long
-    as the answer says, or until it is refused when it says nothing; a server that refreshes must
-    send one with a sign-in. Raises OAuthError."""
     access, refreshed = answer.get("access_token"), answer.get("refresh_token")
     if not isinstance(access, str):
         raise OAuthError("no_access_token", "The provider sent no access token.")
@@ -476,7 +429,6 @@ def _tokens(
 
 
 def _answer(response: httpx.Response) -> dict[str, Any]:
-    """A sign-in server's JSON answer; raises OAuthError with its error code when it refused."""
     try:
         body: object = response.json()
     except ValueError:

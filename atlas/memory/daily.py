@@ -1,17 +1,5 @@
 """The daily files: what Atlas learned each day, one learning a line, in
 `memories/daily/YYYY-MM-DD.jsonl` (`paths.daily_file`), the day the user's own (their time zone).
-
-A line is the learning (the words its memory line was written with), its file and section, a
-stable learning id, and what it was learned from (`Said`): the user's exact words or the message
-it came from, where (chat, Compose, a card discussion, an email, Slack, What Atlas knows, a
-Glance) with the message and session ids, when, and its status (you said; heard, not yet kept;
-handed to the Rolodex; a heard one later kept or dismissed). A heard learning also names who said
-it, one from the user's own email whom it went to and its subject, one from the user's own Slack
-message the channel it was in or whom it went to, and one from what the user typed in a Glance
-its app, window title and address. Only the memory writer (`atlas.memory.store`,
-`atlas.memory.heard`) appends or changes a status, under its lock. Daily files are never in the
-prompt: `RecallMemory` searches them (`atlas.memory.learnings.search`), and What Atlas knows'
-Recently learned and Heard, not yet kept read them.
 """
 
 import json
@@ -40,7 +28,6 @@ logger = logging.getLogger(__name__)
 
 # A message's words are kept up to this many characters: enough to show what was said.
 WORDS_KEPT = 2_000
-# Where a learning came from, beside the words themselves (`Said.evidence_texts`).
 _SOURCE_FIELDS = ("heard_from", "to", "subject", "channel", "app", "title", "url")
 _DAY_FILE = re.compile(r"^(\d{4}-\d{2}-\d{2})\.jsonl$")
 
@@ -48,15 +35,8 @@ _DAY_FILE = re.compile(r"^(\d{4}-\d{2}-\d{2})\.jsonl$")
 @dataclass(frozen=True)
 class Said:
     """What a learning was learned from. `at` is aware, in the user's time zone: its date names
-    the day's file, and its time, kept in a line's evidence, orders what was said that day.
-    `words` are the user's exact words, or the message the learning came from; `heard_from` who
-    wrote that message, when someone else did and Atlas knows who; `inferred` when the user didn't
-    say it outright and the memory upkeep read it from what they said; `to` and `subject`, for an
-    email the user sent, whom it went to (names, else addresses) and its subject; `to` or
-    `channel`, for a Slack message the user wrote, the people of its DM or its channel
-    (`#deals`); `app`, `title` and `url`, for what the user typed in a Glance, the app, the
-    window's title and the page's address; so where it came from can be shown without reading it
-    again."""
+    the day's file. `words` are the user's exact words, or the message the learning came from;
+    `inferred` when the memory upkeep read it from what they said."""
 
     where: Where
     words: str
@@ -121,8 +101,6 @@ def recorded(learning: str, target: Target, section: Section, said: Said) -> Lea
 
 
 def _kept(said: Said) -> Said:
-    """`said` as a daily line keeps it: its words bounded and masked, and no key in where it came
-    from either (an email's subject, a window's title or address)."""
     fields = {name: masked(value) for name in _SOURCE_FIELDS if (value := getattr(said, name))}
     return replace(said, words=kept_words(said.words), **fields)
 
@@ -219,11 +197,8 @@ def set_status(learning: Learned, status: Status) -> None:
 
 def forget_holding(forgotten: Callable[[str], bool], learnings: Collection[str]) -> None:
     """Take out of every daily file each learning whose words or the words it was learned from
-    are `forgotten`, and the `learnings` named (a forgotten line's own): the user's Forget. A
-    learning that stays keeps nothing `forgotten` of where it came from (who said it, an email's
-    subject, a window's title; `_SOURCE_FIELDS`): that field is emptied. A line that can't be read
-    stays. Only the memory writer calls it, under its lock. Raises OSError when a file can't be
-    rewritten."""
+    are `forgotten`, and the `learnings` named: the user's Forget. Only the memory writer calls
+    it, under its lock. Raises OSError when a file can't be rewritten."""
     for on in days():
         path = paths.daily_file(on)
         lines = records(path.read_text(encoding="utf-8"))
@@ -244,8 +219,6 @@ def holding(forgotten: Callable[[str], bool]) -> bool:
 def _forgotten(
     line: str, forgotten: Callable[[str], bool], learnings: Collection[str]
 ) -> str | None:
-    """The record `line` as a Forget leaves it: None when its learning goes, its source fields
-    that are `forgotten` emptied when it stays, as it is when it holds nothing forgotten."""
     held = _parsed(line)
     if held is None:
         return line

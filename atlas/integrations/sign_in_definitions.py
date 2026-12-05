@@ -85,9 +85,9 @@ class Definition:
     """What Atlas does with one provider, on any server."""
 
     app: Callable[..., OAuthApp]
-    # The key file's names for the client ID and secret `app` is made from (old Atlas's names),
-    # and any more of Esoteria's its sign-in needs (Link's publishable key), each given to `app`
-    # in order; None for a provider that takes no client of Esoteria's, always set up.
+    # The key file's names for the client ID and secret `app` is made from, and any more of
+    # Esoteria's its sign-in needs (Link's publishable key); None for a provider that takes no
+    # client of Esoteria's.
     secrets: tuple[str, ...] | None
     # Its sign-in: the consent page, and exchanging the code the page gives for tokens.
     consent: ConsentPage

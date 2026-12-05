@@ -19,8 +19,6 @@ CRM_APPS: tuple[App, ...] = (
         name="Attio",
         what="Records, notes and lists",
         shelf="crm",
-        # Attio's metadata names app.attio.com as its sign-in server and these scopes (2026-10-12);
-        # Atlas asks all three, as the MCP SDKs do.
         route=McpRoute("https://mcp.attio.com/mcp", scopes=("mcp", "offline_access", "openid")),
         connects_by="sign_in",
         reads=(
@@ -28,11 +26,9 @@ CRM_APPS: tuple[App, ...] = (
             " meetings and calls on them"
         ),
         may_change="Changes to your records, lists, notes and tasks you ask for",
-        # Attio's `whoami` answers in TOON, not JSON, and its fields aren't published, so Atlas
-        # reads no account from it: Attio keeps one connection.
+        # Attio's `whoami` answers in TOON with unpublished fields: Attio keeps one connection.
         who_signed_in=None,
-        # Attio's 42 tools (docs.attio.com/mcp/overview, 2026-10-12): those that only read. Its
-        # answers are TOON, passed on as the text they are.
+        # Attio's answers are TOON, passed on as the text they are.
         free=(
             "list-objects",
             "search-records",
@@ -59,8 +55,7 @@ CRM_APPS: tuple[App, ...] = (
             "run-basic-report",
             "query-particle-sql",
         ),
-        # Its merge and deletes; `update-list` also changes who may see a list (old Atlas left it
-        # out too); who is in the workspace and its teams is the rep's admin's.
+        # `update-list` also changes who may see a list.
         never=(
             "merge-records",
             "delete-comment",
@@ -75,20 +70,15 @@ CRM_APPS: tuple[App, ...] = (
         name="Close",
         what="Leads and deals, with their activity",
         shelf="crm",
-        # Close's metadata names api.close.com as its sign-in server (2026-10-12). Its updates
-        # exist only at its destructive level, which includes the other two; deletes are refused
-        # by the sheet.
+        # Close's updates exist only at its destructive level, which includes the other two.
         route=McpRoute(
             "https://mcp.close.com/mcp", scopes=("mcp.write_destructive", "offline_access")
         ),
         connects_by="sign_in",
         reads="your leads, contacts, opportunities, tasks, notes and their activity",
         may_change="Changes to your leads, contacts, opportunities, tasks and notes you ask for",
-        # Close's `org_info` says who the rep is, but how its answer is laid out isn't published:
-        # Close keeps one connection.
+        # How Close's `org_info` answer is laid out isn't published: Close keeps one connection.
         who_signed_in=None,
-        # Close's read-only tools (developer.close.com/mcp/tools, 2026-10-12), but those of
-        # billing, members and roles, and the proposing of a voice agent's change.
         free=(
             "activity_search",
             "aggregation",
@@ -151,7 +141,6 @@ CRM_APPS: tuple[App, ...] = (
             "search",
         ),
         never=(
-            # Its deletes.
             "delete_address",
             "delete_call_task",
             "delete_contact",
@@ -167,7 +156,6 @@ CRM_APPS: tuple[App, ...] = (
             "delete_pipeline",
             "delete_sms_template",
             "delete_task",
-            # Its members, groups of users, roles and billing.
             "org_users",
             "find_memberships",
             "fetch_membership",
@@ -179,8 +167,7 @@ CRM_APPS: tuple[App, ...] = (
             "get_ai_credit_usage",
             "find_invoices",
             "fetch_invoice",
-            # As old Atlas left out: calls and its voice agent (which phones people), workflows
-            # (Close's sequences, which email people) and email drafts (Atlas drafts its own way).
+            # Calls and its voice agent phone people; workflows (Close's sequences) email people.
             "schedule_voice_agent_call",
             "propose_voice_agent_update",
             "apply_voice_agent_update",
@@ -196,18 +183,14 @@ CRM_APPS: tuple[App, ...] = (
         name="folk",
         what="People, companies and deals",
         shelf="crm",
-        # folk's metadata names Stytch's server at api.stytch.folk.app and no scopes
-        # (2026-10-12); a refresh token comes only with `offline_access`.
+        # folk gives a refresh token only with `offline_access`.
         route=McpRoute("https://mcp.folk.app/mcp", scopes=("openid", "offline_access")),
         connects_by="sign_in",
         reads="your people, companies, deals, notes, tasks and interactions",
         may_change="Changes to your people, companies, deals, notes and tasks you ask for",
-        # folk's `folk_get_current_user` answers the workspace user's id, email and fullName
-        # (developer.folk.app/mcp/tools, 2026-10-12).
         who_signed_in=WhoSignedIn(
             "folk_get_current_user", account=("id",), address="email", name=("fullName",)
         ),
-        # folk's 37 tools (developer.folk.app/mcp/tools, 2026-10-12): those that only read.
         free=(
             "folk_get_current_user",
             "folk_get_workspace_structure",
@@ -226,8 +209,7 @@ CRM_APPS: tuple[App, ...] = (
             "folk_search_tasks",
             "folk_get_task",
         ),
-        # folk deletes nothing through its server; who is in a group, their role there and who
-        # may see it (a change of visibility resets its members) are the rep's to change.
+        # A change of a folk group's visibility resets its members.
         never=(
             "folk_list_group_members",
             "folk_add_group_member",
@@ -241,21 +223,15 @@ CRM_APPS: tuple[App, ...] = (
         name="Streak",
         what="Pipelines in Gmail",
         shelf="crm",
-        # Streak's metadata names its MCP address as its own sign-in server and no scopes
-        # (2026-10-12).
         route=McpRoute("https://api.streak.com/mcp"),
         connects_by="sign_in",
-        # Streak's MCP server works on its Pro, Pro+ and Enterprise plans
-        # (support.streak.com/en/articles/13931874, 2026-10-12).
         reads=(
             "your pipelines, boxes, contacts, organizations and their timelines (needs a Streak"
             " Pro plan or above)"
         ),
         may_change="Changes to your boxes, stages, fields, contacts and comments you ask for",
-        # Streak publishes no tool list, so none known says who signed in: Streak keeps one
-        # connection.
+        # Streak publishes no tool list, so none known says who signed in.
         who_signed_in=None,
-        # The one read old Atlas reviewed; Streak's feedback reaches Streak's people.
         free=("filter_boxes",),
         never=("feedback",),
     ),
@@ -264,8 +240,7 @@ CRM_APPS: tuple[App, ...] = (
         name="Day.ai",
         what="People and deals, with their meetings",
         shelf="crm",
-        # Day.ai's metadata names day.ai as its sign-in server and its one scope (2026-10-12). Its
-        # registration gives a secret its token endpoint asks for, as its SDK's sign-in shows.
+        # Day.ai's registration gives a secret its token endpoint asks for.
         route=McpRoute("https://day.ai/api/mcp", scopes=("assistant:*:use",)),
         connects_by="sign_in",
         reads=(
@@ -276,17 +251,13 @@ CRM_APPS: tuple[App, ...] = (
             "Changes to your records, tasks, pages and lists you ask for, emails you ask Atlas to"
             " send, and campaigns, which start drafting only on your yes"
         ),
-        # Day.ai's `whoami` says who the rep is, but its answer's fields aren't published: Day.ai
-        # keeps one connection (each sign-in is for the workspace and assistant the rep picks).
+        # How Day.ai's `whoami` answer is laid out isn't published: Day.ai keeps one connection.
         who_signed_in=None,
         switched_off=(
             "Day.ai's Acceptable Use Policy, (l): automated access needs Day.ai's prior written"
             " consent (old Atlas's terms review, 2026-09-29)."
         ),
-        # Day.ai's 78 tools on its Professional plan (github.com/day-ai/day-ai-sdk TOOLS.md,
-        # 2026-10-07): those that only read (not its widgets, which it calls read-only but which
-        # add to a dashboard), and old Atlas's reviewed read of other plans. Its campaign members
-        # are the people a campaign writes to, not the workspace's.
+        # Day.ai's widgets, which it calls read-only, add to a dashboard, so they aren't free.
         free=(
             *("search_objects", "read_crm_schema", "read_object_history", "read_property_history"),
             *("resolve_dates", "whoami", "get_share_url", "get_meeting_recording_context"),
@@ -298,23 +269,15 @@ CRM_APPS: tuple[App, ...] = (
             *("get_import_progress", "get_import_errors", "get_import_members"),
             *("get_imports_by_object_type", "analyze_pipeline_metrics"),
         ),
-        # A campaign member's status and notes; and, on the plans that have them, sending an
-        # email or notifying the rep, each run when the rep asks, as any change the rep asks for
-        # is (docs/adr/2026-10-10-the-reps-request-authorizes-execution.md).
+        # docs/adr/2026-10-10-the-reps-request-authorizes-execution.md
         changes=("update_campaign_member", "send_email", "send_notification"),
-        # Starting a campaign's drafting for all its members (its "launch" mode, the default),
-        # whose drafts its people then get.
+        # Drafting a campaign for all its members (its default "launch" mode) mails its people.
         launches=(LaunchAction("draft_campaign_outreach", campaign="campaignId"),),
         never=(
-            # Who is in the workspace, its AI instruction, and Day.ai's own assistant: its
-            # settings and skills, as old Atlas left them out.
             *("manage_workspace_members", "manage_workspace_instructions", "assistant_settings"),
             *("manage_skills", "activate_skill", "deactivate_skill"),
-            # Its email sharing rules and Slack connection are the rep's settings; email drafts
-            # Atlas writes its own way (old Atlas left all three out).
             *("open_email_sharing_rules", "connect_slack", "create_email_draft"),
-            # A folder's tool deletes folders too, a campaign's statuses' removes them, and taking
-            # a person out of a campaign is the rep's.
+            # A folder's tool deletes folders too, and a campaign's statuses' tool removes them.
             *("create_or_update_folder", "manage_campaign_member_statuses"),
             "remove_campaign_member",
         ),
@@ -324,12 +287,9 @@ CRM_APPS: tuple[App, ...] = (
         name="Affinity",
         what="People, companies, deals and who knows whom",
         shelf="crm",
-        # Affinity's metadata names login.affinity.co as its sign-in server, which registers no
-        # clients but reads Esoteria's client description, and these scopes, which its server's
-        # challenge asks for together (2026-10-12).
+        # Affinity's sign-in server registers no clients but reads Esoteria's client description.
         route=McpRoute("https://mcp.affinity.co/mcp", scopes=("mcp", "mcp.read", "offline_access")),
         connects_by="sign_in",
-        # Affinity's MCP server works on its Scale, Advanced and Enterprise plans.
         reads=(
             "your people, companies, opportunities and lists, their notes, files, meetings and"
             " reminders, and who on your team knows whom (needs an Affinity Scale plan or above)"
@@ -338,16 +298,13 @@ CRM_APPS: tuple[App, ...] = (
             "Changes to your people, companies, opportunities, lists, notes and reminders you ask"
             " for"
         ),
-        # Affinity's `get_current_user` says who the rep is, but how its answer is laid out isn't
-        # published: Affinity keeps one connection.
+        # How Affinity's `get_current_user` answer is laid out isn't published: one connection.
         who_signed_in=None,
         switched_off=(
             "Affinity's Developer Agreement allows only the uses Affinity approves (2.1.1), no"
             " training AI on its data (3.4) and no sharing keys (3.9) (Esoteria's terms review,"
             " 2026-10-11)."
         ),
-        # Affinity's tools (developer.affinity.co/pages/mcp/available-tools, 2026-10-12): those
-        # that only read.
         free=(
             "get_current_user",
             "search_persons",
@@ -390,8 +347,6 @@ CRM_APPS: tuple[App, ...] = (
             "get_reminders",
             "get_transcript_fragments",
         ),
-        # Its seven deletes and its merges; who is on the rep's team is their admin's; its
-        # feedback reaches Affinity's people.
         never=(
             "delete_person",
             "delete_company",
@@ -411,10 +366,8 @@ CRM_APPS: tuple[App, ...] = (
         name="ActiveCampaign",
         what="Contacts, deals and campaigns",
         shelf="crm",
-        # Each account's MCP server is at its own address, which the rep copies whole from its
-        # Settings, Developer page (https://<account>.activehosted.com/api/agents/mcp/http,
-        # github.com/ActiveCampaign/activecampaign-plugin, 2026-10-12); the rep logs in to their
-        # account and approves Atlas there. Its sign-in server's metadata isn't published.
+        # Each account's MCP server is at its own address, copied whole from its Settings, Developer
+        # page.
         route=McpRoute(""),
         connects_by="address_then_sign_in",
         reads=(
@@ -425,7 +378,7 @@ CRM_APPS: tuple[App, ...] = (
             "Changes to your contacts, lists, tags and deals you ask for, and automations and"
             " campaigns that reach your contacts only on your yes"
         ),
-        # None of its tools says who the rep is: each account keeps one connection.
+        # None of its tools says who signed in: each account keeps one connection.
         who_signed_in=None,
         settings=(
             AppSetting(
@@ -443,8 +396,7 @@ CRM_APPS: tuple[App, ...] = (
             "ActiveCampaign's Terms of Service, 5.1: a third-party app may reach an account only"
             " with ActiveCampaign's prior written consent (old Atlas's terms review, 2026-09-29)."
         ),
-        # ActiveCampaign's 50 tools (developers.activecampaign.com/page/mcp-available-tools,
-        # 2026-10-12): those that only read. It deletes nothing.
+        # ActiveCampaign deletes nothing through its tools.
         free=(
             "list_contacts",
             "get_contact",
@@ -472,17 +424,14 @@ CRM_APPS: tuple[App, ...] = (
             "list_custom_object_schemas",
             "list_custom_object_records",
         ),
-        # None of its documented tools sends or schedules a campaign or broadcast; these names,
-        # after its others', make one it adds wait on a launch card. The arguments' names aren't
-        # published. Adding a contact to an automation is refused by the sales policy.
+        # Names ActiveCampaign may add for sending a campaign, so one it adds waits on a launch
+        # card.
         launches=(
             LaunchAction("send_campaign", campaign="campaign_id"),
             LaunchAction("schedule_campaign", campaign="campaign_id"),
             LaunchAction("send_broadcast", campaign="campaign_id", called="broadcast"),
             LaunchAction("schedule_broadcast", campaign="campaign_id", called="broadcast"),
         ),
-        # The user groups and who may see a list are the account admin's; changing a pipeline
-        # changes who may reach it.
         never=("list_groups", "create_list_group_permission", "update_deal_pipeline"),
     ),
     App(
@@ -490,11 +439,8 @@ CRM_APPS: tuple[App, ...] = (
         name="Copper",
         what="People, companies, leads, deals",
         shelf="crm",
-        # Copper's Developer API (developer.copper.com, 2026-10-12); Copper has no MCP server. Its
-        # sign-in is for an app Copper registers by email (partners@copper.com), with one scope
-        # for the whole API; its token never runs out and comes with no refresh token. Every
-        # request names the API's application, as Copper's Requests page asks of each (its OAuth
-        # page's example names only the token).
+        # Copper has no MCP server; its sign-in is for an app Copper registers by email, with one
+        # scope, and its token never runs out and comes with no refresh token.
         route=ApiRoute(
             "https://api.copper.com/developer_api/v1",
             hosts=("api.copper.com",),
@@ -512,11 +458,9 @@ CRM_APPS: tuple[App, ...] = (
             " logged on them"
         ),
         may_change="Changes to your records, tasks and logged activity you ask for",
-        # `GET /users/me`: Copper's own user id for "me", the rep signed in.
         who_signed_in=WhoSignedIn(
             "getUser", account=("id",), address="email", name=("name",), arguments={"id": "me"}
         ),
-        # Its catalogue's reads (`catalogues/copper.json`), its searches among them, but its users.
         free=(
             "getAccount",
             "getActivity",
@@ -558,8 +502,6 @@ CRM_APPS: tuple[App, ...] = (
             "searchProjects",
             "searchTasks",
         ),
-        # Each record's delete and unrelating two; its users; and the account's custom fields
-        # and activity types, which are its admins' settings.
         never=(
             "deleteActivity",
             "deleteCompany",
@@ -584,10 +526,8 @@ CRM_APPS: tuple[App, ...] = (
         name="Nutshell",
         what="Companies, people and leads",
         shelf="crm",
-        # Nutshell's REST API (developers.nutshell.com, 2026-10-12): HTTP Basic auth, a user's
-        # login email its user name and an API key its password. Its MCP server only reads and
-        # its REST sign-in reaches only a read scope, so Atlas takes a key. Its docs disagree on
-        # which plans have the API, so the tile names none.
+        # Nutshell's MCP server only reads and its REST sign-in reaches only a read scope, so Atlas
+        # takes a key: HTTP Basic auth, a login email its user name and the key its password.
         route=ApiRoute(
             "https://app.nutshell.com/rest",
             hosts=("app.nutshell.com",),
@@ -598,8 +538,7 @@ CRM_APPS: tuple[App, ...] = (
         reads="your companies, people and leads, their activity, notes and tasks, and your"
         " pipelines",
         may_change="Changes to your records, tasks, notes and activity you ask for",
-        # Nutshell publishes no read of the user a key is for; its answers name the instance,
-        # and the login email the rep gives travels with the key.
+        # Nutshell publishes no read of the user a key is for.
         who_signed_in=None,
         key_help=KeyHelp(
             words="In Nutshell, open Setup, then API keys, and create a key. Paste it here with"
@@ -617,7 +556,6 @@ CRM_APPS: tuple[App, ...] = (
                 asked="with_key",
             ),
         ),
-        # Its catalogue's reads (`catalogues/nutshell.json`) but its users and invoices.
         free=(
             *("getAccount", "getActivities", "getActivity", "getActivityTypes", "getAllForms"),
             *("getAllStagesAssociatedWithLead", "getApplicableCustomFields"),
@@ -639,9 +577,7 @@ CRM_APPS: tuple[App, ...] = (
             *("getSavedFilters", "getSingleEdition", "getSingleIndustry", "getTask"),
             *("getTasksAndSalesProcessSteps", "listAllProductCategories", "listOrSearchProducts"),
         ),
-        # Its deletes, though Nutshell keeps what they delete for 30 days; its users; the
-        # account's custom fields, its admins' settings; and its invoices, which its names'
-        # rules refuse anyway (Atlas sends no invoice).
+        # Nutshell keeps what its deletes delete for 30 days.
         never=(
             *("deleteAccount", "deleteContact", "deleteLead", "deleteLeadCompetitorRelationship"),
             *("deleteNote", "deleteProduct", "deleteProductOnLead", "deleteSource", "deleteTag"),

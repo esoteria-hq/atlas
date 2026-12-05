@@ -31,7 +31,6 @@ def word(spec: DocumentSpec, source: bytes) -> bytes:
     module: Any = importlib.import_module("docx")
     document = module.Document(io.BytesIO(source)) if source else module.Document()
     if not source:
-        # A new file's body text is the size asked for; one from a source keeps its own sizes.
         shared: Any = importlib.import_module("docx.shared")
         document.styles["Normal"].font.size = shared.Pt(spec.font_size)
     for paragraph in document.paragraphs:
@@ -79,8 +78,6 @@ def powerpoint(
     module: Any = importlib.import_module("pptx")
     presentation = module.Presentation(io.BytesIO(source)) if source else module.Presentation()
     if spec.mode == "create" and spec.slides:
-        # A new deck from a template deck keeps its layouts, masters and theme, not its sample
-        # slides; an edit of a deck adds to it.
         _drop_slides(presentation)
     for slide in presentation.slides:
         for shape in slide.shapes:
@@ -99,13 +96,10 @@ def powerpoint(
     return out.getvalue()
 
 
-# The placeholders a slide gets from its layout that hold none of its text: a picture's too,
-# since text written there sat in the picture's frame; it holds the slide's picture, or stays on
-# the slide, empty, for the user's.
+# The placeholders a slide gets from its layout that hold none of its text, a picture's too.
 _CHROME = {"DATE", "FOOTER", "SLIDE_NUMBER", "PICTURE"}
 _TITLES = {"TITLE", "CENTER_TITLE", "VERTICAL_TITLE"}
-# A text placeholder shorter than this share of the slide is a heading: one short line over the
-# body beside it (Comparison's). Given a second line, its text ran up over the slide's title.
+# A text placeholder shorter than this share of the slide is a heading: one short line.
 _HEADING = 0.1
 # About as many characters of a heading's 24-point bold as fit an inch of its width: a longer
 # line wraps to a second.
@@ -115,7 +109,6 @@ _HALF = 0.6
 
 
 def _placeholders(placeholders: Any) -> list[Any]:
-    """A slide's or layout's placeholders besides its title, in the layout's order."""
     return sorted(
         (
             shape
@@ -127,8 +120,6 @@ def _placeholders(placeholders: Any) -> list[Any]:
 
 
 def _role(shape: Any, width: int, height: int) -> str:
-    """What a placeholder is for, as a builder fills it: its side (left or right) and its kind
-    (subtitle, heading or body)."""
     kind = shape.placeholder_format.type.name
     if kind == "SUBTITLE":
         role = "subtitle"
@@ -160,7 +151,6 @@ def deck_layouts(content: bytes) -> list[SlideLayout]:
 
 
 def _picture_slots(placeholders: Any) -> list[Any]:
-    """A slide's or layout's picture placeholders, in the layout's order."""
     return sorted(
         (shape for shape in placeholders if shape.placeholder_format.type.name == "PICTURE"),
         key=lambda shape: shape.placeholder_format.idx,
@@ -197,13 +187,6 @@ _CAPTION_LINES = 2
 
 
 def _add_slide(presentation: Any, item: Slide, picture: bytes | None) -> None:
-    """`item` as a new slide on its layout: its title, each placeholder's text in order, a table
-    or a chart in the first body placeholder left empty, its `picture` (the bytes of the picture
-    it names) in the first picture placeholder, and its notes. Every text placeholder left empty
-    is taken off, its title's too, since PowerPoint shows each as "Click to add text"; a
-    picture's given no picture stays for the user's. A slide
-    whose layout has no placeholder besides its title (Title Only) takes its table or chart under
-    the title, and its body lines, at most two, under that."""
     util: Any = importlib.import_module("pptx.util")
     layout = _layout(presentation, item.layout)
     slide = presentation.slides.add_slide(layout)
@@ -276,9 +259,8 @@ def _add_slide(presentation: Any, item: Slide, picture: bytes | None) -> None:
         empty.append(title)
     if item.picture:
         _place_picture(presentation, layout, slide, picture)
-    # A picture's placeholder given no picture stays, empty: the slot the user puts their picture
-    # in, which PowerPoint offers as "add picture" (taken off, the photo slot a user asked for was
-    # gone).
+    # A picture's placeholder given no picture stays, empty: the slot PowerPoint offers as "add
+    # picture".
     for area in empty:
         area._element.getparent().remove(area._element)  # python-pptx has no shape delete
     if item.notes:
@@ -286,9 +268,6 @@ def _add_slide(presentation: Any, item: Slide, picture: bytes | None) -> None:
 
 
 def _place_picture(presentation: Any, layout: Any, slide: Any, picture: bytes | None) -> None:
-    """`picture` in the slide's first picture placeholder, cropped to fill it with its shape
-    kept. Raises ValueError for bytes that aren't a slide's picture and for a layout with no
-    picture placeholder, naming the deck's layouts that have one."""
     if picture is None:
         raise ValueError("The slide's picture wasn't read, so it can't go on the slide.")
     if not a_slide_picture(picture):
@@ -315,8 +294,6 @@ def _place_picture(presentation: Any, layout: Any, slide: Any, picture: bytes | 
 
 
 def _one_line(layout: str, role: str, lines: list[str], wide: int) -> None:
-    """Refuse a heading's text unless it is one line that fits its width: two lines, given as two
-    items or one holding a line break, or a line that wraps, ran up over the slide's title."""
     util: Any = importlib.import_module("pptx.util")
     said = [part for line in lines for part in line.split("\n") if part.strip()]
     most = int(wide / util.Inches(1) * _HEADING_CHARACTERS_AN_INCH)
@@ -333,8 +310,6 @@ def _area_of(shape: Any) -> tuple[int, int, int, int]:
 
 
 def _free(presentation: Any, slide: Any) -> tuple[int, int, int, int]:
-    """The slide's space under its title (or the title text a layout without one is given),
-    inside its margins."""
     util: Any = importlib.import_module("pptx.util")
     margin = presentation.slide_width // 20
     title = slide.shapes.title
@@ -348,14 +323,12 @@ def _free(presentation: Any, slide: Any) -> tuple[int, int, int, int]:
 
 
 def _above_caption(free: tuple[int, int, int, int], lines: int) -> tuple[int, int, int, int]:
-    """The free space with room for `lines` caption lines kept under it."""
     util: Any = importlib.import_module("pptx.util")
     left, top, width, height = free
     return left, top, width, height - util.Inches(0.4) * lines
 
 
 def _table(slide: Any, rows: list[list[str]], place: tuple[int, int, int, int]) -> int:
-    """The table drawn at `place`; where its bottom is."""
     util: Any = importlib.import_module("pptx.util")
     columns = max(len(row) for row in rows)
     left, top, width, height = place

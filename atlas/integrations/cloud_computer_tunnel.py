@@ -1,10 +1,6 @@
 """The cloud computer's tunnel endpoint as the engine's relay reaches it: a Mac's route attached at
 `/tunnel` with the cloud computer's key, without ever waking the machine
-(docs/adr/2026-10-24-a-mac-may-carry-its-cloud-computers-browsing.md).
-
-Attaching only connects: a cloud computer that is asleep doesn't answer, and nothing here asks
-the machine broker to wake it. The tunnel's messages are binary frames this side never reads.
-"""
+(docs/adr/2026-10-24-a-mac-may-carry-its-cloud-computers-browsing.md)."""
 
 import logging
 from collections.abc import Awaitable, Callable

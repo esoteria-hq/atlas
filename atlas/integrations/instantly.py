@@ -1,14 +1,8 @@
-"""Instantly, through its REST API v2 with a key the rep pasted
-(docs/adr/2026-10-10-campaign-tools-through-their-apis-apollo-through-its-mcp.md): its app as the
-providers list holds it; testing a key at connect (one read of the campaigns), whose workspace it
-is, and whether the workspace's webhooks show something already recording its emails in a CRM;
-and one request as the rep, kept within Instantly's limits and its refusals read into
-ProviderError.
-
-Instantly counts 100 requests a second and 6,000 a minute per workspace, across every key, and
-listing emails 20 a minute on top; Atlas holds one key per workspace, so each key's `Pace` keeps
-them for the whole process. A 401 or 403
-means the key no longer works (`needs_reconnect`): a key never refreshes.
+"""Instantly, through its REST API v2 with a key the user pasted
+(docs/adr/2026-10-10-campaign-tools-through-their-apis-apollo-through-its-mcp.md): testing a key,
+whose workspace it is, and one request as the user, kept within Instantly's limits. Instantly counts
+100 requests a second and 6,000 a minute per workspace, across every key, and listing emails 20 a
+minute on top. A 401 or 403 means the key no longer works.
 """
 
 import asyncio
@@ -39,8 +33,8 @@ OWN_LIMITS: dict[tuple[str, str], tuple[tuple[int, float], ...]] = {
     ("GET", "/emails"): ((20, 60.0),),
 }
 
-# The connection's setting for whether something already records Instantly's emails in the
-# rep's CRM.
+# The connection's setting for whether something already records Instantly's emails in the user's
+# CRM.
 CRM_RECORDING = "crm_recording"
 
 
@@ -65,13 +59,12 @@ class Pace:
     def __init__(
         self,
         *,
-        # real clock: Instantly's limits, which move to the engine's clock in ESO-360
+        # real clock: Instantly's limits
         now: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     ) -> None:
         self._now = now
         self._sleep = sleep
-        # When each request was sent: every request's, and each request with its own limit's.
         self._sent: dict[tuple[str, str] | None, deque[float]] = {None: deque()}
 
     async def turn(self, method: str = "GET", path: str = "") -> None:
@@ -102,7 +95,6 @@ class Pace:
 
 
 def _wait(sent: deque[float], now: float, most: int, seconds: float) -> float:
-    """How long until fewer than `most` of `sent` were sent in the last `seconds`."""
     recent = [at for at in sent if at > now - seconds]
     if len(recent) < most:
         return 0.0
@@ -126,7 +118,7 @@ async def request(
     params: dict[str, Any] | None = None,
     body: Json | None = None,
 ) -> Json:
-    """Instantly's answer to `method` `path` (under `BASE`, such as "/campaigns") as the rep,
+    """Instantly's answer to `method` `path` (under `BASE`, such as "/campaigns") as the user,
     once Instantly's limits let it go. Raises ProviderError (`needs_reconnect` for a 401 or 403,
     `rate_limited` with Instantly's Retry-After, `not_allowed` for a plan without it,
     `not_found`, `failed`), httpx errors when Instantly doesn't answer."""
@@ -138,9 +130,9 @@ async def request(
 
 async def check_key(http: httpx.AsyncClient, key: str) -> KeyAccount:
     """Whose workspace `key` is, once one read of its campaigns works, with Atlas's guess at
-    whether something already records its emails in a CRM (from its webhooks; no guess when it
-    can't read them). Raises KeyRefused in the rep's words: a wrong key, a plan without API
-    access, a key without the scopes, Instantly busy or not answering."""
+    whether something already records its emails in a CRM. Raises KeyRefused in the user's words:
+    a wrong key, a plan without API access, a key without the scopes, Instantly busy or not
+    answering."""
     await _checked(http, key, "/campaigns", {"limit": 1}, "your campaigns")
     workspace = await _checked(http, key, "/workspaces/current", None, "your workspace")
     workspace_id, name = str(workspace.get("id") or ""), str(workspace.get("name") or "")
@@ -261,7 +253,6 @@ def _problem(response: httpx.Response) -> ProviderError:
 
 
 def _message(response: httpx.Response) -> str:
-    """Instantly's own words in an error body (`message`); empty when it gave none."""
     try:
         body: object = response.json()
     except ValueError:

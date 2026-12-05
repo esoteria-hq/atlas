@@ -1,9 +1,5 @@
 #!/bin/bash
-# Starts Atlas's image once the way the README's command does, on a throwaway volume with a
-# documents folder mounted at /documents, and checks what a user relies on: the engine answers
-# /health with 401 without its token and 200 with it, Atlas's Chrome answers its key, and
-# atlas connect prints the app's connect code. Removes what it made.
-# CI runs it on each chip's build (.github/workflows/docker-image.yml, docker-release.yml).
+# Starts Atlas's image once the way the README's command does and checks what a user relies on.
 #
 #   scripts/docker/smoke.sh <image>
 

@@ -1,4 +1,4 @@
-"""How a provider's refusal reaches Atlas: one of a few plain kinds, with words for the rep, and
+"""How a provider's refusal reaches Atlas: one of a few plain kinds, with words for the user, and
 what the provider itself said of it, wherever its answer puts that."""
 
 from typing import Any, Literal, cast
@@ -11,7 +11,7 @@ from atlas.connection_problems import record_problem
 from atlas.text_security import redact
 
 # `token_refused`: the provider refused the access token, which a refreshed one may cure;
-# `needs_reconnect`: the rep's sign-in is gone, and only connecting again brings it back.
+# `needs_reconnect`: the user's sign-in is gone, and only connecting again brings it back.
 type ProblemKind = Literal[
     "token_refused", "needs_reconnect", "not_allowed", "rate_limited", "not_found", "failed"
 ]
@@ -41,7 +41,7 @@ def observe_problem(error: "ProviderError", connection: str) -> None:
     )
 
 
-# Why a provider that is `rate_limited` makes Atlas wait, as the rep is told while it does.
+# Why a provider that is `rate_limited` makes Atlas wait, as the user is told while it does.
 BUSY = "it's busy"
 # How much of a provider's own words about a refusal Atlas passes on, and where its answer may put
 # them.
@@ -54,7 +54,7 @@ _READS = frozenset({"GET", "HEAD", "OPTIONS"})
 class ProviderError(Exception):
     """A provider refused or failed a request; `str(error)` says why in plain words.
     `retry_after` is how long a busy provider asked Atlas to wait, in seconds, when it said;
-    `wait_reason` why it makes Atlas wait, in the rep's words ("it's busy"); `status` the HTTP
+    `wait_reason` why it makes Atlas wait, in the user's words ("it's busy"); `status` the HTTP
     status it answered, and `said` what it said of the refusal in its own words (`said_in`),
     when a client records them. `uncertain` preserves an unconfirmed external effect independently
     of the HTTP status."""
@@ -82,7 +82,7 @@ class ProviderError(Exception):
 class HeldForApproval(ProviderError):
     """The provider took the change but holds it for one of its own approvers before making it
     (Stripe's approval rules on an agent-tagged key): it isn't made, and isn't refused either, so
-    asking again would only file another request. `str(error)` says so in the rep's words."""
+    asking again would only file another request. `str(error)` says so in the user's words."""
 
     def __init__(self, message: str) -> None:
         super().__init__("not_allowed", message)
@@ -152,16 +152,14 @@ def provider_error(provider: str, response: httpx.Response) -> ProviderError:
 
 
 def provider_refusal(provider: str, response: httpx.Response) -> ProviderError:
-    """`provider_error`, keeping what the provider said of the refusal (`said`), for one the rep
-    is told of in its words: Drive saying the rep's storage is full."""
+    """`provider_error`, keeping what the provider said of the refusal (`said`), for one the user
+    is told of in its words: Drive saying the user's storage is full."""
     error = provider_error(provider, response)
     error.said = said_in(response)
     return error
 
 
 def _reasons(response: httpx.Response) -> set[str]:
-    """The reason codes in an error body, Google's (`errors[].reason`, `details[].reason`) and
-    Microsoft's alike; empty when there are none."""
     try:
         body: object = response.json()
     except ValueError:

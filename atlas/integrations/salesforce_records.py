@@ -1,18 +1,8 @@
 """Salesforce's records as every CRM's are read (`crm_types`): the objects Atlas reads in
-Salesforce, in order, the SOQL (and SOSL) each is read by, and each record in the shared shapes
-(old Atlas's crm/salesforce-import.ts mapping).
-
-People are Contacts and unconverted Leads (a converted lead already is a contact); companies are
-Accounts, by their website; deals are Opportunities, with the contacts their contact roles name
-(the primary first). A contact at an Account typed Customer is a client, and so is everyone on a
-won opportunity; everyone on an open one is a prospect. Activity is the rep's own Events and
-completed Tasks (a call as a call, an email logged as a task not at all, since its description is
-the email's body, and any other as a note of what was done; a teammate's meeting or call wasn't
-the rep's), Notes and Lightning notes (ContentNote) whoever wrote them, and the emails the rep
-logged (EmailMessage). Salesforce marks no Event completed, so an Event is scheduling
-context, as a calendar's meeting is: it never proves a meeting held, however long ago it ended
-(old Atlas's ADR-2046). Tasks and Events are read with queryAll, since Salesforce archives old
-ones out of plain queries.
+Salesforce, in order, the SOQL (and SOSL) each is read by, and each record in the shared shapes.
+Ported from old Atlas's crm/salesforce-import.ts mapping. Salesforce marks no Event completed, so an
+Event never proves a meeting held; Tasks and Events are read with queryAll, since Salesforce
+archives old ones out of plain queries.
 """
 
 import json
@@ -59,14 +49,6 @@ OBJECTS: tuple[CrmObject, ...] = (
 
 @dataclass(frozen=True)
 class _Asked:
-    """How an object's records are asked for: the fields (comma-separated), the field that says
-    when one last changed, the field naming whose it is when only the rep's are read (None:
-    whoever's), what every record read must be, whether deleted and archived ones are asked too
-    (queryAll), what else, changed since, has a record read again with what changed: its
-    account's last change (a contact, whose customer type is its account's), and, for an object
-    read only on the records read in, how a query names them (`{ids}`, quoted) and the most
-    records a page of it holds."""
-
     fields: str
     owner: str | None = "OwnerId"
     stamp: str = "SystemModstamp"
@@ -92,7 +74,7 @@ _ASKED: dict[str, _Asked] = {
         "Id, Name, StageName, IsClosed, IsWon, Probability, Amount, CloseDate, NextStep, AccountId,"
         " OwnerId, (SELECT ContactId FROM OpportunityContactRoles ORDER BY IsPrimary DESC)"
     ),
-    # A teammate's meeting, call or email wasn't the rep's, so only the rep's are read.
+    # A teammate's meeting, call or email wasn't the user's, so only the user's are read.
     "Event": _Asked(
         "Id, Subject, Description, StartDateTime, EndDateTime, WhoId, WhatId, OwnerId",
         where="IsDeleted = false",
@@ -104,7 +86,7 @@ _ASKED: dict[str, _Asked] = {
         where="IsDeleted = false AND IsClosed = true",
         every=True,
     ),
-    # Notes whoever wrote them (a teammate's note on the rep's record is still what the rep's
+    # Notes whoever wrote them (a teammate's note on the user's record is still what the user's
     # team knows), but only on the records read in.
     "Note": _Asked(
         "Id, Title, Body, ParentId, OwnerId, CreatedDate", owner=None, on="ParentId IN ({ids})"
@@ -151,7 +133,7 @@ def soql(
     after: str | None = None,
 ) -> str:
     """The query for `object`'s records last changed from `since` to `until` (None: up to now),
-    the rep's own where only theirs are read, newest or oldest first; for an object read only on
+    the user's own where only theirs are read, newest or oldest first; for an object read only on
     the records read in (`on_records`), those on the records of `on` (at most `IDS_AT_ONCE`), a
     page at a time from `after` (`next_after`'s)."""
     asked = _ASKED[object.name]
@@ -390,11 +372,10 @@ def _deal(found: dict[str, Any], text: _Text, rep_owns: bool, changed: float) ->
 def _what_happened(
     object: CrmObject, text: _Text
 ) -> tuple[ActivityKind, Outcome, Literal["out", "in", "none"]]:
-    """What kind of activity the record is, what became of it, and who reached whom."""
     match object.name:
         case "Event":
-            # Salesforce marks no Event completed, so one never proves a meeting held, however
-            # long ago it ended (old Atlas's ADR-2046): it is the calendar's kind of meeting.
+            # Salesforce marks no Event completed, so one never proves a meeting held, however long
+            # ago it ended.
             return "meeting", "scheduled", "none"
         case "Task" if text("TaskSubtype") == "Call":
             return "call", "completed", "in" if text("CallType") == "Inbound" else "out"
@@ -461,7 +442,6 @@ def _activity(
 
 
 def _words(object: CrmObject, text: _Text) -> tuple[str, str]:
-    """An activity's subject and its free text."""
     match object.name:
         case "Note":
             return text("Title"), "\n".join(p for p in (text("Title"), text("Body")) if p)
@@ -487,8 +467,6 @@ def _when(object: CrmObject, text: _Text) -> float | None:
 
 
 def _fields(asked: _Asked) -> str:
-    """The fields asked, as a SOQL field list: the last-changed field after the plain ones, and a
-    child relationship's subquery last."""
     plain, _, subquery = asked.fields.partition("(")
     named = [name.strip() for name in plain.split(",") if name.strip()]
     return ", ".join([*named, asked.stamp, *([f"({subquery}"] if subquery else [])])
@@ -501,7 +479,6 @@ def _addresses(value: str) -> tuple[MailAddress, ...]:
 
 
 def _amount(value: object) -> str:
-    """An amount as decimal text ("20000"); "" for none."""
     if not isinstance(value, int | float | str) or value == "":
         return ""
     try:
@@ -511,8 +488,6 @@ def _amount(value: object) -> str:
 
 
 def _seconds(value: str) -> float | None:
-    """A Salesforce time (2026-10-05T09:00:00.000+0000) or date in Unix seconds; None when there
-    is none."""
     if not value:
         return None
     try:

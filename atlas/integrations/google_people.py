@@ -1,4 +1,4 @@
-"""Google Contacts (the People API): the rep's contacts, the people they've emailed, and their
+"""Google Contacts (the People API): the user's contacts, the people they've emailed, and their
 company's directory, searched at once, Google's search warmed up first."""
 
 import asyncio
@@ -17,9 +17,6 @@ _DIRECTORY = "/people:searchDirectoryPeople"
 
 
 class _Source(NamedTuple):
-    """A place Google keeps people: its name on a contact, its path, what it is asked for, and its
-    name for the rep."""
-
     name: str
     path: str
     params: Json
@@ -105,8 +102,6 @@ async def search(
 async def _answered(
     http: httpx.AsyncClient, access_token: str, path: str, params: Json
 ) -> list[Json] | ProviderError | None:
-    """The people a source found, the refusal that leaves the other sources answering, or None
-    for the directory of an account that has none."""
     response = await http.get(
         _BASE + path, params=params, headers={"Authorization": f"Bearer {access_token}"}
     )

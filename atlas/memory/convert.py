@@ -1,8 +1,4 @@
-"""Hermes's `§`-separated USER.md and MEMORY.md placed in sections, every line kept: USER.md's
-plain entries become Notes or Context (its "Name:", "What to call them:" and "Timezone:" entries
-their fields), its "Prefers:" entries MEMORY.md's Preferences, its How you sell answers MEMORY.md's
-How you sell, and MEMORY.md's entries its Facts. The store applies it under its locks and logs each
-line moved."""
+"""Hermes's `§`-separated USER.md and MEMORY.md placed in sections, every line kept."""
 
 import re
 from dataclasses import dataclass
@@ -18,7 +14,6 @@ from atlas.memory.layout import (
 )
 
 OLD_DELIMITER = "\n§\n"
-# An entry about what the user is after or steers clear of reads as Context, not a Note.
 _CONTEXT_WORDS = re.compile(
     r"\b(working on|works on|focus|focused|cares?|caring|priorit\w*|goals?|avoids?|avoid|"
     r"worried|wants?|trying|plans?|this (?:week|month|quarter|year)|currently|project)\b",

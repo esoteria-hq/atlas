@@ -1,11 +1,8 @@
 """`atlas connect`: the connect code of the Atlas on this computer, which the Atlas app on another
-computer pastes in Settings › Where Atlas runs, or on Welcome
-(docs/adr/2026-12-05-the-app-connects-to-atlas-on-another-computer-by-a-connect-code.md).
-
-A connect code is `atlas1_` then the unpadded base64url of client.json's own two fields,
-`{"server_url", "token"}`: one word with no character a shell, a chat or a terminal's line wrap
-changes, which the app reads back into the client.json it writes. The token is the one the app on
-this computer holds, never a new one, so no app already connected is signed out."""
+computer pastes
+(docs/adr/2026-12-05-the-app-connects-to-atlas-on-another-computer-by-a-connect-code.md). A connect
+code is `atlas1_` then the unpadded base64url of client.json's `{"server_url", "token"}`.
+"""
 
 import argparse
 import base64
@@ -52,8 +49,6 @@ def on_this_computer(server_url: str) -> bool:
 
 
 def _client_here() -> dict[str, str] | None:
-    """The server and token of the Atlas on this computer: set aside while the app here uses
-    another computer's, else client.json when it names this computer's own engine."""
     for path in (paths.client_here_file(), paths.client_file()):
         try:
             fields = json.loads(path.read_text())

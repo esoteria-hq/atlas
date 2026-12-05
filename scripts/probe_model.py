@@ -4,28 +4,11 @@ the calls Atlas makes, made for real.
 Run by hand with a real key, never from scripts/check or the tests; it sends only fake data, in
 a throwaway ATLAS_HOME, and costs well under a dollar:
 
-    OPENAI_API_KEY=sk-... uv run python scripts/probe_model.py --model gpt-6-luna
-    MOONSHOT_API_KEY=sk-... uv run python scripts/probe_model.py --model kimi-k3.1-pro
-    DEEPSEEK_API_KEY=sk-... uv run python scripts/probe_model.py --model deepseek-flash
+OPENAI_API_KEY=sk-... uv run python scripts/probe_model.py --model gpt-6-luna
+MOONSHOT_API_KEY=sk-... uv run python scripts/probe_model.py --model kimi-k3.1-pro
+DEEPSEEK_API_KEY=sk-... uv run python scripts/probe_model.py --model deepseek-flash
 
-Each check prints PASS or FAIL with what came back and the call's usage:
-- a plain answer with a developer note;
-- a title-sized answer at the lowest effort;
-- strict JSON;
-- a tool call among all of chat's real tool definitions, answered and finished with the model's
-  reasoning resent;
-- a wrap-up asked to call no tool;
-- a turn whose tool call another model made (a chat switched mid-task), answered;
-- a picture at low effort;
-- a long prefix read back from the cache.
-
-- a request over the context window is refused in words the transport reads as an overflow.
-
-For DeepSeek it also checks:
-- a call resent with an empty reasoning text is refused, which is why the transport sends a
-  placeholder thought;
-- the account's balance can be read.
-Every DeepSeek call carries the profile's anonymous `user` id.
+Each check prints PASS or FAIL with what came back and the call's usage.
 """
 
 import asyncio
@@ -108,7 +91,6 @@ def main() -> int:
     return 0 if all(results) else 1
 
 
-# Each reply's cost, at the rates in force when it was sent.
 SPENT: list[float] = []
 
 
@@ -358,7 +340,6 @@ def _request(
 async def _streamed(
     transport: OpenAITransport, request: ModelRequest
 ) -> tuple[ModelReply | None, list[str]]:
-    """The reply and the reasoning parts streamed before it; (None, [error]) when it failed."""
     thoughts: list[str] = []
     try:
         async for part in transport.stream(request):

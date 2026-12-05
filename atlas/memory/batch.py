@@ -30,7 +30,7 @@ def apply_op(
         line = layout.place(target, content, section)
         if isinstance(line, str):
             return (f"{label}: {line}", None), None
-        if all(held.text != line.text for held in working):  # an add that exists is skipped
+        if all(held.text != line.text for held in working):
             working.append(line)
         return None, None
     if action not in ("replace", "remove"):

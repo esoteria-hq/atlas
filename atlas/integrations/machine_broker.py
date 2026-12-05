@@ -1,11 +1,6 @@
 """The server's machine broker as a profile reaches it: wake this profile's cloud computer, and
-follow it, hearing each sleep the broker decides itself as it decides it.
-
-The broker (`atlas.machines`, a root service) listens on a Unix socket and knows the calling
-profile from the kernel, so a request names only what to do: one JSON line in, one JSON line
-out. Waking answers at once: ready, starting (ask again shortly), or why the cloud computer can't
-wake. Each profile reaches only its own cloud computer
-(docs/adr/2026-10-10-each-rep-has-a-cloud-computer-that-holds-no-tokens.md).
+follow it, hearing each sleep the broker decides itself as it decides it. Each profile reaches only
+its own cloud computer (docs/adr/2026-10-10-each-rep-has-a-cloud-computer-that-holds-no-tokens.md).
 """
 
 import asyncio
@@ -28,7 +23,7 @@ _NO_BROKER = "Atlas's cloud computer can't be woken right now. Try again in a fe
 @dataclass(frozen=True)
 class Waking:
     """What the machine broker says of the cloud computer it was asked to wake: ready, starting
-    (ask again shortly), or why it can't wake, in words for the rep."""
+    (ask again shortly), or why it can't wake, in words for the user."""
 
     state: ComputerLifecycle
     reason: str = ""

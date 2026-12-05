@@ -26,13 +26,9 @@ def windows_own() -> tuple[str, ...]:
     return WINDOWS_OWN if sys.platform == "win32" else ()
 
 
-# The PATH every program the engine starts runs with (git, LibreOffice, Poppler): the engine reads
-# no environment variable but ATLAS_HOME, ATLAS_DOCUMENTS and its secrets, and on a PC where
-# Windows keeps its own and the user's programs (SYSTEMROOT, PROGRAMFILES and LOCALAPPDATA, below).
-# The server's apt packages are in /usr/bin; a developer's Mac has them from Homebrew
-# (/opt/homebrew/bin, /usr/local/bin on Intel).
-# On Windows each program has a folder of its own, which LibreOffice's installer leaves off the
-# user's PATH; winget links the programs it installs, ffmpeg among them, into one folder.
+# The PATH every program the engine starts runs with (git, LibreOffice, Poppler): the server's apt
+# packages in /usr/bin, a Mac's Homebrew's, and on Windows each program's own folder, which
+# LibreOffice's installer leaves off the user's PATH.
 if sys.platform == "win32":
     _WINDOWS = os.environ.get("SYSTEMROOT", r"C:\Windows")
     _INSTALLED = os.environ.get("PROGRAMFILES", r"C:\Program Files")
@@ -58,11 +54,7 @@ else:
     _PROGRAMS_SEE = ("LANG", "LC_ALL", "TMPDIR")
     _PLATFORM: dict[str, str] = {}
 # The pools a program the engine starts would size by the machine's cores, held to one size, so a
-# document worker's memory cap holds the same work on 2 cores as on 64 (ESO-298). Unbounded,
-# OpenBLAS (loaded with numpy by the workbook, Word and slide readers) starts a thread per core
-# with a buffer of about 50 MB each, 1.6 GB on 32 cores, past the 1 GB cap before any work; and
-# LibreOffice starts a thread per core, each given its own glibc malloc arena (64 MB of address
-# space), so converting a workbook needed 1.5 GB of it on 32 cores, and 0.5 GB bounded.
+# document worker's memory cap holds the same on 2 cores as on 64 (OpenBLAS, glibc's malloc arenas).
 _ONE_POOL = {"OPENBLAS_NUM_THREADS": "1", "MALLOC_ARENA_MAX": "2", "MAX_CONCURRENCY": "1"}
 
 
@@ -137,7 +129,7 @@ def database(home: Path | None = None) -> Path:
 
 
 def token_hash() -> Path:
-    """The SHA-256 of the rep's token; the token itself is never stored."""
+    """The SHA-256 of the user's token; the token itself is never stored."""
     return atlas_home() / "token.sha256"
 
 
@@ -167,7 +159,7 @@ def credentials_dir() -> Path:
 def sign_in_registration(provider: str, at: str | None = None) -> Path:
     """credentials/<provider>-registration.json: the OAuth clients this profile registered for
     itself with a provider that takes no client of Esoteria's (Apollo), one per return address;
-    for an app at the rep's own address (n8n), one file for each address `at`, named by its
+    for an app at the user's own address (n8n), one file for each address `at`, named by its
     digest."""
     if at is None:
         return credentials_dir() / f"{provider}-registration.json"
@@ -273,14 +265,15 @@ def daily_file(day: date) -> Path:
 
 
 def your_voice_file() -> Path:
-    """memories/YOUR_VOICE.md: how the rep writes, which GetUserVoice reads when Atlas writes as
+    """memories/YOUR_VOICE.md: how the user writes, which GetUserVoice reads when Atlas writes as
     them; its modification time is when it was learned."""
     return atlas_home() / "memories" / "YOUR_VOICE.md"
 
 
 def your_voice_word_file() -> Path:
-    """memories/YOUR_VOICE.rep.json: the rep's own word on their voice (lines they put their way,
-    lines they said aren't them), kept through every time the voice is learned again."""
+    """The user's own word on their voice (lines they put their way, lines they said aren't them),
+    kept through every time the voice is learned again
+    (memories/YOUR_VOICE.rep.json; allow-word: rep)."""
     return atlas_home() / "memories" / "YOUR_VOICE.rep.json"
 
 
@@ -379,7 +372,7 @@ GATEWAY_ACCOUNTS = Path("/var/lib/atlas-gateway/accounts.db")
 SERVER_URL = Path("/etc/atlas/server-url")
 # Where the builder's emails come from (`atlas.builder.letters`).
 SERVER_EMAIL = Path("/etc/atlas/email.json")
-# What the gateway and the builder are set to that isn't secret: Stripe's Price, the most reps
+# What the gateway and the builder are set to that isn't secret: Stripe's Price, the most users
 # this server holds, the downloads address (`atlas.gateway.settings`).
 GATEWAY_SETTINGS = Path("/etc/atlas/gateway.json")
 # The release the server runs now (`scripts/release.py`, stamped RELEASE).
@@ -389,15 +382,12 @@ LIVE_RELEASE = Path("/opt/atlas/current")
 MACHINE_BROKER_SOCKET = Path("/run/atlas-machines/broker.sock")
 MACHINE_SETTINGS = Path("/etc/atlas/machines.json")
 MACHINE_RECORDS = Path("/var/lib/atlas-machines/machines.json")
-# The route broker (`atlas routes`, root): its socket, open like the machine broker's; its
-# settings (the shared Gmail, Slack and Linear doors); and the lock profilectl and it share for
-# each read-modify-write of the gateway registry
+# The route broker (`atlas routes`, root): its socket, its settings and the registry's lock
 # (docs/adr/2026-10-17-the-route-broker-routes-notices-by-verified-accounts.md).
 ROUTE_BROKER_SOCKET = Path("/run/atlas-routes/broker.sock")
 ROUTE_SETTINGS = Path("/etc/atlas/routes.json")
 REGISTRY_LOCK = Path("/etc/atlas/profilectl.lock")
-# Each profile's daily backups (`infra/server/profile_backup.py`, root), and their settings: how
-# many to keep, and the S3 bucket they also go to when one is set
+# Each profile's daily backups (`infra/server/profile_backup.py`, root), and their settings
 # (docs/adr/2026-10-25-a-deploy-copies-each-database-before-migrating.md).
 PROFILE_BACKUPS = Path("/var/backups/atlas/profiles")
 BACKUP_SETTINGS = Path("/etc/atlas/backups.json")
@@ -415,7 +405,7 @@ def profile_atlas_home(name: str, homes: Path = PROFILE_HOMES) -> Path:
 
 
 def message_files_dir(home: Path | None = None) -> Path:
-    """message_files/: the files the rep sent with chat messages (`atlas.store.message_files`)."""
+    """message_files/: the files the user sent with chat messages (`atlas.store.message_files`)."""
     return (home or atlas_home()) / "message_files"
 
 

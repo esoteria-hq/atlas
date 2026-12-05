@@ -9,8 +9,6 @@ from pathlib import Path
 
 SECRET_BYTES = 32
 
-# Each secret as this process read it, with the file it read it from: asked for on every keyed
-# request, read again only when the file is another (made again, replaced).
 _read: dict[Path, tuple[tuple[int, int] | None, bytes]] = {}
 
 
@@ -33,7 +31,6 @@ def secret(path: Path) -> bytes:
 
 
 def _which(path: Path) -> tuple[int, int] | None:
-    """Which file is at `path` (its inode and when it last changed), without reading it."""
     try:
         stat = path.stat()
     except FileNotFoundError:

@@ -1,16 +1,5 @@
 """Whether words say only how much or how often Atlas brings the user, naming no topic, person or
-kind of card ("be quieter", "bring me less stuff", "you're bringing me too much"). That is the
-level (SetWritingFirst's `level`, config.yaml's `bringing:`), never a Preference: the Decision
-model reads every Preference as the user's rule, and a general "bring less" there kept a buyer's
-email from waking Atlas (live, 2026-11-19). UpdateMemory refuses such a Preference, the memory
-upkeep leaves it out, and one saved before either did moves to the level as the engine starts
-(`store.how_much_moved`).
-
-The check is sure in one direction only. Words count as only how much when they carry a word of
-amount and every other word names nothing (a pronoun, "cards", "stuff", "surface"), so a line
-naming anything else ("podcast", "Acme", "CI", "about") always passes and a Preference about a
-topic, person or kind is never refused. A general line in words this list lacks gets through:
-the chat's instructions and SetWritingFirst's result say no Preference is saved for the level."""
+kind of card ("be quieter", "bring me less stuff"). That is the level, never a Preference."""
 
 import re
 
@@ -19,15 +8,12 @@ def _listed(words: str) -> frozenset[str]:
     return frozenset(words.split())
 
 
-# Words that say how much or how often, which a general ask turns on.
 _AMOUNT = _listed(
     "less fewer quieter quiet quietly calmer calm louder proactive proactively eager eagerly noisy"
     " noise chatty overwhelming overwhelmed spammy volume often frequently"
 )
-# Of those, the words that ask for more, and the words that ask for less.
 _MORE = _listed("louder proactive proactively eager eagerly")
 _LESS = _AMOUNT - _MORE - _listed("volume often frequently")
-# "too much", "so many": an amount said in two words.
 _AMOUNT_PAIRS = frozenset({("too", "much"), ("too", "many"), ("so", "much"), ("so", "many")})
 # "more" says an amount only beside a word for bringing ("bring me more"), never in "tell me more".
 _BRINGING = _listed(

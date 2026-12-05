@@ -25,8 +25,6 @@ class NotRerunnable(Exception):
     was a paid call that isn't a model's reply (a picture, speech; `store.paid_calls`)."""
 
 
-# The paid calls that aren't a model's reply, by kind (`paid_calls.PaidKind`), as a refusal names
-# them.
 _NOT_MODEL_CALLS = {"image": "a picture OpenAI made", "speech": "speech Deepgram made"}
 
 
@@ -95,8 +93,6 @@ def _traced(database: sqlite3.Connection, run_id: str, number: int) -> traces.Ca
 
 
 def _sendable(item: dict[str, Any], missing: list[str]) -> dict[str, Any]:
-    """The item as it can be sent again: a picture its Trace kept only the fingerprint of is left
-    out, and said in `missing`."""
     content = item.get("content")
     if not isinstance(content, list):
         return item

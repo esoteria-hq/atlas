@@ -61,11 +61,6 @@ def _run(executable: str, profile: Path, source: Path, suffix: str, destination:
 
 
 def _started_profile(executable: str) -> Path | None:
-    """A LibreOffice profile already through its first start, which each conversion copies:
-    starting on an empty profile took 2.0 s of a conversion's 2.0, on a copy 1.2. Made once per
-    LibreOffice install by converting an empty file, kept in this user's temporary folder (a
-    document worker has no Atlas home), never holding anything of a document's; None when it
-    can't be made or isn't this user's alone."""
     installed = os.stat(os.path.realpath(executable))
     key = f"{os.path.realpath(executable)}:{installed.st_size}:{installed.st_mtime_ns}"
     kept = Path(tempfile.gettempdir()) / (

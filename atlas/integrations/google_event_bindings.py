@@ -10,7 +10,7 @@ from atlas.integrations.tokens import write_private
 from atlas.source_event_route import ROUTE
 
 type Product = Literal["gmail", "calendar", "drive", "chat", "meet"]
-# A Drive binding's resource for every change in the rep's Drive (files they own or that are
+# A Drive binding's resource for every change in the user's Drive (files they own or that are
 # shared with them), rather than one file.
 WHOLE_DRIVE = "my-drive"
 

@@ -61,9 +61,8 @@ INSTALL_LINE = (
     "curl -fsSL https://raw.githubusercontent.com/esoteria-hq/atlas/main/scripts/install.sh | bash"
 )
 
-# Why Atlas's Chrome can't start, kept beside its profile: the installer's words when it couldn't
-# start Chrome, or the engine's when the service refused a page for it (HTTP 424). A cloud
-# computer wins over it, as over Atlas's Chrome.
+# Why Atlas's Chrome can't start, kept beside its profile: the installer's words, or the engine's
+# when the service refused a page for it (HTTP 424).
 _CANT_START = "cant-start.json"
 
 

@@ -16,7 +16,6 @@ from atlas.web_origins import site_origin
 type VaultKind = Literal["contact", "login"]
 # Who made a login: the user (Settings › Vault), the Secure Form, or Atlas at a sign-up.
 type LoginCreator = Literal["user", "secure_form", "generated"]
-# The parts of a login a fill reference stands for.
 type LoginPart = Literal["username", "password"]
 
 # The longest a line of a contact may be, and how many of each list one entry keeps.
@@ -350,7 +349,6 @@ class VaultUpdateArguments(BaseModel):
 
     @model_validator(mode="after")
     def _by_kind(self) -> Self:
-        """A login's change holds only its nickname and hint."""
         if self.kind == "login" and isinstance(self.details, ContactChange):
             given = self.details.model_dump(exclude_none=True)
             if set(given) - {"nickname", "hint"}:

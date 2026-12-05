@@ -1,14 +1,7 @@
-"""The desktop's installed packages are bun.lock's and nothing else.
+"""The desktop's installed packages are bun.lock's and nothing else: `bun install --frozen-lockfile`
+leaves a package the lockfile dropped in node_modules, where it still resolves.
 
-`bun install --frozen-lockfile` adds and updates what the lockfile names but leaves a package the
-lockfile dropped in node_modules, where it still resolves: after Vitest left the lockfile, a
-worktree that had it installed failed the lint on every test file's `from "vitest"` while CI's
-fresh install passed. So wherever the desktop's packages are installed or checked (sync-main, the
-desktop's checks in `scripts/check` and `scripts/check changed`, so the push hook and the Stop
-hook), node_modules is installed afresh when it holds a package bun.lock doesn't, then brought up
-to the lockfile.
-
-    python3 scripts/desktop_packages.py [desktop dir]
+python3 scripts/desktop_packages.py [desktop dir]
 """
 
 from __future__ import annotations

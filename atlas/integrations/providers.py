@@ -1,32 +1,10 @@
 """Every provider Atlas can connect, one definition each: a native connector the user signs in to
-(its OAuth client, how its sign-in goes and its tokens are refreshed, the products its scopes give,
-whose account a sign-in is, signing out; the key file's names for its client and its shelf, whose
-place on the Connectors page orders the sign-ins Settings offers, are its entry's,
-`atlas.native_connectors`), or one the user connects with a
-key they paste (`key_definitions`), each checked against the entries as
-this loads (`check_against`); and the providers this server has set up, by name. Each app of the
-apps table that signs in through its MCP server is such an entry too, made from the table
-(`mcp_apps`), with no code of its own; one at the user's own address (n8n) signs in at the address
-the user gave (`at`), and its HTTP client reaches only public https hosts
-(`public_address.PublicOnly`), as the user, and that server's metadata, name the hosts. So is
-each app that signs in through its API (`api_sign_ins`: Copper through the app Esoteria registers
-with Copper, Tomba registering itself), who signed in read through its API (`api_apps`), and each
-app connected with a key (`api_keys`), to its API (such as Nutshell) or as the bearer on its MCP
-server (such as SignalHire), its key tested by the read its entry names.
-
-Custom MCP is a dynamic connection kind, enrolled by HostedMcp and dispatched by its selected
-slot. It uses `custom_http` rather than a fixed provider definition or shared account cookies.
-
-Built from the key file by `providers_from_config`; a provider whose client ID or secret is
-missing isn't set up, and Atlas doesn't offer it (Copper's among them), unless it is a native
-connector the user saved their own app with (`own_apps`), set up with that app instead as
-`Providers` is made and at once when the user saves one, or else one whose desktop app of
-Esoteria's the key file holds (Google's and Microsoft's in the Mac download,
-`NativeConnector.built_in`), set up with that (`ClientSource`). A provider that takes no
-client of Esoteria's (Apollo, the apps signing in through their MCP servers and Tomba, where each
-profile registers itself at its first sign-in, and every key provider) is always set up. Stripe is
-both: a sign-in through Esoteria's Stripe App when the key file holds it, and a key provider always
-(`Providers.signs_in` tells them apart). Tests build them on fakes instead.
+(`atlas.native_connectors` holds its entry), one the user connects with a key (`key_definitions`),
+each checked against the entries as this loads (`check_against`); each app of the apps table that
+signs in through its MCP server (`mcp_apps`) or its API (`api_sign_ins`), or is connected with a key
+(`api_keys`); and the providers this server has set up, by name (`providers_from_config`). A
+provider whose client isn't set up isn't offered, unless the user saved their own app (`own_apps`)
+or the key file holds Esoteria's desktop app (`ClientSource`).
 """
 
 import asyncio
@@ -125,8 +103,6 @@ type ClientSource = Literal["esoterias", "own_app", "built_in"]
 
 
 def _secrets(provider: str) -> tuple[str, ...] | None:
-    """The key file's names for Esoteria's client with the native connector `provider`
-    (`atlas.native_connectors`)."""
     connector = native_connector(provider)
     if connector is None:
         raise KeyError(f"{provider} isn't a native connector")
@@ -267,7 +243,7 @@ _DEFINITIONS: dict[str, Definition] = {
         if isinstance(finance, FinanceMcp)
     },
     # Esoteria's Stripe App; Stripe is a key provider too (`KEY_DEFINITIONS`), so without the app
-    # in the key file a rep still connects it by pasting a restricted key.
+    # in the key file a user still connects it by pasting a restricted key.
     "stripe": Definition(
         app=stripe.stripe_app,
         secrets=_secrets("stripe"),
@@ -290,7 +266,7 @@ _DEFINITIONS: dict[str, Definition] = {
         account=quickbooks.account,
         revoke=quickbooks.revoke,
     ),
-    # Esoteria's Link client, with Esoteria's Stripe publishable key; the rep's own wallet.
+    # Esoteria's Link client, with Esoteria's Stripe publishable key; the user's own wallet.
     "link": Definition(
         app=link.link_app,
         secrets=_secrets("link"),
@@ -316,9 +292,6 @@ _DEFINITIONS: dict[str, Definition] = {
 
 
 def _definition(provider: str, at: str | None = None) -> Definition | None:
-    """What Atlas does with a provider the rep signs in to: its own entry, or one made from its
-    app's entry in the apps table as it is now (signing in at `at`, for an app at the rep's own
-    address); None for any other provider."""
     if provider in _DEFINITIONS:
         return _DEFINITIONS[provider]
     if provider == "dataverse":
@@ -515,7 +488,7 @@ class Providers:
             await self._set_up.pop(name).http.aclose()
 
     def signs_in(self, name: str) -> bool:
-        """Whether the rep can sign in to `name` here: it is set up with its client, where it
+        """Whether the user can sign in to `name` here: it is set up with its client, where it
         takes one of Esoteria's (Stripe, set up for its key alone, can't)."""
         provider, definition = self.get(name), _definition(name)
         if provider is None or definition is None:
@@ -523,9 +496,8 @@ class Providers:
         return definition.secrets is None or bool(provider.app.client_id)
 
     def connectable(self, name: str) -> bool:
-        """Whether the rep can connect `name` from the Connectors page here: one taking a key
-        always can; one the rep signs in to only once this server is set up for it (live
-        2026-10-20 a chat's Connect card asked for HubSpot where it couldn't be signed in to)."""
+        """Whether the user can connect `name` from the Connectors page here: one taking a key
+        always can; one the user signs in to only once this server is set up for it."""
         return name in KEY_DEFINITIONS or _definition(name) is None or self.signs_in(name)
 
     def names(self) -> list[str]:
@@ -555,7 +527,7 @@ class Providers:
         """An access token for the connection good for at least another minute, refreshed the
         provider's way when it isn't, one refresh at a time per connection (`Access.token`, whose
         logs name the connection as `in_logs`); for a key provider, the key, which never
-        refreshes, so one `refused` means the rep must connect again (Stripe, connected either way,
+        refreshes, so one `refused` means the user must connect again (Stripe, connected either way,
         by the secret its connection holds). Raises ProviderError."""
         name = provider.app.provider
         if connects_by_key(name) and (_definition(name) is None or load_key(connection_id)):
@@ -620,8 +592,6 @@ class Providers:
 
 
 def _built_in_client(connector: NativeConnector) -> tuple[str, str] | None:
-    """The client ID and secret ("" for a public client) of Esoteria's desktop app with
-    `connector`, where the key file holds every name its entry gives."""
     built_in = connector.built_in
     if built_in is None:
         return None
@@ -681,8 +651,6 @@ def _key(provider: Provider, connection_id: str, *, refused: str | None) -> str:
 
 
 def _http(*, public_only: bool = False) -> httpx.AsyncClient:
-    """An HTTP client for a provider; `public_only`, one that reaches public https hosts alone,
-    for an app at an address the rep gives."""
     if public_only:
         return httpx.AsyncClient(timeout=_TIMEOUT, transport=PublicOnly())
     return httpx.AsyncClient(timeout=_TIMEOUT)
@@ -693,7 +661,7 @@ async def consent_url(
 ) -> str:
     """The provider's consent page, asking for every scope Atlas uses; `challenge` is the
     sign-in's PKCE challenge, left out by a provider that takes none (Slack and Notion); `at`,
-    the address the rep gave an app at their own address (n8n). Raises OAuthError when the
+    the address the user gave an app at their own address (n8n). Raises OAuthError when the
     provider refuses to register the profile (Apollo), httpx errors when it can't be reached
     (`public_address.NotPublic` when a host it would reach isn't public)."""
     definition = _signing_in(provider.app.provider, at)
@@ -712,7 +680,7 @@ async def exchange_code(
     at: str | None = None,
 ) -> Tokens:
     """The tokens the consent page's one-time code stands for, `now` being Unix seconds, from the
-    sign-in at `at` for an app at the rep's own address. Raises OAuthError."""
+    sign-in at `at` for an app at the user's own address. Raises OAuthError."""
     return await _signing_in(provider.app.provider, at).exchange(
         provider.app,
         provider.http,
@@ -769,16 +737,16 @@ async def own_token(provider: Provider, token: str) -> tuple[Account, Tokens]:
 
 
 def connects_by_key(provider: str) -> bool:
-    """Whether the rep connects `provider` with a key they paste rather than a sign-in."""
+    """Whether the user connects `provider` with a key they paste rather than a sign-in."""
     return key_definition(provider) is not None
 
 
 async def check_key(
     provider: Provider, key: str, settings: Mapping[str, str] | None = None
 ) -> KeyAccount:
-    """Whose account `key` is at a key provider, once its test read works, with what the rep
+    """Whose account `key` is at a key provider, once its test read works, with what the user
     should know of the `settings` asked beside it (`KeyAccount.notice`). Raises KeyRefused in the
-    rep's words."""
+    user's words."""
     definition = key_definition(provider.app.provider)
     if definition is None:
         raise KeyError(f"{provider.app.provider} isn't a provider the user connects with a key")
