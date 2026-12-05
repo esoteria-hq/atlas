@@ -1,13 +1,7 @@
 """`atlas trace misses`: a profile's misses (the Cards log's `missed` lines) as noise-eval cases
-for the developers (.scratch/proactivity-lessons/spec.md, ticket 8). A change the Decision model
-left asleep that the user then handled themselves becomes a case in `evals/noise/gate.py`'s own
-format, labelled `wake`, rebuilt from what the Decision model was given: the change's words and
-marks while the store still keeps them (three days, as long as it may turn out a miss), the open
-items as their history kept them then, the profile's rules and standing checks as they are now,
-and the scores it gave. A Wake-up that
-ended with no card is Atlas's judgment, not the Decision model's: it is listed for review, never
-a case. The file holds the user's own words, so it is written outside the repo's evals and a
-developer scrubs a case before adding it to `gate_cases.json` by hand."""
+for the developers, in `evals/noise/gate.py`'s own format. The file holds the user's own words, so
+it is written outside the repo's evals and a developer scrubs a case before adding it to
+`gate_cases.json` by hand."""
 
 import json
 import math
@@ -191,8 +185,6 @@ def _case(
 
 
 def _mail(change: observations.Observation, thinned: bool, missing: list[str]) -> dict[str, Any]:
-    """The email as the gate builds it: its thread (the email and the two before it, as the
-    Decision model read them) and its marks."""
     context = change.context
     message = cast(dict[str, Any], context.get("message") or {})
     found = cast(dict[str, Any], context.get("current_thread") or {}).get("messages")

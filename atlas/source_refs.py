@@ -55,7 +55,6 @@ def record_source(**fields: str) -> None:
     if capture is None:
         return
     reference = replace(capture.origin, **fields)
-    # A verified resource refines the earlier account-only reference from its transport.
     capture.references[:] = [
         ref
         for ref in capture.references

@@ -1,12 +1,6 @@
 """The model providers a user can bring their own key to, one row each: how Atlas reaches the
 provider's API with that key, the call that checks a key, and the models Settings › Model offers
-(docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md). OpenAI, DeepSeek and Kimi
-are reached through their Responses APIs, as Atlas's own models are, each with its API's own
-differences; Anthropic and OpenRouter through the Messages API, which OpenRouter also serves for
-every model it routes to; Gemini through its own generateContent. The user's own model server
-(Ollama, LM Studio, llama.cpp's llama-server, vLLM) is reached through its Responses API at the
-address the user typed, which `server_address` checks and `ServerModel` keeps with what the
-server's check found (`harness.model_server`)."""
+(docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md)."""
 
 from dataclasses import dataclass
 from ipaddress import ip_address
@@ -26,23 +20,14 @@ type ResponsesApi = Literal["openai", "kimi", "deepseek", "server"]
 # How the key rides a request: `Authorization: Bearer`, Anthropic's `x-api-key`, or Google's
 # `x-goog-api-key` (never the `key=` query, which a log of the address would keep).
 type KeyHeader = Literal["bearer", "x-api-key", "x-goog-api-key"]
-# How much the user's chat sends its model up front: Atlas's whole prompt and the chat's
-# always-sent tools, or the slim prompt and the chat's core tools, every other tool found with
-# GetDynamicTools, for a model the user runs on their own computer, which without a graphics card
-# reads a prompt at tens of tokens a second
+# How much the user's chat sends its model up front: the whole prompt, or the slim one for a model
+# on the user's own computer
 # (docs/adr/2026-12-04-a-chat-on-the-users-model-server-sends-a-slim-prompt.md).
 type PromptSize = Literal["full", "slim"]
 
 
-# The models Settings offers for the user's own server, by Ollama's names, the first its
-# default, each with the window it was trained for: the check refuses a model trained for less
-# than Atlas's instructions need (`harness.model_server.LEAST_WINDOW`). Each calls tools and
-# fits a laptop without a graphics card, smallest first. Read on 2026-12-05 from each tag's GGUF
-# header in Ollama's registry (`<architecture>.context_length`, what Ollama's `/api/show`
-# reports) and its ollama.com/library page: qwen3:4b is Qwen3 4B Thinking 2507 (2.5 GB, the
-# model Atlas was measured on without a graphics card), ministral-3:3b takes pictures too
-# (3.0 GB), llama3.1:8b is 4.9 GB. Left out: qwen3:8b and qwen3:1.7b, trained for 40,960;
-# gpt-oss:20b (131,072), which needs 16 GB of memory for itself.
+# The models Settings offers for the user's own server, by Ollama's names, the first its default,
+# each with the window it was trained for (its GGUF header); each calls tools and fits a laptop.
 SERVER_MODELS: dict[str, int] = {
     "qwen3:4b": 262_144,
     "ministral-3:3b": 262_144,
@@ -134,8 +119,8 @@ PROVIDERS: dict[ProviderName, Provider] = {
         120_000,
         "https://openrouter.ai/settings/keys",
     ),
-    # api-docs.deepseek.com, read 2026-12-03: GET /models lists the models a key may call and
-    # answers 401 for a key it doesn't take; both models take its Responses API, windows of 1M.
+    # DeepSeek's GET /models answers 401 for a key it doesn't take; both models take its Responses
+    # API.
     "deepseek": Provider(
         "deepseek",
         "DeepSeek",
@@ -148,9 +133,8 @@ PROVIDERS: dict[ProviderName, Provider] = {
         900_000,
         "https://platform.deepseek.com/api_keys",
     ),
-    # platform.kimi.ai/docs, read 2026-12-03: GET /v1/models, keyed with a Bearer token from
-    # platform.kimi.ai (not platform.kimi.com, whose keys it refuses); K3.1's window is 1,048,576
-    # tokens, input and output together.
+    # Kimi takes keys from platform.kimi.ai (not platform.kimi.com); K3.1's window is 1,048,576
+    # tokens.
     "kimi": Provider(
         "kimi",
         "Kimi",
@@ -163,16 +147,10 @@ PROVIDERS: dict[ProviderName, Provider] = {
         900_000,
         "https://platform.kimi.ai/console/api-keys",
     ),
-    # aistudio.google.com/docs, read 2026-12-03: Google gives anyone a key with a free daily
-    # allowance, and its pricing page lists these models "Free of charge" on the free tier (and
-    # the free tier's prompts used to improve Google's products); generateContent takes Atlas's
-    # whole agent turn (docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md).
-    # GET /models with the key in `x-goog-api-key` answers a key it doesn't take with a 400
-    # `API_KEY_INVALID` (probed 2026-12-03). The budget is below the models' 1,048,576 windows
-    # by far: the free tier counts tokens a minute per project, and a smaller budget compresses
-    # a long chat sooner, so one call stays well under that. gemini-3.5-flash-lite comes first:
-    # live on 2026-12-03 it took 300 calls without meeting a day's limit, where gemini-3.8-flash
-    # allows 20 a day, counts its 503s among them, and answered only 503s for half an hour.
+    # Google gives anyone a key with a free daily allowance; GET /models answers a key it doesn't
+    # take with a 400 `API_KEY_INVALID`. The budget is far below the 1M windows, as the free tier
+    # counts tokens a minute; gemini-3.8-flash allows only 20 calls a day, so flash-lite comes
+    # first.
     "gemini": Provider(
         "gemini",
         "Gemini",
@@ -188,10 +166,8 @@ PROVIDERS: dict[ProviderName, Provider] = {
         " what Atlas sends to improve its products.",
         BusyTries(run=2, side=1),
     ),
-    # The user's own server: Ollama (0.13.3 and later), LM Studio (0.3.29 and later), llama.cpp's
-    # llama-server and vLLM serve the Responses API at /v1, stateless with `store: false`; most
-    # take no key. Its address and what its check found are kept with the model. The models
-    # offered are `SERVER_MODELS`.
+    # The user's own server: Ollama (0.13.3+), LM Studio (0.3.29+), llama-server and vLLM serve the
+    # Responses API at /v1, stateless with `store: false`; most take no key.
     "model-server": Provider(
         "model-server",
         "Your model server",

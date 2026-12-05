@@ -18,14 +18,12 @@ def timeline(database: sqlite3.Connection, *, since: float, until: float | None 
             detail = f" ({run.detail})" if run.detail else ""
             events.append((run.ended_at, f"ended {run.id} {run.ending}{detail}"))
             if run.outcome in ("card shown", "card held") and run.task_id:
-                # The proactive card the run brought, shown or held, beside approvals.
                 card = execution_cards.find(
                     database, execution_cards.owning_card(database, run.task_id) or run.task_id
                 )
                 title = card.title if card else ""
                 reason = f" ({run.outcome_reason})" if run.outcome_reason else ""
                 events.append((run.ended_at, f"{run.outcome} {title}{reason}"))
-    # Its model calls alone: a picture or speech it paid for isn't one.
     paid = sorted(paid_calls.KINDS)
     jobs = database.execute(
         "SELECT job_runs.started_at, job_runs.job_id, job_runs.status, job_runs.error,"
@@ -54,8 +52,6 @@ def timeline(database: sqlite3.Connection, *, since: float, until: float | None 
 
 
 def _card_presses(database: sqlite3.Connection, since: float) -> list[tuple[float, str]]:
-    """Each card decided from `since` on, when, and how its press ended and when, with its
-    problem, as its proposing run's Trace keeps it (`api.card_press_traces`)."""
     events: list[tuple[float, str]] = []
     for at, kind, summary, by in database.execute(
         "SELECT decided_at, kind, summary, decided_by FROM approvals"

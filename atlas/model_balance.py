@@ -92,8 +92,6 @@ def balance_said(api: ModelApi, key: str | None, floor: float | None, client: ht
 
 
 def _under(total: object, floor: float) -> bool:
-    """Whether DeepSeek's balance, a decimal string, is under `floor`; one that isn't a number
-    is."""
     try:
         return Decimal(str(total)) < Decimal(str(floor))
     except InvalidOperation:

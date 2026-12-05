@@ -1,10 +1,6 @@
 """Rerun one model call (GLOSSARY: Rerun): the request its Trace recorded, sent again exactly, or
-with other main instructions, so an Admin sees whether the model is the cause.
-
-It reads the Trace and writes nothing: no message, usage, cost or Trace of the user's changes, and
-the spend is the Rerun's own, never the user's. A picture is never kept, so a call that carried
-one is sent without it and says so. A picture made or speech spoken isn't a model call, so it is
-refused (`NotRerunnable`).
+with other main instructions, so an Admin sees whether the model is the cause. It reads the Trace
+and writes nothing; the spend is the Rerun's own, never the user's.
 """
 
 import sqlite3
@@ -25,8 +21,6 @@ class NotRerunnable(Exception):
     was a paid call that isn't a model's reply (a picture, speech; `store.paid_calls`)."""
 
 
-# The paid calls that aren't a model's reply, by kind (`paid_calls.PaidKind`), as a refusal names
-# them.
 _NOT_MODEL_CALLS = {"image": "a picture OpenAI made", "speech": "speech Deepgram made"}
 
 
@@ -95,8 +89,6 @@ def _traced(database: sqlite3.Connection, run_id: str, number: int) -> traces.Ca
 
 
 def _sendable(item: dict[str, Any], missing: list[str]) -> dict[str, Any]:
-    """The item as it can be sent again: a picture its Trace kept only the fingerprint of is left
-    out, and said in `missing`."""
     content = item.get("content")
     if not isinstance(content, list):
         return item

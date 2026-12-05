@@ -1,24 +1,12 @@
 """A sign-in's return from a provider: the address it comes back to, the routing state it
-carries, and the page the rep's browser shows; and the admin link, the other path that reaches a
-profile without a rep token.
-
-The return address is the server's public address (`public_url`: the host Caddy saw, the same for
-the engine naming it and the gateway describing it) followed by `PATH`; through the user's own app
-with a vendor, the engine's own address with `localhost` for its loopback host (`own_app_return`);
-through Esoteria's desktop app, the engine's port on the loopback host its vendor takes, at the
-root (`loopback_return`), or Esoteria's https page for a vendor that takes no http address, which
-sends the browser on to the engine's root at the port the state carries (`through`).
+carries, and the page the user's browser shows; and the admin link, the other path that reaches a
+profile without a user token.
 
 The state is `v1.<profile>.<64 hex random>`, followed by `.<port>` for a sign-in coming back
-through Esoteria's https page: the gateway reads the profile from it to forward
-the return, which carries no rep token, and that profile accepts it only if it handed out this
-exact state, once, in the last 10 minutes (`atlas.api.sign_ins`). Anything else, at the gateway
-or the profile, gets the same expired-link page, so the page tells nobody which profiles exist.
-(docs/adr/2026-10-09-the-gateway-forwards-sign-in-returns.md)
-
-An admin link is `/connect/<profile>.<64 hex random>`: the gateway forwards it to the profile it
-names, as it forwards a return, and that profile accepts it only if it made this exact link, in
-the last seven days, and no sign-in it started has connected yet (`atlas.api.admin_links`).
+through Esoteria's https page: the gateway reads the profile from it to forward the return, and
+that profile accepts it only if it handed out this exact state, once, in the last 10 minutes
+(docs/adr/2026-10-09-the-gateway-forwards-sign-in-returns.md). An admin link is
+`/connect/<profile>.<64 hex random>`, forwarded the same way.
 """
 
 import html
@@ -49,10 +37,10 @@ class SignInReturn:
 
 
 def public_url(headers: Mapping[str, str]) -> str | None:
-    """Where the rep's browser, and an app's sign-in server, reach this server: the host and scheme
-    Caddy saw (`X-Forwarded-Host`, `X-Forwarded-Proto`, the last hop of each; https when it names
-    no scheme). None where no proxy names a host (development). `headers` are a request's, their
-    names lowercase."""
+    """Where the user's browser, and an app's sign-in server, reach this server: the host and
+    scheme Caddy saw (`X-Forwarded-Host`, `X-Forwarded-Proto`, the last hop of each; https when it
+    names no scheme). None where no proxy names a host (development). `headers` are a request's,
+    their names lowercase."""
     host = _last_hop(headers.get("x-forwarded-host"))
     if not host:
         return None
@@ -146,7 +134,7 @@ def profile_of_admin_link(token: str) -> str | None:
 
 @dataclass(frozen=True)
 class Page:
-    """What the rep's browser shows when a sign-in comes back, with a link to pass on when
+    """What the user's browser shows when a sign-in comes back, with a link to pass on when
     there is one (an IT admin's approval page)."""
 
     status: int

@@ -71,10 +71,8 @@ def tool_result(
     news: tuple[str, ...] = (),
 ) -> str:
     """Wrap every result, including errors and short/non-JSON content, without trusting its keys.
-    `news` is what Atlas tells the model happened while the run worked (cards the user decided, a
-    Subagent's change), as engine-owned `atlas_news` beside `atlas_source`. The whole history is
-    sent, and sized, again for every request: a result wrapped before, with no secret learned since
-    (`generation`), is the wrapping kept then."""
+    `news` is what Atlas tells the model happened while the run worked, as engine-owned
+    `atlas_news` beside `atlas_source`."""
     asked = (generation(), content, tool, call_id, references, news)
     with _lock:
         kept = _wrapped.get(asked)
@@ -93,7 +91,6 @@ def tool_result(
     return wrapped
 
 
-# Recent results as wrapped, oldest first, up to `_KEEP_CHARS` characters of results and wrappings.
 _wrapped: OrderedDict[tuple[object, ...], str] = OrderedDict()
 _kept_chars = 0
 _KEEP_CHARS = 16_000_000

@@ -65,8 +65,6 @@ def event_time(moment: datetime, zone: tzinfo, other: str | None = None) -> str:
 
 
 def _clock(local: datetime) -> str:
-    """The time and its zone's abbreviation, like 3:00 PM EDT; the offset (UTC+05:30) for a zone
-    with none."""
     named = local.strftime("%Z")
     if not named[:1].isalpha():
         offset = local.strftime("%z")
@@ -132,8 +130,6 @@ def zone_key(zone: tzinfo) -> str:
 
 
 def _offset(local: datetime) -> str:
-    """A moment's offset from UTC, with its zone's abbreviation when it has one: "UTC-05:00
-    (EST)"."""
     offset = local.strftime("%z")
     named = local.strftime("%Z")
     shown = f"UTC{offset[:3]}:{offset[3:]}"
@@ -145,8 +141,6 @@ def _weekday_date(local: datetime) -> str:
 
 
 def _changed_at(zone: tzinfo, before: datetime, after: datetime) -> datetime:
-    """The first minute on `zone`'s new clock between `before` and `after`, which keep different
-    ones."""
     while after - before > timedelta(minutes=1):
         middle = before + timedelta(minutes=(after - before) // timedelta(minutes=2))
         if middle.astimezone(zone).utcoffset() == before.astimezone(zone).utcoffset():
@@ -163,7 +157,6 @@ def _known() -> frozenset[str]:
 
 @functools.cache
 def _places() -> frozenset[str]:
-    """The zones tzdata names a place by today: each country's zones in zone.tab."""
     table = _tzdata("zone.tab")
     return frozenset(
         line.split("\t")[2] for line in table.splitlines() if line and not line.startswith("#")
@@ -189,7 +182,6 @@ def _countries() -> dict[str, str]:
 
 @functools.cache
 def _links() -> dict[str, str]:
-    """Each old or other name for a zone, with the zone's name (tzdata's `L target alias` lines)."""
     links: dict[str, str] = {}
     for line in _tzdata("tzdata.zi").splitlines():
         if line.startswith("L "):

@@ -110,8 +110,6 @@ def _key_file_values(path: Path) -> dict[str, str]:
 
 
 def _save_keys(langfuse_lines: str) -> None:
-    """The key file with its Langfuse lines replaced by `langfuse_lines`, replaced whole and
-    readable by the profile's own user only; unchanged, it isn't written."""
     path = paths.key_file()
     before = path.read_bytes() if path.is_file() else b""
     kept = [

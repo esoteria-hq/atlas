@@ -1,10 +1,6 @@
 """`atlas langfuse check`: proves what Atlas relies on in the Langfuse this profile copies its
-Traces to. A canary run made in a throwaway profile and built by Atlas's own span builder is sent
-and read back with its user, session, environment, release and token buckets; a score and a test
-set item are written, read back and deleted; the canary is deleted and confirmed gone. Everything
-it makes is in the `conformance` environment and removed, whichever steps fail, but the empty
-`conformance` test set its item goes in, which Langfuse's API can't delete and every check
-reuses."""
+Traces to. Everything it makes is in the `conformance` environment and removed, but the empty
+`conformance` test set, which Langfuse's API can't delete."""
 
 import asyncio
 import os
@@ -201,7 +197,6 @@ def _canary_in_this_profile(labels: trace_spans.Labels, *, now: float) -> tuple[
 async def _until(
     read: Callable[[], Awaitable[list[Json]]], count: int, within: float, wait: Wait
 ) -> list[Json]:
-    """What `read` returns once it holds `count`, or the last it returned when `within` ran out."""
     deadline = time.monotonic() + within  # real clock: a developer command's time limit
     seen = await read()
     # real clock: a developer command's time limit
@@ -212,7 +207,6 @@ async def _until(
 
 
 def _mismatch(seen: list[Json], release: str) -> str | None:
-    """What the canary's spans, as Langfuse filed them, got wrong; None when nothing."""
     expected = {"userId": PROFILE, "environment": ENVIRONMENT, "release": release}
     for observation in seen:
         for field, value in expected.items():
@@ -255,7 +249,6 @@ def _item(item_id: str, trace_id: str) -> Json:
 async def _clean_up(
     langfuse: Langfuse, trace_id: str, score_id: str, item_id: str, *, deleted: bool
 ) -> None:
-    """Remove whatever a failed step left; what is gone already is fine."""
     for remove in (
         lambda: langfuse.delete_score(score_id),
         lambda: langfuse.delete_dataset_item(item_id),
