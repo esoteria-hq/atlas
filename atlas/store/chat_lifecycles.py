@@ -1,10 +1,31 @@
-"""The lifecycles of what a chat holds besides its turns: a Secret request it asked, a
-demonstration it was shown (Teach), and a compaction of its history. Declared as
+"""The lifecycles of what a chat holds besides its turns: its work area, a Secret request it
+asked, a demonstration it was shown (Teach), and a compaction of its history. Declared as
 `atlas.store.lifecycles` declares the rest, and listed in its `DECLARED`."""
 
 from typing import Literal, Never
 
 from atlas.store.lifecycle import Lifecycle
+from atlas.work_areas import WorkArea
+
+# A chat's work area, set once (`sessions.started_from`): no later rule moves it, so working out
+# a chat's area twice ends the same as once.
+WORK_AREAS = Lifecycle[WorkArea | Literal["unset"], Never](
+    table="sessions",
+    column="area",
+    moves={
+        "unset": ("make", "sales", "marketing", "finance", "operations"),
+        "make": (),
+        "sales": (),
+        "marketing": (),
+        "finance": (),
+        "operations": (),
+    },
+    groups={},
+    starts=("unset",),
+    rests=("unset", "make", "sales", "marketing", "finance", "operations"),
+    literals=("atlas.work_areas.WorkArea",),
+    unset="unset",
+)
 
 type SecretRequestState = Literal["waiting", "saved", "declined", "ended"]
 

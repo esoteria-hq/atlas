@@ -79,6 +79,8 @@ function stuck(engine: FakeEngine, ids: readonly string[]) {
         stuck_reason: "HubSpot no longer accepts Atlas's sign-in.",
         stuck_fix: "connect",
         stuck_connector: "hubspot",
+        // Stopped on HubSpot, which the engine places in Sales.
+        area: "sales",
       },
       { status: "waiting", wait_reason: "connect" },
     );

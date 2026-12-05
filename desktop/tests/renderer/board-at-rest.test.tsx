@@ -7,6 +7,7 @@ import { type BoardReads, boardShelves, BoardView } from "../../src/renderer/app
 import { connector } from "./work-fixtures";
 import {
   campaign,
+  chat,
   doc,
   draw,
   emptyReads,
@@ -15,7 +16,6 @@ import {
   must,
   openDeal,
   page,
-  started,
 } from "./board-fixtures";
 
 const READS: BoardReads[] = [
@@ -32,7 +32,7 @@ const READS: BoardReads[] = [
     documents: [doc("call", { session: "chat-c1", from: "Call with Contoso" })],
   }),
   emptyReads("finance", {
-    started: [started("s", "finance", "chat-f")],
+    chats: [chat("chat-f")],
     working: new Set(["chat-f"]),
     money: {
       realized: false,
@@ -42,8 +42,7 @@ const READS: BoardReads[] = [
     notConnected: [],
   }),
   emptyReads("marketing", {
-    started: [started("m", "marketing", "chat-m")],
-    files: [file("deck", "Launch.pptx", "chat-m")],
+    files: [file("deck", "Launch.pptx", "chat-m", { area: "marketing" })],
   }),
   emptyReads("operations", {
     pages: [page("companies/wingtip.md", { tab: "vendors", title: null, company_name: null })],

@@ -14,12 +14,9 @@ export {
 } from "./areas";
 export {
   areaOfAct,
-  areaOfCard,
   areaOfConnector,
-  areaOfFile,
   areaOfNeed,
   areaOfSuggestion,
-  areaOfWork,
   needsIn,
   stoppedIn,
 } from "./area-of";

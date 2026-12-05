@@ -12,7 +12,12 @@ from atlas.store.campaign_lifecycles import (
     CAMPAIGN_OPERATIONS,
     CAMPAIGNS,
 )
-from atlas.store.chat_lifecycles import COMPACTION_ATTEMPTS, DEMONSTRATIONS, SECRET_REQUESTS
+from atlas.store.chat_lifecycles import (
+    COMPACTION_ATTEMPTS,
+    DEMONSTRATIONS,
+    SECRET_REQUESTS,
+    WORK_AREAS,
+)
 from atlas.store.lifecycle import Lifecycle
 from atlas.store.money_lifecycles import FINANCIAL_CARDS
 from atlas.store.proactive_lifecycles import FAILED_YESES, WAKE_UPS
@@ -763,6 +768,7 @@ DECLARED: tuple[Lifecycle[Any, Any], ...] = (
     FINANCIAL_CARDS,
     COMPACTION_ATTEMPTS,
     DEMONSTRATIONS,
+    WORK_AREAS,
     WAKE_UPS,
     FAILED_YESES,
 )

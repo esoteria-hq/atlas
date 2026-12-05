@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.api.contracts.request_keys import Keyed
+from atlas.work_areas import WorkArea
 
 
 def _none(value: object) -> bool:
@@ -60,6 +61,8 @@ class ArtifactView(BaseModel):
     # Subagents (`published_files.root_sessions`). Make keeps a file's saves together by it. A
     # file without it is its own session's; left out so a card's files cost no more to send.
     root_session_id: str | None = Field(default=None, exclude_if=_none)
+    # The work area of the chat (or other work) it was made in; null for none.
+    area: WorkArea | None = None
     reply_id: int | None
     name: str
     kind: ArtifactKind

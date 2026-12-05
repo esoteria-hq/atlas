@@ -22,6 +22,7 @@ const box = () => within(main()).getByRole("textbox", { name: "Ask Atlas about y
 const card = (area: string) => within(main()).getByRole("article", { name: area });
 const needsSection = () => within(main()).queryByRole("region", { name: /^Needs you/ });
 
+/** Atlas's own work stopped on HubSpot, which the engine places in Sales. */
 function stuckInSales(engine: FakeEngine, ids: readonly string[]) {
   engine.providers = [...engine.providers, "hubspot" as never];
   for (const id of ids)
@@ -34,6 +35,7 @@ function stuckInSales(engine: FakeEngine, ids: readonly string[]) {
         stuck_reason: "HubSpot no longer accepts Atlas's sign-in.",
         stuck_fix: "connect",
         stuck_connector: "hubspot",
+        area: "sales",
       },
       { status: "waiting", wait_reason: "connect" },
     );

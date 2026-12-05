@@ -103,10 +103,12 @@ user only walked past.
   the business areas, each row naming its area and opening its thing on Needs you, and a card per
   area: its fixed sentence (`AREA_ABOUT`), its count and status, what Atlas is on, its first three
   starts in `Start something`'s order, its connected apps and `Open <Area>`. Its numbers are the
-  area pages' own (`useAreas`, `app/work/area-of.ts`, which places cards, acts, files and connectors
-  in an area), and no part of it wears the dot light. An area page (`app/work/WorkPage.tsx`) is
+  area pages' own (`useAreas`, `app/work/area-of.ts`, which reads the engine's `area` on cards,
+  acts and files, and places connectors by their category), and no part of it wears the dot light.
+  An area page (`app/work/WorkPage.tsx`) is
   two columns under its title, account and box: on the left `Needs you`, `Atlas noticed`,
-  `Under way` (a thin plum bar and `Atlas is on it` per start), the board and `Done`; on the right
+  `Under way` (a thin plum bar and `Atlas is on it` per chat of the area at work), the board and
+  `Done`; on the right
   `Start something` (tabs by kind over one list, the page's one offer of its starts), the area's
   day or apps and its routines. Where both don't fit, the right column wraps under the left. No
   dot light there, on a card opened in place from it, on the list view or on Make's opened file:

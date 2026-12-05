@@ -6,10 +6,11 @@ findings replace only the revision they researched. Money remains in integer min
 
 import json
 import sqlite3
-from typing import Any
+from typing import Any, get_args
 
 from atlas.source_refs import SourceRef
 from atlas.store import (
+    chat_areas,
     financial_accounting,
     financial_corrections,
     financial_evidence,
@@ -23,6 +24,7 @@ from atlas.store.financial_refresh import FOLLOWED
 from atlas.store.financial_words import said_to_you, worked_out
 from atlas.store.money_lifecycles import FINANCIAL_CARDS
 from atlas.store.month_worth import Month
+from atlas.work_areas import WorkArea
 
 
 def request(database: sqlite3.Connection, key: str) -> dict[str, Any] | None:
@@ -413,10 +415,21 @@ def views(
     return viewed
 
 
-def summary(database: sqlite3.Connection, month: Month) -> dict[str, Any]:
+def summary(
+    database: sqlite3.Connection, month: Month, area: WorkArea | None = None
+) -> dict[str, Any]:
+    """The month's money; with `area`, only the benefits of that work area's cards
+    (`outcomes_in`)."""
     counted = financial_accounting.in_play(database)
-    potential, realized = financial_accounting.figures(database, month.start, month.end, counted)
+    among = None if area is None else outcomes_in(database, area)
+    if among is not None:
+        counted = {outcome: money for outcome, money in counted.items() if outcome in among}
+    potential, realized = financial_accounting.figures(
+        database, month.start, month.end, counted, among
+    )
     outcomes = breakdown(database, month, counted)
+    if among is not None:
+        outcomes = [outcome for outcome in outcomes if outcome["id"] in among]
     return dict(
         month=month.label,
         in_play=potential,
@@ -426,6 +439,33 @@ def summary(database: sqlite3.Connection, month: Month) -> dict[str, Any]:
             o["category"] != "answer" and o["aggregate_cents"] is None for o in outcomes
         ),
     )
+
+
+# Each benefit with the session of each card it is behind: an approval card's own, Atlas's work's
+# task's.
+_BENEFIT_SESSIONS = (
+    "SELECT f.outcome_id, COALESCE(a.session_id, t.session_id) FROM financial_cards f"
+    " LEFT JOIN approvals a ON f.card_key = 'approval:' || a.id"
+    " LEFT JOIN tasks t ON f.card_key = 'execution:' || t.id"
+    " WHERE f.outcome_id IS NOT NULL"
+)
+
+
+def outcomes_in(database: sqlite3.Connection, area: WorkArea) -> set[str]:
+    """The benefits that are `area`'s: those whose cards' chats are in it. A benefit behind cards
+    of two areas is the first's in `WorkArea`'s order, so it counts in one area only."""
+    rows = [(outcome, session) for outcome, session in database.execute(_BENEFIT_SESSIONS)]
+    areas = chat_areas.areas(database, (session for _, session in rows if session))
+    placed: dict[str, WorkArea] = {}
+    for outcome, session in rows:
+        found = areas.get(session)
+        held = placed.get(outcome)
+        if found and (held is None or _ORDER.index(found) < _ORDER.index(held)):
+            placed[outcome] = found
+    return {outcome for outcome, held in placed.items() if held == area}
+
+
+_ORDER: tuple[WorkArea, ...] = get_args(WorkArea.__value__)
 
 
 def _out_of_date(assessment: Assessment, apps: list[str]) -> Assessment:

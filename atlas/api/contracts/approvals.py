@@ -27,6 +27,7 @@ from atlas.api.contracts.request_keys import Keyed
 from atlas.api.contracts.review_offers import LessonsOffer, SkillSuggestion
 from atlas.api.contracts.worth import Book, ProductivityCategory, Worth
 from atlas.card_kinds import CardKind
+from atlas.work_areas import WorkArea
 
 # The kinds of card, one closed list (`atlas.card_kinds`).
 type ApprovalKind = CardKind
@@ -474,6 +475,8 @@ class ApprovalCard(BaseModel):
 
     id: str
     session_id: str
+    # The work area of the chat it was raised in; null for none.
+    area: WorkArea | None = None
     content_revision: int = Field(default=1, ge=1)
     state_revision: int = Field(default=1, ge=1)
     # Retained content whose task/source authority requires a fresh proposal.

@@ -15,7 +15,7 @@ import type { Meeting } from "../../src/renderer/api/meetings";
 import { type AtlasSources, SourcesContext } from "../../src/renderer/api/sources";
 import { type Area, type AreaId, areaById } from "../../src/renderer/app/work/areas";
 import type { BoardReads } from "../../src/renderer/app/work/board";
-import type { StartedHere } from "../../src/renderer/app/work/started-here";
+import type { AreaChat } from "../../src/renderer/app/work/board/board-data";
 import { createJoined, JoinedContext } from "../../src/renderer/store/joined";
 import { createNavigator, type Navigator, NavigatorContext } from "../../src/renderer/store/nav";
 
@@ -138,21 +138,9 @@ export function meeting(id: string, startHour: number, extra: Partial<Meeting> =
   } as Meeting;
 }
 
-export function started(
-  id: string,
-  areaId: AreaId,
-  session: string | null,
-  extra: Partial<StartedHere> = {},
-): StartedHere {
-  return {
-    id,
-    area: areaId,
-    starterId: null,
-    words: `Words of ${id}`,
-    session,
-    at: NOW - 60_000,
-    ...extra,
-  };
+/** A chat the engine lists in an area, unnamed: its first message is `Words of <id>`. */
+export function chat(id: string, extra: Partial<AreaChat> = {}): AreaChat {
+  return { id, title: "", preview: `Words of ${id}`, ...extra };
 }
 
 /** A board's reads with nothing in them, for `areaId`. */
@@ -160,8 +148,7 @@ export function emptyReads(areaId: AreaId, extra: Partial<BoardReads> = {}): Boa
   return {
     area: area(areaId),
     now: NOW,
-    started: [],
-    startedElsewhere: new Set(),
+    chats: [],
     working: new Set(),
     campaigns: [],
     files: [],

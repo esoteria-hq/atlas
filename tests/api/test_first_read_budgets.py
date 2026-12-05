@@ -49,9 +49,10 @@ def test_home_and_approvals_cards_stay_within_budget(
 
     answer = rpc.call("execution.list", {"discussion": "newest", "followups": "live"})
 
-    # 1,430 KB: each of its 400 tasks names the call that started it (`started_by`, about 8 KB),
-    # so a helper's Take over card sits under the reply that asked for it.
-    assert sent(answer) < 1_430 * KB
+    # 1,445 KB: each of its 400 tasks names the call that started it (`started_by`, about 8 KB),
+    # so a helper's Take over card sits under the reply that asked for it; each task and card names
+    # its work area (`area`, about 8 KB), which places the card on an area page as it opens.
+    assert sent(answer) < 1_445 * KB
     assert len(answer["cards"]) == 200
     # What a listed card draws of its discussion until it opens: the newest exchange, who said
     # what, and how many earlier messages execution.get carries; of its follow-ups, the newest

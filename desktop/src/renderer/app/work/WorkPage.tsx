@@ -256,7 +256,7 @@ function AreaPage({ area }: { area: Area }) {
               className="pointer-events-none absolute inset-x-0 top-0 m-0 grid h-0 list-none grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-4 overflow-hidden p-0"
             />
             <Noticed area={area} openings={openings} columns={columns} />
-            <UnderWay area={area} running={shelves.underWay} progress={boardReads.progress} />
+            <UnderWay running={shelves.underWay} progress={boardReads.progress} />
             <AreaBoard area={area} view={view} />
           </div>
           {acts.length > 0 && (

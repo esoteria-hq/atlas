@@ -24,6 +24,7 @@ import { GRID } from "../src/renderer/app/work/StartGallery";
 import { StarterTile } from "../src/renderer/app/work/StarterTile";
 import {
   campaign,
+  chat,
   doc,
   emptyReads,
   fakeSources,
@@ -32,7 +33,6 @@ import {
   NOW,
   openDeal,
   page,
-  started,
 } from "../tests/renderer/board-fixtures";
 import { TuneCard } from "../src/renderer/app/work/Noticed";
 import { createJoined, JoinedContext } from "../src/renderer/store/joined";
@@ -122,20 +122,23 @@ const SALES = emptyReads("sales", {
 });
 
 const MARKETING = emptyReads("marketing", {
-  started: [
-    started("m1", "marketing", "chat-m1", {
-      words: "Put together a marketing plan for the Q1 launch",
-    }),
-    started("m2", "marketing", "chat-m2", { words: "Write me a LinkedIn ad for the Q1 webinar" }),
+  chats: [
+    chat("chat-m1", { preview: "Put together a marketing plan for the Q1 launch" }),
+    chat("chat-m2", { preview: "Write me a LinkedIn ad for the Q1 webinar" }),
   ],
   working: new Set(["chat-m2"]),
   files: [
-    file("deck-launch", "Q1 launch plan.pptx", "chat-m1", { created_at: hoursAgo(6) }),
+    file("deck-launch", "Q1 launch plan.pptx", "chat-m1", {
+      area: "marketing",
+      created_at: hoursAgo(6),
+    }),
     file("doc-landing", "Webinar landing page copy.doc.md", "chat-m1", {
+      area: "marketing",
       created_at: hoursAgo(30),
     }),
     // M-20: a picture whose bytes fail wears its kind's 28 px glyph.
     file("pic-webinar", "Q1 webinar ad.png", "chat-m2", {
+      area: "marketing",
       created_at: hoursAgo(8),
       media_type: "image/png",
     }),
@@ -145,17 +148,20 @@ const MARKETING = emptyReads("marketing", {
       title: "What competitors changed this month",
       line: "Globex cut its entry price by 20% and added a free tier for teams under ten.",
       session: "chat-m1",
+      area: "marketing",
     }),
     doc("r2", {
       title: "Which posts worked",
       line: "Your two posts on pipeline hygiene drew three times the comments of the rest.",
       session: "chat-m1",
+      area: "marketing",
       readAt: read,
     }),
     doc("r3", {
       title: "The words buyers use",
       line: "Buyers say a forecast they can trust far more than visibility.",
       session: "chat-m1",
+      area: "marketing",
       readAt: read,
     }),
   ],
@@ -169,20 +175,25 @@ const MARKETING = emptyReads("marketing", {
 });
 
 const FINANCE = emptyReads("finance", {
-  started: [
-    started("f1", "finance", "chat-f1", { words: "Project our cash for the next 13 weeks." }),
+  chats: [chat("chat-f1", { preview: "Project our cash for the next 13 weeks." })],
+  files: [
+    file("deck-cash", "13-week cash view.pptx", "chat-f1", {
+      area: "finance",
+      created_at: hoursAgo(26),
+    }),
   ],
-  files: [file("deck-cash", "13-week cash view.pptx", "chat-f1", { created_at: hoursAgo(26) })],
   documents: [
     doc("fr1", {
       title: "Cash for the next 13 weeks",
       line: "You stay above $180,000 through February; the low point is week 7.",
       session: "chat-f1",
+      area: "finance",
     }),
     doc("fr2", {
       title: "Where the money went",
       line: "Software spend rose 14% this quarter; Ramp shows three tools nobody opened.",
       session: "chat-f1",
+      area: "finance",
       readAt: read,
     }),
   ],
@@ -245,9 +256,7 @@ const OPERATIONS = emptyReads("operations", {
       at: NOW - 86_400_000,
     },
   ],
-  started: [
-    started("o1", "operations", "chat-o1", { words: "We're choosing between Wingtip and Globex" }),
-  ],
+  chats: [chat("chat-o1", { preview: "We're choosing between Wingtip and Globex" })],
   meetings: [
     meeting("mt1", 16, {
       title: "Contoso onboarding",
@@ -286,12 +295,14 @@ const OPERATIONS = emptyReads("operations", {
       title: "Two vendors compared",
       line: "Wingtip is cheaper by $4,200 a year; Globex answers support in half the time.",
       session: "chat-o1",
+      area: "operations",
       readAt: read,
     }),
     doc("or2", {
       title: "What still needs your answer",
       line: "Four emails this week still wait on you; the Globex contract is the oldest.",
       session: "chat-o1",
+      area: "operations",
       readAt: read,
     }),
   ],

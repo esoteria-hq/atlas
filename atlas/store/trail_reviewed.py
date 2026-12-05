@@ -173,6 +173,7 @@ def _entry(
         by=_by(call.let_go),
         went_without_card=result,
         task_id=call.task_id,
+        session_id=call.session_id,
     )
 
 

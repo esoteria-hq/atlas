@@ -87,7 +87,7 @@ export function useHeard(takeover: boolean) {
               // Not reached, the words are left to an ordinary press, with no toast here.
               newChat: (words, onScreen) =>
                 chat.$chat.get().connection === "open" &&
-                startSession(chat, navigator, words, onScreen),
+                startSession(chat, navigator, words, { onScreen }),
             }).then((outcome) => {
               noteHeard(outcome);
               return outcome;

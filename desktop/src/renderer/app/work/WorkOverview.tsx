@@ -6,6 +6,7 @@
 // page's own (`useAreas`), and the starts are in `Start something`'s order. Nothing here wears the
 // dot light: no need opens in place. States as an area page's: only a failed read of what needs the
 // user errors the page, the first run asks for email, out of reach the box and the starts wait.
+import { useStore } from "@nanostores/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import type { Connector } from "../../api/connectors";
@@ -216,13 +217,16 @@ function AreaCard({
 }) {
   const navigator = useNavigator();
   const started = useStartedHere(area.id);
-  const { working, progress } = useWorking(started);
+  const chats = useStore(useChatStores().sessions.$sessions).sessions.filter(
+    (chat) => chat.area === area.id,
+  );
+  const { working, progress } = useWorking(chats.map((chat) => chat.id));
   const { ordered, opened } = useStartOrder(area, view.starters, started);
   const startHere = useStartHere(area);
   const startStarter = useStartStarter();
   const starts = ordered.filter((one) => one.canRun).slice(0, MOST_STARTS);
-  const running = started.find((one) => one.session && working.has(one.session));
-  const runProgress = running?.session ? progress.get(running.session) : undefined;
+  const running = chats.find((chat) => working.has(chat.id));
+  const runProgress = running ? progress.get(running.id) : undefined;
   const count = view.needs.length;
   const status = counted ? areaStatus(count, view.actsThisWeek) : null;
   // A start that only reads begins here and is placed in the area, as on its page; one that waits
@@ -231,7 +235,7 @@ function AreaCard({
     if (waits) return;
     opened(starter.id);
     if (starter.whole && !starter.acts) startHere(starter.say, starter.id);
-    else startStarter(starter);
+    else startStarter(starter, area.id);
   };
   return (
     <article
@@ -264,9 +268,9 @@ function AreaCard({
       {running && (
         <RunningBar
           inset
-          title={runningTitle(area, running)}
+          title={runningTitle(running)}
           progress={runProgress ?? null}
-          onOpen={() => navigator.go("session", { id: running.session ?? undefined })}
+          onOpen={() => navigator.go("session", { id: running.id })}
         />
       )}
       {starts.length > 0 && (

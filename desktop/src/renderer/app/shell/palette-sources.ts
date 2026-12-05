@@ -66,7 +66,7 @@ function useStarterRows(): PaletteRow[] {
             opts: starter.app ? { id: starter.app } : { tab: starter.needs },
           },
       also: starter.say,
-      run: starter.canRun ? () => void start(starter) : undefined,
+      run: starter.canRun ? () => void start(starter, area.id) : undefined,
     })),
   );
 }

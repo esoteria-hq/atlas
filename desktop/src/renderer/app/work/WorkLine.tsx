@@ -38,7 +38,11 @@ export function WorkLine({
   const ask = area.ask;
   const example =
     ask && !modelOff
-      ? { words: ask, run: () => void startSession(chat, navigator, ask) }
+      ? {
+          words: ask,
+          run: () =>
+            void startSession(chat, navigator, ask, { from: { area: area.id, starter: null } }),
+        }
       : undefined;
   const books = money
     ? (["grow", "save"] as const).filter((book) => money.figures.some((f) => f.book === book))

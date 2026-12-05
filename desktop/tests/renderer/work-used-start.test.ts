@@ -7,8 +7,9 @@ import type { ArtifactView } from "../../src/contract/generated";
 import type { DocSummary } from "../../src/renderer/api/documents";
 import { type AreaId } from "../../src/renderer/app/work/areas";
 import { boardShelves } from "../../src/renderer/app/work/board";
+import type { StartedHere } from "../../src/renderer/app/work/started-here";
 import { lastMadeOf } from "../../src/renderer/app/work/starter-order";
-import { emptyReads, file, NOW, started } from "./board-fixtures";
+import { emptyReads, file, NOW } from "./board-fixtures";
 
 const SECONDS = NOW / 1000;
 
@@ -54,6 +55,7 @@ function world() {
       const written = name.endsWith(".md");
       files.push(
         file(id, name, session, {
+          area: chat.area,
           created_at: at + 60 + k,
           ...(picture && { media_type: "image/png" }),
           ...(written && { kind: "markdown" }),
@@ -69,10 +71,18 @@ function world() {
           forDate: "2026-11-13",
           readAt: null,
           session,
+          area: chat.area,
           file: id,
         } as DocSummary);
     });
-    return started(`r-${n}`, chat.area, session, { starterId: chat.starter, at: at * 1000 });
+    const record: StartedHere = {
+      id: `r-${n}`,
+      area: chat.area,
+      starterId: chat.starter,
+      session,
+      at: at * 1000,
+    };
+    return record;
   });
   return { files, documents, records };
 }
@@ -84,14 +94,9 @@ describe("a used start's made thing (C4)", () => {
     "%s: what %s last made is a card on the same area's board",
     (areaId, starterId) => {
       const here = records.filter((one) => one.area === areaId);
-      const elsewhere = new Set(
-        records.filter((one) => one.area !== areaId).flatMap((one) => one.session ?? []),
-      );
       const made = lastMadeOf(starterId, here, documents, files);
       expect(made).not.toBeNull();
-      const shelves = boardShelves(
-        emptyReads(areaId, { started: here, startedElsewhere: elsewhere, files, documents }),
-      );
+      const shelves = boardShelves(emptyReads(areaId, { files, documents }));
       const pieces = new Set(
         [...shelves.made, ...shelves.lists].flatMap((piece) => piece.versions.map((v) => v.id)),
       );

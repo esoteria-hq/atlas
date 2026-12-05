@@ -12,6 +12,7 @@ from atlas.api.contracts.financial import FinancialView
 from atlas.api.contracts.request_keys import Keyed
 from atlas.api.contracts.worth import Worth
 from atlas.store.card_dismissals import DismissReason
+from atlas.work_areas import WorkArea
 
 # What a record is: something Atlas made (a brief, a file), did (a card that went, an answer, a
 # run) or learned (a memory, a Rolodex fact).
@@ -160,6 +161,8 @@ class TrailRecord(BaseModel):
     yes_word: str | None = None
     # Its Undo (trail.undo); null for a record with none.
     undo: TrailUndo | None = None
+    # The work area of the chat it was done or made in; null for none.
+    area: WorkArea | None = None
 
 
 class TrailListParams(BaseModel):

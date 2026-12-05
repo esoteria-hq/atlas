@@ -1,55 +1,49 @@
-// A start under way (FIX-SPEC-AREAS 4.2, A-R17 as amended; the Work redesign): a start made from an
-// area, in its place at once while Atlas works on it, with no light. `Atlas is on it`, the
-// starter's title (or the first 60 characters said), a thin plum bar and the step the engine names.
-// The bar fills by the done-of-total when the engine sends one; else it breathes, its length
-// unknown. It opens its chat. A record is drawn only while its chat's work goes on (`jobWorks`);
-// when the work ends it is gone.
+// A chat under way (FIX-SPEC-AREAS 4.2, A-R17 as amended; the Work redesign): a chat of this area,
+// in its place at once while Atlas works on it, with no light. `Atlas is on it`, the chat's name
+// (or its first message as the chat list shortens it), a thin plum bar and the step the engine
+// names. The bar fills by the done-of-total when the engine sends one; else it breathes, its length
+// unknown. It opens its chat. A chat is drawn only while its work goes on (`jobWorks`); when the
+// work ends it is gone.
 import { useQueries } from "@tanstack/react-query";
 import type { TaskListResult } from "../../../../contract/generated";
 import { useEngine } from "../../../api/engine-context";
 import { ROVING_ROW } from "../../../components/use-roving-list";
 import { jobWorks } from "../../session";
-import type { Area } from "../areas";
-import type { StartedHere } from "../started-here";
 import { cn } from "../../../lib/utils";
-import type { RunProgress } from "./board-data";
+import type { AreaChat, RunProgress } from "./board-data";
 import { WORK } from "../work-words";
-import { doneOf, SAID_MOST } from "./board-words";
+import { doneOf } from "./board-words";
 
-/** The newest records whose chats are asked whether they still work: a shelf shows one row. */
+/** The newest chats asked whether they still work: a shelf shows one row. */
 export const MOST_WATCHED = 12;
 const LIVE_EVERY_MS = 1_000;
 const QUIET_EVERY_MS = 15_000;
 
-/** The records worth asking about: the newest with a chat. */
-export const watchedOf = (records: readonly StartedHere[]) =>
-  records.filter((one) => one.session).slice(0, MOST_WATCHED);
-
-/** The chats among `records` whose work goes on now, read as the chat's own task panel reads them
- * (the same query, so a chat open elsewhere shares it). */
-export function useWorking(records: readonly StartedHere[]): {
+/** The chats among `chats` (newest first) whose work goes on now, read as the chat's own task panel
+ * reads them (the same query, so a chat open elsewhere shares it). */
+export function useWorking(chats: readonly string[]): {
   working: ReadonlySet<string>;
   progress: ReadonlyMap<string, RunProgress>;
 } {
   const engine = useEngine();
-  const watched = watchedOf(records);
+  const watched = chats.slice(0, MOST_WATCHED);
   const reads = useQueries({
-    queries: watched.map((one) => ({
-      queryKey: ["durable-tasks", one.session, null] as const,
-      queryFn: () => engine.request("task.list", { session_id: one.session, latest: true }),
+    queries: watched.map((session) => ({
+      queryKey: ["durable-tasks", session, null] as const,
+      queryFn: () => engine.request("task.list", { session_id: session, latest: true }),
       refetchInterval: (query: { state: { data?: TaskListResult } }) =>
         jobWorks(query.state.data?.tasks ?? []) ? LIVE_EVERY_MS : QUIET_EVERY_MS,
     })),
   });
   const working = new Set<string>();
   const progress = new Map<string, RunProgress>();
-  watched.forEach((one, i) => {
+  watched.forEach((session, i) => {
     const tasks = reads[i]?.data?.tasks ?? [];
-    if (!one.session || tasks.length === 0 || !jobWorks(tasks)) return;
-    working.add(one.session);
+    if (tasks.length === 0 || !jobWorks(tasks)) return;
+    working.add(session);
     const lead = tasks.find((task) => !task.parent_id);
     const said = lead ? progressOf(lead) : null;
-    if (said) progress.set(one.session, said);
+    if (said) progress.set(session, said);
   });
   return { working, progress };
 }
@@ -72,15 +66,8 @@ export function progressOf(task: object): RunProgress | null {
   return { done: pair ? done : null, total: pair ? total : null, step };
 }
 
-/** What a running tile is called: its starter's title, else the start of what was said. */
-export function runningTitle(area: Pick<Area, "starters">, record: StartedHere): string {
-  const starter = record.starterId
-    ? area.starters.find((one) => one.id === record.starterId)
-    : undefined;
-  if (starter) return starter.title;
-  const words = record.words.trim();
-  return words.length > SAID_MOST ? `${words.slice(0, SAID_MOST).trimEnd()}…` : words;
-}
+/** What a running tile is called: its chat's name, else its first message. */
+export const runningTitle = (chat: AreaChat): string => chat.title || chat.preview;
 
 export function RunningBar({
   title,

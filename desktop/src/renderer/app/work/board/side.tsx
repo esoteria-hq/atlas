@@ -1,6 +1,6 @@
 // What the area page draws beside its board (the Work redesign): `Under way` over the board, and in
 // the right column the area's day or its apps, then its routines, each a card of Home's rows. A
-// part with nothing is not drawn. `Under way` is a thin plum bar per start, never a light.
+// part with nothing is not drawn. `Under way` is a thin plum bar per chat, never a light.
 import type { ReactNode } from "react";
 import type { Connector } from "../../../api/connectors";
 import type { Meeting } from "../../../api/meetings";
@@ -14,11 +14,9 @@ import { meetingName, startOf, useMe } from "../../calendar";
 import { statusOf } from "../../connectors";
 import { HomeRow, HomeRows, HomeSection } from "../../home";
 import { nextWhen } from "../../routines";
-import type { Area } from "../areas";
-import type { StartedHere } from "../started-here";
 import { CONNECT } from "../work-words";
 import { AppMark } from "./AppMark";
-import type { RunProgress } from "./board-data";
+import type { AreaChat, RunProgress } from "./board-data";
 import { allOf, BRIEF_READY, ROUTINE, SHELF } from "./board-words";
 import { briefOf, guestWords, JoinKey, joinsNow } from "./meetings";
 import { RunningBar, runningTitle } from "./RunningBar";
@@ -27,12 +25,10 @@ import { RunningBar, runningTitle } from "./RunningBar";
 export const SIDE_CARD = "rounded-sheet bg-paper-2 px-3 pt-3.5 pb-2 shadow-(--shadow-card)";
 
 export function UnderWay({
-  area,
   running,
   progress,
 }: {
-  area: Area;
-  running: readonly StartedHere[];
+  running: readonly AreaChat[];
   /** How far each chat has got, when its task says (A-R34). */
   progress?: ReadonlyMap<string, RunProgress> | undefined;
 }) {
@@ -45,9 +41,9 @@ export function UnderWay({
         {running.map((one) => (
           <li key={one.id}>
             <RunningBar
-              title={runningTitle(area, one)}
-              progress={one.session ? (progress?.get(one.session) ?? null) : null}
-              onOpen={() => navigator.go("session", { id: one.session ?? undefined })}
+              title={runningTitle(one)}
+              progress={progress?.get(one.id) ?? null}
+              onOpen={() => navigator.go("session", { id: one.id })}
             />
           </li>
         ))}

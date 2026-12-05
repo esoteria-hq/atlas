@@ -25,9 +25,6 @@ export const SHELF = {
 export const allOf = (n: number) => `All ${n}`;
 export const FEWER = "Fewer";
 
-/** The most of what was said a running start shows when no starter names it. */
-export const SAID_MOST = 60;
-
 /** The campaign tile (4.2, 8.1). */
 export const CAMPAIGN = {
   people: "People",

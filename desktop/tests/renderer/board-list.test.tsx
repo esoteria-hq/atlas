@@ -20,7 +20,6 @@ import {
   holding,
   NOW,
   must,
-  started,
 } from "./board-fixtures";
 import {
   CoverFace,
@@ -223,15 +222,18 @@ describe("a list tile while its read is unanswered (M-21)", () => {
 
 describe("a .csv (live run F1, S-27 (3))", () => {
   // The engine keeps a .csv as text: Make's gallery leaves it out, the board makes its piece.
-  const face = file("csv-1", "Contoso finance team.csv", "chat-c1", { kind: "text" });
+  const face = file("csv-1", "Contoso finance team.csv", "chat-c1", {
+    kind: "text",
+    area: "sales",
+  });
   const csv = { id: "csv-1", kind: "sheet" as const, versions: [face], made: null, at: 0 };
 
   it("published in a campaign's chat, is in Lists on Sales and not in Reads", () => {
     const shelves = boardShelves(
       emptyReads("sales", {
         campaigns: [campaign("c1")],
-        files: [file("xlsx", "Leads.xlsx", "chat-c1"), face],
-        documents: [doc("csv-doc", { session: "chat-c1", file: "csv-1" })],
+        files: [file("xlsx", "Leads.xlsx", "chat-c1", { area: "sales" }), face],
+        documents: [doc("csv-doc", { session: "chat-c1", area: "sales", file: "csv-1" })],
       }),
     );
     expect(shelves.lists.map((p) => [p.id, p.kind]).sort()).toEqual([
@@ -287,10 +289,12 @@ describe("a .csv (live run F1, S-27 (3))", () => {
   });
 
   it("on Finance, is one List tile in Made, with or without a document row", () => {
-    for (const documents of [[], [doc("cash-doc", { session: "chat-f", file: "cash" })]]) {
+    for (const documents of [
+      [],
+      [doc("cash-doc", { session: "chat-f", area: "finance", file: "cash" })],
+    ]) {
       const reads = emptyReads("finance", {
-        started: [started("s", "finance", "chat-f")],
-        files: [file("cash", "Cash by week.csv", "chat-f", { kind: "text" })],
+        files: [file("cash", "Cash by week.csv", "chat-f", { area: "finance", kind: "text" })],
         documents,
       });
       const shelves = boardShelves(reads);
@@ -310,15 +314,14 @@ describe("a .csv (live run F1, S-27 (3))", () => {
     const user = userEvent.setup();
     for (const [documents, to] of [
       [
-        [doc("cash-doc", { session: "chat-f", file: "cash" })],
+        [doc("cash-doc", { session: "chat-f", area: "finance", file: "cash" })],
         { section: "documents", id: "cash-doc" },
       ],
       [[], { section: "session", id: "chat-f" }],
     ] as const) {
       const navigator = createNavigator();
       const reads = emptyReads("finance", {
-        started: [started("s", "finance", "chat-f")],
-        files: [file("cash", "Cash by week.csv", "chat-f", { kind: "text" })],
+        files: [file("cash", "Cash by week.csv", "chat-f", { area: "finance", kind: "text" })],
         documents,
       });
       const { unmount } = draw(
