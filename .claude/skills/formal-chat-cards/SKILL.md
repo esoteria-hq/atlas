@@ -1,6 +1,6 @@
 ---
 name: formal-chat-cards
-description: "Check a change to how one chat card (a draft, or a held action's approval card) is decided, carried out, tried again and told to Atlas against the TLA+ model in formal/chat_cards. Use when `scripts/formal.py covers` names chat card code, when changing ApprovalDesk's decide, typed_yes, dismiss, _execute, _try_again, _look_again, carry_on or turn_ended, chat_wakes, failed_cards, checked_sends' looks, approvals.settle_interrupted, settle_unknown or unheard, or how a turn takes card outcomes or ends (conversation_notes, loop._turns, Agent._task_events), or when asked whether a card can send twice, go after a Deny, or leave Atlas untold."
+description: "Check a change to how one chat card is decided, carried out, tried again and told to Atlas against the TLA+ model in formal/chat_cards. Use when `scripts/formal.py covers` names it, or when asked whether a card can send twice, go after a Deny, or leave Atlas untold."
 ---
 
 # The chat cards model

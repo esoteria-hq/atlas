@@ -1,5 +1,6 @@
 {
   "sync": "96fd3b2ad3c68cf7b21e17e151323207c85b2e64",
+  "skill": "formal-routines",
   "covers": {
     "atlas/store/routine_states.py": {
       "*": "3b8589e8298d7911"

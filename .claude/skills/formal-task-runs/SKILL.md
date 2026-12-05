@@ -1,6 +1,6 @@
 ---
 name: formal-task-runs
-description: "Check a change to how a task and its runs move against the TLA+ model in formal/task_runs. Use when `scripts/formal.py covers` names tasks.py's claim, finish, fail, stop, continue_task or requeue, task_endings, run_record, runs.end, suspend_family, task_recovery's take-up, task_methods' Stop or Continue, action_reviews.settle or app._profile_database; when adding a writer of tasks.status or runs.ending; or when asked whether the user's Stop can come undone, a run can be left going after a restart, or a run can keep holding work that waits."
+description: "Check a change to how a task and its runs move against the TLA+ model in formal/task_runs. Use when `scripts/formal.py covers` names it, when adding a writer of tasks.status or runs.ending, or when asked whether the user's Stop can come undone, a run can be left going after a restart, or a run can keep holding work that waits."
 ---
 
 # The task and runs model

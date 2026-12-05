@@ -1,6 +1,6 @@
 ---
 name: formal-routines
-description: "Check a change to how a routine pauses, resumes, stops or starts its runs against the TLA+ model in formal/routines. Use when `scripts/formal.py covers` names routine code, when changing routine_states.py, routines.blocked, scheduler.enqueue or tick, the Routines page's Pause, Resume or Stop (api/routines.py change, stop), pause_tree, resume_tree, stop_tree, the pass that takes a run up (task_recovery), or Continue and Try again on a run, or when asked whether a paused routine can still run, two runs can overlap, or a routine can show on and never run."
+description: "Check a change to how a routine pauses, resumes, stops or starts its runs against the TLA+ model in formal/routines. Use when `scripts/formal.py covers` names it, or when asked whether a paused routine can still run, two runs can overlap, or a routine can show on and never run."
 ---
 
 # The routines model

@@ -1,6 +1,6 @@
 ---
 name: formal-sign-ins
-description: "Check a change to how Atlas waits on the user at a sign-in against the TLA+ model in formal/sign_ins. Use when `scripts/formal.py covers` names sign-in code, when changing api/secure_forms.py, sign_in_answers.carry_on, secure_form_fills, the Connect card's reply, Hand back, take_in_message or tasks.continue_task, or when asked whether the user's Stop, answer or typed password can be undone, misapplied or typed twice."
+description: "Check a change to how Atlas waits on the user at a sign-in against the TLA+ model in formal/sign_ins. Use when `scripts/formal.py covers` names it, or when asked whether the user's Stop, answer or typed password can be undone, misapplied or typed twice."
 ---
 
 # The sign-ins model

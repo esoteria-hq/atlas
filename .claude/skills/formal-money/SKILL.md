@@ -1,6 +1,6 @@
 ---
 name: formal-money
-description: "Check a change to how Atlas pays for a purchase against the TLA+ model in formal/money. Use when `scripts/formal.py covers` names purchase or payment code, when changing ramp_purchases.py, link_purchases.py, checkouts.py, store/purchases.py, passkeys.take, spend_approval.check, failed_cards, or how the approval desk approves, dismisses, retries or carries out a card, or what start-up does with a card left sending, or when asked whether a purchase can be paid twice, without the user's yes, or again after an unknown outcome."
+description: "Check a change to how Atlas pays for a purchase against the TLA+ model in formal/money. Use when `scripts/formal.py covers` names it, or when asked whether a purchase can be paid twice, without the user's yes, or again after an unknown outcome."
 ---
 
 # The money model

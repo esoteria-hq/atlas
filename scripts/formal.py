@@ -10,9 +10,10 @@ with `breaks.json` and `covers.json`, and for a Lean model the `table.json` its 
   breaks fail proves nothing.
 - `table.json`: a Lean model's answers on representative cases, which a Python test holds the
   real code to; `check` fails when it is not what the model prints.
-- `covers.json`: the code the model describes, by file or function, with a hash of each and the
-  commit it was last confirmed against. A covered piece of code that changed fails `covers`
-  until the model is brought in line (`/maintain-formal-verification-skill`) and the record is
+- `covers.json`: the skill that checks the model, and the code the model describes, by file or
+  function, with a hash of each and the commit it was last confirmed against. A covered piece of
+  code that changed fails `covers`, naming that skill, until the model is brought in line and the
+  record is
   refreshed with `covers --update`.
 
     python scripts/formal.py install            pinned Java, TLC and Lean, in ~/.cache/atlas-formal
@@ -405,8 +406,8 @@ def check_covers(root: Path, *, update: bool) -> bool:
             ok = False
             print(
                 f"formal: {each} changed since {record.parent.name}'s model last described it "
-                f"(at {data['sync'][:9]}). Bring the model in line "
-                "(/maintain-formal-verification-skill), run `scripts/formal.py check "
+                f"(at {data['sync'][:9]}). Bring the model in line (/{data['skill']}, and "
+                "/maintain-formal-verification-skill to change it), run `scripts/formal.py check "
                 f"{record.parent.name}`, then `scripts/formal.py covers --update`."
             )
     return ok

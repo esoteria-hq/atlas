@@ -1,6 +1,6 @@
 ---
 name: formal-campaigns
-description: "Check a change to how a campaign sends, and how the user's Pause, Resume and Stop hold it, against the TLA+ model in formal/campaigns. Use when `scripts/formal.py covers` names campaign code, when changing campaign_operations.py, campaigns.py's control, campaign_cards.check, SendCampaignMessage, LaunchCampaign, a launch card, the approval desk's carrying out or Try again, Reach._patiently, a provider's pacing (keep_within) or errors.still_allowed, or when asked whether an email can go out after a Pause or reach a person twice."
+description: "Check a change to how a campaign sends, and how the user's Pause, Resume and Stop hold it, against the TLA+ model in formal/campaigns. Use when `scripts/formal.py covers` names it, or when asked whether an email can go out after a Pause or reach a person twice."
 ---
 
 # The campaigns model

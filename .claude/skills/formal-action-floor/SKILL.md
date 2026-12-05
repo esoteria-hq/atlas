@@ -1,6 +1,6 @@
 ---
 name: formal-action-floor
-description: "Check a change to the action decision's floor, send policy or edit policy against the Lean proof in formal/action_floor. Use when `scripts/formal.py covers` names floor.py, sends.py, edits.py or at_once, when adding a tool whose effects change access, delete, email a list or tell people, or when asked whether a setting can let money, a delete, an access change or a send to many go without a card."
+description: "Check a change to the action decision's floor, send policy or edit policy against the Lean proof in formal/action_floor. Use when `scripts/formal.py covers` names it, when adding a tool whose effects change access, delete, email a list or tell people, or when asked whether a setting can let money, a delete, an access change or a send to many go without a card."
 ---
 
 # The action floor proof
