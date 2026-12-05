@@ -50,7 +50,7 @@ def test_the_page_reads_every_part_in_one_call(rpc: Rpc) -> None:
     assert page["level"] == "quiet"
     assert page["hours"] is None
     assert (page["notifications_a_day"], page["default_notifications_a_day"]) == (None, 3)
-    assert page["standing_checks"] == ["Watch for any charge over $100"]
+    assert page["standing_checks"] == [{"check": "Watch for any charge over $100", "area": None}]
     assert page["preferences"] == ["You want nothing about newsletters."]
     assert page["lessons"] == [
         {
@@ -137,11 +137,52 @@ def test_hours_that_start_and_end_together_are_refused_and_nothing_is_saved(rpc:
 
 def test_a_standing_check_is_added_and_removed(rpc: Rpc) -> None:
     added = rpc.call("bringing.add_check", {"check": "Tell me if Acme goes quiet"})
-    assert added["standing_checks"] == ["Tell me if Acme goes quiet"]
+    assert added["standing_checks"] == [{"check": "Tell me if Acme goes quiet", "area": None}]
     assert "- Tell me if Acme goes quiet" in paths.heartbeat_file().read_text()
 
     removed = rpc.call("bringing.remove_check", {"check": "Tell me if Acme goes quiet"})
     assert removed["standing_checks"] == []
+
+
+def test_an_areas_check_is_its_tune_text_listed_with_its_area(rpc: Rpc) -> None:
+    rpc.call("bringing.add_check", {"check": "Tell me if Acme goes quiet"})
+    added = rpc.call(
+        "bringing.add_check", {"check": "Watch Fieldline's pricing page", "area": "marketing"}
+    )
+
+    assert added["standing_checks"] == [
+        {"check": "Tell me if Acme goes quiet", "area": None},
+        {"check": "Watch Fieldline's pricing page", "area": "marketing"},
+    ]
+    assert "- Marketing: Watch Fieldline's pricing page" in paths.heartbeat_file().read_text()
+    assert rpc.call("bringing.read")["standing_checks"] == added["standing_checks"]
+
+
+def test_saving_an_areas_check_again_replaces_it_and_leaves_the_others(rpc: Rpc) -> None:
+    rpc.call("bringing.add_check", {"check": "Tell me if Acme goes quiet"})
+    rpc.call("bringing.add_check", {"check": "New invoices over $5k", "area": "finance"})
+    rpc.call("bringing.add_check", {"check": "Watch Fieldline's pricing page", "area": "marketing"})
+
+    replaced = rpc.call(
+        "bringing.add_check", {"check": "Anything Fieldline launches", "area": "marketing"}
+    )
+
+    assert replaced["standing_checks"] == [
+        {"check": "Tell me if Acme goes quiet", "area": None},
+        {"check": "New invoices over $5k", "area": "finance"},
+        {"check": "Anything Fieldline launches", "area": "marketing"},
+    ]
+
+
+def test_an_areas_check_is_removed_by_its_words_and_area(rpc: Rpc) -> None:
+    rpc.call("bringing.add_check", {"check": "Watch Fieldline's pricing page"})
+    rpc.call("bringing.add_check", {"check": "Watch Fieldline's pricing page", "area": "marketing"})
+
+    removed = rpc.call(
+        "bringing.remove_check", {"check": "Watch Fieldline's pricing page", "area": "marketing"}
+    )
+
+    assert removed["standing_checks"] == [{"check": "Watch Fieldline's pricing page", "area": None}]
 
 
 def test_a_standing_check_holding_a_secret_is_refused(rpc: Rpc) -> None:
