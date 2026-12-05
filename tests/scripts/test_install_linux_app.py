@@ -144,17 +144,28 @@ def test_a_feed_changed_after_it_was_signed_stops_the_install_before_any_app_dow
     assert not any(line.endswith(".AppImage") for line in linux.log())
 
 
-@pytest.mark.parametrize(
-    "signed_by", [None, Ed25519PrivateKey.generate()], ids=["no signature", "another key"]
-)
-def test_a_feed_esoteria_didnt_sign_stops_the_install(
-    tmp_path: Path, signed_by: Ed25519PrivateKey | None
-) -> None:
+def test_a_feed_another_key_signed_stops_the_install(tmp_path: Path) -> None:
     linux = computer(tmp_path)
-    published(linux, tmp_path, signed_by=signed_by)
+    published(linux, tmp_path, signed_by=Ed25519PrivateKey.generate())
 
     not_published_by_esoteria(linux, linux.install("--from", str(linux.source)))
     assert f"download {FEEDS}/x64/latest-linux.yml.sig" in linux.log()
+
+
+def test_a_release_from_before_signing_installs_atlas_and_leaves_the_app_for_later(
+    tmp_path: Path,
+) -> None:
+    # The releases before 2026-12-05 published no signature beside their feed.
+    linux = computer(tmp_path)
+    published(linux, tmp_path, signed_by=None)
+
+    installed = linux.install("--from", str(linux.source))
+
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+    assert f"download {FEEDS}/x64/latest-linux.yml.sig" in linux.log()
+    assert f"download {FEEDS}/x64/{NAME}" not in linux.log()
+    assert not (linux.home / "Applications" / "Atlas.AppImage").exists()
+    assert "isn't signed yet" in installed.stdout, installed.stdout
 
 
 def test_an_installer_with_no_key_yet_takes_no_app(tmp_path: Path) -> None:
