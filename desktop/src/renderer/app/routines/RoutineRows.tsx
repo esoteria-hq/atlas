@@ -1,4 +1,5 @@
-// The pieces routine lists share (a paper list, a named row, the on/off switch) and a routine's ⋯ and Delete.
+// The pieces routine lists share (a paper list, a named row, the on/off switch) and a routine's ⋯
+// and Delete.
 import type React from "react";
 import type { Routine } from "../../api/routines";
 import { Icon } from "../../components/icon";

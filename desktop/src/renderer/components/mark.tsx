@@ -1,4 +1,5 @@
-// A mark (old Atlas `.mark`), an icon on a small tile; the diamond (`.dia`); and the tile an app's mark sits on.
+// A mark (old Atlas `.mark`), an icon on a small tile; the diamond (`.dia`); and the tile an app's
+// mark sits on.
 import type { ReactNode } from "react";
 import { cn } from "../lib/utils";
 import { Icon, type IconName } from "./icon";

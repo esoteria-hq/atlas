@@ -1,4 +1,5 @@
-// How the engine client fails and what it answers besides a result, and the words each says to the user.
+// How the engine client fails and what it answers besides a result, and the words each says to the
+// user.
 import { RPC_ERROR_CODES } from "../contract/generated";
 
 const NOT_CONNECTED = "Atlas can't be reached.";

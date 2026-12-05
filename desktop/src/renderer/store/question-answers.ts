@@ -100,7 +100,9 @@ export function holdQuestionAnswer(engine: EngineClient, heard: Heard, answer: Q
   hear(heard);
 }
 
-/** Claim once, then recheck the exact task and question before the engine's fenced answer method. */
+/**
+ * Claim once, then recheck the exact task and question before the engine's fenced answer method.
+ */
 export async function sendQuestionAnswer(target: string) {
   const pending = $questionAnswers.get()[target];
   if (!pending || pending.phase !== "held") return;

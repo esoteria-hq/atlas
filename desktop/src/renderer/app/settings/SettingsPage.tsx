@@ -1,5 +1,6 @@
 // Settings: the list of sections on the left and one section at a time beside it.
-// Ported from old Atlas apps/desktop/src/renderer/views/atlas/SettingsScreen.tsx and SettingsFrame.tsx.
+// Ported from old Atlas apps/desktop/src/renderer/views/atlas/SettingsScreen.tsx and
+// SettingsFrame.tsx.
 import { useStore } from "@nanostores/react";
 import { type ReactNode, useEffect, useId, useRef } from "react";
 import { useSelfHosted } from "../../api/self-hosted";

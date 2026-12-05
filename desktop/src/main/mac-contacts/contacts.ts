@@ -1,4 +1,5 @@
-// The Mac's own Contacts (`mac_contacts`), read through the Helper's Contacts commands; nothing is written.
+// The Mac's own Contacts (`mac_contacts`), read through the Helper's Contacts commands; nothing is
+// written.
 import type { ContactsFindResult, MacContact, MacContactPhone } from "../../contract/generated";
 import { type DeviceHandlers, DeviceRefused } from "../device/asks";
 import type { HelperRequest } from "../helper/client";

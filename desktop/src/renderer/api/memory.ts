@@ -1,6 +1,7 @@
 // What Atlas remembers, as the Memory page shows it (ported from old Atlas
 // apps/desktop/src/renderer/lib/api/memory.ts).
-// The LLM wiki's pages never show here (docs/adr/2026-10-12-the-app-never-shows-the-llm-wiki-skills-or-projects.md).
+// The LLM wiki's pages never show here
+// (docs/adr/2026-10-12-the-app-never-shows-the-llm-wiki-skills-or-projects.md).
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import {
   type ArchivedLine as WireArchivedLine,
@@ -21,7 +22,8 @@ import { type AtlasSources, useSources } from "./sources";
 export type LineSource = MemorySource;
 
 /** What a memory in the overview is: a line about the user, how they like Atlas to work, how they
- * write, their business, how they sell, a note on a brief, or the outside-meetings-only brief switch. */
+ * write, their business, how they sell, a note on a brief, or the outside-meetings-only brief
+ * switch. */
 export type PointKind = MemoryPointKind;
 
 /** One memory in the overview; one the user keeps in two places is one memory, changed in both. */

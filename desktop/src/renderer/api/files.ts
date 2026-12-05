@@ -1,4 +1,5 @@
-// The files Atlas makes: what a file is, its preview, its words and bytes, and placing it in the user's
+// The files Atlas makes: what a file is, its preview, its words and bytes, and placing it in the
+// user's
 // Drive (ported from old Atlas apps/desktop/src/renderer/lib/files.ts).
 import {
   type ArtifactVerification,
@@ -80,8 +81,10 @@ export interface Sheet {
   truncated: boolean;
 }
 
-/** A preview's read of a file with its Drive file's `drive` state: as it is now in the user's Drive,
- * Atlas's version while the Drive is unreachable (`stale`), or `removed`; none with no Drive file. */
+/**
+ * A preview's read of a file with its Drive file's `drive` state: as it is now in the user's Drive,
+ * Atlas's version while the Drive is unreachable (`stale`), or `removed`; none with no Drive file.
+ * */
 export interface SheetsRead {
   sheets: Sheet[];
   drive?: DriveState | null;

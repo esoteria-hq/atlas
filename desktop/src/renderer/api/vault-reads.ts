@@ -1,4 +1,5 @@
-// Settings › Vault's reads, never `kept`: the Vault keeps them sealed on the server, off this computer's disk.
+// Settings › Vault's reads, never `kept`: the Vault keeps them sealed on the server, off this
+// computer's disk.
 import { queryOptions } from "@tanstack/react-query";
 import type { EngineClient } from "../../shared/engine-client";
 import type { AtlasSources } from "./sources";

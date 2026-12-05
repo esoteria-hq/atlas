@@ -1,4 +1,5 @@
-// Builds window.atlas, the renderer's only way out of the page, from every edge under preload/edges/.
+// Builds window.atlas, the renderer's only way out of the page, from every edge under
+// preload/edges/.
 /// <reference types="vite/client" />
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
 import { buildBridge, type Pipe, readEdgeFiles } from "./edge";

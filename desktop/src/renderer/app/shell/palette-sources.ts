@@ -156,7 +156,8 @@ const SETTINGS_ROWS: readonly PaletteRow[] = [
 export function useMadeRows(typed: string): PaletteRow[] {
   const queries = useQueryClient();
   const navigator = useNavigator();
-  // Passed `files` though `queries` holds it: the React compiler keeps an answer while its inputs stay.
+  // Passed `files` though `queries` holds it: the React compiler keeps an answer while its inputs
+  // stay.
   const files = useQuery({ ...allPublishedQuery(useEngine()), select: (read) => read.files }).data;
   return piecesForPalette(queries, typed, files).map((piece) => ({
     key: `made:${piece.id}`,

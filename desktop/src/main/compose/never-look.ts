@@ -6,7 +6,8 @@ import type { Capture } from "./context";
 
 /**
  * The web browsers Atlas can't check for a private window, as `blocked` app entries matched by
- * lowercase name prefix or exact bundle id: Firefox by name; Orion (`com.kagi.kagimacos`, `.rc`) and
+ * lowercase name prefix or exact bundle id: Firefox by name; Orion (`com.kagi.kagimacos`, `.rc`)
+ * and
  * Zen (`app.zen-browser.zen`) by bundle id only, as a name prefix would catch other apps.
  */
 export const UNCHECKED_BROWSERS: readonly string[] = [
@@ -33,7 +34,9 @@ export function isNeverLookCapture(capture: Capture): boolean {
   );
 }
 
-/** What matched, so the row names what the rule is about: an app by its name, a page by its host. */
+/**
+ * What matched, so the row names what the rule is about: an app by its name, a page by its host.
+ */
 export type NeverLook =
   | { why: "unchecked_browser" | "blocked_app"; by: "app" }
   | { why: "blocked_app"; by: "host"; host: string };

@@ -669,7 +669,8 @@ export class ComposeController extends ComposeBase {
     } else this.ports.engine.interrupt(working.sessionId);
   }
 
-  /** Tab: the answer typed where the user was, or left on the clipboard. Disarmed before anything is
+  /**
+   * Tab: the answer typed where the user was, or left on the clipboard. Disarmed before anything is
    * awaited, so a held Tab the system repeats finds nothing to do. */
   protected async insert(): Promise<void> {
     const phase = this.phase;

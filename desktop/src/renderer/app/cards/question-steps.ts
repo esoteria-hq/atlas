@@ -213,7 +213,10 @@ interface LetterPress {
   preventDefault: () => void;
 }
 
-/** A question's letter key: A picks the first option; never while the user types or holds a modifier. */
+/**
+ * A question's letter key: A picks the first option; never while the user types or holds a
+ * modifier.
+ */
 export function letterKey(
   event: LetterPress,
   question: AskedQuestion | undefined,

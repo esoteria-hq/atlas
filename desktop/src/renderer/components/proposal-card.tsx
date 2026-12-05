@@ -73,7 +73,10 @@ function useUndoWhileShown(heard: Heard, undo: { label: string; run: () => void 
   }, [heard, label]);
 }
 
-/** Carries out a spoken or pressed verb for this card once its undo has run out; a revision opens at once. */
+/**
+ * Carries out a spoken or pressed verb for this card once its undo has run out; a revision opens at
+ * once.
+ */
 export function useSpokenAfterUndo(
   heard: Heard | null,
   run: (verb: SpokenVerb, by: DecisionBy, heard: Heard) => void,

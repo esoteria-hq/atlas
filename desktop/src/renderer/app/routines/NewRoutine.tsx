@@ -1,4 +1,5 @@
-// Routine setup and edits: the user's sentence, Atlas's reading of it, and Save, which saves it at once.
+// Routine setup and edits: the user's sentence, Atlas's reading of it, and Save, which saves it at
+// once.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { clearSetupDraft, useSetupDraft } from "../../store/routine-setup-drafts";

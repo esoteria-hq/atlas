@@ -1,4 +1,5 @@
-// The box the user writes to Atlas in, growing to eight lines, sending on Enter (ported from old Atlas
+// The box the user writes to Atlas in, growing to eight lines, sending on Enter (ported from old
+// Atlas
 // apps/desktop/src/renderer/paper/prompt.tsx).
 import type * as React from "react";
 import { cn } from "@renderer/lib/utils";

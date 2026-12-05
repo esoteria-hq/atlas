@@ -52,7 +52,10 @@ export function comingBack(state: Pick<NavState, "section" | "id">, move: () => 
   }
 }
 
-/** On a reading page, the element that scrolls its text, given `tabindex="-1"`; null on any other page. */
+/**
+ * On a reading page, the element that scrolls its text, given `tabindex="-1"`; null on any other
+ * page.
+ */
 export function readingScroller(main: HTMLElement): HTMLElement | null {
   const reading = main.querySelector<HTMLElement>("[data-reading]");
   if (!reading) return null;
@@ -176,7 +179,8 @@ export function notePress(): PressNote {
 }
 
 /** Whether a wait may take focus: only from nothing, the body, `main`, or what held focus as the
- * wait began (the page change, or `press`). Focus the user or the page moved since is never taken. */
+ * wait began (the page change, or `press`). Focus the user or the page moved since is never taken.
+ * */
 export function focusFree(main: HTMLElement | null, press?: PressNote): boolean {
   const active = document.activeElement;
   if (!active || active === document.body || active === main) return true;
@@ -200,7 +204,9 @@ export class FocusForPress {
   };
 }
 
-/** A screen's first key takes focus once as the screen shows; keep the ref callback for its life. */
+/**
+ * A screen's first key takes focus once as the screen shows; keep the ref callback for its life.
+ */
 export function focusOnShow(): (target: HTMLElement | null) => void {
   let given = false;
   return (target) => {

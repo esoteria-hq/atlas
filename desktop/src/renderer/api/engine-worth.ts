@@ -1,4 +1,5 @@
-// What the month's work is worth, as the engine counts it: only cards that went out, each deal once.
+// What the month's work is worth, as the engine counts it: only cards that went out, each deal
+// once.
 import type { MonthFigure, WorthTallyResult } from "../../contract/generated";
 import type { EngineClient } from "../../shared/engine-client";
 import type { Reads } from "./source-map";

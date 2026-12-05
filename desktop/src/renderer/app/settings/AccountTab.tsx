@@ -181,7 +181,10 @@ function BrowserAlerts({ alerts }: { alerts: BrowserAlertsBridge }) {
   );
 }
 
-/** When a device was last seen, in words: "In use now" only for this one or one seen in twelve minutes. */
+/**
+ * When a device was last seen, in words: "In use now" only for this one or one seen in twelve
+ * minutes.
+ */
 export function seenWords(d: Device, now: Date): string {
   if (d.here) return "In use now";
   const seen = Date.parse(d.lastSeen);

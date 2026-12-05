@@ -1,4 +1,5 @@
-// Taste sets for a design review: a few variants of one screen, picked by a kept `atlas-variant-` value.
+// Taste sets for a design review: a few variants of one screen, picked by a kept `atlas-variant-`
+// value.
 
 export type Variant = "a" | "b" | "c" | "d";
 

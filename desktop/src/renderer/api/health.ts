@@ -20,7 +20,10 @@ export function useHealth() {
   });
 }
 
-/** Atlas's model can't be called for anyone: every invitation that needs the model keys on this alone. */
+/**
+ * Atlas's model can't be called for anyone: every invitation that needs the model keys on this
+ * alone.
+ */
 export function useModelOff(): boolean {
   return useHealth().data?.kind === "model";
 }

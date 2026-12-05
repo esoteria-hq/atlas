@@ -122,7 +122,8 @@ export function Capsule() {
   const { stage, opening, unfurling, hear } = useStage();
   const { level, hear: hearLevel, rest } = useWaveLevel();
   const [micLive, setMicLive] = useState(false);
-  // useState, not memo: React may drop a cached value, and a new microphone mid-take loses the take.
+  // useState, not memo: React may drop a cached value, and a new microphone mid-take loses the
+  // take.
   const [microphone] = useState(
     () => new Microphone({ onLevel: hearLevel, onLive: () => setMicLive(true) }),
   );

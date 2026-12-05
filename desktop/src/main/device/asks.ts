@@ -66,13 +66,15 @@ export const CONNECTOR_OF: Record<DeviceMethod, DeviceConnector> = {
   "files.open": "mac_files",
   "files.change": "mac_files",
   "files.write": "mac_files",
-  // Read after its card (docs/adr/2026-11-12-atlas-reads-the-users-coding-tool-setup-after-its-card.md).
+  // Read after its card
+  // (docs/adr/2026-11-12-atlas-reads-the-users-coding-tool-setup-after-its-card.md).
   "coding_tools.read": "mac_files",
   "commands.run": "mac_commands",
   "commands.shell": "mac_commands",
   "commands.check": "mac_commands",
   "commands.stop": "mac_commands",
-  // Approved under Commands' Execution setting (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
+  // Approved under Commands' Execution setting
+  // (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
   "coding.start": "mac_commands",
   "coding.reply": "mac_commands",
   "coding.stop": "mac_commands",

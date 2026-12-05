@@ -50,7 +50,8 @@ export interface AskGuess {
   because: string;
 }
 
-/** What Atlas made of a pasted key: refused in the connector's own words, or connected, with as whom
+/**
+ * What Atlas made of a pasted key: refused in the connector's own words, or connected, with as whom
  * it reads, Atlas's guesses at the questions it asks next, and what the user should know. */
 export type KeyAnswer =
   | { refused: string }
@@ -96,12 +97,15 @@ export type HowItConnects =
       beforehand?: string | null;
       /** What to do on the provider's page, said while the user signs in there. */
       hint?: string | null;
-      /** What it asks before the sign-in, kept as the connection's answers (an app at the user's own
+      /**
+       * What it asks before the sign-in, kept as the connection's answers (an app at the user's own
        * address asks that address). */
       fields?: KeyField[];
       /** The key the user may paste instead of signing in; absent where only the sign-in works. */
       orKey?: KeyInstead | null;
-      /** Only an admin may sign in: the user can send their admin a link to sign in with instead. */
+      /**
+       * Only an admin may sign in: the user can send their admin a link to sign in with instead.
+       */
       adminInvite?: boolean;
       /** This Atlas connects through an app the user registers with the provider themselves: its
        * client saved before the first Connect, or its token pasted. */
@@ -109,7 +113,9 @@ export type HowItConnects =
     }
   | ({
       kind: "key";
-      /** The user's own app to sign in through instead, folded under the key, before it is saved. */
+      /**
+       * The user's own app to sign in through instead, folded under the key, before it is saved.
+       */
       ownApp?: OwnApp | null;
     } & PastedKeys);
 

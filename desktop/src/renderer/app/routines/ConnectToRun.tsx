@@ -1,4 +1,5 @@
-// Run it now that needs a connector first: a Connect card, with Not now putting it away until asked again.
+// Run it now that needs a connector first: a Connect card, with Not now putting it away until asked
+// again.
 import { useState } from "react";
 import { useConnectors } from "../../api/connectors";
 import {

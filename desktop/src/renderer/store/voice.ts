@@ -34,7 +34,9 @@ export interface Heard {
   figure?: { amount: number; currency: string | null; book: Book | null };
   /** When it was heard (ms), for the undo's countdown. */
   at: number;
-  /** Pressed, not said: on a card Atlas proposed, a click waits for Undo just as a spoken yes does. */
+  /**
+   * Pressed, not said: on a card Atlas proposed, a click waits for Undo just as a spoken yes does.
+   */
   pressed?: boolean;
   /** A yes pressed in the card's editor: the user's edits, sent with it. */
   edits?: CardEdits;
@@ -105,10 +107,14 @@ export function unlight(ids: readonly string[]): () => void {
     if (left.size !== $unlit.get().size) $unlit.set(left);
   };
 }
-/** The card lit because it was open when Needs you first showed: the user has not picked it, so only
+/**
+ * The card lit because it was open when Needs you first showed: the user has not picked it, so only
  * safe words act on it. Cleared when the light is moved. */
 export const $arrived = atom<string | null>(null);
-/** The arrived card drawn held, with no breath: the page came back to its arrival state after a close. */
+/**
+ * The arrived card drawn held, with no breath: the page came back to its arrival state after a
+ * close.
+ */
 export const $held = atom<string | null>(null);
 /** Lights the card open on arrival. `takesVerbs`: it is a waiting card a spoken verb can land on;
  * `held`: it comes back lit without breathing (the page returned to its arrival state). */
@@ -150,7 +156,8 @@ const heardKey = (target: string) => `heard:${target}`;
 
 /** Who moved the light: the user, or the window by itself (the light falling to the next card). */
 export type MovedBy = "user" | "window";
-/** The card the light was moved to from elsewhere, for the window to bring into view; each move is a
+/**
+ * The card the light was moved to from elsewhere, for the window to bring into view; each move is a
  * new request. Null while the user's pointer or focus moves the light. */
 export const $inView = atom<{ card: string; by: MovedBy } | null>(null);
 
@@ -307,9 +314,15 @@ export interface Actable {
   /** An approval card: only a draft takes the user's own figure or a change in words. */
   draft: boolean;
   reviewedCard?: ApprovalCard;
-  /** The app whose lost connection the yes acts through: a spoken yes is refused until it reconnects. */
+  /**
+   * The app whose lost connection the yes acts through: a spoken yes is refused until it
+   * reconnects.
+   */
   waitsOn?: string;
-  /** Only a click approves it (docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md). */
+  /**
+   * Only a click approves it
+   * (docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md).
+   */
   clickOnly: boolean;
   /** What its yes does, as its countdown says it: "Sending", "Saving routine". */
   yes: string;
@@ -331,7 +344,8 @@ export interface Actable {
   kind: string;
   /** Its one line, as the card says it. */
   summary: string;
-  /** A change said to a card that isn't a draft, taken where it can be made (its chat, or the page's
+  /**
+   * A change said to a card that isn't a draft, taken where it can be made (its chat, or the page's
    * ask); null when that can't be done now; absent, the card can't be changed by words. */
   change?: (words: string, onScreen: OnScreen) => ChangeTakenIn | null;
 }
@@ -339,7 +353,8 @@ export interface Actable {
 /** Where a change said to a card Atlas proposed went: its chat, or the page's ask. */
 export type ChangeTakenIn = "chat" | "page";
 
-/** The waiting cards on screen now, which a spoken verb can land on, each registered while it shows;
+/**
+ * The waiting cards on screen now, which a spoken verb can land on, each registered while it shows;
  * a card shown twice at once stays until both go. */
 export const $actable = atom<readonly string[]>([]);
 const showing = new Map<string, readonly { card: Actable }[]>();

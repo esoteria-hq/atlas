@@ -1,5 +1,7 @@
-// What the Connectors page keeps while the main window is open: held disconnects and the files handed
-// in (the held disconnect ported from old Atlas apps/desktop/src/renderer/paper/held-disconnect.ts).
+// What the Connectors page keeps while the main window is open: held disconnects and the files
+// handed
+// in (the held disconnect ported from old Atlas
+// apps/desktop/src/renderer/paper/held-disconnect.ts).
 import { atom, map } from "nanostores";
 import { createContext, use } from "react";
 import { UNDO_MS } from "../components/toast";

@@ -1,4 +1,5 @@
-// The application menu's commands in the main window, and what the Edit menu's Undo would take back.
+// The application menu's commands in the main window, and what the Edit menu's Undo would take
+// back.
 import { useEffect, useRef } from "react";
 import { $undo, runUndo, topUndo, undoMenuLabel } from "../../store/undo";
 import type { Navigator } from "../../store/nav";

@@ -1,4 +1,5 @@
-// A key that acts takes only a fresh press (docs/adr/2026-11-12-a-key-that-acts-takes-only-a-fresh-press.md).
+// A key that acts takes only a fresh press
+// (docs/adr/2026-11-12-a-key-that-acts-takes-only-a-fresh-press.md).
 
 const PRESSABLE =
   'button, a[href], summary, [role="button"], [role="link"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [role="tab"], [role="checkbox"], [role="radio"], [role="switch"], input[type="checkbox"], input[type="radio"], input[type="submit"], input[type="button"]';
@@ -68,7 +69,8 @@ export function guardKeys(win: Window = window): () => void {
     spaceDownOn = null;
     if (passes(target) || typesText(target)) return;
     if (target !== downOn && acts(target)) {
-      // The browser presses a key on Space's keyup; refuse only that, so a listener on the release hears it.
+      // The browser presses a key on Space's keyup; refuse only that, so a listener on the release
+      // hears it.
       event.preventDefault();
     }
   };

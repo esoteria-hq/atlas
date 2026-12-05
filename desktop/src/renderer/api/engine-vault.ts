@@ -1,4 +1,5 @@
-// The user's Vault as Settings › Vault reads and changes it; no answer from the engine holds a password.
+// The user's Vault as Settings › Vault reads and changes it; no answer from the engine holds a
+// password.
 import type { ContactDetails, LoginDetails, LoginEdit, VaultEntry } from "../../contract/generated";
 import type { AlreadyDone, EngineClient } from "../../shared/engine-client";
 import type { AtlasSources } from "./sources";

@@ -16,7 +16,9 @@ declare module "../bridge" {
       setUndo(undoLabel: string | null, redoLabel: string | null): void;
       /** Whether Back and Forward have somewhere to go now, so the menu dims them when not. */
       setNav(back: boolean, forward: boolean): void;
-      /** The rail's pages the View menu lists, each with its fixed digit key: the window's own list, so
+      /**
+       * The rail's pages the View menu lists, each with its fixed digit key: the window's own list,
+       * so
        * the rail and the menu can't disagree. */
       setGo(items: readonly GoItem[]): void;
     };

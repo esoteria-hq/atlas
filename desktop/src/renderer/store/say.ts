@@ -1,4 +1,5 @@
-// The say registry: the say phrases showing in Atlas's window now, which the user's words run as a click would.
+// The say registry: the say phrases showing in Atlas's window now, which the user's words run as a
+// click would.
 import { atom } from "nanostores";
 import { UNDO_MS } from "./voice";
 import { keyedTimers } from "../lib/timers";

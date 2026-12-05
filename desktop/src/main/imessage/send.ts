@@ -1,6 +1,8 @@
-// Sending an approved text from Messages on this Mac, as the user: fixed AppleScripts, the words, the
+// Sending an approved text from Messages on this Mac, as the user: fixed AppleScripts, the words,
+// the
 // files' paths and the handle or chat only as arguments. Each part is confirmed by the outgoing row
-// Messages writes in chat.db; one that went part way answers unconfirmed, as something may have gone.
+// Messages writes in chat.db; one that went part way answers unconfirmed, as something may have
+// gone.
 import { lstat, realpath } from "node:fs/promises";
 import { isAbsolute, join, relative, sep } from "node:path";
 import type { DatabaseSync } from "node:sqlite";

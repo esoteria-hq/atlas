@@ -19,7 +19,10 @@ export interface ViewedPicture {
   original?: () => Promise<Uint8Array>;
 }
 
-/** The picture's bytes, read once; `attach` puts them on an <img> as a local URL, freed when it goes. */
+/**
+ * The picture's bytes, read once; `attach` puts them on an <img> as a local URL, freed when it
+ * goes.
+ */
 export function usePicture(picture: ViewedPicture | null): {
   attach: (shown: HTMLImageElement | null) => (() => void) | undefined;
   bytes: Uint8Array | undefined;

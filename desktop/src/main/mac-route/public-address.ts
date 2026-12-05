@@ -1,6 +1,7 @@
 // Whether an address the Mac resolved is on the public internet, the only kind the Mac route
 // connects to (docs/adr/2026-10-24-a-mac-may-carry-its-cloud-computers-browsing.md); the cloud
-// computer's public_address.py judges alike, both passing cloud_computer/tests/public_addresses.json.
+// computer's public_address.py judges alike, both passing
+// cloud_computer/tests/public_addresses.json.
 import { isIPv4, isIPv6 } from "node:net";
 
 type Range = readonly [base: bigint, prefix: number];

@@ -1,4 +1,5 @@
-// Keys pressed inside a view's sealed frame, which the window can't hear, so main does: Escape twice
+// Keys pressed inside a view's sealed frame, which the window can't hear, so main does: Escape
+// twice
 // comes out, Cmd+K goes to the window, and nothing else is handed on.
 import type { BrowserWindow, Event, Input, WebFrameMain } from "electron";
 import { isAppPage } from "./sealed-pages";

@@ -1,4 +1,5 @@
-// Markdown code fences as CommonMark reads them: a fence closes only on a run of its own character at least as long.
+// Markdown code fences as CommonMark reads them: a fence closes only on a run of its own character
+// at least as long.
 
 const RUN = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 

@@ -44,7 +44,9 @@ export interface SuggestionReports {
   picked: (place: SuggestionPlace, chip: AskChip, how: SuggestionPickedBy) => Promise<unknown>;
 }
 
-/** Where a page's suggestions are shown: its subject when it is one thing, else its kind and title. */
+/**
+ * Where a page's suggestions are shown: its subject when it is one thing, else its kind and title.
+ */
 export const placeOf = (page: PageRef): SuggestionPlace =>
   page.subject
     ? { kind: page.subject.kind, id: page.subject.id }

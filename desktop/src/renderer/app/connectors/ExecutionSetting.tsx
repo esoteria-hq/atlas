@@ -1,4 +1,5 @@
-// Execution on this computer, a setting in the Commands drawer: asked every time, always allowed, or
+// Execution on this computer, a setting in the Commands drawer: asked every time, always allowed,
+// or
 // never (docs/adr/2026-11-02-atlas-runs-commands-that-change-the-users-computer.md).
 import { answerOf } from "../../api";
 import { onWindows, thisMacOrComputer } from "../../lib/platform";

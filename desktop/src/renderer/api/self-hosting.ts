@@ -1,4 +1,5 @@
-// What main knows of setting Atlas up on this computer: whether each plan's program is here and signed in.
+// What main knows of setting Atlas up on this computer: whether each plan's program is here and
+// signed in.
 import { queryOptions } from "@tanstack/react-query";
 import type { AtlasBridge } from "../../preload/bridge";
 import type { PlanName } from "../../shared/self-hosting";

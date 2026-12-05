@@ -1,4 +1,5 @@
-// The top bar: the menu key on a narrow window, the crumbs with Back, and a stretch that drags the window.
+// The top bar: the menu key on a narrow window, the crumbs with Back, and a stretch that drags the
+// window.
 // Ported from old Atlas apps/desktop/src/renderer/paper/shell/Shell.tsx `Bar`.
 import { useStore } from "@nanostores/react";
 import { Fragment, useSyncExternalStore } from "react";

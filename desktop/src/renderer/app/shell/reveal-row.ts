@@ -1,4 +1,5 @@
-// Brings a row of a page into view when a link in Atlas's answer names it (`#atlas/settings/vault/add-login`).
+// Brings a row of a page into view when a link in Atlas's answer names it
+// (`#atlas/settings/vault/add-login`).
 import { prefersReducedMotion } from "../../lib/reduced-motion";
 import { after, nextFrame } from "../../lib/timers";
 

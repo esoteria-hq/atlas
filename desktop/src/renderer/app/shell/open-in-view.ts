@@ -13,7 +13,10 @@ export { bringOpenedIntoView, SETTLE_MS };
 
 export const CLEAR_PX = 12;
 
-/** Where the pane's scroll must stand for `element` to sit whole inside it; null when it already does. */
+/**
+ * Where the pane's scroll must stand for `element` to sit whole inside it; null when it already
+ * does.
+ */
 export function scrollTarget(element: HTMLElement): number | null {
   return sharedTarget(element, cardFoot(element));
 }

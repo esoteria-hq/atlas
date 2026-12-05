@@ -2,7 +2,10 @@
 import type { FinancialView } from "../../../contract/generated";
 import { isRecord } from "../../../shared/narrow";
 
-/** A routine suggestion's money, read defensively; null when the engine sends none the desktop can read. */
+/**
+ * A routine suggestion's money, read defensively; null when the engine sends none the desktop can
+ * read.
+ */
 export function suggestionMoney(opening: object): FinancialView | null {
   const figure: unknown = Reflect.get(opening, "figure");
   if (!isRecord(figure)) return null;

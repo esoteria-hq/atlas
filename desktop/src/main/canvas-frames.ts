@@ -1,4 +1,5 @@
-// A Canvas's page for the side pane's sealed frame: the kit's runtime and the Canvas's module inline,
+// A Canvas's page for the side pane's sealed frame: the kit's runtime and the Canvas's module
+// inline,
 // served by `SealedPages`, whose policy loads nothing, so the Canvas reaches no network.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

@@ -125,7 +125,8 @@ export function engineRoutines(engine: EngineClient): Reads<"routines"> {
     },
     readRoutine: async (sentence, routineId) =>
       readingOf(await engine.request("routine.read", { sentence, routine_id: routineId ?? null })),
-    // Saved at once: the user's click is the ask (docs/adr/2026-10-29-routines-save-without-a-yes.md).
+    // Saved at once: the user's click is the ask
+    // (docs/adr/2026-10-29-routines-save-without-a-yes.md).
     saveRoutine: async (draft) => {
       const trigger = draft.trigger;
       try {

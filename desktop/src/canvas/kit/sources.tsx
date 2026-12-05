@@ -1,4 +1,5 @@
-// Live data: the values of the sources a Canvas declares in its leading `atlas-canvas-sources` block.
+// Live data: the values of the sources a Canvas declares in its leading `atlas-canvas-sources`
+// block.
 import { type ReactNode, useSyncExternalStore } from "react";
 import { fedSource, subscribe } from "./live-store";
 import { placed } from "./place";

@@ -1,5 +1,5 @@
-// The device line (WS /device, atlas/api/device_ws.py), open for as long as Atlas runs, window or
-// not (docs/adr/2026-10-10-the-server-asks-the-reps-mac-over-a-line-the-mac-opens.md; allow-word: rep).
+// The device line (WS /device, atlas/api/device_ws.py), open while Atlas runs, window or not.
+// docs/adr/2026-10-10-the-server-asks-the-reps-mac-over-a-line-the-mac-opens.md (allow-word: rep)
 import { clientProtocols } from "../../shared/client-version";
 import {
   type CodingJobOnTheMac,

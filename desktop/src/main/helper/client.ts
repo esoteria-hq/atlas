@@ -84,7 +84,10 @@ export class HelperClient {
     this.child?.stdin?.end();
   }
 
-  /** Ends the running helper and starts a new one straight away, its keys and focus watch armed again. */
+  /**
+   * Ends the running helper and starts a new one straight away, its keys and focus watch armed
+   * again.
+   */
   restart(): void {
     const child = this.child;
     if (!child || this.stopped) return;
@@ -198,7 +201,8 @@ function isKeyEvent(message: HelperReply | HelperEvent): message is KeyEvent {
   return "event" in message && !("ok" in message);
 }
 
-// System frameworks log to stdout too; a reply of another shape still answers, so the next lines up.
+// System frameworks log to stdout too; a reply of another shape still answers, so the next lines
+// up.
 function parse(line: string): HelperReply | HelperEvent | undefined {
   const value = readJson(line);
   if (!isRecord(value)) return undefined;

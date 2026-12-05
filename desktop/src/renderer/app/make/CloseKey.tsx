@@ -1,4 +1,5 @@
-// The Close key on what Make opens in its place: back on the gallery with focus on the tile that opened it.
+// The Close key on what Make opens in its place: back on the gallery with focus on the tile that
+// opened it.
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";

@@ -1,5 +1,7 @@
-// What the Connectors page and its drawers share: a connector's mark, its facts, an app's tile and the grid.
-// Ported from old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsMarks.tsx and ConnectorsSheet.tsx `Kv`.
+// What the Connectors page and its drawers share: a connector's mark, its facts, an app's tile and
+// the grid.
+// Ported from old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsMarks.tsx and
+// ConnectorsSheet.tsx `Kv`.
 import { Fragment, type ReactNode, useId, useState } from "react";
 import type { Connector, SignInProblem } from "../../api/connectors";
 import { Icon, type IconName } from "../../components/icon";

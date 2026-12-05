@@ -1,4 +1,5 @@
-// The Rolodex's pages from the engine: the list, Find, a page whole, a source note, History and undo.
+// The Rolodex's pages from the engine: the list, Find, a page whole, a source note, History and
+// undo.
 import { answerOf } from "../../shared/engine-client";
 import {
   infiniteQueryOptions,

@@ -1,5 +1,6 @@
 // The folders Files reads on this Mac and whether macOS lets Atlas into each: a folder is opened
-// only once the user asked macOS for it, or with Full Disk Access, as the first opening brings up a prompt.
+// only once the user asked macOS for it, or with Full Disk Access, as the first opening brings up a
+// prompt.
 import { opendirSync } from "node:fs";
 import { opendir } from "node:fs/promises";
 import { join } from "node:path";

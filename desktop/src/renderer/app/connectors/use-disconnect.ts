@@ -1,5 +1,6 @@
 // A disconnect, held thirty seconds with Undo: nothing reaches Atlas until the window runs out.
-// Ported from old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsSheet.tsx `DisconnectSheet`.
+// Ported from old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsSheet.tsx
+// `DisconnectSheet`.
 import { useQueryClient } from "@tanstack/react-query";
 import { type Connector, CONNECTORS_KEY } from "../../api/connectors";
 import { useSources } from "../../api/sources";

@@ -1,7 +1,10 @@
 // Setting Atlas up on this computer at its first launch
 // (docs/adr/2026-11-30-the-mac-apps-first-launch-sets-up-a-self-hosted-atlas.md).
 
-/** Whether Atlas can run on this computer itself: install.sh on a Mac or Linux, install.ps1 on Windows. */
+/**
+ * Whether Atlas can run on this computer itself: install.sh on a Mac or Linux, install.ps1 on
+ * Windows.
+ */
 export function runsHere(platform: string): boolean {
   return platform === "darwin" || platform === "linux" || platform === "win32";
 }

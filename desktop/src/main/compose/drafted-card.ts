@@ -135,13 +135,16 @@ export class DraftedCard {
     return this.shown;
   }
 
-  /** The version of its words the engine last sent: a spoken word is held to the one it was said to. */
+  /**
+   * The version of its words the engine last sent: a spoken word is held to the one it was said to.
+   */
   get revision(): number {
     return this.card.content_revision ?? 1;
   }
 
   /** The user's yes or no, clicked or said: it goes at once. A spoken yes or dismiss decides only a
-   * card the press drafted, and a click-only card is approved only in the main window; a spoken "not
+   * card the press drafted, and a click-only card is approved only in the main window; a spoken
+   * "not
    * now" sets any card aside. `saidTo`: the revision a spoken word was said to; reworded since, it
    * decides nothing. */
   decide(decision: CapsuleDecision, by: DecisionBy = "pressed", saidTo?: number): void {

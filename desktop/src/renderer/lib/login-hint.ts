@@ -1,4 +1,5 @@
-// The email a first Google or Microsoft connection signs in as (`login_hint`), so it skips the account chooser.
+// The email a first Google or Microsoft connection signs in as (`login_hint`), so it skips the
+// account chooser.
 import type { AccountView } from "../../contract/generated";
 
 const HINTABLE = /^[^@\s&?#=]+@[^@\s&?#=]+$/;

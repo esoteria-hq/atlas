@@ -1,4 +1,5 @@
-// A reply's parts, from stored history, the running snapshot and live events, joined by one identity.
+// A reply's parts, from stored history, the running snapshot and live events, joined by one
+// identity.
 import type {
   EventPayloads,
   HistoryComeback,

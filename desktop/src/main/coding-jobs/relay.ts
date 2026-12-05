@@ -1,4 +1,5 @@
-// The model relay as Atlas's coding agent reaches it on this Mac: a forwarder on loopback in the app
+// The model relay as Atlas's coding agent reaches it on this Mac: a forwarder on loopback in the
+// app
 // that adds the job's newest relay token to each call, so nothing in the job's box holds it.
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";

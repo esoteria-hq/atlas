@@ -43,7 +43,8 @@ export type CapsuleView =
   /** The done beat: a check in the orb's place and, when given, four words at most beside it; main
    * hides it after a moment. */
   | { kind: "done"; words: string | null }
-  /** `under`: the Compose answer this press follows up, faded above. `bead`: the key is down and the
+  /**
+   * `under`: the Compose answer this press follows up, faded above. `bead`: the key is down and the
    * press hasn't begun. `teach`: the first presses ever, the gesture beside the wave. */
   | ({ kind: "listening"; under?: string; bead?: true; teach?: "hold" | "tap" } & SheetRoom)
   /** One line in the bar, eight words at most; `act`, the one key that fixes it. */
@@ -51,7 +52,9 @@ export type CapsuleView =
       kind: "notice";
       text: string;
       act?: NoticeAct;
-      /** A notice that names the key: `how`, its keycaps, then `text` ("Hold ⌥ Space and speak"). */
+      /**
+       * A notice that names the key: `how`, its keycaps, then `text` ("Hold ⌥ Space and speak").
+       */
       how?: "Hold" | "Tap";
       caps?: string[];
     }
@@ -63,9 +66,14 @@ export type CapsuleView =
       kind: "working";
       going: boolean;
       line: string | null;
-      /** What Atlas heard, shown once in the line's place while it has no Status line: Compose only. */
+      /**
+       * What Atlas heard, shown once in the line's place while it has no Status line: Compose only.
+       */
       heard?: string;
-      /** The `esc` keycap shows from the first frame: the line answers a press made while Atlas works. */
+      /**
+       * The `esc` keycap shows from the first frame: the line answers a press made while Atlas
+       * works.
+       */
       escNow?: true;
     }
   /** Compose's answer or a Dictate transcript kept after delivery failed. `insertable`: Tab types it in. `line`: one line under it, such as a card
@@ -90,7 +98,9 @@ export type CapsuleView =
       settled?: true;
       /** What Atlas looked at for the press, or why not. */
       seen?: SeenRow;
-      /** The catalog's Connect card the run put up, compact: its line and `Connect {name}`, which opens
+      /**
+       * The catalog's Connect card the run put up, compact: its line and `Connect {name}`, which
+       * opens
        * Connectors; nothing is connected from the capsule. */
       connect?: { name: string; why: string };
       /** Atlas's own small visual, first in the sheet, held to its bounds by main. */
@@ -175,7 +185,9 @@ export interface CapsuleCard {
   confirm?: { question: string; endsAt: number; waitMs: number };
 }
 
-/** A yes, Not now or a no on the capsule's card; every other decision is the main window's alone. */
+/**
+ * A yes, Not now or a no on the capsule's card; every other decision is the main window's alone.
+ */
 export type CapsuleDecision = Exclude<
   ApprovalDecision,
   | "do_it_myself"
@@ -191,7 +203,8 @@ export type CapsuleQuestion = AskedQuestion;
 
 /** What the user's words, said with the Compose key over Atlas's own window, did there
  * (docs/adr/2026-10-14-inside-atlas-compose-works-the-page.md): `which`, two or more say phrases
- * fit so nothing ran; `sent`, the words went into the window; `unhandled`, left to an ordinary press. */
+ * fit so nothing ran; `sent`, the words went into the window; `unhandled`, left to an ordinary
+ * press. */
 export type HeardOutcome =
   /** `short`: the same in four words or fewer, for the capsule's done beat; `notice` is the
    * window's own status line. */

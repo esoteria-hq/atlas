@@ -93,7 +93,8 @@ export interface EngineClientOptions {
 }
 
 const REQUEST_TIMEOUT_MS = 30_000;
-// The engine answers these only when their work ends, however long; the heartbeat still ends the wait.
+// The engine answers these only when their work ends, however long; the heartbeat still ends the
+// wait.
 const ANSWERED_WHEN_DONE: ReadonlySet<RpcMethod> = new Set<RpcMethod>([
   "rep.forget",
   "model_key.save",
@@ -124,7 +125,8 @@ const isProfileEventOf = <T extends ProfileEventType>(
 
 /**
  * One connection to the engine, kept up from `start()` until `close()` (both idempotent): a dropped
- * or silent socket is dialled again after `redialWait`. A request made before the first socket opens
+ * or silent socket is dialled again after `redialWait`. A request made before the first socket
+ * opens
  * is sent once it does (`FirstOpen`); one made while not open otherwise, and those in flight when
  * the socket drops, reject with an `EngineError` whose code is null.
  *
@@ -246,7 +248,8 @@ export class EngineClient {
   }
 
   /** Send a request with `params` some engines don't know yet, else with `older`: an older engine
-   * refuses an unknown field (`INVALID_PARAMS`), so it goes the old way for the rest of the connection. */
+   * refuses an unknown field (`INVALID_PARAMS`), so it goes the old way for the rest of the
+   * connection. */
   async requestNewer<M extends PlainMethod>(
     method: M,
     params: RpcMethods[M]["params"],
@@ -267,9 +270,12 @@ export class EngineClient {
 
   /**
    * Send a request that changes something, under the request key of the user's intent: pressed
-   * again, sent from another window, or after its answer was lost, it goes under the same key, so the
-   * engine carries it out once. `alone` sends it as a step instead (`Alone`); a step done before with
-   * its answer gone rejects `STEP_ANSWER_GONE`. `cancel` cancels it while it waits for the first socket.
+   * again, sent from another window, or after its answer was lost, it goes under the same key, so
+   * the
+   * engine carries it out once. `alone` sends it as a step instead (`Alone`); a step done before
+   * with
+   * its answer gone rejects `STEP_ANSWER_GONE`. `cancel` cancels it while it waits for the first
+   * socket.
    */
   once<M extends KeyedMethod>(
     method: M,
@@ -305,8 +311,10 @@ export class EngineClient {
 
   /**
    * Carry out one user intent, `name` with `params`, made of one request or several (`run`, handed
-   * the intent's key): pressed again while going, or after its answer was lost, it goes under the same
-   * key; once connected again the Client asks whether a lost one landed (`request.status`) instead of
+   * the intent's key): pressed again while going, or after its answer was lost, it goes under the
+   * same
+   * key; once connected again the Client asks whether a lost one landed (`request.status`) instead
+   * of
    * sending it again. `repeatMs`: a press again that soon after its answer is the same intent.
    *
    * Done before a restart with its answer gone, it answers `ALREADY_DONE`; cut off by a restart, it

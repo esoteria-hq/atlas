@@ -1,5 +1,6 @@
 // The Glances kept on this Mac and not yet on the engine: one file each in a folder only the user
-// can read, sent in batches and removed only once the engine confirms them; Forget everything empties it.
+// can read, sent in batches and removed only once the engine confirms them; Forget everything
+// empties it.
 import { chmod, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { DesktopGlancesParams, Glance } from "../../contract/generated";

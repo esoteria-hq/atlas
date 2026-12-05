@@ -1,4 +1,5 @@
-// Waiting approvals, actions in progress and recent receipts, ordered by the engine's card revision.
+// Waiting approvals, actions in progress and recent receipts, ordered by the engine's card
+// revision.
 import { hashKey, type QueryClient, queryOptions } from "@tanstack/react-query";
 import { atom, onMount, type ReadableAtom } from "nanostores";
 import { createContext, use } from "react";

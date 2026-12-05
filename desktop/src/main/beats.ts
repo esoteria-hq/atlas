@@ -13,7 +13,9 @@ export interface BeatLine {
 export interface BeatOptions {
   now: () => number;
   holds: number;
-  /** The speech count on this computer: every beat is counted here first, reached the engine or not. */
+  /**
+   * The speech count on this computer: every beat is counted here first, reached the engine or not.
+   */
   tally: (kind: string, detail: string, atMs: number) => void;
 }
 

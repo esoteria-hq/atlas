@@ -1,4 +1,5 @@
-// Tell us: a few words the user writes to Esoteria, under one request key per note so it never goes twice.
+// Tell us: a few words the user writes to Esoteria, under one request key per note so it never goes
+// twice.
 import type { EngineClient } from "../../shared/engine-client";
 import type { AtlasSources } from "./sources";
 

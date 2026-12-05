@@ -1,4 +1,5 @@
-// The chat store's sending: a message, a correction, an edit or regenerate, and a stop, each sent once.
+// The chat store's sending: a message, a correction, an edit or regenerate, and a stop, each sent
+// once.
 import { cancelQuestionAnswers } from "./question-answers";
 import { toast } from "../components/toast";
 import type { CanvasSelection, OnScreen } from "../../contract/generated";

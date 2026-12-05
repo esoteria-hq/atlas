@@ -1,4 +1,5 @@
-// The connectors Atlas reaches without a sign-in or key, each a tile on the engine's shelves (ported
+// The connectors Atlas reaches without a sign-in or key, each a tile on the engine's shelves
+// (ported
 // from old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsData.ts).
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
@@ -143,7 +144,9 @@ const PUBLIC_READS: Readonly<Record<string, string>> = {
   polymarket: "public Polymarket markets and prices",
 };
 
-/** The research sources the user can switch here; the rest wait for this Atlas to switch them on. */
+/**
+ * The research sources the user can switch here; the rest wait for this Atlas to switch them on.
+ */
 export const SWITCHABLE = ["hacker_news", "polymarket"] as const;
 export type SwitchableSource = (typeof SWITCHABLE)[number];
 export const switchable = (id: string): SwitchableSource | null =>

@@ -41,7 +41,9 @@ const CLOCK_ROUNDS = 10;
 const CLOCK_ROUND_WAIT_MS = 1_000;
 const KEY_TIME_KEPT_MS = 2_000;
 
-/** Turns the Windows helper's physical pixels into Electron's points (`screen.screenToDipPoint`). */
+/**
+ * Turns the Windows helper's physical pixels into Electron's points (`screen.screenToDipPoint`).
+ */
 export interface PixelPoints {
   point(point: { x: number; y: number }): { x: number; y: number };
   rect(rect: { x: number; y: number; width: number; height: number }): {
@@ -68,7 +70,9 @@ export class Helper implements ComposeHelper {
 
   private clock: { offsetMs: number; tripMs: number } | null = null;
 
-  /** `points` where the helper speaks pixels (Windows); `now` is main's clock, `performance.now`. */
+  /**
+   * `points` where the helper speaks pixels (Windows); `now` is main's clock, `performance.now`.
+   */
   constructor(
     private readonly client: HelperClient,
     readonly points: PixelPoints | null = null,
@@ -156,7 +160,10 @@ export class Helper implements ComposeHelper {
     return { app: reply["app"], window: this.points ? this.points.rect(window) : window };
   }
 
-  /** An accessibility announcement VoiceOver says while focus stays in the user's app (a Mac's alone). */
+  /**
+   * An accessibility announcement VoiceOver says while focus stays in the user's app (a Mac's
+   * alone).
+   */
   announce(words: string): void {
     void this.client.request({ cmd: "announce", text: words, priority: "high" });
   }
@@ -243,7 +250,10 @@ export class Helper implements ComposeHelper {
     return reply.ok ? grantsFrom(reply) : null;
   }
 
-  /** Starts a new helper: Input Monitoring and Screen Recording only reach a process started after them. */
+  /**
+   * Starts a new helper: Input Monitoring and Screen Recording only reach a process started after
+   * them.
+   */
   restart(): void {
     this.client.restart();
   }

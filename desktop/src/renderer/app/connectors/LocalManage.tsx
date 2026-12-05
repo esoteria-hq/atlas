@@ -1,5 +1,6 @@
 // The Manage panel of a connector Atlas reaches without a sign-in or key.
-// Ported from old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsSheet.tsx's Mac bridge panel.
+// Ported from old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsSheet.tsx's Mac bridge
+// panel.
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useState } from "react";
 import type { ObsidianConnectionState } from "../../../contract/generated";

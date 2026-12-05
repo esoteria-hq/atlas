@@ -1,4 +1,5 @@
-// Atlas's coding skills on this Mac, given to each coding job's coding agent inside the job's folder
+// Atlas's coding skills on this Mac, given to each coding job's coding agent inside the job's
+// folder
 // only, never in the user's own ~/.claude, ~/.codex or ~/.config/opencode.
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

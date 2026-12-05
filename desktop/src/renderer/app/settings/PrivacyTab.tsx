@@ -143,7 +143,10 @@ function useExportAndForget(forgotten: () => void) {
   return { busy, exportAll, forgetAll };
 }
 
-/** A Forget everything that didn't answer; pressing again finishes it (docs/adr/2026-11-09-one-request-key-per-user-intent.md). */
+/**
+ * A Forget everything that didn't answer; pressing again finishes it
+ * (docs/adr/2026-11-09-one-request-key-per-user-intent.md).
+ */
 function notForgotten(error: unknown): string {
   if (error instanceof NotSentError || error instanceof ForgetNotAsked) return NOTHING_DELETED;
   if (!(error instanceof EngineError)) return PARTLY;

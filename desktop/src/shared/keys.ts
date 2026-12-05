@@ -55,7 +55,8 @@ export function keyHintOf(
 }
 
 /** Whether a press of `key` shows the capsule's bead the moment it goes down: only a chord with a
- * non-modifier key (⌥Space); modifiers, mouse bindings and fn are pressed with other keys all day. */
+ * non-modifier key (⌥Space); modifiers, mouse bindings and fn are pressed with other keys all day.
+ * */
 export const beadAtKeyDown = (key: DictateKey): boolean =>
   key !== "fn" && (key.kind === undefined || key.kind === "key");
 

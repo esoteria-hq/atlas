@@ -80,7 +80,9 @@ function Outline({ over = false }: { over?: boolean }) {
 /** Longer than Chromium's 5 s click activation (kActivationLifespan), which a reply doesn't use. */
 const REPLY_EVERY_MS = 6_000;
 
-/** Chromium activates a frame's ancestors on a click in it: a reply needs the window's activation. */
+/**
+ * Chromium activates a frame's ancestors on a click in it: a reply needs the window's activation.
+ */
 function Framed({
   drawing,
   canvas,

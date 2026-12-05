@@ -121,7 +121,8 @@ export const figure = (w: Pick<Worth, "usd" | "other" | "inPlay" | "cadence">) =
 };
 
 /** The month at a glance: what the cards that went out this month are worth in each book (each deal
- * once), and how many times Atlas answered the user. A figure in another currency stays in `other`. */
+ * once), and how many times Atlas answered the user. A figure in another currency stays in `other`.
+ * */
 export interface Tally {
   grow: number;
   save: number;

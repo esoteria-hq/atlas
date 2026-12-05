@@ -1,4 +1,5 @@
-// Mail.app on this Mac (`apple_mail`), read at the moment the engine asks; nothing is marked read or sent.
+// Mail.app on this Mac (`apple_mail`), read at the moment the engine asks; nothing is marked read
+// or sent.
 import type {
   MailAccount,
   MailDraftResult,

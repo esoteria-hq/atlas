@@ -1,4 +1,5 @@
-// Connectors in words and counts: what there is to add, the page's counts line, and each one's status.
+// Connectors in words and counts: what there is to add, the page's counts line, and each one's
+// status.
 // Ported from old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsData.ts.
 import type { McpConnectionView } from "../../../contract/generated";
 import type { MacConnectorState } from "../../../preload/bridge";

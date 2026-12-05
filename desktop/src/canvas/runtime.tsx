@@ -1,4 +1,5 @@
-// What a Canvas's sealed frame runs: React and the kit in one inline script, and `AtlasCanvas.mount`.
+// What a Canvas's sealed frame runs: React and the kit in one inline script, and
+// `AtlasCanvas.mount`.
 import { Component, type ReactNode } from "react";
 import * as jsxRuntime from "react/jsx-runtime";
 import { createRoot } from "react-dom/client";

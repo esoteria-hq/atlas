@@ -170,7 +170,8 @@ function branchOf(head: string | null): string | null {
   return branch && branch.length <= LONGEST_BRANCH ? branch : null;
 }
 
-// git's config names sections and keys without case; a value may be quoted and followed by a comment.
+// git's config names sections and keys without case; a value may be quoted and followed by a
+// comment.
 function originOf(config: string | null): ProjectOrigin {
   let inOrigin = false;
   for (const line of (config ?? "").split(/\r?\n/)) {

@@ -1,4 +1,5 @@
-// Bringing a Self-hosted Atlas up to this app's version after the app updated itself, by running the
+// Bringing a Self-hosted Atlas up to this app's version after the app updated itself, by running
+// the
 // app's installer again once nothing on this computer is working
 // (docs/adr/2026-12-01-an-updated-mac-app-updates-the-self-hosted-atlas-it-runs-on.md).
 import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";

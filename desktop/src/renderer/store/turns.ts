@@ -1,4 +1,5 @@
-// Each chat's turn state: the one place the composer, Stop, the Status line and replies read whether Atlas is at work.
+// Each chat's turn state: the one place the composer, Stop, the Status line and replies read
+// whether Atlas is at work.
 import { atom } from "nanostores";
 import type { Turn, TurnStatePayload } from "../../contract/generated";
 import { keyedTimers } from "../lib/timers";

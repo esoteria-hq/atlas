@@ -1,4 +1,5 @@
-// Focus rings follow the keyboard; Chromium's :focus-visible can ring a clicked element after any key.
+// Focus rings follow the keyboard; Chromium's :focus-visible can ring a clicked element after any
+// key.
 import { useEffect, useId, useSyncExternalStore } from "react";
 
 const WALKING_KEYS = new Set([

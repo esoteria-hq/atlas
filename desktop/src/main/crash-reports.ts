@@ -1,4 +1,5 @@
-// The desktop's crash reports, sent to the user's own Atlas server and deleted here once it has them
+// The desktop's crash reports, sent to the user's own Atlas server and deleted here once it has
+// them
 // (docs/adr/2026-11-02-desktop-crash-reports-go-to-the-users-own-server.md).
 import { readdir, readFile, rm, stat, unlink } from "node:fs/promises";
 import { join } from "node:path";
@@ -7,7 +8,8 @@ import type { Connection } from "./connection";
 
 /** The most the server takes (`atlas.api.desktop_crashes.MAX_CRASH_BYTES`). */
 export const MAX_CRASH_BYTES = 10 * 1024 * 1024;
-// Crashpad's finished reports: a Mac's in `pending` (`completed`: an older setup's), Windows's in `reports`.
+// Crashpad's finished reports: a Mac's in `pending` (`completed`: an older setup's), Windows's in
+// `reports`.
 const FINISHED = ["pending", "completed", "reports"];
 /** How long after a process dies its report is looked for: Crashpad finishes it first. */
 const AFTER_A_CRASH_MS = 10_000;

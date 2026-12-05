@@ -1,4 +1,5 @@
-// Files' folders by the names the user knows them: what main says in a refusal and On this Mac shows.
+// Files' folders by the names the user knows them: what main says in a refusal and On this Mac
+// shows.
 import type { MacFolder } from "../preload/bridge";
 
 export const FOLDER_NAMES: Record<MacFolder, string> = {

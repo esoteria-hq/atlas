@@ -1,5 +1,6 @@
 // The pages a Glance was lately kept of, so a read adding nothing is dropped on the Mac: the same
-// page within 10 minutes, or one whose words are at least 98% the same (Jaccard over sets of words).
+// page within 10 minutes, or one whose words are at least 98% the same (Jaccard over sets of
+// words).
 
 export const SAME_PAGE_MS = 10 * 60_000;
 export const MOST_PAGES = 100;

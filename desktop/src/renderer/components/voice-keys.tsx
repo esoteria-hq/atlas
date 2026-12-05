@@ -1,4 +1,5 @@
-// The website's voice keys: DictateKey in a chat box, and TalkKey in the top bar to work the page by voice.
+// The website's voice keys: DictateKey in a chat box, and TalkKey in the top bar to work the page
+// by voice.
 import { useEffect, useRef, useState } from "react";
 import type { HeardOutcome, VoiceTake } from "../../preload/bridge";
 import { attempt } from "../lib/attempt";

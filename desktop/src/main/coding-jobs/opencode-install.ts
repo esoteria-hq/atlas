@@ -1,6 +1,8 @@
-// Atlas's coding agent on this Mac: OpenCode (MIT) at the version the cloud computer's lockfile pins
+// Atlas's coding agent on this Mac: OpenCode (MIT) at the version the cloud computer's lockfile
+// pins
 // (cloud_computer/coding_agent/package-lock.json), installed on first use and checked against its
-// sha512 before anything is unpacked (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
+// sha512 before anything is unpacked
+// (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

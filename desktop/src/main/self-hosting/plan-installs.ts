@@ -1,4 +1,5 @@
-// Installing the user's own Claude Code or Codex when their plan needs it: each vendor's own build at
+// Installing the user's own Claude Code or Codex when their plan needs it: each vendor's own build
+// at
 // the version Atlas pins, checked against its SHA-256 before anything runs, put where the vendor's
 // installer puts it (https://claude.ai/install.sh, https://chatgpt.com/codex/install.sh).
 import { createHash } from "node:crypto";
@@ -17,7 +18,8 @@ export interface Build {
 
 /** The pinned version of each plan's program and its build for each computer, keyed
  * `<platform>-<arch>` as Node names them; Claude Code's sums are its release manifest's
- * (downloads.claude.ai/claude-code-releases/2.1.332/manifest.json), Codex's its GitHub release's. */
+ * (downloads.claude.ai/claude-code-releases/2.1.332/manifest.json), Codex's its GitHub release's.
+ * */
 export const PINS: Readonly<
   Record<PlanName, { version: string; builds: Readonly<Record<string, Build>> }>
 > = {

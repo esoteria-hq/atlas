@@ -1,4 +1,5 @@
-// Main hears which chat the main window has open, so an error the desktop logs joins that chat's Trace.
+// Main hears which chat the main window has open, so an error the desktop logs joins that chat's
+// Trace.
 import type { ReadableAtom } from "nanostores";
 import { useEffect } from "react";
 

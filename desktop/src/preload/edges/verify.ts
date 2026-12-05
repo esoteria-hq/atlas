@@ -12,10 +12,14 @@ declare module "../bridge" {
       capsuleShow(view: CapsuleView): Promise<CapsuleState>;
       /** The capsule window as it stands: read only. */
       capsuleState(): Promise<CapsuleState>;
-      /** As if the Compose key went down (true) or up (false) over Atlas's window: the same message a
+      /**
+       * As if the Compose key went down (true) or up (false) over Atlas's window: the same message
+       * a
        * press sends. */
       capsulePressing(down: boolean): Promise<void>;
-      /** As if questions stood in the capsule (true) or left (false): the same message main sends the
+      /**
+       * As if questions stood in the capsule (true) or left (false): the same message main sends
+       * the
        * window while the capsule holds the words. */
       capsuleHolds(on: boolean): Promise<void>;
       /** Chooses the app menu's item of this id as a click on it would (Help's

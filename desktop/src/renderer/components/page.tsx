@@ -1,4 +1,5 @@
-// The page frame every page but Home and a session keeps, and the pieces pages share (ported from old
+// The page frame every page but Home and a session keeps, and the pieces pages share (ported from
+// old
 // Atlas apps/desktop/src/renderer/paper/page.tsx).
 import {
   type KeyboardEvent,
@@ -31,7 +32,9 @@ import { useComposeKey } from "../lib/compose-key";
  * user's data, not Atlas's own. */
 export type Stat = readonly [icon: IconName, value: ReactNode, word?: string, content?: boolean];
 
-/** One of the Atlas line's moves; the `primary` one with words for its label is also a say phrase. */
+/**
+ * One of the Atlas line's moves; the `primary` one with words for its label is also a say phrase.
+ */
 export interface LineAct extends SaidAs {
   label: ReactNode;
   run: () => void;
@@ -249,7 +252,9 @@ function LineExampleCue({ example }: { example: LineExample }) {
   );
 }
 
-/** The Atlas line's moves, two at most; a said change waits out its Undo here, in the moves' place. */
+/**
+ * The Atlas line's moves, two at most; a said change waits out its Undo here, in the moves' place.
+ */
 export function LineActs({ acts, className }: { acts: readonly LineAct[]; className?: string }) {
   const shown = acts.slice(0, 2);
   const key = useComposeKey();
@@ -299,7 +304,9 @@ export function LineActs({ acts, className }: { acts: readonly LineAct[]; classN
   );
 }
 
-/** The one section label, its count after it; `after`: quiet words between the label and the count. */
+/**
+ * The one section label, its count after it; `after`: quiet words between the label and the count.
+ */
 export function SectionLabel({
   id,
   as: Tag = "h2",

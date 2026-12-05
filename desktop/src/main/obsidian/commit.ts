@@ -1,4 +1,5 @@
-// Capture the actual original before publication; publish or restore without clobbering a user's save.
+// Capture the actual original before publication; publish or restore without clobbering a user's
+// save.
 import { link, lstat, rename, unlink } from "node:fs/promises";
 import { basename } from "node:path";
 import { createChecked } from "./create";

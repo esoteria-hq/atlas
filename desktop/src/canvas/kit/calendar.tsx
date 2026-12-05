@@ -1,4 +1,5 @@
-// Calendars: a day's timeline, a week, a month grid; times are hours as numbers (9.5 is half past 9).
+// Calendars: a day's timeline, a week, a month grid; times are hours as numbers (9.5 is half past
+// 9).
 import type { ReactNode } from "react";
 import { placed } from "./place";
 

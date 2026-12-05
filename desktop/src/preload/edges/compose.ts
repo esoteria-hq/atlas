@@ -16,10 +16,14 @@ declare module "../bridge" {
        * waits for that answer once the words arrive; words arriving too late for it are never heard
        * here. Returns the unsubscribe. */
       onHeard(listener: (hearing: Hearing) => Promise<HeardOutcome>): () => void;
-      /** The Compose key is down over this window (true) and let go (false), for its lit card's light
+      /**
+       * The Compose key is down over this window (true) and let go (false), for its lit card's
+       * light
        * to answer the key. Absent at the website. */
       onPressing?(listener: (down: boolean) => void): () => void;
-      /** The capsule holds the Compose words (true) or no longer does (false): the window prints no say
+      /**
+       * The capsule holds the Compose words (true) or no longer does (false): the window prints no
+       * say
        * line meanwhile, since a word said then goes to the capsule. Absent at the website. */
       onCapsuleHolds?(listener: (on: boolean) => void): () => void;
     };

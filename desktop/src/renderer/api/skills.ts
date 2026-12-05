@@ -1,4 +1,5 @@
-// The skills this profile has, read only to tell which starters can be listed; the app never shows a skill
+// The skills this profile has, read only to tell which starters can be listed; the app never shows
+// a skill
 // (docs/adr/2026-10-12-the-app-never-shows-the-llm-wiki-skills-or-projects.md).
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { SkillView } from "../../contract/generated";

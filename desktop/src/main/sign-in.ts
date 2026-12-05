@@ -1,7 +1,9 @@
 // Signing in, both ways main sees it. The chat socket can't tell a refused token from a network
-// that's down, so main asks the server's health check with the token (`verdictOf`); and a provider's
+// that's down, so main asks the server's health check with the token (`verdictOf`); and a
+// provider's
 // sign-in page opens in the user's own browser, on a known host or the one the engine named
-// (docs/adr/2026-10-12-the-sign-in-page-of-an-app-at-the-reps-address-opens-at-its-host.md; allow-word: rep).
+// (docs/adr/2026-10-12-the-sign-in-page-of-an-app-at-the-reps-address-opens-at-its-host.md;
+// allow-word: rep).
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { clientHeaders } from "../shared/client-version";
@@ -223,7 +225,8 @@ export function isSignInPage(url: string, own?: OwnSignIn): boolean {
 }
 
 /** Whether Atlas opens `url` as a sign-in page, the host of an app at the user's own address looked
- * up first: every address it answers must be public, so a name can't point inside the user's network. */
+ * up first: every address it answers must be public, so a name can't point inside the user's
+ * network. */
 export async function opensAsSignIn(
   url: string,
   own?: OwnSignIn,

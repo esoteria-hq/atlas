@@ -12,7 +12,8 @@ import {
 } from "../shared/keys";
 
 const KEY_NAMES: readonly KeyName[] = ["compose", "dictate"];
-// Linux has no helper: a press arrives as a system shortcut, and one another app grabbed as its modifiers.
+// Linux has no helper: a press arrives as a system shortcut, and one another app grabbed as its
+// modifiers.
 const NEEDS_ITS_PERMISSIONS =
   "This shortcut needs Atlas's keyboard helper. Allow its keyboard permissions, then try again.";
 const NEEDS_THE_HELPER: Record<string, string> = {

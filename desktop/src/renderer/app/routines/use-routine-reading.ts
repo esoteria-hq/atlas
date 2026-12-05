@@ -7,7 +7,10 @@ import { after } from "../../lib/timers";
 
 const PAUSE_MS = 700;
 
-/** The sentence as Atlas reads it once the user pauses; with `routineId`, as a change to that routine. */
+/**
+ * The sentence as Atlas reads it once the user pauses; with `routineId`, as a change to that
+ * routine.
+ */
 export function useRoutineReading(sentence: string, routineId?: string) {
   const { readRoutine } = useSources();
   const offline = useOffline();

@@ -1,4 +1,5 @@
-// Settings → Billing's Atlas balance: what is available for the work Atlas supplies itself, and its History.
+// Settings → Billing's Atlas balance: what is available for the work Atlas supplies itself, and its
+// History.
 import type { BalanceEntry, BalanceEntryKind } from "../../../contract/generated";
 import { useAtlasBalance } from "../../api/atlas-balance";
 import { Skeleton } from "../../components/page";

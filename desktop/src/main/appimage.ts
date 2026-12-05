@@ -4,7 +4,8 @@ import { execFileSync, spawn } from "node:child_process";
 import { chmodSync, renameSync, rmSync } from "node:fs";
 import { sep } from "node:path";
 
-/** The AppImage Atlas runs from, or null. APPIMAGE alone can be left over from another AppImage that
+/**
+ * The AppImage Atlas runs from, or null. APPIMAGE alone can be left over from another AppImage that
  * started this one, so the running program must sit inside APPDIR too. */
 export function ownAppImage(
   env: Readonly<Record<string, string | undefined>>,
@@ -30,7 +31,8 @@ const WAIT_THEN_START = [
   'exec "$@"',
 ].join("\n");
 
-// Electron's relaunch can't: its helper runs from the AppImage's mount, which goes when Atlas quits.
+// Electron's relaunch can't: its helper runs from the AppImage's mount, which goes when Atlas
+// quits.
 function startOnceEnded(image: string, argv: readonly string[], pid: number): void {
   spawn("/bin/sh", ["-c", WAIT_THEN_START, String(pid), image, ...argv], {
     detached: true,
@@ -63,7 +65,8 @@ export function installAppImage(
 ): boolean {
   const image = ownAppImage(env, execPath);
   if (image === null) return false;
-  // Renamed over the old file in one step, so a failed move leaves it, and the running copy keeps its file.
+  // Renamed over the old file in one step, so a failed move leaves it, and the running copy keeps
+  // its file.
   const next = `${image}.next`;
   execFileSync("mv", ["-f", update, next]);
   try {

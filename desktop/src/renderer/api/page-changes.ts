@@ -1,4 +1,5 @@
-// The pages read again when the engine says what they rest on changed, so an open page follows it live.
+// The pages read again when the engine says what they rest on changed, so an open page follows it
+// live.
 import type { Query, QueryClient, QueryKey } from "@tanstack/react-query";
 import type { EngineClient } from "../../shared/engine-client";
 import { CONNECTORS_KEY, WAYS_IN_KEY } from "./connectors";

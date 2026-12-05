@@ -1,4 +1,5 @@
-// Every word the sites shelf, its tile and the site view print, each once (`make-site-words.test.ts`).
+// Every word the sites shelf, its tile and the site view print, each once
+// (`make-site-words.test.ts`).
 import { lasted } from "../../session";
 
 export const SITE_WORDS = {

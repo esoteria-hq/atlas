@@ -1,4 +1,5 @@
-// An opened piece, in place of the gallery with the box above: the piece, its versions, and its foot.
+// An opened piece, in place of the gallery with the box above: the piece, its versions, and its
+// foot.
 import { useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@nanostores/react";
 import { type ReactNode, useEffect, useId, useState } from "react";

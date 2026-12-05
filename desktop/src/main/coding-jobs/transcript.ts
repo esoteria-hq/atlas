@@ -1,4 +1,5 @@
-// A coding job's messages and steps for its view (`coding.transcript`), in the shape and with the cut
+// A coding job's messages and steps for its view (`coding.transcript`), in the shape and with the
+// cut
 // the cloud computer answers (cloud_computer/cloud_computer/coding_receipts.py `entries`).
 import type { CodingToolStep, CodingTranscriptEntry } from "../../contract/generated";
 import { isRecord } from "../../shared/narrow";

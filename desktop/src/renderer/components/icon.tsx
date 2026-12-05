@@ -1,4 +1,5 @@
-// Old Atlas's icon family, its paths verbatim but the paperclip, briefcase and up-chevron (ported from
+// Old Atlas's icon family, its paths verbatim but the paperclip, briefcase and up-chevron (ported
+// from
 // old Atlas apps/desktop/src/renderer/paper/icons.tsx).
 import { cn } from "@renderer/lib/utils";
 
@@ -128,7 +129,8 @@ export function Icon({
   return drawIcon({ name, size, stroke: 1.5, className });
 }
 
-/** An icon's drawing: a family's own drawing and stroke where it has them, else old Atlas's. A plain
+/**
+ * An icon's drawing: a family's own drawing and stroke where it has them, else old Atlas's. A plain
  * function, so a family's icon is one component render as `Icon` is. */
 export function drawIcon({
   name,

@@ -1,4 +1,5 @@
-// Where a desktop update stands: its phases, the moves main's updater may make, and "ready to install".
+// Where a desktop update stands: its phases, the moves main's updater may make, and "ready to
+// install".
 import type { UpdateState } from "../preload/bridge";
 
 export type UpdatePhase =

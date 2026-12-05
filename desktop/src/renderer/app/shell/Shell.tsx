@@ -1,4 +1,5 @@
-// The frame every page sits in: the rail, the banners, the top bar, one scrolling view, the toasts and ⌘K.
+// The frame every page sits in: the rail, the banners, the top bar, one scrolling view, the toasts
+// and ⌘K.
 // Ported from old Atlas apps/desktop/src/renderer/paper/shell/Shell.tsx.
 import { useStore } from "@nanostores/react";
 import { useModelOff } from "../../api/health";

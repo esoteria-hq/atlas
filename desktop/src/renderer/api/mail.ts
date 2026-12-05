@@ -1,4 +1,5 @@
-// The user's mailbox Atlas is signed in to, read where a page needs to know whether mail is connected.
+// The user's mailbox Atlas is signed in to, read where a page needs to know whether mail is
+// connected.
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { MailProvider } from "../../contract/generated";
 import { kept } from "./page-copy";

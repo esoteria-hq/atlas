@@ -1,4 +1,5 @@
-// Settings → Auto-review → Your rules: the user's rules, each Allow or Ask first, added, edited and removed.
+// Settings → Auto-review → Your rules: the user's rules, each Allow or Ask first, added, edited and
+// removed.
 import { useStore } from "@nanostores/react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import type {

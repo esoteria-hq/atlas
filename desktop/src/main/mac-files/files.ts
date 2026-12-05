@@ -1,4 +1,5 @@
-// Files (mac_files) on this Mac, answered when the engine asks: the user's files in the folders they
+// Files (mac_files) on this Mac, answered when the engine asks: the user's files in the folders
+// they
 // left on, newest first; nothing macOS keeps only in iCloud is opened, as reading it downloads it.
 import { createHash } from "node:crypto";
 import { createReadStream, type Stats } from "node:fs";

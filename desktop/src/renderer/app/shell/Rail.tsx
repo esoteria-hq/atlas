@@ -220,7 +220,8 @@ export function Rail({
           aria-hidden="true"
           ref={() => {
             const drop = () => setShield(null);
-            // A pointer that left before the shield was drawn gets no leave event: a move outside ends it.
+            // A pointer that left before the shield was drawn gets no leave event: a move outside
+            // ends it.
             const away = ({ clientX: x, clientY: y }: PointerEvent) => {
               if (x < shield.left || x > shield.right || y < shield.top || y > shield.bottom)
                 drop();

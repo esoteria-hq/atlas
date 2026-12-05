@@ -10,7 +10,8 @@ import type { Run } from "./push";
 import { GIT, type SideCopy } from "./side-copy";
 import { type Kept, pushedOf } from "./turn";
 
-/** Why a finished job's branch is done: its project or branch is gone, it is merged into its target,
+/**
+ * Why a finished job's branch is done: its project or branch is gone, it is merged into its target,
  * its pull request was merged or closed (a squash leaves it unmerged), or the origin lost it. */
 export type Done =
   | "project_gone"

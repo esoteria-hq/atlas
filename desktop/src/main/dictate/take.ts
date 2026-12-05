@@ -56,7 +56,9 @@ export interface TakePorts {
   onTakeEnded: () => void;
   newTakeId: () => string;
   teach?: Teaching;
-  /** Whether the Dictate key's binding shows the bead at key-down (`beadAtKeyDown`): never on fn. */
+  /**
+   * Whether the Dictate key's binding shows the bead at key-down (`beadAtKeyDown`): never on fn.
+   */
   beadAtKeyDown?: () => boolean;
   /** The paste keys the notices name; ⌘V when not given. */
   pasteKey?: PasteKey;

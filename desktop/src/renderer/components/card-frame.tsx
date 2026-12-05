@@ -112,7 +112,8 @@ const onBody = (event: { target: EventTarget }) =>
 // Never orange or red (docs/adr/2026-11-02-cards-take-one-layout-in-atlas-look.md).
 const MAIN_KEY = { grow: "yes", save: "save" } as const;
 
-/** The card's main key, rightmost in its keys, wearing its book's dot. `quiet` draws it quiet in the
+/**
+ * The card's main key, rightmost in its keys, wearing its book's dot. `quiet` draws it quiet in the
  * same place and width while another key inside the card is the one black key. */
 export function CardMainKey({
   quiet = false,
@@ -225,7 +226,8 @@ export function CardFrame({
           FRAME,
           compact ? "rounded-[10px] p-3" : "px-4 pt-3.5 pb-3",
           id && !stop && "outline-none",
-          // Under forced colours or more contrast, where the light may not show, the focus outline is drawn.
+          // Under forced colours or more contrast, where the light may not show, the focus outline
+          // is drawn.
           shines &&
             "focus-visible:outline-none contrast-more:focus-visible:outline-2 contrast-more:focus-visible:outline-solid forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-solid",
         )}
@@ -382,7 +384,8 @@ export function CardHead<K extends string>({
   const came = aboutLine(from?.about, from?.origin?.kind);
   const closes = use(HeadCloses);
   const said = came ?? (meta && <span className="min-w-0 truncate">{meta}</span>);
-  // Atlas's own kind word shows only when nothing says where the work came from (docs/adr/2026-11-06-cards-say-each-thing-once.md).
+  // Atlas's own kind word shows only when nothing says where the work came from
+  // (docs/adr/2026-11-06-cards-say-each-thing-once.md).
   const named = source
     ? [source, kind].filter(Boolean).join(" · ")
     : came && OWN_KINDS.has(kind)
@@ -474,7 +477,9 @@ export function CardYourMove({ children }: { children: ReactNode }) {
   );
 }
 
-/** How many cards on screen print their words now: a page's own cue is drawn only while this is 0. */
+/**
+ * How many cards on screen print their words now: a page's own cue is drawn only while this is 0.
+ */
 export const $printedCardWords = atom(0);
 
 function CardSayWords({ say }: { say: readonly Sayable[] }) {

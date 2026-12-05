@@ -70,7 +70,8 @@ export function createMainWindow({ shown = true }: { shown?: boolean } = {}): Br
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
-      // The page claims notifications on a timer, and closed means hidden: throttled, it would hold them.
+      // The page claims notifications on a timer, and closed means hidden: throttled, it would hold
+      // them.
       backgroundThrottling: false,
     },
   });

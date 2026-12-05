@@ -55,7 +55,9 @@ function rowsIn(list: HTMLElement): HTMLElement[] {
   );
 }
 
-/** The list's rows in the order they sit on screen, which a long list's rows may not be in the page. */
+/**
+ * The list's rows in the order they sit on screen, which a long list's rows may not be in the page.
+ */
 export function rovingRows(list: HTMLElement): HTMLElement[] {
   const rows = rowsIn(list);
   const tops = new Map(rows.map((row) => [row, row.getBoundingClientRect().top]));
@@ -155,7 +157,8 @@ export function useFromRest(target: () => HTMLElement | null | undefined): void 
 
 const SET_STOP = "roving:set-stop";
 
-/** Makes `row` its list's Tab stop without moving focus. Returns the list it set, or null when `row`
+/**
+ * Makes `row` its list's Tab stop without moving focus. Returns the list it set, or null when `row`
  * is in no list. */
 export function setRovingStop(row: HTMLElement): HTMLElement | null {
   const list = row.closest<HTMLElement>("[data-roving-list]");

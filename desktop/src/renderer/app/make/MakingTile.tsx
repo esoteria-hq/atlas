@@ -1,4 +1,5 @@
-// A piece being made: first in the grid the moment the make starts, until its file arrives or it ends.
+// A piece being made: first in the grid the moment the make starts, until its file arrives or it
+// ends.
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useEngine } from "../../api/engine-context";

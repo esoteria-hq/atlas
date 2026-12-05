@@ -1,4 +1,5 @@
-// The user's Auto Review rules as Settings → Auto-review shows them, and each change the user makes there.
+// The user's Auto Review rules as Settings → Auto-review shows them, and each change the user makes
+// there.
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import type { AutoReviewSettings, RpcMethods } from "../../contract/generated";

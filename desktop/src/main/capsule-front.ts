@@ -1,9 +1,12 @@
-// A click on the capsule leaves the app the user was in at the front: Electron's panel window lets a
-// click make Atlas the active app at its mouse-up, telling main nothing, so main gives the front back.
+// A click on the capsule leaves the app the user was in at the front: Electron's panel window lets
+// a
+// click make Atlas the active app at its mouse-up, telling main nothing, so main gives the front
+// back.
 import type { CapsuleAction } from "../preload/bridge";
 import type { Helper } from "./helper/commands";
 
-// macOS makes Atlas the active app 5 to 126 ms after the mouse-up, so the front is read for ~600 ms.
+// macOS makes Atlas the active app 5 to 126 ms after the mouse-up, so the front is read for ~600
+// ms.
 const POLL_MS = 25;
 const POLLS = 24;
 

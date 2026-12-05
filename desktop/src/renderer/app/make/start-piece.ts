@@ -22,7 +22,9 @@ export interface PieceAsk {
   files: readonly File[];
 }
 
-/** Starts the piece and returns its record's id; null, and nothing sent, offline or with no words. */
+/**
+ * Starts the piece and returns its record's id; null, and nothing sent, offline or with no words.
+ */
 export function startPiece(to: PieceTo, ask: PieceAsk): string | null {
   const { engine, queries } = to;
   const words = ask.words.trim();

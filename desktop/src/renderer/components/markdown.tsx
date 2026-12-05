@@ -1,4 +1,5 @@
-// Markdown Atlas wrote, as GitHub-flavoured markdown: no raw HTML, no images, links open outside the app.
+// Markdown Atlas wrote, as GitHub-flavoured markdown: no raw HTML, no images, links open outside
+// the app.
 import { memo, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -25,7 +26,8 @@ function Outside({ href, children }: { href?: string; children?: ReactNode }) {
 
 const COMPONENTS: Components = {
   a: ({ href, children }) => <Outside href={href}>{children}</Outside>,
-  // An image would load from wherever the reply points, telling its sender it was read: it stays a link.
+  // An image would load from wherever the reply points, telling its sender it was read: it stays a
+  // link.
   img: ({ src, alt }) =>
     typeof src === "string" && src ? (
       <a href={src} target="_blank" rel="noreferrer">
@@ -60,7 +62,10 @@ export const Markdown = memo(function Markdown({
   inner = false,
 }: {
   text: string;
-  /** Inside a page whose title is its one h1: the text's own headings step down a level, looking the same. */
+  /**
+   * Inside a page whose title is its one h1: the text's own headings step down a level, looking the
+   * same.
+   */
   inner?: boolean;
   /** A document keeps its headings' sizes and a reading measure; an answer's are one size. */
   variant?: "answer" | "document";

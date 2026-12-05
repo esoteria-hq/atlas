@@ -1,4 +1,5 @@
-// Atlas's window hearing the user's Compose words (heard.ts) and telling main whether it takes the key.
+// Atlas's window hearing the user's Compose words (heard.ts) and telling main whether it takes the
+// key.
 import { useStore } from "@nanostores/react";
 import { atom } from "nanostores";
 import { useEffect, useRef } from "react";
@@ -19,7 +20,10 @@ export const $pressing = atom(false);
 
 export const HEARD_NOTICE_MS = 10_000;
 
-/** Marks the page's root while main says the capsule holds the words; returns the unsubscribe, which clears it. */
+/**
+ * Marks the page's root while main says the capsule holds the words; returns the unsubscribe, which
+ * clears it.
+ */
 export function followCapsuleHolds(
   compose: Pick<Window["atlas"]["compose"], "onCapsuleHolds">,
   root: HTMLElement = document.documentElement,

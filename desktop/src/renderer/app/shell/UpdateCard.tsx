@@ -1,4 +1,5 @@
-// The rail's update card, above the account row: a new Atlas being fetched, failed, ready, or just installed.
+// The rail's update card, above the account row: a new Atlas being fetched, failed, ready, or just
+// installed.
 import { useId, useState } from "react";
 import type { ReleaseNotes } from "../../../shared/release-notes";
 import { Icon } from "../../components/icon";

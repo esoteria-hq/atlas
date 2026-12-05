@@ -1,4 +1,5 @@
-// The conversation target: where words said over Atlas's window go when they are no say phrase or card word.
+// The conversation target: where words said over Atlas's window go when they are no say phrase or
+// card word.
 import { useEffect, useId, useRef } from "react";
 import type { OnScreen } from "../../contract/generated";
 

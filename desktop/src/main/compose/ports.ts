@@ -90,7 +90,9 @@ export interface ComposePorts {
   refusal: () => Refusal | null;
   /** The gesture taught where it happens. */
   teach?: Teaching;
-  /** This computer's platform (only a Mac's capture names a field); process.platform when left out. */
+  /**
+   * This computer's platform (only a Mac's capture names a field); process.platform when left out.
+   */
   platform?: NodeJS.Platform;
   /** Whether the Accessibility switch is on: which look row a press with no window gets. */
   accessibilityOn?: () => Promise<boolean>;

@@ -1,4 +1,5 @@
-// What Atlas wrote for the user: the documents list, Home's unread ones, one open in the reader, and
+// What Atlas wrote for the user: the documents list, Home's unread ones, one open in the reader,
+// and
 // the read stamp (ported from old Atlas apps/desktop/src/renderer/lib/api/documents.ts).
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { followed } from "./followed-pages";

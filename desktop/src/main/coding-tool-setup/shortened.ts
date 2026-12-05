@@ -1,4 +1,5 @@
-// What of a Coding tool setup's words may leave this Mac: one short line, secrets and paths put out.
+// What of a Coding tool setup's words may leave this Mac: one short line, secrets and paths put
+// out.
 
 /** The longest title or excerpt the engine takes (`coding_tool_setup.LONGEST_TEXT`). */
 export const LONGEST = 160;

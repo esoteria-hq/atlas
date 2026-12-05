@@ -1,5 +1,7 @@
-// Routines in words: when runs happen, a card's last run, its runs this week, and how often it runs.
-// Ported from old Atlas apps/desktop/src/renderer/views/atlas/RoutinesModel.ts and RoutinesSentence.ts.
+// Routines in words: when runs happen, a card's last run, its runs this week, and how often it
+// runs.
+// Ported from old Atlas apps/desktop/src/renderer/views/atlas/RoutinesModel.ts and
+// RoutinesSentence.ts.
 import type { RoutineTrigger } from "../../../contract/generated";
 import {
   type Routine,

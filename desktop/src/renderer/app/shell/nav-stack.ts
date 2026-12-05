@@ -54,7 +54,10 @@ export function navigate(state: NavState, next: Section, opts?: NavOpts): NavSta
   };
 }
 
-/** The same step somewhere else: it takes the place of the current screen, so Back never lands on it. */
+/**
+ * The same step somewhere else: it takes the place of the current screen, so Back never lands on
+ * it.
+ */
 export function replace(state: NavState, next: Section, opts?: NavOpts): NavState {
   return { ...state, section: next, ...contextOf(opts), visit: state.visit + 1 };
 }

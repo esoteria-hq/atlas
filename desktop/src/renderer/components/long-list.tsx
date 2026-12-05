@@ -1,4 +1,5 @@
-// A long list draws only the parts in view and a few spare (Legend List), sharing the page's scrollbar.
+// A long list draws only the parts in view and a few spare (Legend List), sharing the page's
+// scrollbar.
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import {
   type ComponentProps,
@@ -27,7 +28,9 @@ export const isLong = (count: number) => count > LONG_LIST;
 
 export const SPARE_PX = 400;
 
-/** The element that scrolls the page the list is on: `main`, else the nearest ancestor that scrolls. */
+/**
+ * The element that scrolls the page the list is on: `main`, else the nearest ancestor that scrolls.
+ */
 export function scrollerOf(element: HTMLElement): HTMLElement | null {
   for (let at = element.parentElement; at; at = at.parentElement) {
     if (at.tagName === "MAIN") return at;
@@ -80,13 +83,18 @@ export function ListItem(props: ComponentProps<"li">) {
   return <li {...props} role="listitem" aria-posinset={place.at} aria-setsize={place.of} />;
 }
 
-/** A long list part's place among its rows, for a part that is no list item; nothing in a short list. */
+/**
+ * A long list part's place among its rows, for a part that is no list item; nothing in a short
+ * list.
+ */
 export function usePlace(): { "aria-posinset"?: number; "aria-setsize"?: number } {
   const place = use(Place);
   return place ? { "aria-posinset": place.at, "aria-setsize": place.of } : {};
 }
 
-/** A row's key on a list drawn whole, so the place the user reads at survives the list growing long. */
+/**
+ * A row's key on a list drawn whole, so the place the user reads at survives the list growing long.
+ */
 export const listKey = (key: string) => ({ "data-list-key": key }) as const;
 
 interface ReadingPlace {
@@ -238,7 +246,8 @@ export function LongList<T>({
         drawDistance={SPARE_PX}
         stickyHeaderIndices={stuck}
         initialScrollIndex={start ?? undefined}
-        // Parts put in or grown above what the user reads leave it in place, as scroll anchoring does.
+        // Parts put in or grown above what the user reads leave it in place, as scroll anchoring
+        // does.
         maintainVisibleContentPosition={HOLD_IN_PLACE}
         alwaysRender={{ keys: focused === null ? [...keep] : [...keep, focused] }}
         extraData={[draw, places]}

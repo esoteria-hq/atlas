@@ -1,4 +1,5 @@
-// A connection through the user's own app where the provider's sign-in can't come back to this Atlas
+// A connection through the user's own app where the provider's sign-in can't come back to this
+// Atlas
 // (Slack's returns only to https).
 import { type FormEvent, useState } from "react";
 import { reason } from "../../api";

@@ -1,4 +1,5 @@
-// The user's people, one record each, as the pages that name people read them (ported from old Atlas
+// The user's people, one record each, as the pages that name people read them (ported from old
+// Atlas
 // apps/desktop/src/renderer/lib/rolodex.ts).
 import { type QueryClient, queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Relationship as PageRelationship } from "../../contract/generated";

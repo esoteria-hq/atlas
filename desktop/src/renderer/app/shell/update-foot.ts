@@ -1,4 +1,5 @@
-// Which update card the rail's foot shows, from where main's updater stands and what the card was told.
+// Which update card the rail's foot shows, from where main's updater stands and what the card was
+// told.
 import type { UpdateState } from "../../../preload/bridge";
 import type { ReleaseNotes } from "../../../shared/release-notes";
 import type { CardTold } from "../../store/update";

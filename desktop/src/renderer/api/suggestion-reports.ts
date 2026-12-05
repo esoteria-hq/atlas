@@ -1,4 +1,5 @@
-// What the user was shown and picked of a page's suggestions, reported to Atlas; a failed report changes nothing.
+// What the user was shown and picked of a page's suggestions, reported to Atlas; a failed report
+// changes nothing.
 import { useEffect, useRef } from "react";
 import type { SuggestionPickedBy, SuggestionPlace } from "../../contract/generated";
 import { type AskChip, type PageRef, placeOf } from "./page-ask";

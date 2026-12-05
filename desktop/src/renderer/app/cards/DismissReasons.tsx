@@ -41,7 +41,10 @@ const THANKS: Record<CardDismissReason, string> = {
   stop_bringing: "Got it. Atlas won't bring cards like this.",
 };
 
-/** Where the card inside was drawn, for its Dismiss to ask why there; null outside Needs you and Home. */
+/**
+ * Where the card inside was drawn, for its Dismiss to ask why there; null outside Needs you and
+ * Home.
+ */
 export const ReasonPlaceContext = createContext<Place | null>(null);
 
 export function ReasonPlace({ place, children }: { place: Place; children: ReactNode }) {

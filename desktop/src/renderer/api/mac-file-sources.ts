@@ -1,4 +1,5 @@
-// A file on the user's Mac shown in the side pane like a file Atlas made: its id is `mac:` and its path.
+// A file on the user's Mac shown in the side pane like a file Atlas made: its id is `mac:` and its
+// path.
 import { MESSAGE_FILES } from "../../contract/generated";
 import type { MacFileBytes, MacFileHere } from "../../preload/bridge";
 import { kindOf } from "../../shared/mac-file-kinds";

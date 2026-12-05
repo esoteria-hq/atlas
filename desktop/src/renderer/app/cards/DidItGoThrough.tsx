@@ -1,4 +1,5 @@
-// The one "did this go through?" question card: the user says whether a step Atlas can't check finished.
+// The one "did this go through?" question card: the user says whether a step Atlas can't check
+// finished.
 import { answerOf } from "../../api";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";

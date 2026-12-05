@@ -1,6 +1,7 @@
 // Vendor logos: each vendor's mark from the `simple-icons` set (CC0 paths, 24 x 24), inlined.
 // Ported from old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsLogos.ts. Slack, LinkedIn,
-// Microsoft, Canva, Salesforce, Twilio and Dataverse come from simple-icons 11.x; the rest from 16.x.
+// Microsoft, Canva, Salesforce, Twilio and Dataverse come from simple-icons 11.x; the rest from
+// 16.x.
 export interface Logo {
   d: string;
 }

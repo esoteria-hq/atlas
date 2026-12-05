@@ -1,4 +1,5 @@
-// The chat pieces the engine serves over the window's socket: message files, the rail's marks and starters.
+// The chat pieces the engine serves over the window's socket: message files, the rail's marks and
+// starters.
 import type { EngineClient } from "../../shared/engine-client";
 import { NO_EXTRAS, type SessionMark } from "./chat-extras";
 import type { Reads } from "./source-map";

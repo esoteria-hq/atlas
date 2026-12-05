@@ -151,7 +151,9 @@ export interface MacFileBytes {
   data: Uint8Array;
 }
 
-/** The folders Files reads on this Mac, each switched on or off by the user, in the page's order. */
+/**
+ * The folders Files reads on this Mac, each switched on or off by the user, in the page's order.
+ */
 export const MAC_FOLDERS = ["desktop", "documents", "downloads", "icloud_drive"] as const;
 export type MacFolder = (typeof MAC_FOLDERS)[number];
 
@@ -199,7 +201,8 @@ export const GO_PAGES = [
 export type GoPage = (typeof GO_PAGES)[number];
 
 /** The Go items that don't depend on the areas, on their fixed keys: the View menu holds them from
- * launch, so ⌘1 opens Home with no window loaded. They equal the window's `GO_MENU` less its areas. */
+ * launch, so ⌘1 opens Home with no window loaded. They equal the window's `GO_MENU` less its areas.
+ * */
 export const FIXED_GO: readonly GoItem[] = [
   { page: "home", label: "Home", key: "1" },
   { page: "approvals", label: "Needs you", key: "2" },
@@ -267,6 +270,8 @@ export interface ShownCanvas {
   pictures?: Record<string, string>;
 }
 
-/** The shape of window.atlas: each member added by its file under preload/edges/ (preload/edge.ts). */
+/**
+ * The shape of window.atlas: each member added by its file under preload/edges/ (preload/edge.ts).
+ */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- each edge file adds its member by declaration merging
 export interface AtlasBridge {}

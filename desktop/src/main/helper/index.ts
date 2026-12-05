@@ -24,7 +24,8 @@ export function startHelper(
   ports: Pick<HelperClientOptions, "onKeyEvent" | "onFocusEvent" | "onInterrupted">,
 ): HelperClient {
   const client = new HelperClient({
-    // The Windows helper is a console program: unhidden, it opens a console window Narrator focuses.
+    // The Windows helper is a console program: unhidden, it opens a console window Narrator
+    // focuses.
     spawn: () =>
       spawn(runningHelperPath(), [], {
         stdio: ["pipe", "pipe", "inherit"],

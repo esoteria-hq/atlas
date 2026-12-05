@@ -9,7 +9,9 @@ export function sheetWidthPx(naturalPx: number, least: number, widest = WIDEST_P
   return Math.min(widest, Math.max(least, Math.ceil(natural) + PADDING_PX));
 }
 
-/** Sizes `box` to `text`, measured on one row by `mirror` (an element holding it in `data-line`). */
+/**
+ * Sizes `box` to `text`, measured on one row by `mirror` (an element holding it in `data-line`).
+ */
 export function useMeasuredWidth<Box extends HTMLElement>(
   text: string,
   fit: (naturalPx: number) => number,

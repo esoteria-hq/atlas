@@ -11,7 +11,9 @@ export interface BoxPlaces {
   /** The run's own folder, where it really is (/private/var/…, not the /var link). */
   scratch: string;
   home: string;
-  /** The macOS account's own home, never HOME, which Atlas may have been started with a stand-in of. */
+  /**
+   * The macOS account's own home, never HOME, which Atlas may have been started with a stand-in of.
+   */
   accountHome: string;
   atlasFolders: readonly string[];
 }
@@ -58,7 +60,9 @@ export function offLimitsRules(roots: readonly string[]): string[] {
   return roots.map((root) => readingRule("deny", placeRegex(root)));
 }
 
-/** Lets each of `roots` be read after all, by the same spellings, but for a file named as a secret. */
+/**
+ * Lets each of `roots` be read after all, by the same spellings, but for a file named as a secret.
+ */
 export function readableRules(roots: readonly string[]): string[] {
   return roots.flatMap((root) => [
     readingRule("allow", placeRegex(root)),

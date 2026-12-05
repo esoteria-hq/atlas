@@ -1,4 +1,5 @@
-// Billing's Update your card: Stripe's card box in a sheet, where the card number goes to Stripe and
+// Billing's Update your card: Stripe's card box in a sheet, where the card number goes to Stripe
+// and
 // never to Atlas (docs/adr/2026-10-21-the-card-box-is-stripes-own-frame.md).
 import { useEffect, useState } from "react";
 import type { CardBox } from "../../../preload/bridge";

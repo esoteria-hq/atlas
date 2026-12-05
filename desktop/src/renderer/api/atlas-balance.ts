@@ -1,4 +1,5 @@
-// The user's Atlas balance as Settings → Account shows it: what is available, what holds set aside, and
+// The user's Atlas balance as Settings → Account shows it: what is available, what holds set aside,
+// and
 // every entry, newest first. Null where this Atlas keeps no balance.
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { AtlasBalance } from "../../contract/generated";

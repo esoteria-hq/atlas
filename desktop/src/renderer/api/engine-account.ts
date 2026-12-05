@@ -14,7 +14,10 @@ const COMPUTER_NAMES: Readonly<Record<DevicePlatform, string>> = {
   linux: "Linux computer",
 };
 
-/** The user's name as the engine knows it, and renaming them: Home's greeting reads it in every build. */
+/**
+ * The user's name as the engine knows it, and renaming them: Home's greeting reads it in every
+ * build.
+ */
 export function engineRep(engine: EngineClient): Reads<"rep"> {
   return {
     rep: async () => {

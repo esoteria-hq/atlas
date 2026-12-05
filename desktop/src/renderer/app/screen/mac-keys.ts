@@ -8,7 +8,8 @@ export interface MacKeysOptions {
   onPasted?(typed: number, whole: number): void;
 }
 
-// The cloud computer's Chrome takes each character as its own key press, so a long paste types for minutes.
+// The cloud computer's Chrome takes each character as its own key press, so a long paste types for
+// minutes.
 export const PASTE_LIMIT = 2_000;
 
 const XK_CONTROL_L = 0xffe3;

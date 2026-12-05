@@ -1,4 +1,5 @@
-// Settings › Vault's shared parts: its query key, boxes typed one item a line, and the one way a change is made.
+// Settings › Vault's shared parts: its query key, boxes typed one item a line, and the one way a
+// change is made.
 import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { Drawer } from "../../components/drawer";

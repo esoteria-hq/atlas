@@ -1,4 +1,5 @@
-// Every change the Routines page makes: Off or Draft, Run it now, Delete, saving, a suggestion's Add.
+// Every change the Routines page makes: Off or Draft, Run it now, Delete, saving, a suggestion's
+// Add.
 // Ported from old Atlas apps/desktop/src/renderer/views/atlas/RoutinesScreen.tsx.
 import type { ConnectFirst } from "./ConnectToRun";
 import { useQueryClient } from "@tanstack/react-query";

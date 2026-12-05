@@ -1,4 +1,5 @@
-// What a card asks the engine for when the user presses one of its keys: busy while it goes, and why not.
+// What a card asks the engine for when the user presses one of its keys: busy while it goes, and
+// why not.
 import { useState } from "react";
 import { attempt } from "../../lib/attempt";
 

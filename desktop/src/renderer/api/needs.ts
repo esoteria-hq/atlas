@@ -1,4 +1,5 @@
-// Needs you: one list of everything that needs the user, read by the Needs you page, Home, the rail and ⌘K.
+// Needs you: one list of everything that needs the user, read by the Needs you page, Home, the rail
+// and ⌘K.
 import { useStore } from "@nanostores/react";
 import { atom } from "nanostores";
 import type {
@@ -22,7 +23,10 @@ import { liveTasks, type NeedingCard, needingCardsOf, useExecutionCards } from "
 
 export type NeedKind = "yes" | "answer" | "unblock";
 
-/** The approval card open on Needs you or Home now, if one is: "Show me the next one" moves on from it. */
+/**
+ * The approval card open on Needs you or Home now, if one is: "Show me the next one" moves on from
+ * it.
+ */
 export const $openNeed = atom<string | null>(null);
 export type NeedWhen = "now" | "today" | "whenever";
 
@@ -40,7 +44,10 @@ export type Need =
       /** The blocker that holds this failed or waiting card: the key of the lost connection's own
        * card, whose Reconnect is the one fix for both. A held need is counted nowhere. */
       heldBy?: string;
-      /** A card returned to waiting after its yes failed: the reminder its row says as its second line. */
+      /**
+       * A card returned to waiting after its yes failed: the reminder its row says as its second
+       * line.
+       */
       reminder?: string;
       leaving?: true;
     }
@@ -300,7 +307,8 @@ export function useNeeds(): {
   const connectors = connectorsRead.data?.connectors;
   const customsRead = useCustomMcp();
   const customs = customsRead.data?.connections;
-  // On its own line: read inside the list's making, React's compiler couldn't keep the list between draws.
+  // On its own line: read inside the list's making, React's compiler couldn't keep the list between
+  // draws.
   const asked = useStore($whyDismissed);
   const leaving = leavingNeed(asked);
   const shown = needsOf({

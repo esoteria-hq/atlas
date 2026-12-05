@@ -21,7 +21,8 @@ export function keepWhole(element: HTMLElement): void {
   given = element;
 }
 
-// Scroll anchoring is off while held, or a page settling shorter above the rows in view carries the scroll up.
+// Scroll anchoring is off while held, or a page settling shorter above the rows in view carries the
+// scroll up.
 function holdFloor(pane: HTMLElement, top: number): Cancel {
   if (top <= 0) return () => undefined;
   const floor = document.createElement("div");
@@ -51,7 +52,8 @@ function startScroll(pane: HTMLElement, top: number): Cancel {
   };
 }
 
-// The browser's cut leaves the pane at its end; a pane short of `top` elsewhere was moved by the page.
+// The browser's cut leaves the pane at its end; a pane short of `top` elsewhere was moved by the
+// page.
 function watchShort(pane: HTMLElement, top: number): Cancel {
   const at = pane.scrollTop;
   if (at + 1 >= top || at + pane.clientHeight + 1 < pane.scrollHeight) return () => undefined;

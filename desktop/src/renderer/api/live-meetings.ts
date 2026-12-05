@@ -1,4 +1,5 @@
-// The Calendar and meeting page's sources the engine serves: invites, busy times, transcripts and write-ups.
+// The Calendar and meeting page's sources the engine serves: invites, busy times, transcripts and
+// write-ups.
 import { AlreadyDone, answerOf } from "../../shared/engine-client";
 import type {
   Meeting as WireMeeting,

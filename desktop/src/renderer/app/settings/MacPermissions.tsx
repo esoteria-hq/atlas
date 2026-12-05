@@ -1,4 +1,5 @@
-// Settings › Privacy › On this Mac: the Glances switch, saying what it reads and what it never reads.
+// Settings › Privacy › On this Mac: the Glances switch, saying what it reads and what it never
+// reads.
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import type { GrantState } from "../../../preload/bridge";

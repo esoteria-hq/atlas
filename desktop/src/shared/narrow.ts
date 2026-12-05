@@ -1,4 +1,5 @@
-// Narrowing outside data (kept files, the page copy, a process's output) from unknown before it's trusted.
+// Narrowing outside data (kept files, the page copy, a process's output) from unknown before it's
+// trusted.
 
 /** A plain object whose fields are still unknown; arrays and functions are not records. */
 export function isRecord(value: unknown): value is Record<string, unknown> {

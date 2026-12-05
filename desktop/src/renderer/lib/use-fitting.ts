@@ -1,7 +1,8 @@
 // How many of a line's chips are whole on it, measured again as the line or a chip resizes.
 import { useLayoutEffect, useState } from "react";
 
-/** How many of the chips in `line` (its elements matching `chip`) are whole on it; all of them where
+/**
+ * How many of the chips in `line` (its elements matching `chip`) are whole on it; all of them where
  * layout is unknown (a test). New `labels` are measured afresh. */
 export function useFitting(
   line: { current: HTMLElement | null },

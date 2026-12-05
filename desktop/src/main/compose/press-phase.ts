@@ -177,7 +177,8 @@ export interface Answer {
 export type Phase =
   | { kind: "idle" }
   /** `inAtlas`: Atlas's own window was in front as the key went down. `over`: the answer whose
-   * drafted card was waiting then, which the words act on first. `stood`: what showed as the key went
+   * drafted card was waiting then, which the words act on first. `stood`: what showed as the key
+   * went
    * down, its clock stopped; it comes back if the press ends with no words. */
   | {
       kind: "listening";

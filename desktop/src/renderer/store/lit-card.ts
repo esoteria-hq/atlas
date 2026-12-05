@@ -1,4 +1,5 @@
-// The lit card, from one place: of the waiting cards on screen, the one the user aimed at, else the newest.
+// The lit card, from one place: of the waiting cards on screen, the one the user aimed at, else the
+// newest.
 import { useStore } from "@nanostores/react";
 import { atom } from "nanostores";
 import { use } from "react";

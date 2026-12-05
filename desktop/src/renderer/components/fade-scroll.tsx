@@ -1,4 +1,5 @@
-// A part of the rail that scrolls inside itself: no scrollbar at rest, and one fading row at a cut edge.
+// A part of the rail that scrolls inside itself: no scrollbar at rest, and one fading row at a cut
+// edge.
 import { type ReactNode, useRef } from "react";
 import { type Cancel, nextFrame } from "../lib/timers";
 import { cn } from "../lib/utils";
@@ -93,7 +94,8 @@ function fadeOf(box: HTMLElement, rows: readonly Box[]): Fade {
 
 const nearest = (row: HTMLElement) => row.parentElement?.closest<HTMLElement>("[data-fade-scroll]");
 
-/** Brings `row` clear in `box`: nothing if it is whole and not the fading row, else the least scroll
+/**
+ * Brings `row` clear in `box`: nothing if it is whole and not the fading row, else the least scroll
  * that leaves it whole with the next row as the one fading row. */
 export function bringClear(box: HTMLElement, row: HTMLElement): void {
   const rows = rowsOf(box);
@@ -166,7 +168,8 @@ export function FadeScroll({
 }: {
   className?: string;
   children: ReactNode;
-  /** After each resize, the first row matching this selector is brought clear, unless the keyboard's
+  /**
+   * After each resize, the first row matching this selector is brought clear, unless the keyboard's
    * place is inside the box. */
   keepClear?: string;
 } & Record<`data-${string}`, string>) {
@@ -185,7 +188,8 @@ export function FadeScroll({
             document.documentElement.hasAttribute("data-keyboard") &&
             element.matches(":focus-within");
           if (keepClear && resized && !keyboardInside) {
-            // The browser pulls a scroll back to the list's end as the box grows; that is still the rail's.
+            // The browser pulls a scroll back to the list's end as the box grows; that is still the
+            // rail's.
             const was = kept.get(element);
             const end = element.scrollHeight - element.clientHeight;
             if (
@@ -205,7 +209,8 @@ export function FadeScroll({
         });
         seen.observe(element);
         if (element.firstElementChild) seen.observe(element.firstElementChild);
-        // Rows added, removed or reordered fire no resize and no scroll: measure again, once a frame.
+        // Rows added, removed or reordered fire no resize and no scroll: measure again, once a
+        // frame.
         const changed = new MutationObserver(() => {
           if (marks.current.frame) return;
           marks.current.frame = nextFrame(() => {

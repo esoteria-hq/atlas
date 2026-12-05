@@ -1,4 +1,5 @@
-// The people other pages name, from the Rolodex's pages: the people a calendar's guests are, never everyone.
+// The people other pages name, from the Rolodex's pages: the people a calendar's guests are, never
+// everyone.
 import type { RolodexPageEntry, RolodexTab } from "../../contract/generated";
 import type { EngineClient } from "../../shared/engine-client";
 import type { Band, Person, Relationship } from "./people";

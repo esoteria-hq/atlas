@@ -16,7 +16,10 @@ export interface ScreenMeta {
 const PublishMeta = createContext<(meta: ScreenMeta | null) => void>(() => undefined);
 const PageMeta = createContext<ScreenMeta | null>(null);
 
-/** The page's name as the user sees it, the window title less "Atlas"; empty when the page says nothing. */
+/**
+ * The page's name as the user sees it, the window title less "Atlas"; empty when the page says
+ * nothing.
+ */
 export function pageName(meta: ScreenMeta | null): string {
   const crumbs = (meta?.crumbs ?? []).map(([label]) => label).reverse();
   return [...(meta?.title ? [meta.title] : []), ...crumbs].join(" · ");

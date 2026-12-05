@@ -1,4 +1,5 @@
-// The branch a coding job's copy is on as its turn ends, read as text from git's HEAD file where the
+// The branch a coding job's copy is on as its turn ends, read as text from git's HEAD file where
+// the
 // job can't point the app elsewhere
 // (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
 import { closeSync, constants, fstatSync, openSync, readSync } from "node:fs";

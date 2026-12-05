@@ -1,4 +1,5 @@
-// The sample server (see source-map.ts): a believable user's world by group, never in a packaged build.
+// The sample server (see source-map.ts): a believable user's world by group, never in a packaged
+// build.
 import { sampleDocument, sampleDocuments, sampleMarkRead } from "./sample-documents";
 import {
   sampleFile,

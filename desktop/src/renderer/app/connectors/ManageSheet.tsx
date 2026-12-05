@@ -1,5 +1,6 @@
 // Manage a connected app, and the Disconnect confirm.
-// Ported from old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsSheet.tsx `ManageSheet` and `DisconnectSheet`.
+// Ported from old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsSheet.tsx `ManageSheet` and
+// `DisconnectSheet`.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { type Connector, CONNECTORS_KEY, needsYou } from "../../api/connectors";

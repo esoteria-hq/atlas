@@ -1,4 +1,5 @@
-// Bringing a window's page back after its renderer process dies; a page that keeps dying stops being
+// Bringing a window's page back after its renderer process dies; a page that keeps dying stops
+// being
 // reloaded, and the user is asked to reload it or quit.
 import { app, dialog, type RenderProcessGoneDetails } from "electron";
 

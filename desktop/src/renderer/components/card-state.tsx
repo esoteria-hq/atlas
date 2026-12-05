@@ -84,7 +84,8 @@ export function CardStatePill({
   );
 }
 
-/** Why a card failed or paused, one grey line under its heading, never red: its pill already says it
+/**
+ * Why a card failed or paused, one grey line under its heading, never red: its pill already says it
  * failed. What runs past a line goes under one Details. */
 export function CardWhy({ state }: { state: CardState | null }) {
   if (!state?.why) return null;

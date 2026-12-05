@@ -1,4 +1,5 @@
-// What Atlas knows, read and changed through the engine; a refusal's message is the page's `MemoryRefusal`.
+// What Atlas knows, read and changed through the engine; a refusal's message is the page's
+// `MemoryRefusal`.
 import { answerOf } from "../../shared/engine-client";
 import type {
   MemoryFilesResult,

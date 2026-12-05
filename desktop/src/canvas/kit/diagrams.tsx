@@ -116,7 +116,9 @@ function rankedNodes(ids: string[], forward: Array<{ from: string; to: string }>
   });
 }
 
-/** Ranks nodes by longest path from the sources (back edges don't rank); `x`, `y` are node centres. */
+/**
+ * Ranks nodes by longest path from the sources (back edges don't rank); `x`, `y` are node centres.
+ */
 export function computeDAGLayout(options: DAGLayoutOptions): DAGLayoutResult {
   const direction = options.direction ?? "vertical";
   const width = options.nodeWidth ?? 140;

@@ -196,7 +196,8 @@ export abstract class ComposeBase {
     this.showAnswer();
   }
 
-  /** Atlas's main window took focus: a card waiting in the capsule leaves, fast and quiet, and waits
+  /**
+   * Atlas's main window took focus: a card waiting in the capsule leaves, fast and quiet, and waits
    * in Needs you. */
   atlasCameForward(): void {
     const phase = this.phase;

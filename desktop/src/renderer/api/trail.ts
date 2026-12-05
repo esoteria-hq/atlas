@@ -80,7 +80,10 @@ export interface TrailRecord {
   /** Its Undo (`trail.undo`): offered while the user can press it, undone once it took. Only a
    * skill the weekly review saved itself has one. */
   undo?: TrailUndo;
-  /** The area of Atlas's work it belongs to, as sent; `app/work/area-of.ts` ignores one it doesn't know. */
+  /**
+   * The area of Atlas's work it belongs to, as sent; `app/work/area-of.ts` ignores one it doesn't
+   * know.
+   */
   area?: string;
 }
 

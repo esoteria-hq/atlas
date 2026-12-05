@@ -1,4 +1,5 @@
-// The files a question takes with its answer (`message_file.*`), each with Remove, and a picker for up to ten.
+// The files a question takes with its answer (`message_file.*`), each with Remove, and a picker for
+// up to ten.
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 import type { TaskQuestionsResult, TaskView } from "../../../contract/generated";
@@ -10,7 +11,10 @@ import { messageFile, sendFiles, type MessageFile } from "../../store/chat-files
 
 export type QuestionFilesState = ReturnType<typeof useQuestionFiles>;
 
-/** With `inChat`, the files go as the user's next message's and nothing ties them to the question first. */
+/**
+ * With `inChat`, the files go as the user's next message's and nothing ties them to the question
+ * first.
+ */
 export function useQuestionFiles(
   task: TaskView,
   asked: UseQueryResult<TaskQuestionsResult>,

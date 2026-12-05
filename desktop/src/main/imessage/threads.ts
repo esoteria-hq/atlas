@@ -1,5 +1,6 @@
 // A conversation read whole: each text's guid, its tapbacks folded onto it (2000–2999 adds one,
-// 3000–3999 takes the matching one back), and a group's events; columns an older Messages lacks read
+// 3000–3999 takes the matching one back), and a group's events; columns an older Messages lacks
+// read
 // as none.
 import type { DatabaseSync } from "node:sqlite";
 import type { Reaction, ReactionKind } from "../../contract/generated";

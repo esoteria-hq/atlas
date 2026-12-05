@@ -1,4 +1,5 @@
-// The fixed JXA scripts Atlas runs in Notes; the user's words reach them only as `run(argv)` arguments.
+// The fixed JXA scripts Atlas runs in Notes; the user's words reach them only as `run(argv)`
+// arguments.
 
 /** A note's place and state, shared by every script: folder, account, locked, and shared when the
  * note or any folder it is in is shared, null when Notes won't say. */

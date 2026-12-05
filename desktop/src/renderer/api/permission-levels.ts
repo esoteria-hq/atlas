@@ -1,4 +1,5 @@
-// A connected account's actions as its Connectors page lists them, and each change the user makes there.
+// A connected account's actions as its Connectors page lists them, and each change the user makes
+// there.
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { PermissionLevelSetParams, PermissionLevelsView } from "../../contract/generated";
 import { AlreadyDone, type EngineClient } from "../../shared/engine-client";

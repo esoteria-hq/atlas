@@ -1,4 +1,5 @@
-// One project on Make's `Sites and apps`: Make's 4:3 cell, its newest picture or summary, and its foot.
+// One project on Make's `Sites and apps`: Make's 4:3 cell, its newest picture or summary, and its
+// foot.
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useRef, useState } from "react";
 import type { CodingJobArtifact } from "../../../../contract/generated";
@@ -15,7 +16,9 @@ import { AT_REST, CELL, COVER_AT_REST } from "../PieceTile";
 import { finishedOf, footOf, newestOf, pictureOf, type Project } from "./sites";
 import { SITE_WORDS } from "./site-words";
 
-/** The newest finished job's summary: `undefined` while unread, `null` with none or a failed read. */
+/**
+ * The newest finished job's summary: `undefined` while unread, `null` with none or a failed read.
+ */
 export function useSummary(jobId: string | null, near: boolean): string | null | undefined {
   const engine = useEngine();
   const read = useQuery({

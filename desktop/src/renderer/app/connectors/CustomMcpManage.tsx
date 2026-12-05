@@ -1,4 +1,5 @@
-// A custom MCP connection's Manage panel: the built-in apps' panel with what a custom connection has.
+// A custom MCP connection's Manage panel: the built-in apps' panel with what a custom connection
+// has.
 import { useState } from "react";
 import type { McpConnectionView, McpPresetView } from "../../../contract/generated";
 import { DrawerInput } from "../../components/drawer";

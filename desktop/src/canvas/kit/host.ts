@@ -1,4 +1,5 @@
-// What a Canvas may say to the window showing it: a reply for the chat, or the place the user clicked.
+// What a Canvas may say to the window showing it: a reply for the chat, or the place the user
+// clicked.
 
 export const REPLY_MOST = 300;
 

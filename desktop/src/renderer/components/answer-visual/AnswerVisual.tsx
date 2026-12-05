@@ -1,4 +1,5 @@
-// Atlas's own small visual on an answer, in literal CSS values so the capsule and the chat can both load it.
+// Atlas's own small visual on an answer, in literal CSS values so the capsule and the chat can both
+// load it.
 import type { AnswerVisual as Visual } from "../../../shared/answer-visual";
 import { chartScale } from "../../../shared/answer-visual";
 import "./answer-visual.css";

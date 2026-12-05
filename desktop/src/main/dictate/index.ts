@@ -1,4 +1,5 @@
-// Dictate on this computer: its gesture and take controller, the voice socket, the clipboard fallback.
+// Dictate on this computer: its gesture and take controller, the voice socket, the clipboard
+// fallback.
 import { randomUUID } from "node:crypto";
 import { type ClipboardBookmark, ClipboardItem, clipboard } from "electron";
 import type { CapsuleWindow } from "../capsule";

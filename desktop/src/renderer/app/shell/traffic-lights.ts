@@ -1,4 +1,5 @@
-// Whether a Mac's traffic lights sit over the top of the rail: on a Mac, unless full screen took them away.
+// Whether a Mac's traffic lights sit over the top of the rail: on a Mac, unless full screen took
+// them away.
 import { useEffect, useState } from "react";
 
 export function useTrafficLights(): boolean {

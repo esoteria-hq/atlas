@@ -1,4 +1,5 @@
-// A waiting Quote card's months for its Atlas mailboxes; months the engine refuses come back as its words.
+// A waiting Quote card's months for its Atlas mailboxes; months the engine refuses come back as its
+// words.
 import { use, useState } from "react";
 import { reason } from "../../shared/engine-client";
 import { EngineContext } from "./engine-context";

@@ -201,7 +201,8 @@ export async function askGrant(ports: GrantPorts, key: GrantKey): Promise<GrantS
     case "accessibility":
     case "input_monitoring":
     case "screen_recording": {
-      // macOS's prompt only lists Atlas, and only the user switches it on in System Settings, so a switch
+      // macOS's prompt only lists Atlas, and only the user switches it on in System Settings, so a
+      // switch
       // not read on opens its page a moment after the ask: opened at once, its list lacked Atlas.
       const was = switchState((await ports.grantsNow([]))?.[key]);
       await clearStale(ports, key, was);

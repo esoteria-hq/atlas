@@ -1,4 +1,5 @@
-// The Connectors page's sources the engine serves: connectors, sign-ins, keys, own apps and the health line.
+// The Connectors page's sources the engine serves: connectors, sign-ins, keys, own apps and the
+// health line.
 import { answerOf } from "../../shared/engine-client";
 import { RPC_ERROR_CODES } from "../../contract/generated";
 import type {

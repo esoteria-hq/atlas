@@ -1,5 +1,6 @@
 // Signing this computer in through the user's browser (RFC 8252; the gateway's half is
-// atlas/gateway/desktop_sign_in.py): a loopback address, a PKCE challenge, and a code traded for a key.
+// atlas/gateway/desktop_sign_in.py): a loopback address, a PKCE challenge, and a code traded for a
+// key.
 import { createHash, randomBytes } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import type { BrowserSignIn, SignInProvider } from "../preload/bridge";

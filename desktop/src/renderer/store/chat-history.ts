@@ -1,4 +1,5 @@
-// The chat store's reading of what the engine kept: stored history and the run going, as transcript messages.
+// The chat store's reading of what the engine kept: stored history and the run going, as transcript
+// messages.
 import type { HistoryMessage, InflightRun, NextLook } from "../../contract/generated";
 import { messageFile } from "./chat-files";
 import { isStreaming, type Reply, type TranscriptMessage } from "./chat-transcript";

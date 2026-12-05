@@ -49,7 +49,10 @@ export const RECORDS: readonly Destination[] = [
 
 export const PAGES: readonly Destination[] = [...DAY, ...WORK, ...RECORDS];
 
-/** The Go keys, fixed over every area, drawn or not, so a key never moves: index 0 to 9 is ⌘1 to ⌘9, then ⌘0. */
+/**
+ * The Go keys, fixed over every area, drawn or not, so a key never moves: index 0 to 9 is ⌘1 to ⌘9,
+ * then ⌘0.
+ */
 export const GO_KEYS: readonly { section: Section; key: string; drawn: boolean }[] = [
   ...DAY.map((page) => ({ section: page.section, drawn: true })),
   ...AREAS.map((area) => ({ section: area.id, drawn: area.rail })),

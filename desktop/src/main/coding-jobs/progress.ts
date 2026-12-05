@@ -1,6 +1,8 @@
 // How far a coding job on this Mac got, as the cloud computer reads it
-// (cloud_computer/cloud_computer/coding_receipts.py): its change counts and its saved artifacts. git
-// reads the repository inside the job's box: a hook or filter the job put there runs with the reader.
+// (cloud_computer/cloud_computer/coding_receipts.py): its change counts and its saved artifacts.
+// git
+// reads the repository inside the job's box: a hook or filter the job put there runs with the
+// reader.
 import { existsSync, lstatSync, readdirSync } from "node:fs";
 import { extname, join } from "node:path";
 import type {

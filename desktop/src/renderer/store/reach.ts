@@ -1,4 +1,5 @@
-// Whether Atlas can be reached, as this window shows it: main's one state with this window's own chat
+// Whether Atlas can be reached, as this window shows it: main's one state with this window's own
+// chat
 // socket (ported from old Atlas apps/desktop/src/renderer/lib/window-connection.ts).
 import { useStore } from "@nanostores/react";
 import { atom, onMount, type ReadableAtom } from "nanostores";
@@ -208,7 +209,10 @@ export function usePressHeld(): boolean {
   return useStore(use(ReachContext)?.$pressHeld ?? NOT_HELD);
 }
 
-/** Main keys wait while Atlas has been out of reach for 2 s or more; a press is never queued or replayed. */
+/**
+ * Main keys wait while Atlas has been out of reach for 2 s or more; a press is never queued or
+ * replayed.
+ */
 export function useKeysWait(): boolean {
   const reach = useShownReach();
   return reach === "checking" || reach === "reconnecting" || reach === "offline";

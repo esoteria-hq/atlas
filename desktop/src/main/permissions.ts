@@ -1,5 +1,6 @@
 // The system's side of Atlas's permissions, and the globe key's "Press 🌐 key to" setting (old Atlas
-// main/fn-usage.ts): the tap only listens, so whatever that setting does happens on every fn press too.
+// main/fn-usage.ts): the tap only listens, so whatever that setting does happens on every fn press
+// too.
 import { execFile } from "node:child_process";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -73,7 +74,8 @@ export function folderGrants(
   };
 }
 
-// Only a packaged Mac app: a development build runs as Electron, whose switches are the developer's.
+// Only a packaged Mac app: a development build runs as Electron, whose switches are the
+// developer's.
 function clearSwitch(key: ClearableGrant): Promise<void> {
   if (process.platform !== "darwin" || !app.isPackaged) return Promise.resolve();
   const info = join(dirname(process.execPath), "..", "Info.plist");

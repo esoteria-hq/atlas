@@ -1,4 +1,5 @@
-// A sample answer about a page for development (see sample.ts); a kept conversation lasts until a reload.
+// A sample answer about a page for development (see sample.ts); a kept conversation lasts until a
+// reload.
 import type { AnsweredAsk, PageAnswer, PageRef } from "./page-ask";
 import { sleep } from "../lib/timers";
 

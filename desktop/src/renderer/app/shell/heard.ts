@@ -63,7 +63,10 @@ export interface HeardIn {
   page(): string;
   /** False when Atlas can't be reached, and nothing is sent. */
   newChat(words: string, onScreen: OnScreen): boolean;
-  /** The card lit as the Compose key went down; null when none, undefined when the window wasn't told. */
+  /**
+   * The card lit as the Compose key went down; null when none, undefined when the window wasn't
+   * told.
+   */
   litAtKeyDown?(): string | null | undefined;
 }
 
@@ -73,7 +76,10 @@ export function litForVerbs(onPage: Pick<HeardIn, "drafts">): string | null {
   return arrived && arrived !== lit ? null : lit;
 }
 
-/** Works out what the words do here and does it. Never rejects: what nothing here can take is left to main. */
+/**
+ * Works out what the words do here and does it. Never rejects: what nothing here can take is left
+ * to main.
+ */
 export async function heardInAtlas(hearing: Hearing, onPage: HeardIn): Promise<HeardOutcome> {
   const { words } = hearing;
   if (hearing.confirmed) {
@@ -313,7 +319,10 @@ function onLitCard(
   }
 }
 
-/** The capsule's done beat for `doing`: four words or fewer as is, else its verb on "it" ("Asking it."). */
+/**
+ * The capsule's done beat for `doing`: four words or fewer as is, else its verb on "it" ("Asking
+ * it.").
+ */
 export function capsuleShort(doing: string): string {
   const words = doing.trim().split(/\s+/).filter(Boolean);
   if (words.length <= 4) return `${words.join(" ")}.`;

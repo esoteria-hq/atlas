@@ -1,5 +1,6 @@
 // Who spoke when on the far end of a take, on this Mac: NVIDIA Nemotron 3 Diarization as
-// FluidAudio's CoreML bundle, downloaded once into ~/.atlas/models (never inside the app, which every
+// FluidAudio's CoreML bundle, downloaded once into ~/.atlas/models (never inside the app, which
+// every
 // self-update downloads whole), each file checked against its sha256 before it is loaded.
 
 import { execFile } from "node:child_process";

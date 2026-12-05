@@ -25,7 +25,9 @@ const listeners = new Set<(spec: ToastSpec) => void>();
 const pressers = new Set<(id: number) => boolean>();
 let nextId = 1;
 
-/** Fire a toast from anywhere in the main window; returns its id. A newer toast replaces it on screen
+/**
+ * Fire a toast from anywhere in the main window; returns its id. A newer toast replaces it on
+ * screen
  * but never cancels its `onExpire`. */
 export function toast(message: string, options: ToastOptions = {}): number {
   const spec = { id: nextId++, message, ...options };
@@ -72,7 +74,9 @@ const TOAST_MS = 3200;
 
 export const UNDO_MS = 30_000;
 
-/** The words of a hidden status line that go as a toast does: said once, then cleared. `say` replaces
+/**
+ * The words of a hidden status line that go as a toast does: said once, then cleared. `say`
+ * replaces
  * any words still there. */
 export function usePassingStatus(): [string, (words: string) => void] {
   const [said, setSaid] = useState("");

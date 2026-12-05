@@ -1,4 +1,5 @@
-// The user's Account as the gateway answers it, with this computer's key: the engine can't read it, so
+// The user's Account as the gateway answers it, with this computer's key: the engine can't read it,
+// so
 // the window reaches it through window.atlas.account, never its socket.
 import {
   answerOf,
@@ -91,7 +92,8 @@ export async function openPlan(server: Connection | null, asked?: "delete"): Pro
   if (server) await shell.openExternal(`${server.serverUrl}/plan${asked ? "?delete=1" : ""}`);
 }
 
-/** Paying for a Plan: the Plan's page in the user's browser, told it came from the app, so once paid
+/**
+ * Paying for a Plan: the Plan's page in the user's browser, told it came from the app, so once paid
  * it sends them back here. */
 export async function startPlan(
   server: Connection | null,
@@ -199,7 +201,9 @@ async function post(server: Connection | null, path: string): Promise<number> {
   return (await contractAnswer(response, isAccountSignOutResult)).signed_out;
 }
 
-/** window.atlas.account, its key read fresh on every call, so an edited client.json is picked up. */
+/**
+ * window.atlas.account, its key read fresh on every call, so an edited client.json is picked up.
+ */
 export function answerAccount(): void {
   answer(accountEdge, {
     get: () => readAccount(readConnection()),

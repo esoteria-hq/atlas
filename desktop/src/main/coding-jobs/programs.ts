@@ -428,7 +428,8 @@ const codex: Program = {
 };
 
 // Codex starts on its kept sign-in, else on an OpenAI key from the environment held in memory alone
-// (the `ephemeral` store), never written to a file, log or command line; zsh for process substitution.
+// (the `ephemeral` store), never written to a file, log or command line; zsh for process
+// substitution.
 function codexLaunch(spec: SessionSpec): string {
   const codex = quoted(spec.binary);
   const output = quoted(spec.output);

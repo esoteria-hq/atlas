@@ -97,7 +97,8 @@ export async function startDeviceLine({
     [app.getPath("userData"), atlasHome(), join(home, CODING_JOBS_FOLDER)],
     accountHome,
   );
-  // Each coding job works in an Atlas folder of its own (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
+  // Each coding job works in an Atlas folder of its own
+  // (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
   const openCodeFolder = join(app.getPath("userData"), "coding-agent");
   const codingJobs =
     process.platform === "darwin"

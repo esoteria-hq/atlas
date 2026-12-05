@@ -1,4 +1,5 @@
-// Chat in the orb: the open session, its runs, and what the user sends, edits, stops, decides and rates.
+// Chat in the orb: the open session, its runs, and what the user sends, edits, stops, decides and
+// rates.
 import { onMount, type ReadableAtom } from "nanostores";
 import type {
   ApprovalCard,
@@ -58,7 +59,9 @@ export interface Chat {
    * doesn't have that message yet).
    */
   edit(id: string, text: string): boolean;
-  /** Ask the user's last message again, in place of the reply after it; false when it can't go now. */
+  /**
+   * Ask the user's last message again, in place of the reply after it; false when it can't go now.
+   */
   regenerate(): boolean;
   /**
    * Stop the open chat's turn: its run (the reply keeps what Atlas wrote and ends marked

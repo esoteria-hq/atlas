@@ -1,4 +1,5 @@
-// The Mac's menu bar and Dock: Atlas's app menu, Edit, View, Window and Help, and the Dock's menu and
+// The Mac's menu bar and Dock: Atlas's app menu, Edit, View, Window and Help, and the Dock's menu
+// and
 // badge. A Linux window has no menu bar at all.
 import { app, Menu, type MenuItemConstructorOptions, type WebContents } from "electron";
 import { answer } from "./answer";
@@ -47,7 +48,10 @@ export interface AppMenuState {
   forward: boolean;
   /** The tray's voice and meeting items as they stand (`tray.ts` `voiceItems`). */
   voice: MenuItemConstructorOptions[];
-  /** The rail's pages with their fixed digit keys, as the window gave them; until it has, `FIXED_GO`. */
+  /**
+   * The rail's pages with their fixed digit keys, as the window gave them; until it has,
+   * `FIXED_GO`.
+   */
   go: readonly GoItem[];
 }
 

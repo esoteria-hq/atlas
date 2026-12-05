@@ -21,7 +21,8 @@ import { kept } from "./page-copy";
 import { type AtlasSources, useSources } from "./sources";
 
 /** Why a run was skipped: the user had it off, the month's budget, no model key, one already
- * running, Atlas still reading the user's mail, a tool it needs isn't connected, or no words for it. */
+ * running, Atlas still reading the user's mail, a tool it needs isn't connected, or no words for
+ * it. */
 export type SkipReason =
   "off" | "budget" | "noModelKey" | "alreadyRunning" | "readingMail" | "waitsOnTool" | "other";
 

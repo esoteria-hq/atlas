@@ -1,4 +1,5 @@
-// A routine run's mark at the start of its row: the pause mark while it waits on the user, else a dot.
+// A routine run's mark at the start of its row: the pause mark while it waits on the user, else a
+// dot.
 import { BOOK, type Book } from "../../components/book-mark";
 import { Icon } from "../../components/icon";
 import { cn } from "../../lib/utils";

@@ -1,4 +1,5 @@
-// The user's own figure for a card, kept in place of Atlas's or forgotten; a refusal comes back as words.
+// The user's own figure for a card, kept in place of Atlas's or forgotten; a refusal comes back as
+// words.
 import { useState } from "react";
 import type { ApprovalValueParams } from "../../contract/generated";
 import { reason } from "../../shared/engine-client";

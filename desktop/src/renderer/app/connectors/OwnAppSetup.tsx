@@ -1,4 +1,5 @@
-// A sign-in through the user's own app with the provider, on an Atlas with no app of Esoteria's there.
+// A sign-in through the user's own app with the provider, on an Atlas with no app of Esoteria's
+// there.
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { reason } from "../../api";

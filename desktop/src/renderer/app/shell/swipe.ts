@@ -1,5 +1,7 @@
-// Two fingers retrace where the user has been (old Atlas apps/desktop/src/renderer/lib/swipe-nav.ts).
-// macOS sends a swipe as wheel deltas plus a momentum tail; fingers moving right give negative deltaX.
+// Two fingers retrace where the user has been (old Atlas
+// apps/desktop/src/renderer/lib/swipe-nav.ts).
+// macOS sends a swipe as wheel deltas plus a momentum tail; fingers moving right give negative
+// deltaX.
 
 export interface SwipeEvent {
   deltaX: number;

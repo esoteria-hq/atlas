@@ -8,7 +8,9 @@ export type PageView =
   | { loads: "first-chunk"; view: ComponentType }
   | { loads: "lazy"; view: () => Promise<ComponentType> };
 
-/** What a folder's `page.ts` exports as `pages`; it adds the same ids to `Places` (shell/nav.ts). */
+/**
+ * What a folder's `page.ts` exports as `pages`; it adds the same ids to `Places` (shell/nav.ts).
+ */
 export type PageFile = Partial<Record<Section, PageView>>;
 
 const VIEW_SHAPE =

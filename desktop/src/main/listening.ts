@@ -132,7 +132,8 @@ export const NOTICES = {
   micFailed: "Atlas needs the microphone.",
   micLost: "Your microphone stopped. Reconnect it.",
   empty: "Didn't catch that.",
-  // Nothing but digital silence came from the mic: muted, turned all the way down, or another input.
+  // Nothing but digital silence came from the mic: muted, turned all the way down, or another
+  // input.
   silentMic: "Your microphone is silent.",
 };
 

@@ -1,4 +1,5 @@
-// Keeps the lit card in view: scrolled to the page's nearest edge when the light moves to it from elsewhere.
+// Keeps the lit card in view: scrolled to the page's nearest edge when the light moves to it from
+// elsewhere.
 import { useStore } from "@nanostores/react";
 import { type RefObject, useEffect, useRef } from "react";
 import {

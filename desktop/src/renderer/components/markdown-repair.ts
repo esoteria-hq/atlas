@@ -1,4 +1,5 @@
-// Closes what a streaming reply has opened but not yet closed, so its markdown reads as it will once done.
+// Closes what a streaming reply has opened but not yet closed, so its markdown reads as it will
+// once done.
 import { type Fence, fenceAfter } from "../lib/fences";
 
 const MARKERS = ["**", "~~", "*"] as const;

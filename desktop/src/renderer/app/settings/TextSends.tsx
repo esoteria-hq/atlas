@@ -1,4 +1,5 @@
-// Settings › Auto-review › Texts: every text from the user's Mac asks first, unless the user allows it.
+// Settings › Auto-review › Texts: every text from the user's Mac asks first, unless the user allows
+// it.
 import { useState } from "react";
 import {
   useRemoveAllowedRecipient,

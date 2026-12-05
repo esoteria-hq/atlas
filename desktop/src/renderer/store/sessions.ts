@@ -1,4 +1,5 @@
-// The user's chat sessions for the rail and ⌘K, most recently active first, as the engine lists them.
+// The user's chat sessions for the rail and ⌘K, most recently active first, as the engine lists
+// them.
 import { hashKey, type QueryClient, queryOptions } from "@tanstack/react-query";
 import { answerOf } from "../api";
 import { atom, onMount, type ReadableAtom } from "nanostores";

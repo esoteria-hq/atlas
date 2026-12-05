@@ -19,7 +19,9 @@ import { cardStatus, connectedLine, customStatus, readWhen } from "./connector-w
 import { notesCheck } from "./mcp-notes-check";
 import { useDisconnect } from "./use-disconnect";
 
-/** A connected card's key; a custom connection's is marked apart so it never meets a built-in app's. */
+/**
+ * A connected card's key; a custom connection's is marked apart so it never meets a built-in app's.
+ */
 export const cardKey = (c: Connector | McpConnectionView) =>
   "tools" in c ? `custom:${c.id}` : c.id;
 
@@ -164,7 +166,10 @@ function ConnectedCard({
   );
 }
 
-/** A Mac app macOS keeps out: its System Settings page, then Reopen Atlas where a running app doesn't get Full Disk Access. */
+/**
+ * A Mac app macOS keeps out: its System Settings page, then Reopen Atlas where a running app
+ * doesn't get Full Disk Access.
+ */
 export function MacFix({
   app,
   lead,

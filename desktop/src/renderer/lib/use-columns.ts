@@ -1,4 +1,5 @@
-// How many tiles one row of a shelf holds: the grid's own column count, read again as its width changes.
+// How many tiles one row of a shelf holds: the grid's own column count, read again as its width
+// changes.
 import { type RefObject, useEffect, useState } from "react";
 
 /** The columns where nothing can be measured: 1280 px, the size the page is drawn for first. */

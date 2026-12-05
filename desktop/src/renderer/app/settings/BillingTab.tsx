@@ -1,4 +1,5 @@
-// Settings' Billing: the Plan, the card it's charged to, the year's invoices, Cancel plan, and the Atlas balance.
+// Settings' Billing: the Plan, the card it's charged to, the year's invoices, Cancel plan, and the
+// Atlas balance.
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import type { BillingCancelReason, BillingCard, BillingInvoice } from "../../../contract/generated";

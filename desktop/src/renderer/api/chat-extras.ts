@@ -1,4 +1,5 @@
-// Old Atlas's chat pieces the engine backs one by one, each hidden until the engine says it backs it.
+// Old Atlas's chat pieces the engine backs one by one, each hidden until the engine says it backs
+// it.
 import { useQuery } from "@tanstack/react-query";
 import { kept } from "./page-copy";
 import { useSources } from "./sources";

@@ -80,7 +80,8 @@ const OWN_STATE = [
 const BROWSER_FOLDERS = "Library/Application Support";
 /** Files Claude Code rewrites in the home folder itself (`.claude.json`, its backups and lock). */
 const OWN_FILES = /^\.claude\.json/;
-// `security` reads the keychain's files itself, so Claude Code, which reads its sign-in with it, still may.
+// `security` reads the keychain's files itself, so Claude Code, which reads its sign-in with it,
+// still may.
 const KEYCHAINS = "Library/Keychains";
 const CREDENTIAL_HELPERS = String.raw`/git-credential-[^/]*$`;
 // macOS's name resolver, every download's lookup; every other socket outside is a daemon's that
@@ -142,7 +143,8 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
     ...secretPlaceRules(),
     ...(agent === "claude_code" ? readableRules(homes.map((each) => join(each, KEYCHAINS))) : []),
     ...offLimitsRules(offLimitsRoots(home, places.accountHome, places.atlasFolders)),
-    // The last rule that matches wins; a link is read where it leads, and a hard link to a file the box
+    // The last rule that matches wins; a link is read where it leads, and a hard link to a file the
+    // box
     // can't read is refused.
     `(allow file-read* ${readable.join(" ")})`,
     ...(places.project ? projectGitRules(places.project) : []),
@@ -150,7 +152,8 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
     `(deny process-exec (regex #"${CREDENTIAL_HELPERS}")${agent === "claude_code" ? "" : ' (literal "/usr/bin/security")'})`,
     "(deny network-outbound (remote unix-socket))",
     `(allow network-outbound (remote unix-socket (path-literal ${quotedPath(RESOLVER)})) ${own.map((place) => `(remote unix-socket (path-regex #"^${escapeRegex(place)}/"))`).join(" ")})`,
-    // A socket is checked where it is when the job connects, so none moves into the job's own places.
+    // A socket is checked where it is when the job connects, so none moves into the job's own
+    // places.
     `(deny file-write-unlink file-link (require-all (vnode-type SOCKET) (require-not ${inOwn})))`,
     `(deny file-write-unlink (require-all (vnode-type DIRECTORY) (require-any ${sharedTemps}) (require-not ${inOwn})))`,
     `(deny mach-lookup ${OUTSIDE.map((name) => `(global-name ${quotedPath(name)})`).join(" ")} ${OUTSIDE_XPC.map((name) => `(xpc-service-name ${quotedPath(name)})`).join(" ")})`,
@@ -161,7 +164,8 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
 }
 
 // A job may write the project's git folder but for what would run code or point git elsewhere once
-// git outside the box reads it, and what isn't the job's; denied first, as the last rule that matches
+// git outside the box reads it, and what isn't the job's; denied first, as the last rule that
+// matches
 // wins (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
 function projectGitRules({ checkout, common, admin }: ProjectGit): string[] {
   const at = (path: string) => quotedPath(join(common, path));

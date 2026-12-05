@@ -1,4 +1,5 @@
-// The moments a window's engine socket may have died without a close (wake, network back, window in front).
+// The moments a window's engine socket may have died without a close (wake, network back, window in
+// front).
 import type { EngineClient } from "../../shared/engine-client";
 
 /** Checks `engine`'s socket at each such moment until the returned stop is called. */

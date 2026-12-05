@@ -1,4 +1,5 @@
-// The capsule's small parts: the sheet's marks, keycaps, the one invitation, Copy and the time line.
+// The capsule's small parts: the sheet's marks, keycaps, the one invitation, Copy and the time
+// line.
 import { useState } from "react";
 import type { SeenRow } from "../../../preload/bridge";
 import { useComposeKey } from "../../lib/compose-key";

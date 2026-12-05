@@ -1,4 +1,5 @@
-// One meeting, as its own page shows it: its calendar row, the invite and its recording (ported from old
+// One meeting, as its own page shows it: its calendar row, the invite and its recording (ported
+// from old
 // Atlas apps/desktop/src/renderer/lib/api/meetings.ts `MeetingDetail`).
 import { useQuery } from "@tanstack/react-query";
 import type { Meeting } from "./meetings";
@@ -20,7 +21,9 @@ export interface Commitment {
   needs?: string | null;
   /** A condition or hedge it was said with ("if legal signs off"). */
   condition?: string | null;
-  /** Asked of Atlas, and where it stands: Atlas on it, waiting on the user, done once something of it
+  /**
+   * Asked of Atlas, and where it stands: Atlas on it, waiting on the user, done once something of
+   * it
    * went out or was made, or failed. */
   filed?: "pending" | "waiting" | "done" | "failed" | null;
 }

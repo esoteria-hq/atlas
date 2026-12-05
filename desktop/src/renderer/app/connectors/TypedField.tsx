@@ -1,4 +1,5 @@
-// One thing the user types or pastes in a connector's drawer, its help under it; a secret is masked.
+// One thing the user types or pastes in a connector's drawer, its help under it; a secret is
+// masked.
 import type { KeyField } from "../../api/connectors";
 import { Icon } from "../../components/icon";
 

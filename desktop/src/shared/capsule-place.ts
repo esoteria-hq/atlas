@@ -1,4 +1,5 @@
-// Where the capsule's window stands on a display: bottom centre of the work area, its foot on its foot.
+// Where the capsule's window stands on a display: bottom centre of the work area, its foot on its
+// foot.
 
 /** The widest sheet (480) with room for its shadow and light each side; its empty glass passes
  * clicks through, so the room costs the app behind nothing. */

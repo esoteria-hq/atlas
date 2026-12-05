@@ -1,4 +1,5 @@
-// A figure as the user reads it, in its own currency or as a plain number, in main and the renderer.
+// A figure as the user reads it, in its own currency or as a plain number, in main and the
+// renderer.
 
 const whole = (amount: number) => Math.round(amount).toLocaleString("en-US");
 

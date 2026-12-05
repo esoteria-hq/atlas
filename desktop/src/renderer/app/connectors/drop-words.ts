@@ -1,5 +1,7 @@
-// The files a user hands Atlas, in words: which file a box takes, why it refused one, what Atlas read.
-// Ported from old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsScreen.tsx `takeFile` and `DROPS`.
+// The files a user hands Atlas, in words: which file a box takes, why it refused one, what Atlas
+// read.
+// Ported from old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsScreen.tsx `takeFile` and
+// `DROPS`.
 import type { CsvRead, LinkedInFile, LinkedInRead } from "../../api/connectors";
 
 export const DROPS = {

@@ -1,4 +1,5 @@
-// What Atlas's window answers an MCP App card's frame: the MCP Apps messages, JSON-RPC 2.0 over postMessage.
+// What Atlas's window answers an MCP App card's frame: the MCP Apps messages, JSON-RPC 2.0 over
+// postMessage.
 import type { JsonValue, McpAppCard } from "../../../contract/generated";
 import { isRecord } from "../../../shared/narrow";
 import { DISPLAY_MODES, type DisplayMode, hostContext, type ViewBox } from "../views/host-context";
@@ -6,7 +7,10 @@ import { OUT_OF_DATE } from "../views/view-words";
 
 type JsonObject = { [key: string]: JsonValue };
 
-/** Whether a frame's message part is plain JSON: a structured clone may also carry dates, maps or cycles. */
+/**
+ * Whether a frame's message part is plain JSON: a structured clone may also carry dates, maps or
+ * cycles.
+ */
 function isJson(value: unknown, depth = 0): value is JsonValue {
   if (depth > 32) return false;
   if (value === null || ["string", "boolean"].includes(typeof value)) return true;

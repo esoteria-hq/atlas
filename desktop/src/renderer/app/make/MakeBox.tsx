@@ -1,4 +1,5 @@
-// Make's box: one line holding focus on arrival, with the kind key and, for a picture, ratio and references.
+// Make's box: one line holding focus on arrival, with the kind key and, for a picture, ratio and
+// references.
 import type { FormEvent, KeyboardEvent, Ref } from "react";
 import { useRef } from "react";
 import { AskFrame, AskSend } from "../../components/ask-frame";

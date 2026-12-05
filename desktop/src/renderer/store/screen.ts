@@ -1,4 +1,5 @@
-// The Screen: whether the side pane shows the session's cloud computer, what it is doing, and who holds it.
+// The Screen: whether the side pane shows the session's cloud computer, what it is doing, and who
+// holds it.
 import { answerOf } from "../api";
 import { atom } from "nanostores";
 import { createContext, use, useEffect } from "react";
@@ -110,7 +111,9 @@ export interface Screen {
    * `PRESENCE_LASTS_MS` and decides whether to wake it ahead. */
   present(intent: ComputerPresence): void;
   close(): void;
-  /** Show the cloud computer of `sessionId`, a helper job that asked the user to sign in, in the open
+  /**
+   * Show the cloud computer of `sessionId`, a helper job that asked the user to sign in, in the
+   * open
    * session's pane: taking over is then because Atlas asked. */
   signIn(sessionId: string, taskId?: string): void;
   /** The user takes the cloud computer; `asked` when Atlas asked them to, for `step` when its card

@@ -1,5 +1,6 @@
 // The chat store's transcript: what the user sees in the open session, and every change made to it.
-// A reply's parts are Atlas's messages, its cards and the user's corrections (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+// A reply's parts are Atlas's messages, its cards and the user's corrections
+// (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 import { atom } from "nanostores";
 import type {
   ApprovalCard,
@@ -62,7 +63,8 @@ export interface ToolStep {
   infoCards: InfoCard[];
 }
 
-/** A message Atlas sent the user: its Markdown words with any images, or a file sent alone. `callId`
+/**
+ * A message Atlas sent the user: its Markdown words with any images, or a file sent alone. `callId`
  * is null for the words a run ended on unsent, which the engine sent for it. */
 export interface SentMessage {
   kind: "message";
@@ -123,11 +125,17 @@ export interface ReplyScreenRequest {
 export type ReplyPart =
   ReplyText | ToolStep | Correction | CardPart | SentMessage | ReplyInfoCards | ReplyScreenRequest;
 
-/** Atlas's answer from one run; `streaming` until the run ends, `interrupted` if the user stopped it. */
+/**
+ * Atlas's answer from one run; `streaming` until the run ends, `interrupted` if the user stopped
+ * it.
+ */
 export interface Reply {
   id: string;
   role: "atlas";
-  /** What Atlas wrote, the tool steps it took and the user's corrections, in the order they happened. */
+  /**
+   * What Atlas wrote, the tool steps it took and the user's corrections, in the order they
+   * happened.
+   */
   parts: ReplyPart[];
   status: "streaming" | RunStatus;
   /** What went wrong, in words for the user; set only when status is error. */
@@ -175,7 +183,9 @@ export type TranscriptMessage = RepMessage | Reply;
 
 export interface ChatState {
   connection: ConnectionState;
-  /** Null until the user's first message opens a session on the engine, or a stored one is opened. */
+  /**
+   * Null until the user's first message opens a session on the engine, or a stored one is opened.
+   */
   sessionId: string | null;
   /** A reply streaming in it is the run going: what the user sends is a correction to it, and
    * nothing can be edited. Whether Atlas is at work is the chat's turn (`turns.ts`). */
@@ -220,7 +230,8 @@ export function jobCardsUnderLatest(messages: TranscriptMessage[]): TranscriptMe
   return drawn;
 }
 
-// React's compiler can't keep a value passed to a hook, so the same transcript must be the same array.
+// React's compiler can't keep a value passed to a hook, so the same transcript must be the same
+// array.
 const drawnTranscripts = new WeakMap<TranscriptMessage[], TranscriptMessage[]>();
 
 function withJobCardsUnderLatest(messages: TranscriptMessage[]): TranscriptMessage[] {

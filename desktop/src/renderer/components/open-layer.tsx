@@ -1,4 +1,5 @@
-// One open thing on a page, on Radix's dismissable layer, so one Escape closes only the topmost thing open.
+// One open thing on a page, on Radix's dismissable layer, so one Escape closes only the topmost
+// thing open.
 import { DismissableLayer } from "@radix-ui/react-dismissable-layer";
 import type { ReactNode } from "react";
 

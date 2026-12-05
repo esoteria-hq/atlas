@@ -1,4 +1,5 @@
-// The main window's update store: install and retry state, and what the rail's update card was told.
+// The main window's update store: install and retry state, and what the rail's update card was
+// told.
 import { atom, type ReadableAtom } from "nanostores";
 import { createContext, use, useEffect } from "react";
 import type { AtlasBridge, UpdateState } from "../../preload/bridge";

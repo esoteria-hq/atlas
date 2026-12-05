@@ -1,4 +1,5 @@
-// The Results in Home's Today's output, and telling the engine which ones Home drew (`trail.shown`).
+// The Results in Home's Today's output, and telling the engine which ones Home drew
+// (`trail.shown`).
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import type { TrailListResult } from "../../contract/generated";

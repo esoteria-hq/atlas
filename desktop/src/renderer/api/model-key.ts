@@ -1,4 +1,5 @@
-// Settings › Model's read: whose key the model calls go out on; the key itself never reaches this computer.
+// Settings › Model's read: whose key the model calls go out on; the key itself never reaches this
+// computer.
 import { queryOptions } from "@tanstack/react-query";
 import type { EngineClient } from "../../shared/engine-client";
 

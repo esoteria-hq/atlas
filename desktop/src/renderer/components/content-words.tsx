@@ -1,4 +1,5 @@
-// The user's content, marked `data-content`: words from their data that would differ on another record.
+// The user's content, marked `data-content`: words from their data that would differ on another
+// record.
 import { Fragment, type ReactNode } from "react";
 
 const CLOCK = String.raw`(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}|\d{1,2}(?::\d{2})?\s?(?:am|pm)|\d{1,2}:\d{2}`;

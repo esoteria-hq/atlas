@@ -1,4 +1,5 @@
-// The client's request keys, kept so a reload or another window sends an intent under its first key.
+// The client's request keys, kept so a reload or another window sends an intent under its first
+// key.
 import type { KeyStore } from "../../shared/request-keys";
 import { keep, readKept } from "./kept";
 

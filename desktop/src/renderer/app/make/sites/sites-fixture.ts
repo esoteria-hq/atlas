@@ -1,4 +1,5 @@
-// Twelve projects in the demo world, typed as the engine's job cards, for the preview and the tests.
+// Twelve projects in the demo world, typed as the engine's job cards, for the preview and the
+// tests.
 import type { CodingJobCard, CodingJobEntry, CodingJobState } from "../../../../contract/generated";
 
 export interface SiteFixture {

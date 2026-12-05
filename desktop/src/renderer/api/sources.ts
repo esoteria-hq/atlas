@@ -1,4 +1,5 @@
-// The data behind each page, one function per read or change, and the context pages read it through.
+// The data behind each page, one function per read or change, and the context pages read it
+// through.
 import type {
   AtlasBalance,
   AtlasMailbox,
@@ -298,7 +299,9 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
   /** The engine's copy of a picture the pane can't draw from its bytes (`OpenFile.preparedPicture`:
    * a JPEG, or a PNG with transparency); absent where no file is drawn so. */
   filePicture?: (id: string) => Promise<DrawnPicture>;
-  /** Places the file in the user's Drive or OneDrive; rejects with a `DriveRefusal` as its message. */
+  /**
+   * Places the file in the user's Drive or OneDrive; rejects with a `DriveRefusal` as its message.
+   */
   saveFileToDrive(id: string): Promise<DrivePlace>;
   /** The mailbox Atlas is signed in to; null before the user connects one. */
   mailAccount(): Promise<MailAccount | null>;

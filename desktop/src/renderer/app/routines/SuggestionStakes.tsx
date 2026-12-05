@@ -1,4 +1,5 @@
-// What a routine suggestion opened on the Routines page rests on: the people or companies, and its money.
+// What a routine suggestion opened on the Routines page rests on: the people or companies, and its
+// money.
 import type { RoutineSuggestion } from "../../api/routines";
 import { CategoryTag } from "../approvals";
 import { andList, initials } from "../rolodex";

@@ -1,4 +1,5 @@
-// One file's text out of a zip the user dropped (LinkedIn's download); no zip64, encryption or other compression.
+// One file's text out of a zip the user dropped (LinkedIn's download); no zip64, encryption or
+// other compression.
 
 const END = 0x06054b50;
 const ENTRY = 0x02014b50;

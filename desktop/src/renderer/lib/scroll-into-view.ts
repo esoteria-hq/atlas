@@ -1,4 +1,5 @@
-// One rule for what scrolls into view: the least move that shows a thing whole, never to the middle.
+// One rule for what scrolls into view: the least move that shows a thing whole, never to the
+// middle.
 import { prefersReducedMotion } from "./reduced-motion";
 import { after, type Cancel, nextFrame } from "./timers";
 
@@ -6,7 +7,10 @@ export const UNDER_LABEL_PX = 8;
 export const ROW_CLEAR_PX = 12;
 export const LIGHT_CLEAR_PX = 20;
 
-/** The element that scrolls the page `element` is on: `main`, else the nearest ancestor that scrolls. */
+/**
+ * The element that scrolls the page `element` is on: `main`, else the nearest ancestor that
+ * scrolls.
+ */
 export function scrollerOf(element: HTMLElement): HTMLElement | null {
   for (let at = element.parentElement; at; at = at.parentElement) {
     if (at.tagName === "MAIN") return at;
@@ -31,7 +35,8 @@ function pinnedOver(pane: HTMLElement, element: HTMLElement): number {
 }
 
 /** Where the pane's scroll must stand for `element` to show whole, `foot` px clear under it and
- * nothing pinned over it; null when it already does. A scroll under way doesn't change the answer. */
+ * nothing pinned over it; null when it already does. A scroll under way doesn't change the answer.
+ * */
 export function scrollTarget(element: HTMLElement, foot: number = ROW_CLEAR_PX): number | null {
   const pane = scrollerOf(element);
   if (!pane) return null;

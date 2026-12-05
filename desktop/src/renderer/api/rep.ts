@@ -1,4 +1,5 @@
-// The user as the main window names them: Home's greeting, the rail's account chip and Settings' Account.
+// The user as the main window names them: Home's greeting, the rail's account chip and Settings'
+// Account.
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { kept } from "./page-copy";
 import { type AtlasSources, useSources } from "./sources";

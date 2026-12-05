@@ -1,4 +1,5 @@
-// The page copy's shelf in the app: IndexedDB, one record per read under its query's hash; none without
+// The page copy's shelf in the app: IndexedDB, one record per read under its query's hash; none
+// without
 // IndexedDB. IndexedDB keeps a cleared record's words until it compacts, so main deletes its files.
 import type { CopyShelf } from "./page-copy";
 

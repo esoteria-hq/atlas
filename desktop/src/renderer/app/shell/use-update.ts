@@ -1,4 +1,5 @@
-// The update as the rail's card, the account menu, the too-old notice and Settings' Updates read it.
+// The update as the rail's card, the account menu, the too-old notice and Settings' Updates read
+// it.
 import { useStore } from "@nanostores/react";
 import { dayKeyOf } from "../../lib/time";
 import { useNow } from "../../lib/use-now";

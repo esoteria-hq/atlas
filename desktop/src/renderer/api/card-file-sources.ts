@@ -1,4 +1,5 @@
-// A card file (an attachment), shown beside the chat as it would be sent; its id carries card and file.
+// A card file (an attachment), shown beside the chat as it would be sent; its id carries card and
+// file.
 import type { EngineClient } from "../../shared/engine-client";
 import { type EngineRoutes, withEngineFiles } from "./engine-reads";
 import type { AtlasSources } from "./sources";

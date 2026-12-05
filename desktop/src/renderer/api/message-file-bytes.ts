@@ -1,4 +1,5 @@
-// A file the user sent with a message, read back from the engine a chunk at a time to show it in the chat.
+// A file the user sent with a message, read back from the engine a chunk at a time to show it in
+// the chat.
 import type { EngineClient } from "../../shared/engine-client";
 
 export async function readMessageFile(

@@ -1,4 +1,5 @@
-// What was made from Make's box, kept with the page copy so a piece's versions come back with the window.
+// What was made from Make's box, kept with the page copy so a piece's versions come back with the
+// window.
 import { type QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
 import { kept } from "../../api/page-copy";
 import type { Ratio } from "./kinds";

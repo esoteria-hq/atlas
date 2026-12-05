@@ -65,7 +65,8 @@ export function troubleOf(error: string): KeyTrouble {
   return error === "helper_missing" ? "helper_missing" : "helper_failed";
 }
 
-// Dictate's backup chords, tried in order: each one Carbon can hold, none macOS keeps or typing sets off.
+// Dictate's backup chords, tried in order: each one Carbon can hold, none macOS keeps or typing
+// sets off.
 export const BACKUP_DICTATE: readonly Chord[] = [
   FN_STAND_IN,
   { code: "Space", keycode: 49, modifiers: ["control", "shift"] },
@@ -85,7 +86,8 @@ export function pickBackup(
 }
 
 /** The keys as Dictate is pressed on them now: on Linux, which has no helper
- * (docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md), its backup chord; elsewhere the user's choice. */
+ * (docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md), its backup chord; elsewhere the user's
+ * choice. */
 export function dictateKeysNow(
   choices: KeyChoices,
   health: KeysHealth,
@@ -144,7 +146,9 @@ export interface KeyWords {
 const troubleSaid = (health: KeysHealth, platform: string): KeyTrouble | null =>
   platform === "linux" ? null : health.trouble;
 
-/** Each thing wrong with the keys, in the order the user should fix them; empty when all is well. */
+/**
+ * Each thing wrong with the keys, in the order the user should fix them; empty when all is well.
+ */
 export function keyNotices(health: KeysHealth, words: KeyWords): KeyNotice[] {
   const notices: KeyNotice[] = [];
   const trouble = troubleSaid(health, words.platform);

@@ -55,7 +55,8 @@ function noticeMs(text: string, act: boolean): number {
 }
 
 /** The views that may open the capsule with no press: a call's offer to record, the two-hour "Still
- * in the meeting?", a recording's own view and the meeting's notices. Every other view opens it only
+ * in the meeting?", a recording's own view and the meeting's notices. Every other view opens it
+ * only
  * inside a press the user started. */
 export const UNPROMPTED_D1_EXEMPT: readonly CapsuleView["kind"][] = [
   "meeting-offer",
@@ -81,7 +82,8 @@ const withSheet = (view: CapsuleView): boolean =>
   view.kind === "review" ||
   (view.kind === "listening" && Boolean(view.under));
 
-/** How a parked capsule leaves the screen: transparent on a Mac and Windows, as ordering a panel out
+/**
+ * How a parked capsule leaves the screen: transparent on a Mac and Windows, as ordering a panel out
  * and back in loses its all-Spaces behaviour on macOS 26; hidden on Linux, where a desktop with no
  * compositor draws a transparent window black. */
 const parksBy = (platform: string): "transparent" | "hidden" =>
@@ -333,7 +335,8 @@ export class CapsuleWindow implements ComposeCapsule {
     if (view.kind === "answer" && this.options.marks && (!wasShown || was.kind !== "answer"))
       this.answerMarks = { sent: performance.now(), painted: null };
     this.place(wasShown);
-    // A view out of nothing waits, transparent, to be drawn at its size: macOS stretches what a growing
+    // A view out of nothing waits, transparent, to be drawn at its size: macOS stretches what a
+    // growing
     // window holds.
     if (wasShown && !this.revealing) this.appear();
     else {
@@ -352,7 +355,8 @@ export class CapsuleWindow implements ComposeCapsule {
       );
   }
 
-  /** The notice's key was pressed: what it does, once; the capsule goes. Null when what shows has no
+  /**
+   * The notice's key was pressed: what it does, once; the capsule goes. Null when what shows has no
    * key. */
   takeNoticeAct(): NoticeAct | null {
     const view = this.view;
@@ -386,7 +390,8 @@ export class CapsuleWindow implements ComposeCapsule {
     this.mouse();
   }
 
-  // The app behind gets the mouse over the empty glass, its moves still forwarded (macOS and Windows).
+  // The app behind gets the mouse over the empty glass, its moves still forwarded (macOS and
+  // Windows).
   private mouse(): void {
     const window = this.open();
     if (!pressable(this.view)) window.setIgnoreMouseEvents(true);
@@ -466,7 +471,8 @@ export class CapsuleWindow implements ComposeCapsule {
 
   /** The user's Show the capsule in recordings switch: recordings and screen shares see the capsule
    * only while it is on
-   * (docs/adr/2026-10-14-the-capsule-is-a-system-wide-panel-hidden-from-recordings-light-only.md). */
+   * (docs/adr/2026-10-14-the-capsule-is-a-system-wide-panel-hidden-from-recordings-light-only.md).
+   * */
   setInRecordings(on: boolean): void {
     this.inRecordings = on;
     this.made?.setContentProtection(!on);

@@ -59,7 +59,8 @@ export function AskFrame({
   );
 }
 
-/** The send key once there are words; until then the Compose key itself, so the box says speaking is
+/**
+ * The send key once there are words; until then the Compose key itself, so the box says speaking is
  * the first way in. */
 export function AskSend({
   ready,

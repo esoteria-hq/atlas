@@ -1,5 +1,7 @@
-// What every Settings tab is drawn with: the tabs, groups, rows, a kept switch, not-ready states and a confirm.
-// Ported from old Atlas apps/desktop/src/renderer/views/atlas/SettingsFrame.tsx and SettingsTabs.tsx `Row`.
+// What every Settings tab is drawn with: the tabs, groups, rows, a kept switch, not-ready states
+// and a confirm.
+// Ported from old Atlas apps/desktop/src/renderer/views/atlas/SettingsFrame.tsx and
+// SettingsTabs.tsx `Row`.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useId, useState } from "react";
 import { failureWords } from "../../../shared/engine-client";
@@ -35,7 +37,10 @@ export const shownTabs = (selfHosted: boolean): typeof TABS => {
     : hosted.filter(([tab]) => tab !== "permissions");
 };
 
-/** Settings' sections in order; the old keys `reach`, `keys` and `permissions` stay so old links open them. */
+/**
+ * Settings' sections in order; the old keys `reach`, `keys` and `permissions` stay so old links
+ * open them.
+ */
 export const TABS: readonly (readonly [tab: SettingsTab, label: string, icon: IconName])[] = [
   ["account", "Account", "people"],
   ["reach", "Auto-review", "shield"],
@@ -82,7 +87,9 @@ export interface KeptSwitch {
   set(on: boolean): Promise<boolean | null>;
 }
 
-/** A switch kept on this computer, read under `key`: null where there is none or before it is read. */
+/**
+ * A switch kept on this computer, read under `key`: null where there is none or before it is read.
+ */
 export function useKeptSwitch(
   key: string,
   kept: KeptSwitch | undefined,

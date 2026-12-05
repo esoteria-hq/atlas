@@ -1,4 +1,5 @@
-// shadcn/ui's DropdownMenu (new-york-v4, on Radix) in old Atlas's menu look; the rail's menus take their own.
+// shadcn/ui's DropdownMenu (new-york-v4, on Radix) in old Atlas's menu look; the rail's menus take
+// their own.
 import { DropdownMenu as Primitive } from "radix-ui";
 import { createContext, use } from "react";
 import type * as React from "react";

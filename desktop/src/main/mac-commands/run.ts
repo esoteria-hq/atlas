@@ -78,7 +78,8 @@ export function macCommands(ports: CommandPorts): Pick<DeviceHandlers, "commands
               USER: ports.user,
               PATH,
               TMPDIR: `${scratch}/`,
-              // zsh writes here-documents to /tmp/zsh unless told; the box lets it write only in scratch.
+              // zsh writes here-documents to /tmp/zsh unless told; the box lets it write only in
+              // scratch.
               TMPPREFIX: `${scratch}/zsh`,
               LANG: "en_US.UTF-8",
             },

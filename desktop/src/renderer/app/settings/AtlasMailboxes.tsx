@@ -1,4 +1,5 @@
-// Settings → Account's Atlas mailboxes: each one Atlas bought for the user, how it stands and when it ends.
+// Settings → Account's Atlas mailboxes: each one Atlas bought for the user, how it stands and when
+// it ends.
 import type { AtlasMailboxState } from "../../../contract/generated";
 import { useAtlasMailboxes } from "../../api/atlas-mailboxes";
 import { fullDateOf } from "../../lib/time";

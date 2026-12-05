@@ -1,4 +1,5 @@
-// The user's thumbs up or down on one of Atlas's replies: shown at once, taken back if the engine refuses.
+// The user's thumbs up or down on one of Atlas's replies: shown at once, taken back if the engine
+// refuses.
 import type { ReplyRating } from "../../contract/generated";
 import type { EngineClient } from "../api";
 import type { Transcript } from "./chat-transcript";
