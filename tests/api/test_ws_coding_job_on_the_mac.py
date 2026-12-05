@@ -147,7 +147,7 @@ def test_always_allow_reviews_the_launch_once_and_the_jobs_end_over_the_line_wak
         assert (call["tool"], call["arguments"]["where"]) == ("CodingAgent", "mac")
         assert "user's own computer" in json.dumps(review)
         [card] = rpc.call("coding_job.list", {"session_id": session})["cards"]
-        assert (card["where"], card["state"]) == ("mac", "working")
+        assert (card["where"], card["computer"], card["state"]) == ("mac", "Mac", "working")
         [task] = rpc.call("task.list", {"session_id": session})["tasks"]
         assert (task["status"], task["wait_reason"]) == ("waiting", "coding-job")
         assert not [r for r in fake_cloud_computer.requests if r.path.startswith("/coding/")]
@@ -648,7 +648,7 @@ def test_a_linux_app_with_commands_on_takes_the_job_and_is_a_place_for_one(
     )
     assert output(fake_openai, "launch")["job_id"] == job_id
     [card] = rpc.call("coding_job.list", {"session_id": session})["cards"]
-    assert (card["where"], card["state"]) == ("mac", "working")
+    assert (card["where"], card["computer"], card["state"]) == ("mac", "computer", "working")
     [place] = [each for each in places if each["where"] != "cloud_computer"]
     assert (place["where"], place["device_id"], place["ready"], place["why_not"]) == (
         "mac",

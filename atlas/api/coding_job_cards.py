@@ -20,6 +20,7 @@ import sqlite3
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING, Any, cast
 
+from atlas import files_computer
 from atlas.api import coding_job_notices, coding_job_paths, mac_coding_jobs
 from atlas.api.contracts.coding_jobs import (
     CodingJobArtifact,
@@ -27,6 +28,7 @@ from atlas.api.contracts.coding_jobs import (
     CodingJobCard,
     CodingJobCardPayload,
     CodingJobChanges,
+    CodingJobComputer,
     CodingJobEntry,
     CodingJobListParams,
     CodingJobListResult,
@@ -56,6 +58,7 @@ from atlas.integrations.errors import ProviderError
 from atlas.store import (
     coding_job_repositories,
     coding_jobs,
+    devices,
     mac_pull_request_reads,
     published_files,
     tasks,
@@ -76,7 +79,8 @@ _ATLAS_BRANCH = re.compile(r"^atlas/job-[0-9a-f]+$")
 _SHOWN_KINDS: dict[str, CodingJobArtifactKind] = {"image": "image", "video": "video"}
 # Why a job's steps can't be read now, by where it runs.
 _STEPS_ON_THE_MAC = (
-    "Atlas can't reach your Mac to read its steps right now; they stay in the job's folder there."
+    "Atlas can't reach your {computer} to read its steps right now; they stay in the job's folder"
+    " there."
 )
 _STEPS_OUT_OF_REACH = "Atlas can't reach the cloud computer to read its steps right now."
 # How long the job's Mac has to answer a read of its steps; the view reads again while it runs.
@@ -94,6 +98,7 @@ def view(session_id: str, job: Job, database: sqlite3.Connection) -> CodingJobCa
         title=job.title,
         agent=AGENT_NAMES.get(job.agent, "A coding agent"),
         where=job.place,
+        computer=_computer(database, job),
         project=_project(job),
         state=cast(CodingJobState, job.state),
         branch=None if branch is None or _ATLAS_BRANCH.match(branch) else branch,
@@ -104,6 +109,17 @@ def view(session_id: str, job: Job, database: sqlite3.Connection) -> CodingJobCa
         artifacts=[_artifact(database, job, each) for each in result.artifacts] if result else [],
         started_at=job.started_at,
     )
+
+
+def _computer(database: sqlite3.Connection, job: Job) -> CodingJobComputer | None:
+    """The user's computer the job runs on, by its platform: a Mac, else a computer. One
+    forgotten since goes by the computers that take coding jobs now."""
+    if job.place != MAC:
+        return None
+    platform = devices.platform_of(database, job.device_id) if job.device_id else None
+    if platform is None:
+        return "Mac" if files_computer.coding_word() == "Mac" else "computer"
+    return "Mac" if platform == "macos" else "computer"
 
 
 def _project(job: Job) -> str:
@@ -235,7 +251,7 @@ async def _transcript_on_the_mac(connection: RpcConnection, job: Job) -> dict[st
             changes=False,
         )
     except (Refused, NotAnswered):
-        return _STEPS_ON_THE_MAC
+        return _STEPS_ON_THE_MAC.format(computer=_computer(connection.database, job))
     return answered.result
 
 
