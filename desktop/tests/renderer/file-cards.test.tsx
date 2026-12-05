@@ -1,8 +1,9 @@
 // File cards: each file Atlas names on a MEDIA: line is a card in its reply, opened in the side
 // pane.
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { ArtifactView } from "../../src/contract/generated";
+import { colourLines } from "../../src/renderer/app/files/code-colours";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, statuses } from "./open-main-window";
 import type { FakeRun } from "./fake-run";
@@ -634,6 +635,8 @@ describe("the preview pane's keys", () => {
 });
 
 describe("previews in the side pane", () => {
+  beforeAll(() => colourLines("", "python"), 60_000);
+
   it("a web page runs in a sealed frame, its scripts allowed but nothing of Atlas's", async () => {
     const site: ArtifactView = {
       ...NOTES,
@@ -773,7 +776,7 @@ describe("previews in the side pane", () => {
     await openPreview(user, "sync.py");
 
     const lines = await within(openPane()).findByRole("list", { name: "sync.py, line by line" });
-    const keyword = await within(lines).findByText("import", {}, { timeout: 10_000 });
+    const keyword = await within(lines).findByText("import");
     expect(keyword).toHaveStyle({ color: "#CF222E" });
     expect(
       within(lines)
