@@ -8,8 +8,10 @@ sources file naming it untouched, and a sources file naming a module that isn't 
 
 from __future__ import annotations
 
+import ast
 import re
 from pathlib import Path
+from typing import TypeGuard
 
 HARNESS = "atlas/harness/"
 SOURCES = "*_prompt_sources.md"
@@ -37,7 +39,8 @@ def problems(root: Path, added: dict[str, list[tuple[int, str]]], changed: set[s
     for module, kept_in in sorted(records.items()):
         if any(path in changed for path in kept_in):
             continue
-        words = next((number for number, line in added.get(module, []) if _says(line)), None)
+        says = _word_lines(root / module)
+        words = next((number for number, _ in added.get(module, []) if number in says), None)
         if words is not None:
             found.append(
                 f"{module}:{words}: changes the words of a run's prompt: record what changed and "
@@ -46,6 +49,32 @@ def problems(root: Path, added: dict[str, list[tuple[int, str]]], changed: set[s
     return found
 
 
-def _says(line: str) -> bool:
-    code = line.strip()
-    return not code.startswith(("#", '"""', "'''")) and _WORDS.search(code) is not None
+def _word_lines(module: Path) -> set[int]:
+    """The lines a string of words in code spans: a docstring or a comment is not one. A module
+    that doesn't parse (half written) counts every line holding a quoted string of words."""
+    text = module.read_text(errors="ignore") if module.is_file() else ""
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return {
+            number for number, line in enumerate(text.splitlines(), start=1) if _WORDS.search(line)
+        }
+    docstrings = {
+        id(inner)
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Expr) and _is_text(node.value)
+        for inner in ast.walk(node.value)
+    }
+    lines: set[int] = set()
+    for node in ast.walk(tree):
+        if _is_text(node) and id(node) not in docstrings:
+            source = ast.get_source_segment(text, node) or ""
+            if " " in source or "\t" in source:
+                lines.update(range(node.lineno, (node.end_lineno or node.lineno) + 1))
+    return lines
+
+
+def _is_text(node: ast.AST) -> TypeGuard[ast.Constant | ast.JoinedStr]:
+    return isinstance(node, ast.JoinedStr) or (
+        isinstance(node, ast.Constant) and isinstance(node.value, str)
+    )
