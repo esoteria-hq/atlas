@@ -44,16 +44,28 @@ it("is the cloud computer until the engine says otherwise, as an engine from bef
   screen.stop();
 });
 
-it("takes Atlas's Chrome from a computer.update and keeps it through one that doesn't say", async () => {
+it("takes Atlas's Chrome from a computer.update, and the cloud computer from one that names none", async () => {
   const { screen, update, browser } = await following();
 
   update({ browser: "atlas_chrome" });
   expect(browser()).toBe("atlas_chrome");
 
-  update({ state: "rep_has_control", text: "", held_by: "user" });
+  update({ state: "rep_has_control", text: "", held_by: "user", browser: "atlas_chrome" });
   expect(browser()).toBe("atlas_chrome");
 
-  update({ browser: "cloud_computer" });
+  update({ state: "ready", text: "Using the cloud computer" });
+  expect(browser()).toBe("cloud_computer");
+  screen.stop();
+});
+
+it("takes the cloud computer from a Screen read that names no browser, after Atlas's Chrome", async () => {
+  const { screen, update, browser } = await following();
+  update({ browser: "atlas_chrome" });
+
+  screen.signIn("helper-chat", "helper-task");
+  await Promise.resolve();
+  await Promise.resolve();
+
   expect(browser()).toBe("cloud_computer");
   screen.stop();
 });

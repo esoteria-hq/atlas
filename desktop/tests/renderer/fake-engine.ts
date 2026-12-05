@@ -393,7 +393,8 @@ export class FakeEngine extends FakeStacklessEngine {
     const session = this.liveSession(sessionId);
     session.seq += 1;
     const params = { type, session_id: sessionId, seq: session.seq, payload } as SessionEvent;
-    if (params.type === "computer.update") this.cloud.computerTold.set(sessionId, params.payload);
+    if (params.type === "computer.update")
+      params.payload = this.cloud.sent(sessionId, params.payload);
     session.recent.push(params);
     while (session.recent.length > this.replayEvents)
       session.droppedThrough = session.recent.shift()?.seq ?? session.droppedThrough;

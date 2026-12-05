@@ -22,6 +22,7 @@ async function browsing(engine: FakeEngine, browser?: BrowserPlace) {
   const { user, messageBox } = await openSessionPage(engine);
   await user.type(messageBox(), "Open Acme's pricing{Enter}");
   const run = await engine.nextRun();
+  engine.cloud.browser = browser;
   await engineDoes(() =>
     engine.publish(run.sessionId, "computer.update", {
       state: "ready",
@@ -71,10 +72,9 @@ describe("the Screen beside the chat, with Atlas's Chrome", () => {
     expect(ticketsAsked(engine)).toEqual([]);
   });
 
-  it("knows from the chat's Screen read, though the update doesn't say", async () => {
+  it("knows from the chat's Screen read and the update, which both name it", async () => {
     const engine = new FakeEngine();
-    engine.cloud.browser = "atlas_chrome";
-    await browsing(engine);
+    await browsing(engine, "atlas_chrome");
 
     await waitFor(() => expect(within(sidePane()).getByText(HIDDEN)).toBeVisible());
     expect(screen.getByRole("button", { name: SHOW })).toBeVisible();
