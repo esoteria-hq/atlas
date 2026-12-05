@@ -1,8 +1,4 @@
-// The fake engine's side of the rep's connections (fake-engine.ts builds on it, through
-// fake-stackless-engine.ts): the connectors it offers, the connections it lists, the sign-ins it
-// starts and the keys it takes, the user's own apps it offers where it has no client of its own,
-// the public research sources and feeds beside them on the Connectors page, and the methods that
-// answer for them.
+// The fake engine's side of the user's connections: what it offers, lists and signs in, and its methods.
 import {
   RPC_ERROR_CODES,
   type ConnectionInviteResult,
@@ -38,7 +34,7 @@ export const SLACK_MANIFEST = JSON.stringify(
 export const DEVICE_CODE = "WDJB-MJHT";
 
 export class FakeConnectionsEngine {
-  /** The rep's connections as the engine lists them, in the order they were made. */
+  /** The user's connections as the engine lists them, in the order they were made. */
   readonly connections: ConnectionView[] = [];
   /** The providers the server has an OAuth client for. */
   providers: Provider[] = ["google", "microsoft", "slack"];
@@ -53,7 +49,6 @@ export class FakeConnectionsEngine {
   ownApps: Partial<Record<Provider, OwnAppView | OwnAppTokenView>> = {};
   /** Every own app saved, with its secret as sent, removed, and token pasted, in order. */
   readonly ownAppCalls: string[] = [];
-  /** The Slack tokens of the user's own app the engine's check accepts: whose they are. */
   private readonly slackTokens = new Map<
     string,
     { address: string; name: string; workspace: Omit<Workspace, "id"> & Partial<Workspace> }
@@ -61,7 +56,7 @@ export class FakeConnectionsEngine {
   /** The last sign-in that didn't connect, as the engine lists it. */
   signInProblem: SignInProblem | null = null;
   /** Set to refuse `connection.start` with these words, as the engine refuses an address an app
-   * at the rep's own address can't be signed in at. */
+   * at the user's own address can't be signed in at. */
   startRefusal: string | null = null;
   /** The account each sign-in asked the provider to sign in as (`login_hint`), in order. */
   loginHints: string[] = [];
@@ -70,9 +65,6 @@ export class FakeConnectionsEngine {
     url: `https://atlas.example.com/connect/priya.${"ab".repeat(32)}`,
     expires_at: Date.now() / 1000 + 7 * 86_400,
   };
-  /** The keys the engine's test read accepts: the connector and workspace each is for (or, for an
-   * app of the apps table, the address it is shown as), Atlas's guesses at its settings, and what
-   * the tile should say of it. */
   private readonly keys = new Map<
     string,
     {
@@ -83,15 +75,10 @@ export class FakeConnectionsEngine {
       notice: string | null;
     }
   >();
-  /** How long, in seconds, the code GitHub's sign-in gives works for, where that sign-in is a
-   * code the user types on GitHub's page (`offerGitHubByCode`); null where it opens a page. */
   private gitHubCodeLasts: number | null = null;
-  /** How many sign-ins the desktop started. */
   private signIns = 0;
-  /** Whether it serves public research (its sources and feeds): off unless a test switches it on,
-   * so a test of the engine's own connectors sees only theirs (`servePublicResearch`). */
   private publicResearch = false;
-  /** The public feeds the rep added, as `research.feed_list` answers them. */
+  /** The public feeds the user added, as `research.feed_list` answers them. */
   publicFeeds: { id: string; name: string; url: string; observed_at: string | null }[] = [];
   /** Whether a cloud computer is there to read the feeds (`research.feed_list`'s `available`). */
   feedsAvailable = true;
@@ -168,7 +155,7 @@ export class FakeConnectionsEngine {
     this.slackTokens.set(token, { address, name, workspace });
   }
 
-  /** Serves public research: Hacker News, off, and the feeds the rep adds. */
+  /** Serves public research: Hacker News, off, and the feeds the user adds. */
   servePublicResearch(): void {
     this.publicResearch = true;
     this.researchSources = [
@@ -183,8 +170,6 @@ export class FakeConnectionsEngine {
     ];
   }
 
-  /** Why the engine won't change the user's own app with `provider`, as it says it; "" when it
-   * will. */
   private ownAppRefusal(provider: Provider): string {
     if (!this.ownApps[provider]) return "Google takes no app of your own here.";
     if (this.connections.some((connection) => connection.provider === provider))
@@ -192,12 +177,11 @@ export class FakeConnectionsEngine {
     return "";
   }
 
-  /** What an engine that doesn't serve public research answers. */
   private noPublicResearch(method: string) {
     return { code: RPC_ERROR_CODES.METHOD_NOT_FOUND, message: `Unknown method '${method}'.` };
   }
 
-  /** The rep finished signing in to `address` in their browser: the engine lists it now, or
+  /** The user finished signing in to `address` in their browser: the engine lists it now, or
    * updates it when it is already connected. */
   connect(address: string, products = ["Gmail", "Calendar", "Drive"]): ConnectionView {
     const existing = this.connections.find((connection) => connection.address === address);
@@ -207,12 +191,12 @@ export class FakeConnectionsEngine {
     return existing;
   }
 
-  /** The rep finished signing in to the Microsoft account `address` in their browser. */
+  /** The user finished signing in to the Microsoft account `address` in their browser. */
   connectMicrosoft(address: string, products = ["Outlook", "Calendar"]): ConnectionView {
     return this.connected({ provider: "microsoft", address, products });
   }
 
-  /** The rep finished signing in to Apollo or an apps-table app as `address`, known as `name`. */
+  /** The user finished signing in to Apollo or an apps-table app as `address`, known as `name`. */
   connectApp(provider: Provider, address: string, name: string): ConnectionView {
     return this.connected({ provider, address, name });
   }
@@ -228,7 +212,7 @@ export class FakeConnectionsEngine {
     return this.connected({ provider: "slack", address, name, workspace: { id, ...workspace } });
   }
 
-  /** The rep's admin opened their admin link and connected `provider` as `address`. */
+  /** The user's admin opened their admin link and connected `provider` as `address`. */
   connectedByAdmin(provider: Provider, address: string, name: string): ConnectionView {
     return this.connected({ provider, address, name, connected_by: address });
   }
@@ -273,7 +257,7 @@ export class FakeConnectionsEngine {
     this.keys.set(key, { provider, workspace: "", address, guesses: {}, notice: null });
   }
 
-  /** The rep connected the Instantly workspace `workspace`, with these answers. */
+  /** The user connected the Instantly workspace `workspace`, with these answers. */
   connectInstantly(workspace: string, settings: Record<string, string> = {}): ConnectionView {
     return this.connectWithKey("instantly", workspace, settings);
   }
@@ -329,9 +313,7 @@ export class FakeConnectionsEngine {
         });
       if (this.startRefusal)
         return refuse({ code: RPC_ERROR_CODES.INVALID_PARAMS, message: this.startRefusal });
-      // A sign-in starting clears the last one's problem, as the engine's does.
       this.signInProblem = null;
-      // An app at the rep's own address signs in there, and the engine names that page's host.
       const own = settings?.address ? new URL(settings.address) : null;
       const page = `${own ? own.origin : ""}${SIGN_IN_PAGES[provider]}`;
       ++this.signIns;
@@ -362,14 +344,11 @@ export class FakeConnectionsEngine {
           const tile = {
             ...(own ? { own_app: structuredClone(own) } : {}),
             offered: entry.connects_by !== "sign_in" || signsIn,
-            // As the engine's: only where the server can sign in to it.
             admin_invite: !!entry.admin_invite && signsIn,
             connections: structuredClone(
               this.connections.filter((connection) => connection.provider === entry.id),
             ),
           };
-          // One taking either takes only its key where the engine can't sign in to it and offers
-          // no own app there.
           if (entry.connects_by === "sign_in_or_key" && !signsIn && !own)
             return { ...entry, ...tile, connects_by: "key" };
           return { ...entry, ...tile };
@@ -441,7 +420,6 @@ export class FakeConnectionsEngine {
         return refuse({ code: RPC_ERROR_CODES.INVALID_PARAMS, message: refusal });
       this.ownAppCalls.push(`remove ${provider}`);
       own.client_id = null;
-      // With Esoteria's desktop app, it signs in through that again.
       if (!own.built_in) this.providers = this.providers.filter((each) => each !== provider);
       answer({});
     },

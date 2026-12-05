@@ -1,6 +1,4 @@
-// A fake of what Atlas remembers, behind the Memory sources: the overview's memories and every
-// memory file. Every change is recorded and kept, so the page reads it back
-// as it would from Atlas; a test can make a read or a change fail.
+// A fake of what Atlas remembers, behind the Memory sources; every change is recorded and kept.
 import type {
   AddableFile,
   MemoryFile,
@@ -28,7 +26,6 @@ export class FakeMemory {
     public files: MemoryFiles,
   ) {}
 
-  /** A heard line kept or dismissed leaves Heard, not yet kept. */
   private decide(key: string) {
     const learned = this.files.learned;
     if (learned) {

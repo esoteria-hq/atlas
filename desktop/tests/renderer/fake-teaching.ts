@@ -1,5 +1,4 @@
-// Teach a task behind the renderer's typed engine boundary: Stop recording sends the user's
-// message in the chat and starts a run there, as the engine does.
+// Teach a task behind the renderer's typed engine boundary: Stop recording sends the user's message and starts a run.
 import type { RpcMethods, TeachingView } from "../../src/contract/generated";
 
 type Method =

@@ -1,14 +1,4 @@
-// The fake engine's stuck-card fixes and Connect cards, as atlas/store/stuck_fixes.py and
-// atlas/api/connect_cards.py carry them out: Try again (`task.continue` on the card), Hand back
-// with `continue_session` on a Take over card's session and Stop (`task.stop`) each take the stuck
-// card off as the work carries on; Connect does
-// once an account of the card's connector is connected after it got stuck, which the recovery
-// loop finds (`recover`, also run on each `execution.list`). A chat's Connect card (`askToConnect`)
-// settles by Not now or by connecting (naming the account that answered it; for one naming the
-// account the work needs, only one that reaches it, a sign-in that misses it said once), each the
-// user's next message in that chat, and every change is published as `connect.card`. One asking for
-// its app's key (`key_help`) connects by its Save (`connect_card.save_key`): the key goes through
-// the Connectors page's `connection.add_key`, and once it connects the recovery loop settles it.
+// The fake engine's stuck-card fixes and Connect cards, as the engine's stuck_fixes and connect_cards do.
 import {
   RPC_ERROR_CODES,
   type ConnectCard,
@@ -21,17 +11,13 @@ import type { FakeEngine } from "./fake-engine";
 type Handlers = FakeEngine["handlers"];
 type Fixed = "task.continue" | "task.stop" | "screen.hand_back" | "execution.list";
 
-/** A connection's workspace or CRM account, by name. */
 const placeOf = (connection: ConnectionView) =>
   (connection.workspace ?? connection.crm_account)?.name ?? "";
 
-/** A name with case, spaces and marks gone, as the engine compares them. */
 const keyOf = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
-/** The names its workspace goes by, as `connect_cards._places` lists them. */
 function placesOf(connection: ConnectionView): string[] {
   const place = connection.workspace ?? connection.crm_account;
-  // A CRM account's address isn't on the wire; a workspace's is.
   const address = connection.workspace?.address ?? "";
   const domain = connection.address.includes("@")
     ? (connection.address.split("@").at(-1) ?? "")
@@ -40,8 +26,6 @@ function placesOf(connection: ConnectionView): string[] {
   return [place?.name ?? "", address, domain, ...hosts.map((each) => each.split(".")[0] ?? "")];
 }
 
-/** Whether the connection is one the card's work can use, as `connect_cards.reaches` decides:
- * names in full, never a part of one. */
 function reaches(card: ConnectCard, connection: ConnectionView): boolean {
   const account = card.target_account ?? "";
   const workspace = card.target_workspace ?? "";
@@ -58,10 +42,7 @@ function reaches(card: ConnectCard, connection: ConnectionView): boolean {
 export class FakeStuckFixes {
   /** The chats' Connect cards, oldest first. */
   connectCards: ConnectCard[] = [];
-  /** The connections connected when each stuck Connect card was first seen. */
   private readonly connectedBefore = new Map<string, Set<string>>();
-  /** A chat's Connect cards: the connections there when each was asked, and the one that missed
-   * its target that the chat was told of. */
   private readonly askedBefore = new Map<string, Set<string>>();
   private readonly missedBy = new Map<string, string>();
 
@@ -88,7 +69,6 @@ export class FakeStuckFixes {
     }
     for (const card of this.connectCards) {
       if (card.state !== "waiting") continue;
-      // Made since it was asked, as atlas/store/connect_cards.py counts them.
       const before = this.askedBefore.get(card.id) ?? new Set<string>();
       const made = this.engine.connections.filter(
         (each) =>
@@ -97,7 +77,6 @@ export class FakeStuckFixes {
       const answered = made.filter((each) => reaches(card, each)).at(-1);
       const newest = made.at(-1);
       if (answered) {
-        // The account that answered it, as atlas/store/connect_cards.py `connected_as` names it.
         card.connected_account = answered.address;
         card.connected_workspace = placeOf(answered);
         card.missed_account = card.missed_workspace = "";
@@ -105,7 +84,6 @@ export class FakeStuckFixes {
         this.settle(card, "connected", `I connected ${card.name}${as}: carry on.`);
       } else if (newest && (card.target_account || card.target_workspace)) {
         if (this.missedBy.get(card.id) === newest.id) continue;
-        // A sign-in that misses the card's target: said once, and the work waits on.
         this.missedBy.set(card.id, newest.id);
         card.missed_account = newest.address;
         card.missed_workspace = placeOf(newest);
@@ -127,7 +105,6 @@ export class FakeStuckFixes {
     this.engine.repReplied(card.session_id, said);
   }
 
-  /** The stuck card is off: its work runs again. */
   private carriedOn(work: ExecutionCard): void {
     Object.assign(work, { stuck_reason: null, stuck_fix: null, stuck_connector: null });
     work.needs_you = false;

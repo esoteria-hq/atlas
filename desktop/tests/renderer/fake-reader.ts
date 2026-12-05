@@ -1,8 +1,4 @@
-// The fake engine's compose.app_act, as the engine reads the rep's words over Atlas's window: the
-// plain phrases with no doubt ("send it", "not now", "show me the next one", the lit card's own
-// yes word), anything else as a
-// test says it reads (`reads`) or as the phrases sent it fits (`fits`), else none. Each set of words
-// asked is kept in `asked`, and all that was sent with them in `sent`.
+// The fake engine's compose.app_act, as the engine reads the user's words over Atlas's window.
 import type { ComposeAppActParams, ComposeAppActResult } from "../../src/contract/generated";
 import type { FakeEngine } from "./fake-engine";
 
@@ -59,7 +55,6 @@ export class FakeReader {
         return answer({ ...VERB_ONLY, verb: "phrase", phrase_ids: ids });
       }
       const folded = words.toLowerCase().replace(/[.!?]/g, "").trim();
-      // The lit card's own yes word, alone or with "it", is its yes, as the engine reads it.
       const yes = params.yes_word?.toLowerCase();
       const plain = yes && [yes, `${yes} it`].includes(folded) ? "approve" : PLAIN[folded];
       answer(this.readings.get(words) ?? { ...VERB_ONLY, verb: plain ?? "none" });

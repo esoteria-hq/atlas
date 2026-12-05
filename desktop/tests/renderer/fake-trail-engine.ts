@@ -1,8 +1,4 @@
-// What Atlas did as the engine serves it (`trail.list`, `trail.read`, `trail.shown`, `trail.undo`): the records a test seeds, in
-// the wire's shape, and every file Atlas published (as the engine lists published files), served
-// live first and then newest first, `pageSize` at a time behind an "at|id" cursor, narrowed by
-// words as the engine narrows them, with the whole month's actions in the user's name; rows marked seen stay seen; the Results Home says it drew are
-// kept in order, and so is each report of the cards that were on screen (`card.seen`).
+// What Atlas did as the engine serves it (`trail.*`): the records a test seeds and every published file.
 import type {
   ArtifactView,
   RpcMethods,
@@ -138,8 +134,6 @@ export class FakeTrailEngine {
     };
   }
 
-  /** The whole Trail's actions in the user's name this month, by say-so, as the engine counts
-   * them whatever the page. */
   private month(all: readonly WireRecord[]): TrailListResult["month"] {
     const now = new Date();
     const first = new Date(now.getFullYear(), now.getMonth(), 1).getTime() / 1000;

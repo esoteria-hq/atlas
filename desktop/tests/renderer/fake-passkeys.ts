@@ -1,7 +1,4 @@
-// This computer's passkey in the renderer tests, both sides of it: the fake engine's passkey.*
-// methods (each computer registers once; a challenge names its card and is good once) and its
-// check on an Approve of a card with a charge, and the fake window.atlas.passkey that makes a
-// passkey and signs a challenge as Touch ID would, or as the user cancelling it does.
+// This computer's passkey in the renderer tests: the fake engine's passkey.* side and window.atlas.passkey.
 import {
   RPC_ERROR_CODES,
   type ApprovalCard,

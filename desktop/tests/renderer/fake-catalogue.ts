@@ -1,9 +1,7 @@
-// The engine's connector catalogue as the fake engine (fake-engine.ts) lists it in connector.list:
-// every connector, and Apollo, Hunter, Store Leads, Copper, n8n, Nutshell, Icypeas, Coresignal,
-// Instantly and Clay, which a test adds when it wants them.
+// The engine's connector catalogue as the fake engine lists it in connector.list; some a test adds itself.
 import type { ConnectorView } from "../../src/contract/generated";
 
-/** A connector as the engine's catalogue has it, before whether it is offered and the rep's
+/** A connector as the engine's catalogue has it, before whether it is offered and the user's
  * connections under it; `admin_invite` when only an admin may connect it (none said: false). */
 export type ConnectorEntry = EntryOf<ConnectorView>;
 /** Each kind of connector's entry on its own, so an entry's id stays tied to how it connects. */
@@ -82,7 +80,7 @@ export const ASANA: ConnectorEntry = {
   may_draft: "Tasks, comments and status updates you ask for",
 };
 
-/** n8n as the apps table has it: a sign-in at the rep's own address, which it asks first, on
+/** n8n as the apps table has it: a sign-in at the user's own address, which it asks first, on
  * Automation. */
 export const N8N: ConnectorEntry = {
   id: "n8n",
@@ -107,7 +105,7 @@ export const N8N: ConnectorEntry = {
   may_draft: "Workflows you ask Atlas to run, build or change",
 };
 
-/** Nutshell as the apps table has it: a key through its API, on CRM, with the rep's login email
+/** Nutshell as the apps table has it: a key through its API, on CRM, with the user's login email
  * asked beside it. */
 export const NUTSHELL: ConnectorEntry = {
   id: "nutshell",

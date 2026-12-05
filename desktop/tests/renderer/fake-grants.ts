@@ -1,8 +1,4 @@
-// A fake of this computer's permissions and onboarding, behind window.atlas: what each permission
-// reads, what asking for it turns it into, the settings opened, the permissions found lost at
-// launch, whether onboarding finished, the files saved to Downloads, the Drive files opened in the
-// browser, and the apps Atlas reaches on this Mac with their switches (Files with its folders), the
-// Glances switch, and the files on this Mac chat cards show.
+// A fake of this computer's permissions and onboarding behind window.atlas, and the apps Atlas reaches here.
 import {
   type AtlasBridge,
   GRANT_KEYS,
@@ -34,7 +30,7 @@ export class FakeComputer {
   readonly asked: GrantKey[] = [];
   /** Every permission whose settings were opened, in order. */
   readonly opened: GrantKey[] = [];
-  /** The rep turns on what they open in System Settings (the preview's onboarding walks on). */
+  /** The user turns on what they open in System Settings (the preview's onboarding walks on). */
   turnsOnInSettings = false;
   /** While true, a read that names calls in the browser never answers, as one held by the
    * browsers' Automation does. */
@@ -56,7 +52,7 @@ export class FakeComputer {
   readonly canvasPdfs: (ShownCanvas & { title: string })[] = [];
   /** The pages handed to main to open in the user's browser. */
   readonly linksOpened: string[] = [];
-  /** The Drive files' links handed to main to open in the rep's browser (Open in {app}). */
+  /** The Drive files' links handed to main to open in the user's browser (Open in {app}). */
   readonly driveFilesOpened: string[] = [];
   /** The apps Atlas reaches on this Mac (none on Windows): none until a test adds them, so a test
    * of the engine's connectors sees only theirs. */
@@ -75,7 +71,7 @@ export class FakeComputer {
   readonly macRefuses = new Set<MacConnector>();
   /** Files' folders macOS won't let Atlas into while Files and the folder are on. */
   readonly macFolderRefuses = new Set<MacFolder>();
-  /** Files' folders the rep left out. */
+  /** Files' folders the user left out. */
   macFoldersOff: MacFolder[] = [];
   /** Files on this Mac a chat card can show, by the path Atlas named. */
   readonly macFiles = new Map<string, MacFileHere>();
@@ -85,7 +81,7 @@ export class FakeComputer {
   readonly macFilesOpened: [string, "app" | "finder"][] = [];
   /** Every app whose System Settings page was opened, in order. */
   readonly macSettingsOpened: MacConnector[] = [];
-  /** How many times the rep reopened Atlas. */
+  /** How many times the user reopened Atlas. */
   reopened = 0;
   /** How many times the permission checklist reopened Atlas. */
   grantsReopened = 0;
@@ -210,7 +206,6 @@ export class FakeComputer {
         },
       },
       grants: {
-        // As main reads: only the permissions named, the rest unknown.
         read: async (keys = GRANT_KEYS) => {
           if (this.browserCallsHang && keys.includes("browser_calls"))
             return new Promise<never>(() => {});

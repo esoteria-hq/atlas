@@ -1,9 +1,4 @@
-// The fake engine's asks about a person's page or a document (page.ask, page.history): each
-// answered at once with `reply`, kept per page in a session of its own as the engine keeps it; and
-// what Atlas suggests asking on any page (page.suggest): `suggest`'s answer for the page, none
-// unless a test gives some, each page asked noted in `suggested`; and what the user was shown and
-// picked of them (suggestion.shown, suggestion.picked), each report kept in `shown` and `picked`,
-// or refused while `reportsFail`.
+// The fake engine's asks about a person's page or a document, and what Atlas suggests asking on any page.
 import type {
   AnsweredAsk,
   AskedPage,

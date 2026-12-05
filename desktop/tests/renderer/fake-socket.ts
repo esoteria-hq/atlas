@@ -1,5 +1,4 @@
-// One stand-in WebSocket the desktop opens to the fake engine (`fake-engine.ts`): it opens,
-// carries frames each way and closes the way a browser's does, a microtask later.
+// One stand-in WebSocket the desktop opens to the fake engine: it opens, carries frames and closes a microtask later.
 import type { ProfileEvent, RpcRequest, ServerFrame } from "../../src/contract/generated";
 
 /** What a socket tells the engine it belongs to: each request, and that it is gone; whether the
@@ -7,7 +6,7 @@ import type { ProfileEvent, RpcRequest, ServerFrame } from "../../src/contract/g
  * makes of each value as a frame goes on the wire (a `JSON.stringify` replacer). */
 export interface SocketPeer {
   readonly refusing: boolean;
-  /** While set, a new socket stays opening until it settles, as behind a slow network (R180). */
+  /** While set, a new socket stays opening until it settles, as behind a slow network. */
   readonly opening?: Promise<void> | null;
   receive(socket: FakeSocket, request: RpcRequest): void;
   forget(socket: FakeSocket): void;

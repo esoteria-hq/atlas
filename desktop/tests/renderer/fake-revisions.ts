@@ -1,7 +1,4 @@
-// The fake engine's changes in words (approval.revise, approval.revise_undo): the card's words
-// (a Sales quote's plan, priced afresh) rewritten by `rewrite` in place of the model, kept as an
-// edit with the card still waiting, the version before kept for Undo, and approval.update to every
-// socket, as the engine does.
+// The fake engine's changes in words (approval.revise, approval.revise_undo), as the engine makes them.
 import type {
   ApprovalCard,
   ApprovalReviseParams,
@@ -22,7 +19,7 @@ export class FakeRevisions {
   readonly asked: ApprovalReviseParams[] = [];
   /** Every Undo asked for, by card id. */
   readonly undone: string[] = [];
-  /** What the model writes for the rep's words: the card changed, or null for nothing to change.
+  /** What the model writes for the user's words: the card changed, or null for nothing to change.
    * By default it shortens the card's words, or moves an invite to a weekday the words name. */
   rewrite: (card: ApprovalCard, words: string) => ApprovalCard | null = rewritten;
   /** Set to refuse every change with this reason, as when the model's answer was unusable. */
@@ -50,8 +47,6 @@ export class FakeRevisions {
         const card = this.engine.cards.get(params.approval_id);
         const refused = this.refused(card) ?? this.refusal;
         if (refused || !card) return refuse(failure(refused ?? NOT_IN_WORDS, card));
-        // As the engine: the change is made over the user's unsent edits, and Undo goes back to
-        // them.
         const started = withEdits(card, params.edits);
         const revised = this.rewrite(structuredClone(started), params.words);
         if (!revised) return refuse(failure(UNCHANGED, card));
@@ -81,7 +76,6 @@ export class FakeRevisions {
       card.crm ??
       card.browser ??
       card.spend ??
-      // A Sales quote's plan, which the engine prices afresh into a new revision.
       card.quote ??
       (card.calendar && ["create", "update"].includes(card.calendar.action));
     return words ? null : NOT_IN_WORDS;
@@ -97,10 +91,8 @@ export class FakeRevisions {
   }
 }
 
-/** `card` with the user's unsent email edits, as approval.decide takes them. */
 function withEdits(card: ApprovalCard, edits: ApprovalReviseParams["edits"]): ApprovalCard {
   if (!edits || !card.email) return card;
-  // An email card's edits are an email's.
   const given = edits as EmailEdits;
   const email = { ...card.email };
   if (typeof given.subject === "string") email.subject = given.subject;
@@ -122,8 +114,6 @@ function failure(message: string, card: ApprovalCard | undefined): RpcFailure["e
 
 const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 
-/** The sample model: an invite moved to a weekday the words name, else every words field
- * shorter (and a count halved); null when nothing could change. */
 function rewritten(card: ApprovalCard, words: string): ApprovalCard | null {
   const day = WEEKDAYS.findIndex((name) => words.toLowerCase().includes(name));
   if (card.calendar && day >= 0) {
@@ -159,8 +149,6 @@ function rewritten(card: ApprovalCard, words: string): ApprovalCard | null {
   return JSON.stringify(card) === before ? null : card;
 }
 
-/** Words made shorter: a letter keeps its greeting, its opening sentence and its sign-off; a line
- * keeps its first sentence, else loses its last clause. */
 function shorter(text: string): string {
   const paragraphs = text.split(/\n{2,}/);
   if (paragraphs.length > 2) {

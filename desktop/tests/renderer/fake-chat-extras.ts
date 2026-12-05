@@ -1,5 +1,4 @@
-// A fake of the chat pieces the engine backs one by one, behind their sources: which ones this
-// Atlas backs.
+// A fake of the chat pieces the engine backs one by one, behind their sources: which ones this Atlas backs.
 import { type ChatExtras, NO_EXTRAS } from "../../src/renderer/api/chat-extras";
 import type { AtlasSources } from "../../src/renderer/api/sources";
 

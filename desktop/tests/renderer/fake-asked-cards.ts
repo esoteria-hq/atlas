@@ -1,7 +1,4 @@
-// The fake engine's asked cards of one kind (src/renderer/api/asked-cards.ts), as the engine keeps
-// each: every chat's cards, oldest first; a card asked or changed goes out as its event, a copy so
-// the desktop never holds the fake's own; and its list read answers one chat's cards. Each kind's
-// fake adds only its own answers (submit, allow, decline).
+// The fake engine's asked cards of one kind: every chat's cards, oldest first, each change sent as its event.
 export class FakeAskedCards<Card extends { id: string; session_id: string }> {
   /** Every chat's cards, oldest first. */
   readonly cards: Card[] = [];
@@ -22,7 +19,6 @@ export class FakeAskedCards<Card extends { id: string; session_id: string }> {
     return structuredClone(card);
   }
 
-  /** The card with `id` that passes `test`, if one does. */
   find(id: string, test: (card: Card) => boolean = () => true): Card | undefined {
     return this.cards.find((card) => card.id === id && test(card));
   }

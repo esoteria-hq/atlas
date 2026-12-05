@@ -1,10 +1,9 @@
-// The fake engine's business address (rep.business_address, rep.save_business_address): none
-// saved until a test or the rep saves one, kept as the engine keeps it (spaces collapsed).
+// The fake engine's business address: none saved until a test or the user saves one, spaces collapsed.
 import type { BusinessAddress } from "../../src/contract/generated";
 import type { FakeEngine } from "./fake-engine";
 
 export class FakeBusinessAddress {
-  /** What `rep.business_address` answers; null until saved. */
+  /** What `rep.business_address` answers; null until saved. allow-word: rep */
   saved: BusinessAddress | null = null;
 
   readonly handlers: Pick<

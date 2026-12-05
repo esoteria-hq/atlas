@@ -1,7 +1,4 @@
-// The apps on the user's Mac they always allow Atlas to use, as the engine serves them to
-// Settings › Auto-review (mac_app_grants.list, mac_app_grants.remove): the ones a test seeds
-// (`allow`), listed by name, with the computer whose apps they are (`computer`: none where no Mac or
-// Windows app is the user's); removing one Atlas doesn't always use is refused, as the engine does.
+// The apps on the user's Mac they always allow, as the engine serves them to Settings › Auto-review.
 import type { AppsComputer, MacAppGrant, RpcMethods } from "../../src/contract/generated";
 
 type Method = "mac_app_grants.list" | "mac_app_grants.remove";

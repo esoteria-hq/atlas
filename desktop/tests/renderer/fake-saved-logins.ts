@@ -1,9 +1,4 @@
-// The fake engine's saved-login rows, as atlas/api/saved_logins.py carries them out, kept as asked
-// cards (`fake-asked-cards.ts`): a run's
-// browser_fill or password_manager step shows a row (`show`, published as `saved_login.card`) and
-// settles it (`settle`); a Vault login on a website it isn't saved for asks first (`ask`). Allow
-// fills it (filling, then filled) and Don't allow declines it, each carrying the chat on once;
-// every press is kept in `pressed`.
+// The fake engine's saved-login rows, as atlas/api/saved_logins.py carries them out; every press kept.
 import {
   RPC_ERROR_CODES,
   type SavedLoginRow,

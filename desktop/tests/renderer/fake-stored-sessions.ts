@@ -1,5 +1,4 @@
-// The fake engine's stored sessions, by id: their messages and titles, the clock each stored
-// message moves on, and session.list and session.search as the engine answers them.
+// The fake engine's stored sessions, by id: their messages and titles, session.list and session.search.
 import {
   type HistoryMessage,
   type HistoryPart,
@@ -28,7 +27,6 @@ export const nextLooks = ({ messages }: StoredSession): NextLook[] =>
   );
 
 export class FakeStoredSessions extends Map<string, StoredSession> {
-  /** Unix seconds; each stored message moves it on by a minute. */
   private now = Date.UTC(2026, 9, 9, 15, 0) / 1000;
   private ids = 0;
 
@@ -84,7 +82,7 @@ export class FakeStoredSessions extends Map<string, StoredSession> {
     return session;
   }
 
-  /** The rep's sessions as `session.list` answers them, most recently active first. */
+  /** The user's sessions as `session.list` answers them, most recently active first. */
   listed(): RpcMethods["session.list"]["result"]["sessions"] {
     return [...this]
       .sort(([, a], [, b]) => b.lastActivityAt - a.lastActivityAt)
@@ -142,7 +140,6 @@ export class FakeStoredSessions extends Map<string, StoredSession> {
   }
 }
 
-/** Atlas's latest reply there: a message it sent mid-run, or a reply it finished. */
 function lastReply(session: StoredSession): number | null {
   const finished = session.messages.filter((message) => message.role === "atlas").at(-1);
   const times = [session.lastSentAt, finished?.created_at].filter((at) => at !== undefined);

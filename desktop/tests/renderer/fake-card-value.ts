@@ -1,8 +1,4 @@
-// The fake engine's approval.value, as the engine keeps the rep's own figure for a card: it
-// replaces Atlas's (by "rep", "You said"), on Atlas's deal and book when the rep names no book,
-// a null amount brings Atlas's back, a spend or a purchase is refused, and so is a figure with no
-// currency on a card with no figure, asking which; every socket hears the
-// card. Each figure the desktop sent is kept in `said`.
+// The fake engine's approval.value: the user's own figure for a card replaces Atlas's, as the engine keeps it.
 import {
   type ApprovalValueParams,
   RPC_ERROR_CODES,
@@ -15,8 +11,8 @@ const SYMBOLS: Record<string, string> = { USD: "$", EUR: "€", GBP: "£" };
 export class FakeCardValues {
   /** Every figure the desktop sent, in order. */
   readonly said: ApprovalValueParams[] = [];
-  /** Atlas's own figure behind each card the rep gave one, to bring back; a test whose card
-   * starts with the rep's figure sets Atlas's here. */
+  /** Atlas's own figure behind each card the user gave one, to bring back; a test whose card
+   * starts with the user's figure sets Atlas's here. */
   readonly atlas = new Map<string, Worth | null>();
 
   constructor(private readonly engine: FakeEngine) {}

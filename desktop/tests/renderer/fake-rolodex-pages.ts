@@ -1,15 +1,4 @@
-// The Rolodex's pages behind the fake engine, answering as the engine does
-// (atlas/api/rolodex_pages.py): rolodex.pages answers `limit` of one list's rows past `skip` in the
-// list's order with every list's count (or, given words, the pages whose name, title, company or
-// labels hold every word as a prefix; or, `named`, the people guests are), each entry saying the
-// lists it shows on as the engine works them out from its fields on today's date, with how far the
-// first fill has read and the first `reach` of who is within reach (`asked` notes every list read's
-// params); rolodex.page gives one page whole by its path or by a
-// handle on it; rolodex.source a source note; rolodex.history a page's changes, newest first (`limit`
-// of them after the newest `skip`); and
-// rolodex.undo undoes one, refused when a later change touched the same files. Every undo asked is
-// noted in `undone`, every page asked in `opened`. Empty until a test fills it. Someone a test
-// seeds (`PersonSeed`, rolodex-week.ts's rows) goes in as their page (`pageFromRow`).
+// The Rolodex's pages behind the fake engine, answering as the engine does (atlas/api/rolodex_pages.py).
 import {
   RPC_ERROR_CODES,
   type ListTab,
@@ -41,7 +30,6 @@ export interface PersonSeed {
   relationship: Relationship | null;
   colleague: boolean;
   pitch: boolean;
-  /** Left out by the user. */
   left_out: boolean;
   labels: string[];
   tab: RolodexTab | null;
@@ -51,7 +39,6 @@ export interface PersonSeed {
   next_step: PageOwed | null;
 }
 
-/** The kind of page each folder holds; a path in any other is a person's. */
 const KIND_OF_FOLDER: Partial<Record<string, RolodexPageEntry["kind"]>> = {
   companies: "company",
   deals: "deal",
@@ -79,7 +66,6 @@ export function entryOf(fields: Partial<RolodexPageEntry> & { path: string; name
     open_deal: null,
     deal: null,
     people: [],
-    // Worked out by the fake engine as it answers (`shownOn`).
     shown_on: [],
     ...fields,
   } satisfies RolodexPageEntry;
@@ -108,7 +94,6 @@ export function pageOf(entry: RolodexPageEntry, fields: Partial<RolodexPage> = {
   };
 }
 
-/** What heads the words before a page's first `## `, by its kind. */
 const FIRST_HEADING: Record<RolodexPageEntry["kind"], string> = {
   person: "About them",
   company: "About the company",
@@ -174,7 +159,6 @@ export function pageFromRow(row: PersonSeed, fields: Partial<RolodexPage> = {}):
   );
 }
 
-/** Every list, in the engine's order (atlas/api/contracts/rolodex_pages.py, ListTab). */
 const LISTS: readonly ListTab[] = [
   "all",
   "owed",
@@ -231,7 +215,6 @@ export function shownOn(entry: RolodexPageEntry, now = Date.now()): ListTab[] {
   return LISTS.filter((list) => on.has(list));
 }
 
-/** A list's order, as the engine reads it (`_in_order`). */
 function inOrder(list: ListTab, entries: RolodexPageEntry[]): RolodexPageEntry[] {
   const by = (...keys: ((e: RolodexPageEntry) => number | string)[]) =>
     entries.sort((a, b) => {
@@ -257,7 +240,6 @@ function inOrder(list: ListTab, entries: RolodexPageEntry[]): RolodexPageEntry[]
   );
 }
 
-/** The name a calendar gives an address: dana.kim@x.com is Dana Kim. */
 const addressName = (address: string) =>
   (address.split("@")[0] ?? "")
     .split(/[._-]+/)
@@ -296,14 +278,12 @@ export class FakeRolodexPages {
   withinReach: ReachEntry[] = [];
   /** Every rolodex.pages read's params, in order. */
   readonly asked: RolodexPagesParams[] = [];
-  /** The open deals' amounts, one total per currency, as rolodex.pages sends them. */
   /** Every change undone, by id, in order. */
   readonly undone: string[] = [];
   /** Every page asked for, by path or handle, in order. */
   readonly opened: string[] = [];
   /** True refuses every read of the list and of a page, as an engine that can't read the folder. */
   failing = false;
-  /** While set, rolodex.pages answers wait in it, as a slow engine's do (`holdAnswers`). */
   private held: (() => void)[] | null = null;
 
   /** Holds rolodex.pages answers back; the returned call sends them, in order. */
@@ -316,7 +296,6 @@ export class FakeRolodexPages {
     };
   }
 
-  /** Puts a page in the Rolodex. */
   add(page: RolodexPage): RolodexPage {
     this.pages.set(page.entry.path, page);
     return page;
@@ -327,7 +306,6 @@ export class FakeRolodexPages {
     for (const row of rows) this.add(pageFromRow(row));
   }
 
-  /** The rows and counts the engine answers for what was asked. */
   private listed(asked: RolodexPagesParams): RolodexPagesResult {
     const every = [...this.pages.values()].map((page) => ({
       ...page.entry,

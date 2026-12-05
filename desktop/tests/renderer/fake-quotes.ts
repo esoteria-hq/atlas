@@ -1,13 +1,4 @@
-// The fake engine's Quote cards (`sales.quote`): a Sales quote to find 25 people's work emails
-// from the $1,000.00 testing grant, and the receipt the engine gives it once its task ends (15 of
-// 25 found, 10 free, $0.02 charged, $0.01 back), as an approval.update says, once its work
-// stopped (3 of 25, all returned), or once Atlas's lookups paused (2 of 25); and one to find
-// companies, the people at them, their emails and US phones, with Research and writing free; one
-// for a campaign Atlas runs from the rep's Gmail, with its sequence and footer; one buying 6 Atlas
-// mailboxes on 3 domains for a month, and its receipt; one running a campaign from those 6 Atlas
-// mailboxes, getting ready and then ready once paid; renewing those mailboxes, and its receipt;
-// a campaign from the 4 Atlas mailboxes the rep already has; the reasons Pay is held back, the
-// quote Change in words gives back, and a quote going stale.
+// The fake engine's Quote cards (`sales.quote`) and the receipts the engine gives them.
 import type { ApprovalCard, QuoteReceipt, SalesQuote } from "../../src/contract/generated";
 import type { FakeEngine } from "./fake-engine";
 
@@ -66,7 +57,7 @@ export const PROSPECTING_QUOTE: SalesQuote = {
   left_after_micro_usd: 999_450_000,
 };
 
-/** A campaign Atlas runs from the rep's own Gmail: 3 emails to each person over 2 weeks, every
+/** A campaign Atlas runs from the user's own Gmail: 3 emails to each person over 2 weeks, every
  * one ending with the footer from their business address. */
 export const CAMPAIGN_QUOTE: SalesQuote = {
   ...PROSPECTING_QUOTE,
@@ -174,7 +165,7 @@ export const RENEWAL_RECEIPT: QuoteReceipt = {
   mailboxes_end_at: Date.UTC(2026, 11, 9, 15, 0) / 1000,
 };
 
-/** A campaign Atlas runs from the 4 Atlas mailboxes the rep already has, buying none. */
+/** A campaign Atlas runs from the 4 Atlas mailboxes the user already has, buying none. */
 export const OWNED_CAMPAIGN_QUOTE: SalesQuote = {
   ...CAMPAIGN_QUOTE,
   sending: { mailbox: null, atlas_mailboxes: 4, owned: true, emails: 2, over_days: 4 },
@@ -229,7 +220,7 @@ export const RECEIPT: QuoteReceipt = {
   mailboxes_end_at: null,
 };
 
-/** The receipt of a quote whose work stopped (the rep's Stop) after 4 of the 25 lookups. */
+/** The receipt of a quote whose work stopped (the user's Stop) after 4 of the 25 lookups. */
 export const STOPPED_RECEIPT: QuoteReceipt = {
   lines: [
     {

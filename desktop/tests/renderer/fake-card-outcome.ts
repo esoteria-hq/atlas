@@ -1,8 +1,4 @@
-// What became of a card, as the fake engine decides it for every card it sends
-// (`ApprovalCard.outcome`): the engine's `store/card_outcomes` and `api/outcome_views`, from the
-// card and what the engine kept of it besides (`Kept`). The engine's examples
-// (tests/api/card_outcome_examples.json, written by scripts/card_outcome_examples.py) hold it to
-// the engine's answers for every kind and state (`card-outcome-examples.test.ts`).
+// What became of a card, as the fake engine decides it for every card it sends (`ApprovalCard.outcome`).
 import {
   type ApprovalCard,
   type CardOutcome,
@@ -29,8 +25,6 @@ export interface Kept {
     | null;
 }
 
-/** Each stage of a card the user sends themselves: where it leaves the card, its pill's word and
- * the line under its title (`card_outcomes._SENT_YOURSELF`, `outcome_views._SENT_YOURSELF`). */
 const SENT_YOURSELF = {
   holding: ["working", "You're sending it", "Press Hand back on the Screen when you're done."],
   done: ["handed_back", "Handed back", "Atlas checks whether it went and tells you here."],
@@ -81,19 +75,14 @@ export function engineOutcome(card: OutcomeCard, kept: Kept = NOTHING_KEPT): Car
   };
 }
 
-/** The engine's facts the outcome reads: an email, a Slack message, a text or a website's page
- * messages someone (`messages_someone`); the held actions are `HELD_ACTIONS`. */
 const MESSAGES = kindsWhere((facts) => facts.messagesSomeone);
 const HELD: ReadonlySet<ApprovalCard["kind"]> = new Set(HELD_ACTIONS);
 
-/** The held actions a provider takes on (`handed_on`), a launch, and their kind's own yes, which
- * their outcome says in place of the Allow they show (`outcome_views._pressed`). */
 const OWN_YES: Partial<Record<ApprovalCard["kind"], string>> = {
   "instantly.send": "Launch",
   "app.launch": "Launch",
 };
 
-/** Where the stored card stands (`card_outcomes.card_outcome`). */
 function stored(card: OutcomeCard, kept: Kept): CardOutcomeState {
   if (card.status === "dismissed") {
     if (kept.drafts) return "saved";
@@ -170,8 +159,6 @@ function lineOf(card: OutcomeCard, kept: Kept, yes: YesForms): Line {
   return closedLine(card, kept, problem);
 }
 
-/** What a held card's Always allow kept, as its settled line says it: an Auto Review card's rule,
- * else the account's action on Connectors. */
 function alwaysKept(card: OutcomeCard): string {
   if (card.kind === "auto_review.action") return "Added to your Allow rules";
   return "Set to Always allow in Connectors";
@@ -197,8 +184,6 @@ function wentLine(card: OutcomeCard, yes: YesForms): Line {
   return at("went", yes.went, null, afterItsYes(card.summary, card.yes_word));
 }
 
-/** A dismissed card: the user said no, Atlas withdrew it, it was saved to Drafts, or the user
- * chose to send it themselves. */
 function closedLine(card: OutcomeCard, kept: Kept, problem: string | null): Line {
   const app = card.mac_app?.app;
   if (app && card.decided_by) return at("denied", "Not allowed", null, `Atlas won't use ${app}`);
