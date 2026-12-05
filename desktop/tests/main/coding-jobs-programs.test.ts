@@ -3,11 +3,16 @@
 import { execFileSync } from "node:child_process";
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { join, resolve } from "node:path";
+import { describe, expect, it, test } from "vitest";
 import { isRecord } from "../../src/shared/narrow";
 import { failure, lastWords, openCodeConfig, serve } from "../../src/main/coding-jobs/opencode";
-import { jsonLines, PROGRAMS, type SessionSpec } from "../../src/main/coding-jobs/programs";
+import {
+  claudeFlags,
+  jsonLines,
+  PROGRAMS,
+  type SessionSpec,
+} from "../../src/main/coding-jobs/programs";
 import {
   MOST_ENTRIES,
   MOST_WORDS,
@@ -25,6 +30,19 @@ const spec: SessionSpec = {
   brief: "Work only in this folder.",
   skills: "/Users/dana/Atlas/coding-jobs/job-1/coding-skills",
   model: null,
+};
+
+const claudeCodeFlags = JSON.parse(
+  readFileSync(resolve(__dirname, "../../../cloud_computer/tests/claude_code_flags.json"), "utf8"),
+) as {
+  examples: {
+    name: string;
+    session: string;
+    resume: boolean;
+    brief: string;
+    model: string | null;
+    flags: string[];
+  }[];
 };
 
 const DONE = [
@@ -257,6 +275,20 @@ describe("the user's own coding agents on this Mac", () => {
     expect(line).not.toContain("ANTHROPIC_API_KEY");
     expect(PROGRAMS.claude_code.process(spec).command).not.toContain("--model");
   });
+
+  test.each(claudeCodeFlags.examples)(
+    "gives Claude Code the cloud computer's flags: $name",
+    (example) => {
+      const { session, resume, brief, model } = example;
+
+      expect(claudeFlags({ ...spec, session, resume, brief, model, skills: null })).toEqual(
+        example.flags,
+      );
+      expect(claudeFlags({ ...spec, session, resume, brief, model }).slice(0, -2)).toEqual(
+        example.flags,
+      );
+    },
+  );
 
   it("tells Claude Code a message with its images as image blocks, and interrupts its turn", () => {
     const shown = [{ path: "/r/uploads/shot.png", mediaType: "image/png", data: "iVBORw0K" }];
