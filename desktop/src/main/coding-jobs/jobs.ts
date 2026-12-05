@@ -127,7 +127,7 @@ export interface CodingJobPorts {
    * own data, or `~/Atlas/coding-job-pushes`. */
   pushes?: string;
   /** Where jobs' temporary folders are made (`box.ts`, `jobTemp`), where it really is:
-   * /private/tmp unless given. */
+   * /tmp unless given. */
   temps?: string;
   /** Stops a turn's process group and everything it started. */
   stop?: (pid: number) => Promise<void>;

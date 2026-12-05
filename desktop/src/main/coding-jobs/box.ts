@@ -42,8 +42,9 @@ export const STATE = "state";
  * is handed, the screenshots it saves): the app's own, never the repository's `info/exclude`,
  * which a side copy shares with the user's checkout. */
 export const EXCLUDES = "excludes";
-/** Where each job's temporary folder is made (`jobTemp`). */
-const TEMPS = "/private/tmp";
+/** Where each job's temporary folder is made (`jobTemp`): the shared /tmp, on a Mac where it
+ * really is, as the box's profile names it. */
+const TEMPS = process.platform === "darwin" ? "/private/tmp" : "/tmp";
 
 export interface JobBoxPlaces {
   /** The job's folder, where it really is. */
@@ -331,21 +332,22 @@ export function boxEnvironment(
   };
 }
 
-/** The job's temporary folder: `/private/tmp/atlas-<the first 12 hex of its id>`, or in `temps`
- * when given. Not in the job's folder, whose path is too long: macOS caps a Unix socket's path at
- * 104 bytes, and tools that make one in $TMPDIR (Python's multiprocessing among them) assume a
- * folder as short as macOS's own. */
+/** The job's temporary folder: `/tmp/atlas-<the first 12 hex of its id>`, or in `temps` when
+ * given. Not in the job's folder, whose path is too long: macOS caps a Unix socket's path at 104
+ * bytes (Linux at 108), and tools that make one in $TMPDIR (Python's multiprocessing among them)
+ * assume a folder as short as macOS's own. */
 export function jobTemp(jobId: string, temps = TEMPS): string {
   return join(temps, `atlas-${jobId.replace(/^job-/, "").slice(0, 12)}`);
 }
 
 /** The job's temporary folder can't be its own: something else is at its place in the shared
- * /private/tmp. */
+ * /tmp. */
 export class TempRefused extends Error {}
 
 /** Makes the job's temporary folder before its coding agent starts, open to the app's user alone,
  * or takes the one an earlier run left; refuses (`TempRefused`) a link, or a folder someone else
- * made or others can open. /private/tmp is sticky: once checked, no one else can swap it. */
+ * made or others can open. /tmp is sticky on a Mac and on Linux: once checked, no one else can swap
+ * it. */
 export function makeTemp(temp: string): void {
   try {
     mkdirSync(temp, { mode: 0o700 });
