@@ -385,9 +385,9 @@ class _GoogleCalendarReading:
         )
 
 
-# Drive shows Atlas only the files it made (`drive.file`); Docs, Sheets and Slides read any of
-# theirs
-# (docs/adr/2026-12-04-google-drive-is-the-files-atlas-makes-and-atlas-leaves-google-chat.md).
+# Drive may show Atlas only the files it made (`drive.file`), while Docs, Sheets and Slides read
+# any of theirs:
+# docs/adr/2026-12-04-google-drive-is-the-files-atlas-makes-and-atlas-leaves-google-chat.md.
 _CANT_OPEN = (
     "Google doesn't let Atlas open this file. Atlas reads any Google Doc, Sheet or Slides file by"
     " its link, and in Drive the files it made; for another file, ask the user to send it in this"
@@ -493,6 +493,10 @@ class _Drive:
         )
 
     async def only_the_rep_sees(self, line: Line, file_id: str) -> bool:
+        """Whether only the user can see the file. One Drive hides from Atlas (it holds
+        `drive.file`, and Atlas didn't make the file) hides who it is shared with too, so it
+        counts as seen by others, as any file Drive can't answer for does: the side that keeps a
+        card."""
         http = line.http
         try:
             return not await line.call(

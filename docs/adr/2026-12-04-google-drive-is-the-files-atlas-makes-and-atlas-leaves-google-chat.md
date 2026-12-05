@@ -28,7 +28,14 @@ through those apps' own APIs. Gmail's `gmail.modify` is the only restricted scop
 - Atlas reads a Doc, Sheet or Slides file through Drive first, then through its own app's API
   when Drive won't show it. One read path serves both grants.
 - Drive's change feed and comments carry on for the files Atlas made. Google leaves the user's
-  other files out, so nothing fails and nothing shows as broken.
+  other files out, so nothing fails and nothing shows as broken. A routine can't watch another of
+  the user's files, so saving one that names such a file is refused, pointing to a schedule that
+  reads it by its link.
+- Atlas can't see who a file it didn't make is shared with. A check that lets an edit go without
+  a card only when the user alone sees the file counts such a file as seen by others, so it keeps
+  its card. A Doc, Sheet or Slides edit the user asks for in a chat doesn't use that check. It
+  goes through the action review as before, so an edit to the user's own file there runs as any
+  requested edit does.
 - Accounts connected earlier keep `drive.readonly`, or full `drive`, until they reconnect. Those
   grants still count as Drive and still read all of it, and a reconnect asks only for the new
   list. Chat leaves every account's products at once.
