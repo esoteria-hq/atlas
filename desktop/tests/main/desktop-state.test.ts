@@ -324,7 +324,7 @@ describe("the desktop's own state", () => {
     });
   });
 
-  it("keeps the keys the rep chose, which onboarding's own writes leave alone", async () => {
+  it("keeps the keys the user chose, which onboarding's own writes leave alone", async () => {
     const path = fresh();
     expect(readKeyChoices(path)).toEqual(THIS_COMPUTERS_KEYS);
     const chosen: KeyChoices = {

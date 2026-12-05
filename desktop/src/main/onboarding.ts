@@ -140,7 +140,7 @@ export function createOnboarding(ports: OnboardingPorts) {
  * for this computer's state to be read: another program holding the file at launch (Windows)
  * never makes an onboarded computer look new, and a permission read then never writes over the
  * state. Starts Dictate on a computer that already finished onboarding, and checks for lost
- * permissions soon after and whenever the rep comes back to the window. */
+ * permissions soon after and whenever the user comes back to the window. */
 export function startOnboarding(
   grants: GrantPorts,
   onOnboarded: () => void,
