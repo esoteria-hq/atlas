@@ -69,7 +69,7 @@ describe("Settings → Auto-review", () => {
       "Attachments and private links",
     ]);
     expect(section).toHaveTextContent(
-      "Each app's own actions are in Connectors → the app → Manage. An action set to Always allow there goes without your rules.",
+      "Each app's own actions are in Connectors → the app → Manage. An action set to Always allow there goes without your rules, except a send once Atlas has read an email, web page or file in that chat, or started the work itself.",
     );
 
     await user.click(within(section).getByRole("button", { name: "Connectors" }));
