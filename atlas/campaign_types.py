@@ -174,7 +174,6 @@ def words(data: dict[str, Any], key: str, limit: int, *, required: bool = False)
     value = data.get(key, "")
     if not isinstance(value, str) or len(value) > limit or required and not value.strip():
         raise ValueError(f"Give a bounded {'nonempty ' if required else ''}text value for {key}.")
-    # Real secrets only: redact also rewrites ordinary copy ("the secret: teams that win").
     if credential_values.contains(value) or CREDENTIAL_PATTERN.search(value):
         raise ValueError("Keep secrets out of campaign plans.")
     return value.strip()
@@ -222,7 +221,6 @@ def _route(value: dict[str, Any]) -> Route:
     return Route(
         needs,
         words(data, "connection_id", 200, required=True),
-        # A plan saved before its tool was renamed names it as it is now (`atlas.tool_names`).
         current_name(words(data, "tool", 100, required=True)),
         words(data, "action", 200),
         words(data, "provider", 100),

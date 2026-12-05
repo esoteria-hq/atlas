@@ -1,10 +1,6 @@
 """Which app a web page belongs to: the hosts where the user signs in to each app Atlas can connect,
-by its provider id (`atlas.store.connections.PROVIDER_NAMES`). Atlas reads an app through its
-connection, never by signing in to its site in the browser (`atlas.tools.connect_first`), so a
-sign-in wall on one of these hosts means the user's fix is Connect. Only the apps' own signed-in
-hosts are here, never a host that serves the public too (google.com, x.com, youtube.com). A page's
-host is read as a browser reads it (`as_browsed`), so no address names one app to Atlas and opens
-another's page. Data only; it imports nothing of Atlas."""
+by its provider id (`atlas.store.connections.PROVIDER_NAMES`). Data only; it imports nothing of
+Atlas."""
 
 import re
 from urllib.parse import SplitResult, unquote, urlsplit

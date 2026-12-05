@@ -1,8 +1,7 @@
-"""The rep's business address (their company's name and postal address, a rep setting in
-config.yaml's `business_address:`, saved in chat when Atlas asks for it once or the user gives a new
-one) and the footer it makes, which code adds to every email of a campaign Atlas runs
-(`docs/adr/2026-10-15-atlas-run-campaigns-follow-the-reps-words-not-fixed-sending-rules.md`): the
-company and address, then the reply-stop line. The model never writes or removes it."""
+"""The user's business address (their company's name and postal address, config.yaml's
+`business_address:`) and the footer it makes, which code adds to every email of a campaign Atlas
+runs (`docs/adr/2026-10-15-atlas-run-campaigns-follow-the-reps-words-not-fixed-sending-rules.md`).
+The model never writes or removes it."""
 
 from dataclasses import dataclass
 from typing import cast
@@ -38,7 +37,7 @@ def business_address() -> BusinessAddress | None:
 
 def written(company: str, address: str) -> BusinessAddress:
     """The address as Atlas keeps it: spaces collapsed, the postal address's lines joined with
-    commas. Raises ValueError, in the rep's words, when either is empty or too long."""
+    commas. Raises ValueError, in the user's words, when either is empty or too long."""
     name = " ".join(company.split())
     lines = [" ".join(line.split()) for line in address.replace(",", "\n").splitlines()]
     joined = ", ".join(line for line in lines if line)

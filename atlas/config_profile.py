@@ -15,8 +15,7 @@ _served_as: str | None = None
 
 def serve_as(name: str) -> None:
     """Names this engine's profile as `atlas serve --profile` does, the name the gateway routes
-    its links and sign-ins by, over any other (live 2026-11-07: a share link named the Mac's user
-    and never opened)."""
+    its links and sign-ins by, over any other."""
     global _served_as
     _served_as = name
 

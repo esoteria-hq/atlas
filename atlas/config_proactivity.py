@@ -24,7 +24,7 @@ def level_of(value: object) -> Bringing | None:
 
 class RoundSettings(BaseModel):
     """config.yaml's `proactivity.rounds:` keys: a round every `every_minutes` from
-    `day_start_hour` until `day_end_hour` (24 for midnight) of the rep's own day."""
+    `day_start_hour` until `day_end_hour` (24 for midnight) of the user's own day."""
 
     model_config = ConfigDict(extra="forbid")
     every_minutes: int = Field(default=60, ge=5, le=1440)
@@ -53,9 +53,6 @@ class ProactivitySettings(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _retired(cls, data: object) -> object:
-        """Keys of what Atlas no longer does are passed over rather than refused, so an old
-        config still loads: `check_seconds` set how often it checked apps (it checks none now),
-        `end_of_day_hour` the hour of the 8pm pass (the day's last round does its job now)."""
         if isinstance(data, dict):
             given = cast(dict[str, object], data)
             return {key: value for key, value in given.items() if key not in _RETIRED}

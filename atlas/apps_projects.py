@@ -1,7 +1,5 @@
-"""The project and task trackers of the apps table (`atlas.apps`), on the Connectors page's Projects
-and tasks shelf, in the order it lists them: each reached through the vendor's own MCP server
-(`.scratch/vendor-mcp-apps/spec.md`; each server's live metadata and tools,
-`.scratch/vendor-mcp-apps/research/`, 2026-10-15)."""
+"""The project and task trackers of the apps table (`atlas.apps`), on the Connectors page's
+Projects and tasks shelf, each reached through the vendor's own MCP server."""
 
 from atlas.apps_entry import App, McpRoute, WhoSignedIn
 
@@ -11,11 +9,8 @@ PROJECT_APPS: tuple[App, ...] = (
         name="Atlassian",
         what="Jira issues and Confluence pages",
         shelf="projects",
-        # Atlassian's v2 server, which v1 becomes on 2027-03-01. `?tools=all` lists every tool by
-        # name: by default it hides most behind `execute*` tools that run any of them, which a
-        # sheet refusing by name can't hold. Its scopes are only Jira's and Confluence's reads,
-        # writes and searches: its delete, admin and Rovo-credit tools need scopes it isn't
-        # asked, and `offline_access` gives the refresh token.
+        # `?tools=all` lists every tool by name: by default Atlassian hides most behind `execute*`
+        # tools that run any of them, which a sheet refusing by name can't hold.
         route=McpRoute(
             "https://mcp.atlassian.com/v2/mcp?tools=all",
             scopes=(
@@ -31,7 +26,7 @@ PROJECT_APPS: tuple[App, ...] = (
             " comments (your Atlassian admin must first allow Atlas's address)"
         ),
         may_change="Issues, comments and pages you ask for",
-        # `atlassianUserInfo`'s fields aren't published: one connection until a live answer.
+        # `atlassianUserInfo`'s fields aren't published: one connection.
         who_signed_in=None,
         free=(
             *("atlassianUserInfo", "getAccessibleAtlassianResources", "getContentFormatGuide"),
@@ -55,8 +50,6 @@ PROJECT_APPS: tuple[App, ...] = (
             *("listConfluenceTemplates", "getConfluenceTemplate"),
             *("resolveConfluenceContentMacros", "searchConfluence"),
         ),
-        # The tools that run any other by name, project and space admin, archiving, permissions,
-        # public links, and those spending Rovo credits.
         never=(
             *("discover", "executeRead", "executeWrite", "executeDestructive"),
             *("manageJiraProjectVersion", "manageJiraProjectVersionRelatedWork"),
@@ -74,7 +67,6 @@ PROJECT_APPS: tuple[App, ...] = (
             *("getWorkPortfolio", "getWorkActivity", "getPullRequests", "getCollaborators"),
             *("createTeam", "updateTeam"),
         ),
-        # Its content restriction reads and changes, whatever their names.
         never_words=("restriction",),
     ),
     App(
@@ -82,8 +74,8 @@ PROJECT_APPS: tuple[App, ...] = (
         name="Asana",
         what="Tasks, projects and portfolios",
         shelf="projects",
-        # Asana's V2 server registers no clients: Atlas signs in as the MCP app Esoteria registers
-        # in Asana's developer console, asking no scope (any other is refused).
+        # Asana's V2 server registers no clients: Atlas signs in as Esoteria's MCP app, asking no
+        # scope.
         route=McpRoute(
             "https://mcp.asana.com/v2/mcp",
             client=("ATLAS_ASANA_CLIENT_ID", "ATLAS_ASANA_CLIENT_SECRET"),
@@ -93,7 +85,7 @@ PROJECT_APPS: tuple[App, ...] = (
             "your tasks, projects, portfolios and their status updates in the workspace you pick"
         ),
         may_change="Tasks, comments and status updates you ask for",
-        # `get_me`'s fields aren't published: one connection until a live answer.
+        # `get_me`'s fields aren't published: one connection.
         who_signed_in=None,
         free=(
             *("search_objects", "get_task", "get_tasks", "get_my_tasks", "search_tasks"),
@@ -101,8 +93,6 @@ PROJECT_APPS: tuple[App, ...] = (
             *("get_items_for_portfolio", "get_status_overview", "get_attachments"),
             *("get_user", "get_me", "get_teams", "get_agent", "get_workspace_agents"),
         ),
-        # Its delete, everyone in the workspace, and the previews that wait on a widget only
-        # Claude and ChatGPT show.
         never=(
             *("delete_task", "get_users"),
             *("create_task_preview", "create_project_preview", "search_tasks_preview"),
@@ -134,9 +124,6 @@ PROJECT_APPS: tuple[App, ...] = (
             *("get_automation_statistics", "get_monday_knowledge", "get_notetaker_meetings"),
             *("get_monday_dev_sprints_boards", "get_sprints_metadata"),
         ),
-        # Its deletes and undo, workspace and schema admin, automations, agents and workflows,
-        # the raw API, notifications and reports to monday, which tools are on, those likely
-        # spending monday's AI credits, and the widgets only its own hosts show.
         never=(
             *("delete_item", "delete_column", "delete_update", "delete_object_schema"),
             *("delete_object_schema_columns", "form_questions_editor", "undo_action"),
@@ -179,8 +166,6 @@ PROJECT_APPS: tuple[App, ...] = (
             *("clickup_get_chat_message_replies", "clickup_search_reminders"),
             *("clickup_get_operators", "clickup_get_schema", "clickup_resolve_assignees"),
         ),
-        # Its deletes, its merge (the target absorbs the others), and its operator, which runs
-        # whatever operator the workspace enables.
         never=(
             *("clickup_delete_task", "clickup_delete_comment", "clickup_merge_tasks"),
             *("clickup_execute_operator", "clickup_get_workspace_members"),
@@ -195,7 +180,6 @@ PROJECT_APPS: tuple[App, ...] = (
         connects_by="sign_in",
         reads="your tasks, projects, sections, labels, comments and reminders",
         may_change="Tasks, projects and comments you ask for",
-        # `user-info`'s structured answer (Doist/todoist-mcp, 2026-10-15).
         who_signed_in=WhoSignedIn(
             "user-info", account=("userId",), address="email", name=("fullName",)
         ),
@@ -207,8 +191,7 @@ PROJECT_APPS: tuple[App, ...] = (
             *("fetch-object", "user-info", "list-workspaces", "export-project-template"),
             *("search", "fetch", "find-project-collaborators"),
         ),
-        # Its delete, archiving a project, and moving one between the rep's own and a team
-        # workspace, which changes who sees it.
+        # Moving a project between the user's own and a team workspace changes who sees it.
         never=("delete-object", "project-management", "project-move"),
     ),
     App(
@@ -216,7 +199,6 @@ PROJECT_APPS: tuple[App, ...] = (
         name="Airtable",
         what="Bases, tables and records",
         shelf="projects",
-        # Airtable's metadata names its host as the resource, and an issuer with a path.
         route=McpRoute(
             "https://mcp.airtable.com/mcp",
             scopes=(
@@ -237,8 +219,6 @@ PROJECT_APPS: tuple[App, ...] = (
             *("describe_page_type", "get_form_schema", "list_automations", "get_automation"),
             "get_create_automation_instructions",
         ),
-        # Its deletes and undo, the rep's other connected accounts, a widget only its own hosts
-        # show, and what sets off the base's own automations.
         never=(
             *("delete_records_for_table", "delete_table", "delete_interface", "delete_page"),
             *("delete_automation", "list_external_accounts", "fetch_automation_input_data"),

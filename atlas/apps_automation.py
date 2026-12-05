@@ -1,5 +1,5 @@
-"""The automation apps of the apps table (`atlas.apps`), on the Connectors page's Automation shelf,
-in the order it lists them: n8n, at the rep's own instance."""
+"""The automation apps of the apps table (`atlas.apps`), on the Connectors page's Automation shelf:
+n8n, at the user's own instance."""
 
 from atlas.apps_entry import App, AppSetting, McpRoute
 
@@ -9,20 +9,19 @@ AUTOMATION_APPS: tuple[App, ...] = (
         name="n8n",
         what="Your own workflows, run when you ask",
         shelf="automation",
-        # Each instance's MCP server is at /mcp-server/http there and signs clients in at the
-        # instance itself, registering them dynamically at /mcp-oauth/register; Atlas asks no
-        # scopes (docs.n8n.io/connect/connect-to-n8n-mcp-server, 2026-10-12).
+        # Each instance signs clients in itself, registering them dynamically at
+        # /mcp-oauth/register.
         route=McpRoute("/mcp-server/http"),
         connects_by="address_then_sign_in",
-        # An instance's MCP access is off until an admin switches it on, and a workflow shows
-        # only once it is made available in MCP.
+        # An instance's MCP access is off until an admin switches it on, and each workflow until
+        # shared.
         reads=(
             "the workflows your n8n admin made available to Atlas, their runs, your projects and"
             " data tables, and your credentials' names (an n8n admin must switch on MCP access,"
             " then make each workflow available in MCP)"
         ),
         may_change="Workflows you ask Atlas to run, build or change",
-        # None of its tools says who the rep is: each instance keeps one connection.
+        # None of its tools says who signed in: each instance keeps one connection.
         who_signed_in=None,
         settings=(
             AppSetting(
@@ -36,10 +35,6 @@ AUTOMATION_APPS: tuple[App, ...] = (
                 asked="before_sign_in",
             ),
         ),
-        # n8n's tools (docs.n8n.io/connect/connect-to-n8n-mcp-server/mcp-server-tools-reference,
-        # 2026-10-12): those that only read. Running or testing a workflow, and building,
-        # changing or publishing one, an agent or a data table, are changes the rep asks for;
-        # each run counts as one of the instance's executions.
         free=(
             "search_workflows",
             "get_workflow_details",
@@ -73,10 +68,7 @@ AUTOMATION_APPS: tuple[App, ...] = (
             "validate_agent",
             "search_data_tables",
         ),
-        # Archiving a workflow and its deletes; connecting an agent to Slack, Telegram or Linear
-        # gives it a credential. Deleting or archiving workflows, executions, users or projects,
-        # and creating, changing or deleting credentials, fall to the words of their names
-        # (`atlas.tools.app_rules`).
+        # Connecting an agent to Slack, Telegram or Linear gives it a credential.
         never=(
             "archive_workflow",
             "delete_agent",

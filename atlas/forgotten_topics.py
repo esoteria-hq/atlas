@@ -1,18 +1,6 @@
 """A forgotten line's topic: the short label a "don't relearn" marker keeps instead of its words,
-and which texts are on it (.scratch/atlas-memory/spec.md, Remove and Forget;
-docs/adr/2026-10-31-forget-purges-everywhere-and-keeps-a-marker.md). A leaf: memory, the
-Rolodex's store and the engine all match against it.
-
-The label is the line's telling words (names first, then the longest), at most four, in the
-line's order: "Priya is moving to Lisbon in May." is "Priya moving Lisbon May". A text is on the
-topic when it holds most of them (both of two, two of three, three of four), each as a word of
-its own in any of its forms (`_FORMS`), so "moved" holds "moving" and "Priya's" holds "Priya", but
-"Daniel" doesn't hold "Dan" and one "Salesforce" never holds both "sales" and "Salesforce". A
-topic of one word ("Rowan", from "Name: Rowan") is only a line that says no other telling word
-("It's Rowan" is on it), so forgetting a name never takes every line that mentions it; memory and
-the Rolodex's stores read it by one pattern (`Topic.line_pattern`). A whole window's text (a Glance)
-is on it when it mentions it (`Topic.mentioned_in`): most of its words anywhere, a one-word
-topic's word alone enough.
+and which texts are on it (docs/adr/2026-10-31-forget-purges-everywhere-and-keeps-a-marker.md). A
+leaf: memory, the Rolodex's store and the engine all match against it.
 """
 
 import math
@@ -21,7 +9,6 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import combinations
 
-# The most words a label keeps.
 LABEL_WORDS = 4
 _WORD = re.compile(r"[^\W_]+(?:['’][^\W_]+)*")
 # Words too common to say two texts are about the same thing.
@@ -33,8 +20,7 @@ COMMON_WORDS = frozenset(
         *("how", "out", "any", "now", "also", "been", "there", "their", "more", "some"),
     }
 )
-# Words that say nothing about what a line is about; memory names "the user" in every line
-# (`atlas.memory.addressing`). Memory's searches leave them out too (`memory.matching`).
+# Words that say nothing about what a line is about: memory names "the user" in every line.
 EMPTY_WORDS = COMMON_WORDS | {
     *("she", "her", "his", "him", "they're", "she's", "he's", "i'm", "it's", "very"),
     *("would", "should", "could", "does", "did", "being", "after", "before", "over"),
@@ -75,7 +61,6 @@ class Topic:
     def holds(self, text: str) -> bool:
         """Whether `text` is on the topic."""
         if len(self.stems) <= 1:
-            # One rule with the Rolodex's stores, which search by `line_pattern`.
             return bool(self.label.strip()) and bool(self.line_pattern().search(text))
         return self.mentioned_in(text)
 
@@ -146,18 +131,14 @@ def stem(word: str) -> str:
 
 
 def _forms_of(stemmed: str) -> str:
-    """A pattern for a word with this stem, in any of its forms."""
     return rf"{re.escape(stemmed)}{_FORMS}"
 
 
 def _a_word_of(stemmed: str) -> str:
-    """A pattern found where a text says a word with this stem, whole."""
     return rf"(?<![^\W_]){_forms_of(stemmed)}(?![^\W_])"
 
 
 def _each_its_own(saying: Sequence[set[str]]) -> int:
-    """How many of a topic's words can each take a word of the text for its own, `saying[i]` being
-    the text's words that say the topic's word `i`."""
     taken: dict[str, int] = {}
 
     def take(i: int, tried: set[str]) -> bool:

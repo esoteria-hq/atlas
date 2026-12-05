@@ -1,11 +1,7 @@
 """What the model and the user call the computers whose files Files reads: "Mac" where the Atlas
-app on a Mac answers for them, and where the engine's own Device does (a Self-hosted Atlas off a
-Mac, docs/adr/2026-12-03-the-engine-reads-files-itself-where-no-mac-app-does.md), that computer by
-its platform as the desktop names it: a PC on Windows, a computer on Linux. Beside a Mac app with
-Files on, both answer: a call goes to the one its machineId names. `atlas serve` says which as it
-attaches that Device (`api.engine_device`), and where the engine reads no files (Esoteria's
-server, a Mac) whether a Mac app is the user's: none while every computer remembered is another
-(a Windows PC). Every other process keeps "Mac"."""
+app on a Mac answers for them, and where the engine's own Device does
+(docs/adr/2026-12-03-the-engine-reads-files-itself-where-no-mac-app-does.md), that computer by its
+platform: a PC on Windows, a computer on Linux."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass
