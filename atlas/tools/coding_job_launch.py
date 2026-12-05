@@ -64,6 +64,19 @@ _CONNECT = (
     " AskToConnect (connector github), once for this problem; once they've done it, confirm with"
     " them before launching again."
 )
+# Where a launch names no one place for its job, or a Project folder for the cloud computer.
+_ONE_PLACE = (
+    "Give one place for the job: a folder (a Project folder on the user's Mac), a repo or"
+    " new_repo, never two."
+)
+_NO_PLACE = (
+    "Name the `repo` (a Repository the user picked, as owner/name), the `folder` (a Project folder"
+    " on the user's Mac, as projects gives it), or pass new_repo: true for a greenfield ask."
+)
+_RUNS_ON_THE_MAC = (
+    " is a Project folder on the user's Mac, so its job runs there: launch again with where: mac."
+    " Nothing started."
+)
 # A GitHub token's name, which secret_names never hands a job.
 _GITHUB_TOKEN = re.compile(r"(?i)(^|_)(GH|GITHUB)(_|$)|GITHUB_PAT|GH_TOKEN")
 
@@ -74,20 +87,9 @@ async def launch(args: JsonObject, context: ToolContext) -> str:
     if prompt is None:
         return tool_error("Give the coding job's `prompt`: the problem, not a guessed fix.")
     if folder is not None and (repo is not None or new_repo):
-        return tool_error(
-            files_computer.coding_said(
-                "Give one place for the job: a folder (a Project folder on the user's Mac), a repo"
-                " or new_repo, never two."
-            )
-        )
+        return tool_error(files_computer.coding_said(_ONE_PLACE))
     if repo is None and folder is None and not new_repo:
-        return tool_error(
-            files_computer.coding_said(
-                "Name the `repo` (a Repository the user picked, as owner/name), the `folder` (a"
-                " Project folder on the user's Mac, as projects gives it), or pass new_repo: true"
-                " for a greenfield ask."
-            )
-        )
+        return tool_error(files_computer.coding_said(_NO_PLACE))
     named = coding_attachments.named(args)
     if isinstance(named, str):
         return named
@@ -106,13 +108,7 @@ async def launch(args: JsonObject, context: ToolContext) -> str:
     if where == MAC:
         return await coding_on_the_mac.launch(args, agent, context, model=model, secrets=secrets)
     if folder is not None:
-        return tool_error(
-            folder
-            + files_computer.coding_said(
-                " is a Project folder on the user's Mac, so its job runs there: launch again with"
-                " where: mac. Nothing started."
-            )
-        )
+        return tool_error(folder + files_computer.coding_said(_RUNS_ON_THE_MAC))
     task = context.task
     if task is None:
         return tool_error("A coding job needs a task to belong to.")
