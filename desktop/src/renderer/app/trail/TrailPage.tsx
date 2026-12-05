@@ -123,7 +123,7 @@ export function TrailPage() {
           {behind ? null : trail.data ? (
             <TrailList
               records={shown}
-              // eslint-disable-next-line react/purity -- a clock read in render, until ESO-308 moves it to useNow
+              // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
               now={new Date()}
               offline={offline}
               openRun={openRun}
@@ -452,7 +452,7 @@ function Earlier({ trail, offline }: { trail: ReturnType<typeof useTrail>; offli
 function useWholeMonth(trail: ReturnType<typeof useTrail>, door: boolean) {
   const pages = trail.data?.pages;
   const oldest = pages?.at(-1)?.records.at(-1)?.at;
-  // eslint-disable-next-line react/purity -- a clock read in render, until ESO-308 moves it to useNow
+  // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
   const now = new Date();
   const month = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
   const more =

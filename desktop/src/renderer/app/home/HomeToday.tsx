@@ -11,7 +11,7 @@ export interface Today {
 }
 
 export function useToday(): Today {
-  // eslint-disable-next-line react/purity -- a clock read in render, until ESO-308 moves it to useNow
+  // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
   const start = new Date();
   start.setHours(0, 0, 0, 0);
   const from = start.getTime();

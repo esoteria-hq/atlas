@@ -113,7 +113,7 @@ export function ReminderSheet({
   const [what, setWhat] = useState(() => unsent.get(kept.what));
   const [day, setDay] = useState(() => unsent.get(kept.day) || nextWorkday(new Date()));
   const [busy, setBusy] = useState(false);
-  // eslint-disable-next-line react/purity -- a clock read in render, until ESO-308 moves it to useNow
+  // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
   const today = dayKeyOf(new Date());
   const go = async () => {
     if (busy || !day || day < today) return;

@@ -50,7 +50,7 @@ export function PageHistory({
   const changes = history.data?.pages.flat() ?? [];
   const undo = useUndoChange();
   const [refused, setRefused] = useState<string | null>(null);
-  // eslint-disable-next-line react/purity -- a clock read in render, until ESO-308 moves it to useNow
+  // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
   const now = new Date();
   const undoOne = (change: RolodexChange) => {
     if (waitsForAtlas(offline)) return;

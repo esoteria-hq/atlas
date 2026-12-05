@@ -69,7 +69,7 @@ export function RolodexPage() {
   useScreenMeta({ crumbs: [["Rolodex"]] });
   const place = usePlace();
   const list = useRolodexList(LIST_OF[place.tab]);
-  // eslint-disable-next-line react/purity -- a clock read in render, until ESO-308 moves it to useNow
+  // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
   const now = new Date().getTime();
   const first = list.data?.pages[0];
   const filling = firstFillLine(first?.first_fill ?? NOT_BEGUN, now);

@@ -38,6 +38,7 @@ export function needsSentence(
 function useWorkingAgain(items: readonly Need[]): boolean {
   const now = items.filter((need) => need.when === "now").map((need) => need.key);
   const shape = now.join("\n");
+  // React's "previous props" pattern: compared while drawing, so the line changes in the same frame.
   const [seen, setSeen] = useState<{ shape: string; total: number } | null>(null);
   const [working, setWorking] = useState(0);
   if (!seen || seen.shape !== shape || seen.total !== items.length) {

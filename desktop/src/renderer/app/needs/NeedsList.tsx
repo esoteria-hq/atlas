@@ -177,6 +177,8 @@ export function NeedsList({
   const openAt = useRef<HTMLDivElement>(null);
   useCardSeen(openAt, open ? seenOf(open) : NOTHING_SEEN);
   const [closing, setClosing] = useState<string | null>(null);
+  // Tried from React's commit and then each frame for a second: a frame before React draws the row
+  // finds nothing to focus.
   const focusNext = useRef<FocusWanted>(null);
   const placeFocus = (want: FocusWanted) => {
     if (!want || focusNext.current !== want) return;

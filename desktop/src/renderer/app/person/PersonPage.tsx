@@ -1,5 +1,6 @@
 // A person's, a company's, a deal's or a topic's Rolodex page
-// (docs/adr/2026-10-23-the-rolodex-is-an-llm-wiki-of-markdown-pages.md).
+// (docs/adr/2026-10-23-the-rolodex-is-an-llm-wiki-of-markdown-pages.md,
+// docs/adr/2026-11-26-deals-and-topics-get-rolodex-pages.md).
 import { useStore } from "@nanostores/react";
 import { Fragment, type ReactNode, useRef, useState } from "react";
 import { useMeetings } from "../../api/meetings";
@@ -81,7 +82,7 @@ function OnePage({ read }: { read: ReturnType<typeof useRolodexPage> }) {
   const sources = useSources();
   const askField = useRef<HTMLTextAreaElement>(null);
   const [beside, setBeside] = useState<Beside>(null);
-  // eslint-disable-next-line react/purity -- a clock read in render, until ESO-308 moves it to useNow
+  // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
   const now = new Date().getTime();
   const short = page ? shortName(page) : "";
   const email = addressOf(page);
@@ -293,7 +294,7 @@ function PageLine({
 }) {
   const navigator = useNavigator();
   const background = useBackground();
-  // eslint-disable-next-line react/purity -- a clock read in render, until ESO-308 moves it to useNow
+  // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
   const now = new Date().getTime();
   const page = read.data ?? null;
   const meeting = useMeetingWith(page, now);

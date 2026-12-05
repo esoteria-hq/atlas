@@ -33,7 +33,7 @@ export function DocumentList({
   onOpen: (id: string) => void;
 }) {
   const said = useArrivals(list.documents);
-  // eslint-disable-next-line react/purity -- a clock read in render, until ESO-308 moves it to useNow
+  // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
   const now = new Date();
   const today = list.documents
     .filter((doc) => doc.forDate === list.today && inTab(doc, tab))

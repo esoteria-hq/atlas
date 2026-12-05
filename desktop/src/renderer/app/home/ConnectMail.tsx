@@ -1,4 +1,5 @@
-// What Home offers under its ask for the user's email, while no mailbox is connected.
+// What Home offers under its ask for the user's email, while no mailbox is connected, as onboarding
+// connects nothing (docs/adr/2026-11-05-onboarding-connects-nothing.md).
 import type { AccountProvider } from "../../../contract/generated";
 import { useConnectors } from "../../api/connectors";
 import { useAccountView } from "../../api/plan";

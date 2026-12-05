@@ -96,6 +96,7 @@ export function GrantRows({
       className="m-0 flex list-none flex-col overflow-hidden rounded-paper-2 bg-paper-2 p-0 shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
     >
       {rows.map((row) => {
+        // A row of two waits for both reads: macOS takes seconds to answer for the browsers' Automation.
         const waiting = !rowKeys(row).every((key) => checklist.answered.has(key));
         const allowed = !waiting && rowState(row, checklist.states) === "granted";
         const stuck =

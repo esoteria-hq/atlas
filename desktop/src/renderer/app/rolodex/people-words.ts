@@ -45,6 +45,7 @@ export function dueWords(day: string | null | undefined, now: number): string | 
 /** A deal's amount, never rounded; `amount` is in whole currency units (dollars, not cents). */
 export function fmtAmount(amount: number, currency: string | null | undefined): string {
   const code = (currency ?? "USD").trim().toUpperCase() || "USD";
+  // Intl throws on a currency code it can't read ("US$"), so such a code prints after the figure.
   const cents = Math.round(amount * 100);
   if (/^[A-Z]{3}$/.test(code)) {
     try {

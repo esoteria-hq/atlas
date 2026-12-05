@@ -47,6 +47,7 @@ export function readPageFiles(
   return new Map([...pages].map(([id, { page }]) => [id, page]));
 }
 
+// One lazy component per view, so React keeps a view shared by two places going between them.
 const lazyViews = new Map<() => Promise<ComponentType>, ComponentType>();
 
 function drawn(page: PageView): ComponentType {

@@ -1,5 +1,6 @@
 // Onboarding, a takeover: Which AI and the mail on a Self-hosted Atlas, then this computer's
-// permissions (docs/adr/2026-11-13-onboarding-asks-for-folders-and-requires-four.md).
+// permissions (docs/adr/2026-11-05-onboarding-connects-nothing.md,
+// docs/adr/2026-11-13-onboarding-asks-for-folders-and-requires-four.md).
 import { useStore } from "@nanostores/react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
