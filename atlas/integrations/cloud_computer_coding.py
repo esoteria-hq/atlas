@@ -1,11 +1,7 @@
 """Coding jobs on the cloud computer as the engine drives them (`/coding/...`, the service's
 `coding_jobs.py`): Atlas's coding agent started in a repository in the home folder, pointed at the
-model relay with the job's token, with the images and files it is handed, and its receipt,
-transcript (read, or written whole to a file there: `dump`), follow-ups and cancel. A receipt
-stays readable after the job ends, and after its task stopped, so the engine's recovery pass reads
-how it ended without claiming the task (`status_if_awake`). A cancel never claims the task either:
-the cloud computer refuses a claim of a stopped task, whose job a Stop must still end (`cancel`,
-and `cancel_if_awake` for the upkeep pass, which never wakes the machine)."""
+model relay with the job's token, and its receipt, transcript, follow-ups and cancel. A receipt
+stays readable after the job ends and after its task stopped, read without claiming the task."""
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass

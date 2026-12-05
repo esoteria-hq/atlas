@@ -1,8 +1,6 @@
 """Google Drive and Sheets: finding files, a file's bytes or text (Docs and Slides exported, Sheets
-read through the Sheets API), whether a file is still there, and putting a file in the rep's
-Drive: a new one, kept as it is or converted to a Google type, in a folder or at the top; new
-content for one there; the folders Atlas makes and finds again by id; and a file's comments, read
-only."""
+read through the Sheets API), whether a file is still there, and putting a file in the user's
+Drive; the folders Atlas makes and finds again by id; and a file's comments, read only."""
 
 from dataclasses import dataclass, replace
 from typing import Any
@@ -24,7 +22,7 @@ GOOGLE_SHEET = "application/vnd.google-apps.spreadsheet"
 GOOGLE_SLIDES = "application/vnd.google-apps.presentation"
 FOLDER = "application/vnd.google-apps.folder"
 
-# What a rep calls a kind of file, and the types Drive stores it as.
+# What a user calls a kind of file, and the types Drive stores it as.
 KINDS: dict[str, tuple[str, ...]] = {
     "document": (
         GOOGLE_DOC,
@@ -54,8 +52,7 @@ _COMMENT_FIELDS = (
     f"replies({_REMARK},action))"
 )
 # The most pages of comments read at once, of 100 each: Drive doesn't say in which order it lists
-# them, so a new one can be on any page, and each page is a request against the user's Drive
-# quota. A thousand comments changed between two reads is past any document people work in.
+# them, so a new one can be on any page.
 _MOST_COMMENT_PAGES = 10
 
 
@@ -201,7 +198,7 @@ async def upload(
     as_type: str | None = None,
     folder: str | None = None,
 ) -> FileItem:
-    """`content` as a new file `name` in the rep's Drive, by a resumable upload (so a large file
+    """`content` as a new file `name` in the user's Drive, by a resumable upload (so a large file
     goes up in one piece): in `folder` (else the top of the Drive), converted on upload to the
     Google type `as_type` (else kept as `mime_type`). Raises ProviderError."""
     metadata: Json = {"name": name, "mimeType": as_type or mime_type}
@@ -243,14 +240,14 @@ async def _resumable(
 
 
 async def live_folder(http: httpx.AsyncClient, access_token: str, folder_id: str) -> bool:
-    """Whether the folder `folder_id` is still in the rep's Drive, out of the trash, wherever it
+    """Whether the folder `folder_id` is still in the user's Drive, out of the trash, wherever it
     was moved and whatever it is named now. Raises ProviderError for anything but its absence."""
     found = await _live(http, access_token, folder_id)
     return found is not None and found.get("mimeType") == FOLDER
 
 
 async def live_file(http: httpx.AsyncClient, access_token: str, file_id: str) -> bool:
-    """Whether the file `file_id` is still in the rep's Drive, out of the trash, wherever it was
+    """Whether the file `file_id` is still in the user's Drive, out of the trash, wherever it was
     moved. Raises ProviderError for anything but its absence."""
     return await _live(http, access_token, file_id) is not None
 
@@ -267,7 +264,7 @@ async def _live(http: httpx.AsyncClient, access_token: str, file_id: str) -> Jso
 
 
 async def create_folder(http: httpx.AsyncClient, access_token: str, name: str) -> str:
-    """A new folder `name` at the top of the rep's Drive; its id. Raises ProviderError."""
+    """A new folder `name` at the top of the user's Drive; its id. Raises ProviderError."""
     response = await http.post(
         f"{_DRIVE}/files",
         params={"fields": "id"},
@@ -353,8 +350,6 @@ def _author(found: Json) -> str:
 
 
 def _changer(file: Json) -> str:
-    """Who last changed the file, as Drive names them: their name and address, or whichever Drive
-    gave (it leaves out an address the user may not see)."""
     changer: Json = file.get("lastModifyingUser") or {}
     name, address = (str(changer.get(key) or "") for key in ("displayName", "emailAddress"))
     return f"{name} <{address}>" if name and address else name or address

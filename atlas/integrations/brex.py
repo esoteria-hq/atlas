@@ -1,17 +1,8 @@
-"""Brex, through its own MCP server, signing in as the rep (`finance_mcp`): Atlas's catalogue of
-Brex's tools, the allow-list (`.scratch/finance-connections/catalogue.md`, Brex), and who signed
-in (`get_user_myself`, keyed by the Brex user's id).
-
-Brex publishes its tools' names and the capability each needs, but no argument schemas and no
-tool-to-scope map: every argument here is Atlas's own, named as Brex's matching REST endpoint names
-it (a card expense's dates are `purchased_at_start` and `purchased_at_end`), and each action's
-scope is the REST scope of that endpoint. Ticket 14's live test checks both against a signed-in
-`tools/list`. Brex's amounts are minor units with a currency (`{"amount": 1250, "currency":
-"USD"}`), as its REST API writes money.
-
-Each change is to one card expense: its Finance card shows the expense as `get_expense_by_id`
-reads it (merchant, amount, date) with what the change replaces, and the change is made only while
-that still stands.
+"""Brex, through its own MCP server, signing in as the user (`finance_mcp`): Atlas's catalogue of
+Brex's tools, the allow-list, and who signed in (`get_user_myself`, keyed by the Brex user's id).
+Brex publishes no argument schemas and no tool-to-scope map: every argument here is named as Brex's
+matching REST endpoint names it, and each action's scope is that endpoint's. Its amounts are minor
+units with a currency.
 """
 
 from typing import Any, cast
@@ -42,7 +33,6 @@ def _object(properties: Json, *required: str) -> Json:
 
 
 def _expense(current: Json) -> tuple[str, tuple[tuple[str, str], ...], Json | None]:
-    """A card expense as its card shows it: in a few words, its lines, and its amount."""
     merchant = json_object(current.get("merchant"))
     named = str(merchant.get("raw_descriptor") or merchant.get("name") or "a merchant")
     amount = json_object(current.get("purchased_amount")) or None
@@ -292,7 +282,6 @@ CATALOGUE = Catalogue(
 
 
 async def _who(brex: FinanceMcp, http: httpx.AsyncClient, access_token: str) -> Account:
-    """Who signed in: the Brex user, keyed by their id. Raises OAuthError."""
     try:
         answer = await brex.call(http, access_token, "me", {})
     except (ProviderError, httpx.HTTPError) as error:

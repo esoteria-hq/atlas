@@ -1,12 +1,8 @@
-"""A finance provider reached through its own MCP server, signing in as the rep
+"""A finance provider reached through its own MCP server, signing in as the user
 (docs/adr/2026-10-12-finance-apps-through-mcp-where-reps-can-sign-in-themselves.md): Ramp, Brex,
-Mercury, Expensify and Navan. Its sign-in is the MCP way (`mcp_sign_in`: the profile registers
-itself, PKCE, only the scopes its catalogue's actions need), and each call is one action of its
-catalogue, refused as `not_allowed` before any request when the catalogue doesn't name it.
-
-A provider is one `FinanceMcp`: its server, its catalogue, who signed in, and how its answers'
-amounts become Atlas's money (`money.money`). A provider reached through its REST API instead
-(Stripe) is a `finance_api.FinanceApi`, behind the same clients.
+Mercury, Expensify and Navan. Its sign-in is the MCP way (`mcp_sign_in`), and each call is one
+action of its catalogue, refused as `not_allowed` before any request when the catalogue doesn't
+name it.
 """
 
 from collections.abc import Awaitable, Callable
@@ -54,7 +50,7 @@ class FinanceMcp:
     async def call(
         self, http: httpx.AsyncClient, access_token: str, action: str, arguments: Json
     ) -> Json:
-        """The catalogue's `action` with `arguments` (in Atlas's names), as the rep: what the
+        """The catalogue's `action` with `arguments` (in Atlas's names), as the user: what the
         server answered as the action reads it, its amounts as Atlas's money. Raises
         ProviderError (`not_allowed` for an action off the catalogue, before any request; the rest
         as `mcp.call_tool`), httpx errors when the server doesn't answer."""

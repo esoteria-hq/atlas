@@ -1,10 +1,7 @@
-"""Google: Atlas's OAuth client, the scopes it asks for, and the account a sign-in belongs to.
-
-One sign-in asks for every Workspace product at once, so a rep never signs in again when Atlas
-starts using another (docs/adr/2026-10-09-google-and-microsoft-through-their-own-apis.md). Each
-scope is the narrowest that still gives full use of its product. Drive is read-only plus the
-files Atlas makes, and Docs, Sheets and Slides are edited through their own
-scopes (docs/adr/2026-11-05-google-drive-is-read-only-plus-atlas-files.md).
+"""Google: Atlas's OAuth client, the scopes it asks for, and the account a sign-in belongs to. One
+sign-in asks for every Workspace product at once
+(docs/adr/2026-10-09-google-and-microsoft-through-their-own-apis.md); Drive is read-only plus the
+files Atlas makes (docs/adr/2026-11-05-google-drive-is-read-only-plus-atlas-files.md).
 """
 
 from typing import Any
@@ -16,7 +13,7 @@ from atlas.integrations.tokens import Tokens
 
 _SCOPE = "https://www.googleapis.com/auth/"
 
-# Each product the rep sees, and the scope that gives Atlas full use of it.
+# Each product the user sees, and the scope that gives Atlas full use of it.
 PRODUCTS: tuple[tuple[str, str], ...] = (
     ("Gmail", f"{_SCOPE}gmail.modify"),
     ("Calendar", f"{_SCOPE}calendar"),

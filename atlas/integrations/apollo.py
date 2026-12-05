@@ -1,13 +1,7 @@
 """Apollo, through its own MCP server
 (docs/adr/2026-10-10-campaign-tools-through-their-apis-apollo-through-its-mcp.md): its sign-in,
-the MCP way (`mcp_sign_in`: each profile registers itself, so Esoteria holds no Apollo client and
-Apollo needs no approval of Esoteria), Atlas's own allow-list of Apollo's tools, calling one, and
-who signed in.
-
-The convenience client calls only its fixed aliases (`TOOLS`). Broader shared app discovery
-lists permitted sales tools through `connections.sales_actions`; effects require exact review.
-Sign-in requests sales scopes excluding purchases and administration. Existing grants need
-reconnect.
+the MCP way (`mcp_sign_in`), Atlas's own allow-list of Apollo's tools, calling one, and who signed
+in.
 """
 
 from typing import Any, Literal
@@ -37,15 +31,15 @@ type ApolloTool = Literal[
     "user_profile",
 ]
 TOOLS: dict[str, tuple[str, str]] = {
-    # Free: finding people and companies, and the rep's own contacts.
+    # Free: finding people and companies, and the user's own contacts.
     "people_search": ("apollo_mixed_people_api_search", "mixed_people_api_search"),
     "company_search": ("apollo_mixed_companies_search", "mixed_companies_search"),
     "contact_search": ("apollo_contacts_search", "contacts_search"),
-    # Spend the rep's credits.
+    # Spend the user's credits.
     "organization_enrich": ("apollo_organizations_enrich", "organizations_enrich"),
     "people_match": ("apollo_people_match", "people_match"),
     "people_bulk_match": ("apollo_people_bulk_match", "people_bulk_match"),
-    # The rep's credits, and who signed in.
+    # The user's credits, and who signed in.
     "credit_usage": ("apollo_usage_stats_credit_usage_stats", "credit_usage_stats_read"),
     "user_profile": ("apollo_users_api_profile", "read_user_profile"),
 }
@@ -76,10 +70,9 @@ def apollo_app() -> OAuthApp:
 async def call(
     http: httpx.AsyncClient, access_token: str, tool: str, arguments: dict[str, Any]
 ) -> dict[str, Any]:
-    """The Apollo tool Atlas calls `tool` (`ApolloTool`) with `arguments`, as the rep: what it
-    answered. A name off the allow-list is refused before any request. Raises ProviderError
-    (`not_allowed` for a tool off the list; the rest as `mcp.call_tool`), httpx errors when
-    Apollo doesn't answer."""
+    """The Apollo tool Atlas calls `tool` (`ApolloTool`) with `arguments`, as the user: what it
+    answered. A name off the allow-list is refused before any request. Raises ProviderError, httpx
+    errors when Apollo doesn't answer."""
     allowed = TOOLS.get(tool)
     if allowed is None:
         raise ProviderError("not_allowed", f"Atlas never calls Apollo's {tool}.")

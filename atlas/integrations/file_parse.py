@@ -116,7 +116,6 @@ def _parse(content: bytes, kind: str, settings: FileReadingSettings) -> Extracti
 
 
 def _iwork(content: bytes, settings: FileReadingSettings) -> Extraction:
-    """An iWork file read by the PDF preview it carries; one with none only LibreOffice opens."""
     with zipfile.ZipFile(io.BytesIO(content)) as package:
         names = package.namelist()
         preview = next((n for n in names if n.lower() == "quicklook/preview.pdf"), None)
@@ -126,7 +125,6 @@ def _iwork(content: bytes, settings: FileReadingSettings) -> Extraction:
 
 
 def _taken_out(content: bytes, kind: str, name: str, settings: FileReadingSettings) -> Extraction:
-    """The file named `name` inside a saved email file or a zip, whole, as base64."""
     if kind == ZIP:
         validate_package(content, settings, what="The archive")
         with zipfile.ZipFile(io.BytesIO(content)) as package:
@@ -151,8 +149,6 @@ def _taken_out(content: bytes, kind: str, name: str, settings: FileReadingSettin
 
 
 def _unread(missing: list[str]) -> str:
-    """Why a PDF's reading is incomplete: its pages with no text are scanned, and only the tools
-    that read a file look at them (`tools.file_words`)."""
     named = f"page {missing[0]} is" if len(missing) == 1 else f"pages {', '.join(missing)} are"
     them = "it" if len(missing) == 1 else "them"
     return (
@@ -161,9 +157,6 @@ def _unread(missing: list[str]) -> str:
 
 
 def _scanned(page: Any, text: str) -> bool:
-    """Whether a PDF page is scanned: no text of its own, or so little beside a picture that
-    the scanner or fax only stamped a page number or a date on it. A short page with no picture
-    (a title page, "Agenda") keeps its own text."""
     characters = len("".join(text.split()))
     if characters == 0:
         return True
@@ -277,8 +270,6 @@ def _spreadsheet(content: bytes, kind: str) -> Extraction:
 
 
 def _shown(value: object, *, percent: bool = False) -> str:
-    """A cell's value as the sheet shows it: a date without a midnight time, a whole number
-    without `.0`, a percentage-formatted number as a percentage."""
     if value is None:
         return ""
     if isinstance(value, bool):
@@ -295,7 +286,6 @@ def _shown(value: object, *, percent: bool = False) -> str:
 
 
 def _old_cell(cell: Any, datemode: Literal[0, 1]) -> str:
-    """An old Excel (.xls) cell as the sheet shows it; xlrd keeps dates as day numbers."""
     import xlrd
 
     if cell.ctype == xlrd.XL_CELL_DATE:

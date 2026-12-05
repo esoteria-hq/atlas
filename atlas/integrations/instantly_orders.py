@@ -1,38 +1,11 @@
 """Instantly's done-for-you orders through its API v2, in the Atlas-supplied workspace in
 Esoteria's Instantly account
 (docs/adr/2026-10-15-stackless-uses-blitz-for-data-and-instantly-for-mailboxes.md): the pre-warmed
-domains for sale, the free price check of an exact order of them (a simulated order: nothing
-placed, nothing charged), placing it, the orders and ordered mailboxes the workspace lists (how an
-order whose answer was lost is looked for), its sending accounts and whether each can send yet,
-a sending account's names, and cancelling ordered mailboxes when the rep's months end unrenewed.
-
-As Instantly's published API reads (api.instantly.ai/openapi/api_v2.json, read 2026-10-16):
-`POST /dfy-email-account-orders/domains/pre-warmed-up-list` lists the pre-warmed domains for sale
-with each one's mailbox product (`account_type`: 1 Google and 2 AirMail are priced per mailbox a
-month, up to 5 a domain; 3 Microsoft carries 50 to 100 a domain, priced by the domain, which Atlas
-doesn't buy); an empty list is no fault. `POST /dfy-email-account-orders` with `order_type`
-`pre_warmed_up` and `items` of `domain`s orders those domains with the mailboxes Instantly made on
-them (their `accounts` can't be chosen), `simulation: true` only pricing it; its answer says
-whether it was placed and valid (`order_placed`, `order_is_valid`, `order_error`), how many
-mailboxes and domains it holds, the price a mailbox a month and a domain a year, the totals
-(`total_price` is a month of the mailboxes and a year of the domains) and each domain's mailboxes
-(`order_items`). It gives no order id. `GET /dfy-email-account-orders` lists the workspace's orders
-(`domain`, `timestamp_created`, `timestamp_cancelled`) and `GET
-/dfy-email-account-orders/accounts` its ordered mailboxes (`email`, `domain`), both paged by
-`limit` (at most 100) and `starting_after`. `PATCH /accounts/{email}` sets a sending account's
-`first_name` and `last_name`, the name its emails go out under. `GET /accounts` lists the
-workspace's sending accounts (paged the same way), each with `status` (1 active; 2 paused, 3
-paused for maintenance, negative an error), `warmup_status` (1 active; 0 paused, negative banned
-or suspended) and `setup_pending`. Instantly publishes no "warm-up done": a pre-warmed account
-comes warm, so one active, warming healthily and set up is as ready to send as Instantly says.
-`POST /dfy-email-account-orders/accounts/cancel` with `accounts` (their addresses) cancels ordered
-mailboxes, answering the ones it cancelled (`items`, each with its `email` and
-`timestamp_cancelled`); cancelling permanently deletes every Unibox email and conversation of
-theirs at Instantly (developer.instantly.ai/api-reference/dfyemailaccountorder/
-cancel-dfy-email-accounts, read 2026-10-16). Instantly publishes no way to price or renew ordered
-mailboxes: it bills them monthly until they are cancelled.
-Every request goes as `instantly.request` sends it; amounts come back in exact millionths of a
-dollar."""
+domains for sale, the free price check of an exact order, placing it, the orders and mailboxes the
+workspace lists, its sending accounts, and cancelling ordered mailboxes when the user's months end
+unrenewed. Instantly's order answer gives no order id, cancelling a mailbox deletes its Unibox
+mail, and Instantly bills ordered mailboxes monthly until cancelled. Amounts come back in exact
+millionths of a dollar."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -217,8 +190,6 @@ async def _ordered(
     )
     valid = bool(answer.get("order_is_valid"))
     if simulation and valid and any(answer.get(name) is None for name in _PRICES):
-        # Priced at nothing, the quote would undercharge for what Instantly bills; a placed
-        # order is kept as placed whatever its answer left out, charged at its quote's price.
         raise ProviderError("failed", "Instantly left a price out of the order; try again later.")
     return Order(
         placed=bool(answer.get("order_placed")),
@@ -244,7 +215,6 @@ _PRICES = (
 
 
 async def _every(http: httpx.AsyncClient, key: str, path: str) -> list[Json]:
-    """Every item of a list Instantly pages by `starting_after`."""
     items: list[Json] = []
     after: str | None = None
     seen: set[str] = set()
@@ -269,8 +239,6 @@ async def _every(http: httpx.AsyncClient, key: str, path: str) -> list[Json]:
 
 
 def _micro(dollars: object) -> int | None:
-    """Dollars as Instantly writes them (a number), in exact millionths; None when it gave none.
-    Raises ProviderError for one that isn't a number."""
     if dollars is None:
         return None
     try:
