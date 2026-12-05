@@ -2,7 +2,7 @@
 // desktop app (Google, Microsoft, Slack) comes back to this computer's loopback, where the browser
 // is and no engine listens. Main listens there on a port the system picks and hands each return of
 // a consent page it opened on to that Atlas's root, which checks the state and exchanges the code
-// as for a return of its own
+// as for a return of its own, and shows the browser that Atlas's page with its scripts off
 // (docs/adr/2026-12-05-the-app-hands-a-sign-ins-return-on-to-atlas-on-another-computer.md).
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { clientHeaders } from "../shared/client-version";
@@ -24,6 +24,8 @@ export interface SignInRelayPorts {
   connection(): Connection | null;
   fetch(url: string, init: RequestInit): Promise<Response>;
   now(): number;
+  /** A line for the desktop's log; never with a code, a state or an ID. */
+  log(line: string): void;
 }
 
 export interface SignInRelay {
@@ -49,19 +51,35 @@ export function signInRelay(ports: SignInRelayPorts): SignInRelay {
 
   const handOn = async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
     const url = new URL(request.url ?? "/", "http://127.0.0.1");
-    const state = url.searchParams.get("state") ?? "";
-    const sign = expected.get(state);
-    expected.delete(state);
-    if (request.method !== "GET" || url.pathname !== "/" || !sign || sign.until < ports.now()) {
+    const port = request.socket.localPort;
+    const host = request.headers.host;
+    if (
+      request.method !== "GET" ||
+      url.pathname !== "/" ||
+      (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`)
+    ) {
       send(response, 400, EXPIRED);
       return;
     }
+    const state = url.searchParams.get("state") ?? "";
+    const sign = expected.get(state);
+    expected.delete(state);
+    if (!sign || sign.until < ports.now()) {
+      ports.log("[sign-in relay] a return no open sign-in expects was turned away");
+      send(response, 400, EXPIRED);
+      return;
+    }
+    // A redirect would take the code to an address the user never chose.
     const answer = await ports
       .fetch(`${sign.to.serverUrl}/${url.search}`, {
         headers: clientHeaders(sign.to.token),
+        redirect: "error",
         signal: AbortSignal.timeout(HAND_ON_TIMEOUT_MS),
       })
-      .catch(() => null);
+      .catch((error: unknown) => {
+        ports.log(`[sign-in relay] Atlas on the other computer didn't answer: ${why(error)}`);
+        return null;
+      });
     const body = answer ? await answer.text().catch(() => null) : null;
     if (answer === null || body === null) send(response, 502, UNREACHABLE);
     else send(response, answer.status, body);
@@ -106,8 +124,23 @@ export function signInRelay(ports: SignInRelayPorts): SignInRelay {
   };
 }
 
+/** Every page the browser gets here has its scripts off: it shows at this computer's loopback,
+ * and the other computer's Atlas wrote it. */
 function send(response: ServerResponse, status: number, body: string): void {
-  response.writeHead(status, { "Content-Type": "text/html; charset=utf-8" }).end(body);
+  response
+    .writeHead(status, {
+      "Content-Type": "text/html; charset=utf-8",
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
+    })
+    .end(body);
+}
+
+/** What went wrong reaching the other computer, by the error's kind and cause; a fetch's errors
+ * name neither the address's query nor its key. */
+function why(error: unknown): string {
+  if (!(error instanceof Error)) return "unknown error";
+  const cause = error.cause instanceof Error ? ` (${error.cause.message})` : "";
+  return `${error.name}: ${error.message}${cause}`;
 }
 
 /** The browser's page when the relay answers itself, in the look of the engine's

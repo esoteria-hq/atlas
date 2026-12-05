@@ -61,7 +61,12 @@ function esoteriaAppsFile(): string {
 /** Offers the IDs of Esoteria's desktop apps this build carries to the Self-hosted Atlas main's own
  * socket reaches. */
 export function offerEsoteriaAppsOver(engine: EngineClient): void {
-  offerEsoteriaApps(engine, readEsoteriaApps(esoteriaAppsFile()), () => readConnection());
+  offerEsoteriaApps({
+    engine,
+    apps: readEsoteriaApps(esoteriaAppsFile()),
+    connection: () => readConnection(),
+    log: (line) => console.warn(line),
+  });
 }
 
 export interface SelfHosting {

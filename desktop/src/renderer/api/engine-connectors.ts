@@ -7,11 +7,11 @@
 // or for a sign-in by a code to type on the provider's page (GitHub's) that code handed to the
 // drawer, and watched until it lands or comes back unconnected; a
 // key the engine tests and keeps (connection.add_key) and the answers a connection asks for
-// (connection.update); a link for the rep's admin to sign in with instead (connection.invite);
+// (connection.update); a link for the user's admin to sign in with instead (connection.invite);
 // the user's own app with a provider, for an Atlas with no app of Esoteria's there, saved or
 // removed (connector.own_app.save, connector.own_app.remove), or the token it showed pasted where
 // the provider's sign-in can't come back to this Atlas (connector.own_app.connect);
-// removing a connection (connection.remove); switching the rep's one mailbox to another account
+// removing a connection (connection.remove); switching the user's one mailbox to another account
 // (a sign-in beside it, then the old one removed); and the health line: Atlas's AI model when it
 // can't be called (model.health), else the first connection that stopped working, else Atlas's
 // Chrome that can't start (browser.health).
@@ -307,12 +307,16 @@ function signInProvider(c: ConnectorView): Provider {
  * when they come back to the window. */
 const SIGN_IN_POLL_MS = 3_000;
 
-export function engineConnectors(
-  engine: EngineClient,
-  openSignIn: (url: string, own?: OwnSignIn) => Promise<void>,
+export function engineConnectors({
+  engine,
+  openSignIn,
+  signInRelay = async () => null,
+}: {
+  engine: EngineClient;
+  openSignIn: (url: string, own?: OwnSignIn) => Promise<void>;
   /** Where main's sign-in relay listens while Atlas runs on another computer; null otherwise. */
-  signInRelay: () => Promise<number | null> = async () => null,
-): Pick<AtlasSources, EngineServed> {
+  signInRelay?: () => Promise<number | null>;
+}): Pick<AtlasSources, EngineServed> {
   const list = async () => (await engine.request("connector.list", {})).connectors;
   /** A sign-in in the user's browser, or by a code handed to `shown` for the user to type on the
    * provider's page, watched until a connection to `provider` lands (new, or one that changed) or

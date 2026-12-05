@@ -45,12 +45,20 @@ export function readEsoteriaApps(file: string): EsoteriaApps {
 
 /** Offers `apps` to the Self-hosted Atlas `engine` reaches each time its socket opens, and at once
  * when it is open already; an Atlas that refuses or doesn't answer is offered them again at the
- * next opening. Esoteria's server, and a build that carries none, are offered nothing. */
-export function offerEsoteriaApps(
-  engine: Pick<EngineClient, "state" | "onState" | "once">,
-  apps: EsoteriaApps,
-  connection: () => Connection | null,
-): void {
+ * next opening, with a line in the desktop's log. Esoteria's server, and a build that carries
+ * none, are offered nothing. */
+export function offerEsoteriaApps({
+  engine,
+  apps,
+  connection,
+  log,
+}: {
+  engine: Pick<EngineClient, "state" | "onState" | "once">;
+  apps: EsoteriaApps;
+  connection: () => Connection | null;
+  /** A line for the desktop's log, never with an ID. */
+  log: (line: string) => void;
+}): void {
   const offered = NAMES.flatMap((name) => {
     const value = apps[name];
     return value ? [{ name, value }] : [];
@@ -58,7 +66,11 @@ export function offerEsoteriaApps(
   if (offered.length === 0) return;
   const offer = (state: string) => {
     if (state === "open" && connection()?.selfHosted)
-      void engine.once("connector.built_in.offer", { apps: offered }).catch(() => undefined);
+      void engine
+        .once("connector.built_in.offer", { apps: offered })
+        .catch(() =>
+          log("[main] Atlas didn't take the built-in apps offered; offering again next time"),
+        );
   };
   engine.onState(offer);
   offer(engine.state);

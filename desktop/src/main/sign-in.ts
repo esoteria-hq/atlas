@@ -273,8 +273,7 @@ export async function opensAsSignIn(
  * opens before the browser does, so its return can come back through the sign-in relay. */
 export async function openSignIn(
   url: string,
-  own?: OwnSignIn,
-  relay?: Pick<SignInRelay, "expect">,
+  { own, relay }: { own?: OwnSignIn; relay?: Pick<SignInRelay, "expect"> } = {},
 ): Promise<void> {
   if (!(await opensAsSignIn(url, own)))
     throw new Error("Atlas only opens a provider's sign-in page.");
@@ -308,14 +307,14 @@ export function answerSignIn(signIn: SignInState): void {
     },
     cancel: () => browserSignIn?.abort(),
   });
-  // While Atlas runs on another computer, a built-in app's sign-in comes back here.
   const relay = signInRelay({
     connection: () => readConnection(),
     fetch: (url, init) => fetch(url, init),
     now: Date.now,
+    log: (line) => console.warn(line),
   });
   answer(openSignInEdge, {
-    openSignIn: (_event, url: string, own?: OwnSignIn) => openSignIn(url, own, relay),
+    openSignIn: (_event, url: string, own?: OwnSignIn) => openSignIn(url, { own, relay }),
   });
   answer(signInRelayEdge, { signInRelay: () => relay.port() });
 }

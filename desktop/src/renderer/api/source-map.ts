@@ -255,11 +255,11 @@ export function sourcesFor({
   const by = <G extends Group>(group: G): ServerOf<G> => served[group] ?? SERVED[group][build];
   const wiring: Wiring = {
     engine,
-    connectors: engineConnectors(
+    connectors: engineConnectors({
       engine,
-      (...page) => window.atlas.openSignIn(...page),
-      () => window.atlas.signInRelay(),
-    ),
+      openSignIn: (...page) => window.atlas.openSignIn(...page),
+      signInRelay: () => window.atlas.signInRelay(),
+    }),
   };
   return {
     ...GROUPS.chat[by("chat")](wiring),

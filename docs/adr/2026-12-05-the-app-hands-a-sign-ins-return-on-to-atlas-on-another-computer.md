@@ -28,8 +28,11 @@ offers only "Use your own Google app".
 - **It hands on only a sign-in the engine started for this app.** Main expects a return only with
   the state of a consent page it opened in the user's browser, for that page's 10 minutes, once. A
   return to `/` with that state goes, its query unchanged, to the engine's root at the address and
-  with the key client.json named when the page opened, and the browser shows the engine's page.
-  Any other path, an unknown state and a second use get the expired-link page and reach nothing.
+  with the key client.json named when the page opened, and the browser shows the engine's page
+  with its scripts off. Any other path or method, a Host other than `127.0.0.1` or `localhost` at
+  the relay's port, an unknown state and a second use get the expired-link page and reach
+  nothing; the first three leave the sign-in waiting for its real return. The relay never follows
+  a redirect from the engine, and logs a failure without its code or state.
   The engine still checks the state and holds the PKCE verifier and the client's secret, so the
   relay passes a code it can't exchange itself.
 - **Linear's one click stays on Atlas's own computer.** Esoteria's Linear app is registered at port
@@ -38,11 +41,15 @@ offers only "Use your own Google app".
   sign-in by code comes back nowhere and works from any computer as it is.
 - **The signed Mac app offers its IDs to the Self-hosted Atlas it connects to.** Each time main's
   own socket opens to a Self-hosted Atlas, main sends the IDs the build carries
-  (`connector.built_in.offer`). The engine keeps each name that neither its environment nor its key
-  file holds yet in the key file, as the installer does (0600, every other line byte for byte),
-  never replacing one, and sets that connector up at once. It reads the key file for them at its
-  next start too, so an engine whose service doesn't load the file keeps them. Neither side logs
-  them; the engine's log redacts them as it does every secret it reads.
+  (`connector.built_in.offer`). For each name that neither its environment nor a line of its own
+  in the key file holds, the engine keeps the ID in the key file under the name with `_OFFERED`
+  after it, as the installer writes (0600, every other line byte for byte), and sets that
+  connector up at once. A later offer replaces that line, so an ID Esoteria rotates reaches every
+  Atlas the app connects to; a line under the name itself, the user's or the installer's, always
+  wins and is never replaced, and the offer's own name never reaches the engine's environment. It
+  reads the key file for them at its next start too, so an engine whose service doesn't load the
+  file keeps them. Neither side logs them; the engine's log redacts them as it does every secret
+  it reads.
 
 ## Considered options
 
