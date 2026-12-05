@@ -1654,7 +1654,11 @@ install() {
   if [ "$browser" = yes ]; then run_atlas_chrome; else stop_atlas_chrome; fi
   start_service
   wait_for_engine
-  say_note "The engine answers on 127.0.0.1:$port."
+  if [ -n "$listen" ]; then
+    say_note "The engine answers on $listen:$port, and on this computer at 127.0.0.1:$port."
+  else
+    say_note "The engine answers on 127.0.0.1:$port."
+  fi
   if [ "$os" = macos ]; then get_mac_app; else get_linux_app; fi
   next_steps
   show_connect_code

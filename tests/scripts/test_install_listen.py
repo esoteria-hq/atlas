@@ -45,6 +45,9 @@ def test_listen_serves_on_every_address_and_prints_the_connect_code(tmp_path: Pa
         in linux.log()
     )
     assert CODE in installed.stdout.splitlines()
+    assert "The engine answers on 192.168.1.20:8700, and on this computer at 127.0.0.1:8700." in (
+        installed.stdout
+    )
     assert '"server_url": "http://127.0.0.1:8700"' in (linux.atlas_home / "client.json").read_text()
     assert files_holding(linux, CODE) == []
 
