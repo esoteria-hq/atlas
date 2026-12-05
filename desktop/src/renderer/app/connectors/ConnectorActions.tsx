@@ -88,9 +88,10 @@ export function ConnectorActions({
         ))}
       </ul>
       <p className="m-0 text-faint text-ink-3">
-        Switch off what Atlas shouldn't do here. Auto-review lets a check look at each change first;
-        Always allow skips it; Needs approval always brings it to you on a card. Payments, deletes,
-        access changes and sends to many people always come to you.
+        Switch off what Atlas shouldn't do here. Auto-review lets a check look at each change first.
+        Always allow skips it, except a send once Atlas has read an email, web page or file in that
+        chat, or started the work itself. Needs approval always brings it to you on a card.
+        Payments, deletes, access changes and sends to many people always come to you.
       </p>
     </PanelGroup>
   );
@@ -160,8 +161,9 @@ function ActionRow({ view, action }: { view: PermissionLevelsView; action: Conne
             disabled={busy}
             onChange={(e) => void save({ drafts_off: e.target.checked })}
           />
-          Drafts off: send without showing you a draft first. Auto Review still checks each send
-          unless this action is on Always allow.
+          Drafts off: send without showing you a draft first. Auto Review still checks each send. On
+          Always allow it checks a send only once Atlas has read an email, web page or file in that
+          chat, or started the work itself.
         </label>
       )}
     </li>
