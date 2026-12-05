@@ -5,6 +5,7 @@
 // the eye, since each row's label and description say every column.
 import { cn } from "../../../lib/utils";
 import { ROVING_ROW } from "../../../components/use-roving-list";
+import { inSentence } from "../../../lib/time";
 import { dayOf, fmtAmount, stageWord } from "../../rolodex";
 import type { DealRow } from "./board-data";
 import { DEALS } from "./board-words";
@@ -36,8 +37,7 @@ function dayAt(now: number): string {
 /** When it is due to close, in words ("Closes Dec 20", "Closes today"); null for no close date. */
 function closeWords(close: string | null, now: number): string | null {
   if (!close) return null;
-  const label = dayOf(close, now);
-  const day = label === "Today" || label === "Yesterday" ? label.toLowerCase() : label;
+  const day = inSentence(dayOf(close, now));
   return close < dayAt(now) ? DEALS.closed(day) : DEALS.closes(day);
 }
 

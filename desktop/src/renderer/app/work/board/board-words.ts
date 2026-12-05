@@ -125,8 +125,6 @@ export const OPEN = {
   them: "Them",
   nobody: "No one",
   today: "Today",
-  todayWord: "today",
-  tomorrowWord: "tomorrow",
   days: (n: number) => (n === 1 ? "1 day" : `${n} days`),
   lookAgain: (when: string) => `Atlas looks again ${when}`,
   wasDue: (day: string) => `Was due ${day}`,
