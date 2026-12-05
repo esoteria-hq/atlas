@@ -139,6 +139,9 @@ const MEANING = {
     // dot, and the edge of its card on Connectors, built-in and custom alike.
     ["renderer/app/connectors/connector-parts.tsx", 2],
     ["renderer/app/connectors/ConnectedList.tsx", 1],
+    // A deal gone quiet on Sales' Deals: its `Gone quiet` pill, red in the developer's approved
+    // Work design (spec story 20: which deals are moving and which have gone quiet).
+    ["renderer/app/work/board/DealsTable.tsx", 2],
     // Disconnect, the key that stops Atlas reading an app (ESO-429, red in the developer's design):
     // the `.btn-sever` rule alone, its words, edge, hover wash and focus ring.
     ["renderer/components/ui/paper.css", 6],
