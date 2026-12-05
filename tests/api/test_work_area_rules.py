@@ -2,8 +2,9 @@
 routine, a run by the skill it loads, a card by the business category of the app it acts in, and a
 card in mail, calendar or chat by the Rolodex relationship of the person it reaches. What each rule
 places is read back as the desktop reads it (`task.list`, `approval.list`, `trail.list`,
-`routine.list`), and `financial.summary { area }` counts only that area's money. A card keeps the
-area its own rules give it, whatever its chat's, and takes its chat's when they give none."""
+`routine.list`), and `financial.summary { area }` counts only that area's money. A card in a chat
+the user started from an area page is that area's; any other card keeps the area its own rules
+give it, whatever its chat's, and takes its chat's when they give none."""
 
 import sqlite3
 import time
@@ -247,7 +248,8 @@ def test_the_first_rule_that_answers_keeps_the_chat(fake_openai: FakeOpenAI, rpc
 
     assert _task_areas(rpc, from_finance) == {"finance"}
     assert _task_areas(rpc, by_skill) == {"sales"}
-    assert _card_area(rpc, to_vendor) == _card_area(rpc, also_to_vendor) == "operations"
+    assert _card_area(rpc, to_vendor) == "finance", "the area the user chose beats the card's own"
+    assert _card_area(rpc, also_to_vendor) == "operations"
 
 
 def test_financial_summary_counts_only_the_areas_money(rpc: Rpc) -> None:
@@ -292,6 +294,30 @@ def test_each_card_in_one_chat_keeps_its_own_area(fake_openai: FakeOpenAI, rpc: 
     done = {r["id"]: r["area"] for r in rpc.call("trail.list")["records"]}
 
     assert (done[f"card:{email}"], done[f"card:{memo}"]) == ("sales", "finance")
+
+
+def test_a_card_keeps_its_own_area_in_a_chat_atlas_placed_and_the_users_in_one_they_placed(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    person("Priya Shah", "priya@northwind.io", relationship="prospect")
+    placed = _chat(fake_openai, rpc, ToolCall("Skill", {"name": "prospecting"}))
+    from_finance = _chat(fake_openai, rpc, area="finance")
+
+    made = {
+        (chat, kind): _card(chat, kind, payload)
+        for chat in (placed, from_finance)
+        for kind, payload in tuple[tuple[CardKind, Json], ...](
+            (("email.send", _email("priya@northwind.io")), ("finance.write", _MEMO))
+        )
+    }
+    listed = {c["id"]: c["area"] for c in rpc.call("approval.list")["cards"]}
+
+    assert {key: listed[card] for key, card in made.items()} == {
+        (placed, "email.send"): "sales",
+        (placed, "finance.write"): "finance",
+        (from_finance, "email.send"): "finance",
+        (from_finance, "finance.write"): "finance",
+    }
 
 
 def test_a_runs_cards_keep_their_own_areas_on_its_card(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
@@ -347,11 +373,11 @@ def test_a_card_its_own_rules_place_nowhere_takes_its_chats_area(
 def test_financial_summary_counts_a_cards_money_in_its_own_area(rpc: Rpc) -> None:
     person("Ingrid Halvard", "ingrid@halvard.no", relationship="prospect")
     with closing(db.connect()) as database:
-        sessions.create_session(database, "from-finance", source="chat", model="test", now=0)
-        chat_areas.started_from(database, "from-finance", area="finance", starter=None)
+        sessions.create_session(database, "placed", source="chat", model="test", now=0)
+        chat_areas.place(database, "placed", "finance")
         card = approvals.create_card(
             database,
-            session_id="from-finance",
+            session_id="placed",
             tool_call_id="quote",
             connection_id=None,
             account="dana@northwind.io",
