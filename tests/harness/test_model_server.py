@@ -9,8 +9,14 @@ import pytest
 from pydantic import SecretStr
 
 from atlas.harness import own_model
-from atlas.harness.model_server import LEAST_WINDOW, ServerUnfit, ServerUnreached, check
-from atlas.model_providers import ServerModel, server_address
+from atlas.harness.model_server import (
+    GOOD_WINDOW,
+    LEAST_WINDOW,
+    ServerUnfit,
+    ServerUnreached,
+    check,
+)
+from atlas.model_providers import PROVIDERS, SERVER_MODELS, ServerModel, server_address
 from tests.fakes.fake_model_server import FakeModelServer, Served
 
 pytestmark = pytest.mark.anyio
@@ -151,6 +157,17 @@ async def test_a_model_whose_own_window_is_too_small_says_to_choose_another(
         ServerUnfit, match=r"smollm2:135m holds at most 8,192 tokens.*Choose a model"
     ):
         await check(server_address("http://127.0.0.1:11434"), "smollm2:135m", NO_KEY)
+
+
+@pytest.mark.parametrize("model", PROVIDERS["model-server"].models)
+async def test_every_model_settings_offers_passes_the_check_in_the_window_it_says_to_set(
+    server: FakeModelServer, model: str
+) -> None:
+    server.models[model] = Served(window=GOOD_WINDOW, trained=SERVER_MODELS[model])
+
+    found = await check(server_address("http://127.0.0.1:11434"), model, NO_KEY)
+
+    assert found.acts and found.window is not None and found.window >= LEAST_WINDOW
 
 
 async def test_a_server_without_the_responses_api_says_which_versions_have_it(

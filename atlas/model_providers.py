@@ -34,6 +34,18 @@ type KeyHeader = Literal["bearer", "x-api-key", "x-goog-api-key"]
 type PromptSize = Literal["full", "slim"]
 
 
+# The models Settings offers for the user's own server, by Ollama's names, the first its
+# default, each with the window it was trained for: the check refuses a model trained for less
+# than Atlas's instructions need (`harness.model_server.LEAST_WINDOW`). Read on 2026-12-05 from
+# each tag's GGUF header in Ollama's registry (`<architecture>.context_length`, what Ollama's
+# `/api/show` reports), and from its ollama.com/library page.
+SERVER_MODELS: dict[str, int] = {
+    "qwen3:8b": 40_960,
+    "qwen3:4b": 262_144,
+    "gpt-oss:20b": 131_072,
+}
+
+
 @dataclass(frozen=True)
 class BusyTries:
     """The calls Atlas makes, the first included, while the model answers that it is too busy
@@ -175,7 +187,7 @@ PROVIDERS: dict[ProviderName, Provider] = {
     # The user's own server: Ollama (0.13.3 and later), LM Studio (0.3.29 and later), llama.cpp's
     # llama-server and vLLM serve the Responses API at /v1, stateless with `store: false`; most
     # take no key. Its address and what its check found are kept with the model. The models
-    # offered are Ollama's names for small ones that call tools (ollama.com/library).
+    # offered are `SERVER_MODELS`.
     "model-server": Provider(
         "model-server",
         "Your model server",
@@ -184,7 +196,7 @@ PROVIDERS: dict[ProviderName, Provider] = {
         None,
         "bearer",
         "/models",
-        ("qwen3:8b", "qwen3:4b", "gpt-oss:20b"),
+        tuple(SERVER_MODELS),
         131_072,
         None,
         prompt="slim",
