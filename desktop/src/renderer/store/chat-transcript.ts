@@ -1,4 +1,5 @@
 // The chat store's transcript: what the user sees in the open session, and every change made to it.
+// A reply's parts are Atlas's messages, its cards and the user's corrections (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 import { atom } from "nanostores";
 import type {
   ApprovalCard,

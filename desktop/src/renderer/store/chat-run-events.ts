@@ -1,4 +1,5 @@
 // The chat store's run-event listener: which run events change the streaming reply and the transcript.
+// A chat's run sends only its messages, cards and ending (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 import type { RunStatus, SessionEvent } from "../../contract/generated";
 import { askedCardOf } from "../api/asked-cards";
 import { ERRORS, isStreaming, type Transcript } from "./chat-transcript";

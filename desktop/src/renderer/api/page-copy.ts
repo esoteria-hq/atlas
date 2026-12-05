@@ -1,4 +1,5 @@
 // The page copy (GLOSSARY.md): what each page last showed, kept on this computer so the next window opens with it.
+// Only the desktop keeps one: the website's key isn't the page's to read (docs/adr/2026-10-17-the-website-keeps-its-key-in-a-cookie.md).
 import {
   type DehydratedState,
   dehydrateQuery,

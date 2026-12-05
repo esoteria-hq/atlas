@@ -1,5 +1,6 @@
 // What Atlas remembers, as the Memory page shows it (ported from old Atlas
 // apps/desktop/src/renderer/lib/api/memory.ts).
+// The LLM wiki's pages never show here (docs/adr/2026-10-12-the-app-never-shows-the-llm-wiki-skills-or-projects.md).
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import {
   type ArchivedLine as WireArchivedLine,
