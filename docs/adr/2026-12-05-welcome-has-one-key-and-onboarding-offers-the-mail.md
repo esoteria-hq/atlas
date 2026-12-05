@@ -26,8 +26,12 @@ asked them to connect their email. The developer approved this design on 2026-12
   Connect your mail and calendar follows Which AI and comes before Let Atlas in (on Linux, before
   Home). Each row's Connect starts the sign-in Connectors uses, straight to the provider and back
   to this computer. A connected row says Connected and as whom. Where no built-in app signs in (a
-  fork's build, or Esoteria's server) there is no step, as Connect would first need the user's own
-  app.
+  fork's build, or Esoteria's server) a provider not yet connected has no row, as Connect would
+  first need the user's own app, whose setup belongs to Connectors.
+- **A connected provider always has its row.** Google or Microsoft already connected, through the
+  built-in app or the user's own, shows as Connected with its account, so a user who set up their
+  own app sees their mail is in place. The step shows while any provider has a row, and is skipped
+  when none has.
 - **Nothing is kept for the step.** Not now and Next both go on. Onboarding reads its steps from
   the engine, as Which AI does (`app/onboarding/steps.ts`). A window reopened before onboarding
   finishes offers the step again, and finishing onboarding is already kept.
@@ -40,6 +44,9 @@ asked them to connect their email. The developer approved this design on 2026-12
 - **Make Continue with Google connect Gmail.** One press would do both, but the user would sign in
   before Atlas is set up and before it has an AI, and Google's unverified-app warning would be the
   first thing they see.
+- **Show the step only where a built-in app signs in.** A user who connected Google through their
+  own app, on a build without Esoteria's, would never see that onboarding knows their mail is
+  connected, and the rule would turn on how the mail was connected, which the user can't see.
 - **Remember a skipped step.** It saves one screen only when the window closes between that step
   and the end of onboarding, at the cost of a stored value with an owner.
 

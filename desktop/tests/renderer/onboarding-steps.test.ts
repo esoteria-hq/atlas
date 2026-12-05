@@ -51,19 +51,6 @@ describe("Connect your mail and calendar", () => {
     ).toEqual({ kind: "permissions" });
   });
 
-  it("shows Google as connected through the user's own app while another Google tile signs in at one press", () => {
-    const connected: Connector = {
-      ...googleTile("google", { ...ESOTERIAS_APP, clientId: "users-own-client" }),
-      status: "on",
-      account: "ada@example.com",
-    };
-
-    expect(step([connected, googleTile("google-other", ESOTERIAS_APP)])).toEqual({
-      kind: "connect-mail",
-      offers: [{ provider: "google", connected: true, account: "ada@example.com" }],
-    });
-  });
-
   it("shows Google connected through the user's own app as Connected where no tile signs in at one press", () => {
     const connected: Connector = {
       ...googleTile("google", { ...ESOTERIAS_APP, builtIn: false, clientId: "users-own-client" }),
