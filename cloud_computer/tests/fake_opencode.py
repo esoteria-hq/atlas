@@ -15,6 +15,8 @@ import subprocess
 import sys
 import threading
 import time
+from collections.abc import Generator
+from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
@@ -26,7 +28,7 @@ SESSIONS: dict[str, dict[str, Any]] = (
 )
 for _each in SESSIONS.values():
     _each.update(running=False, interrupted=False, inbox=[])
-LOCK = threading.Lock()
+_LOCK = threading.Lock()
 LISTENERS: list[queue.Queue[dict[str, Any]]] = []
 SHOT = bytes.fromhex("89504e470d0a1a0a") + b"shot"
 CONFIG = json.loads(os.environ.get("OPENCODE_CONFIG_CONTENT") or "{}")
@@ -46,7 +48,17 @@ PROMPT_FIELDS = {"id", "text", "files", "agents", "skills", "metadata", "deliver
 _STEP = 0.05
 
 
-def _keep() -> None:
+class _Held:
+    """The sessions' lock, held: `_locked` makes one, and a step that takes it runs inside it."""
+
+
+@contextmanager
+def _locked() -> Generator[_Held]:
+    with _LOCK:
+        yield _Held()
+
+
+def _keep(held: _Held) -> None:
     os.makedirs(os.path.dirname(KEPT), exist_ok=True)
     kept = {
         key: {k: v for k, v in each.items() if k not in ("running", "interrupted", "inbox")}
@@ -62,22 +74,22 @@ def _publish(kind: str, session: str, **data: Any) -> None:
         listener.put(event)
 
 
-def _said(session: dict[str, Any], message: dict[str, Any]) -> None:
+def _said(held: _Held, session: dict[str, Any], message: dict[str, Any]) -> None:
     session["messages"].append({"id": f"msg_{time.time_ns()}", **message})
-    _keep()
+    _keep(held)
 
 
-def _deliver(key: str, session: dict[str, Any], item: dict[str, Any]) -> None:
+def _deliver(held: _Held, key: str, session: dict[str, Any], item: dict[str, Any]) -> None:
     session["inbox"].remove(item)
-    _said(session, {"type": "user", "text": item["text"], "files": item.get("files", [])})
+    _said(held, session, {"type": "user", "text": item["text"], "files": item.get("files", [])})
     _publish("session.inbox.delivered", key, inboxID=item["id"])
 
 
 def _steered(key: str, session: dict[str, Any]) -> dict[str, Any] | None:
-    with LOCK:
+    with _locked() as held:
         steer = next((each for each in session["inbox"] if each["delivery"] == "steer"), None)
         if steer is not None:
-            _deliver(key, session, steer)
+            _deliver(held, key, session, steer)
         return steer
 
 
@@ -85,12 +97,12 @@ def _execute(key: str) -> None:
     session = SESSIONS[key]
     _publish("session.execution.started", key)
     while True:
-        with LOCK:
+        with _locked() as held:
             if not session["inbox"]:
-                _idle(session, "succeeded")
+                _idle(held, session, "succeeded")
                 break
             item = session["inbox"][0]
-            _deliver(key, session, item)
+            _deliver(held, key, session, item)
         text = item["text"]
         while "SLOW" in text and not session["interrupted"]:
             time.sleep(_STEP)
@@ -98,22 +110,25 @@ def _execute(key: str) -> None:
                 text = steer["text"]
         time.sleep(_STEP)
         if session["interrupted"]:
-            with LOCK:
-                _idle(session, "interrupted")
+            with _locked() as held:
+                _idle(held, session, "interrupted")
             break
         if "FAIL" in text:
-            with LOCK:
+            with _locked() as held:
                 unreachable = {"type": "provider.transport", "message": "ECONNREFUSED: no model."}
-                _idle(session, "failed", unreachable)
+                _idle(held, session, "failed", unreachable)
             break
         _reply(key, session, text, item.get("files", []))
     _publish(f"session.execution.{session['outcome']}", key)
 
 
-def _idle(session: dict[str, Any], outcome: str, error: dict[str, str] | None = None) -> None:
-    _said(session, {"type": "idle", "outcome": outcome, **({"error": error} if error else {})})
+def _idle(
+    held: _Held, session: dict[str, Any], outcome: str, error: dict[str, str] | None = None
+) -> None:
+    said = {"type": "idle", "outcome": outcome, **({"error": error} if error else {})}
+    _said(held, session, said)
     session.update(running=False, interrupted=False, outcome=outcome)
-    _keep()
+    _keep(held)
 
 
 def _reply(key: str, session: dict[str, Any], text: str, files: list[dict[str, Any]]) -> None:
@@ -166,8 +181,9 @@ def _reply(key: str, session: dict[str, Any], text: str, files: list[dict[str, A
             "content": [{"type": "text", "text": ran.stdout + ran.stderr}],
         },
     }
-    with LOCK:
+    with _locked() as held:
         _said(
+            held,
             session,
             {
                 "type": "assistant",
@@ -219,7 +235,7 @@ class Handler(BaseHTTPRequestHandler):
         if parts == ["api", "event"]:
             return self._events()
         if parts == ["api", "session", "active"]:
-            with LOCK:
+            with _locked():
                 running = {
                     k: {"type": "running"} for k, each in SESSIONS.items() if each["running"]
                 }
@@ -235,7 +251,7 @@ class Handler(BaseHTTPRequestHandler):
                 200, {"data": {"id": parts[2], "agent": session["agent"], "outcome": outcome}}
             )
         if parts[3] == "inbox":
-            with LOCK:
+            with _locked():
                 return self._answer(200, {"data": list(session["inbox"])})
         if parts[3] == "message":
             return self._messages(session, asked)
@@ -247,7 +263,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._answer(400, {"_tag": "InvalidCursorError"})
         assert "cursor" in asked or asked.get("order") == "asc", asked
         start, limit = int(asked.get("cursor") or 0), int(asked.get("limit") or 50)
-        with LOCK:
+        with _locked():
             page = session["messages"][start : start + limit]
         self._answer(200, {"data": page, "cursor": {"next": str(start + len(page))}})
 
@@ -284,7 +300,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._answer(400, {"error": f"unknown fields {set(body) - SESSION_FIELDS}"})
             key = f"ses_{len(SESSIONS) + 1}"
             directory = body["location"]["directory"]
-            with LOCK:
+            with _locked() as held:
                 SESSIONS[key] = {
                     "directory": directory,
                     "agent": body.get("agent") or "build",
@@ -293,7 +309,7 @@ class Handler(BaseHTTPRequestHandler):
                     "interrupted": False,
                     "inbox": [],
                 }
-                _keep()
+                _keep(held)
             return self._answer(200, {"data": {"id": key, "agent": SESSIONS[key]["agent"]}})
         session = SESSIONS.get(parts[2]) if len(parts) == 4 else None
         if session is None:
@@ -315,7 +331,7 @@ class Handler(BaseHTTPRequestHandler):
             "files": body.get("files", []),
             "delivery": body.get("delivery") or "steer",
         }
-        with LOCK:
+        with _locked():
             session["inbox"].append(item)
             idle = not session["running"]
             session["running"] = True

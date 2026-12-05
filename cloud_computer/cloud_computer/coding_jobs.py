@@ -12,7 +12,15 @@ from pathlib import Path
 from typing import Any, cast
 
 from cloud_computer.coding_files import Delivered, shown, told, with_temporary_folder
-from cloud_computer.coding_receipts import ENDED, LOST, UNEXPECTED, Receipts, answer
+from cloud_computer.coding_receipts import (
+    ENDED,
+    LOST,
+    UNEXPECTED,
+    Held,
+    JobLocks,
+    Receipts,
+    answer,
+)
 from cloud_computer.contracts import ManagedCommand, ManagedRunRequest
 from cloud_computer.contracts_coding import (
     CodingDump,
@@ -67,7 +75,7 @@ class CodingJobs:
         self._ready_within = ready_within
         self._waiting: dict[str, list[dict[str, Any]]] = {}
         self._interrupting: set[str] = set()
-        self._locks: dict[str, asyncio.Lock] = {}
+        self._locks = JobLocks()
 
     async def start(self, request: CodingJobStart) -> CodingJob:
         """Start the job, or answer its receipt when this very start came before."""
@@ -107,46 +115,45 @@ class CodingJobs:
     async def reply(self, request: CodingJobReply) -> CodingJob:
         """Tell the job `request`'s follow-up as its mode says; one told while the job's end is
         being written waits for that end and serves OpenCode again."""
-        async with self._lock(request.job_id):
-            return await self._replied(request)
-
-    async def _replied(self, request: CodingJobReply) -> CodingJob:
         receipts = self._receipts
-        record = receipts.taken_over(request) if request.from_task_id else receipts.owned(request)
-        if record["state"] in ENDED and request.model_relay is None:
-            raise Conflict("The job has ended: a follow-up needs its model relay again.")
-        handed = receipts.handed(request, Path(record["directory"]))
-        message: dict[str, Any] = {"text": told(request.text, handed), "files": shown(handed)}
-        if record["state"] in ENDED:
-            relay = request.model_relay
-            assert relay is not None
-            record.update(ended_at=None, error=None)
-            receipts.take_turn(
-                record, lambda: self._turn(request.job_id, message, relay, request.secrets)
+        async with self._locks.hold(request.job_id):
+            record = (
+                receipts.taken_over(request) if request.from_task_id else receipts.owned(request)
             )
+            if record["state"] in ENDED and request.model_relay is None:
+                raise Conflict("The job has ended: a follow-up needs its model relay again.")
+            handed = receipts.handed(request, Path(record["directory"]))
+            message: dict[str, Any] = {"text": told(request.text, handed), "files": shown(handed)}
+            if record["state"] in ENDED:
+                relay = request.model_relay
+                assert relay is not None
+                record.update(ended_at=None, error=None)
+                receipts.take_turn(
+                    record, lambda: self._turn(request.job_id, message, relay, request.secrets)
+                )
+                return answer(record)
+            if record["state"] in ("waiting", "starting"):
+                self._waiting.setdefault(request.job_id, []).append(message)
+                return answer(record)
+            server, session = _server(record), str(record["session"])
+            assert server is not None
+            try:
+                if request.mode == "interrupt":
+                    self._interrupting.add(request.job_id)
+                    await server.interrupt(session)
+                delivery = "steer" if request.mode == "steer" else "queue"
+                await server.prompt(session, message["text"], message["files"], delivery)
+            except OpenCodeDown as down:
+                logger.warning("coding job %s didn't take a follow-up: %s", request.job_id, down)
+                raise Conflict(NO_FOLLOW_UP) from down
+            finally:
+                self._interrupting.discard(request.job_id)
             return answer(record)
-        if record["state"] in ("waiting", "starting"):
-            self._waiting.setdefault(request.job_id, []).append(message)
-            return answer(record)
-        server, session = _server(record), str(record["session"])
-        assert server is not None
-        try:
-            if request.mode == "interrupt":
-                self._interrupting.add(request.job_id)
-                await server.interrupt(session)
-            delivery = "steer" if request.mode == "steer" else "queue"
-            await server.prompt(session, message["text"], message["files"], delivery)
-        except OpenCodeDown as down:
-            logger.warning("coding job %s didn't take a follow-up: %s", request.job_id, down)
-            raise Conflict(NO_FOLLOW_UP) from down
-        finally:
-            self._interrupting.discard(request.job_id)
-        return answer(record)
 
     async def cancel(self, request: CodingJobRequest) -> CodingJob:
         """Stop the job's turn and end it stopped; a job that ended first, its end written while
         the cancel waited, answers that end."""
-        async with self._lock(request.job_id):
+        async with self._locks.hold(request.job_id) as held:
             record = self._receipts.owned(request)
             if record["state"] in ENDED:
                 return answer(record)
@@ -154,10 +161,10 @@ class CodingJobs:
             record = self._receipts.owned(request)
             if record["state"] in ENDED:
                 return answer(record)
-            await self._stopped(record)
+            await self._stopped(held, record)
             return answer(record)
 
-    async def _stopped(self, record: dict[str, Any]) -> None:
+    async def _stopped(self, held: Held, record: dict[str, Any]) -> None:
         messages: list[dict[str, Any]] = []
         if (server := _server(record)) is not None and record["session"]:
             try:
@@ -165,7 +172,7 @@ class CodingJobs:
                 messages = await server.messages(str(record["session"]))
             except OpenCodeDown:
                 pass
-        await self._end(record, "stopped", messages)
+        await self._end(held, record, "stopped", messages)
 
     def recover(self) -> None:
         """Watch again the jobs a restart left working; one left starting never got its server."""
@@ -176,10 +183,10 @@ class CodingJobs:
         await self._receipts.aclose()
 
     async def _failed(self, job_id: str) -> None:
-        async with self._lock(job_id):
+        async with self._locks.hold(job_id) as held:
             record = self._receipts.loaded(job_id)
             if record["state"] not in ENDED:
-                await self._end(record, "failed", [], error=UNEXPECTED)
+                await self._end(held, record, "failed", [], error=UNEXPECTED)
 
     async def _first(
         self, record: dict[str, Any], request: CodingJobStart, message: dict[str, Any]
@@ -187,10 +194,10 @@ class CodingJobs:
         try:
             before = await self._receipts.prepare(record)
         except FileRefusal as refused:
-            async with self._lock(request.job_id):
-                await self._end(record, "failed", [], error=str(refused))
+            async with self._locks.hold(request.job_id) as held:
+                await self._end(held, record, "failed", [], error=str(refused))
             return
-        async with self._lock(request.job_id):
+        async with self._locks.hold(request.job_id):
             record.update(before=before, prepared=True)
             self._receipts.save(record)
         assert request.model_relay is not None
@@ -217,10 +224,10 @@ class CodingJobs:
                 if isinstance(down, _NotStarted)
                 else NOT_TAKEN
             )
-            async with self._lock(job_id):
-                await self._end(record, "failed", [], error=error)
+            async with self._locks.hold(job_id) as held:
+                await self._end(held, record, "failed", [], error=error)
             return
-        async with self._lock(job_id):
+        async with self._locks.hold(job_id):
             record.update(session=session, state="working")
             self._receipts.save(record)
             for waited in self._waiting.pop(job_id, []):
@@ -272,11 +279,11 @@ class CodingJobs:
             ran = await self._command(record)
             if ran is None or ran.status != "running":
                 state = "stopped" if ran is not None and ran.status == "stopped" else "unknown"
-                async with self._lock(job_id):
+                async with self._locks.hold(job_id) as held:
                     record = self._receipts.loaded(job_id)
                     if record["state"] not in ENDED:
                         error = None if state == "stopped" else LOST
-                        await self._end(record, state, [], error=error)
+                        await self._end(held, record, state, [], error=error)
                 return
             server = _server(record)
             assert server is not None
@@ -295,34 +302,34 @@ class CodingJobs:
                 return
 
     async def _settled(self, job_id: str, news: Outcome) -> bool:
-        async with self._lock(job_id):
+        async with self._locks.hold(job_id) as held:
             record = self._receipts.loaded(job_id)
             if record["state"] in ENDED:
                 return True
             server = _server(record)
             assert server is not None
-            settled: Outcome | None = news
-            with contextlib.suppress(OpenCodeDown):
-                settled = await server.settled(str(record["session"]))
+            session = str(record["session"])
+            settled = await _still_settled(held, server, session, news)
             if settled is None:
                 return False
             try:
-                messages = await server.messages(str(record["session"]))
+                messages = await server.messages(session)
             except OpenCodeDown:
                 messages = []
             error = _error(messages) if settled == "failed" else None
-            await self._end(record, _ENDS[settled], messages, error=error)
+            await self._end(held, record, _ENDS[settled], messages, error=error)
             return True
 
     async def _end(
         self,
+        held: Held,
         record: dict[str, Any],
         state: str,
         messages: list[dict[str, Any]],
         *,
         error: str | None = None,
     ) -> None:
-        if self._waiting.pop(record["job_id"], None) and state != "done":
+        if self._waiting.pop(held.job_id, None) and state != "done":
             error = f"{error or ''}{UNTOLD}".strip()
         await self._receipts.end(record, state, messages, error=error)
         if (server := record.get("server")) is not None:
@@ -334,11 +341,19 @@ class CodingJobs:
         server = record.get("server")
         return await self._receipts.command(record, None if server is None else server["command"])
 
-    def _lock(self, job_id: str) -> asyncio.Lock:
-        return self._locks.setdefault(job_id, asyncio.Lock())
-
 
 class _NotStarted(OpenCodeDown): ...
+
+
+async def _still_settled(
+    held: Held, server: OpenCode, session: str, news: Outcome
+) -> Outcome | None:
+    """How the turn settled, asked again once the job's lock is `held`: `news` came before it, and
+    a follow-up told in between started a turn, which is no end (None)."""
+    try:
+        return await server.settled(session)
+    except OpenCodeDown:
+        return news
 
 
 def _command_id(record: dict[str, Any]) -> str:

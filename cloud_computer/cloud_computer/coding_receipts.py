@@ -5,6 +5,7 @@ docs/adr/2026-11-07-a-coding-jobs-pushes-go-through-the-server-and-its-pull-requ
 """
 
 import asyncio
+import contextlib
 import hashlib
 import json
 import logging
@@ -12,7 +13,8 @@ import os
 import re
 import shlex
 import time
-from collections.abc import Callable, Coroutine, Iterable
+from collections.abc import AsyncGenerator, Callable, Coroutine, Iterable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
 
@@ -70,6 +72,27 @@ type Work = Coroutine[Any, Any, None]
 type Failed = Callable[[str], Work]
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class Held:
+    """A job's lock, held: `JobLocks.hold` makes one, and a step that takes it runs inside it."""
+
+    job_id: str
+
+
+class JobLocks:
+    """One lock per job, holding its watch's last look and end, a follow-up and a cancel apart: a
+    job ends once, a follow-up is either in the turn the watch then sees or told after the end,
+    and a cancel that waited on an end answers that end."""
+
+    def __init__(self) -> None:
+        self._locks: dict[str, asyncio.Lock] = {}
+
+    @contextlib.asynccontextmanager
+    async def hold(self, job_id: str) -> AsyncGenerator[Held]:
+        async with self._locks.setdefault(job_id, asyncio.Lock()):
+            yield Held(job_id)
 
 
 class Receipts:

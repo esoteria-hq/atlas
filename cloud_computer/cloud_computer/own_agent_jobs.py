@@ -8,10 +8,10 @@ of the job's task, that stays up while the job works and takes every message it 
 import asyncio
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, NotRequired, TypedDict
 
 from cloud_computer.coding_files import FOLDER, Delivered, told, with_temporary_folder
-from cloud_computer.coding_receipts import ENDED, UNEXPECTED, Receipts, answer
+from cloud_computer.coding_receipts import ENDED, UNEXPECTED, Held, JobLocks, Receipts, answer
 from cloud_computer.contracts import ManagedRunRequest
 from cloud_computer.contracts_coding import (
     CodingDump,
@@ -21,6 +21,7 @@ from cloud_computer.contracts_coding import (
     CodingJobRequest,
     CodingJobStart,
     CodingTranscript,
+    ReplyMode,
 )
 from cloud_computer.files import Artifact, Conflict, FileRefusal, NoSuchFile
 from cloud_computer.own_agents import Line, Outcome, Program, Shown, events, inbox_file, lines
@@ -29,6 +30,23 @@ from cloud_computer.workspaces import Workspaces
 
 _LOG_TAIL = 600
 _PROGRESS_LOOKS = 5
+
+
+class _Image(TypedDict):
+    path: str
+    full: str
+    type: str
+
+
+class _Kept(TypedDict):
+    """A message kept for the job's process until it is told: its words, naming the files it was
+    given, and its images by their home folder path and full path. A follow-up told while the job
+    works keeps its `mode`; an interrupt, whether it stopped the running turn yet."""
+
+    text: str
+    images: list[_Image]
+    mode: NotRequired[ReplyMode]
+    interrupted: NotRequired[bool]
 
 
 class OwnAgentJobs:
@@ -50,7 +68,7 @@ class OwnAgentJobs:
         )
         self._poll = poll
         self._keys: dict[str, dict[str, str]] = {}
-        self._locks: dict[str, asyncio.Lock] = {}
+        self._locks = JobLocks()
 
     def holds(self, job_id: str) -> bool:
         return self._receipts.read(job_id) is not None
@@ -79,10 +97,10 @@ class OwnAgentJobs:
             try:
                 before = await self._receipts.prepare(record)
             except FileRefusal as refused:
-                async with self._lock(request.job_id):
-                    await self._ended(record, "failed", error=str(refused))
+                async with self._locks.hold(request.job_id) as held:
+                    await self._ended(held, record, "failed", error=str(refused))
                 return
-            async with self._lock(request.job_id):
+            async with self._locks.hold(request.job_id):
                 record = self._receipts.loaded(request.job_id)
                 record.update(before=before, prepared=True)
                 record["pending"] = [self._message(request.prompt, handed), *record["pending"]]
@@ -109,7 +127,7 @@ class OwnAgentJobs:
     async def reply(self, request: CodingJobReply) -> CodingJob:
         receipts = self._receipts
         program = self.program
-        async with self._lock(request.job_id):
+        async with self._locks.hold(request.job_id):
             record = (
                 receipts.taken_over(request) if request.from_task_id else receipts.owned(request)
             )
@@ -133,13 +151,12 @@ class OwnAgentJobs:
                 receipts.take_turn(record, lambda: self._process(request.job_id))
                 return answer(record)
             message["mode"] = request.mode
-            told = record["command"] is not None and record["told"] > 0
-            if request.mode == "interrupt" and told:
+            if not _told_yet(record):
+                record["pending"] = [*record["pending"], message]
+            elif request.mode == "interrupt":
                 self._interrupted(record, message)
                 record["pending"] = [message, *record["pending"]]
-            elif request.mode == "steer" and told and self._tell(record, message):
-                pass
-            else:
+            elif request.mode == "queue" or not self._tell(record, message):
                 record["pending"] = [*record["pending"], message]
             receipts.save(record)
             return answer(record)
@@ -147,7 +164,7 @@ class OwnAgentJobs:
     async def cancel(self, request: CodingJobRequest) -> CodingJob:
         """End the job stopped; one that ended first, its end written while the cancel waited on
         its lock, answers that end."""
-        async with self._lock(request.job_id):
+        async with self._locks.hold(request.job_id) as held:
             record = self._receipts.owned(request)
             if record["state"] in ENDED:
                 return answer(record)
@@ -156,16 +173,16 @@ class OwnAgentJobs:
             if record["state"] not in ENDED:
                 if (command := record["command"]) is not None:
                     await self._terminal.stop(record["session_id"], command)
-                await self._ended(record, "stopped")
+                await self._ended(held, record, "stopped")
             return answer(record)
 
     async def _failed(self, job_id: str) -> None:
-        async with self._lock(job_id):
+        async with self._locks.hold(job_id) as held:
             record = self._receipts.loaded(job_id)
             if record["state"] not in ENDED:
                 if (command := record["command"]) is not None:
                     await self._terminal.stop(record["session_id"], command)
-                await self._ended(record, "failed", error=UNEXPECTED)
+                await self._ended(held, record, "failed", error=UNEXPECTED)
 
     def recover(self) -> None:
         """Watch again the jobs a restart left working (their processes are the terminal's and
@@ -177,20 +194,20 @@ class OwnAgentJobs:
         await self._receipts.aclose()
 
     async def _process(self, job_id: str) -> None:
-        async with self._lock(job_id):
-            started = await self._started(self._receipts.loaded(job_id))
+        async with self._locks.hold(job_id) as held:
+            started = await self._started(held, self._receipts.loaded(job_id))
         if started:
             await self._watched(job_id)
 
-    async def _started(self, record: dict[str, Any]) -> bool:
+    async def _started(self, held: Held, record: dict[str, Any]) -> bool:
         program = self.program
-        job_id = record["job_id"]
+        job_id = held.job_id
         secrets = self._keys.get(job_id, {})
         self._receipts.hide(job_id, secrets.values())
         if program.needs_key and program.key not in secrets:
             record["trouble"] = "not_signed_in"
             error = f"No key reached {program.name}: the user's {program.key} isn't saved."
-            await self._ended(record, "failed", error=error)
+            await self._ended(held, record, "failed", error=error)
             return False
         resume = bool(record["session"]) and bool(record["resumable"])
         if not resume:
@@ -237,26 +254,26 @@ class OwnAgentJobs:
         )
         return True
 
-    def _again(self, record: dict[str, Any], status: str, went: Outcome) -> bool:
+    def _starts_again(self, record: dict[str, Any], status: str, went: Outcome) -> bool:
+        """Whether a process that ended starts again on its session, to be told the follow-ups
+        kept for it."""
         program = self.program
-        keyed = not program.needs_key or program.key in self._keys.get(record["job_id"], {})
-        return (
-            bool(record["pending"])
-            and status != "stopped"
-            and went.trouble is None
-            and record["told"] > 0
-            and keyed
-        )
+        follow_ups_kept = bool(record["pending"])
+        crashed = status != "stopped" and went.trouble is None
+        was_told_one = record["told"] > 0
+        key_at_hand = not program.needs_key or program.key in self._keys.get(record["job_id"], {})
+        return follow_ups_kept and crashed and was_told_one and key_at_hand
 
     async def _watched(self, job_id: str) -> None:
         while True:
-            async with self._lock(job_id):
-                if await self._looked(job_id):
+            async with self._locks.hold(job_id) as held:
+                if await self._looked(held):
                     return
             await asyncio.sleep(self._poll)
 
-    async def _looked(self, job_id: str) -> bool:
+    async def _looked(self, held: Held) -> bool:
         program = self.program
+        job_id = held.job_id
         record = self._receipts.loaded(job_id)
         if record["state"] in ENDED:
             return True
@@ -267,23 +284,23 @@ class OwnAgentJobs:
             record["resumable"] = record["resumable"] or record["told"] > 0
         if ran is None:
             lost = f"{program.name} stopped answering; how far it got is in the transcript."
-            await self._ended(record, "unknown", error=lost)
+            await self._ended(held, record, "unknown", error=lost)
             return True
         if ran.status != "running":
             went = self._last_turn(said, record["told"], stopped=ran.status == "stopped")
             record["trouble"] = went.trouble
-            if self._again(record, ran.status, went):
-                return not await self._started(record)
+            if self._starts_again(record, ran.status, went):
+                return not await self._started(held, record)
             if record["pending"] and went.state == "done":
                 lost = f"{program.name} ended before it was told the follow-up: send it again."
-                await self._ended(record, "failed", error=lost)
+                await self._ended(held, record, "failed", error=lost)
             else:
-                await self._ended(record, went.state, error=went.error)
+                await self._ended(held, record, went.state, error=went.error)
             return True
         if (trouble := program.refused(said)) is not None:
             record["trouble"] = trouble
             went = program.outcome(said, stopped=True)
-            await self._ended(record, "failed", error=went.error)
+            await self._ended(held, record, "failed", error=went.error)
             return True
         if not record.get("opened", True):
             opening = program.opening(
@@ -307,16 +324,14 @@ class OwnAgentJobs:
                 return False
             went = program.outcome(said, stopped=False)
             record["trouble"] = went.trouble
-            await self._ended(record, went.state, error=went.error)
+            await self._ended(held, record, went.state, error=went.error)
             return True
-        urgent = next(
-            (m for m in record["pending"] if m.get("mode") in ("steer", "interrupt")), None
-        )
-        if urgent is not None and record["told"] > 0:
+        urgent = _urgent(record["pending"])
+        if urgent is not None and _told_yet(record):
             others = [m for m in record["pending"] if m is not urgent]
-            if urgent["mode"] == "steer" and self._tell(record, urgent):
+            if urgent.get("mode") == "steer" and self._tell(record, urgent):
                 record["pending"] = others
-            elif urgent["mode"] == "interrupt" and not urgent.get("interrupted"):
+            elif urgent.get("mode") == "interrupt" and not urgent.get("interrupted"):
                 self._interrupted(record, urgent)
                 record["pending"] = [urgent, *others]
         record["looks"] += 1
@@ -335,12 +350,12 @@ class OwnAgentJobs:
         cut = f"{program.name} stopped before it finished; how far it got is in the transcript."
         return replace(went, state="failed", error=cut)
 
-    def _interrupted(self, record: dict[str, Any], message: dict[str, Any]) -> None:
+    def _interrupted(self, record: dict[str, Any], message: _Kept) -> None:
         stopping = self.program.interrupt(self._process_said(record), record["sent"] + 1)
         self._write(record, stopping)
         message["interrupted"] = bool(stopping)
 
-    def _tell(self, record: dict[str, Any], message: dict[str, Any]) -> bool:
+    def _tell(self, record: dict[str, Any], message: _Kept) -> bool:
         said = self._process_said(record)
         told = self.program.tell(
             said, record["told"] + 1, str(message["text"]), self._shown(record, message)
@@ -365,11 +380,10 @@ class OwnAgentJobs:
         )
         self._receipts.save(record)
 
-    def _shown(self, record: dict[str, Any], message: dict[str, Any]) -> list[Shown]:
+    def _shown(self, record: dict[str, Any], message: _Kept) -> list[Shown]:
         files = self._workspaces.files(record["task_id"], record["folder"])
         shown: list[Shown] = []
-        images: list[dict[str, str]] = message.get("images") or []
-        for image in images:
+        for image in message.get("images") or []:
             try:
                 data = files.artifact(image["path"]).content
             except (FileRefusal, NoSuchFile, Conflict):
@@ -377,21 +391,23 @@ class OwnAgentJobs:
             shown.append(Shown(path=image["full"], media_type=image["type"], data=data))
         return shown
 
-    def _message(self, text: str, handed: list[Delivered]) -> dict[str, Any]:
+    def _message(self, text: str, handed: list[Delivered]) -> _Kept:
         home = self._workspaces.home().resolve()
         images = [
-            {
-                "path": "~/" + each.full.relative_to(home).as_posix(),
-                "full": str(each.full),
-                "type": each.image,
-            }
+            _Image(
+                path="~/" + each.full.relative_to(home).as_posix(),
+                full=str(each.full),
+                type=each.image,
+            )
             for each in handed
             if each.image
         ]
-        return {"text": told(text, handed), "images": images}
+        return _Kept(text=told(text, handed), images=images)
 
-    async def _ended(self, record: dict[str, Any], state: str, *, error: str | None = None) -> None:
-        self._keys.pop(record["job_id"], None)
+    async def _ended(
+        self, held: Held, record: dict[str, Any], state: str, *, error: str | None = None
+    ) -> None:
+        self._keys.pop(held.job_id, None)
         record["pending"] = []
         unexplained = record.get("trouble") in (None, "not_installed") and record["served"]
         if state == "failed" and unexplained and (tail := self._log_tail(record)):
@@ -402,9 +418,6 @@ class OwnAgentJobs:
 
     def _own(self, secrets: dict[str, str]) -> dict[str, str]:
         return {name: value for name, value in secrets.items() if name in self.program.secrets}
-
-    def _lock(self, job_id: str) -> asyncio.Lock:
-        return self._locks.setdefault(job_id, asyncio.Lock())
 
     def _log_tail(self, record: dict[str, Any]) -> str:
         files = self._workspaces.files(record["task_id"], record["folder"])
@@ -436,6 +449,18 @@ class OwnAgentJobs:
 
     def _log(self, job_id: str) -> str:
         return f"~/{FOLDER}/{job_id}.{_records(self.program)}.log"
+
+
+def _told_yet(record: dict[str, Any]) -> bool:
+    """Whether the job's process was told a message yet. Until then a steer or an interrupt is
+    kept behind the first message, and a look acts on it as its mode says."""
+    return record["command"] is not None and record["told"] > 0
+
+
+def _urgent(pending: list[_Kept]) -> _Kept | None:
+    """The first steer or interrupt kept: while a turn runs it goes ahead of the follow-ups queued
+    before it, a steer told now and an interrupt stopping the turn, to be told next."""
+    return next((m for m in pending if m.get("mode") in ("steer", "interrupt")), None)
 
 
 def _records(program: Program) -> str:
