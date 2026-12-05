@@ -23,6 +23,7 @@ from atlas.coding_job_results import Result, from_the_mac
 from atlas.connections import coding_job_github
 from atlas.connections.reach import Using
 from atlas.devices.devices import Devices, NotAnswered, OnTheLine, Refused
+from atlas.integrations.cloud_computer_config import cloud_computer_configured
 from atlas.integrations.errors import ProviderError
 from atlas.store import coding_jobs, owed_mac_coding_stops
 from atlas.store.coding_jobs import Job
@@ -55,7 +56,9 @@ def ended_with(devices: Devices) -> Ended:
         if job is None or job.place != MAC or job.device_id != device.device_id:
             logger.warning("%s told the end of a coding job it doesn't run", device.name)
             return
-        result = from_the_mac(job.agent, said.model_dump())
+        result = from_the_mac(
+            job.agent, said.model_dump(), cloud_computer=cloud_computer_configured()
+        )
         if not result.ended:
             return
         now = devices.now()
@@ -108,7 +111,12 @@ async def _read_waiting(
     except (NotAnswered, Refused) as error:
         logger.info("coding job %s's Mac didn't say how it stands: %s", job.job_id, error)
         return
-    coding_jobs.observed(database, job.job_id, from_the_mac(job.agent, answered.result), now=now)
+    coding_jobs.observed(
+        database,
+        job.job_id,
+        from_the_mac(job.agent, answered.result, cloud_computer=cloud_computer_configured()),
+        now=now,
+    )
 
 
 async def stop(database: sqlite3.Connection, devices: Devices, job: Job, now: float) -> str | None:
@@ -134,7 +142,9 @@ async def stop(database: sqlite3.Connection, devices: Devices, job: Job, now: fl
             if not error.asked:
                 break
             continue
-        result = from_the_mac(job.agent, answered.result)
+        result = from_the_mac(
+            job.agent, answered.result, cloud_computer=cloud_computer_configured()
+        )
         coding_jobs.observed(database, job.job_id, result, now=now)
         return None
     owed_mac_coding_stops.owe(database, job.job_id)

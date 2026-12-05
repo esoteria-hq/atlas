@@ -304,9 +304,11 @@ JOBS_QUESTION = (
     "the job with their answer."
 )
 PUBLISH_A_NEW_PROJECT = (
-    "- A new_repo job's project stays off GitHub until the user names it and picks private or "
-    "public in one question card (a SendToUser widget, never a question in words); only then "
-    "publish_repository, once, which says what to ask if GitHub isn't connected."
+    "- A new_repo job's project stays off GitHub until the user names it in one question card "
+    "(a SendToUser widget, never a question in words), and is made private; only then "
+    "publish_repository, once, which says what to ask if GitHub isn't connected. Atlas can't "
+    "publish a new_repo job's project on a Mac: it stays in its folder there (its card's Open "
+    "shows it), where the user can publish it with `gh repo create --private --source . --push`."
 )
 NEVER_OPEN_ITS_PULL_REQUEST = (
     "- The job's pull request is opened for it when the coding agent reports done. If the job "
