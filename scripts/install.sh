@@ -854,7 +854,7 @@ running() {
   pid=$(cat "$here/run/$1.pid" 2>/dev/null) || return 1
   case "$pid" in "" | *[!0-9]*) return 1 ;; esac
   [ -r "/proc/$pid/cmdline" ] || return 1
-  tr '\0' '\n' <"/proc/$pid/cmdline" 2>/dev/null | grep -qxF "$here/services/$1" || return 1
+  tr '\0' '\n' 2>/dev/null <"/proc/$pid/cmdline" | grep -qxF "$here/services/$1" || return 1
   echo "$pid"
 }
 
