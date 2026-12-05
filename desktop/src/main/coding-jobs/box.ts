@@ -225,13 +225,15 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
  * settings and hooks); `objects/info/alternates` and `http-alternates` (other places to read
  * objects from); the user's checkout's own `HEAD` and `index` (its branch and staged work); each
  * worktree's folder itself and the files naming where it and C are, and its `locked`, which would
- * keep `git worktree prune` from ever clearing the side copy away; and every other worktree's
- * `HEAD`, `index` and `modules/` (the user's other checkouts, other jobs' side copies). gc's reflog
+ * keep `git worktree prune` from ever clearing the side copy away; every other worktree's
+ * `HEAD`, `index` and `modules/` (the user's other checkouts, other jobs' side copies); and the
+ * loose ref of each branch one of them has checked out (`held`), so git can't make, replace or
+ * remove it, though `packed-refs` stays writable for the rest. gc's reflog
  * expiry still writes their logs and takes their `HEAD.lock`. The user's checkout is written by
  * nothing. Denied first whatever an earlier rule allowed (a project in a cache folder), since the
  * last rule that matches wins. git's writes in each git command a job runs were measured
  * (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md). */
-function projectGitRules({ checkout, common, admin }: ProjectGit): string[] {
+function projectGitRules({ checkout, common, admin, held }: ProjectGit): string[] {
   const at = (path: string) => quotedPath(join(common, path));
   const inC = (path: string) => `^${escapeRegex(join(common, path))}`;
   const literals = [
@@ -254,6 +256,11 @@ function projectGitRules({ checkout, common, admin }: ProjectGit): string[] {
     `(allow file-write* (require-all (subpath ${quotedPath(common)}) (require-not (literal ${quotedPath(common)}))))`,
     `(deny file-write* ${literals.map((path) => `(literal ${at(path)})`).join(" ")} ${subpaths.map((path) => `(subpath ${at(path)})`).join(" ")} (regex #"${pointers}"))`,
     `(deny file-write* (require-all (regex #"${othersState}")${admin ? ` (require-not (subpath ${quotedPath(admin)}))` : ""}))`,
+    ...(held.length > 0
+      ? [
+          `(deny file-write* ${held.map((branch) => `(literal ${at(join("refs", "heads", branch))})`).join(" ")})`,
+        ]
+      : []),
   ];
 }
 
