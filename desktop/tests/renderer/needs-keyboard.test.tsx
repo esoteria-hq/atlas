@@ -110,6 +110,22 @@ describe("Needs you by keyboard", () => {
     expect($unlit.get().size).toBe(0);
   });
 
+  it("a card closing keeps focus the user moved while it closed, never pulling it to its row", async () => {
+    const { user } = await openNeedsYou();
+    await user.keyboard("{ArrowDown}");
+    const open = screen.getByRole("region", { name: INVITE.summary });
+    expect(document.activeElement).toBe(open);
+
+    fireEvent.keyDown(open, { key: "Escape" });
+    expect(open.closest("[data-need]")).toHaveClass("animate-close");
+    const elsewhere = screen.getByRole("button", { name: /^Needs you/ });
+    act(() => elsewhere.focus());
+
+    await waitFor(() => expect(screen.queryByRole("region", { name: INVITE.summary })).toBeNull());
+    await new Promise((done) => setTimeout(done, 300));
+    expect(document.activeElement).toBe(elsewhere);
+  });
+
   it("a shut list leaves a card outside it lit, and leaving the page lets its cards in again", async () => {
     const { user } = await openNeedsYou();
     await user.keyboard("{ArrowDown}");
