@@ -126,6 +126,7 @@ RESEARCH_APPS: tuple[App, ...] = (
             CreditAction("update_webhook_status", None, in_words=_THEIRSTACK_WEBHOOK),
         ),
         balance=BalanceRead("get_billing_credit_balance", credits_left="api_credits"),
+        # 25 is TheirStack's default; more results cost more credits.
         caps=(Cap("search_jobs", "limit", 25), Cap("search_companies", "limit", 25)),
     ),
     App(

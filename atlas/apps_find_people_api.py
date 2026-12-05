@@ -164,6 +164,7 @@ API_FINDERS: tuple[App, ...] = (
             ),
         ),
         balance=_TOMBA_SEARCHES,
+        # 10 is Tomba's own default: more results cost more credits each.
         caps=(Cap("DomainSearch", "limit", 10), Cap("Similar", "limit", 10)),
     ),
     App(
@@ -281,6 +282,7 @@ API_FINDERS: tuple[App, ...] = (
             CreditAction("postCompanyLookup", 0.25, only_on_result=True, person_lookup=False),
         ),
         balance=BalanceRead("getAccountCredits", credits_left="balance"),
+        # A FullEnrich search has returned 10,000 paid rows, so each is held to 100.
         caps=(Cap("postPeopleSearch", "limit", 100), Cap("postCompanySearch", "limit", 100)),
     ),
     App(

@@ -35,6 +35,7 @@ AUTOMATION_APPS: tuple[App, ...] = (
                 asked="before_sign_in",
             ),
         ),
+        # Each n8n workflow run counts as one of the instance's executions.
         free=(
             "search_workflows",
             "get_workflow_details",

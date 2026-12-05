@@ -95,6 +95,7 @@ PROJECT_APPS: tuple[App, ...] = (
         ),
         never=(
             *("delete_task", "get_users"),
+            # The previews wait on a widget only Claude and ChatGPT show.
             *("create_task_preview", "create_project_preview", "search_tasks_preview"),
         ),
     ),
@@ -167,6 +168,8 @@ PROJECT_APPS: tuple[App, ...] = (
             *("clickup_get_operators", "clickup_get_schema", "clickup_resolve_assignees"),
         ),
         never=(
+            # A merge's target absorbs the others; the operator runs whatever operator the workspace
+            # enables.
             *("clickup_delete_task", "clickup_delete_comment", "clickup_merge_tasks"),
             *("clickup_execute_operator", "clickup_get_workspace_members"),
         ),
