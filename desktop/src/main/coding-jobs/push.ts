@@ -19,7 +19,6 @@ import type { CodingJobOnTheMac } from "../../contract/generated";
 import { quoted } from "./programs";
 import { computerWordOf } from "../../shared/computer-word";
 
-/** What the job's words call the computer it runs on (`computerWordOf`). */
 const COMPUTER = computerWordOf(process.platform);
 
 /** A command line run in the user's own shell, its output and errors together. */

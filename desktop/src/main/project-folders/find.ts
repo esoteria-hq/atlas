@@ -1,8 +1,8 @@
 // The user's Project folders on this computer (`coding.projects`, under Commands): the git projects
 // in the home folder, found by a walk nearest-first that skips hidden folders, the system's own
 // (~/Library, ~/snap), off-limits places, dependency folders, macOS packages and links, and stops
-// at a project's .git, at its depth, its count and its time. Each project's HEAD and config are read as text, never by running git:
-// a project's config can name programs git would run.
+// at a project's .git, at its depth, its count and its time. Each project's HEAD and config are
+// read as text, never by running git: a project's config can name programs git would run.
 import { constants, type Dirent } from "node:fs";
 import { open, readdir, realpath } from "node:fs/promises";
 import { basename, join, relative, resolve } from "node:path";

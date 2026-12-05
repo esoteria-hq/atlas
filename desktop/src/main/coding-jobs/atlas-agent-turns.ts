@@ -23,7 +23,6 @@ import {
 } from "./turn";
 import { computerWordOf } from "../../shared/computer-word";
 
-/** What the job's words call the computer it runs on (`computerWordOf`). */
 const COMPUTER = computerWordOf(process.platform);
 
 // How long Atlas's coding agent's server has to start answering, how long its event stream may be

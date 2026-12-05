@@ -1,6 +1,7 @@
 // Atlas's coding agent on this computer is installed as the build for its system, processor and C
 // library at the version the cloud computer's lockfile pins, checked against it, and keeps only
-// that version's download once a new desktop release moves the pin (coding-jobs/opencode-install.ts).
+// that version's download once a new desktop release moves the pin
+// (coding-jobs/opencode-install.ts).
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

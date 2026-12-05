@@ -14,7 +14,6 @@ import { branchNamed } from "./side-copy";
 import type { Kept } from "./turn";
 import { computerWordOf } from "../../shared/computer-word";
 
-/** What the job's words call the computer it runs on (`computerWordOf`). */
 const COMPUTER = computerWordOf(process.platform);
 
 /** Clones the job's Repository (or makes a new repository) in the job's `folder` and takes the

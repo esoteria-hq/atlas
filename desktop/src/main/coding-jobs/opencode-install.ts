@@ -1,7 +1,7 @@
-// Atlas's coding agent on this computer: OpenCode (MIT) at the version the cloud computer's lockfile
-// pins (cloud_computer/coding_agent/package-lock.json, the same file), installed on first use into
-// Atlas's own app data folder. Only this computer's build is fetched, from the address the lockfile
-// names, and checked against its sha512 before anything is unpacked; no npm is needed
+// Atlas's coding agent on this computer: OpenCode (MIT) at the version the cloud computer's
+// lockfile pins (cloud_computer/coding_agent/package-lock.json, the same file), installed on first
+// use into Atlas's own app data folder. Only this computer's build is fetched, from the address the
+// lockfile names, and checked against its sha512 before anything is unpacked; no npm is needed
 // (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md). A desktop release that moves
 // the pin brings the new version on the first job after it, which deletes the older downloads.
 import { createHash } from "node:crypto";
