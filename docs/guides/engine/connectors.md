@@ -35,7 +35,7 @@ require registered-app setup and reconnect. See
   shares `atlas.workspace.Workspace` with Slack; tokens with no expiry refresh after a refusal.
   On-demand long results use the existing session saved-results retention, never a corpus index.
 
-- The native connectors (`atlas/native_connectors.py`, `.scratch/connector-entries/spec.md`) are
+- The native connectors (`atlas/native_connectors.py`) are
   Atlas's own, one `NativeConnector` each, data in a leaf every layer reads (import-linter;
   `docs/adr/2026-11-05-a-native-connector-is-one-entry-every-layer-reads.md`): its id, the name the
   user knows it by, its tile, how it connects, the key file's names for Esoteria's client, its
@@ -52,13 +52,13 @@ require registered-app setup and reconnect. See
   once, in `integrations/finance_apps.py`, which its clients (`connections.finance.clients`), an
   MCP one's sign-in and Custom MCP's switched-off refusal read.
 
-- The apps table (`atlas/apps.py`, `.scratch/more-apps/spec.md`) is data and imports nothing of
+- The apps table (`atlas/apps.py`) is data and imports nothing of
   Atlas but its own parts, so the providers, the connectors, the tools and the store's
   `PROVIDER_NAMES` all read it: what an entry holds is `atlas/apps_entry.py`, the entries live by
   shelf in `apps_crm.py`, `apps_find_people.py` (its finders reached through their own APIs in
   `apps_find_people_api.py`, after those reached through their MCP servers), `apps_research.py`,
   `apps_outreach.py`, `apps_automation.py`, and, for the 13 reached through their vendors' own
-  MCP servers (`.scratch/vendor-mcp-apps/spec.md`), `apps_mail_and_calendar.py`, `apps_docs.py`
+  MCP servers, `apps_mail_and_calendar.py`, `apps_docs.py`
   and `apps_projects.py` (Intercom joins `apps_crm.py`; a new app joins its shelf's), and `APPS` is
   the one table they make, with its lookups. GitHub's entry (`atlas/github_sheet.py`: its MCP
   server, `McpRoute.headers` for its toolsets, `only_listed`, `seen_by_others`) is not in the

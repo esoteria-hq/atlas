@@ -349,8 +349,7 @@ Across the engine:
   after an upgrade ends the ones older releases left (live 2026-11-11: a draft to Phil pending
   342 hours after its card was withdrawn;
   `docs/adr/2026-11-11-a-draft-ends-with-its-card-and-is-never-redone.md`).
-  A yes that failed on a card of Atlas's own work is never lost (`store/failed_yeses.py`,
-  `.scratch/proactivity-lessons/spec.md`, "When a yes fails"): once the approval desk publishes
+  A yes that failed on a card of Atlas's own work is never lost (`store/failed_yeses.py`): once the approval desk publishes
   an approved card of work Atlas started itself (`execution_cards.atlas_initiated`) ended
   `failed`, its open item's Decisions asked keeps the yes as answered, with why it didn't go
   (`open_item_notes.yes_failed`), and the item waits on Atlas, its Next check soon

@@ -269,8 +269,7 @@ text}`, from a user row marked `out_of_band`, never its sent copy) where the run
   `computer_updates.py`, published from the cloud computer client's listener, which `create_app`
   registers; when the route or the holder changes, each session the client told hears its last
   update again, without its page or task, and when the stage changes each hears it, as its state
-  too unless it is ready (`cloud_computer_updates.SessionUpdates`;
-  `.scratch/state-machines/issues/14-cloud-computer-state.md`)),
+  too unless it is ready (`cloud_computer_updates.SessionUpdates`)),
   `transcript.partial`, `transcript.final`.
   Each event carries a sequence number, counted per session within the session's `epoch`. The
   numbering outlives the engine process (`store/event_numbers.py`): numbers are reserved ahead

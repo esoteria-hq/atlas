@@ -45,12 +45,11 @@ meeting Atlas didn't record (`api.meeting_notes`, `brief_delivery._Notes`).
   client they were issued to. Apollo refusing or not answering then refuses `connection.start`
   (`CantStart`: internal error, in plain words). Who signed in is read through Apollo's MCP
   profile tool, and its account key is the Apollo team and user. Every app of the apps table
-  (`atlas.apps`, `.scratch/more-apps/spec.md`) that signs in through its MCP server (Attio, Close,
+  (`atlas.apps`) that signs in through its MCP server (Attio, Close,
   folk, Streak, Day.ai, Affinity, ActiveCampaign, Hunter, Prospeo, RocketReach, Anymail Finder,
   Findymail, Lusha, LeadMagic, Dropcontact, Bouncer, TheirStack, Store Leads, Explorium, n8n, and
   the vendor MCP spec's Calendly, Dropbox, Gamma, Canva, Miro, Atlassian, Asana, monday.com,
-  ClickUp, Todoist and Airtable, with Intercom and Fireflies switched off;
-  `.scratch/vendor-mcp-apps/spec.md`) signs in the same way with no code of its own (`atlas.integrations.mcp_apps`): its
+  ClickUp, Todoist and Airtable, with Intercom and Fireflies switched off) signs in the same way with no code of its own (`atlas.integrations.mcp_apps`): its
   entry's MCP
   address and scopes (Close's `mcp.write_destructive`, the only level with its updates; folk's
   and LeadMagic's `offline_access`, without which their servers give no refresh token), the
@@ -423,14 +422,13 @@ for a GitHub connection are all that GitHub's MCP server is reached for, through
 tools (`atlas/github_sheet.py`); the GitHub tile says what Atlas reads and changes there. Projects are gone: no method, routine
 or task carries one (`docs/adr/2026-10-31-one-home-folder-on-the-cloud-computer.md`); their
 `projects` and `routine_projects` rows stay in the database, unread, until the move into the home
-folder (`.scratch/home-folder/issues/10-old-folders-move-into-the-home-folder-once.md`). Published output
+folder. Published output
 reads use Server storage without waking EC2.
 
 ## The user's own app
 
 On an Atlas with no client of Esoteria's for a native connector (a Self-hosted Atlas), the user
-connects it through an OAuth app they register with the vendor themselves
-(`.scratch/own-app-connections/spec.md`): an own app. Its connector's tile carries `own_app` when
+connects it through an OAuth app they register with the vendor themselves: an own app. Its connector's tile carries `own_app` when
 its entry has `OwnAppSteps` and the key file holds no client for it (`Providers.own_app_steps`):
 the vendor's page, the steps, the return address to register, the scopes Atlas asks for where the
 vendor wants them by name (`scopes_asked`), and the saved app's client ID, never its secret.

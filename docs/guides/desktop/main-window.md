@@ -1,8 +1,8 @@
 # The main window
 
-The main window's frame, as its spec (`.scratch/main-window/spec.md`) sets it out: the keyboard, the look, the shell (rail, top bar, ⌘K, toasts), work sections and Make, reaching Atlas, the page frame and page asks, and what Atlas keeps for itself. Moved from `desktop/AGENTS.md`.
+The main window's frame: the keyboard, the look, the shell (rail, top bar, ⌘K, toasts), work sections and Make, reaching Atlas, the page frame and page asks, and what Atlas keeps for itself. Moved from `desktop/AGENTS.md`.
 
-Old Atlas's paper-and-ink front end, ported a page per ticket (`.scratch/main-window/issues/`).
+Old Atlas's paper-and-ink front end, ported a page per ticket.
 
 **Keyboard** (REDESIGN-R5 3.3; `components/use-roving-list.ts`, `lib/keyboard-focus.ts`). Each
 page has one list the arrows walk; its stops are its rows and, when one is open, the open card, in
@@ -143,7 +143,7 @@ user only walked past.
   ("Setting up") and where the user is: "Payment received" (only for a paid Plan; a Free plan is
   built too) and "Building your private Atlas"; nothing comes after it but Atlas, since a
   computer with permissions still to ask shows onboarding meanwhile. Settings' Billing
-  (`app/settings/BillingTab.tsx`, `.scratch/billing-in-atlas/spec.md`) holds the Plan
+  (`app/settings/BillingTab.tsx`) holds the Plan
   (`PlanSection.tsx`: its state, next charge, member since, billed to), and for a Plan paid
   through Stripe the card, the year's invoices with View, and Cancel plan, which Atlas asks about
   on its own confirm and carries out itself (`account.cancelPlan`; Keep my plan is
@@ -178,8 +178,7 @@ user only walked past.
   `Skeleton`, never a spinner or a zero). The frame stretches each child to the page's width
   except screen-reader-only ones (`sr-only`), which keep their 1px: stretched, one stands past the
   right edge and scrolls the window sideways (`tests/renderer/status-line-width.test.tsx`). A page that asks keeps its ask in `app/page-ask/`: its
-  words and what it shows in `page-asks.ts` (pure, tested on their own; no fixed suggestions,
-  .scratch/atlas-suggestions/spec.md), what Atlas suggests asking there in `useSuggestedAsks`
+  words and what it shows in `page-asks.ts` (pure, tested on their own; no fixed suggestions), what Atlas suggests asking there in `useSuggestedAsks`
   (the sources' `suggestAsks`, `page.suggest` from the page's lines and, on a page that is one
   thing, its `subject`: the meeting page, a Rolodex page and a document name theirs by id, a list
   none; asked again on each visit, as the engine keeps its answer while its facts stand; a

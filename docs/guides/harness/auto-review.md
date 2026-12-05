@@ -14,8 +14,7 @@ What the harness gives the action decision, and Auto Review's side call: its pro
   decision reads is the context's `run` (`store.run_kind.Run`, built from the task), never the
   task's trigger, toolset or parent read again.
 
-- **Auto Review** (`auto_review.py`, `docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md`,
-  `.scratch/approvals-auto-review/`): `auto_review.check(reviewer, action, excerpt, rules, *,
+- **Auto Review** (`auto_review.py`, `docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md`): `auto_review.check(reviewer, action, excerpt, rules, *,
   invoked_skills=(), firing_routine=None) -> Verdict | ReviewFailed` is one side call with the
   reviewer prompt (`auto_review_prompt.txt`; the firing
   routine carries no provenance, as every routine save is reviewed when made; edit it only to

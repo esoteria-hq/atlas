@@ -201,7 +201,7 @@ always hides. On a verify run `capsule state`'s `press` times the bead from the 
 are routed (`Helper.keyTime`); a verify run's own bead counts from main's call (`fromKey` false).
 A click on the sheet or the bar leaves the app the user was in at the front, keyboard and all. On
 a Mac, Electron's panel window lets that click make Atlas the active app at mouse-up, telling main
-nothing (`.scratch/capsule-click-activates-atlas/`), so the page reports the button going down and
+nothing, so the page reports the button going down and
 up (`pointer-down`, `pointer-up`) and main gives the front back (`main/capsule-front.ts`): it reads
 the front app at the press and, for about 600 ms after the release, gives it back (the helper's
 `activate`) once Atlas became the active app with none of its windows focused. A key that takes the

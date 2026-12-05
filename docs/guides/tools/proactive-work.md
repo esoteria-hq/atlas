@@ -52,7 +52,7 @@ Stacked execution
 (`docs/adr/2026-10-14-proactive-work-brings-cards-before-external-action.md`).
 
 A card of Atlas's own work (`execution_cards.atlas_initiated`, a saved routine's run aside) belongs
-to the Open item it is about (`.scratch/proactive-rounds/spec.md`, Cards belong to Open items): the
+to the Open item it is about: the
 first open item its work adds or writes with `UpdateOpenItems` claims a card that has none
 (`execution_cards.claim`, from `api/open_items_control._invoke`; a later write to another item
 leaves it, and the user's own work claims nothing), so a card waiting on a draft is its item's
