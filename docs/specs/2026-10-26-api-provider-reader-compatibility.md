@@ -12,5 +12,5 @@ created by the newer release against its migrated database; unavailable provider
 not executed. Do not roll an activated profile back to a release predating this reader update:
 its closed wire union does not recognize the new provider identities.
 
-This two-release order is required by CODING_STANDARDS.md's expand/contract rule. Schema
+This two-release order is required by the expand/contract rule for migrations. Schema
 column preservation alone is insufficient when a new provider value becomes stored data.

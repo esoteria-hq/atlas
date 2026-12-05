@@ -98,7 +98,7 @@ All of these hold on the PR's latest commit:
   touches this PR's files or the code they call (`git diff <old-main> origin/main --name-only`
   against the PR's files). When something does, rebase, push and wait for green again; otherwise
   merge without chasing every move of `main`.
-- `CODING_STANDARDS.md` Definition of done items 4–7 hold: docs, glossary, ADR, notices.
+- The PR template's Definition of done holds.
 
 ## CI failures
 

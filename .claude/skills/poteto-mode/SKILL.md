@@ -65,7 +65,7 @@ A large or cross-cutting change with no clear fit (a migration across many call 
   (behaviour, timing, layout, output, speed), it isn't theirs to answer. Settle it with the
   Prototype playbook and let the result decide. Ask only a product or preference call no
   experiment can settle. In an Investigation, answer from the evidence instead.
-- Any code: name the data shape first ("Model the domain in data", `CODING_STANDARDS.md`).
+- Any code: name the data shape first.
 - Code crossing a function boundary: the **architect** skill before implementing.
 - Parallel work (cases, slices, races between approaches): the **swarm** skill.
 - Contested design, or a change you don't trust: the **interrogate** skill before it ships; for a
@@ -110,24 +110,22 @@ names another home.
 
 **Architecture**
 
-- **Model the domain in data**: stateful or branchy code (`CODING_STANDARDS.md`, Design).
+- **Model the domain in data**: stateful or branchy code.
 - **boundary-discipline**: validation, error handling, adapters. Guards at the edges, trust types
   inside.
 - **type-system-discipline**: designing types or signatures. Illegal states unrepresentable.
-- **Running twice ends the same as running once**: steps that retry or restart
-  (`CODING_STANDARDS.md`, Design).
+- **Running twice ends the same as running once**: steps that retry or restart.
 - **migrate-callers-then-delete-legacy-apis**: a new internal API with old callers. Move them and
   delete the old one in the same change.
-- **Separate shared state before locking it**: two workers might write one thing
-  (`CODING_STANDARDS.md`, Design).
+- **Separate shared state before locking it**: two workers might write one thing.
 
 **Verification**
 
 - **prove-it-works**: before calling anything done. The real app, not a proxy.
-- **Fix the first wrong step, not where it showed**: debugging (`CODING_STANDARDS.md`, Design).
+- **Fix the first wrong step, not where it showed**: debugging.
 - **sequence-verifiable-units**: multi-step work and commit order. Small units, each checked
   before the next; the failing test before the fix.
-- **Tests check what callers can see**: writing or keeping a test (`CODING_STANDARDS.md`, Design).
+- **Tests check what callers can see**: writing or keeping a test.
 - **Explain the number**: a measurement (the **benchmark-checklist** skill).
 
 **Delegation**
@@ -149,8 +147,8 @@ the static checks, the tests of what changed and the tests `scripts/affected_tes
 the changed files; and `scripts/check desktop` or `cloud-computer` when that part changed. The whole suite is CI's. A test
 that fails beside others and passes alone goes in `docs/flaky-tests.md`.
 
-**Prove it in the real app** with the `verify-atlas` skill, as `CODING_STANDARDS.md` Definition of
-done item 2 sets out: the user's own path, each case the request names, the result on screen and
+**Prove it in the real app** with the `verify-atlas` skill (CI's `evidence` check,
+`scripts/check_pr_evidence.py`, reads its run id): the user's own path, each case the request names, the result on screen and
 in the engine. Behaviour that rests on the model's judgment runs on the live model. Cases on a
 scripted fixture run in the Linux container (`infra/verify-linux/verify`, off the developer's
 screen); live-model and Mac-only cases run on the Mac. Anything wrong found while driving is a bug:
@@ -209,8 +207,7 @@ Every playbook ends with a reply written this way, a PR named by its full link.
 ## Comments
 
 Comments follow the same rule as the reply: written clean as you go, and kept only for a
-non-obvious why the code can't show ("Names and structure carry the meaning",
-`CODING_STANDARDS.md`). A test or verify script gets no comments narrating its phases
+non-obvious why the code can't show. A test or verify script gets no comments narrating its phases
 (`# Step 1: add cards`): the assertion's message or the log line says what the step checks. This
 holds for every file you produce, a subagent's diff included.
 

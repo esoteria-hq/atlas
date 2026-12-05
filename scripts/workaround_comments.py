@@ -1,5 +1,5 @@
 """A comment that excuses a stopgap (workaround, hack, for now, TODO and the like) names the record
-that says why it stays (CODING_STANDARDS.md, Code): an ADR (`docs/adr/…`) that is in the repo,
+that says why it stays: an ADR (`docs/adr/…`) that is in the repo,
 or a link to this repo's own GitHub issue or pull request, the repo read from its `origin` remote;
 with no GitHub remote only an ADR counts. A local note in `.scratch/` never does: git ignores it.
 Without one the next agent copies the excuse, so `check_changes` fails an added comment line

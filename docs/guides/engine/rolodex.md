@@ -99,8 +99,7 @@ The Rolodex's folder and its guardrails: who writes pages, Rolodex notes, `rolod
   saves on the page as it is then while its words are still the ones the overview was written from
   (`write(base=)`); a stale one is never sent. `rolodex.page` marks each `owes` item `lapsed`
   after 21 days since the page's last touch unless its due date is still ahead, and then sends
-  the overview's `next` as none unless something owed is still due ahead (GLOSSARY.md, Lapsed;
-  ESO-177): an overview is written when the words change, not as time passes, so the page read
+  the overview's `next` as none unless something owed is still due ahead (ESO-177): an overview is written when the words change, not as time passes, so the page read
   is where time is counted. `store/rolodex_sections.py` folds the body
   into the sections `rolodex.page` sends, word for word. `write(from_code=True)` skips those two:
   pages code makes from what it verified (`crm_person`, a new Left out page, carry-over) and an

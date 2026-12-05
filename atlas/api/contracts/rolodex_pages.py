@@ -232,7 +232,7 @@ class PageOwed(BaseModel):
     what: str
     due: str | None
     # Nothing between them for three weeks or more, and no due date still ahead: no longer pushed
-    # as the next step (GLOSSARY.md, Lapsed).
+    # as the next step.
     lapsed: bool
 
 

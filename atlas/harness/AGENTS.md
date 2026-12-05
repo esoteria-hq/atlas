@@ -169,4 +169,4 @@ module's name or a GLOSSARY word, finds its topic.
 ## Keeping this guide
 
 Why a guide holds only rules and a map: `docs/adr/2026-11-14-a-guide-holds-rules-and-a-map.md`.
-Where a guide's words go: `CODING_STANDARDS.md`, Definition of done, item 4.
+Where a guide's words go: the message `scripts/check_changes.py` gives a guide over its limit.

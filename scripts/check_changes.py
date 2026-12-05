@@ -1,19 +1,19 @@
 """Rules a change must keep, checked on what it adds rather than on the whole tree.
 
-CODING_STANDARDS.md sets limits (files up to 800 lines, Python functions up to 100, a guide's
-`AGENTS.md` and each of its topic files in `docs/guides/` 10,000 words, a guide never a symlink)
-and AGENTS.md says new words say "user", not "rep".
+A change keeps limits (files up to 800 lines, Python functions up to 100, a guide's `AGENTS.md`
+and each of its topic files in `docs/guides/` 10,000 words, a guide never a symlink) and new
+words say "user", not "rep".
 Older files break both in places, so a change fails only when it makes a file, function or guide
 cross its limit or grow further past it, adds a line that says "rep", adds words a user reads that
 name the server's insides (`user_facing_words`), adds a lint suppression that doesn't name its
 rule and say why (`suppressions`), adds a comment excusing a stopgap that names no record of why
 it stays (`workaround_comments`), changes a prompt's words without recording them in its sources
 file (`prompt_sources`), edits or deletes a migration the base holds, loosens an enforced
-boundary without an ADR (`boundary_moves`), says a phrase GLOSSARY.md avoids (`glossary_words`),
-points into the gitignored `.scratch/` (`scratch_links`), or adds a desktop comment line past 100
-characters (`comment_width`). It also fails a
-change that raises the total of desktop/page-effects.json or leaves a line there for a file that
-is gone, so page code's effects only go down. The base is where this branch left `origin/main`
+boundary without an ADR (`boundary_moves`), says a phrase `glossary_words.json` avoids
+(`glossary_words`), points into the gitignored `.scratch/` (`scratch_links`), or adds a desktop
+comment line past 100 characters (`comment_width`). It also fails a change that raises the total
+of desktop/page-effects.json or leaves a line there for a file that is gone, so page code's
+effects only go down. The base is where this branch left `origin/main`
 (CI's PR checkout, fetched two deep, uses the merge commit's first parent); uncommitted and
 untracked files count as changes.
 """
@@ -48,7 +48,7 @@ MAKE_ROOM = (
     "move words out to where they belong: a rule a tool can check becomes that check and one line "
     "citing it; what a module does is its first line; a topic's detail is a file the guide names; "
     "only a rule that needs judgment stays. Delete a line only when a check or the code already "
-    "says it (CODING_STANDARDS.md, Definition of done item 4)"
+    "says it"
 )
 # A guide's detail, a file per topic that the guide's map names (scripts/check_docs.py).
 TOPIC_FILES = "docs/guides/"

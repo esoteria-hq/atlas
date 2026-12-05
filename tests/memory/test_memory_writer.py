@@ -439,7 +439,7 @@ def test_a_memory_log_past_one_megabyte_still_holds_every_change() -> None:
 def test_a_heard_learning_never_comes_back_from_a_search() -> None:
 
     # What someone else's message said waits in Heard, not yet kept: nothing in it reaches the
-    # model (GLOSSARY.md, Heard, not yet kept) until the user keeps it.
+    # model until the user keeps it.
     told = Said(
         "email",
         "Dana: Acme moved its renewal to April",

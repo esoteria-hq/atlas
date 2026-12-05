@@ -21,7 +21,7 @@ First, read recent commits, reverts, review comments, the agent instruction file
 3. **Test the behavior.** Fix or delete any test that still passes when the behavior it checks breaks, or that fails when only the internals change.
 4. **Write docs or agent rules last, only for judgment calls.** Nothing fails when an agent skips them.
 
-Moving an enforced boundary means changing its rule and adding an ADR in the same commit (`CODING_STANDARDS.md`, Definition of done, item 6).
+Moving an enforced boundary means changing its rule and adding an ADR in the same commit (`scripts/boundary_moves.py` refuses it otherwise).
 
 ## Fix and prove
 
@@ -29,6 +29,6 @@ Then fix the most frequent classes now, one commit each. Prove each new check fa
 
 ## Keep the guide honest
 
-Last, the area's guide keeps only rules no check holds; a rule whose check's message names the fix leaves the guide (`CODING_STANDARDS.md`, Definition of done, item 4). When the developer corrects you, fix the mistake. If the guide already said the rule and nothing enforces it, that's a repeat, so fix it at the highest level in the same change.
+Last, the area's guide keeps only rules no check holds; a rule whose check's message names the fix leaves the guide. When the developer corrects you, fix the mistake. If the guide already said the rule and nothing enforces it, that's a repeat, so fix it at the highest level in the same change.
 
 **Reply:** each class with its evidence, the level you picked, and why a higher level didn't work.

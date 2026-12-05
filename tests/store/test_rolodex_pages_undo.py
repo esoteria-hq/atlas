@@ -1,7 +1,7 @@
 """Undo of a Rolodex change, through the page store: what code alone keeps on a page (its top
 block's overview, written when the app opens the page, and its Touches section, written after a
 reading) is never the later change that refuses an undo; a later change to the page's words or to
-another field of its top block still is (GLOSSARY.md, History)."""
+another field of its top block still is."""
 
 from typing import Any, cast
 

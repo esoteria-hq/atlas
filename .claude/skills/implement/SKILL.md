@@ -10,7 +10,7 @@ If the user passes a ticket reference, fetch it from the issue tracker and state
 
 Call the Skill tool with "tdd" where possible, at pre-agreed seams.
 
-Run typechecking and the test files you touched regularly. Before pushing, run `scripts/check changed`, the checks and tests of what changed, which the pre-push hook runs too (`CODING_STANDARDS.md`, item 3); the whole suite is CI's.
+Run typechecking and the test files you touched regularly. Before pushing, run `scripts/check changed`, the checks and tests of what changed, which the pre-push hook runs too; the whole suite is CI's.
 
 Once done, call the Skill tool with "review" to review the work.
 

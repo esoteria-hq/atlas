@@ -1,4 +1,4 @@
-// The page copy (GLOSSARY.md): what each page last showed, kept on this computer so the next window
+// The page copy: what each page last showed, kept on this computer so the next window
 // opens every page with it at once and reads it again quietly behind it. Only reads made `kept` are
 // copied; a copy belongs to one sign-in, each read in it to the shape it was written in (an app
 // update keeps every read whose shape it left as it was), it lasts a week, and sign-out forgets it;

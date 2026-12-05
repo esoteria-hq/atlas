@@ -86,7 +86,7 @@ def test_a_guide_is_measured_in_words_so_joining_its_lines_does_not_beat_the_cap
         "where they belong: a rule a tool can check becomes that check and one line citing it; "
         "what a module does is its first line; a topic's detail is a file the guide names; only a "
         "rule that needs judgment stays. Delete a line only when a check or the code already says "
-        "it (CODING_STANDARDS.md, Definition of done item 4)"
+        "it"
     ]
 
 

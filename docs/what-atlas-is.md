@@ -72,6 +72,5 @@ keep their card. `AGENTS.md` and `docs/adr/` hold the rest.
 ## Where to look next
 
 - `AGENTS.md`: how Atlas works and the rules every change keeps.
-- `GLOSSARY.md`: the project's words.
 - `docs/adr/`: every decision already made, and why. Something Atlas decided against is here.
 - `CONTRIBUTING.md`: building, testing and running your own Atlas.

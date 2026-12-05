@@ -1,11 +1,10 @@
-"""A change that loosens an enforced boundary records why in an ADR (CODING_STANDARDS.md,
-Definition of done item 6): one that lets an existing engine module import more (a layer moved
-or joined, a forbidden module dropped, an import ignored, a contract deleted) in `pyproject.toml`'s
-`[tool.importlinter]`, exempts a file from a ruff rule (`[tool.ruff.lint.per-file-ignores]`), or
-lets more tasks start with no owner (`scripts/check_background_tasks.py`'s `EXCEPTIONS`). It
-passes when the change adds a file in `docs/adr/`, or names one that is there on a line it adds
-to the file it changed. A new module taking its place, a boundary drawn tighter, and a contract
-reworded or renamed pass without one.
+"""A change that loosens an enforced boundary records why in an ADR: one that lets an existing
+engine module import more (a layer moved or joined, a forbidden module dropped, an import ignored, a
+contract deleted) in `pyproject.toml`'s `[tool.importlinter]`, exempts a file from a ruff rule
+(`[tool.ruff.lint.per-file-ignores]`), or lets more tasks start with no owner
+(`scripts/check_background_tasks.py`'s `EXCEPTIONS`). It passes when the change adds a file in
+`docs/adr/`, or names one that is there on a line it adds to the file it changed. A new module
+taking its place, a boundary drawn tighter, and a contract reworded or renamed pass without one.
 """
 
 from __future__ import annotations
@@ -23,7 +22,7 @@ TASKS = "scripts/check_background_tasks.py"
 ADRS = "docs/adr/"
 FIX = (
     "moves an enforced boundary: record why in a new docs/adr/ file, or name the ADR that covers "
-    "it on a line this change adds here (CODING_STANDARDS.md, Definition of done item 6)"
+    "it on a line this change adds here"
 )
 _ADR = re.compile(r"docs/adr/[\w.-]*\w")
 _MODULE = re.compile(r"\batlas\.(\w+)")

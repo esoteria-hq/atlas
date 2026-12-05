@@ -60,7 +60,7 @@ def test_tests_docs_scripts_ci_and_area_guides_need_no_proof() -> None:
         ".github/workflows/ci.yml",
         ".claude/skills/full-send/SKILL.md",
         "infra/server/README.md",
-        "CODING_STANDARDS.md",
+        "CONTRIBUTING.md",
     ]
 
     assert problems(changed, "") == []

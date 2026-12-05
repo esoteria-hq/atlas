@@ -52,7 +52,7 @@ BASE = {
 }
 FIX = (
     "moves an enforced boundary: record why in a new docs/adr/ file, or name the ADR that covers "
-    "it on a line this change adds here (CODING_STANDARDS.md, Definition of done item 6)"
+    "it on a line this change adds here"
 )
 
 

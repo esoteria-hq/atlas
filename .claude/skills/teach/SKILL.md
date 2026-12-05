@@ -40,7 +40,7 @@ language intact (its hedges are findings, not style).
 
 Write every response through the **unslop** skill, in plain spoken words, the way you'd explain it
 to a colleague. Tight, not terse. State the concrete mechanism, not a metaphor or a preview of
-what's coming. Give each concept one name and keep it (Atlas's names are in `GLOSSARY.md`).
+what's coming. Give each concept one name and keep it (the words the code already uses).
 
 **Reply:** the explanation itself, never a report about what you did. Lead with the main point,
 then what it is, how it works and why, and the threads worth chasing with `how` or `why`.

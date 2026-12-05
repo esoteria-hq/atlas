@@ -108,4 +108,4 @@ page names: `rg -l '<method>' docs/guides/api`, by the method's name or its modu
 
 A topic's detail goes in its file, never here
 (`docs/adr/2026-11-14-a-guide-holds-rules-and-a-map.md`); where a guide's words go:
-`CODING_STANDARDS.md`, Definition of done, item 4.
+the message `scripts/check_changes.py` gives a guide over its limit.

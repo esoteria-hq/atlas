@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 Find what a change breaks somewhere else, before it ships. Use for "blast radius of X", "what could this break", or reviewing a small diff you don't trust yet.
 
-The `review` skill checks a change against `CODING_STANDARDS.md` and the ticket it came from. Blast radius checks what the change breaks somewhere else.
+The `review` skill checks a change against the repo's standards and the ticket it came from. Blast radius checks what the change breaks somewhere else.
 
 Listing the callers is not the job. The agent can grep those in a second. The job is the breakage grep won't show you.
 

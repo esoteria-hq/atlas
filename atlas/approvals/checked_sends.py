@@ -1,4 +1,4 @@
-"""Checked sends (GLOSSARY.md): an approved send Atlas can tell went or not by looking at the
+"""Checked sends: an approved send Atlas can tell went or not by looking at the
 provider, so it looks before asking the user. An email or new meeting carries its card stamp
 (the card's id: the email's Message-ID and X-Ref header, or Outlook's extended property; the
 meeting's Google event id, or Outlook's transactionId and extended property); a Slack message is
