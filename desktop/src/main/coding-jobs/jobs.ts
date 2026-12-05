@@ -91,6 +91,10 @@ import {
   pushedOf,
 } from "./turn";
 import { deliver, IMAGE_TYPES, NotHanded, told } from "./uploads";
+import { computerWordOf } from "../../shared/computer-word";
+
+/** What the job's words call the computer it runs on (`computerWordOf`). */
+const COMPUTER = computerWordOf(process.platform);
 
 /** Where every job's folder is, from the home folder. */
 export const CODING_JOBS_FOLDER = "Atlas/coding-jobs";
@@ -163,9 +167,8 @@ export interface MacCodingJobs {
   clearAway(): Promise<void>;
 }
 
-const QUIT = "Atlas on this Mac quit while the job worked; what it did so far is in its folder.";
-const BROKE =
-  "The job stopped on this Mac because of a fault in Atlas; what it did so far is in its folder.";
+const QUIT = `Atlas on this ${COMPUTER} quit while the job worked; what it did so far is in its folder.`;
+const BROKE = `The job stopped on this ${COMPUTER} because of a fault in Atlas; what it did so far is in its folder.`;
 const ATLAS_NAME = "Atlas's coding agent";
 /** The engine's time limit for one run of a job (atlas/tools/coding_job_views.py, LONGEST_JOB). */
 const LONGEST_MS = 24 * 60 * 60 * 1000;
@@ -492,15 +495,14 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
       console.warn(`[coding-jobs] ${kept.job_id}: installing OpenCode failed: ${String(error)}`);
       return finish(kept, {
         state: "failed",
-        error:
-          "Atlas's coding agent couldn't be installed on this Mac. Check that it's online and try again.",
+        error: `Atlas's coding agent couldn't be installed on this ${COMPUTER}. Check that it's online and try again.`,
       });
     }
     if (!binary) {
       return finish(kept, {
         state: "failed",
         trouble: "not_installed",
-        error: `${nameOf(kept.agent)} isn't installed on this Mac.`,
+        error: `${nameOf(kept.agent)} isn't installed on this ${COMPUTER}.`,
       });
     }
     // A follow-up told while a turn closes waits in `pending`: it takes one more turn before the
@@ -593,7 +595,8 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
 
   const found = (jobId: string): Kept => {
     const kept = live.get(jobId)?.kept ?? read(jobId);
-    if (!kept) throw new DeviceRefused("not_found", "This Mac has no coding job with that id.");
+    if (!kept)
+      throw new DeviceRefused("not_found", `This ${COMPUTER} has no coding job with that id.`);
     return kept;
   };
 
@@ -616,7 +619,7 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
           const name = nameOf(params.agent);
           throw new DeviceRefused(
             "not_found",
-            `${name} isn't installed on this Mac: Atlas runs the user's own ${name} there and never installs it.`,
+            `${name} isn't installed on this ${COMPUTER}: Atlas runs the user's own ${name} there and never installs it.`,
           );
         }
         const side = await chooseSideCopy(
@@ -677,7 +680,7 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
             console.warn(`[coding-jobs] ${job_id}: a follow-up wasn't taken: ${down.message}`);
             throw new DeviceRefused(
               "failed",
-              "Atlas's coding agent on this Mac didn't take the follow-up. Try again in a moment.",
+              `Atlas's coding agent on this ${COMPUTER} didn't take the follow-up. Try again in a moment.`,
             );
           }
           keep(kept);

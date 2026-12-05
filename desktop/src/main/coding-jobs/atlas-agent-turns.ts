@@ -21,6 +21,10 @@ import {
   type Said,
   type TurnPorts,
 } from "./turn";
+import { computerWordOf } from "../../shared/computer-word";
+
+/** What the job's words call the computer it runs on (`computerWordOf`). */
+const COMPUTER = computerWordOf(process.platform);
 
 // How long Atlas's coding agent's server has to start answering, how long its event stream may be
 // quiet before the server is checked on, and how long to wait again after it didn't answer.
@@ -29,8 +33,7 @@ const QUIET_MS = 30_000;
 const AGAIN_MS = 200;
 // How much of what OpenCode wrote the app's log keeps when its server broke off a turn.
 const LOG_TAIL = 600;
-const STOPPED_WORKING =
-  "Atlas's coding agent stopped working on this Mac before it finished; what it did so far is in the job's folder.";
+const STOPPED_WORKING = `Atlas's coding agent stopped working on this ${COMPUTER} before it finished; what it did so far is in the job's folder.`;
 
 /** Atlas's coding agent's work on the job: OpenCode served in the job's box, told the turn's
  * prompt in the job's session of the `atlas` agent (and what waited for it to answer), watched

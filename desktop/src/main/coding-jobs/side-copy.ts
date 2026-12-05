@@ -17,6 +17,10 @@ import { remoteOf } from "../project-folders/find";
 import type { ProjectGit } from "./box";
 import { quoted } from "./programs";
 import { pushWorkBranch, type Pushed, type Run, type WorkBranch } from "./push";
+import { computerWordOf } from "../../shared/computer-word";
+
+/** What the job's words call the computer it runs on (`computerWordOf`). */
+const COMPUTER = computerWordOf(process.platform);
 
 /** git on the user's project, outside the box: no hook it holds runs, and no file system monitor
  * starts. */
@@ -66,7 +70,7 @@ export async function chooseSideCopy(
     new DeviceRefused("failed", `${asked} ${why}, so nothing started.`);
   const home = realpathSync(ports.home);
   const folder = realOrNull(resolve(home, asked.replace(/^~\/?/, "")));
-  if (folder === null || !statSync(folder).isDirectory()) throw refuse("isn't on this Mac");
+  if (folder === null || !statSync(folder).isDirectory()) throw refuse(`isn't on this ${COMPUTER}`);
   const shut = shutTo(ports, home);
   if (shut(folder)) throw refuse("is a folder Atlas never works in");
   if (lstatOrNull(join(folder, ".git")) === null) throw refuse("isn't a git project (no .git)");
@@ -150,7 +154,7 @@ export async function publishSideCopy(
   work: Omit<WorkBranch, "repository" | "to">,
   summary: string,
 ): Promise<Pushed & Required<Pick<CodingJobOnTheMac, "pushed_users_commits">>> {
-  const inProject = `${work.branch} is in the project on this Mac.`;
+  const inProject = `${work.branch} is in the project on this ${COMPUTER}.`;
   const origin = await run(`${GIT} config --get remote.origin.url`, copy.folder);
   if (origin.code !== 0 || !origin.output.trim()) {
     return {
@@ -184,7 +188,7 @@ export async function publishSideCopy(
   const host = hostOf(origin.output.trim());
   return {
     ...counted,
-    not_pushed: `Atlas pushed ${work.branch} to the project's origin${host ? ` (${host})` : ""}, as it does at every job's end, but opened no pull request: Atlas opens pull requests only on GitHub. The branch is in the project ${copy.name} on this Mac too.`,
+    not_pushed: `Atlas pushed ${work.branch} to the project's origin${host ? ` (${host})` : ""}, as it does at every job's end, but opened no pull request: Atlas opens pull requests only on GitHub. The branch is in the project ${copy.name} on this ${COMPUTER} too.`,
   };
 }
 

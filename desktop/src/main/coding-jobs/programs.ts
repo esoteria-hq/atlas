@@ -18,6 +18,10 @@ import type {
 import { isRecord, readJson } from "../../shared/narrow";
 import { boxShellOf } from "../mac-commands/shell";
 import { asEntries, type Said, said as message, step, target } from "./transcript";
+import { computerWordOf } from "../../shared/computer-word";
+
+/** What the job's words call the computer it runs on (`computerWordOf`). */
+const COMPUTER = computerWordOf(process.platform);
 
 /** A line a coding agent printed or is told. */
 export type Line = Record<string, unknown>;
@@ -118,7 +122,7 @@ function marked(said: Line[], line: Line): boolean {
 }
 
 function notInstalled(name: string): Outcome {
-  return ended("failed", `${name} isn't installed on this Mac.`, "not_installed", null);
+  return ended("failed", `${name} isn't installed on this ${COMPUTER}.`, "not_installed", null);
 }
 
 /** A word quoted for sh. */
