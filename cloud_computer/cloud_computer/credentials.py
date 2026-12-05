@@ -1,13 +1,8 @@
 """Credential-surface checks return only a flag, including frames and shadow roots.
 
-Payment card fields (number, expiry, security code) are credential surfaces too: Atlas never types
-in them itself, and nothing reads a page while they hold a value
-(docs/adr/2026-10-12-card-numbers-go-from-the-server-to-the-checkout-never-to-the-model.md).
-A check that admits the private fill's own fields (`admit_own_fills`, for text reads and actions)
-lets a page through whose only filled protected fields are ones the service typed itself
-(`held_fills`, by element); their values are taken out of every answer. While a page may still
-show a secret a fill typed (in its address after a form sent by GET, its text, another field), it
-reads with the secret hidden and every stricter check (a picture) refuses
+Payment card fields count too
+(docs/adr/2026-10-12-card-numbers-go-from-the-server-to-the-checkout-never-to-the-model.md);
+a page whose only filled fields are the private fill's own reads with their values hidden
 (docs/adr/2026-10-29-a-page-holding-only-atlas-fills-can-be-read-hidden-and-submitted.md).
 """
 
@@ -31,8 +26,6 @@ if TYPE_CHECKING:
     from cdp_use import CDPClient
     from cdp_use.cdp.page.types import FrameTree
 
-# Called with the elements the private fill typed in (`own`): a filled one of them only notes
-# `ownFilled`, unless the check is for empty fields too.
 _SCAN = (
     (
         "(...own) => {\n let ownFilled = false;\n"
@@ -82,10 +75,6 @@ _SCAN = (
 
 CHECK = _SCAN + " return check(document, true, false) ? 'yes' : 'no'; }"
 
-# Whether any of `values` is still in the page: its address, markup, text or any field, in it and
-# the frames and open shadow roots it can read; run in an isolated world, out of the page's sight.
-# A value of fewer than four characters counts only as a field's or an address parameter's whole
-# value, as it is in any page's markup; digits count however a page groups them.
 _SHOWS = r"""(values) => {
   const documents = [document];
   for (let i = 0; i < documents.length && documents.length < 64; i++)
@@ -120,15 +109,11 @@ _SHOWS = r"""(values) => {
       && new RegExp('(?<!\\d)' + [...digits].join('[\\s\\u00a0-]?') + '(?!\\d)').test(all);
   }) ? 'yes' : 'no';
 }"""
-# A document still being parsed may hold fields the parser hasn't reached; a parsed one whose
-# images or frames are still loading (a heavy page's load may never finish) has them all, and
-# its frames are checked on their own.
+# A document still `loading` may hold fields the parser hasn't reached; a parsed one has them all.
 FRAME_CHECK = (
     _SCAN + " if (check(document, false, false)) return 'yes'; "
     "if (document.readyState === 'loading') return 'loading'; return ownFilled ? 'own' : 'no'; }"
 )
-# Visible sign-in or payment fields in the page and the frames it can read: what makes a page
-# one to take over rather than work from a screenshot.
 SIGN_IN_SHOWN = _SCAN + " return check(document, 'readable', true) ? 'yes' : 'no'; }"
 
 
@@ -155,8 +140,6 @@ FOCUSED = (
 )
 
 
-# When the browser action under way must be done by (loop time), set by `within`: a privacy
-# check inside it retries a changing page for at most half of what is left.
 _DEADLINE: ContextVar[float | None] = ContextVar("browser_action_deadline", default=None)
 
 
@@ -194,9 +177,6 @@ async def refuse_filled_credentials(
     shown = False
     try:
         async with asyncio.timeout(give_up_after):
-            # A page whose frames keep changing is retried for half the time there is: half the
-            # caller's, or of what is left of the action it is part of, so the action itself
-            # and its other check still fit and the page is refused in words, not a timeout.
             now = asyncio.get_running_loop().time()
             stop = now + give_up_after / 2
             if (deadline := _DEADLINE.get()) is not None:
@@ -244,8 +224,6 @@ async def refuse_filled_credentials(
     if not held or own_seen:
         return
     if not shown:
-        # No protected field on the page holds a value, so neither does one a private fill typed,
-        # and nothing else on it shows a secret one did.
         held.cleared(target_id)
     elif not admit_own_fills:
         raise RepTookOver(
@@ -256,7 +234,6 @@ async def refuse_filled_credentials(
 
 
 async def _shows(page: TargetPage, values: list[str]) -> bool:
-    """Whether the page still shows any of `values` (`_SHOWS`); True when it can't be told."""
     if not values:
         return False
     client = page._client  # pyright: ignore[reportPrivateUsage] - browser_use's page keeps its CDP client private
@@ -283,7 +260,6 @@ async def _shows(page: TargetPage, values: list[str]) -> bool:
 async def _inspect_frames(
     page: TargetPage, *, strict_shadow: bool, stop: float, own: frozenset[int]
 ) -> bool:
-    """Whether a field the private fill typed in (`own`) still holds its value."""
     attempt = 0
     while True:
         try:
@@ -302,10 +278,7 @@ async def _inspect_frames(
         except (_ProtectedInput, _UncheckedSurface):
             raise
         except Exception as error:
-            # Loading widgets and ad frames replace their Chrome frame/context mid-check, on a
-            # busy page again and again: a page that changed is retried until `stop`, any other
-            # failure four times. A retry repeats the entire audit; no content is released
-            # from a partial inspection.
+            # Widgets and ad frames replace their Chrome frame or context mid-check.
             attempt += 1
             pause = min(0.5 * attempt, 1.5)
             changed = isinstance(error, _PageChanged)
@@ -317,16 +290,13 @@ async def _inspect_frames(
 _OWN_GROUP = "atlas-own-fills"
 
 
-class _ProtectedInput(Exception):
-    """Filled sensitive input prevents all model capture."""
+class _ProtectedInput(Exception): ...
 
 
-class _UncheckedSurface(Exception):
-    """Only a fixed, value-free description of the surface may cross the privacy boundary."""
+class _UncheckedSurface(Exception): ...
 
 
-class _PageChanged(Exception):
-    """Frame navigation invalidated the privacy check; retry against the new document."""
+class _PageChanged(Exception): ...
 
 
 @dataclass(frozen=True)
@@ -353,8 +323,8 @@ class _FrameChecks:
         self.frame_count = 0
         self.strict_shadow = strict_shadow
         self.shadow_sessions: set[str] = set()
-        # The private fill's own fields, by backend node: a node's number means that element only
-        # on the page's own session (another site's frame is another process, and numbers its own).
+        # A backend node number names an element only on its own session: another process's
+        # frame numbers its own.
         self.own, self.own_session = own, own_session
         self.own_seen = False
 
@@ -450,7 +420,6 @@ class _FrameChecks:
                 raise _UncheckedSurface("a filled, unclassified control in a closed shadow surface")
 
     async def _own_in(self, session_id: str, context: int) -> list[str]:
-        """The private fill's own elements as objects of `context`, those that are still there."""
         found: list[str] = []
         for node in self.own:
             with contextlib.suppress(Exception):
@@ -467,8 +436,7 @@ class _FrameChecks:
         return found
 
     async def inspect_target(self, frame_id: str) -> None:
-        # Execution-context IDs are local to the target. A remote frame's ID may collide with
-        # a parent context, so it must be inspected on its own session even if world creation works.
+        # Execution-context IDs are per target: a remote frame's may collide with its parent's.
         attached = await self.client.send.Target.attachToTarget(
             params={"targetId": frame_id, "flatten": True}
         )
@@ -494,9 +462,6 @@ def _documents(tree: FrameTree) -> set[tuple[str, str]]:
 
 
 def _surface(document: object) -> tuple[set[int], set[str]]:
-    """A pierced document's closed shadow roots (backend IDs) and embedded frames, in one walk:
-    the audit reads both twice per document, and on a large page (Wikipedia's ~3 MB tree) the
-    separate walks cost more than Chrome took to send it (measured 2026-11-16)."""
     roots: set[int] = set()
     frames: set[str] = set()
     stack: list[object] = [document]

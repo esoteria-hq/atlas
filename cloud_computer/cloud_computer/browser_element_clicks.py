@@ -102,8 +102,7 @@ class ElementClicks:
                     if mode == "hover":
                         return
                 else:
-                    # Never a script's click on a target the glide left covered (browser-use's
-                    # fallback), nor a press on what covers it.
+                    # browser-use would fall back to a script's click on a covered target.
                     if await glide_onto(session, node) == "lost":
                         raise NotAllowed(COVERED)
                     await check()

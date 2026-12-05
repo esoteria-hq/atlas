@@ -1,9 +1,5 @@
 """The Chrome process this service owns: its profile folder, its flags, and a clean shutdown.
-
-The service launches Chrome itself and browser-use only connects to it. browser-use's own launch
-copies any profile whose path mentions Chrome into a temporary folder (it guards a person's own
-Chrome that way), which would lose every sign-in. Chrome is closed through its own remote-control
-protocol, so the cookies a site set are on disk before it exits.
+The service launches Chrome itself: browser-use's own launch copies a profile away, losing sign-ins.
 """
 
 import asyncio
@@ -27,7 +23,6 @@ from cloud_computer.contracts_base import task_digest
 from cloud_computer.web_bot_auth import RequestSigning, Signer
 from cloud_computer.workload_control import launch_arguments
 
-# The first of these that exists is the Chrome this service runs, unless it is given one.
 _CHROME_CANDIDATES = (
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
     "google-chrome-stable",
@@ -35,8 +30,6 @@ _CHROME_CANDIDATES = (
     "chromium",
     "chromium-browser",
 )
-# On Windows, Google Chrome for everyone (64-bit, then 32-bit) or for this user only, under the
-# folder each variable names. Chrome for Testing is never installed: the installer names it.
 _WINDOWS_CHROMES = (
     ("PROGRAMFILES", Path("Google", "Chrome", "Application", "chrome.exe")),
     ("PROGRAMFILES(X86)", Path("Google", "Chrome", "Application", "chrome.exe")),
@@ -49,36 +42,22 @@ _FLAGS = (
     "--no-default-browser-check",
     "--disable-sync",
     "--disable-save-password-bubble",
-    # The cloud computer's screen (spec: The machine); headless Chrome is the same size.
     "--window-size=1920,1200",
-    # Sites wall off a browser that announces it is automated, as they walled off Old Atlas's
-    # hidden one (docs/adr/2026-10-10-each-rep-has-a-cloud-computer-that-holds-no-tokens.md).
-    # Local filesystem pickers bypass task download receipts and can strand an invisible
-    # native dialog. Sites use their download fallback; origin-private storage stays enabled.
+    # Sites wall off an automated browser; local file pickers bypass task downloads. Records:
+    # docs/adr/2026-10-10-each-rep-has-a-cloud-computer-that-holds-no-tokens.md  # allow-word: rep
     # docs/adr/2026-10-25-browser-local-saves-use-task-downloads.md
     "--disable-blink-features=AutomationControlled,FileSystemAccessLocal",
-    # Google Chrome otherwise shows that flag in an "unsupported command-line flag" bar on every
-    # window the user sees; this keeps its work and extension loading over the socket (seen in
-    # Chrome 158 on macOS, ESO-621).
+    # Without it Google Chrome warns of an "unsupported command-line flag" on every window.
     "--test-type",
     # Each task keeps its own profile on the data disk, where an unbounded cache per task grows.
     "--disk-cache-size=67108864",
-    # Chrome otherwise downloads its components (speech, suggestion models, safety lists) into
-    # every profile: about 80 MB a task, which Atlas's browsing never uses (seen 2026-10-21).
+    # Chrome otherwise downloads its components into every profile, about 80 MB a task, unused.
     "--disable-component-update",
-    # Google Chrome ignores --load-extension (seen in Chrome 156 on Linux and macOS, with its
-    # DisableLoadExtensionCommandLineSwitch feature off too); this lets the service load each
-    # extension over the remote-control socket only it can reach (the terminal's user can't).
+    # Google Chrome ignores --load-extension; this lets the service load them over the socket.
     "--enable-unsafe-extension-debugging",
-    # A site that serves only plain HTTP opens as it did. Chrome 157 tries HTTPS first on a
-    # public name's default port, and that try failing through the browsing proxy fails the page
-    # (net::ERR_BLOCKED_BY_CLIENT) where it should fall back; browser-use and Playwright turn both
-    # off (microsoft/playwright#43871). Chrome keeps only the last --disable-features: one only.
+    # HTTPS-first fails through the browsing proxy; Chrome keeps only the last --disable-features.
     "--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable",
 )
-# The extensions the machine's setup fetched (infra/cloud-computer/extensions.py): the two
-# browser-use runs by default (an ad blocker, a consent-banner handler) and the password managers;
-# none where it has none, as on a developer's Mac.
 EXTENSIONS = Path("/opt/cloud-computer/extensions")
 # The slowest seen to load was Bitwarden, about 9 s on a developer's Mac.
 _LOAD_SECONDS = 30.0
@@ -100,9 +79,7 @@ def extension_id(folder: Path) -> str | None:
     return None
 
 
-# Chrome's caches inside a profile: pages fill them again, while cookies, local storage and
-# sign-ins live elsewhere in the profile and stay. Seen 2026-10-21: after many tasks a machine's
-# data disk reached its reserve and it refused every file and command.
+# Chrome's caches inside a profile: pages refill them, and cookies and sign-ins live elsewhere.
 _CACHES = (
     "Default/Cache",
     "Default/Code Cache",
@@ -112,7 +89,6 @@ _CACHES = (
     "GrShaderCache",
     "GraphiteDawnCache",
     "ShaderCache",
-    # Components Chrome downloaded before it was started without them.
     "component_crx_cache",
     "WasmTtsEngine",
     "OnDeviceHeadSuggestModel",
@@ -146,17 +122,12 @@ _RUNTIME_ENVIRONMENT = frozenset(
 
 @dataclass(frozen=True, slots=True)
 class _Platform:
-    """What Chrome is given that differs by the platform it runs on: `flags` only it reads,
-    `environment` it needs there beside the runtime's, and `user_agent`, the platform token
-    Chrome's reduced user agent fixes for every Chrome there."""
-
     flags: tuple[str, ...]
     environment: frozenset[str]
     user_agent: str
 
 
-# Cookies are kept with Chrome's own key, never in a system keychain that would ask a person;
-# Windows keeps them with the user's own (DPAPI), which asks nothing.
+# Cookies use Chrome's own key, not a keychain that would prompt; Windows' DPAPI never prompts.
 _PLATFORMS = {
     "darwin": _Platform(
         ("--disable-dev-shm-usage", "--use-mock-keychain"),
@@ -199,9 +170,8 @@ class ChromeError(Exception):
 
 
 def reduced_user_agent(executable: Path, *, platform: str = sys.platform) -> str:
-    """The user agent a person's Chrome of `executable`'s major version sends on `platform`.
-    Headless Chrome names itself `HeadlessChrome`, which DuckDuckGo, Brave and Google met with a
-    bot wall where a plain `Chrome/153.0.0.0` got results (measured 2026-11-30, ESO-621)."""
+    """The user agent a person's Chrome of `executable`'s major version sends on `platform`;
+    search engines wall off one naming itself `HeadlessChrome`."""
     try:
         said = subprocess.run(
             [str(executable), "--version"], capture_output=True, text=True, timeout=30, check=True
@@ -218,7 +188,6 @@ def reduced_user_agent(executable: Path, *, platform: str = sys.platform) -> str
 
 
 def find_chrome(executable: Path | None = None, *, platform: str = sys.platform) -> Path:
-    """`executable` if given, otherwise the first Chrome or Chromium installed on `platform`."""
     if executable is not None:
         return executable
     if platform == "win32":
@@ -254,7 +223,6 @@ class Chrome:
         """`signer` signs its page loads and API calls (Web Bot Auth); with none, nothing is.
         `languages` are those its pages read and its requests name, and `user_agent` what it
         calls itself, Chrome's own unless given."""
-        # Only task runtime settings may cross into Chrome; service credentials stay outside.
         self._environment = environment or {}
         self._group = task_digest(task_id) if task_id else None
         self._profile_dir = profile_dir
@@ -264,8 +232,6 @@ class Chrome:
         self._proxy_flags = list(proxy_flags)
         self._process: asyncio.subprocess.Process | None = None
         self._browser_socket = ""
-        # The IDs of the extensions this Chrome has loaded, and those it leaves out as it starts
-        # (a password manager the user hasn't connected).
         self.extensions: set[str] = set()
         self._leave_out = leave_out
         self._signer = signer
@@ -291,11 +257,9 @@ class Chrome:
         saved: dict[str, Any] = json.loads(preferences.read_text()) if preferences.exists() else {}
         saved["credentials_enable_service"] = False
         saved.setdefault("profile", {})["password_manager_enabled"] = False
-        # WebRTC offers sites no address of its own, only the browsing proxy's path (which
-        # carries no UDP). Chrome 155 ignores the --force-webrtc-ip-handling-policy switch.
+        # Chrome ignores --force-webrtc-ip-handling-policy, so the profile keeps WebRTC off UDP.
         saved.setdefault("webrtc", {})["ip_handling_policy"] = "disable_non_proxied_udp"
         if self._languages:
-            # The switch and the profile's own setting both, so a person's Settings page agrees.
             saved.setdefault("intl", {})["accept_languages"] = self._languages
         preferences.write_text(json.dumps(saved))
         os.chmod(preferences, 0o600)
@@ -312,7 +276,6 @@ class Chrome:
         port, path = await self._listening_at(port_file)
         self._browser_socket = f"ws://127.0.0.1:{port}{path}"
         if self._signer is not None:
-            # Before anything browses, as the extensions are loaded.
             self._signing = await RequestSigning.started(self._signer, self._browser_socket)
         left_out = self._leave_out()
         self.extensions = await self._load_extensions(
@@ -352,8 +315,6 @@ class Chrome:
         return ext_id in self.extensions
 
     async def _load_extensions(self, folders: list[Path]) -> set[str]:
-        """Load each extension in `folders` into the running Chrome (as it starts, before anything
-        browses); the IDs of those that loaded. One Chrome refuses is left out, never Chrome."""
         loaded: set[str] = set()
         if not folders or not self._browser_socket:
             return loaded

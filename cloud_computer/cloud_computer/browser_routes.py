@@ -206,8 +206,7 @@ def _action_routes(app: FastAPI, service: Service) -> None:
 
     @app.post("/browser/fill-and-pay")
     async def fill_and_pay(request: Request) -> Response:
-        """Read by hand: a refused body is answered by where it's wrong, never with what it
-        held, as FastAPI's own answer would (it repeats the card)."""
+        """Read by hand: FastAPI's own refusal would repeat the body, card and all."""
         try:
             asked = FillAndPayRequest.model_validate_json(await request.body())
         except ValidationError as error:
@@ -220,8 +219,7 @@ def _action_routes(app: FastAPI, service: Service) -> None:
 
     @app.post("/browser/fill-private")
     async def fill_private(request: Request) -> Response:
-        """Read by hand, as fill-and-pay is: a refused body is answered by where it's wrong,
-        never with the values it held."""
+        """Read by hand, as fill-and-pay is: FastAPI's own refusal would repeat the values."""
         try:
             asked = PrivateFillRequest.model_validate_json(await request.body())
         except ValidationError as error:

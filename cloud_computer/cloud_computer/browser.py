@@ -126,9 +126,6 @@ class Browser:
         user_agent: str | None = None,  # what its Chrome calls itself, Chrome's own unless given
     ) -> None:
         os.environ["BROWSER_USE_CONFIG_DIR"] = str(data_dir / "browser-use")
-        # Where Chrome saves downloads and Atlas's name for that folder: the task's own
-        # downloads folder unless given another (the home folder's, shared by every task), and
-        # the task's own work folder only beside its own downloads folder.
         self.downloads, named = downloads or (data_dir / "downloads", "downloads")
         self.work = None if downloads else data_dir / "work"
         self._chrome = Chrome(
@@ -182,8 +179,6 @@ class Browser:
     def _add_actions(
         self, control_epoch: Callable[[], int], give_up_after: float, proxy: BrowserProxy | None
     ) -> None:
-        """The parts that act on the page: pixel and visual input, resources, regions, element
-        clicks and private input."""
         self.pixels = Pixels(self._pixel_frame, self._pixel_target, self._control_epoch)
         self.visual = VisualInputs(
             self.pixels,
@@ -337,9 +332,8 @@ class Browser:
 
     async def navigate(self, url: str, *, new_tab: bool = False) -> Page:
         """Open `url` in the tab in front (or a new tab in front, with `new_tab`) and read it;
-        PageNotOpened when Chrome can't. Waits for its document to be parsed, not loaded: the
-        action's settling waits for what loads after (`browser_settle`), and a heavy page's
-        load event may never come."""
+        PageNotOpened when Chrome can't. Waits for its document to be parsed, not loaded: a heavy
+        page's load event may never come."""
         event = NavigateToUrlEvent(
             url=url,
             new_tab=new_tab,
@@ -373,13 +367,11 @@ class Browser:
     ) -> dict[str, object]:
         """Observe the selected task's target/form, refusing protected credential capture: the
         element `ref` (and a drag's `target`), or, with no `ref`, the focused one `key` is pressed
-        on. Its `sends` says whether a click on `ref`, typing `text` in it, or `key`, presses a
-        control whose words read as a send (`parking.pressed_send`).
+        on.
 
         The digest is validated again immediately before browser input dispatch.
         """
         session = self._started()
-        # No audit yet: the look releases nothing, and `inspect_target` audits before returning.
         await browser_session_state.private_page(session, self._give_up_after)
         return await inspect_target(
             session,
@@ -461,7 +453,7 @@ class Browser:
         self, ref: int, text: str, expected: str | None = None, *, append: bool = False
     ) -> Page:
         edits: list[Edit] = []
-        ours = still_held(self._control_epoch)  # as `_act` holds it: a Take over then stops it
+        ours = still_held(self._control_epoch)
 
         async def type_(session: BrowserSession) -> None:
             await self._validate_evidence(ref, expected, text=text)
@@ -502,9 +494,7 @@ class Browser:
     async def run_code(self, code: str) -> RunCodeAnswer:
         """browser_run_code: one Playwright function on the page in front (`browser_run_code`)."""
         ran: list[Ran] = []
-        ours = still_held(self._control_epoch)  # as `_act` holds it: a Take over then stops it
-        # The script gets its own seconds besides the page's usual budget for the checks before
-        # it and the read after it.
+        ours = still_held(self._control_epoch)
         page = await self._act(
             lambda s: run_on(s, code, self._give_up_after, ran, self.transfers.reassert, ours),
             attempt="pointer",
@@ -686,12 +676,6 @@ class Browser:
         attempt: Attempt = None,
         seconds: float | None = None,
     ) -> Page:
-        """Run `action` and read the page (`perform`) within `seconds`, the page's usual budget
-        unless given; RepTookOver, whatever came of it, when the user took control meanwhile:
-        what Atlas did may not have finished. An `attempt` is input that could get past a
-        challenge on the page (a click, a hold or a drag: "pointer"; typing: "keys"), so the page
-        read after it counts as an attempt at one there; a pointer try at a challenge already
-        tried enough is refused (`ChallengeLog.may_try`)."""
         before = self._control_epoch()
         if attempt == "pointer":
             self.challenges.may_try()
@@ -726,8 +710,6 @@ class Browser:
         return pending or await self._act(None)
 
     async def _off_parked_tabs(self, session: BrowserSession) -> None:
-        """A fresh tab in front if a parked one came to the front, so nothing Atlas does lands
-        on a page waiting for the rep's yes."""
         focus = session.agent_focus_target_id
         if focus in self._parking.targets:
             await self._fresh_tab(session)
@@ -763,7 +745,6 @@ class Browser:
         return (await self._element(session, ref)).backend_node_id
 
     async def _element(self, session: BrowserSession, ref: int) -> EnhancedDOMTreeNode:
-        """Resolve the last observed node in the current target; never rematch an old alias."""
         if getattr(self, "_needs_observation", False):
             raise ElementGone("Read the page again after recovery before acting.")
         node = self.references.resolve(ref, session.agent_focus_target_id)
@@ -774,9 +755,6 @@ class Browser:
         return tab_target(await self._open_tabs(), tab, parked=self._parking.targets)
 
     async def _dispatched(self, session: BrowserSession, event: object) -> object:
-        """Process a browser-use event in the caller's task, propagating cancellation and errors. A
-        handler that answers `{"success": "false", "error": …}` is a refusal too, with the
-        page's own hints (a list's real options) kept for the model."""
         self.pixels.clear()
         return await process_event(session, event)
 

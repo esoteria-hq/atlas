@@ -32,9 +32,6 @@ _interactive = ClickableElementDetector.is_interactive
 
 
 def _interactive_or_draggable(node: EnhancedDOMTreeNode) -> bool:
-    """browser-use's rule for what gets a number on the page, and an element the page made
-    draggable: it is worked by dragging (DragElement), so it needs a number like anything
-    clickable (sweep prompt N05: the-internet's drag-and-drop columns had none)."""
     return (node.attributes or {}).get("draggable") == "true" or _interactive(node)
 
 
@@ -59,11 +56,7 @@ class ReadySession(BrowserSession):
         return self._held_fills
 
     async def attach_all_watchdogs(self) -> None:
-        """Install owned dialog handling and drop the SDK's post-click wait for a download to
-        start: the action's settling waits out a download that began (`browser_settle`), and the
-        task transfer observer owns completion beyond the action response. This private adapter
-        is tied to the pinned SDK; it never retries input or extends an action deadline.
-        """
+        """Install owned dialog handling; drop the SDK's post-click wait for a download to start."""
         await super().attach_all_watchdogs()
         self.dialogs.attach()
         watchdog = cast(Any, self._default_action_watchdog)
@@ -98,10 +91,8 @@ class ReadySession(BrowserSession):
             raise
 
     async def reconnect(self) -> None:
-        """Clear failed replacement state and finish cleanup despite repeated cancellation.
-
-        Focused backport of browser-use ccd22fef; reconnect never repeats page actions.
-        """
+        """Clear failed replacement state and finish cleanup despite repeated cancellation; a
+        backport of browser-use ccd22fef."""
         try:
             await super().reconnect()
         except BaseException:
@@ -189,7 +180,6 @@ class ReadySession(BrowserSession):
         return session
 
     async def wait_until_closed(self, target_id: TargetID, *, deadline: float) -> None:
-        """Confirm target disappearance within the close action's original deadline."""
         try:
             async with asyncio.timeout(max(0, deadline - time.monotonic())):
                 while True:
@@ -204,7 +194,6 @@ class ReadySession(BrowserSession):
 
 
 def session_for(cdp_url: str, downloads: Path) -> ReadySession:
-    """Construct the owned browser driver without extensions, telemetry or page highlights."""
     return ReadySession(
         cdp_url=cdp_url,
         browser_profile=BrowserProfile(
@@ -217,23 +206,17 @@ def session_for(cdp_url: str, downloads: Path) -> ReadySession:
 
 
 async def stop_for_good(*buses: Any) -> None:
-    """Stop browser-use's event buses once Chrome is closed. bubus starts a stopped bus again on
-    any dispatch, so a Chrome event heard while the session stopped can leave one running, and
-    its loop swallows the cancel that ends `asyncio.run`: the service would never shut down.
-    SDK shutdown errors propagate to the caller."""
+    """bubus restarts a stopped bus on any dispatch, which can keep `asyncio.run` from ending."""
     for bus in buses:
         await bus.stop(clear=True)
 
 
 async def process_event(session: ReadySession, event: object) -> object:
     """Run SDK handlers attached to this request, preserving cancellation and failed results.
-
-    SDK errors propagate; success=false is a refusal with the SDK's reason preserved.
-    """
+    SDK errors propagate; success=false is a refusal with the SDK's reason preserved."""
     bus = cast(Any, session.event_bus)
     dispatched = cast(Any, event)
-    # These are top-level actions. Register the same public bookkeeping as dispatch, but
-    # keep handlers on this request with step so a deadline cancels and drains them.
+    # The SDK's dispatch bookkeeping, with handlers kept on this request so a deadline drains them.
     dispatched.event_path.append(bus.name)
     bus.event_history[dispatched.event_id] = dispatched
     try:

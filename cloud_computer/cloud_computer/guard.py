@@ -1,8 +1,7 @@
 """The HTTP guard every request passes: the cloud computer's key, the user's clock, on the user's
 own computer only the browser's routes, then what the request's route (`routes.ROUTES`)
 declares: sleep, use, its task's lease, the task's browser, the session's turn, the browser's
-control, a site the user holds and LinkedIn's pace. A request for a route the table doesn't
-declare reaches no guard and no handler, only FastAPI's 404 or 405."""
+control, a site the user holds and LinkedIn's pace."""
 
 import json
 from collections.abc import Awaitable, Callable
@@ -62,9 +61,6 @@ class Body:
 def add_guard(app: FastAPI, service: Service, key_hash: str, recovery: Recovery) -> None:
     @app.middleware("http")
     async def guard(request: Request, call_next: Next) -> Response:
-        """In this order: the cloud computer's key, the user's clock it names, then (on the
-        browser) the session's turn, then LinkedIn's rules. One middleware, so no turn is ever
-        taken, and no zone kept, without the key."""
         if not keys.matches(request.headers.get("authorization"), key_hash):
             return JSONResponse(Refusal(error=REFUSED).model_dump(), status_code=401)
         service.rep_clock.heard(request.headers.get(REP_ZONE))
@@ -110,7 +106,6 @@ async def _guard_request(
                 route.request.model_validate(named)
             leases = service.browsers.leases
             if route.lease in ("parked", "parked_send"):
-                # The user deciding a page its task parked, while that task waits for them.
                 leases.validate_parked(named.get("task_id"), sending=route.lease == "parked_send")
             elif route.lease == "retained":
                 leases.validate_retained(named.get("task_id"), named.get("epoch"))
@@ -139,8 +134,6 @@ async def _guard_surface(
         named = body.named()
         task_id = named.get("task_id")
     except (ValueError, TypeError, AttributeError):
-        # Only a request that can't be read is an invalid one; an error inside the route is
-        # the service's own, logged and answered as such rather than hidden here.
         return JSONResponse({"error": "Invalid request."}, status_code=422)
     if task_id is not None and (not isinstance(task_id, str) or not 0 < len(task_id) <= 128):
         return JSONResponse({"error": "Invalid task identity."}, status_code=422)
@@ -152,9 +145,6 @@ async def _guard_surface(
             task_id,
             create=not passive,
             restore_browser=route.restores_browser,
-            # A request naming its task folder, or of a task that named one before (a screen
-            # ticket names none), is served from the home folder, whose one downloads folder
-            # every task's browser saves into.
             downloads=service.workspaces.downloads()
             if named.get("folder") is not None
             or (task_id is not None and service.workspaces.last_task_folder(task_id) is not None)
@@ -173,7 +163,6 @@ async def _guard_surface(
                 lambda req: _controlled(service, route, body, req, call_next),
             )
             if route.saves_sign_ins:
-                # What the request changed is in the saved sign-ins before Atlas hears back.
                 await owned.browser.save_sign_ins()
             return response
     except BrowserRefusal as error:
@@ -187,7 +176,6 @@ async def _controlled(
 ) -> Response:
     if route.control == "none":
         return await call_next(request)
-    # The approved send of a parked page, which says itself what it did (below).
     approved_send = route.lease == "parked_send"
     try:
         async with service.control.automation() as epoch, service.browsers.current.mutex:
@@ -207,8 +195,6 @@ async def _controlled(
             async with on_the_site:
                 response = await call_next(request)
             if approved_send:
-                # Sending checks for a take-over itself before it clicks, and says what it did
-                # after: an answer laid over it here could call a click that went "not sent".
                 return response
             if service.browsers.leases.fence(service.browsers.current.task_id) != fence:
                 return JSONResponse(
@@ -230,14 +216,11 @@ async def _controlled(
             return response
     except ControlHeld:
         if approved_send:
-            # An approved send waits, as for a turn, while the user has control.
             return JSONResponse(Busy(error=REP_HAS_CONTROL).model_dump(), status_code=423)
         return JSONResponse(Refusal(error=REP_HAS_CONTROL).model_dump(), status_code=409)
 
 
 async def _lands_on(service: Service, route: Route, body: Body) -> str:
-    """The address an input route acts on: the page it opens, the page going back, forward or
-    refreshing lands on, else the page in front."""
     if route.lands == "target":
         return _target_url(body.raw)
     if route.lands == "move":
@@ -256,7 +239,7 @@ async def _taking_turns(
     try:
         asker = Asker.model_validate_json(body.raw)
     except ValidationError:
-        return await call_next(request)  # the route refuses it as it refuses any bad body
+        return await call_next(request)
     service.workspaces.asked_in(asker.task_id, asker.folder)
     try:
         await service.turns.take(asker.session_id, asker.trigger)
@@ -292,7 +275,6 @@ def _target_url(body: bytes) -> str:
 
 
 async def _linkedin_refusal(linkedin: LinkedInPace, trigger: str, route: Route) -> Response | None:
-    """Wait for LinkedIn's pace; or the refusal when this run may not use it, or the day is full."""
     try:
         await linkedin.before(trigger=trigger, opens_a_page=route.linkedin == "opens_a_page")
     except NotForThisRun:

@@ -1,7 +1,5 @@
 """The page view: the page in front as the model reads it, written from browser-use's captured
-tree (`SimplifiedNode`) in the shape of browser-use 1.0's accessibility list. One line per
-numbered element, `[ref] role "name" = "value" states hints`; `## ` before a heading; the page's
-visible words as lines between them; `*` before a reference new since the last look."""
+tree (`SimplifiedNode`) in the shape of browser-use 1.0's accessibility list."""
 
 import json
 import re
@@ -18,18 +16,14 @@ from browser_use.dom.views import (  # pyright: ignore[reportMissingTypeStubs] -
 )
 
 EMPTY = "Empty page (it may still be loading)."
-# What a secret field holding anything shows as its value.
 REDACTED = "<redacted>"
-# A secret field (a password or payment field, or one a private fill typed in) by its Chrome
-# target and backend node: whether it holds anything, or that the page couldn't say.
+# A secret field by its Chrome target and backend node: whether it holds anything, or unread.
 type SecretField = Literal["filled", "empty", "unread"]
 type Secrets = Mapping[tuple[str, int], SecretField]
 _NAME_CHARS = 150
 _VALUE_CHARS = 100
 _OPTIONS_SHOWN = 4
-# Roles that say nothing a tag doesn't say better.
 _GENERIC = {"", "generic", "none", "presentation", "LabelText", "group", "RootWebArea"}
-# An input type its role already says, or that only says "a text field".
 _PLAIN_TYPES = {"", "text", "search", "checkbox", "radio", "submit", "button", "reset", "image"}
 _DATE_FORMATS = {
     "date": "YYYY-MM-DD",
@@ -38,7 +32,6 @@ _DATE_FORMATS = {
     "month": "YYYY-MM",
     "week": "YYYY-W##",
 }
-# Attributes a field keeps as hints, under the name the view gives them.
 _HINT_ATTRIBUTES = (
     ("pattern", "pattern"),
     ("min", "min"),
@@ -50,7 +43,6 @@ _HINT_ATTRIBUTES = (
     ("data-mask", "mask"),
     ("data-inputmask", "mask"),
 )
-# Controls whose words are their name, even when they hold other controls.
 _NAMED_BY_WORDS = {
     "button",
     "link",
@@ -66,10 +58,8 @@ _NAMED_BY_WORDS = {
 }
 _RANGES = {"slider", "progressbar", "meter", "scrollbar"}
 _CELLS = {"cell", "gridcell", "columnheader", "rowheader"}
-# Written between two table cells' words, so a row's columns stay apart.
 _CELL_GAP = "|"
 _SPACES = re.compile(r"\s+")
-# Page words that would read as an element's number.
 _LIKE_A_REFERENCE = re.compile(r"\[(\d+)\]")
 
 
@@ -86,7 +76,6 @@ def _clip(text: str, most: int) -> str:
 
 
 def _joined(words: list[str]) -> str:
-    """`words` as one line, with no cell gap at either end."""
     while words and words[-1] == _CELL_GAP:
         words = words[:-1]
     while words and words[0] == _CELL_GAP:
@@ -109,8 +98,7 @@ class Control:
     options: str = ""
     # The role is the element's tag: the page gave it no role of its own.
     plain: bool = False
-    # What tells an element with no name apart: its id (for FindPageElements' CSS) and the file
-    # name of the image it shows.
+    # What tells an element with no name apart: its id and the file name of the image it shows.
     identity: str = ""
     image: str = ""
 
@@ -135,9 +123,7 @@ class Control:
         )
 
     def around(self, inner: "Control") -> "Control":
-        """This wrapper and the one control it holds, as one line led by the control: the wrapper
-        has no name of its own, or the same one. The wrapper's role stands in only for a
-        control whose role is just its tag."""
+        """This wrapper and the one control it holds, as one line led by the control."""
         role = self if inner.plain else inner
         return Control(
             refs=self.refs + inner.refs,
@@ -169,12 +155,8 @@ def render(
     secrets: Secrets,
 ) -> str:
     """The page view of the tree under `root`, numbering each element by `refs` (browser-use's
-    selector index to Atlas's reference) and marking the references in `new`. It reads values
-    only from the nodes' attributes and accessibility properties, which
-    `browser_reading._without_values` cleared of what a private fill typed, and never the
-    snapshot's live input values. A field in `secrets` shows `REDACTED` when it holds anything
-    and no value when empty. When every element is new (a page just opened) none is marked: the
-    mark would tell the model nothing."""
+    selector index to Atlas's reference) and marking the references in `new`. It never reads the
+    snapshot's live input values; a field in `secrets` shows `REDACTED` when it holds anything."""
     if root is None:
         return EMPTY
     walk = _Walk(refs, secrets)
@@ -220,8 +202,6 @@ class _Walk:
     said: str = ""
 
     def flush(self) -> None:
-        """Write the words gathered as one line, unless they only say again the name of the
-        control just before them (a checkbox's label after it)."""
         text, self.words = _joined(self.words), []
         last = self.lines[-1] if self.lines else None
         if text and not (isinstance(last, Control) and _fold(text) == _fold(last.name)):
@@ -232,7 +212,6 @@ class _Walk:
             self.node(child)
 
     def apart(self, nodes: Iterable[SimplifiedNode], said: str) -> list[Line]:
-        """The lines `nodes` write on their own, with `said` already said around them."""
         outer = (self.lines, self.words, self.said)
         self.lines, self.words, self.said = [], [], said
         for each in nodes:
@@ -337,16 +316,11 @@ class _Walk:
         holds = _holds_controls(node)
         field = original.tag_name in ("input", "select", "textarea")
         if field:
-            # A field is named by its label, never by what it holds; a list whose options are
-            # numbered shows them as lines of their own.
             own = replace(own, options="") if holds else own
         elif holds and not _labelled(original):
-            # A name made of all its words would say again what the controls it holds say: a
-            # button is named by its own words alone, a container by none.
             words = _subtree_words(node, into_controls=False) if own.role in _NAMED_BY_WORDS else ""
             own = replace(own, name=_clip(words, _NAME_CHARS))
         elif _properties(original).get("editable") and not holds:
-            # An editor's words are what it holds, not its name.
             own = replace(own, value=own.value or _clip(_subtree_words(node), _VALUE_CHARS))
         elif not own.name and not original.should_show_scroll_info and not holds:
             words = _subtree_words(node)
@@ -410,8 +384,6 @@ def _holds_controls(node: SimplifiedNode) -> bool:
 
 
 def _subtree_words(node: SimplifiedNode, *, into_controls: bool = True) -> str:
-    """The visible words under `node` (up to a name's length), with or without those of the
-    controls it holds."""
     words: list[str] = []
     stack = list(reversed(node.children))
     while stack and len(" ".join(words)) <= _NAME_CHARS:
@@ -463,7 +435,6 @@ def _control(node: EnhancedDOMTreeNode, ref: int, secret: SecretField | None) ->
 def _role(
     node: EnhancedDOMTreeNode, kind: str, properties: Mapping[str, object]
 ) -> tuple[str, bool]:
-    """The role the line shows, and whether it is only the element's tag."""
     role = (node.ax_node.role if node.ax_node else None) or ""
     if node.tag_name == "select":
         return "select", False
@@ -476,7 +447,6 @@ def _role(
 
 
 def _name(node: EnhancedDOMTreeNode, attributes: Mapping[str, str]) -> str:
-    """The accessible name, unless it is only an icon's symbol (✉) and the element has words."""
     names = [
         text
         for candidate in (
@@ -493,7 +463,6 @@ def _name(node: EnhancedDOMTreeNode, attributes: Mapping[str, str]) -> str:
 
 
 def _value(node: EnhancedDOMTreeNode, kind: str, properties: Mapping[str, object]) -> str:
-    # A password field's value is read only as whether it holds anything (`Secrets`).
     if kind == "password" or kind in ("checkbox", "radio"):
         return ""
     if node.tag_name == "select":
@@ -586,7 +555,6 @@ def _hints(
 
 
 def _listed(node: EnhancedDOMTreeNode) -> str:
-    """A select's option count and first few options, as browser-use summarises them."""
     if node.tag_name != "select":
         return ""
     options = [_norm(each.ax_node.name if each.ax_node else "") for each in _options(node)]
@@ -596,16 +564,12 @@ def _listed(node: EnhancedDOMTreeNode) -> str:
 
 
 def _scrolled(node: EnhancedDOMTreeNode) -> str:
-    """How far a scrolling element is scrolled, as browser-use measures it; nothing when it
-    can't tell (a frame it says only "scroll" of)."""
+    """browser-use says only "scroll" of a frame whose scrolling it can't measure."""
     told = node.get_scroll_info_text()
     return "" if told == "scroll" else told
 
 
 def _inner_label(node: EnhancedDOMTreeNode) -> tuple[str, str]:
-    """For an element with no name or words: the first label an element inside it carries (an
-    icon's title), and the file name of the first image inside it, as browser-use tells an
-    image-only control apart."""
     label, image = "", ""
     stack, seen = list(reversed(node.children)), 0
     while stack and seen < 50 and not (label and image):
@@ -627,7 +591,6 @@ def _inner_label(node: EnhancedDOMTreeNode) -> tuple[str, str]:
 
 
 def _picker_format(attributes: Mapping[str, str], kind: str) -> str:
-    """A script date picker's format, as browser-use reads it off a plain text field."""
     if kind not in ("", "text"):
         return ""
     if written := attributes.get("uib-datepicker-popup") or attributes.get("data-date-format"):

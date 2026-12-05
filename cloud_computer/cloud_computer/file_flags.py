@@ -1,9 +1,6 @@
 """How the service opens its own records and syncs their folders, on every platform it runs on.
 
-Windows has no `O_NOFOLLOW` or `O_NONBLOCK` and can't open a folder to sync it, so there the
-flags are none and a folder isn't synced (NTFS journals a rename itself). Only Atlas's Chrome runs
-on Windows, in the user's own folder, where no other user can plant a link; a cloud computer, where
-the terminal's user could, keeps every flag.
+Windows has no `O_NOFOLLOW` or `O_NONBLOCK` and can't open a folder to sync it.
 """
 
 import os

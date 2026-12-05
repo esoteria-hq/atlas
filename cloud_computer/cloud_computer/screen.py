@@ -1,10 +1,4 @@
-"""The Screen: the rep watches the cloud computer's virtual screen live, and takes it over.
-
-The virtual screen is Xvnc, listening only on a local Unix socket (no TCP port); this service
-bridges it to a WebSocket. A viewer gets in with a ticket the rep's profile asked for, good once
-and for `ticket_life` seconds. What the screen sends reaches the viewer untouched; what the viewer
-sends passes `RfbClientFilter`, which drops every input message (keys, pointer, clipboard, resize)
-unless the rep holds control, so watching never disturbs Atlas.
+"""The Screen: the user watches the cloud computer's virtual screen live, and takes it over.
 
 `RfbClientFilter` follows Hermes's `tools/bot_desktop/rfb_filter.py` (THIRD_PARTY_NOTICES.md).
 """
@@ -26,7 +20,7 @@ from cloud_computer.file_flags import NOFOLLOW
 
 
 class ControlHeld(Exception):
-    """The rep's protected hold prevents automation."""
+    """The user's protected hold prevents automation."""
 
 
 class Control:
@@ -35,14 +29,12 @@ class Control:
     def __init__(self, *, state_file: Path | None = None) -> None:
         self._holder: Literal["atlas", "rep"] = "atlas"
         self._epoch = 0
-        # Take overs asked for, counted as each begins (`interrupt`), before control switches.
         self._interrupted = 0
         self._state_file = state_file
         self._active = 0
         self._drained = asyncio.Event()
         self._drained.set()
         self._handoff = asyncio.Lock()
-        # The task is going (`retire`): no automation starts again.
         self._retired = False
         if state_file and state_file.exists():
             try:
@@ -103,8 +95,7 @@ class Control:
     async def retire(self) -> None:
         """The task's browser is closing (its task stopped or deleted): Atlas's input under way
         stops at its next check, none starts again, and this waits for what began to end. Who
-        holds the task doesn't change: only Take over and Hand back move it, and the engine hears
-        each (.scratch/state-machines/issues/14-cloud-computer-state.md)."""
+        holds the task doesn't change."""
         async with self._handoff:
             self._retired = True
             self.interrupt()
@@ -119,7 +110,7 @@ class Control:
             self._switch("atlas")
 
     def invalidate(self) -> None:
-        """Advance authority while preserving the rep's explicit private hold."""
+        """Advance authority while preserving the user's explicit private hold."""
         self._switch(self.holder)
 
     def _switch(self, holder: Literal["atlas", "rep"]) -> None:
@@ -177,7 +168,7 @@ async def bridge(
     disconnected: asyncio.Event | None = None,
 ) -> None:
     """Pump the virtual screen to the accepted `viewer` and its filtered bytes back, until either
-    side closes: input only while the rep holds control."""
+    side closes: input only while the user holds control."""
     reader, writer = await asyncio.open_unix_connection(screen)
     gate = RfbClientFilter(lambda: control.may_input and may_input(), on_input=on_input)
 
@@ -236,21 +227,13 @@ _SET_ENCODINGS = 2
 _CLIENT_CUT_TEXT = 6
 _FENCE = 248
 _SET_DESKTOP_SIZE = 251
-# TigerVNC's default MaxCutText, which the screen's unit passes too: a client-declared length past
-# it would have the bridge buffer up to 2 GiB for a viewer that may not even send input.
+# TigerVNC's default MaxCutText, which the screen's unit passes too.
 _MAX_CUT_TEXT = 256 * 1024
 
 
 class RfbClientFilter:
     """Feed it what the viewer sent (any chunking); it gives back what may reach the screen.
-
-    The handshake is fixed-size with `-SecurityTypes None` (12-byte version, 1-byte security
-    choice, 1-byte ClientInit, forced to shared so a viewer never pushes another off), then each
-    message is framed by its type. `may_send_input` is asked per message, so taking over or
-    handing back applies to the very next key or click. A message that can't be framed (an
-    unknown type, an oversized clipboard) raises ValueError: the bridge closes, the viewer
-    reconnects.
-    """
+    `may_send_input` is asked per message; one that can't be framed raises ValueError."""
 
     def __init__(
         self, may_send_input: Callable[[], bool], on_input: Callable[[], None] | None = None
@@ -311,5 +294,4 @@ class RfbClientFilter:
             if len(self._buffer) < 8:
                 return None
             return 8 + 16 * self._buffer[6]
-        # Forwarding blind would let an input message hide behind an unframed one.
         raise ValueError(f"unknown RFB client message type {kind}")

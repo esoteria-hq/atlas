@@ -1,5 +1,4 @@
-"""Every request and answer of the service's API. The engine's cloud computer client and its
-pretend cloud computer (`tests/fakes/fake_cloud_computer.py` in the engine) speak these shapes."""
+"""Every request and answer of the service's API."""
 
 from typing import Annotated, Literal
 
@@ -308,7 +307,6 @@ class RunRequest(SessionRequest):
     command: str
     timeout: int = Field(default=120, ge=1, le=3600)
     cli_logins: bool = False
-    # The user's secrets for this command, by variable name (`command_secrets.py`); kept nowhere.
     secrets: dict[str, str] = Field(default_factory=dict[str, str], repr=False)
 
     @field_validator("secrets")
@@ -460,7 +458,6 @@ class FileUploadRequest(SessionRequest):
     already there."""
 
     path: str
-    # About 4 MB of bytes, base64.
     content_base64: str = Field(max_length=6_000_000)
     offset: int = Field(ge=0)
     end: bool
@@ -468,9 +465,7 @@ class FileUploadRequest(SessionRequest):
 
 class FileUploaded(_Contract):
     path: str
-    # How many bytes have arrived.
     bytes: int
-    # The file is in place.
     done: bool
 
 
@@ -664,7 +659,6 @@ def _folder_name(name: str) -> str:
     return name
 
 
-# One folder's name in the home folder: no `/`, no leading dot.
 type FolderName = Annotated[str, Field(min_length=1, max_length=200), AfterValidator(_folder_name)]
 
 
@@ -721,8 +715,6 @@ class CaptureResult(_Contract):
     digest: str | None = None
     partial: bool = False
     detail: str | None = None
-    # A recording's: who holds its task now. A frame it couldn't take safely pauses it and gives
-    # the task to the user, so every answer about it says so.
     control: ControlState | None = None
 
 

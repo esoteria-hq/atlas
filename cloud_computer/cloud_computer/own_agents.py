@@ -2,16 +2,7 @@
 coding job runs them (`own_agent_jobs.py`): each installed on first use in the home folder from a
 lockfile the release carries (no image carries them, and the version is the lockfile's), each job
 one live session: one process that stays up while the job works, told JSON lines on its standard
-input and writing its own JSON lines, and how its work went read back from those lines.
-
-`Program` is what a job needs of one: its command, the lines that tell it something (a new turn,
-or a steer into the running one), interrupt its turn or answer its own requests, whether it is
-idle, how its last turn went, the sign of a refused sign-in while it still runs, and its lines as
-the job's transcript keeps messages.
-
-A task's command gets no standard input from the service, so the command feeds the program from
-the job's inbox (`inbox_reader`): numbered files the service uploads beside the job's output, each
-read once and in order while the program lives."""
+input and writing its own JSON lines, and how its work went read back from those lines."""
 
 import json
 import shlex
@@ -22,12 +13,10 @@ from typing import Any, ClassVar, Literal, Protocol, cast
 
 from cloud_computer.opencode import SKILLS
 
-# The line a command writes in place of the program's output when it couldn't install it.
 NOT_INSTALLED = {"type": "atlas", "subtype": "not_installed"}
 
 type Trouble = Literal["not_installed", "not_signed_in", "bad_key"]
 type Line = dict[str, Any]
-# How often the inbox is looked at for the service's next file, in seconds.
 _INBOX_EVERY = 0.2
 
 
@@ -70,11 +59,9 @@ class Shown:
 class Program(Protocol):
     """One of the user's own coding agents, as a coding job runs it."""
 
-    # The agent a start names, and its name in the job's words.
     agent: ClassVar[str]
     name: ClassVar[str]
-    # The variable the user's key comes in, and whether a job can't start without it (Claude
-    # Code, which has no sign-in kept on the machine).
+    # The variable the user's key comes in, and whether a job can't start without it.
     key: ClassVar[str]
     needs_key: ClassVar[bool]
     # The user's command secrets it is given (its key, the base address it is pointed at); no

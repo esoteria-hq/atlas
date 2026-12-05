@@ -13,7 +13,6 @@ from browser_use.dom.views import (  # pyright: ignore[reportMissingTypeStubs] -
     SimplifiedNode,
 )
 
-# Keep formatting facts on the same native snapshot nodes, including frames and shadow roots.
 if "text-decoration-line" not in REQUIRED_COMPUTED_STYLES:
     REQUIRED_COMPUTED_STYLES.append("text-decoration-line")
 
@@ -99,7 +98,6 @@ class RegionTree:
     ) -> SimplifiedNode | None:
         """Copy/filter the already captured tree; retain native IDs and selector indices.
 
-        Outside ancestor shells carry only selected descendants, never their own facts.
         The SDK's visibility/paint/frame/shadow filtering remains authoritative.
         """
         if node is None:

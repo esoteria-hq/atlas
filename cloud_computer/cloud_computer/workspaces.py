@@ -1,6 +1,5 @@
-"""The home folder every task shares and each task's task folder in it, and the old per-task
-work and downloads folders: a request naming no task folder (an engine on an older release) is
-served from them, and a task that had them still finds them by their old names."""
+"""The home folder every task shares, each task's task folder in it, and the old per-task work and
+downloads folders."""
 
 import logging
 import os
@@ -20,7 +19,6 @@ from cloud_computer.files import FileRefusal, Files, opened_folder
 from cloud_computer.moving_in import MovingIn
 
 TRASH_DAYS = 30
-# The file in a task's task root naming the task folder it last asked in.
 FOLDER = "folder"
 _TASK_FOLDER: TypeAdapter[str | None] = TypeAdapter(TaskFolder)
 
@@ -33,14 +31,10 @@ class Workspaces:
         self._data = data_dir
         self.holds = holds
         self._files: dict[tuple[str | None, str | None], Files] = {}
-        # The task folder each task last asked in, for what the user opens from its dock; kept
-        # in its task root too (`FOLDER`), so a restart of the service still knows it.
         self._asked_in: dict[str, str] = {}
         self._moving_in = MovingIn(data_dir, self.home())
-        # The moved-in record as last read, by its file's identity when read (`_moved_tasks`).
         self._moved: dict[str, str] = {}
         self._moved_stamp: tuple[int, int] | None = None
-        # Legacy API requests have no task identity; their file roots still exist at startup.
         self.files(None)
 
     def folder(self, task_id: str | None, name: str) -> Path:
@@ -59,7 +53,6 @@ class Workspaces:
         return self._data / "tasks" / task_digest(task_id)
 
     def home(self) -> Path:
-        """The home folder, `~`, shared by every task."""
         home = self._data / "home"
         home.mkdir(exist_ok=True, mode=0o770)
         return home
@@ -100,7 +93,6 @@ class Workspaces:
             yield
 
     def end_holds(self, task_id: str | None) -> None:
-        """`task_id` ended, was stopped or let go of the cloud computer: its holds end."""
         if self.holds is not None:
             self.holds.end(task_id)
 
@@ -109,7 +101,6 @@ class Workspaces:
         return self.files(task_id, task_folder).delete(path, self.trash())
 
     def empty_trash(self) -> None:
-        """Remove every trash entry deleted more than `TRASH_DAYS` days ago."""
         oldest = time.time() - TRASH_DAYS * 24 * 60 * 60
         for entry in self.trash().iterdir():
             if entry.lstat().st_mtime < oldest:
@@ -119,14 +110,11 @@ class Workspaces:
                     entry.unlink(missing_ok=True)
 
     def move_left(self) -> None:
-        """Try again to move what the move-in left where it was (`moving_in.py`); as the
-        service starts, so a retry that fails outright is logged, never stopping the start.
-        It runs beside the service (app.py), so sessions may already have read files: what they
-        read is let go (the tasks' `Files`) only when the retry carried something, which may have
-        moved a task's folders, never on the start that had nothing to carry."""
+        """Try again to move what the move-in left where it was (`moving_in.py`); a failure is
+        logged, never stopping the service's start."""
         try:
             carried = self._moving_in.move_left()
-        except Exception:  # tried again on the next start
+        except Exception:
             logger.exception("moving in what the move-in left failed")
             carried = True
         if carried:
@@ -163,8 +151,6 @@ class Workspaces:
             return
         self._asked_in[task_id] = task_folder
         if os.name == "nt":
-            # Windows opens no folder to work below it; only Atlas's Chrome runs there, in the
-            # user's own folder (file_flags).
             root = self.task_root(task_id)
             root.mkdir(parents=True, exist_ok=True)
             staged = root / f"{FOLDER}.{os.getpid()}"
@@ -172,7 +158,6 @@ class Workspaces:
             os.replace(staged, root / FOLDER)
             return
         with self._made_below_tasks(task_id) as root:
-            # Its own name per process: the service and the terminal both keep it.
             partial = f"{FOLDER}.{os.getpid()}"
             with suppress(FileNotFoundError):
                 os.unlink(partial, dir_fd=root)
@@ -211,8 +196,6 @@ class Workspaces:
         return work, self.folder(task_id, "downloads")
 
     def _moved_tasks(self) -> dict[str, str]:
-        """Where each moved task's work went, read again whenever the record changes: the
-        terminal's own `Workspaces` was made before the service moved in."""
         try:
             found = self._moving_in.record.stat()
             stamp = (found.st_ino, found.st_mtime_ns)
@@ -224,8 +207,6 @@ class Workspaces:
         return self._moved
 
     def _made(self, parts: tuple[str, ...]) -> None:
-        """The folder `parts` below the home folder, made a step at a time without following a
-        link, which a command may have left in its place."""
         named = "/".join(parts)
         refused = FileRefusal(f"~/{named} is a link, not a folder, so Atlas doesn't work there.")
         with opened_folder(self.home(), parts, refused, make=True):
@@ -233,9 +214,6 @@ class Workspaces:
 
     @contextmanager
     def _made_below_tasks(self, task_id: str, *parts: str) -> Generator[int]:
-        """The task root's folder `parts`, made a step at a time without following a link a
-        command may have left below `tasks/`; `tasks/` itself may be provisioning's link to the
-        size-capped disk, which commands can't replace."""
         tasks = self._data / "tasks"
         tasks.mkdir(exist_ok=True, mode=0o770)
         digest = task_digest(task_id)
@@ -246,7 +224,6 @@ class Workspaces:
             yield fd
 
     def _legacy_folders(self, task_id: str | None) -> tuple[Path, Path]:
-        """A request naming no task folder: the task's old folders, made when it has none."""
         return self.old_folders(task_id) or (
             self.folder(task_id, "work"),
             self.folder(task_id, "downloads"),

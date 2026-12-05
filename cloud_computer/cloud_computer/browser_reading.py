@@ -37,7 +37,6 @@ from cloud_computer.credentials import refuse_filled_credentials, within
 from cloud_computer.page_calls import evaluate, visible_formatting
 from cloud_computer.visual_target import VisualTarget
 
-# Browser-use extracts 100,000 characters for a side call; these reads enter the conversation.
 _READ_CHARS = 30000
 
 
@@ -47,12 +46,7 @@ def _without_values(
     typed_in: frozenset[int],
     held: set[str],
 ) -> None:
-    """Takes out of the snapshot the live value of each element of the page in `target_id` a
-    private fill typed in, however short (a three-digit security code is no word to hide in text):
-    browser-use shows an input's value unless its type or autocomplete says it is private. A
-    select's value is its chosen option. An element whose accessible name holds a held value (a
-    checkbox labelled by a label a filled field sits in) loses that name, and the view names it
-    from its own words instead."""
+    """browser-use shows an input's value unless its type or autocomplete says it is private."""
     for node in nodes.values():
         if node.target_id != target_id:
             continue
@@ -220,9 +214,8 @@ class Reading:
         )
 
     async def read(self, start: int = 0) -> PageText:
-        """The page in front as clean Markdown with its links, made by browser-use's own reader
-        (`extract_clean_markdown`, what its extract action reads): the page as the browser shows
-        it, signed-in and dynamic content included, behind the same privacy check as a picture."""
+        """The page in front as clean Markdown with its links, made by browser-use's own reader,
+        behind the same privacy check as a picture."""
         session = self._started()
         try:
             async with within(self._give_up_after * 2):
@@ -290,7 +283,6 @@ class Reading:
             max_results=most,
             include_text=True,
         )
-        # Validate groups before composing; prefix exclusion so EOF comments cannot consume it.
         script = (
             "(() => { try { document.querySelector("
             + json.dumps(selector)
@@ -353,9 +345,8 @@ class Reading:
         return str(answer.get("short_term_memory") or "")
 
     async def pdf(self, *, landscape: bool = False) -> bytes:
-        """The page in front printed to a PDF, as Chrome's Print to PDF and browser-use's
-        save_as_pdf make it: backgrounds kept, the date, address and page numbers in the
-        margins. Behind the same privacy check as a picture of the page."""
+        """The page in front printed to a PDF as Chrome's Print to PDF makes it, behind the same
+        privacy check as a picture."""
         session = self._started()
         try:
             async with within(self._give_up_after * 2):
@@ -382,10 +373,8 @@ class Reading:
             raise PageStuck("The page didn't print in time, so Atlas gave up on its PDF.") from None
 
     async def picture(self, *, whole_page: bool = False, numbered: bool = False) -> Picture:
-        """What the page in front looks like, as a JPEG of the screen, or with `whole_page` of
-        all of it down to its end (browser-use's and Playwright's full-page capture). `numbered`
-        draws each element Atlas can act on in a box with its number, the number ClickElement
-        takes: browser-use's own highlighted screenshot for its vision mode."""
+        """What the page in front looks like, as a JPEG of the screen, or with `whole_page` of all
+        of it; `numbered` boxes each element Atlas can act on with the number ClickElement takes."""
         session = self._started()
         try:
             async with within(self._give_up_after):

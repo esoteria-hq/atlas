@@ -67,12 +67,7 @@ class ModalPrivacy:
         await self._observe_every_call()
 
     async def _observe_every_call(self) -> None:
-        """Make every native call pause, while primary hits certify primitive arguments.
-
-        Chrome permits one function breakpoint per debugger session. A separate unconditional
-        observer makes unsafe/suppressed calls clear old permits too. The primary paused event
-        has no own hit for coercing arguments and resumes only after withholding their text.
-        """
+        """Chrome permits one function breakpoint per debugger session."""
         assert self._session.cdp_url is not None and self._target is not None
         self._sentinel = CDPClient(self._session.cdp_url)
         await self._sentinel.start()
@@ -107,7 +102,6 @@ class ModalPrivacy:
         return permit == kind and self._allowed()
 
     def _paused(self, event: PausedEvent, session_id: str | None = None) -> None:
-        # Never copy callFrames, arguments, stacks or script source out of the protocol event.
         if session_id != self._on or self._closing:
             return
         kinds = {
