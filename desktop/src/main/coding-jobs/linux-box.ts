@@ -2,8 +2,9 @@
 // system read-only and its home folder empty, then binds back only what the job needs
 // (docs/adr/2026-12-05-a-coding-job-on-linux-is-boxed-by-bubblewrap.md). bubblewrap can't hide a
 // file by its name wherever it is, as the Mac's box does (`box.ts`), so the home folder is hidden
-// whole rather than read but for its secrets. What bubblewrap does with these arguments is proven
-// on Linux by tests/main/coding-jobs-linux-box-real.test.ts.
+// whole rather than read but for its secrets, and with a stand-in HOME (a verify run's `--files`)
+// the account's own home is hidden too. What bubblewrap does with these arguments is proven on
+// Linux by tests/main/coding-jobs-linux-box-real.test.ts.
 import { readdirSync, realpathSync, statSync } from "node:fs";
 import { join } from "node:path/posix";
 import type { MacCodingAgent } from "../../contract/generated";
@@ -142,11 +143,11 @@ const LINUX_SECRETS = [
 /** bubblewrap's arguments for a job's box, before the program it runs: everything after `--` is
  * the program and its own arguments. */
 export function linuxBoxArgs(places: LinuxBoxPlaces, look: Look): string[] {
-  const { folder, home } = places;
+  const { folder } = places;
   const mounts: Mount[] = [
     ...HIDDEN.filter((place) => look.found(place)?.folder).map(empty),
     ...resolver(look).map((place) => read(place)),
-    empty(home),
+    ...homesOf(places).map(empty),
     ...usersOwn(places, look),
     ...places.programs.filter((place) => look.found(place)).map((place) => read(place)),
     read(folder),
@@ -174,29 +175,40 @@ export function linuxBoxArgs(places: LinuxBoxPlaces, look: Look): string[] {
   ];
 }
 
-/** What of the user's home folder the job gets back: their tools read-only (the PATH's folders in
- * it, the language managers'), their build tools' caches and their own coding agent's state
- * writable; never a folder that is or holds an off-limits place, and with every secret place
- * just inside one it binds hidden again. A folder inside another is bound after it. */
+/** HOME and the account's own home, the outer first: one folder unless HOME is a stand-in. */
+function homesOf({ home, accountHome }: LinuxBoxPlaces): string[] {
+  return [...new Set([home, accountHome])].sort();
+}
+
+/** What of the user's home folders the job gets back: their tools read-only (the PATH's folders in
+ * either, the language managers'), and their build tools' caches and their own coding agent's
+ * state writable from HOME alone, where the job's tools write them; never a folder that is or
+ * holds an off-limits place, and with every secret place just inside one it binds hidden again.
+ * A folder inside another is bound after it. */
 function usersOwn(places: LinuxBoxPlaces, look: Look): Mount[] {
   const { home } = places;
-  const offLimits = offLimitsOn(home, places.atlasFolders, places.accountHome);
+  const homes = homesOf(places);
+  // Each home's off-limits places, not everything outside a stand-in HOME as `offLimitsOn` has
+  // it: the user's tools in the account's own home are bound back too.
+  const offLimitsAt = homes.map((each) => offLimitsOn(each, places.atlasFolders, each));
   const roots = [
     ...offLimitsRoots(home, places.accountHome, places.atlasFolders),
-    ...LINUX_SECRETS.map((place) => join(home, place)),
+    ...homes.flatMap((each) => LINUX_SECRETS.map((place) => join(each, place))),
   ];
   const bindable = (real: string) =>
-    !within(real, home) &&
-    !offLimits(real) &&
+    !homes.some((each) => within(real, each)) &&
+    !offLimitsAt.some((offLimits) => offLimits(real)) &&
     !isLinuxSecret(real) &&
     !roots.some((root) => root !== real && within(real, root) && look.found(root));
   const fromPath = (places.path ?? "")
     .split(":")
-    .filter((place) => place.startsWith("/") && place !== home && within(home, place));
+    .filter((place) => place.startsWith("/") && homes.some((each) => within(each, place)));
   const own = AGENTS_OWN[places.agent];
   const wanted: { at: string; show: "read" | "write" }[] = [
     ...fromPath.map((at) => ({ at, show: "read" as const })),
-    ...MANAGERS.map((place) => ({ at: join(home, place), show: "read" as const })),
+    ...homes.flatMap((each) =>
+      MANAGERS.map((place) => ({ at: join(each, place), show: "read" as const })),
+    ),
     ...[...CACHES, ...own.folders].map((place) => ({
       at: join(home, place),
       show: "write" as const,
