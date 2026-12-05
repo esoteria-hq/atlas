@@ -231,6 +231,21 @@ it("draws the work on the left and Start something at the head of the right colu
   expect(within(main()).queryByRole("button", { name: /^All \d+$/ })).toBeNull();
 });
 
+it("on day one draws Start something across the page in the left column's place, as a grid the arrows walk", async () => {
+  const { user } = await open(engineWith(), "Sales");
+  await waitFor(() => expect(document.activeElement).toBe(box()));
+  const gallery = must(main().querySelector<HTMLElement>("[data-start-gallery]"));
+  // No right column: the starts stand where the work would be, the page's whole width.
+  expect(main().querySelector("[data-area-side]")).toBeNull();
+  expect(must(main().querySelector("[data-area-work]")).contains(gallery)).toBe(true);
+  const list = within(gallery).getByRole("list", { name: "What Atlas does here" });
+  expect(list).toHaveClass("grid");
+  const [first, second] = within(list).getAllByRole("button");
+  must(first).focus();
+  await user.keyboard("{ArrowRight}");
+  expect(document.activeElement).toBe(second);
+});
+
 it("draws no dot light on the page, and a need opened in place carries Work's own marker", async () => {
   const engine = engineWith();
   stuck(engine, ["a"]);
