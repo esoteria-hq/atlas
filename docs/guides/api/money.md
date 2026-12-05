@@ -6,7 +6,10 @@ Finance's money picture (`finance.picture`). Moved from `atlas/api/AGENTS.md`.
 - Finance's money picture (`finance_picture.py`, `registry_finance.py`): `finance.picture {}`
   runs each connected money app's catalogue reads at once (Stripe's balance and open invoices,
   QuickBooks' unpaid invoices and this month's profit and loss, Xero's unpaid invoices; the app
-  table `READS`) and answers `{cash, owed_to_you, overdue, spent_this_month, read_at, failed}`.
+  table `READS`) and answers `{cash, owed_to_you, overdue, spent_this_month, read_at, failed,
+  cut}`. Unpaid invoices are read page after page (Stripe after the last id, QuickBooks from a
+  start position, Xero by page), up to 1,000 an app; an app with more is named in `cut`, its owed
+  and overdue holding only its newest 1,000.
   Each figure is `{amounts, apps}`: one amount per currency (`{currency, amount_minor, apps}`,
   its `apps` those whose answers hold that currency), summed across apps and never across
   currencies, and the apps that answered for it, so `apps` with no `amounts` means none (nothing

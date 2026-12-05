@@ -47,6 +47,7 @@ const PICTURE: FinancePicture = {
   spent_this_month: { amounts: [], apps: ["QuickBooks"] },
   read_at: READ_AT,
   failed: [],
+  cut: [],
 };
 
 describe("figure tiles", () => {

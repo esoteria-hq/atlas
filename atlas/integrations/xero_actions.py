@@ -93,7 +93,7 @@ def _invoices_query(arguments: Json) -> Json:
         "Statuses": ",".join(statuses) or None,
         "SearchTerm": arguments.get("search"),
         "order": "Date DESC",
-        "page": 1,
+        "page": int(arguments.get("page") or 1),
     }
 
 
@@ -208,7 +208,8 @@ _READS = (
           " \"Has Acme paid?\"",
           arguments=_object({"contact_id": _ID,
                              "statuses": {"type": "array", "items": {"enum": _STATUSES}},
-                             "search": {"type": "string"}}),
+                             "search": {"type": "string"},
+                             "page": {"type": "integer", "description": "1 first; 100 a page."}}),
           server_arguments=_invoices_query),
     _read("invoice_get", "GET /Invoices/{invoice_id}", "accounting.invoices",
           "One invoice with its lines and contact: status, total, amount due and paid, due date"

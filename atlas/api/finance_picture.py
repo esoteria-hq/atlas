@@ -5,9 +5,10 @@ the user's ask runs it, never the engine's own work, and nothing of it is kept
 
 Each figure is an amount per currency, summed across the apps that answered and never across
 currencies. An app whose read fails, or answers in a shape the picture can't read, leaves all of
-its figures out and is named, so no figure stands on half an app's answer. With books connected
-(QuickBooks, Xero), what is owed and overdue is theirs alone: a Stripe invoice synced into them
-would otherwise count twice."""
+its figures out and is named, so no figure stands on half an app's answer. Unpaid invoices are
+read page after page, up to `_MOST_PAGES` an app; past it the answer names the app in `cut`. With
+books connected (QuickBooks, Xero), what is owed and overdue is theirs alone: a Stripe invoice
+synced into them would otherwise count twice."""
 
 from __future__ import annotations
 
@@ -15,7 +16,7 @@ import asyncio
 import logging
 import re
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Literal, cast
@@ -50,19 +51,34 @@ type Money = object
 @dataclass(frozen=True)
 class Read:
     """One of an app's catalogue reads: its arguments at the user's `now`, the figures it gives,
-    and each amount its answer puts in one of them. It isn't run while one of `ceded_to` is
-    connected, whose answer holds the same money."""
+    and each amount its answer puts in one of them. A paged read's `following` gives the next
+    page's arguments from this page's and its answer, None after the last. It isn't run while one
+    of `ceded_to` is connected, whose answer holds the same money."""
 
     action: str
     gives: frozenset[Figure]
     arguments: Callable[[datetime], Json]
     amounts: Callable[[Json, datetime], Iterable[tuple[Figure, Money]]]
+    following: Callable[[Json, Json], Json | None] = lambda _arguments, _answer: None
     ceded_to: frozenset[str] = frozenset()
+
+
+# The most pages of one read the picture takes from an app: 1,000 unpaid invoices at 100 a page.
+_MOST_PAGES = 10
+# The rows a full page of QuickBooks' query or of Xero's invoices holds.
+_PAGE = 100
 
 
 def _stripe_balance(answer: Json, _now: datetime) -> Iterable[tuple[Figure, Money]]:
     for available in cast(list[Json], answer["available"]):
         yield "cash", available["amount"]
+
+
+def _stripe_after(arguments: Json, answer: Json) -> Json | None:
+    invoices = cast(list[Json], answer["data"])
+    if not answer.get("has_more") or not invoices:
+        return None
+    return {**arguments, "starting_after": invoices[-1]["id"]}
 
 
 def _stripe_open(answer: Json, now: datetime) -> Iterable[tuple[Figure, Money]]:
@@ -87,6 +103,19 @@ def _unpaid(
                 yield "overdue", invoice[owed]
 
     return amounts
+
+
+def _quickbooks_after(arguments: Json, answer: Json) -> Json | None:
+    rows = len(cast(list[Json], answer.get("Invoice") or []))
+    if rows < _PAGE:
+        return None
+    return {**arguments, "start_position": int(arguments.get("start_position") or 1) + rows}
+
+
+def _xero_after(arguments: Json, answer: Json) -> Json | None:
+    if len(cast(list[Json], answer.get("Invoices") or [])) < _PAGE:
+        return None
+    return {**arguments, "page": int(arguments.get("page") or 1) + 1}
 
 
 def _quickbooks_due(invoice: Json) -> date | None:
@@ -133,6 +162,7 @@ READS: Mapping[str, tuple[Read, ...]] = MappingProxyType(
                 _OWED,
                 lambda _: {"status": "open", "limit": 100},
                 _stripe_open,
+                following=_stripe_after,
                 ceded_to=_BOOKS,
             ),
         ),
@@ -142,6 +172,7 @@ READS: Mapping[str, tuple[Read, ...]] = MappingProxyType(
                 _OWED,
                 lambda _: {"unpaid_only": True},
                 _unpaid("Invoice", "Balance", _quickbooks_due),
+                following=_quickbooks_after,
             ),
             Read(
                 "report_profit_and_loss",
@@ -156,6 +187,7 @@ READS: Mapping[str, tuple[Read, ...]] = MappingProxyType(
                 _OWED,
                 lambda _: {"statuses": ["AUTHORISED"]},
                 _unpaid("Invoices", "AmountDue", _xero_due),
+                following=_xero_after,
             ),
         ),
     }
@@ -181,18 +213,32 @@ def _amount(money: Money) -> tuple[str, int]:
     raise ValueError(f"not an amount: {money!r}")
 
 
-type Found = dict[Figure, list[tuple[str, int]]]
+@dataclass
+class Found:
+    """What an account's reads gave: every amount, by figure, and whether a paged read had more
+    pages than `_MOST_PAGES`."""
+
+    amounts: dict[Figure, list[tuple[str, int]]] = field(
+        default_factory=dict[Figure, list[tuple[str, int]]]
+    )
+    cut: bool = False
 
 
 async def _read(reach: Reach, reads: tuple[Read, ...], now: datetime) -> Found | None:
     """Every amount the account's `reads` give, by figure; None when any of them fails."""
-    found: Found = {}
+    found = Found()
     name = PROVIDER_NAMES[reach.connection.provider]
     try:
         for read in reads:
-            answer = await reach.finance().read(reach, read.action, read.arguments(now))
-            for figure, money in read.amounts(answer, now):
-                found.setdefault(figure, []).append(_amount(money))
+            arguments: Json | None = read.arguments(now)
+            for _ in range(_MOST_PAGES):
+                if arguments is None:
+                    break
+                answer = await reach.finance().read(reach, read.action, arguments)
+                for figure, money in read.amounts(answer, now):
+                    found.amounts.setdefault(figure, []).append(_amount(money))
+                arguments = read.following(arguments, answer)
+            found.cut = found.cut or arguments is not None
     except (ProviderError, httpx.HTTPError) as error:
         logger.info("The money picture's read of %s failed: %s", name, error)
         return None
@@ -212,7 +258,7 @@ def _figure(
         name = PROVIDER_NAMES[reach.connection.provider]
         if figure in _gives(reach.connection.provider, connected):
             apps[name] = None
-        for currency, minor in found.get(figure, []):
+        for currency, minor in found.amounts.get(figure, []):
             totals[currency] = totals.get(currency, 0) + minor
             givers.setdefault(currency, {})[name] = None
     return PictureFigure(
@@ -245,6 +291,11 @@ async def read_picture(using: Using) -> FinancePicture:
         spent_this_month=_figure("spent_this_month", answered, connected),
         read_at=now.timestamp(),
         failed=list(dict.fromkeys(PROVIDER_NAMES[r.connection.provider] for r in failed)),
+        cut=list(
+            dict.fromkeys(
+                PROVIDER_NAMES[r.connection.provider] for r, found in answered if found.cut
+            )
+        ),
     )
 
 

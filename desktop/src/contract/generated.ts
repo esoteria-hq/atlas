@@ -3878,6 +3878,7 @@ export interface FinancePicture {
   spent_this_month: PictureFigure;
   read_at: number;
   failed: string[];
+  cut: string[];
 }
 
 // atlas.api.contracts.financial: Prepared-card financial assessments and the two canonical Home totals.

@@ -345,6 +345,7 @@ const LATER = {
         spent_this_month: { amounts: [], apps: [] },
         read_at: hoursAgo(0.2),
         failed: ["QuickBooks"],
+        cut: [],
       },
     },
   }),

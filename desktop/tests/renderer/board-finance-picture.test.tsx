@@ -28,6 +28,7 @@ const PICTURE: FinancePicture = {
   spent_this_month: { amounts: [], apps: [] },
   read_at: 1_794_000_000,
   failed: [],
+  cut: [],
 };
 
 const main = () => screen.getByRole("main");

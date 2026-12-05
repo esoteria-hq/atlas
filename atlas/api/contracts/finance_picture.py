@@ -41,3 +41,6 @@ class FinancePicture(BaseModel):
     read_at: float
     # The apps that didn't answer, by name: their figures are left out.
     failed: list[str]
+    # The apps with more unpaid invoices than the picture reads (1,000 each), by name: what is
+    # owed and overdue holds only their newest 1,000.
+    cut: list[str]
