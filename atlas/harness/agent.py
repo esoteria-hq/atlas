@@ -569,9 +569,8 @@ class Agent:
             control.yield_for_restart()
         waiting = None
         history_token = model_task_context.set(task.id)
-        allowance_token = execution_allowance.set(
-            ExecutionAllowance(self._connection, task.id, self._clock)
-        )
+        allowance = ExecutionAllowance(self._connection, task.id, self._clock)
+        allowance_token = execution_allowance.set(allowance)
         running = None
         run_token = runs.current.set(None)
         last: MessageComplete | None = None
