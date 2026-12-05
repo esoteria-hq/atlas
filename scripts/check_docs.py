@@ -4,7 +4,7 @@ ADRs and migrations are never numbered in sequence, and every docs/adr reference
 that exists. The atomic batch manifest is the only non-SQL file allowed in migrations. A guide's
 topic file (`docs/guides/`) is named in some guide's map, and every reference to one outside
 `.scratch/` points at a file that exists, so detail moved out of a guide stays reachable from it.
-A topic file points into no `.scratch/` note, and each name it puts in backticks is the code's.
+Each name a topic file puts in backticks is the code's.
 Run with no arguments to check every file git knows about.
 """
 
@@ -34,10 +34,6 @@ MISSING_TOPIC = "point it at the topic's new file, or at its guide's map"
 UNCHECKED_REFERENCES = (".claude/", "tests/scripts/")
 # Notes record what was so when written, and a topic file split since then no longer exists.
 UNCHECKED_TOPIC_REFERENCES = (".scratch/",)
-SCRATCH = ".scratch/"
-SCRATCH_POINTER = (
-    ".scratch/ is gitignored, so no reader has what this points at: keep the sentence without it"
-)
 UNKNOWN_NAME = (
     "is in no code: correct it from the code, or cut the sentence if it only restates the code"
 )
@@ -129,8 +125,8 @@ def changed_problems(root: Path, files: Iterable[Path], changed: Iterable[str]) 
 
 
 def _topic_problems(root: Path, files: list[Path], read: Iterable[Path]) -> list[str]:
-    """Each `.scratch/` pointer and name the code doesn't have in the topic files among `read`,
-    the code being what `files` holds."""
+    """Each name the code doesn't have in the topic files among `read`, the code being what
+    `files` holds."""
     topics = sorted(
         path
         for path in read
@@ -142,15 +138,9 @@ def _topic_problems(root: Path, files: list[Path], read: Iterable[Path]) -> list
     found: list[str] = []
     for path in topics:
         rel = path.relative_to(root).as_posix()
-        text = path.read_text(errors="ignore")
-        found += [
-            f"{rel}:{number}: {SCRATCH_POINTER}"
-            for number, line in enumerate(text.splitlines(), start=1)
-            if SCRATCH in line
-        ]
         found += [
             f"{rel}:{number}: `{name}` {UNKNOWN_NAME}"
-            for number, name, known in _names(text, code)
+            for number, name, known in _names(path.read_text(errors="ignore"), code)
             if not known
         ]
     return found

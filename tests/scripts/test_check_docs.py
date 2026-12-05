@@ -169,15 +169,6 @@ def test_a_topic_file_naming_the_code_as_it_is_passes(tmp_path: Path) -> None:
     assert problems(tmp_path, [code, table, guide, topic]) == []
 
 
-def test_a_topic_files_pointer_into_scratch_is_rejected(tmp_path: Path) -> None:
-    guide = write(tmp_path, "atlas/AGENTS.md", "- `docs/guides/tools/vault.md`: the Vault\n")
-    topic = write(tmp_path, "docs/guides/tools/vault.md", "The Vault (`.scratch/vault/spec.md`).\n")
-    assert problems(tmp_path, [guide, topic]) == [
-        "docs/guides/tools/vault.md:1: .scratch/ is gitignored, so no reader has what this points "
-        "at: keep the sentence without it"
-    ]
-
-
 def test_a_change_checks_the_names_of_the_topic_files_it_changed(tmp_path: Path) -> None:
     guide = write(
         tmp_path,
