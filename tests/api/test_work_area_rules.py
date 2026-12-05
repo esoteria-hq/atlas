@@ -2,16 +2,26 @@
 routine, a run by the skill it loads, a card by the business category of the app it acts in, and a
 card in mail, calendar or chat by the Rolodex relationship of the person it reaches. What each rule
 places is read back as the desktop reads it (`task.list`, `approval.list`, `trail.list`,
-`routine.list`), and `financial.summary { area }` counts only that area's money."""
+`routine.list`), and `financial.summary { area }` counts only that area's money. A card keeps the
+area its own rules give it, whatever its chat's, and takes its chat's when they give none."""
 
 import time
+from collections import Counter
 from contextlib import closing
 from typing import Any
 
 import pytest
 
 from atlas.card_kinds import CardKind
-from atlas.store import approvals, chat_areas, db, stuck_cards
+from atlas.store import (
+    action_reviews,
+    approvals,
+    chat_areas,
+    db,
+    sessions,
+    stuck_cards,
+    tasks,
+)
 from atlas.work_areas import WorkArea
 from tests.api.routine_tool_calls import creates
 from tests.api.rpc import Rpc
@@ -245,4 +255,101 @@ def test_financial_summary_counts_only_the_areas_money(rpc: Rpc) -> None:
     assert [figure["amount_cents"] for figure in every["in_play"]] == [148_000_000]
     assert [figure["amount_cents"] for figure in sales["in_play"]] == [74_000_000]
     assert len(sales["outcomes"]) == 1
+    assert finance["in_play"] == [] and finance["outcomes"] == []
+
+
+def test_each_card_in_one_chat_keeps_its_own_area(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
+    person("Priya Shah", "priya@northwind.io", relationship="prospect")
+    chat = _chat(fake_openai, rpc)
+
+    email = _card(chat, "email.send", _email("priya@northwind.io"))
+    memo = _card(chat, "finance.write", _MEMO)
+    listed = {c["id"]: c["area"] for c in rpc.call("approval.list")["cards"]}
+
+    assert (listed[email], listed[memo]) == ("sales", "finance")
+    assert Counter(listed.values()) == {"sales": 1, "finance": 1}
+    assert _task_areas(rpc, chat) == {"sales"}, "the chat keeps the area its first card gave it"
+
+    with closing(db.connect()) as database:
+        for card_id in (email, memo):
+            approvals.start_sending(database, card_id, {}, now=1791558100, by="pressed")
+            approvals.finish(database, card_id, "failed", problem="No such connection.")
+    done = {r["id"]: r["area"] for r in rpc.call("trail.list")["records"]}
+
+    assert (done[f"card:{email}"], done[f"card:{memo}"]) == ("sales", "finance")
+
+
+def test_a_runs_cards_keep_their_own_areas_on_its_card(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
+    person("Priya Shah", "priya@northwind.io", relationship="prospect")
+    routine = rpc.call(
+        "routine.save",
+        {
+            "name": "Month end",
+            "instruction": "Chase Acme and fix my card memos.",
+            "trigger": {"kind": "schedule", "cron": "0 9 * * 1"},
+        },
+    )["routine"]
+    fake_openai.reply("Drafted both.")
+    task_id = _run(rpc, routine["id"])
+    with closing(db.connect()) as database:
+        task = tasks.find(database, task_id)
+        assert task is not None
+        made = [
+            _card(task.session_id, "email.send", _email("priya@northwind.io")),
+            _card(task.session_id, "finance.write", _MEMO),
+        ]
+        for card_id in made:
+            action_reviews.bind(database, card_id, task)
+
+    deadline = time.monotonic() + HANG_GUARD
+    while not (
+        listed := [c for c in rpc.call("execution.list")["cards"] if c["task"]["id"] == task_id]
+    ):
+        assert time.monotonic() < deadline, "the run's card never came to Home"
+        time.sleep(0.02)
+    shown = rpc.call("execution.get", {"task_id": task_id})["card"]
+
+    for card in (*listed, shown):
+        assert {r["id"]: r["area"] for r in card["reviews"]} == dict(
+            zip(made, ("sales", "finance"), strict=True)
+        )
+        assert card["area"] == "sales", "Atlas's work keeps its run's area, its first card's"
+
+
+def test_a_card_its_own_rules_place_nowhere_takes_its_chats_area(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    from_finance = _chat(fake_openai, rpc, area="finance")
+
+    stranger = _card(from_finance, "email.send", _email("new@nobody.io"))
+    github = _card(
+        from_finance, "tool.action", {"tool": "github_issue", "arguments": {"app": "github"}}
+    )
+
+    assert _card_area(rpc, stranger) == _card_area(rpc, github) == "finance"
+
+
+def test_financial_summary_counts_a_cards_money_in_its_own_area(rpc: Rpc) -> None:
+    person("Ingrid Halvard", "ingrid@halvard.no", relationship="prospect")
+    with closing(db.connect()) as database:
+        sessions.create_session(database, "from-finance", source="chat", model="test", now=0)
+        chat_areas.started_from(database, "from-finance", area="finance", starter=None)
+        card = approvals.create_card(
+            database,
+            session_id="from-finance",
+            tool_call_id="quote",
+            connection_id=None,
+            account="dana@northwind.io",
+            kind="email.send",
+            payload=_email("ingrid@halvard.no")
+            | {"subject": "Halvard quote", "body": f"Ingrid, {QUOTE}"},
+            summary="Send Halvard the quote",
+            now=1791558000,
+        )
+        apply(database, f"approval:{card.id}", halvard("Halvard quote"))
+
+    sales = rpc.call("financial.summary", {"area": "sales"})
+    finance = rpc.call("financial.summary", {"area": "finance"})
+
+    assert [figure["amount_cents"] for figure in sales["in_play"]] == [74_000_000]
     assert finance["in_play"] == [] and finance["outcomes"] == []
