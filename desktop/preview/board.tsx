@@ -32,6 +32,7 @@ import {
   meeting,
   NOW,
   openDeal,
+  openItem,
   page,
 } from "../tests/renderer/board-fixtures";
 import { TuneCard } from "../src/renderer/app/work/Noticed";
@@ -331,22 +332,16 @@ const LATER = {
     },
   }),
   open: emptyReads("operations", {
-    open: [
-      {
-        id: "o1",
-        what: "Send Contoso the signed order form",
-        whose: "user",
-        look_again: "tomorrow",
-        mine: true,
-      },
-      {
-        id: "o2",
-        what: "Wingtip's revised quote",
-        whose: "other",
-        who: "Ana",
-        look_again: "Friday",
-      },
-    ],
+    open: {
+      items: [
+        openItem("o1", "Send Contoso the signed order form", {
+          whose_move: "user",
+          deadline: hoursAgo(-30),
+        }),
+        openItem("o2", "Wingtip's revised quote", { people: ["Ana"] }),
+      ],
+      total: 2,
+    },
   }),
   deals: emptyReads("sales", {
     pages: [

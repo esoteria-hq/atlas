@@ -10,6 +10,7 @@ import { useCampaigns } from "../../../api/campaigns";
 import { useDocuments } from "../../../api/documents";
 import { useEngine } from "../../../api/engine-context";
 import { useMeetings } from "../../../api/meetings";
+import { useOpenItems } from "../../../api/open-items";
 import { allPublishedQuery } from "../../../api/published-files";
 import { useGuestPages, useListRows } from "../../../api/rolodex-pages";
 import { useRoutines } from "../../../api/routines";
@@ -32,7 +33,7 @@ import { BoardAreaContext } from "./board-folds";
 import { FinanceBoard } from "./FinanceBoard";
 import { MarketingBoard } from "./MarketingBoard";
 import { OperationsBoard } from "./OperationsBoard";
-import { goingOutOf } from "./OpenRows";
+import { goingOutOf } from "./GoingOutRows";
 import { useWorking } from "./RunningBar";
 import { SalesBoard } from "./SalesBoard";
 
@@ -68,6 +69,8 @@ export function useBoardReads({ area, view }: AreaBoardProps): BoardReads {
   // `Today` is Operations' and Sales' (A-R25): the calendar is read only there.
   const [from, to] = restOfDay(now);
   const meetingsRead = useMeetings(from, to, area.id === "operations" || area.id === "sales").data;
+  // Atlas's open items are Operations' alone, read only while it is open.
+  const openRead = useOpenItems(area.id === "operations").data;
   // The Rolodex's rows the board draws: the pipeline, the vendors, whoever waits on the user (a
   // start's faces) and the people today's meetings are, each list's first rows and its count.
   const pipeline = useListRows("pipeline", BOARD_ROWS).data;
@@ -100,8 +103,8 @@ export function useBoardReads({ area, view }: AreaBoardProps): BoardReads {
     money: view.money,
     meetings: meetingsRead && meetingsRead.calendar === "connected" ? meetingsRead.meetings : null,
     going: goingOutOf(view.needs, area.id),
-    // Each waits on its engine ask (RULINGS-AREAS S-5): built from typed fixtures, fed nothing.
-    open: null,
+    open: openRead ?? null,
+    // Waits on its engine ask (RULINGS-AREAS S-5): built from typed fixtures, fed nothing.
     picture: null,
   };
 }

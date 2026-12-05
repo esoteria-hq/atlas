@@ -1,15 +1,18 @@
 // Operations' board (FIX-SPEC-AREAS 6; RULINGS-AREAS S-9): vendors and time; today's meetings are
-// the page's right column. The open items (rows, once `open_item.list`
-// answers, areas ask 5, V33), the vendors as faces, what was made, and the reads Operations' skills
-// wrote with today's meeting briefs. Round 6's open items became `Open` here.
+// the page's right column. What is still open (a table of Atlas's open items, `OpenTable`), the
+// vendors as faces, what was made, and the reads Operations' skills wrote with today's meeting
+// briefs.
 import { useNavigator } from "../../../store/nav";
 import { useOpenPage } from "../../rolodex";
 import type { BoardProps } from "./board-data";
 import { SHELF } from "./board-words";
-import { OpenRows } from "./OpenRows";
+import { OpenHead, OpenLine } from "./OpenTable";
 import { PersonTile } from "./PersonTile";
 import { MadeShelf, ReadsShelf } from "./shared-shelves";
 import { Shelf } from "./Shelf";
+
+/** How many open items the table shows before `All N`. */
+const OPEN_ROWS = 5;
 
 export function OperationsBoard({ reads, shelves, arrived }: BoardProps) {
   const navigator = useNavigator();
@@ -17,7 +20,25 @@ export function OperationsBoard({ reads, shelves, arrived }: BoardProps) {
   const { now } = reads;
   return (
     <>
-      <OpenRows items={shelves.open} />
+      <Shelf
+        id="open"
+        label={SHELF.open}
+        count
+        items={shelves.open}
+        total={reads.open?.total}
+        keyOf={(item) => item.id}
+        table={{ head: <OpenHead />, rows: OPEN_ROWS }}
+      >
+        {(item) => (
+          <OpenLine
+            item={item}
+            now={now}
+            onOpen={() => {
+              if (item.session_id) navigator.go("session", { id: item.session_id });
+            }}
+          />
+        )}
+      </Shelf>
       <Shelf
         id="vendors"
         label={SHELF.vendors}

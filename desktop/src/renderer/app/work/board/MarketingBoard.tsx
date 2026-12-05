@@ -3,7 +3,7 @@
 // Marketing's skills wrote. Its channels are the page's right column. Round 6's Marketing rows
 // became `Going out` here and `Reads` placed by skill.
 import type { BoardProps } from "./board-data";
-import { GoingOutRows } from "./OpenRows";
+import { GoingOutRows } from "./GoingOutRows";
 import { MadeShelf, ReadsShelf } from "./shared-shelves";
 
 export function MarketingBoard({ reads, shelves, arrived }: BoardProps) {

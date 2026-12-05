@@ -17,7 +17,7 @@ export const SHELF = {
   money: "Money",
   moneyApps: "Money apps",
   today: "Today",
-  open: "Open",
+  open: "Still open",
   vendors: "Vendors",
 } as const;
 
@@ -91,16 +91,24 @@ export const DEALS = {
   never: "Never",
 } as const;
 
-/** Operations' `Open` (round 6's rows, kept): whose move it is and when Atlas looks again. */
-export type Whose = "user" | "other" | "atlas" | "nobody";
-export function whoseMove(whose: Whose, who?: string | null): string {
-  if (whose === "user") return "Your move";
-  if (whose === "atlas") return "Atlas's move";
-  if (whose === "nobody") return "Waiting";
-  return who ? `${who}'s move` : "Their move";
-}
-export const openLine = (whose: Whose, who: string | null | undefined, when: string) =>
-  `${whoseMove(whose, who)} · Atlas looks again ${when}`;
+/** Operations' `Still open` table: its columns, whose move each item waits on, how long it has
+ * been open, when it is due and when Atlas looks at it again. */
+export const OPEN = {
+  what: "What",
+  waitingOn: "Waiting on",
+  since: "Since",
+  due: "Due",
+  you: "You",
+  atlas: "Atlas",
+  them: "Them",
+  nobody: "No one",
+  today: "Today",
+  todayWord: "today",
+  tomorrowWord: "tomorrow",
+  days: (n: number) => (n === 1 ? "1 day" : `${n} days`),
+  lookAgain: (when: string) => `Atlas looks again ${when}`,
+  wasDue: (day: string) => `Was due ${day}`,
+} as const;
 
 /** A routine added here (A-R29): when it runs next, in the Routines page's words. */
 export const ROUTINE = {

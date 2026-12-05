@@ -1,11 +1,12 @@
 // What the board shows, from what the window reads (FIX-SPEC-AREAS 6 and 9): pure, so the tests can
 // feed it. Each shelf's things, in its order; a shelf with nothing is drawn nowhere. What only a
-// coming read feeds (`Going out`, `Open`, the balances, RULINGS-AREAS S-5) arrives here as
-// null and draws nothing until its read answers.
+// read of its own feeds (`Still open`, the balances, RULINGS-AREAS S-5) arrives here as null and
+// draws nothing until its read answers.
 import type {
   ArtifactView,
   CampaignView,
   OpenDeal,
+  OpenItemView,
   RolodexPageEntry,
   SessionListEntry,
 } from "../../../../contract/generated";
@@ -13,6 +14,7 @@ import type { Connector } from "../../../api/connectors";
 import type { DocSummary } from "../../../api/documents";
 import type { Meeting } from "../../../api/meetings";
 import type { Need } from "../../../api/needs";
+import type { OpenItems } from "../../../api/open-items";
 import type { Routine } from "../../../api/routines";
 import { connectorCategory } from "../../connectors";
 import { type Piece, pieceKindOf, piecesFrom } from "../../make";
@@ -23,7 +25,6 @@ import type { Area, AreaId } from "../areas";
 import { campaignsUnderWay } from "./CampaignTile";
 import { balancesOf, type Figure, figuresOf, type FinancePicture } from "./FigureTile";
 import { meetingsToday } from "./meetings";
-import { type OpenItem, openOrder } from "./OpenRows";
 import { newestUnreadFirst, readsOf } from "./reads-of";
 
 /** Every shelf a board can hold. */
@@ -107,8 +108,9 @@ export interface BoardReads {
   meetings: readonly Meeting[] | null;
   /** Cards waiting on a yes that publish or send, filed under this area by the engine. */
   going: readonly Need[];
-  /** Open items (areas ask 5, V33); null until `open_item.list` answers. */
-  open: readonly OpenItem[] | null;
+  /** Atlas's open items, its first page of them and how many in all (`open_item.list`); null
+   * until it answers, and on every page but Operations'. */
+  open: OpenItems | null;
   /** The money picture (areas ask 6, V34); null until `finance.picture` answers. */
   picture: FinancePicture | null;
 }
@@ -138,7 +140,7 @@ export interface BoardShelves {
   money: Figure[];
   moneyApps: Connector[];
   today: Meeting[];
-  open: OpenItem[];
+  open: OpenItemView[];
   vendors: RolodexPageEntry[];
   routines: Routine[];
 }
@@ -337,7 +339,7 @@ export function boardShelves(reads: BoardReads): BoardShelves {
             (m) => reads.area.id !== "sales" || withPipeline(m, reads.pages),
           )
         : [],
-    open: holds("open") && reads.open ? openOrder(reads.open) : [],
+    open: holds("open") && reads.open ? reads.open.items : [],
     vendors: holds("vendors") ? vendorsOf(reads.pages) : [],
     routines: holds("routines") ? routinesOf(reads.added ?? [], reads.routines ?? []) : [],
   };
