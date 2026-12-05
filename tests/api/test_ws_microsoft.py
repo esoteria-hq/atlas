@@ -171,8 +171,8 @@ def test_coming_back_from_asking_the_admin_says_to_connect_once_they_approve(
     )
 
     said = (
-        "Microsoft didn't connect. If you asked your IT admin to approve Atlas, press Connect"
-        " again once they have."
+        "Not connected: you said no on Microsoft's page or asked your IT admin to approve Atlas."
+        " If you asked, press Connect again once they have."
     )
     assert said in page.text
     assert rpc.call("connection.list")["sign_in_problem"]["text"] == said
