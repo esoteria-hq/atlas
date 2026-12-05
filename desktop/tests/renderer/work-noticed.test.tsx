@@ -255,7 +255,8 @@ it("places each finding on the page of the area the engine says, whatever its na
   cleanup();
 
   await open(engine, "Sales");
-  expect(noticed()).toBeNull();
+  await within(main()).findByRole("button", { name: "Tune" });
+  expect(tiles()).toHaveLength(0);
 });
 
 it("reads up to three people the evidence names, and none from anything else", () => {
