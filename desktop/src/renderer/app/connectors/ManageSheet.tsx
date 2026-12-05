@@ -47,7 +47,7 @@ export function ManageSheet({
   const products = allowed(c);
   const lost = needsYou(c);
   const facts: Fact[] = [
-    // eslint-disable-next-line react/purity -- a clock read in render, until ESO-308 moves it to useNow
+    // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
     ["check", "Status", statusOf(c, offline, new Date())],
     ...(c.status === "on" && c.note ? [["info", "Note", c.note] as const] : []),
     ...(c.found ? [["spark", "Found", c.found] as const] : []),

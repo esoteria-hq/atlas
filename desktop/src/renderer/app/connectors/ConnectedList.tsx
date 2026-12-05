@@ -49,7 +49,7 @@ export function ConnectedList({
 }) {
   const held = useStore(useConnectorsStore().$held);
   const { undo } = useDisconnect();
-  // eslint-disable-next-line react/purity -- a clock read in render, until ESO-308 moves it to useNow
+  // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
   const now = new Date();
   const { ref, onKeyDown, onFocus } = useRovingList<HTMLDivElement>({
     fromRest: true,

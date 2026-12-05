@@ -25,7 +25,7 @@ export function AtlasBalanceSection() {
   const read = useAtlasBalance();
   const balance = read.data;
   if (balance === null) return null;
-  // eslint-disable-next-line react/purity -- a clock read in render, until ESO-308 moves it to useNow
+  // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
   const now = new Date();
   return (
     <>

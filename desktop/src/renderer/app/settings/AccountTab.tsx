@@ -212,7 +212,7 @@ const DEVICE_ICONS: Readonly<Record<NonNullable<Device["kind"]>, IconName>> = {
 function Devices() {
   const read = useDevices();
   const devices = read.data;
-  // eslint-disable-next-line react/purity -- a clock read in render, until ESO-308 moves it to useNow
+  // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
   const now = new Date();
   return (
     <Group title="Devices" sub="Where you're signed in to Atlas" anchor="signed-in-on">

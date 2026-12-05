@@ -109,7 +109,7 @@ function usePeopleRows(typed: string): PaletteRow[] {
 const PEOPLE_FOUND = 20;
 
 function useMeetingRows(): PaletteRow[] {
-  // eslint-disable-next-line react/purity -- a clock read in render, until ESO-308 moves it to useNow
+  // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
   const [from, to] = dayWindow(new Date());
   const meetings = useMeetings(from, to).data?.meetings ?? [];
   return meetings.map((m) => ({
