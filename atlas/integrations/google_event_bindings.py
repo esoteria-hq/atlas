@@ -88,12 +88,23 @@ def for_connection(connection_id: str) -> list[tuple[str, Binding]]:
 
 
 def remove_connection(connection_id: str) -> None:
+    """Every binding of the connection, with its channels, including one `load` no longer takes:
+    a Chat or Meet binding an older Atlas saved."""
     from atlas.integrations.google_channel_bindings import for_route, remove
 
-    for route, _ in for_connection(connection_id):
-        for channel in for_route(route):
+    for file in paths.credentials_dir().glob("google-event-*.json"):
+        try:
+            saved: object = json.loads(file.read_text())
+        except (OSError, ValueError):
+            continue
+        if (
+            not isinstance(saved, dict)
+            or cast(dict[str, object], saved).get("connection_id") != connection_id
+        ):
+            continue
+        for channel in for_route(file.stem.removeprefix("google-event-")):
             remove(channel.id)
-        _path(route).unlink(missing_ok=True)
+        file.unlink(missing_ok=True)
 
 
 def _path(route: str):
