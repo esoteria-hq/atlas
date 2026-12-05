@@ -5,6 +5,7 @@ places is read back as the desktop reads it (`task.list`, `approval.list`, `trai
 `routine.list`), and `financial.summary { area }` counts only that area's money. A card keeps the
 area its own rules give it, whatever its chat's, and takes its chat's when they give none."""
 
+import sqlite3
 import time
 from collections import Counter
 from contextlib import closing
@@ -22,6 +23,7 @@ from atlas.store import (
     stuck_cards,
     tasks,
 )
+from atlas.store.financial_models import Assessment
 from atlas.work_areas import WorkArea
 from tests.api.routine_tool_calls import creates
 from tests.api.rpc import Rpc
@@ -92,6 +94,18 @@ def _card_area(rpc: Rpc, card_id: str) -> object:
 
 def _email(to: str) -> Json:
     return {"to": [to], "cc": [], "bcc": [], "subject": "Pricing", "body": "Hi.", "attachments": []}
+
+
+def _applied(database: sqlite3.Connection, key: str, assessment: Assessment) -> None:
+    """`assessment` kept as the research of the card `key`, once the engine's own research loop,
+    which may claim the card first, lets it go."""
+    deadline = time.monotonic() + HANG_GUARD
+    while True:
+        try:
+            return apply(database, key, assessment)
+        except AssertionError:
+            assert time.monotonic() < deadline, "the engine never let the card's research go"
+            time.sleep(0.05)
 
 
 def _run(rpc: Rpc, routine_id: str) -> str:
@@ -247,7 +261,7 @@ def test_financial_summary_counts_only_the_areas_money(rpc: Rpc) -> None:
             card = approvals.find_card(database, key.removeprefix("approval:"))
             assert card is not None
             chat_areas.started_from(database, card.session_id, area=area, starter=None)
-            apply(database, key, halvard(order))
+            _applied(database, key, halvard(order))
 
     every = rpc.call("financial.summary")
     sales = rpc.call("financial.summary", {"area": "sales"})
@@ -347,7 +361,7 @@ def test_financial_summary_counts_a_cards_money_in_its_own_area(rpc: Rpc) -> Non
             summary="Send Halvard the quote",
             now=1791558000,
         )
-        apply(database, f"approval:{card.id}", halvard("Halvard quote"))
+        _applied(database, f"approval:{card.id}", halvard("Halvard quote"))
 
     sales = rpc.call("financial.summary", {"area": "sales"})
     finance = rpc.call("financial.summary", {"area": "finance"})
