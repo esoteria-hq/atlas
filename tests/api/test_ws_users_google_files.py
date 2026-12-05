@@ -239,3 +239,115 @@ def test_what_every_account_is_told_of_drive_is_true_of_one_that_sees_all_of_it(
     assert google_catalogue.COMMENT_REFUSAL.startswith(
         "Atlas can't comment in this document: it comments only on the files it made."
     )
+
+
+GOOGLE_HOSTS = ("www.googleapis.com", "docs.googleapis.com", "sheets.googleapis.com")
+SLIDES = "slides.googleapis.com"
+
+
+def asked(fake_google: FakeGoogle) -> list[str]:
+    """Each request Atlas made of Drive, Docs, Sheets and Slides, as host and path."""
+    return [
+        f"{request.url.host}{request.url.path}"
+        for request in fake_google.requests
+        if request.url.host in (*GOOGLE_HOSTS, SLIDES)
+    ]
+
+
+@pytest.mark.usefixtures("connected")
+def test_a_doc_drive_hides_is_read_through_docs_alone_once_docs_has_it(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
+) -> None:
+    fake_google.drive(USER).add(
+        *users_own(DriveFile("plan-7", "Account plan", GOOGLE_DOC, text="Renewal: March 3."))
+    )
+
+    result = read(fake_openai, rpc, "https://docs.google.com/document/d/plan-7/edit")
+
+    assert "Renewal: March 3." in result["text"]
+    assert asked(fake_google) == [
+        "www.googleapis.com/drive/v3/files/plan-7",
+        "docs.googleapis.com/v1/documents/plan-7",
+        "docs.googleapis.com/v1/documents/plan-7",
+    ]
+
+
+def test_a_file_drive_doesnt_show_an_all_of_drive_account_is_asked_of_drive_alone(
+    fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
+) -> None:
+    connect_google(rpc, browser, fake_google, USER, scopes=[*GOOGLE_SCOPES, ALL_OF_DRIVE])
+
+    result = read(fake_openai, rpc, "gone")
+
+    assert result == {"error": NOT_FOUND}
+    assert asked(fake_google) == ["www.googleapis.com/drive/v3/files/gone"]
+
+
+@pytest.mark.usefixtures("connected")
+def test_drive_saying_atlas_isnt_authorized_for_a_file_is_read_through_docs(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
+) -> None:
+    fake_google.drive(USER).add(
+        *users_own(DriveFile("plan-7", "Account plan", GOOGLE_DOC, text="Renewal: March 3."))
+    )
+    unauthorized = {
+        "error": {
+            "code": 403,
+            "message": "The user has not granted the app 123 read access to the file plan-7.",
+            "errors": [{"reason": "appNotAuthorizedToFile", "domain": "global"}],
+        }
+    }
+    fake_google.answer("GET", "www.googleapis.com", "/drive/v3/files/plan-7", unauthorized, 403)
+
+    result = read(fake_openai, rpc, "plan-7")
+
+    assert "Renewal: March 3." in result["text"]
+
+
+SERVICE_DISABLED = {
+    "error": {
+        "code": 403,
+        "message": "Google Docs API has not been used in project 123 before or it is disabled.",
+        "status": "PERMISSION_DENIED",
+        "details": [
+            {
+                "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+                "reason": "SERVICE_DISABLED",
+                "domain": "googleapis.com",
+            }
+        ],
+    }
+}
+PERMISSION_DENIED = {
+    "error": {
+        "code": 403,
+        "message": "The caller does not have permission",
+        "status": "PERMISSION_DENIED",
+    }
+}
+
+
+@pytest.mark.usefixtures("connected")
+@pytest.mark.parametrize(
+    ("answer", "told"),
+    [
+        (
+            SERVICE_DISABLED,
+            "Google refused Atlas this file (403): Google Docs API has not been used in project"
+            " 123 before or it is disabled.",
+        ),
+        (PERMISSION_DENIED, CANT_OPEN),
+    ],
+    ids=["api-off", "no-permission"],
+)
+def test_only_a_permission_refusal_from_docs_says_google_doesnt_let_atlas_open_the_file(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle, answer: Json, told: str
+) -> None:
+    fake_google.drive(USER).add(*users_own(DriveFile("plan-7", "Account plan", GOOGLE_DOC)))
+    fake_google.answer("GET", "docs.googleapis.com", "/v1/documents/plan-7", answer, 403)
+    fake_google.answer("GET", "sheets.googleapis.com", "/v4/spreadsheets/plan-7", answer, 403)
+    fake_google.answer("GET", SLIDES, "/v1/presentations/plan-7", answer, 403)
+
+    result = read(fake_openai, rpc, "plan-7")
+
+    assert result == {"error": told}
