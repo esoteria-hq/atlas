@@ -16,6 +16,7 @@ would start, sign in or choose one switched off is refused (`switched_off`)."""
 import json
 from dataclasses import dataclass
 
+from atlas import files_computer
 from atlas.coding_agent_kinds import (
     ATLAS,
     CLOUD_COMPUTER,
@@ -130,7 +131,8 @@ def chosen(args: JsonObject, context: ToolContext) -> Chosen | str:
         )
     runs = named or choices.place(own) or (None if cloud_computer_configured() else MAC)
     if runs is None:
-        return json.dumps({"needs": "where", "message": ASK_WHERE[own]}, ensure_ascii=False)
+        asked = files_computer.coding_said(ASK_WHERE[own])
+        return json.dumps({"needs": "where", "message": asked}, ensure_ascii=False)
     kind = KINDS[own]
     if (
         runs == CLOUD_COMPUTER
@@ -187,7 +189,7 @@ def choose(args: JsonObject, context: ToolContext) -> str:
     kept = coding_agent_choices.read(context.database)
     default = _default(kept)
     runs_on = "".join(
-        _PLACE_WORDS[at].format(agent=KINDS[each].name)
+        files_computer.coding_said(_PLACE_WORDS[at]).format(agent=KINDS[each].name)
         for each in USERS
         if (at := kept.place(each)) is not None and each in (default, agent)
     )

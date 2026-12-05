@@ -6,6 +6,7 @@ note of the run woken to hear it, as a background command's news is (`command_ne
 
 import sqlite3
 
+from atlas import files_computer
 from atlas.coding_agent_kinds import AGENT_NAMES, MAC
 from atlas.coding_job_results import Result
 from atlas.store import coding_jobs, tasks
@@ -138,9 +139,9 @@ def _ended(job: Job, result: Result, *, watched: bool = False) -> str:
     if result.pushed_users_commits:
         said += _USERS_COMMITS.format(count=result.pushed_users_commits)
     if result.transcript and job.place == MAC:
-        said += (
-            f"\nTranscript: {result.transcript} on the user's Mac (JSONL, the coding agent's own"
-            " events, one a line; its final report is near the end)."
+        said += f"\nTranscript: {result.transcript}" + files_computer.coding_said(
+            " on the user's Mac (JSONL, the coding agent's own events, one a line; its final"
+            " report is near the end)."
         )
     elif result.transcript:
         said += (
@@ -151,7 +152,11 @@ def _ended(job: Job, result: Result, *, watched: bool = False) -> str:
         counted = result.changes
         said += f"\nChanges: +{counted.added} −{counted.removed}, {counted.files} files."
     if result.artifacts:
-        where = "the user's Mac" if job.place == MAC else "the cloud computer"
+        where = (
+            files_computer.coding_said("the user's Mac")
+            if job.place == MAC
+            else "the cloud computer"
+        )
         said += (
             f"\nScreenshots and recordings it saved, on {where} (attach the ones that show the"
             " user its work by their paths exactly as written here; its card shows them too): "

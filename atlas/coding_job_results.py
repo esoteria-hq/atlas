@@ -8,6 +8,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, cast
 
+from atlas import files_computer
 from atlas.coding_agent_kinds import AGENT_NAMES
 
 # The states a job is in once it has ended.
@@ -150,7 +151,9 @@ def from_the_mac(agent: str, said: Mapping[str, Any], *, cloud_computer: bool) -
     if isinstance(trouble, str) and trouble in _ON_THE_MAC:
         name = AGENT_NAMES.get(agent, "The coding agent")
         why = f" It said: {error}" if error else ""
-        told = _ON_THE_MAC[trouble].format(agent=name, sign_in=_SIGN_IN.get(agent, agent))
+        told = files_computer.coding_said(_ON_THE_MAC[trouble]).format(
+            agent=name, sign_in=_SIGN_IN.get(agent, agent)
+        )
         offer = (_ON_THE_CLOUD_COMPUTER if cloud_computer else "") + _TO_ATLAS
         error = told + _TELL + offer + "." + why
     commits = cast(list[Mapping[str, Any]], said.get("commits") or [])

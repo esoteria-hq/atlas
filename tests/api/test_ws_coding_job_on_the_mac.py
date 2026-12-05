@@ -19,7 +19,7 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
-from atlas import config
+from atlas import config, files_computer
 from tests.api.fake_mac import FakeMac, mac_on_the_line
 from tests.api.own_coding_agents import switch_on
 from tests.api.picked_repository import fake_providers as fake_providers
@@ -656,6 +656,23 @@ def test_a_linux_app_with_commands_on_takes_the_job_and_is_a_place_for_one(
         True,
         None,
     )
+
+
+def test_a_job_on_a_linux_app_is_told_and_told_of_as_on_a_linux_computer(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    # As `atlas serve` says it on the server beside only a Linux app with Commands on.
+    files_computer.engine_reads_on(None, beside_a_mac=False, linux_commands=True)
+    with mac_on_the_line(client, "mac_commands", platform="linux") as computer:
+        session, job_id, start = launched_always(client, rpc, fake_openai, computer)
+        fake_openai.reply("The login fix is done.")
+        ended(computer, done(job_id))
+        rpc.events_until_complete(session_id=session)
+
+    assert "handed you this coding job on a Linux computer." in start["brief"]
+    note = task_note(fake_openai.requests[-1])
+    assert f"{_folder(job_id)}/transcript.jsonl on the user's Linux computer" in note
+    assert "user's Mac" not in note
 
 
 def test_a_launch_naming_no_computer_goes_to_the_mac_though_a_windows_pc_was_used_last(

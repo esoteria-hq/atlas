@@ -8,6 +8,7 @@ import json
 import re
 from typing import cast
 
+from atlas import files_computer
 from atlas.coding_agent_kinds import ATLAS, KINDS, MAC, CodingAgentName, model_refused
 from atlas.coding_job_results import ASK_THE_USER, SHOW_IT_AND_SUM_UP
 from atlas.integrations.cloud_computer import (
@@ -74,14 +75,18 @@ async def launch(args: JsonObject, context: ToolContext) -> str:
         return tool_error("Give the coding job's `prompt`: the problem, not a guessed fix.")
     if folder is not None and (repo is not None or new_repo):
         return tool_error(
-            "Give one place for the job: a folder (a Project folder on the user's Mac), a repo or"
-            " new_repo, never two."
+            files_computer.coding_said(
+                "Give one place for the job: a folder (a Project folder on the user's Mac), a repo"
+                " or new_repo, never two."
+            )
         )
     if repo is None and folder is None and not new_repo:
         return tool_error(
-            "Name the `repo` (a Repository the user picked, as owner/name), the `folder` (a"
-            " Project folder on the user's Mac, as projects gives it), or pass new_repo: true for"
-            " a greenfield ask."
+            files_computer.coding_said(
+                "Name the `repo` (a Repository the user picked, as owner/name), the `folder` (a"
+                " Project folder on the user's Mac, as projects gives it), or pass new_repo: true"
+                " for a greenfield ask."
+            )
         )
     named = coding_attachments.named(args)
     if isinstance(named, str):
@@ -102,8 +107,11 @@ async def launch(args: JsonObject, context: ToolContext) -> str:
         return await coding_on_the_mac.launch(args, agent, context, model=model, secrets=secrets)
     if folder is not None:
         return tool_error(
-            f"{folder} is a Project folder on the user's Mac, so its job runs there: launch again"
-            " with where: mac. Nothing started."
+            folder
+            + files_computer.coding_said(
+                " is a Project folder on the user's Mac, so its job runs there: launch again with"
+                " where: mac. Nothing started."
+            )
         )
     task = context.task
     if task is None:

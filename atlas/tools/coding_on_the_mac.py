@@ -25,7 +25,7 @@ import json
 from dataclasses import dataclass
 from typing import cast
 
-from atlas import config, model_relay_route
+from atlas import config, files_computer, model_relay_route
 from atlas.coding_agent_kinds import ATLAS, KINDS, MAC, TAKES_CODING_JOBS, CodingAgentName, NoModel
 from atlas.coding_job_results import ASK_THE_USER, ENDED, SHOW_IT_AND_SUM_UP, from_the_mac
 from atlas.connections import coding_job_github
@@ -179,7 +179,7 @@ async def launch(
         "work_branch": branch,
         "title": title,
         "prompt": prompt,
-        "brief": _brief(branch, place),
+        "brief": _brief(branch, place, computer.platform),
         "draft": flag(args, "draft"),
         "relay": relay,
         "attachments": attachments,
@@ -322,15 +322,17 @@ def _placed(
     return sent, place or f"~/Atlas/coding-jobs/{job_id}/repo", None
 
 
-def _brief(branch: str, place: str | InAFolder | None) -> str:
-    """What the job is told beside the user's task, by where it works."""
+def _brief(branch: str, place: str | InAFolder | None, platform: str) -> str:
+    """What the job is told beside the user's task, by where it works and the platform of the
+    computer it runs on."""
+    told = files_computer.coding_said(_BRIEF, platform)
     if isinstance(place, InAFolder):
         what = (
             f"a side copy (a git worktree) of the user's project {place.name}, in a folder of"
             " Atlas's own; the user's own checkout of it stays as it is"
         )
-        return _BRIEF.format(what=what, branch=branch) + _IN_THE_PROJECT
-    brief = _BRIEF.format(what="a folder of Atlas's own", branch=branch)
+        return told.format(what=what, branch=branch) + _IN_THE_PROJECT
+    brief = told.format(what="a folder of Atlas's own", branch=branch)
     return brief + (_PUSHED if place else _STAYS)
 
 
@@ -369,7 +371,9 @@ async def get(job: Job, context: ToolContext) -> str:
     )
     if isinstance(answered, str):
         why = json.loads(answered).get("error", "")
-        note = f"The user's Mac couldn't say how far it got now ({why}); this is what it last said."
+        note = files_computer.coding_said(
+            "The user's Mac couldn't say how far it got now ({why}); this is what it last said."
+        ).format(why=why)
         return json.dumps({**last, "note": note}, ensure_ascii=False)
     result = from_the_mac(job.agent, answered.result, cloud_computer=cloud_computer_configured())
     coding_jobs.heard(context.database, job.job_id, result, now=context.clock().timestamp())
@@ -482,9 +486,11 @@ async def dump(job: Job, context: ToolContext) -> str:
             "job_id": job.job_id,
             "path": answered.result["path"],
             "bytes": answered.result["bytes"],
-            "message": "Written on the user's Mac, in the job's folder: read it with Read and the"
-            " Mac's machineId (JSONL, the coding agent's own events, one a line; its final report"
-            " is near the end). A command on it is refused, as anything in the job's folder.",
+            "message": files_computer.coding_said(
+                "Written on the user's Mac, in the job's folder: read it with Read and the Mac's"
+                " machineId (JSONL, the coding agent's own events, one a line; its final report"
+                " is near the end). A command on it is refused, as anything in the job's folder."
+            ),
         },
         ensure_ascii=False,
     )
@@ -506,8 +512,10 @@ async def remove(job: Job, context: ToolContext) -> str | None:
         return None
     said = cast(JsonObject, json.loads(answered))
     said["error"] = (
-        f"Nothing was deleted: the job's folder is on the user's Mac, which didn't remove it."
-        f" {said['error']} Try again once it can."
+        files_computer.coding_said(
+            "Nothing was deleted: the job's folder is on the user's Mac, which didn't remove it."
+        )
+        + f" {said['error']} Try again once it can."
     )
     return json.dumps(said, ensure_ascii=False)
 
