@@ -19,8 +19,10 @@ async function findATime(...guests: string[]) {
   await railTo(page.user, "Calendar");
   await page.user.click(await screen.findByRole("button", { name: "New meeting" }));
   const find = within(await screen.findByRole("region", { name: "Find a time" }));
+  // The fake clock moves in 20 ms steps, so a pause between keys would wait a step each.
+  const typist = page.user.setup({ delay: null });
   for (const guest of guests) {
-    await page.user.type(find.getByRole("textbox", { name: "Guests" }), `${guest}{Enter}`);
+    await typist.type(find.getByRole("textbox", { name: "Guests" }), `${guest}{Enter}`);
   }
   await find.findByText(/Atlas's pick: /);
   return { ...page, engine, find };
