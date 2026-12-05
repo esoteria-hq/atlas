@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from typing import cast
 
 from atlas import config, model_relay_route
-from atlas.coding_agent_kinds import ATLAS, KINDS, MAC, CodingAgentName, NoModel
+from atlas.coding_agent_kinds import ATLAS, KINDS, MAC, TAKES_CODING_JOBS, CodingAgentName, NoModel
 from atlas.coding_job_results import ASK_THE_USER, ENDED, SHOW_IT_AND_SUM_UP, from_the_mac
 from atlas.connections import coding_job_github
 from atlas.connections.coding_job_github import NotPicked
@@ -50,7 +50,7 @@ from atlas.tools.coding_job_views import (
     shown,
     title_of,
 )
-from atlas.tools.computer_commands import COMMANDS
+from atlas.tools.computer_commands import COMMANDS, chosen_computer
 from atlas.tools.connected import using
 from atlas.tools.mac_shell import ASKED_IN_A_CHAT, NEVER_ALLOWED
 from atlas.tools.on_the_mac import ask_mac, on_mac
@@ -70,11 +70,11 @@ _REMOVE_S = 120
 _OFFER = " Offer to run it on the cloud computer instead (launch again with where: cloud_computer)."
 # What a job of the user's own coding agent that a Mac couldn't start offers with no cloud computer.
 _ATLAS_INSTEAD = " Offer Atlas's coding agent instead (launch again with agent atlas)."
-# What a computer that isn't a Mac is, as a refused job names it.
-_NOT_A_MAC = {"windows": "a Windows PC", "linux": "a Linux computer"}
+# What a computer that takes no coding job is, as a refused job names it.
+_NOT_A_MAC = {"windows": "a Windows PC"}
 _ONLY_A_MAC = (
-    "Coding jobs run only on a Mac, and the user's computer with Commands on is {computer}, so"
-    " nothing started."
+    "Coding jobs run only on a Mac or a Linux computer, and the user's computer with Commands on"
+    " is {computer}, so nothing started."
 )
 # The coding skills a coding job is given wherever it runs (cloud_computer/coding_agent/skills/,
 # which the desktop app carries too), named in its brief.
@@ -513,19 +513,20 @@ async def remove(job: Job, context: ToolContext) -> str | None:
 
 
 def the_mac(args: JsonObject, context: ToolContext, *, not_a_mac: str) -> OnTheLine | str:
-    """The Mac with Commands on that coding work goes to: the one its card was decided for or the
-    call names, else the one the user used last; else why there is none, in plain words, and
-    `not_a_mac` (naming the {computer}) for a computer that isn't a Mac."""
+    """The Mac or Linux computer with Commands on that coding work goes to: the one its card was
+    decided for or the call names, else the one the user used last of those that take a coding
+    job (`computer_commands.chosen_computer`); else why there is none, in plain words, and
+    `not_a_mac` (naming the {computer}) for a computer that takes none."""
     devices = context.devices
     if not isinstance(devices, Devices):
         return "This Atlas can't reach the user's computers."
     named = context.reviewed_device_id or text(args, "device_id")
-    on = devices.switched_on(COMMANDS)
-    chosen = next((d for d in on if d.device_id == named), None) if named else next(iter(on), None)
+    picked = chosen_computer(args, context, preferring=TAKES_CODING_JOBS)
+    chosen = next((d for d in devices.switched_on(COMMANDS) if d.device_id == picked), None)
     if chosen is None:
         return devices.unreachable(COMMANDS, named)
-    if chosen.platform != "macos":
-        return not_a_mac.format(computer=_NOT_A_MAC.get(chosen.platform, "not a Mac"))
+    if chosen.platform not in TAKES_CODING_JOBS:
+        return not_a_mac.format(computer=_NOT_A_MAC.get(chosen.platform, "another computer"))
     return chosen
 
 

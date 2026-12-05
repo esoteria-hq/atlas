@@ -5,10 +5,12 @@ Ask every time shows one card for the whole job, Always allow goes to Auto Revie
 the engine over the device line when the job ends, which wakes the run as for the cloud computer,
 and the card says Mac. Stop reaches the job there; follow-ups and the transcript work as on the
 cloud computer. Atlas's coding agent's relay token there lives on while that Mac is on the line,
-and lapses minutes after it leaves. A Mac that is asleep, an app that is closed, or a Windows
-computer fails the launch with that reason and offers the cloud computer
-(docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md). What a job there is handed
-(its model, the user's secrets and files) is in `test_ws_coding_job_on_the_mac_handed`."""
+and lapses minutes after it leaves. A Linux app with Commands on takes a job as a Mac's does, and
+a launch naming no computer goes to one of these before a Windows PC used later. A Mac that is
+asleep, an app that is closed, or a Windows computer fails the launch with that reason and offers
+the cloud computer (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md). What a job
+there is handed (its model, the user's secrets and files) is in
+`test_ws_coding_job_on_the_mac_handed`."""
 
 import json
 import time
@@ -629,30 +631,47 @@ def test_a_windows_computer_takes_no_coding_job(
     assert "Windows" in refused and "where: cloud_computer" in refused
 
 
-def test_a_linux_computer_takes_no_coding_job_and_is_no_place_for_one(
+def test_a_linux_app_with_commands_on_takes_the_job_and_is_a_place_for_one(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
     with mac_on_the_line(client, "mac_commands", platform="linux") as computer:
-        rpc.call("mac_execution.set", {"device_id": "mac-1", "mode": "always"})
-        session = ask(fake_openai, rpc, ON_THE_MAC, "Fix it on my computer", "Not on Linux.")
-        rpc.events_until_complete()
         fake_openai.reply(coding_agent({"action": "places"}, "places"))
-        fake_openai.reply("Only a Mac.")
-        rpc.submit(session, "Where can it run?")
+        fake_openai.reply("Your computer.")
+        rpc.submit(rpc.call("session.create")["session_id"], "Where can it run?")
+        places = output(fake_openai, "places")["places"]
+        session, job_id, start = launched_always(client, rpc, fake_openai, computer)
 
-        assert computer.asks_nothing_for(0.3), computer.strays
-    refused = output(fake_openai, "launch")["error"]
-    assert "a Linux computer" in refused and "where: cloud_computer" in refused
-    [place] = [
-        each
-        for each in output(fake_openai, "places")["places"]
-        if each["where"] != "cloud_computer"
-    ]
-    assert (place["where"], place["ready"], place["why_not"]) == (
-        "linux",
-        False,
-        "Coding jobs run only on a Mac.",
+    assert (start["agent"], start["repo"], start["work_branch"]) == (
+        "atlas",
+        "acme/private",
+        f"atlas/{job_id}",
     )
+    assert output(fake_openai, "launch")["job_id"] == job_id
+    [card] = rpc.call("coding_job.list", {"session_id": session})["cards"]
+    assert (card["where"], card["state"]) == ("mac", "working")
+    [place] = [each for each in places if each["where"] != "cloud_computer"]
+    assert (place["where"], place["device_id"], place["ready"], place["why_not"]) == (
+        "mac",
+        "mac-1",
+        True,
+        None,
+    )
+
+
+def test_a_launch_naming_no_computer_goes_to_the_mac_though_a_windows_pc_was_used_last(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with (
+        mac_on_the_line(client, "mac_commands") as mac,
+        mac_on_the_line(
+            client, "mac_commands", device_id="pc-1", name="Desk PC", platform="windows"
+        ) as pc,
+    ):
+        launched_always(client, rpc, fake_openai, mac)
+
+        assert pc.asks_nothing_for(0.3), pc.strays
+    [review] = reviewed(fake_openai)
+    assert proposed(review)["arguments"]["device_id"] == "mac-1"
 
 
 def test_the_users_claude_code_runs_on_the_mac_under_their_own_sign_in(

@@ -9,7 +9,7 @@ as last read)."""
 
 import json
 
-from atlas.coding_agent_kinds import KINDS, coding_agent
+from atlas.coding_agent_kinds import KINDS, MAC, TAKES_CODING_JOBS, coding_agent
 from atlas.connections import github
 from atlas.connections.reach import NotConnected, reachable
 from atlas.devices.devices import Devices
@@ -152,17 +152,17 @@ def places(_args: JsonObject, context: ToolContext) -> str:
         else set[str]()
     )
     for device in stored_devices.with_connector(context.database, COMMANDS):
-        mac = device.platform == "macos"
+        takes = device.platform in TAKES_CODING_JOBS
         listed.append(
             {
-                "where": "mac" if mac else device.platform,
+                "where": MAC if takes else device.platform,
                 "name": device.name,
                 "device_id": device.id,
-                "ready": mac and device.id in on_line,
+                "ready": takes and device.id in on_line,
                 "why_not": None
-                if mac and device.id in on_line
-                else "Coding jobs run only on a Mac."
-                if not mac
+                if takes and device.id in on_line
+                else "Coding jobs run only on a Mac or a Linux computer."
+                if not takes
                 else "Asleep, or Atlas isn't running on it.",
             }
         )
