@@ -90,7 +90,7 @@ describe("Operations' Still open", () => {
 
   it("draws the engine's answer on Operations' page", async () => {
     const engine = engineWith();
-    engine.openItems = [LEASE, LAPTOP];
+    engine.openItems.items = [LEASE, LAPTOP];
     await open(engine, "Operations");
     const rows = await within(
       await screen.findByRole("region", { name: /^Still open/ }),
@@ -100,8 +100,8 @@ describe("Operations' Still open", () => {
 
   it("draws nothing while the read fails, and the page still draws", async () => {
     const failing = engineWith();
-    failing.openItems = [LEASE];
-    failing.openItemsRefusal = "The engine could not read its open items.";
+    failing.openItems.items = [LEASE];
+    failing.openItems.refusal = "The engine could not read its open items.";
     await open(failing, "Operations");
     await waitFor(() =>
       expect(failing.requests.some((r) => r.method === "open_item.list")).toBe(true),

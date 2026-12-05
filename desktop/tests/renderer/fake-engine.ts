@@ -26,7 +26,6 @@ import {
   type ShareView,
   type MacExecutionEntry,
   type StartersTodayResult,
-  type OpenItemView,
 } from "../../src/contract/generated";
 import type { Exchange, Handler } from "./fake-approval-cards-engine";
 import { FakeStacklessEngine } from "./fake-stackless-engine";
@@ -44,6 +43,7 @@ import { FakeDraftModes } from "./fake-draft-mode";
 import { FakeRolodex } from "./fake-rolodex";
 import { FakeRolodexPages } from "./fake-rolodex-pages";
 import { FakeTeaching } from "./fake-teaching";
+import { FakeOpenItems } from "./fake-open-items";
 import { FakeSkills } from "./fake-skills";
 import { FakeSourceSetups } from "./fake-source-setups";
 import { FakeRun } from "./fake-run";
@@ -73,6 +73,7 @@ import { NO_FINANCIAL, NO_STARTERS } from "./fake-home-reads";
 import { accountHandlers } from "./fake-account";
 import { screenHandlers } from "./fake-screen-handlers";
 import { healthHandlers } from "./fake-health";
+import { MCP_HANDLERS } from "./fake-custom-mcp";
 import { pageHandlers } from "./fake-pages";
 import { documentHandlers } from "./fake-document-methods";
 
@@ -99,6 +100,7 @@ export class FakeEngine extends FakeStacklessEngine {
   morningTime = "06:00";
   readonly skills = new FakeSkills();
   readonly teaching = new FakeTeaching((sessionId, words) => this.repReplied(sessionId, words));
+  readonly openItems = new FakeOpenItems();
   readonly calendar = new FakeMeetingEngine(this);
   readonly pageAsks = new FakePageAsks();
   /** Changes to a waiting card in the rep's words (fake-revisions.ts). */
@@ -452,22 +454,9 @@ export class FakeEngine extends FakeStacklessEngine {
   voiceMemos: { [callId: string]: { segments: string[]; truncated: boolean } } = {};
   voiceMemoRefusal: string | null = null;
 
-  /** The open items `open_item.list` answers, in its order, paged and by area as it pages them;
-   * a refusal it answers instead. */
-  openItems: OpenItemView[] = [];
-  openItemsRefusal: string | null = null;
-
   /** Every method of the contract, answered as the engine answers it. */
   readonly handlers: { [M in RpcMethod]: Handler<M> } = {
-    "mcp.update": (_, { refuse }) => refuse({ code: -32602, message: "No MCP scripted" }),
-    "mcp.refresh": (_, { refuse }) => refuse({ code: -32602, message: "No MCP scripted" }),
-    "mcp.remove": (_, { answer }) => answer({}),
-    "mcp.list": (_, { answer }) => answer({ connections: [] }),
-    "mcp.catalog": (_, { answer }) => answer({ presets: [] }),
-    "mcp.start": (_, { refuse }) => refuse({ code: -32602, message: "No MCP scripted" }),
-    "mcp.status": (_, { refuse }) => refuse({ code: -32602, message: "No setup scripted" }),
-    "mcp.connect": (_, { refuse }) => refuse({ code: -32602, message: "No setup scripted" }),
-    "mcp.cancel": (_, { answer }) => answer({}),
+    ...MCP_HANDLERS,
     "source.list": (_params, { answer }) => answer({ catalogue: [], connections: [] }),
     ...healthHandlers(this),
     "desktop.beats": ({ beats }, { answer }) => answer({ kept: beats.length }),
@@ -485,16 +474,6 @@ export class FakeEngine extends FakeStacklessEngine {
     ...this.draftModes.handlers,
     ...this.reader.handlers,
     "campaign.list": (_, { answer }) => answer({ campaigns: [] }),
-    "open_item.list": ({ area, offset = 0, limit = 25 }, { answer, refuse }) => {
-      if (this.openItemsRefusal) return refuse({ code: -32000, message: this.openItemsRefusal });
-      const all = this.openItems.filter((item) => !area || item.area === area);
-      const end = offset + limit;
-      answer({
-        items: all.slice(offset, end),
-        total: all.length,
-        next_offset: end < all.length ? end : null,
-      });
-    },
     "campaign.get": (_, { refuse }) => refuse({ code: -32602, message: "No scripted campaign" }),
     "brief.settings": (_, { answer }) =>
       answer({
@@ -520,6 +499,7 @@ export class FakeEngine extends FakeStacklessEngine {
     ...this.cloud.handlers,
     ...this.skills.handlers,
     ...this.teaching.handlers,
+    ...this.openItems.handlers,
     ...this.work.handlers,
     // A chat question's Dismiss: the task ends, and nothing wakes Atlas.
     "task.dismiss_question": ({ task_id }, { answer }) => {
