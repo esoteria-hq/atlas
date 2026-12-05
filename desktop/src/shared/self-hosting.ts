@@ -17,15 +17,30 @@ export interface NoBrowser {
   readonly command: string | null;
 }
 
+/** Why Atlas can't run on this PC: install.ps1's reason on its exit 4's `failed` line, for each
+ * one a PC's first launch can meet. */
+const CANT_RUN_HERE = [
+  "administrator",
+  "windows-10-on-arm",
+  "not-64-bit",
+  "old-powershell",
+  "no-user-folder",
+] as const;
+export type CantRunHere = (typeof CANT_RUN_HERE)[number];
+
+export function cantRunHere(reason: string | undefined): CantRunHere | undefined {
+  return CANT_RUN_HERE.find((known) => known === reason);
+}
+
 /** How far setting Atlas up here got: not started; running, at the installer's last step (its
  * `--machine` step id, null before the first); done, with why Atlas can't browse when its own
  * Chrome didn't start; or failed with the installer's exit code (null when it didn't start or was
- * stopped). */
+ * stopped), and on an exit 4 why Atlas can't run here when the installer said. */
 export type SetUp =
   | { readonly phase: "idle" }
   | { readonly phase: "running"; readonly step: string | null }
   | { readonly phase: "done"; readonly browser?: NoBrowser }
-  | { readonly phase: "failed"; readonly code: number | null };
+  | { readonly phase: "failed"; readonly code: number | null; readonly reason?: CantRunHere };
 
 /** A plan the user already pays for, which Atlas reaches through their own program on this
  * computer: Claude through Claude Code, ChatGPT through Codex.

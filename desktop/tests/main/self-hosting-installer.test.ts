@@ -22,6 +22,7 @@ function standIn({ lines, code, hold = "" }: { lines: string[]; code: number; ho
     [
       `printf '%s\\n' "$*" > '${said}'`,
       `printf 'PATH=%s\\nATLAS_HOME=%s\\n' "$PATH" "$ATLAS_HOME" >> '${said}'`,
+      `printf 'ATLAS_INSTALL_PARTS=%s\\n' "\${ATLAS_INSTALL_PARTS-unset}" >> '${said}'`,
       `while IFS= read -r line; do printf '%s\\n' "$line"; sleep 0.02; done < '${printed}'`,
       hold,
       `exit ${code}`,
@@ -89,6 +90,22 @@ describe("setting Atlas up on this computer", () => {
     expect(fake.said()[0]).toBe("--no-app --machine --from /Users/ada/code/atlas");
   });
 
+  it("leaves out where install.ps1's own steps come from, so the app always runs the steps it carries", async () => {
+    const fake = standIn({ lines: [], code: 0 });
+    const setUp = installer({
+      script: () => fake.script,
+      environment: async () => ({
+        ...(await environment()),
+        ATLAS_INSTALL_PARTS: "https://example.com/install-windows",
+      }),
+      log: () => undefined,
+    });
+
+    await setUp.run();
+
+    expect(fake.said()).toContain("ATLAS_INSTALL_PARTS=unset");
+  });
+
   it("requests the fully qualified release tag for a packaged app", async () => {
     const fake = standIn({ lines: [], code: 0 });
     const setUp = installer({
@@ -116,6 +133,32 @@ describe("setting Atlas up on this computer", () => {
 
     expect(await setUp.run()).toEqual({ phase: "failed", code });
     expect(logged.join("\n")).toContain(line);
+  });
+
+  it.each([
+    "administrator",
+    "windows-10-on-arm",
+    "not-64-bit",
+    "old-powershell",
+    "no-user-folder",
+  ] as const)(
+    "on a PC Atlas can't run on (exit 4), ends failed with the installer's reason: %s",
+    async (reason) => {
+      const fake = standIn({ lines: [`failed\t4\tthe installer's words\t\t${reason}`], code: 4 });
+      const setUp = installer({ script: () => fake.script, environment, log: () => undefined });
+
+      expect(await setUp.run()).toStrictEqual({ phase: "failed", code: 4, reason });
+    },
+  );
+
+  it.each([
+    ["with no reason", "failed\t4\tthis computer isn't one Atlas runs on."],
+    ["with a reason the app doesn't know", "failed\t4\tthe installer's words\t\tdocker"],
+  ])("an exit 4 %s ends failed with none", async (_, line) => {
+    const fake = standIn({ lines: [line], code: 4 });
+    const setUp = installer({ script: () => fake.script, environment, log: () => undefined });
+
+    expect(await setUp.run()).toStrictEqual({ phase: "failed", code: 4 });
   });
 
   it("ends done when Atlas runs but its own Chrome didn't start (exit 10), with the installer's words for why", async () => {

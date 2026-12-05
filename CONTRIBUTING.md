@@ -168,8 +168,8 @@ Atlas browses in its own Chrome on your computer
 
 ### The desktop app and its updates
 
-- **Esoteria's signed app.** On a Mac the installer downloads it (`--no-app` leaves it out); the
-  Mac and Windows apps are both on the download page `README.md` names. It connects to your engine
+- **Esoteria's signed app.** On a Mac the installer downloads it (`--no-app` leaves it out), and
+  `README.md` links its download; the Windows app isn't published yet. It connects to your engine
   with no sign-in and updates itself from Esoteria's release feed. That feed carries only the app:
   your engine updates when you run the installer again, or pull and restart it.
 - **Your own build.** `bun run --cwd desktop dev` runs the app from your clone, with hot reload.

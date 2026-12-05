@@ -62,6 +62,12 @@ def test_a_file_growing_past_800_lines_fails(tmp_path: Path) -> None:
     ]
 
 
+def test_a_powershell_script_growing_past_800_lines_fails(tmp_path: Path) -> None:
+    repo_on_main(tmp_path, {"scripts/install-windows/code.ps1": "$x = 1\n" * 790})
+    write(tmp_path, "scripts/install-windows/code.ps1", "$x = 1\n" * 810)
+    assert where(problems(tmp_path)) == [["scripts/install-windows/code.ps1", "1"]]
+
+
 def test_an_already_long_file_may_shrink_but_not_grow(tmp_path: Path) -> None:
     repo_on_main(tmp_path, {"atlas/a.py": lines(900), "atlas/b.py": lines(900)})
     write(tmp_path, "atlas/a.py", lines(850))

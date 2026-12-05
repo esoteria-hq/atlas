@@ -23,7 +23,7 @@ export function SettingUpHere() {
   const [stuck, setStuck] = useState(false);
   const states = rowStates(setUp);
   const computer = computerWord();
-  const failure = setUp.phase === "failed" ? failureOf(setUp.code, computer) : null;
+  const failure = setUp.phase === "failed" ? failureOf(setUp, computer) : null;
 
   const next = async () => {
     setReopening(true);

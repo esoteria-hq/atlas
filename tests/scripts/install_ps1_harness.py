@@ -1,5 +1,6 @@
-"""The Windows installer's test computer (tests/scripts/test_install_ps1.py): scripts/install.ps1
-run by Windows PowerShell 5.1 as the app runs it (-File), in a home of its own. uv, the engine
+"""The Windows installer's test computer (tests/scripts/test_install_ps1*.py): scripts/install.ps1
+run by Windows PowerShell 5.1 as the app runs it (-File) or as a person pastes it (iex), in a home
+of its own. uv, the engine
 (`atlas`), Atlas's Chrome's service, schtasks and Chrome are stand-ins that record how they were
 run: one small program, compiled here, that runs the Python fake named after it. Task Scheduler's
 stand-in keeps each task's definition and state as files. The engine's /health and Atlas's
@@ -11,7 +12,8 @@ import shutil
 import subprocess
 import sys
 import threading
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -19,7 +21,10 @@ from pathlib import Path
 from tests.waits import HANG_GUARD
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "install.ps1"
+PARTS = SCRIPT.parent / "install-windows"
 CHROME_VERSION = "158.0.8127.88"
+# install.ps1's steps, in the order it loads them.
+STEPS = ["common", "system", "code", "profile", "tasks", "chrome", "main"]
 GIT_VERSION = "2.56.1"
 
 # Runs FAKES\<its own name>.py with the same arguments, under FAKE_PYTHON, and exits with its code.
@@ -263,6 +268,163 @@ class Computer:
             cwd=self.home,
         )
 
+    def paste(
+        self, *flags: str, script: Path = SCRIPT, times: int = 1, **env: str
+    ) -> subprocess.CompletedProcess[str]:
+        """install.ps1 pasted into a PowerShell as `irm <its address> | iex` reads it, or with
+        flags as `& ([scriptblock]::Create((irm <its address>))) <flags>`, its steps from this
+        checkout (ATLAS_INSTALL_PARTS) unless `env` says otherwise; `times` pastes in the same
+        PowerShell. What that PowerShell says after each paste is a line of its own, the last
+        one last."""
+        read = f"Get-Content -Raw '{script}'"
+        pasted = (
+            f"& ([scriptblock]::Create(({read}))) {' '.join(flags)}" if flags else f"{read} | iex"
+        )
+        pastes = "; ".join([f"{pasted}; 'still open, exit ' + $LASTEXITCODE"] * times)
+        return subprocess.run(
+            [
+                "powershell.exe",
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-Command",
+                pastes,
+            ],
+            env={**self.env, "ATLAS_INSTALL_PARTS": str(PARTS), **env},
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=HANG_GUARD,
+            cwd=self.home,
+        )
+
+
+# A commit GitHub doesn't have, as main's in GITHUB_REFS, so a fetch of its code fetches nothing.
+MAIN_COMMIT = "feed" * 10
+
+# What GitHub's info/refs reply says it can do, after the first ref's name and a NUL.
+_CAPABILITIES = (
+    b"multi_ack thin-pack side-band side-band-64k ofs-delta shallow deepen-since deepen-not"
+    b" deepen-relative no-progress include-tag multi_ack_detailed allow-tip-sha1-in-want"
+    b" allow-reachable-sha1-in-want no-done symref=HEAD:refs/heads/main filter"
+    b" object-format=sha1 agent=git/github-e8bf84c4ed2c-Linux"
+)
+
+# GitHub's reply to info/refs for esoteria-hq/atlas (recorded 2026-12-05), trimmed to a few of its
+# refs, with main's commit replaced by MAIN_COMMIT. Some branches only look like main: one whose
+# name holds main's, and two named main in capitals, which anyone who can push could make and
+# GitHub lists first, in byte order.
+GITHUB_REFS = (
+    b"001e# service=git-upload-pack\n"
+    b"0000"
+    b"0159287f5ad216914347299ca188c960b99e13211384 HEAD\x00" + _CAPABILITIES + b"\n"
+    b"005acef5cd4bad36801ea20b9dc53d2876ee6a0bc144 refs/evidence/2026-12-03-10-57-53-129-885096\n"
+    b"003dbad0bad0bad0bad0bad0bad0bad0bad0bad0bad0 refs/heads/MAIN\n"
+    b"003dbad1bad1bad1bad1bad1bad1bad1bad1bad1bad1 refs/heads/Main\n"
+    b"007f5e2c6e20f96095e70aa4ea32391ed27b7600dd1a refs/heads/gh-readonly-queue/main/pr-105-"
+    b"287f5ad216914347299ca188c960b99e13211384\n"
+    b"004b0c942dd1dd397136d556b69061445c7cf5436ee8 refs/heads/laptop/on-new-main\n"
+    b"003d287f5ad216914347299ca188c960b99e13211384 refs/heads/main\n"
+    b"0059354f204c3a0a8c81a5e8dae552941e0762b5eb8e refs/heads/perf/ci-connector-guide-profiles\n"
+    b"0000"
+).replace(b"287f5ad216914347299ca188c960b99e13211384", MAIN_COMMIT.encode())
+
+# A reply with main as its first ref, as a repository without a HEAD would list it: main's line
+# ends in the NUL before what GitHub can do, not in a newline.
+GITHUB_REFS_MAIN_FIRST = (
+    b"001e# service=git-upload-pack\n"
+    b"0000"
+    b"0164" + MAIN_COMMIT.encode() + b" refs/heads/main\x00" + _CAPABILITIES + b"\n"
+    b"0059354f204c3a0a8c81a5e8dae552941e0762b5eb8e refs/heads/perf/ci-connector-guide-profiles\n"
+    b"0000"
+)
+
+# install.ps1's GitHub addresses, which the stand-in's replace in the copies it serves.
+GITHUB_REPOSITORY = "https://github.com/esoteria-hq/atlas"
+GITHUB_FILES = "https://raw.githubusercontent.com/esoteria-hq/atlas"
+
+
+@dataclass
+class GitHub:
+    """GitHub as a pasted install.ps1 reaches it, served here: `refs` as main's info/refs reply,
+    and this checkout's install.ps1 and steps at MAIN_COMMIT. `pasted` is install.ps1 as GitHub
+    serves it by name, with the stand-in's addresses for GitHub's. Every request's path is kept,
+    in order, in `requests`."""
+
+    pasted: Path
+    requests: list[str]
+    address: str
+
+
+@contextmanager
+def github(
+    folder: Path, refs: bytes = GITHUB_REFS, missing: tuple[str, ...] = ()
+) -> Generator[GitHub]:
+    """GitHub's stand-in, with the files `missing` names (as `install.ps1`, or `<step>.ps1`) not
+    found at MAIN_COMMIT."""
+    files: dict[str, bytes] = {}
+
+    class Answers(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            seen.requests.append(self.path)
+            body = files.get(self.path)
+            self.send_response(200 if body is not None else 404)
+            self.end_headers()
+            self.wfile.write(body or b"Not Found")
+
+        def log_message(self, format: str, *args: object) -> None:
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Answers)
+    address = f"http://127.0.0.1:{server.server_address[1]}"
+    script = (
+        SCRIPT.read_text()
+        .replace(GITHUB_REPOSITORY, f"{address}/repository")
+        .replace(GITHUB_FILES, f"{address}/files")
+    )
+    folder.mkdir(parents=True, exist_ok=True)
+    seen = GitHub(folder / "install.ps1", [], address)
+    seen.pasted.write_text(script)
+    at = f"/files/{MAIN_COMMIT}/scripts"
+    files["/repository.git/info/refs?service=git-upload-pack"] = refs
+    files[f"{at}/install.ps1"] = script.encode()
+    for part in PARTS.glob("*.ps1"):
+        files[f"{at}/install-windows/{part.name}"] = part.read_bytes()
+    for name in missing:
+        del files[f"{at}/install.ps1" if name == "install.ps1" else f"{at}/install-windows/{name}"]
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield seen
+    finally:
+        server.shutdown()
+
+
+def lines(output: str) -> list[list[str]]:
+    """install.ps1's -Machine lines, each split into its fields."""
+    return [line.split("\t") for line in output.splitlines()]
+
+
+def call(part: str, command: str) -> str:
+    """What `command` prints in Windows PowerShell with one of install.ps1's steps loaded as
+    install.ps1 loads it: for what the harness can't make real, such as an old PowerShell."""
+    load = f"$ErrorActionPreference = 'Stop'; . '{PARTS / part}.ps1'; . '{PARTS / 'common'}.ps1'"
+    ran = subprocess.run(
+        [
+            "powershell.exe",
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-Command",
+            f"{load}; {command}",
+        ],
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=HANG_GUARD,
+    )
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    return ran.stdout.strip()
+
 
 def stand_in(folder: Path) -> Path:
     """The stand-in program, compiled with the C# compiler Windows PowerShell carries."""
@@ -283,17 +445,30 @@ def stand_in(folder: Path) -> Path:
     return program
 
 
-def _serve(atlas_home: Path, task_state: Path) -> tuple[ThreadingHTTPServer, int]:
+def _serve(atlas_home: Path, task_state: Path, port: int = 0) -> tuple[ThreadingHTTPServer, int]:
     answers = type("Answers", (_Answers,), {"atlas_home": atlas_home, "task_state": task_state})
-    server = ThreadingHTTPServer(("127.0.0.1", 0), answers)
+    server = ThreadingHTTPServer(("127.0.0.1", port), answers)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server, server.server_address[1]
 
 
+def _serve_both(atlas_home: Path, tasks: Path, user: str) -> tuple[ThreadingHTTPServer, ...]:
+    """The engine's server and Atlas's Chrome's on the port after it, as install.ps1 moves Atlas's
+    Chrome to the next port when the engine has its own."""
+    while True:
+        engine, port = _serve(atlas_home, tasks / f"Atlas engine ({user}).state")
+        try:
+            chrome, _ = _serve(atlas_home, tasks / f"Atlas Chrome ({user}).state", port + 1)
+        except OSError:
+            engine.shutdown()
+            continue
+        return engine, chrome
+
+
 def computer(tmp_path: Path, standin: Path) -> Iterator[Computer]:
     """A PC with Google Chrome installed for this user, the git an install from before fetched
-    and Atlas's code in a folder, its engine and Atlas's Chrome answering on ports of their own,
-    which the settings name as an install from before would have left them."""
+    and Atlas's code in a folder, its engine and Atlas's Chrome answering on a port and the one
+    after it, which the settings name as an install from before would have left them."""
     home, source, fakes = tmp_path / "home", tmp_path / "atlas-source", tmp_path / "fakes"
     for folder in (home / "AppData" / "Local", source / "cloud_computer", fakes):
         folder.mkdir(parents=True)
@@ -306,8 +481,8 @@ def computer(tmp_path: Path, standin: Path) -> Iterator[Computer]:
         (fakes / f"{name}.py").write_text(_SAY + body)
         shutil.copy(standin, fakes / f"{name}.exe")
     tasks, user = tmp_path / "tasks", os.environ["USERNAME"]
-    engine, engine_port = _serve(home / ".atlas", tasks / f"Atlas engine ({user}).state")
-    chrome, chrome_port = _serve(home / ".atlas", tasks / f"Atlas Chrome ({user}).state")
+    engine, chrome = _serve_both(home / ".atlas", tasks, user)
+    engine_port, chrome_port = engine.server_address[1], chrome.server_address[1]
     env = {
         name: value
         for name, value in os.environ.items()

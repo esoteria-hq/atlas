@@ -71,7 +71,9 @@ const ENGINE_UNINSTALL =
  * own folder. electron-builder runs the installed version's uninstaller on every update too, with
  * --updated, so that part runs only when the user uninstalls: Atlas's engine and its two tasks
  * (install.ps1 -Uninstall, which keeps the user's data in ~\.atlas, as install.sh --uninstall
- * does), the login item, the app's own data and its downloaded updates. */
+ * does), the login item, the app's own data and its downloaded updates. Its PowerShell would
+ * inherit ATLAS_INSTALL_PARTS from the user's environment and run steps from elsewhere than the
+ * ones the app carries, so the uninstaller removes it from its own first. */
 export function installerInclude({ version, commit }) {
   return `!macro customHeader
   VIAddVersionKey /LANG=1033 "Comments" "Atlas:${version}:${commit}"
@@ -79,6 +81,7 @@ export function installerInclude({ version, commit }) {
 
 !macro customUnInstall
   \${ifNot} \${isUpdated}
+    System::Call 'kernel32::SetEnvironmentVariable(t "ATLAS_INSTALL_PARTS", p 0)'
     nsExec::Exec '"$SYSDIR\\WindowsPowerShell\\v1.0\\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$INSTDIR\\resources\\install.ps1" -Uninstall -Machine'
     Pop $0
     \${if} $0 != "0"

@@ -23,6 +23,35 @@ needs the container started with `--cap-add=SYS_ADMIN`. On arm64 Linux, Atlas's
 browser uses your own Google Chrome or Chromium, not a snap; the installer says
 how to get one. To run Atlas in Docker, use its image instead (below).
 
+### On Windows
+
+On Windows 10 or 11 on an Intel or AMD PC, or Windows 11 on an ARM PC, paste
+this in PowerShell, not run as administrator:
+
+```powershell
+irm https://raw.githubusercontent.com/esoteria-hq/atlas/main/scripts/install.ps1 | iex
+```
+
+It needs no administrator rights. The code goes to `%LOCALAPPDATA%\atlas` and
+your profile to `~\.atlas`, and the engine and Atlas's Chrome run as two
+Scheduled Tasks of your own, started when you sign in. It uses your Google
+Chrome when it starts, else downloads Chrome for Testing. Running it again
+updates Atlas and keeps your data.
+
+The Windows app isn't published yet: the installer ends with "The Atlas app
+for Windows isn't out yet". Until it is, run the app from a clone
+(`bun run --cwd desktop dev`, `CONTRIBUTING.md`); it connects to this engine
+with no sign-in.
+
+To pass flags, such as another port for the engine or removing Atlas:
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/esoteria-hq/atlas/main/scripts/install.ps1))) -Port 8710
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/esoteria-hq/atlas/main/scripts/install.ps1))) -Uninstall
+```
+
+`-Uninstall` keeps your data in `~\.atlas`; add `-RemoveData` to delete it too.
+
 ## Use Atlas on another computer
 
 Atlas can run on a computer you own, such as a Mac mini, a Linux box or a home

@@ -694,6 +694,37 @@ def test_a_rerun_whose_port_another_users_chrome_took_since_moves_to_the_next(
     assert f"atlas chrome set-up --port 8792 ATLAS_HOME={linux.atlas_home}" in linux.log()
 
 
+def test_an_engine_given_8791_leaves_it_and_atlas_chrome_takes_the_next_port(
+    tmp_path: Path,
+) -> None:
+    linux = computer(tmp_path)
+
+    installed = linux.install("--from", str(linux.source), "--port", "8791", "--machine")
+
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+    assert installed.stdout.splitlines()[-1] == "done\thttp://127.0.0.1:8791"
+    assert (
+        "note\tAtlas's engine has port 8791, so Atlas's Chrome listens on 8792." in installed.stdout
+    )
+    service = shlex.split(unit_lines(linux, "atlas-chrome.service")["ExecStart"][0])
+    assert service[service.index("--port") + 1] == "8792"
+    assert (settings(linux)["port"], settings(linux)["chrome_port"]) == ("8791", "8792")
+
+
+def test_a_rerun_giving_the_engine_atlas_chromes_port_moves_atlas_chrome_on(
+    tmp_path: Path,
+) -> None:
+    linux = computer(tmp_path)
+    assert linux.install("--from", str(linux.source)).returncode == 0
+    assert settings(linux)["chrome_port"] == "8791"
+
+    rerun = linux.install("--port", "8791", "--machine")
+
+    assert rerun.returncode == 0, rerun.stdout + rerun.stderr
+    assert (settings(linux)["port"], settings(linux)["chrome_port"]) == ("8791", "8792")
+    assert f"atlas chrome set-up --port 8792 ATLAS_HOME={linux.atlas_home}" in linux.log()
+
+
 def test_a_chrome_its_sandbox_stops_gets_the_words_for_google_chrome_though_unrestricted(
     tmp_path: Path,
 ) -> None:
