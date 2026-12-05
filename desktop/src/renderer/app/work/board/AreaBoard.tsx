@@ -21,7 +21,7 @@ import { useReachNow } from "../../../store/reach";
 import { useAddedHere } from "../added-here";
 import type { Area } from "../areas";
 import { useChatStores } from "../../session";
-import { type AreaView, useArea } from "../use-area";
+import { type AreaView, MOST_NEEDS, useArea } from "../use-area";
 import {
   type BoardProps,
   type BoardReads,
@@ -117,7 +117,8 @@ export function useBoardReads(
     notConnected: view.notConnected,
     money: view.money,
     meetings: meetingsRead && meetingsRead.calendar === "connected" ? meetingsRead.meetings : null,
-    going: goingOutOf(view.needs, area.id),
+    // Needs you on the same page shows the first of them; Going out lists the rest.
+    going: goingOutOf(view.needs.slice(MOST_NEEDS), area.id),
     open: openRead ?? null,
     picture: pictureOf(pictureRead),
     prospectLists,
