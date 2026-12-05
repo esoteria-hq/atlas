@@ -14,7 +14,7 @@ from atlas.api.held_policies import computer_of
 from atlas.store import devices
 from atlas.store.approvals import create_card
 from atlas.store.db import connect
-from atlas.store.frozen_prompts import frozen_tools
+from atlas.store.frozen_prompts import frozen_tool_catalog, frozen_tools
 from atlas.tool_names import current_name, old_names
 from atlas.tools.discovery import named_call
 from atlas.tools.registry import definitions, namespace_of
@@ -49,7 +49,8 @@ def test_a_chat_beside_a_mac_or_a_pc_is_given_the_commands_tools_by_their_comput
         )
         prompt_of(database, "commands", trigger="chat", toolset="chat")
         session = database.execute("SELECT id FROM sessions").fetchone()[0]
-        names = {tool["name"] for tool in frozen_tools(database, session)}
+        offered = [*frozen_tools(database, session), *frozen_tool_catalog(database, session)]
+        names = {tool["name"] for tool in offered}
 
     assert set(COMMANDS) <= names
     assert {name for name in names if "MacCommand" in name} == set()

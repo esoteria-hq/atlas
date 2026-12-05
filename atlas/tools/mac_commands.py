@@ -22,11 +22,11 @@ MOST_SECONDS = 120
 _OUTPUT_CHARS = 12_000
 # The Mac has this long beyond the command's own time limit to set up the box and answer.
 _ANSWER_S = 15
-# Only a Mac has the read-only box; Windows runs commands through RunMacCommand alone.
+# Only a Mac has the read-only box; Windows runs commands through RunComputerCommand alone.
 _ONLY_A_MAC = (
     "Shell’s sealed command box runs only on a Mac, and none with Commands on is on the line. On"
     " Windows,"
-    " run the command with RunMacCommand instead."
+    " run the command with RunComputerCommand instead."
 )
 _NOT_A_MAC = "Shell's machineId runs a command only on a Mac, and {name} isn't one."
 
@@ -38,7 +38,7 @@ ON_THE_MAC = (
     " delete or rename anything outside its own scratch folder (its working folder and $TMPDIR,"
     " emptied after each command), has no network, can't control or open other apps and can't"
     " change settings, so it only ever looks; a command that changes the Mac or reaches the"
-    " network runs with RunMacCommand. It never goes to the background: block_until_ms is its"
+    " network runs with RunComputerCommand. It never goes to the background: block_until_ms is its"
     " time limit,"
     f" at most {MOST_SECONDS * 1000} there. Ordinary tools work: ls, find, grep, cat, sqlite3,"
     " plutil, mdfind, python3; an app's settings are read from its .plist with plutil -p"

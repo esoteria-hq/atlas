@@ -115,9 +115,10 @@ COMMAND_REFUSED = (
 )
 # On the user's own computer a delete is destructive (the cloud computer's is Auto Reviewed like
 # any change: Atlas's own workspace): removing files for good, erasing a disk, throwing away
-# uncommitted work, and changing permissions, owners or administrator rights (`RunMacCommand`), read
-# from the commands the line runs (`command_words`). Moving a file to the Trash is not a delete.
-# Code the floor can't read is refused too, and says so: it may or may not have deleted anything.
+# uncommitted work, and changing permissions, owners or administrator rights
+# (`RunComputerCommand`), read from the commands the line runs (`command_words`). Moving a file to
+# the Trash is not a delete. Code the floor can't read is refused too, and says so: it may or may
+# not have deleted anything.
 COMPUTER_COMMAND_REFUSED: dict[command_words.Refusal, str] = {
     "destructive": (
         "Atlas doesn't run a command that deletes files for good, erases a disk, throws away work"

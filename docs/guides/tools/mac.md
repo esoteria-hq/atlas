@@ -150,7 +150,7 @@ Apps on the user's Mac, asked of it as a tool runs, and files anywhere on it. Mo
   computer's label for its id. It reads a supported document in numbered pages or describes a picture
   in a side call. `mac_file_bytes.py` reads chunks from one Mac and checks the whole file
   against the fingerprint of the first chunk.
-  `mac_shell.py`: `RunMacCommand`, `CheckMacCommand`, `StopMacCommand` (chat only) run one command that
+  `mac_shell.py`: `RunComputerCommand`, `CheckComputerCommand`, `StopComputerCommand` (chat only) run one command that
   may change the user's computer as the user over `mac_commands` (`commands.shell`, `.check`,
   `.stop`), foreground (default 60 s, at most 600) or as a background job, its output past 12,000
   characters kept (`saved.kept`), marked `untrusted`. Its computer's Execution setting

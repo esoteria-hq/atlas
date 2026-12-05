@@ -52,7 +52,7 @@ class EngineDevice:
         """Attach the Device, or tell what changed of its folders since the last pass."""
         if not local_folders.owns_files_here(self._platform):
             # Only an app answers for files and runs commands: a Mac's unless every computer
-            # remembered is another (a Windows PC's Commands runs only RunMacCommand).
+            # remembered is another (a Windows PC's Commands runs only RunComputerCommand).
             listed = stored.listed(self._devices.database)
             a_mac = not listed or any(device.platform == "macos" for device in listed)
             files_computer.engine_reads_on(

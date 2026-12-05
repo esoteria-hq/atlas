@@ -1,5 +1,5 @@
-"""`RunMacCommand`, `CheckMacCommand` and `StopMacCommand`: commands that change the user's own
-computer, run as the user over `mac_commands`
+"""`RunComputerCommand`, `CheckComputerCommand` and `StopComputerCommand`: commands that change
+the user's own computer, a Mac or a Windows PC, run as the user over `mac_commands`
 (`commands.shell`, `.check`, `.stop`). Each computer's Execution setting (`store.mac_execution`)
 decides the card: Ask every time raises the command's card (its Always allow and Never change the
 setting), Always allow lets it through to Auto Review, which checks it as it runs
@@ -11,13 +11,13 @@ import json
 
 from atlas import files_computer
 from atlas.connector_tiles import mac_app_tile
-from atlas.devices.devices import Devices
+from atlas.devices.devices import Answered, Devices
 from atlas.store import mac_execution
 from atlas.tools.action_cards import ActionCard, Call
 from atlas.tools.action_decision.floor import COMPUTER_COMMAND_REFUSED, computer_command_refusal
 from atlas.tools.arguments import count, text
-from atlas.tools.computer_commands import COMMANDS, MAC_SHELL, chosen_computer
-from atlas.tools.on_the_mac import ask_mac, on_mac, used_last
+from atlas.tools.computer_commands import COMMANDS, RUN_COMPUTER_COMMAND, chosen_computer
+from atlas.tools.on_the_mac import ask_mac, used_last
 from atlas.tools.registry import (
     AsItRuns,
     Effects,
@@ -67,7 +67,7 @@ async def mac_shell(args: JsonObject, context: ToolContext) -> str:
         if mode == "ask" and context.reviewed_card_id is None:
             if context.prepare_review is None:
                 return tool_error(ASKED_IN_A_CHAT.format(mac=_name(context, device)))
-            return await context.prepare_review(MAC_SHELL, args, context)
+            return await context.prepare_review(RUN_COMPUTER_COMMAND, args, context)
     background = args.get("background") is True
     seconds = count(
         args, "timeout", BACKGROUND_SECONDS if background else DEFAULT_SECONDS, at_most=MOST_SECONDS
@@ -93,8 +93,8 @@ async def mac_shell(args: JsonObject, context: ToolContext) -> str:
     named = command if len(command) <= 80 else command[:79] + "…"
     if ran["running"]:
         happened = (
-            f" in the background as job {ran['job_id']}: check it with CheckMacCommand, stop it"
-            " with StopMacCommand"
+            f" in the background as job {ran['job_id']}: check it with CheckComputerCommand,"
+            " stop it with StopComputerCommand"
         )
     elif ran["timed_out"]:
         happened = f": stopped after {seconds} s, its time limit"
@@ -102,7 +102,7 @@ async def mac_shell(args: JsonObject, context: ToolContext) -> str:
         happened = f" (exit {ran['exit_code']})"
     return json.dumps(
         {
-            **on_mac(answered),
+            **_on(answered),
             **result,
             "job_id": ran["job_id"],
             "message": f"Ran {named} on {answered.device_name}{happened}.",
@@ -114,7 +114,9 @@ async def mac_shell(args: JsonObject, context: ToolContext) -> str:
 async def mac_shell_check(args: JsonObject, context: ToolContext) -> str:
     job_id = text(args, "job_id")
     if job_id is None:
-        return tool_error("job_id is required: the job RunMacCommand started in the background.")
+        return tool_error(
+            "job_id is required: the job RunComputerCommand started in the background."
+        )
     seconds = count(args, "wait", DEFAULT_WAIT, at_most=MOST_SECONDS)
     answered = await ask_mac(
         context,
@@ -131,7 +133,7 @@ async def mac_shell_check(args: JsonObject, context: ToolContext) -> str:
     state = "still running" if job["running"] else f"ended (exit {job['exit_code']})"
     return json.dumps(
         {
-            **on_mac(answered),
+            **_on(answered),
             **_shown(context, f"job {job_id}", job),
             "message": f"Job {job_id} on {answered.device_name} is {state}.",
         },
@@ -142,7 +144,9 @@ async def mac_shell_check(args: JsonObject, context: ToolContext) -> str:
 async def mac_shell_stop(args: JsonObject, context: ToolContext) -> str:
     job_id = text(args, "job_id")
     if job_id is None:
-        return tool_error("job_id is required: the job RunMacCommand started in the background.")
+        return tool_error(
+            "job_id is required: the job RunComputerCommand started in the background."
+        )
     answered = await ask_mac(
         context,
         _CONNECTOR,
@@ -156,12 +160,18 @@ async def mac_shell_stop(args: JsonObject, context: ToolContext) -> str:
         return answered
     return json.dumps(
         {
-            **on_mac(answered),
+            **_on(answered),
             **_shown(context, f"job {job_id}", answered.result),
             "message": f"Stopped job {job_id} on {answered.device_name}.",
         },
         ensure_ascii=False,
     )
+
+
+def _on(answered: Answered) -> dict[str, str]:
+    """The computer a command ran on, as its result names it: `computer`, never `mac`, since a
+    Windows PC runs them too, and its `machineId`, which the next call passes to stay on it."""
+    return {"computer": answered.device_name, "machineId": answered.device_id}
 
 
 def _shown(context: ToolContext, label: str, ran: JsonObject) -> JsonObject:
@@ -213,10 +223,10 @@ _DEVICE = {
     "description": "The device_id of an earlier result, to stay on that computer; default the one"
     " the user used last.",
 }
-_JOB = {"type": "string", "description": "The job_id RunMacCommand gave a background command."}
+_JOB = {"type": "string", "description": "The job_id RunComputerCommand gave a background command."}
 
 register(
-    MAC_SHELL,
+    RUN_COMPUTER_COMMAND,
     {
         "description": (
             "Run one command on the user's own computer that may change it, as they would in"
@@ -229,7 +239,8 @@ register(
             " command on its card), Always allow (Auto Review checks it as it runs) or Never"
             " allow. A command that deletes files or changes who has access is refused. With"
             " background it keeps running after the call (a dev server, a long build): its first"
-            " seconds of output come back with a job_id for CheckMacCommand and StopMacCommand."
+            " seconds of output come back with a job_id for CheckComputerCommand and"
+            " StopComputerCommand."
             " Returns output and exit status, or a job id if still running."
             " Never print, copy or send the user's passwords, keys or sign-ins."
         ),
@@ -259,7 +270,7 @@ register(
     mac_shell,
     needs=OnTheMac(_CONNECTOR),
     card=_card,
-    namespace="mac",
+    namespace="computer",
     # A Mac or a Windows PC runs them, so its line names no computer.
     status="commands",
     step=("run", "a command on your computer"),
@@ -270,14 +281,13 @@ register(
     ),
 )
 register(
-    "CheckMacCommand",
+    "CheckComputerCommand",
     {
         "description": (
-            "Read what a background job RunMacCommand started has printed so far, waiting up to "
-            "wait"
-            " seconds for pattern (a regular expression) to show or for the job to end. Check only"
-            " when your next step needs it. Returns output and job status. Not for stopping the "
-            "job."
+            "Read what a background job RunComputerCommand started has printed so far, waiting up"
+            " to wait seconds for pattern (a regular expression) to show or for the job to end."
+            " Check only when your next step needs it. Returns output and job status. Not for"
+            " stopping the job."
         ),
         "parameters": {
             "type": "object",
@@ -296,16 +306,16 @@ register(
     },
     mac_shell_check,
     needs=OnTheMac(_CONNECTOR),
-    namespace="mac",
+    namespace="computer",
     status="commands",
     step=("check", "a command on your computer"),
 )
 register(
-    "StopMacCommand",
+    "StopComputerCommand",
     {
         "description": (
-            "Stop a background job RunMacCommand started, including its child processes. Returns"
-            " the job status. To read a running job, use CheckMacCommand instead."
+            "Stop a background job RunComputerCommand started, including its child processes."
+            " Returns the job status. To read a running job, use CheckComputerCommand instead."
         ),
         "parameters": {
             "type": "object",
@@ -315,7 +325,7 @@ register(
     },
     mac_shell_stop,
     needs=OnTheMac(_CONNECTOR),
-    namespace="mac",
+    namespace="computer",
     status="commands",
     step=("stop", "a command on your computer"),
 )
