@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import get_args
 
 from atlas.store import waits
-from atlas.tools.run_counts import WaitsOn
+from atlas.tools.declarations import WaitsOn
 
 _ENGINE = Path(__file__).resolve().parents[2] / "atlas"
 

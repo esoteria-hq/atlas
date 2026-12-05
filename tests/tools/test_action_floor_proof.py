@@ -18,8 +18,8 @@ from atlas.store.run_kind import Run
 from atlas.tools import auto_review_gate
 from atlas.tools.action_decision import sends, when_a_card_is_made
 from atlas.tools.action_decision.floor import keeps_its_card
-from atlas.tools.auto_review_calls import DispatchedCall
 from atlas.tools.registry import JsonObject, ToolContext
+from atlas.tools.tool_context import DispatchedCall
 
 TABLE = json.loads(
     (Path(__file__).resolve().parents[2] / "formal/action_floor/table.json").read_text()

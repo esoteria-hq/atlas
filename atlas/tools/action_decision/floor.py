@@ -20,9 +20,7 @@ from typing import Any, Literal, cast
 from atlas.store.card_recipients import addresses, one_address, recipients, strings
 from atlas.store.site_buttons import site_pays
 from atlas.tool_names import current_name
-
-# Read when a card is checked: the registry's own modules import this one.
-from atlas.tools import command_words, registry
+from atlas.tools import command_words, declarations
 
 type JsonObject = dict[str, Any]
 type KeptEffect = Literal["access_change", "many_people", "campaign_set_up", "permanent"]
@@ -130,7 +128,7 @@ def kept_effect(kind: str, payload: JsonObject) -> KeptEffect | None:
     tool = payload.get("tool")
     if kind != "tool.action" or not isinstance(tool, str):
         return None
-    declared = registry.effects(current_name(tool))
+    declared = declarations.effects(current_name(tool))
     if declared.access_change:
         return "access_change"
     if declared.emails_a_list:
@@ -224,7 +222,7 @@ def _tool_clear(payload: JsonObject) -> bool:
     tool = payload.get("tool")
     name = current_name(tool) if isinstance(tool, str) else None
     arguments = _object(payload.get("arguments"))
-    declared = registry.effects(name) if name is not None else registry.ONLY_READS
+    declared = declarations.effects(name) if name is not None else declarations.ONLY_READS
     if declared.access_change or declared.deletes(arguments) or declared.emails_a_list:
         return False
     if name == "EditSlackMessage":

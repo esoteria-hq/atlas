@@ -44,8 +44,6 @@ from atlas.tools.action_decision.sends import direct_sends, reaches_people
 from atlas.tools.auto_review_calls import (
     APP_TOOL,
     AUTO_REVIEW_CARD,
-    ReviewAnswer,
-    ReviewedCall,
     only_looks,
     reviewed,
     site_of,
@@ -67,7 +65,7 @@ from atlas.tools.registry import (
     tool_error,
 )
 from atlas.tools.step_words import asked
-from atlas.tools.tool_context import no_reviewer
+from atlas.tools.tool_context import ReviewAnswer, ReviewedCall, no_reviewer
 from atlas.tools.tool_effects import private_work
 
 ISOLATED_BOX = "isolated_box"
