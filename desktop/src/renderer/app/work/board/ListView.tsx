@@ -6,10 +6,12 @@
 // filling says `Filling in` in plum over a thin plum line, never a light. A row's signal sits in
 // the `Signal` column: what research answered and its age. Nothing here buys, sends or writes to
 // a CRM: each of those is a card. The list and its rows are the engine's (`prospect_list.list`,
-// `prospect_list.rows`), read again every few seconds while Atlas fills a column.
+// `prospect_list.rows`), read again every few seconds while Atlas fills a column. It is the page's
+// one open thing: Escape closes it, as the ×.
 import type { ProspectListView, ProspectRowView } from "../../../../contract/generated";
 import { isFilling, useProspectRows } from "../../../api/prospect-lists";
 import { Icon } from "../../../components/icon";
+import { OpenLayer } from "../../../components/open-layer";
 import { ReadFailed, Skeleton } from "../../../components/page";
 import { agoOf } from "../../../lib/time";
 import { cn } from "../../../lib/utils";
@@ -33,16 +35,18 @@ export function ListOpened({
 }) {
   const read = useProspectRows(list.id, isFilling(list));
   return (
-    <section aria-label={list.name} data-list-view={list.id} className="flex flex-col gap-4">
-      <ListHead list={list} onClose={onClose} onWaiting={onWaiting} />
-      {read.data ? (
-        <ListSheet list={list} rows={read.data.rows} now={now} />
-      ) : read.isError ? (
-        <ReadFailed what={LIST_VIEW.what} onRetry={() => void read.refetch()} />
-      ) : (
-        <Skeleton rows={6} />
-      )}
-    </section>
+    <OpenLayer onClose={onClose}>
+      <section aria-label={list.name} data-list-view={list.id} className="flex flex-col gap-4">
+        <ListHead list={list} onClose={onClose} onWaiting={onWaiting} />
+        {read.data ? (
+          <ListSheet list={list} rows={read.data.rows} now={now} />
+        ) : read.isError ? (
+          <ReadFailed what={LIST_VIEW.what} onRetry={() => void read.refetch()} />
+        ) : (
+          <Skeleton rows={6} />
+        )}
+      </section>
+    </OpenLayer>
   );
 }
 
