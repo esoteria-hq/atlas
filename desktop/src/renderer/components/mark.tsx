@@ -1,6 +1,4 @@
-// A mark (old Atlas `.mark`): an icon on a small paper-3 tile, leading a row or a tile. And the
-// diamond (old Atlas `.dia`), the brand's one motif: a section's mark and a step's. And the paper
-// tile an app's mark sits on (a connector's, the provider's on Home's email offer).
+// A mark (old Atlas `.mark`), an icon on a small tile; the diamond (`.dia`); and the tile an app's mark sits on.
 import type { ReactNode } from "react";
 import { cn } from "../lib/utils";
 import { Icon, type IconName } from "./icon";

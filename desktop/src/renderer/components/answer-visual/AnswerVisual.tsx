@@ -1,13 +1,8 @@
-// Atlas's own small visual on an answer (FIX-SPEC-PILL P23): the catalog's showing lane, one
-// component the capsule draws now and the chat can draw later from the same field. Its CSS is in
-// literal values (no Tailwind, no theme) so both pages may load it. One size today, compact. Ink
-// and muted only: a number read off a dashboard is an Answer. Looked at, not worked: no hover, no
-// tooltip, nothing in motion, nothing fetched.
+// Atlas's own small visual on an answer, in literal CSS values so the capsule and the chat can both load it.
 import type { AnswerVisual as Visual } from "../../../shared/answer-visual";
 import { chartScale } from "../../../shared/answer-visual";
 import "./answer-visual.css";
 
-/** A cell that holds only a figure: digits, a currency sign, %, separators or a sign. */
 const NUMBER = /^[\s$€£¥+\-−.,%\d]+$/u;
 
 export function AnswerVisual({ visual }: { visual: Visual }) {

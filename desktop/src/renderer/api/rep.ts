@@ -1,10 +1,9 @@
-// The rep as the main window names them: Home's greeting, the rail's account chip and Settings'
-// Account read it.
+// The user as the main window names them: Home's greeting, the rail's account chip and Settings' Account.
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { kept } from "./page-copy";
 import { type AtlasSources, useSources } from "./sources";
 
-/** The rep's read, for a rename to read again. */
+/** The user's read, for a rename to read again. */
 export const REP_KEY = ["rep"] as const;
 
 export function useRep() {

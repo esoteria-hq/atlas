@@ -1,9 +1,4 @@
-// The files the side pane can't draw from their bytes that the engine reads for it instead: a Word
-// or PowerPoint file, a notebook or an email file as its words, a workbook as its sheet grid, and
-// a picture Chromium can't draw (an iPhone's HEIC or HEIF, a TIFF) as the engine draws it. A file
-// the rep sent (`sent-file-sources.ts`) and a card file (`card-file-sources.ts`) open so, each
-// kind giving `withEngineFiles` its pane ids and its engine requests; a file on the Mac never goes
-// to the engine to be shown, so it opens in its own app.
+// The files the side pane can't draw from their bytes, which the engine reads for it instead.
 import type {
   ArtifactSheetsResult,
   ArtifactTextResult,
@@ -21,10 +16,6 @@ const prepared = (mediaType: string): Shown => ({
   preparedPicture: true,
 });
 
-// Word, PowerPoint and a notebook come back as markdown (headings, lists and fenced code kept), a
-// document page; an email file's header and words keep their lines; a workbook is an Office file,
-// whose preview is its sheet grid; a HEIC, HEIF or TIFF is the JPEG (PNG with transparency) the
-// model sees.
 const BY_EXTENSION: Readonly<Record<string, Shown>> = {
   docx: {
     kind: "markdown",
@@ -42,8 +33,6 @@ const BY_EXTENSION: Readonly<Record<string, Shown>> = {
     mediaType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   },
   xls: { kind: "office", mediaType: "application/vnd.ms-excel" },
-  // Old Office files come back as their modern kind's markdown; the other formats people still
-  // send as their words: an invite's events, a card's contacts, a zip's list of files.
   doc: { kind: "markdown", mediaType: "application/msword" },
   ppt: { kind: "markdown", mediaType: "application/vnd.ms-powerpoint" },
   rtf: { kind: "text", mediaType: "application/rtf" },

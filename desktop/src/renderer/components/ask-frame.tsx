@@ -1,8 +1,5 @@
-// The ask frame (old Atlas apps/desktop/src/renderer/paper/prompt.tsx `AskParts`): the paper box
-// Home's ask and every page's ask share. The orb (or nothing, where a page already shows Atlas),
-// a + key where the box takes files (their chips over the row), the field, then the send key,
-// which lights once there are words. The foot box at a page's end
-// wears the one teal ring at rest; every frame inks its edge while the rep is in it.
+// The ask frame, the paper box Home's ask and every page's ask share (ported from old Atlas
+// apps/desktop/src/renderer/paper/prompt.tsx `AskParts`).
 import { useComposeKey, useDictateKey } from "../lib/compose-key";
 import { ComposeKeycaps } from "./say";
 import type { FormEvent, ReactNode } from "react";
@@ -62,8 +59,8 @@ export function AskFrame({
   );
 }
 
-/** The send key once there are words; until then, the Compose key itself, so the box says that
- * speaking is the first way in (brand v5, voice first: hold the rep's Compose key and say it). */
+/** The send key once there are words; until then the Compose key itself, so the box says speaking is
+ * the first way in. */
 export function AskSend({
   ready,
   label,
@@ -72,8 +69,7 @@ export function AskSend({
 }: {
   ready: boolean;
   label: string;
-  /** Print the Compose key at rest; false where the page prints the keycaps once already (Home's
-   * door line, R41). */
+  /** Print the Compose key at rest; false where the page prints the keycaps once already. */
   rest?: boolean;
   /** What was asked is on its way (the files on the message going first): pressed again, nothing. */
   busy?: boolean;
@@ -95,19 +91,14 @@ export function AskSend({
 
 const HINT = "mb-[7px] flex-none items-center gap-1 self-end pr-1.5 text-faint text-ink-3";
 
-/** The voice keys in an empty box, inside a `group/ask` form: the Compose key at rest ("Hold ⌥
- * Space and say it"), the Dictate key once the user is in the field ("Hold fn to dictate"). On the
- * web, which has no Dictate key, the Compose key shows throughout. Without `rest` the Compose key
- * is left out (the page prints it once beside the box); without `said` its keys stand alone (the
- * page says "and say it" once already, as a new chat's invitation does). */
+/** The voice keys in an empty box: the Compose key at rest, the Dictate key once the user is in the
+ * field (the Compose key throughout on the web). Without `rest` the Compose key is left out;
+ * without `said` its keys stand alone. */
 export function VoiceKeysHint({
   rest = true,
   said = true,
 }: { rest?: boolean; said?: boolean } = {}) {
   const composeKey = useComposeKey();
-  // While the keys are in trouble fn can't be heard: the box never offers "Hold fn to dictate"
-  // under a line that says so; the Compose key, as a tap, stays (R119, D10). Linux is never told
-  // of its trouble, and offers the backup Dictate is on there.
   const trouble = useKeysHealth().trouble;
   const dictateKey = useDictateKey();
   const dictate = trouble && !onLinux() ? null : dictateKey;

@@ -1,6 +1,4 @@
-// How many tiles one row of a shelf holds (A-R15): the grid's own column count, read from its
-// computed `grid-template-columns` and read again whenever the grid's width changes. 4 where the
-// layout is unknown (no element yet, or a layout that answers no tracks, as in a test's DOM).
+// How many tiles one row of a shelf holds: the grid's own column count, read again as its width changes.
 import { type RefObject, useEffect, useState } from "react";
 
 /** The columns where nothing can be measured: 1280 px, the size the page is drawn for first. */
@@ -33,10 +31,8 @@ export function useColumns(): [ref: (element: HTMLElement | null) => void, colum
   return [setElement, columns];
 }
 
-/** Where layout is unknown (a test), a row of `Start something` holds four tiles. */
 const UNKNOWN_COLUMNS = 4;
 
-/** How many columns `grid`'s template holds now, watched as it resizes. */
 export function useGridColumns(grid: RefObject<HTMLElement | null>): number {
   const [columns, setColumns] = useState(UNKNOWN_COLUMNS);
   useEffect(() => {

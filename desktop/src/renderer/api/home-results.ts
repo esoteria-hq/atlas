@@ -1,7 +1,4 @@
-// The Results in Home's Today's output: unseen work that went with no card, filtered before paging
-// so ordinary Trail activity never hides them; and the ones Home drew, told to the engine
-// (`trail.shown`), which is what starts a card Result's money research. Reading them starts none:
-// Home reads them ahead and draws six until the user asks for the rest.
+// The Results in Home's Today's output, and telling the engine which ones Home drew (`trail.shown`).
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import type { TrailListResult } from "../../contract/generated";
@@ -34,9 +31,8 @@ export function useHomeResults() {
   return useQuery(homeResultsQuery(useEngine()));
 }
 
-/** R104: today's records, seen or not, newest first, read page by page only as far back as the
- * start of today: what Atlas produced today, so Home's Today count never falls when the user reads
- * one. Seen tells a row's weight only. */
+/** Today's records, seen or not, newest first, read only as far back as the start of today, so
+ * Home's Today count never falls when the user reads one. */
 export const todayRecordsQuery = (engine: EngineClient) =>
   queryOptions({
     queryKey: ["trail", "home", "today"],
@@ -54,7 +50,6 @@ export const todayRecordsQuery = (engine: EngineClient) =>
       } while (before !== null);
       return records;
     },
-    // Read again whenever the engine names the trail page changed, as Home's results are.
     ...followed("trail"),
   });
 
@@ -62,7 +57,6 @@ export function useTodayRecords() {
   return useQuery(todayRecordsQuery(useEngine()));
 }
 
-/** The most ids one `trail.shown` takes (`TrailShownParams`). */
 const MOST_SHOWN = 500;
 
 /** Tells the engine, once per Result while Home stays open, which Results it drew. One the engine

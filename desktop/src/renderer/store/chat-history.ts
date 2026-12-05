@@ -1,7 +1,4 @@
-// The chat store's reading of what the engine kept: a stored session's history as transcript
-// messages, and the run going when the session was opened (`session.resume`'s `inflight`, with the
-// step waiting on a busy provider, if one is) in the streaming reply, joined to the stored reply it
-// carries on. A reply's parts, and the join, are the Reply module's (`store/reply.ts`).
+// The chat store's reading of what the engine kept: stored history and the run going, as transcript messages.
 import type { HistoryMessage, InflightRun, NextLook } from "../../contract/generated";
 import { messageFile } from "./chat-files";
 import { isStreaming, type Reply, type TranscriptMessage } from "./chat-transcript";
@@ -61,10 +58,8 @@ export function withInflight(
   return [...ended, withSnapshot(messages.find(isStreaming) ?? newReply(), inflight)];
 }
 
-/** The transcript with each Comeback's Next look where the chat says it now (`next_looks`, the
- * whole chat's, from a page just read): a reply kept from an earlier read moves its time with
- * them, or loses it to a later Comeback. A reply still streaming keeps its run's, and every reply
- * keeps what its page said when the engine names none (one from before `next_looks`). */
+/** The transcript with each Comeback's Next look where the chat says it now; a reply still
+ * streaming keeps its run's. */
 export function withNextLooks(
   messages: TranscriptMessage[],
   nextLooks: NextLook[] | undefined,
@@ -83,12 +78,8 @@ export function withNextLooks(
   });
 }
 
-/** The run going carries on the stored reply it continues, so one job is one reply. The engine
- * stores the message that starts a run (the user's, or Atlas's own word on what started it) before
- * the run goes, so a run going after Atlas's last stored reply is that reply's job going on (its
- * next run after a yield, a wait or a check-in), whether or not it has stored a step yet; the two
- * join as `joinedReply` says. Previous turns stay separate, and so does a Comeback's run: it is
- * a turn of its own, joined only to the stored reply it is (by its hidden wake's id). */
+/** The transcript from a stored page, the run going joined to the stored reply it continues, so one
+ * job is one reply (`joinedReply`); a Comeback's run is a turn of its own. */
 export function withHistory(
   messages: TranscriptMessage[],
   history: HistoryMessage[],

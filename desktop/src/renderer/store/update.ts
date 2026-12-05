@@ -1,6 +1,4 @@
-// One main-window update store shares installation and retry state across desktop update controls,
-// and what the rail's update card was told: Later for today, and the first launch's card shown or
-// closed.
+// The main window's update store: install and retry state, and what the rail's update card was told.
 import { atom, type ReadableAtom } from "nanostores";
 import { createContext, use, useEffect } from "react";
 import type { AtlasBridge, UpdateState } from "../../preload/bridge";
@@ -31,7 +29,6 @@ export interface UpdateStore {
   later(version: string, now?: Date): void;
   /** The first launch's card for `version` is on screen: it never shows again after this window. */
   arrivalShown(version: string): void;
-  /** The close key on the first launch's card. */
   closeArrival(): void;
 }
 
@@ -51,7 +48,6 @@ export function createUpdateStore(updates: AtlasBridge["updates"]): UpdateStore 
         if (state.phase === "failed")
           $install.set({ busy: false, failure: state.error ?? "The update could not finish." });
       });
-      // The window may open long after main's last word; a push that came first is newer.
       updates
         .state()
         .then((state) => {

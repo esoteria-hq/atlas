@@ -1,8 +1,5 @@
-// A drawer (old Atlas apps/desktop/src/renderer/paper/layer.tsx `Drawer`): a paper panel from the
-// right edge over a faint scrim, its title and Close at the top, its answer (the last row of keys)
-// pinned to its foot while the body scrolls. Radix keeps focus inside, and Escape or a click on
-// the scrim closes it, focus going back to the key that opened it. Also the labelled fields drawers
-// ask with.
+// A drawer: a paper panel from the right edge, its answer pinned to its foot (ported from old Atlas
+// apps/desktop/src/renderer/paper/layer.tsx `Drawer`).
 import { type ComponentProps, type ReactNode, useId, useRef, useState } from "react";
 import { cn } from "../lib/utils";
 import { Icon } from "./icon";
@@ -29,8 +26,7 @@ export function Drawer({
   foot?: ReactNode;
   children: ReactNode;
 }) {
-  // Radix gives focus back only to a Dialog.Trigger; a drawer opened by any key gives it back to
-  // what had it, unless closing moved it somewhere on purpose.
+  // Radix gives focus back only to a Dialog.Trigger, so the drawer gives it back to what had it.
   const [opener] = useState(() => document.activeElement);
   const giveFocusBack = (event: Event) => {
     event.preventDefault();
@@ -67,7 +63,6 @@ export function Drawer({
   );
 }
 
-/** The drawer's last row of keys, pinned to its foot, where a toast rises above it. */
 function DrawerFoot({ children }: { children: ReactNode }) {
   const foot = useRef<HTMLDivElement>(null);
   useToastFloor(foot);
@@ -147,7 +142,6 @@ export function DrawerText({
   );
 }
 
-/** Fields two to a row where they fit. */
 export function DrawerFields({ children }: { children: ReactNode }) {
   return (
     <div className="grid flex-none grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-x-3 gap-y-2">

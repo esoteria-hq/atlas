@@ -1,14 +1,10 @@
-// Markdown code fences as CommonMark reads them: a run of three or more backticks or tildes, at
-// most three spaces in; a fence closes only on a run of its own character at least as long, with
-// nothing after it. Shared by the MEDIA: line reader and the streaming repair step.
+// Markdown code fences as CommonMark reads them: a fence closes only on a run of its own character at least as long.
 
 const RUN = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 
-/** The fence open: its character and the length of its run. */
 export interface Fence {
   char: "`" | "~";
   length: number;
-  /** The run as written, which closes it. */
   run: string;
 }
 

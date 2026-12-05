@@ -1,7 +1,5 @@
-// Asking Atlas about the page the rep is on (old Atlas apps/desktop/src/renderer/lib/page-ask.ts;
-// old Atlas ADR-2009): the page as the answer's ground, what was asked on it before, and the
-// answer with where Atlas looked. A page with a conversation of its own (a meeting's Chat tab)
-// names it, so Atlas keeps what was asked there for the next visit.
+// Asking Atlas about the page the user is on (ported from old Atlas
+// apps/desktop/src/renderer/lib/page-ask.ts).
 import { queryOptions } from "@tanstack/react-query";
 import type {
   OnScreen,
@@ -46,8 +44,7 @@ export interface SuggestionReports {
   picked: (place: SuggestionPlace, chip: AskChip, how: SuggestionPickedBy) => Promise<unknown>;
 }
 
-/** Where a page's suggestions are shown: its subject when it is one thing, else its kind and title
- * (the engine's `place_of`, which reads what was ignored there by). */
+/** Where a page's suggestions are shown: its subject when it is one thing, else its kind and title. */
 export const placeOf = (page: PageRef): SuggestionPlace =>
   page.subject
     ? { kind: page.subject.kind, id: page.subject.id }

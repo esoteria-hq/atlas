@@ -1,7 +1,4 @@
-// The banners the user dismissed, kept on this computer (old Atlas ADR-865 and ADR-915): the health
-// line's words, until that problem is fixed, the website's Get the Mac app line, and Home's offer of
-// the account the user signed in with. The one owner of their keys (stored-values.json); the older
-// keys keep the older builds' "put-away" so nothing needs moving.
+// The banners the user dismissed, kept on this computer; the one owner of their stored keys.
 import { useEffect, useState } from "react";
 import { keep, readKept } from "./kept";
 

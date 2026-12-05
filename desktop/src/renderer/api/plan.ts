@@ -1,7 +1,4 @@
-// The Account as the gateway answers it (window.atlas.account; atlas/api/contracts/account.py,
-// plan.py, billing.py): its Plan, read for the Plan's screen, the payment banner and Settings,
-// again every few minutes and whenever the window looks at it again; who it is and its Devices;
-// and what Stripe holds for Settings' Billing. Null where no gateway answers (development).
+// The Account as the gateway answers it: its Plan, who it is and its Devices, and Billing; null with no gateway.
 import { useQuery } from "@tanstack/react-query";
 import type { AccountView, BillingView, PlanView } from "../../contract/generated";
 
@@ -35,7 +32,7 @@ export function useBilling() {
   });
 }
 
-/** A Unix time as the rep reads a date, as the Plan's pages and emails say it: "17 October 2026". */
+/** A Unix time as the user reads a date, as the Plan's pages and emails say it: "17 October 2026". */
 export function dayOf(at: number): string {
   return new Date(at * 1000).toLocaleDateString("en-GB", {
     day: "numeric",

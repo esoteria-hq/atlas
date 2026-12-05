@@ -1,5 +1,4 @@
-// Canonical financial findings classify independently from known amounts. Legacy Worth remains
-// a compatibility projection; Home totals and financial breakdowns come from financial.summary.
+// What a card's money is worth as the app shows it; Home's totals come from financial.summary.
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { ApprovalCard, Worth as WireWorth, WorthEstimate } from "../../contract/generated";
 import type { Book } from "../components/book-mark";
@@ -22,7 +21,7 @@ export interface Worth {
   source?: string;
   /** A figure in another currency (a deal in euros): its amount and ISO code, shown as it is. */
   other?: Money;
-  /** The rep's own figure, which replaced Atlas's: the card says "You said". */
+  /** The user's own figure, which replaced Atlas's: the card says "You said". */
   yours?: boolean;
   /** The Rolodex deal it rests on, so a total counts each deal once. */
   deal?: string;
@@ -68,8 +67,8 @@ export function worthFromEstimate(estimate: WorthEstimate, book: Book): Worth {
 
 const SCALE: Record<string, number> = { k: 1_000, m: 1_000_000 };
 
-/** The figure the rep typed, in whole units: "30k", "$30,000", "1.2m", "30000"; null when it
- * isn't one above zero. */
+/** The figure the user typed, in whole units: "30k", "$30,000", "1.2m", "30000"; null when it isn't
+ * one above zero. */
 export function figureFrom(typed: string): number | null {
   const read = /^[^\d.]*([\d,]*\.?\d+)\s*([km])?\s*$/i.exec(typed.trim());
   if (!read?.[1]) return null;
@@ -77,8 +76,8 @@ export function figureFrom(typed: string): number | null {
   return Number.isFinite(amount) && amount > 0 ? amount : null;
 }
 
-/** What a card is worth, as the engine worked it out when Atlas proposed it or as the rep said;
- * an unknown amount can still belong to Grow or Save. */
+/** What a card is worth, as the engine worked it out when Atlas proposed it or as the user said; an
+ * unknown amount can still belong to Grow or Save. */
 export function worthOf(card: ApprovalCard): Worth | undefined {
   if (card.financial) {
     const f = card.financial;
@@ -111,7 +110,6 @@ export function worthOf(card: ApprovalCard): Worth | undefined {
 
 export { money };
 
-/** A figure to the cent, never rounded: "$22,500", "$184.50", "€12,000". */
 const exact = ({ amount, currency }: Money): string =>
   preciseMoney(Math.round(amount * 100), currency);
 
@@ -122,10 +120,8 @@ export const figure = (w: Pick<Worth, "usd" | "other" | "inPlay" | "cadence">) =
   return point + (w.cadence && w.cadence !== "once" ? `/${w.cadence}` : "");
 };
 
-/** The month at a glance (a quick view of the Grow, Save and Answer numbers): what
- * the cards that went out this month are worth in each book (each deal once, as the engine counts
- * them: `worth.tally`), and how many times Atlas answered the rep. Dollars in `grow` and `save`; a
- * figure in another currency stays its own in `other`, never added to them. */
+/** The month at a glance: what the cards that went out this month are worth in each book (each deal
+ * once), and how many times Atlas answered the user. A figure in another currency stays in `other`. */
 export interface Tally {
   grow: number;
   save: number;
@@ -139,7 +135,7 @@ export interface OtherFigure extends Money {
 }
 
 /** This month's tally; null until the engine totals the month, and while the month holds nothing
- * yet (nothing went out and nothing was answered), so a rep never reads a row of zeros. */
+ * yet, so the user never reads a row of zeros. */
 export function useTally(): Tally | null {
   const sources = useSources();
   const tally = useQuery({ ...tallyQuery(sources), enabled: !!sources.tally }).data ?? null;
@@ -175,8 +171,6 @@ export const hasMoney = (tally: Tally, book: Book): boolean =>
 /** "$22,500", "$1,172.50": dollars to the cent. */
 export const usd = (n: number) => preciseMoney(Math.round(n * 100), "USD");
 
-/** Each deal once (its first figure given, the newest card's where cards come newest first), as
- * the month line counts deals; a figure on no deal counts on its own. */
 function eachDealOnce(worths: readonly (Worth | undefined)[]): Worth[] {
   const seen = new Set<string>();
   return worths.filter((w): w is Worth => {

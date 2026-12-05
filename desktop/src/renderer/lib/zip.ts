@@ -1,13 +1,9 @@
-// One file's text out of a zip the rep dropped (LinkedIn's download), read in the window: the zip's
-// central directory found from its end, the file stored or deflated (the browser's
-// DecompressionStream inflates it). No zip64, encryption or other compression: a zip with them
-// isn't one LinkedIn sends.
+// One file's text out of a zip the user dropped (LinkedIn's download); no zip64, encryption or other compression.
 
 const END = 0x06054b50;
 const ENTRY = 0x02014b50;
 const LOCAL = 0x04034b50;
 
-/** Thrown for bytes that aren't a zip this reads. */
 export class NotAZip extends Error {}
 
 /** The text of the first file in the zip whose path `wanted` takes; null when none does. */
@@ -41,8 +37,7 @@ export async function textInZip(
   return null;
 }
 
-/** Where the end of central directory record starts: within the last 64 KiB and 22 bytes (its
- * comment can run up to 64 KiB). */
+// The end of central directory record sits in the last 22 bytes plus up to 64 KiB of its comment.
 function findEnd(view: DataView): number {
   for (let at = view.byteLength - 22; at >= Math.max(0, view.byteLength - 22 - 65535); at--) {
     if (view.getUint32(at, true) === END) return at;

@@ -1,13 +1,11 @@
-// One meeting, as its own page shows it (old Atlas apps/desktop/src/renderer/lib/api/meetings.ts
-// `MeetingDetail` and views/atlas/MeetingScreen.tsx): its calendar row, what the invite says, and
-// its recording once there is one: the write-up with the rep's commitments, what the other side
-// owes, and the transcript's turns. View models shaped like what the Meeting page shows.
+// One meeting, as its own page shows it: its calendar row, the invite and its recording (ported from old
+// Atlas apps/desktop/src/renderer/lib/api/meetings.ts `MeetingDetail`).
 import { useQuery } from "@tanstack/react-query";
 import type { Meeting } from "./meetings";
 import { kept } from "./page-copy";
 import { useSources } from "./sources";
 
-/** One of the rep's commitments from the call. */
+/** One of the user's commitments from the call. */
 export interface Commitment {
   /** Its place among the write-up's commitments, which an answer about it names. */
   index: number;
@@ -16,14 +14,14 @@ export interface Commitment {
   quote?: string | null;
   /** When it is due, as the write-up says it. */
   due?: string | null;
-  /** Atlas can do it when asked; the rep does it; or the write-up names no one. */
+  /** Atlas can do it when asked; the user does it; or the write-up names no one. */
   doer: "atlas" | "you" | null;
-  /** What Atlas needs from the rep before it can. */
+  /** What Atlas needs from the user before it can. */
   needs?: string | null;
   /** A condition or hedge it was said with ("if legal signs off"). */
   condition?: string | null;
-  /** Asked of Atlas, and where it stands: Atlas on it, waiting on the rep (a card or a question
-   * in its chat), done once something of it went out or was made, or failed. */
+  /** Asked of Atlas, and where it stands: Atlas on it, waiting on the user, done once something of it
+   * went out or was made, or failed. */
   filed?: "pending" | "waiting" | "done" | "failed" | null;
 }
 
@@ -48,7 +46,7 @@ export interface MeetingRecord {
   transcriptState?: "pending" | "transcribing" | "ready" | "failed";
   problem?: string | null;
   id: string;
-  /** Its own name, once the rep renamed it. */
+  /** Its own name, once the user renamed it. */
   title: string | null;
   /** When the recording started and ended (ms). */
   startedAt: number;
@@ -58,7 +56,7 @@ export interface MeetingRecord {
   /** Recorded, but no write-up came of it. */
   failed?: boolean;
   skipped?: "no_speech" | "no_words" | null;
-  /** The holes in the take: how it ended, audio lost or stalled (ms), the rep's mic silent. */
+  /** The holes in the take: how it ended, audio lost or stalled (ms), the user's mic silent. */
   endedBy?: "schedule" | "quit" | "external" | null;
   captureLossMs?: number;
   stalledMs?: number;
@@ -72,7 +70,7 @@ export interface MeetingRecord {
   summary: string;
   decisions: string[];
   risks: Risk[];
-  /** The rep's own commitments. */
+  /** The user's own commitments. */
   yours: Commitment[];
   /** Commitments the write-up couldn't confirm anyone owes. */
   unconfirmed: {
@@ -81,13 +79,13 @@ export interface MeetingRecord {
     due?: string | null;
     condition?: string | null;
   }[];
-  /** What the other side owes the rep. */
+  /** What the other side owes the user. */
   theirs: { who: string; task: string; due?: string | null; condition?: string | null }[];
   /** Lines Atlas took out because the transcript doesn't back them, by write-up section. */
   unbacked: { section: string; line: string }[];
   /** Atlas rewrote it, and the earlier write-up can be put back. */
   rewritten?: boolean;
-  /** The rep's verdict on the write-up. */
+  /** The user's verdict on the write-up. */
   verdict?: "up" | "down" | null;
   /** Questions that find a moment in the transcript, Atlas's from its reading of the write-up. */
   moments?: string[];
@@ -109,19 +107,15 @@ export interface MeetingView {
   record: MeetingRecord | null;
 }
 
-/** How often a meeting still landing is read again (old Atlas `RECORD_RECHECK_MS`). */
 export const RECHECK_MS = 30_000;
 
-/** One meeting; null when Atlas can't find it on the calendars it reads. Read again while
- * `landing` says Atlas is still on it, and after a read of it fails (old Atlas ADR-1854). Kept
- * (ESO-484): after a relaunch its page said "Reading your calendar." for one round trip. */
+/** One meeting; null when Atlas can't find it on the calendars it reads. Read again while `landing`
+ * says Atlas is still on it, and after a read of it fails. */
 export function useMeeting(id: string, landing: (view: MeetingView) => boolean = () => false) {
   const sources = useSources();
   return useQuery({
     queryKey: ["meeting", id],
     queryFn: () => sources.meeting(id),
-    // Nothing reads it ahead, and what the user changed on the page (a verdict) is read again on
-    // the next visit, however soon.
     ...kept,
     staleTime: 0,
     refetchInterval: ({ state }) =>

@@ -1,9 +1,4 @@
-// After the user's Dismiss on a card of Atlas's own work, its place asks why for a few seconds:
-// Not useful, Already handled, Wrong time, Stop bringing these (ESO-156). The one owner of the card
-// asked about now: one at a time, a second Dismiss replacing the first with no reason. The card is
-// kept as the list drew it at the press (`place`), so Needs you and Home put the reasons where it
-// stood (`api/needs.ts` `useNeeds().shown`, `store/found-today.ts`) while every count leaves it
-// out. Pressing nothing dismisses exactly as before: the reason is optional and never blocks.
+// After the user's Dismiss on a card of Atlas's own work, its place asks why for a few seconds.
 import { atom } from "nanostores";
 import type { CardDismissReason, DismissedCardKind, ExecutionCard } from "../../contract/generated";
 import type { Need } from "../api/needs";
@@ -25,7 +20,6 @@ export interface Asking {
   /** The dismissed cards as `trail.dismiss_reason` names them: one, or a card group's. */
   card: DismissedCardKind;
   ids: readonly string[];
-  /** Its heading, for the row's accessible name. */
   heading: string;
   place: ReasonPlace;
   /** The reason the engine kept: the row thanks, then goes. Null while it asks. */
@@ -76,7 +70,6 @@ export function endWhy(): void {
   $whyDismissed.set(null);
 }
 
-/** Whether `asked` is about the card drawn at `place`. */
 export function asksAt(asked: Asking | null, place: ReasonPlace): boolean {
   if (!asked) return false;
   const at = asked.place;

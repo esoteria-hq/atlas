@@ -1,6 +1,4 @@
-// What the website can't do, said where it would be (`.scratch/website/spec.md`): one quiet line
-// naming what the Atlas app on the rep's computer adds, and Get the Mac app, its download page on
-// the rep's server, once one is published (AccountView.mac_app).
+// What the website can't do, said where it would be: one quiet line and Get the Mac app.
 import type { ReactNode } from "react";
 import type { AccountView } from "../../contract/generated";
 import { useAccountView } from "../api/plan";
@@ -14,7 +12,6 @@ export function NeedsTheApp({ children }: { children: ReactNode }) {
   );
 }
 
-/** What the Mac app adds to Atlas in a browser, wherever the website offers it. */
 export const MAC_APP_GIVES =
   "Hold a key anywhere on your Mac to talk to Atlas, record meetings, and use iMessage and Notes.";
 

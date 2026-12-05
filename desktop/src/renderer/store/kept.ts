@@ -1,6 +1,4 @@
-// A string kept in localStorage, read and written for the owners of stored values only
-// (stored-values.json; the lint refuses this module anywhere else). A window whose storage is
-// blocked keeps nothing, which a per-viewer convenience can live with.
+// A string kept in localStorage, read and written for the owners of stored values only.
 
 /** What is kept under `key`, null when nothing is; `refused` when storage is blocked. */
 export function readKept(key: string, refused: string | null = null): string | null {

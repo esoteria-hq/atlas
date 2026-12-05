@@ -1,6 +1,4 @@
-// A sample answer about a page for development (see sample.ts): Atlas takes a moment, then quotes
-// what the page says, so the page asks can be clicked through before the engine answers about a page.
-// A page's kept conversation lasts until the window reloads.
+// A sample answer about a page for development (see sample.ts); a kept conversation lasts until a reload.
 import type { AnsweredAsk, PageAnswer, PageRef } from "./page-ask";
 import { sleep } from "../lib/timers";
 

@@ -1,5 +1,4 @@
-// The rep's Atlas mailboxes as Settings → Account lists them (`atlas_mailbox.list`): each one's
-// address, how it stands and when it ends, the soonest first. Null where this Atlas keeps none.
+// The user's Atlas mailboxes as Settings → Account lists them, soonest to end first; null where none are kept.
 import { useQuery } from "@tanstack/react-query";
 import type { AtlasMailbox } from "../../contract/generated";
 import { useSources } from "./sources";

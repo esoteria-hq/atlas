@@ -7,9 +7,7 @@
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; frame-src atlas-page:; connect-src 'self' ws: wss:"
     />
     <title>Atlas</title>
-    <!-- Plus Jakarta Sans 400 and 500 set nearly every word: fetched with the page, not after the CSS.
-         No crossorigin: the app loads from file://, where the CSS fetches fonts without CORS, and
-         only a matching preload is used (over bun run dev's http it is fetched twice, harmlessly). -->
+    <!-- No crossorigin: from file:// the CSS fetches fonts without CORS, and only a matching preload is used. -->
     <link
       rel="preload"
       href="./assets/fonts/plus-jakarta-sans-400.woff2"

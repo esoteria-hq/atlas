@@ -1,13 +1,4 @@
-// What Atlas knows, read from the engine in every build (`memory.overview`, `memory.files`): its
-// memory files and the memory log as the page's view models, times as ISO. A part the engine
-// couldn't read comes back null or named in `unavailable`, never as an empty section. Every
-// change the page makes is the engine's too (`memory.edit`, `memory.remove`, `memory.restore`,
-// `memory.add_line`, `memory.fix_line`, `memory.remove_line`, `memory.save_selling`, Heard, not
-// yet kept's `memory.keep_heard` and `memory.dismiss_heard`, and Forget's `memory.forget`,
-// `memory.markers` and `memory.remove_marker`; once it has forgotten, the page copy is emptied, so
-// no page read before keeps the words on this computer): a refusal rejects with the engine's error, whose
-// message is the page's `MemoryRefusal`. Each line carries the stored words that name it in every
-// change and the words the engine shows the user.
+// What Atlas knows, read and changed through the engine; a refusal's message is the page's `MemoryRefusal`.
 import { answerOf } from "../../shared/engine-client";
 import type {
   MemoryFilesResult,
@@ -19,7 +10,6 @@ import type { MemoryFiles, MemoryLine, MemoryMarker } from "./memory";
 import { emptyPageCopy } from "./page-copy";
 import type { AtlasSources } from "./sources";
 
-/** The memory reads and changes the engine serves. */
 export type MemoryFromEngine =
   | "memoryOverview"
   | "memoryFiles"
@@ -39,7 +29,6 @@ export type MemoryFromEngine =
 
 const iso = (seconds: number) => new Date(seconds * 1000).toISOString();
 const isoOrNull = (seconds: number | null) => (seconds === null ? null : iso(seconds));
-// An engine from before 2026-11-13 sends a marker's one topic and no `topics`.
 const markerOf = (marker: WireMarker): MemoryMarker => ({
   id: marker.id,
   topic: (marker.topics?.length ? marker.topics : [marker.topic]).join(", "),

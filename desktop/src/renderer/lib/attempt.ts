@@ -1,5 +1,4 @@
-// A promise's result as a value, so a handler acts on it after the await instead of in
-// try/catch/finally, which React's compiler can't compile (tests/react-compiler.ts).
+// A promise's result as a value, so a handler needs no try/catch, which React's compiler can't compile.
 
 export type Attempt<T> = { ok: true; value: T } | { ok: false; error: unknown };
 

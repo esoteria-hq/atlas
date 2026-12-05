@@ -1,11 +1,5 @@
-// The connectors Atlas reaches without a sign-in or key (old Atlas apps/desktop/src/renderer/views/
-// atlas/ConnectorsData.ts's Mac bridges and Obsidian's folder; old Atlas ADR-2156): the apps on
-// this Mac (iMessage, Apple Notes, Files, Commands, Apps, Contacts), the cloud computer's browsing through this
-// Mac's connection, the Obsidian vault on this computer, and the public
-// research sources and feeds switched for this Profile. Each is a tile like any other, on the
-// engine's shelves, so the Connectors page shows one grid. This computer's are read from main and
-// read again whenever the window gets focus (the rep may be back from System Settings); the public
-// ones are the engine's.
+// The connectors Atlas reaches without a sign-in or key, each a tile on the engine's shelves (ported
+// from old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsData.ts).
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import type {
@@ -28,22 +22,16 @@ export const MAC_ROUTE_KEY = ["mac-route"] as const;
 export const PUBLIC_SOURCES_KEY = ["public-research"] as const;
 export const PUBLIC_FEEDS_KEY = ["public-feeds"] as const;
 
-/** Commands' tile line, what it reads and what it does, naming this computer as `computer`: the one
- * app here that Windows has too (`macAppWords`). */
 const commandsWords = (computer: string) => ({
   what: `Commands on ${computer}, and any app's data, WhatsApp included`,
   reads: `what commands find on ${computer} when you ask`,
   does: `When you ask, Atlas runs commands on ${computer}. To read what no other connector reaches, like your WhatsApp chats or another app's settings, it runs them sealed off by macOS: those can read, but can't change, delete or send anything, reach the internet or open where your passwords are kept. To install a tool, run a script or change files you asked about, it runs them as you, under Execution on ${computer} below. Atlas never runs one that deletes files for good or changes permissions.`,
 });
 
-/** Each app on this Mac by the name the rep knows it: its shelf, its tile's line, what Atlas
- * reads and does there, and what macOS must allow (as the drawer says it, and as the clause a
- * tile that needs the rep says). */
 export const MAC_APP_WORDS: Record<
   MacConnector,
   {
     name: string;
-    /** The set's glyph for the app, its mark where it has no logo of its own. */
     glyph: IconName;
     shelf: string;
     what: string;
@@ -139,7 +127,6 @@ export const MAC_APP_WORDS: Record<
   },
 };
 
-/** What a tile says on a Windows PC where the Mac's words name a Mac or its apps. */
 const ON_WINDOWS: Partial<Record<MacConnector, { what: string; does: string }>> = {
   mac_commands: {
     what: "Commands on this PC, run as you",
@@ -151,13 +138,12 @@ const ON_WINDOWS: Partial<Record<MacConnector, { what: string; does: string }>> 
   },
 };
 
-/** What a public research source reads, where Atlas has words for it. */
 const PUBLIC_READS: Readonly<Record<string, string>> = {
   hacker_news: "public Hacker News stories and comments",
   polymarket: "public Polymarket markets and prices",
 };
 
-/** The research sources a rep can switch here; the rest wait for this Atlas to switch them on. */
+/** The research sources the user can switch here; the rest wait for this Atlas to switch them on. */
 export const SWITCHABLE = ["hacker_news", "polymarket"] as const;
 export type SwitchableSource = (typeof SWITCHABLE)[number];
 export const switchable = (id: string): SwitchableSource | null =>
@@ -174,8 +160,6 @@ export function useLostConnectors(): Connector[] {
   return [...engine, ...useThisComputerConnectors()].filter(needsYou);
 }
 
-/** This computer's tiles: the apps on this Mac, browsing through this Mac, and the Obsidian
- * vault. */
 function useThisComputerConnectors(): Connector[] {
   const queries = useQueryClient();
   const mac = useQuery({ queryKey: MAC_APPS_KEY, queryFn: () => window.atlas.mac.read() });
@@ -325,7 +309,7 @@ function publicTile(source: ResearchSourceView): Connector {
   };
 }
 
-/** The public RSS and Atom feeds: on once the rep adds one. */
+/** The public RSS and Atom feeds: on once the user adds one. */
 function feedsTile(read: FeedListResult): Connector {
   const n = read.feeds.length;
   return {
@@ -343,7 +327,6 @@ function feedsTile(read: FeedListResult): Connector {
   };
 }
 
-/** Two capitals for a tile with no logo: "Hacker News" is HN, "Polymarket" PO. */
 function monogramOf(name: string): string {
   const words = name.split(/\s+/).filter(Boolean);
   const two = words.length > 1 ? `${words[0]?.[0]}${words[1]?.[0]}` : name.slice(0, 2);

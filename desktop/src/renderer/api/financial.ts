@@ -16,8 +16,6 @@ export function useFinancial() {
       for (const key of ["financial", "trail", "routines", "executions", "execution"])
         void queries.invalidateQueries({ queryKey: [key], predicate });
     };
-    // A burst of researched cards says it about once a second, and a page the engine follows it
-    // names itself when its money changes: only the rest are read again.
     const off = engine.onProfileEvent("financial.changed", () => refresh(unfollowed));
     const state = engine.onState((s) => {
       if (s === "open") refresh();
@@ -60,9 +58,8 @@ export function financialTally(figures: readonly FinancialFigure[], answers: num
   };
 }
 
-/** Which money Home's line and What Atlas did's doors say (the rep, 2026-10-18): what was realized
- * this month once anything was, else what is still in play (all of it, from any month), else
- * none. */
+/** Which money Home's line and What Atlas did's doors say: what was realized this month once
+ * anything was, else what is still in play, else none. */
 export interface MoneyBasis {
   label: "Realized this month" | "In play";
   realized: boolean;

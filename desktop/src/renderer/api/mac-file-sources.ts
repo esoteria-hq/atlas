@@ -1,8 +1,4 @@
-// A file on the rep's Mac shown in the side pane like a file Atlas made: its id is `mac:` and its
-// path. On the desktop its bytes come from this Mac's main (`window.atlas.mac.readFile`); at the
-// website, which has no Mac of its own, from the Mac that has it through the engine
-// (`mac_file.read`, a chunk at a time over its device line). Only what the pane can draw on its
-// own previews: a PDF's pages, a picture, a video, a recording, words.
+// A file on the user's Mac shown in the side pane like a file Atlas made: its id is `mac:` and its path.
 import { MESSAGE_FILES } from "../../contract/generated";
 import type { MacFileBytes, MacFileHere } from "../../preload/bridge";
 import { kindOf } from "../../shared/mac-file-kinds";
@@ -10,7 +6,7 @@ import type { EngineClient } from "../../shared/engine-client";
 import type { AtlasSources } from "./sources";
 import type { OpenFile } from "./files";
 
-/** Where the window reads a file on the rep's Mac. */
+/** Where the window reads a file on the user's Mac. */
 export interface MacFiles {
   /** It, when a Mac Atlas may reach has it; null otherwise. */
   file(path: string): Promise<MacFileHere | null>;
@@ -20,17 +16,14 @@ export interface MacFiles {
   here: boolean;
 }
 
-/** The most the window takes of a Mac file (main's `MOST_PREVIEWED`). */
 export const MOST_PREVIEWED = 25 * 1024 * 1024;
 
-/** This Mac, through its main. */
 export const onThisMac: MacFiles = {
   file: (path) => window.atlas.mac.file(path),
   read: (path) => window.atlas.mac.readFile(path),
   here: true,
 };
 
-/** The rep's Mac through the engine, for the website: the Mac that has it reads it. */
 export function throughAtlas(engine: EngineClient): MacFiles {
   const first = (path: string) => engine.request("mac_file.read", { path, offset: 0 });
   return {
@@ -89,7 +82,6 @@ type Previewed = { kind: OpenFile["kind"]; mediaType: string };
 
 const text = (mediaType: string): Previewed => ({ kind: "text", mediaType });
 const audio = (mediaType: string): Previewed => ({ kind: "audio", mediaType });
-// A code file's endings, as the engine reads code (`MESSAGE_FILES`, generated).
 const CODE = Object.keys(MESSAGE_FILES.kinds.find((each) => each.word === "Code")?.endings ?? {});
 
 const BY_EXTENSION: Readonly<Record<string, Previewed>> = {
@@ -128,15 +120,13 @@ const BY_EXTENSION: Readonly<Record<string, Previewed>> = {
   log: { kind: "text", mediaType: "text/plain" },
 };
 
-/** How the pane draws a file named `name` from its bytes alone (a file on the rep's Mac, one the
- * rep sent), or null when it can't (an Office file opens in its own app instead). */
+/** How the pane draws a file named `name` from its bytes alone, or null when it can't (an Office
+ * file opens in its own app instead). */
 export function previewOf(name: string): Previewed | null {
   const dot = name.lastIndexOf(".");
   return dot < 0 ? null : (BY_EXTENSION[name.slice(dot + 1).toLowerCase()] ?? null);
 }
 
-/** `sources` with every `mac:` id read from `mac`. */
-/** The file reads a `mac:` id routes. */
 type MacRoutes = Pick<AtlasSources, "file" | "fileBytes" | "fileDownload" | "filePdf" | "fileText">;
 
 export function withMacFiles<S extends MacRoutes>(

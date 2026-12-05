@@ -11,17 +11,13 @@ import { oneTimer } from "../lib/timers";
 import { EngineContext } from "./engine-context";
 import type { Need } from "./needs";
 
-/** How long a card stays half in view, the window focused, before it counts as seen. */
 export const SEEN_AFTER_MS = 1000;
-/** How long seen cards gather before they go to the engine as one report. */
 export const SENT_AFTER_MS = 2000;
-/** The most cards one `card.seen` takes (`CardSeenParams`). */
 const MOST = 500;
 const HALF = 0.5;
 
 const keyOf = (card: SeenCard) => `${card.card}:${card.card_id}`;
 
-/** No cards: what a row that is no card watches. */
 export const NOTHING_SEEN: readonly SeenCard[] = [];
 
 /** The cards a Needs you row or open card puts on screen: its approval card, each card of a card
@@ -74,8 +70,6 @@ function reportsOf(engine: EngineClient): SeenReports {
   return found;
 }
 
-/** Whether at least half of the card is in view, or half the page it scrolls in when the card is
- * taller than that. */
 function halfInView(entry: IntersectionObserverEntry): boolean {
   if (!entry.isIntersecting) return false;
   const tall = entry.boundingClientRect.height;
@@ -110,7 +104,6 @@ export function useCardSeen(at: RefObject<HTMLElement | null>, cards: readonly S
         inView = !!latest && halfInView(latest);
         look();
       },
-      // The page scrolls inside `main`, not the window.
       { root: node.closest("main"), threshold: [0, 0.1, 0.25, HALF, 0.75, 1] },
     );
     observer.observe(node);

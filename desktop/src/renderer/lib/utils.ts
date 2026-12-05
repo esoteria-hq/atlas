@@ -1,6 +1,5 @@
 // cn: joins class names, a later Tailwind class winning over an earlier one (shadcn/ui's helper).
-// The theme's own sizes, corners and shadows (app/main-window.css) are taught to tailwind-merge, so
-// `text-faint` beside `text-ink-3` reads as a size beside a colour, not two colours.
+// tailwind-merge learns the theme's sizes, corners and shadows, or it reads `text-faint` as a colour.
 import { type ClassValue, clsx } from "clsx";
 import { extendTailwindMerge } from "tailwind-merge";
 
