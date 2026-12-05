@@ -1,13 +1,5 @@
 """A login the user typed into a Secure Form, kept in the Vault unless they picked Use once
-(docs/specs/2026-10-29-cloud-computer.md, The Secure Form; GLOSSARY: Vault). Saving is offered
-only on a login form with one username field and a password field, while the Vault can be opened.
-What will be saved is settled before anything is typed (`planned`), so a login the Vault can't take
-is used once and said so, never an error after the page was filled. The values then go from memory
-straight into the sealed Vault login for the form's origin (created by the Secure Form). For the
-login already saved there for that username, a different password is held beside the saved one
-until the run says the sign-in with it worked, so a mistyped password never replaces one that
-works (`kept`; `store.vault.hold_new_password`); what comes back, and all the run is told, is
-which was chosen and the login's fill references."""
+(docs/specs/2026-10-29-cloud-computer.md, The Secure Form)."""
 
 import sqlite3
 from collections.abc import Mapping
@@ -27,9 +19,6 @@ _AGAIN = "Don't offer to save it again."
 
 @dataclass(frozen=True)
 class LoginSaveResult:
-    """What became of a login form's values: `saving` and, when saved, the Vault login's id; and
-    the words the run is told."""
-
     saving: Saving
     words: str
     entry_id: str | None = None
@@ -45,22 +34,17 @@ class LoginSaveResult:
 
 
 def offers_saving(form: SecureForm) -> bool:
-    """Whether the card offers Save to Vault: a login form with a username and password, while
-    the Vault can be opened."""
     return form.login and login_parts(form.fields) is not None and vault.available()
 
 
-# What will become of a login form's values once they are typed: the login to save, or what the
-# run is told of using them once.
 type LoginSave = LoginDetails | LoginSaveResult
 
 
 def planned(
     form: SecureForm, values: Mapping[str, PrivateValue], chosen: Saving
 ) -> LoginSave | None:
-    """What keeping the login the user typed as they chose will do, settled before the page is
-    filled; None for a form that isn't a login. A form that doesn't offer saving, whose passwords
-    differ, or whose username the Vault can't take, is used once and says why."""
+    """Settled before the page is filled; None for a form that isn't a login. A login the Vault
+    can't take is used once, saying why."""
     if not form.login:
         return None
     parts = login_parts(form.fields)
@@ -84,7 +68,7 @@ def planned(
             created_by="secure_form",
         )
     except ValidationError:
-        # Its words would quote the value, so only what is wrong is said.
+        # Pydantic's error words would quote the value, so only what is wrong is said.
         return LoginSaveResult(
             "once",
             "Use once: the Vault keeps a username of 1 to 320 characters and a password of up to "
@@ -122,8 +106,6 @@ def kept(
 def _saved(
     database: sqlite3.Connection, login: LoginDetails, session_id: str, now: float
 ) -> tuple[vault.VaultEntry, bool]:
-    """A new login, or the one already saved for this site and username; and whether its saved
-    password differed, so the typed one is held for the chat `session_id` until it works."""
     for entry in vault.entries(database):
         saved = entry.details
         if (

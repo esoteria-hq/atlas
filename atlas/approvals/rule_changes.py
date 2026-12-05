@@ -1,7 +1,5 @@
 """An "Add rule?" card (`rule.change`, ProposeRuleChange): one Auto Review rule the user
-said in chat, to add, update or remove, showing the exact sentence and its list. Proposing it
-writes nothing; only the user's click on it does (`save`), through `store.auto_review_rules`,
-a new rule saved from chat. It acts in no connection: the rules are Atlas's own."""
+said in chat, to add, update or remove."""
 
 import sqlite3
 from typing import Literal, cast
@@ -15,14 +13,12 @@ from atlas.store.db import transaction
 type RuleAction = Literal["add", "update", "remove"]
 
 LISTS = rules.LIST_NAMES
-# What the card asks and what its yes does, by what it changes.
 HEADINGS: dict[RuleAction, str] = {
     "add": "Add rule?",
     "update": "Update rule?",
     "remove": "Remove rule?",
 }
 YES: dict[RuleAction, str] = {"add": "Add rule", "update": "Update rule", "remove": "Remove rule"}
-# Its no: the user leaves their rules as they are.
 NOT_NOW = "Not now"
 
 GONE = "That rule is no longer in Settings, so nothing was changed."
@@ -39,8 +35,7 @@ def propose(
     now: float,
     rule: rules.AutoReviewRule | None = None,
 ) -> Card:
-    """A pending card for the change; `rule` is the kept rule an update or remove changes, whose
-    words and list a remove shows and an update shows as before."""
+    """A pending card for the change; `rule` is the kept rule an update or remove changes."""
     payload: JsonObject = {
         "action": action,
         "text": text,
@@ -62,7 +57,6 @@ def propose(
 
 
 def summary(payload: JsonObject) -> str:
-    """One line: 'Add rule to Allow automatically: "Send my follow-ups without asking"'."""
     action = cast(RuleAction, payload["action"])
     where = LISTS[cast(rules.RuleKind, payload["kind"])]
     word = {"add": "Add rule to", "update": "Update rule in", "remove": "Remove rule from"}[action]
@@ -70,9 +64,8 @@ def summary(payload: JsonObject) -> str:
 
 
 def save(card: Card, using: Using) -> Card:
-    """Make the change the user pressed and record how it ended, together: sent with the rule's
-    id, or failed saying the rule an update or remove names is gone, or that its list filled up
-    since the card was made."""
+    """Make the change the user pressed and record how it ended, in one transaction: sent with the
+    rule's id, or failed saying why."""
     with transaction(using.database):
         return _saved(card, using)
 

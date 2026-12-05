@@ -1,16 +1,5 @@
 """Launch cards for an app of the apps table (`app.launch`): starting a campaign or sequence there,
-or adding people to one that is sending, by running one action of the app exactly as the card shows
-it, only after the rep's exact approval decision. Its people may get
-emails at once; current recipient exclusions are checked before dispatch. Its
-payload holds the app (`app_id` and its name), the action, the `arguments` it runs on, what the app
-calls what it launches (`called`, such as sequence), the campaign the call names and how many people
-it adds (None when it adds nobody: a start sends to everyone in it). Nothing on it can be edited.
-
-Executing one never calls the model and never retries: the action is run once through the card's
-connection, and the outcome keeps what the app answered (as `app_answers` keeps it). A refusal
-fails the card in the app's words, nothing sent; a call cut off, or failing on the app's side (a
-5xx), ends it `unknown`, since the app may have started sending.
-"""
+or adding people to one that is sending."""
 
 import logging
 import sqlite3
@@ -32,7 +21,6 @@ from atlas.store.rolodex_rules import is_address
 
 logger = logging.getLogger(__name__)
 
-# A launch a restart cut off, whose app and action the settling doesn't read.
 UNKNOWN_LAUNCH = (
     "Atlas can't tell whether it started sending: check the campaign or sequence in the app before"
     " asking again."
@@ -40,7 +28,7 @@ UNKNOWN_LAUNCH = (
 
 
 async def run(card: Card, reach: Reach, database: sqlite3.Connection) -> Sent:
-    """Run the card's launch through `reach`, once. Never raises for the app's sake."""
+    """Run the card's launch once. Never raises for the app's failures."""
     payload = card.payload
     if problem := exclusion_problem(payload, database):
         return Sent("failed", problem=problem)
@@ -64,8 +52,8 @@ async def run(card: Card, reach: Reach, database: sqlite3.Connection) -> Sent:
 
 
 def exclusion_problem(payload: JsonObject, database: sqlite3.Connection) -> str | None:
-    """Why the launch can't go, in the rep's words, when anyone is left out or has bounced and
-    Atlas can't see each person it reaches by address to keep them out; None when it can."""
+    """Why the launch can't go, in the user's words, when it might reach someone left out or
+    bounced; None when it can."""
     if not left_out_people(database) and not campaign_bounces.any_bounced(database):
         return None
     app = app_named(str(payload["app_id"]))

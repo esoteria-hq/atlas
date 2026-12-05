@@ -1,12 +1,5 @@
-"""The files an `imessage.send` card sends, each kept in its payload as file sources pinned it while
-Atlas proposed the text: at most 10 and 100 MB in all, and in an SMS conversation only pictures,
-which go as MMS through the rep's iPhone (`checked`, before any card). After Send each is fetched
-through file sources (checked against the digest it was pinned with) and staged on the Mac the
-card's conversation is on, 1 MiB at a time over `imessage.stage`, in Atlas's own folder in
-Messages' attachments, the one place Messages sends a file from (`staged`); `imessage.send` then
-sends the words and each staged file as its own bubble, and confirms each from Messages' database.
-Atlas holds every file's bytes at once while it stages them. Pattern source: imsg (MIT,
-openclaw/imsg): copy into Messages' attachments, then check chat.db."""
+"""The files an `imessage.send` card sends, staged on the Mac in Messages' attachments, the one
+place Messages sends a file from. Pattern source: imsg (MIT, openclaw/imsg)."""
 
 import base64
 import mimetypes
@@ -21,27 +14,20 @@ from atlas.devices.devices import Devices, NotAnswered, Refused
 from atlas.integrations.errors import ProviderError
 from atlas.store.approvals import Card, JsonObject
 
-# The service a conversation goes over, as the Mac names it (the wire's `ImessageService`).
 type Service = Literal["iMessage", "SMS", "RCS"]
 
 MOST_FILES = 10
 MOST_BYTES = 100 * file_sources.MB
-# The most of a file one imessage.stage ask carries, as files.write's chunks.
 _CHUNK = 1024 * 1024
 _STAGE_WITHIN_S = 30
-# How long the Mac may take over each file beyond the words: its script, then the wait for
-# Messages' row (about 10 s for them all).
 _CONFIRMING_S = 10
 _EACH_FILE_S = 5
 
 
-class CantSend(Exception):
-    """The files can't go in this text as asked; the message says why, for the model."""
+class CantSend(Exception): ...
 
 
-class NotStaged(Exception):
-    """A file couldn't be put where Messages sends it from, so nothing was sent; the message says
-    which and why, for the rep."""
+class NotStaged(Exception): ...
 
 
 def checked(entries: Sequence[JsonObject], service: Service | None, conversation: str) -> None:
@@ -64,14 +50,12 @@ def checked(entries: Sequence[JsonObject], service: Service | None, conversation
 
 
 def sending_within_s(files: int) -> float:
-    """The longest imessage.send may take beyond the words' own time, for `files` files."""
     return _CONFIRMING_S + _EACH_FILE_S * files if files else 0
 
 
 async def staged(card: Card, using: Using, devices: Devices) -> list[str]:
-    """Each file the card carries, fetched now as the card pinned it and staged on the card's Mac,
-    in the card's order: the paths imessage.send takes. Raises NotStaged, saying which file and
-    that nothing was sent."""
+    """The paths imessage.send takes, in the card's order. Raises NotStaged, saying which file
+    and that nothing was sent."""
     entries = card_files.carried(card.kind, card.payload)
     try:
         files = await file_sources.fetch_all(
@@ -117,7 +101,6 @@ async def _stage(card: Card, name: str, content: bytes, using: Using, devices: D
         except Refused as refused:
             raise NotStaged(f"{name}: {refused.message} Nothing was sent.") from refused
         except NotAnswered as error:
-            # Staging sends nothing, so a Mac gone quiet meanwhile sent nothing either.
             raise NotStaged(f"{name}: {error} Nothing was sent.") from error
         offset += len(chunk)
         if end:
@@ -125,8 +108,6 @@ async def _stage(card: Card, name: str, content: bytes, using: Using, devices: D
 
 
 def _names(entries: Sequence[JsonObject]) -> list[str]:
-    """Each file's name as it goes, a name already taken on the card numbered " 2" (" 3", …)
-    before its extension, as Messages shows the name each was staged under."""
     names: list[str] = []
     for entry in entries:
         name = str(entry["name"])
