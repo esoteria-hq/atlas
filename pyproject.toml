@@ -285,6 +285,17 @@ Fix: break the cycle. Move the code one module needs from the other into the mod
 or down to a layer both can import, or have the caller hand the value in. Why: \
 docs/adr/2026-11-08-every-engine-module-sits-in-an-import-layer.md"""
 
+# A cycle inside a package was hidden by importing inside a function; these packages have none.
+[[tool.importlinter.contracts]]
+name = "No cycle between the modules of approvals or of connections"
+type = "acyclic_siblings"
+ancestors = ["atlas.approvals", "atlas.connections"]
+depth = 0
+broken_contract_guidance = """\
+Fix: break the cycle, never by importing inside a function. Move what the lower module needs from \
+the other down into it or into a module both import (as approval_authority holds waiting_card \
+for site_sends), or type it by a Protocol (as github.GitHubLine stands for a Reach)."""
+
 [[tool.importlinter.contracts]]
 name = "Only the CLI imports the API"
 type = "forbidden"
