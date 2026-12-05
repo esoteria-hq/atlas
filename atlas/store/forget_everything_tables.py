@@ -51,6 +51,7 @@ _SESSION = GoesWith("sessions")
 
 TABLES: dict[str, Fate] = {
     # The user's sessions and Atlas's own runs' sessions go; what hangs from them goes with them.
+    # A session kept keeps its work area and starter (`area`, `starter`): names, not words.
     "sessions": Thinned(
         THE_SESSIONS,
         keeps="a brief's, a routine run's and other work's that stays, its prompt built again",
