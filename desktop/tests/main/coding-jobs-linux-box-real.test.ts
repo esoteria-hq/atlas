@@ -20,13 +20,12 @@ import { createServer, type Server } from "node:net";
 import { tmpdir, userInfo } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { bubblewrap, realBubblewrap } from "../../src/main/coding-jobs/bubblewrap";
 import { linuxBoxArgs, realLook } from "../../src/main/coding-jobs/linux-box";
 
-const BWRAP = "/usr/bin/bwrap";
-const usable =
-  process.platform === "linux" &&
-  existsSync(BWRAP) &&
-  spawnSync(BWRAP, ["--ro-bind", "/", "/", "--unshare-pid", "--", "/bin/true"]).status === 0;
+const found = process.platform === "linux" ? bubblewrap(realBubblewrap)() : null;
+const BWRAP = found && "bwrap" in found ? found.bwrap : "";
+const usable = BWRAP !== "";
 
 describe.runIf(usable)("a coding job's box on this Linux computer", { timeout: 30_000 }, () => {
   if (!usable) return;
