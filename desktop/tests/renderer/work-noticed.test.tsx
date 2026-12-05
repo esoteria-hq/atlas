@@ -1,9 +1,9 @@
 // `Atlas noticed` (FIX-SPEC-AREAS 4.4, A-R6 to A-R8): two tiles at most and the rest wait their turn;
 // none drawn with none; a tile is one button with no keys; pressed, one card says the sentence once
 // with one black key; `Not now` dismisses once and the tile is gone before the engine answers. Its
-// money is the row money every row ends in. `Tune` keeps what the user asks the area to bring them as
-// the area's standing check (bringing.add_check with its area), and draws once that read answers,
-// with or without anything noticed.
+// money is the row money every row ends in. `Tune` keeps what the user asks the area to bring them
+// as the area's standing check (bringing.add_check with its area), and draws once that read
+// answers, with or without anything noticed.
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";

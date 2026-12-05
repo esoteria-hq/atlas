@@ -2,7 +2,7 @@
 OpenClaw's heartbeat: the hourly round runs every one, and a file holding only blank lines,
 comments or headings is empty, so the round makes no model call for it. The user can edit it;
 Atlas adds a line when asked to keep an eye out for something. At most `MOST_CHARS`, never a
-secret (.scratch/proactivity/spec.md).
+secret.
 
 A work area's check (what the user asked its page's Tune to bring them) is a line led by the area's
 name, "- Marketing: Watch Fieldline's pricing page", one per area. The area stays in the line, not
