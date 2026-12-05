@@ -8,6 +8,7 @@ a container's mark in its `system_root`."""
 
 import contextlib
 import os
+import random
 import re
 import shlex
 import signal
@@ -506,17 +507,19 @@ def another_program(kind: str, listens_once: Path | None = None) -> Generator[in
     as long as the block runs: `silent` takes each connection and never answers, `banner` answers
     each with an SSH greeting and hangs up, `http200` answers every request with 200 (a web app's
     development server). With `listens_once` it refuses connections until that file exists, as a
-    program that takes the port later does. Yields the port."""
+    program that takes the port later does. Yields the port, one below the ports Windows (49152 on)
+    and Linux (32768 on) give outgoing connections: on the dev VM one of Windows's own took the
+    port after it before Atlas's Chrome could listen there."""
     while True:
         held = socket.socket()
         if sys.platform == "win32":
             # The Windows harness's stand-in Chrome asks to reuse addresses, which there would let
             # it share this port; the real one can't.
             held.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-        held.bind(("127.0.0.1", 0))
-        port = held.getsockname()[1]
+        port = random.randrange(20000, 32000)
         with socket.socket() as after:
             try:
+                held.bind(("127.0.0.1", port))
                 after.bind(("127.0.0.1", port + 1))
                 break
             except OSError:
