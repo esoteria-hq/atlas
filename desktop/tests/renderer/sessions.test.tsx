@@ -447,6 +447,29 @@ describe("deleting a session", () => {
     expect(group()).toBeNull();
   });
 
+  it("a deleted open chat is never read again", async () => {
+    const engine = new FakeEngine();
+    engine.seed("acme", [
+      ["rep", "How is Acme doing?"],
+      ["atlas", "Acme renews in March."],
+    ]);
+    const { user } = await openSessionPage(engine);
+    await user.click(await screen.findByRole("button", { name: "How is Acme doing?" }));
+    await waitFor(() => expect(said()).toHaveLength(2));
+
+    await menuItem("How is Acme doing?", "Delete");
+    const before = engine.requests.length;
+    await user.click(screen.getByRole("button", { name: "Delete chat" }));
+    await waitFor(() => expect(group()).toBeNull());
+    await act(() => new Promise((landed) => setTimeout(landed, 50)));
+
+    const after = engine.requests
+      .slice(before)
+      .filter((request) => JSON.stringify(request.params ?? {}).includes("acme"))
+      .map((request) => request.method);
+    expect(after).toEqual(["session.delete"]);
+  });
+
   it("a session Atlas is still answering stays, and a toast says why", async () => {
     const engine = new FakeEngine();
     engine.seed("acme", [["rep", "How is Acme doing?"]]);
