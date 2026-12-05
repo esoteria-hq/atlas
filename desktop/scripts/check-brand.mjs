@@ -100,7 +100,7 @@ const MEANING = {
     ["renderer/components/ui/paper.css", 1],
     // An update downloading: plum only while it moves; finished or waiting is ink (Fable).
     ["renderer/app/shell/Updates.tsx", 1],
-    // The rail's update card's bar while it downloads, as the too-old notice's (ESO-424).
+    // The rail's update card's bar while it downloads, as the too-old notice's.
     ["renderer/app/shell/UpdateCard.tsx", 1],
   ]),
   // The warning colour (V-P3, widened by Fable 2026-11-13): only for something Atlas tried that did
@@ -125,7 +125,7 @@ const MEANING = {
     // Sign out of Atlas: the one key that ends this computer's sign-in, red as the developer
     // approved Account's redesign.
     ["renderer/app/settings/AccountTab.tsx", 1],
-    // The rail's update card's bar while it downloads, as the too-old notice's (ESO-424).
+    // The rail's update card's bar while it downloads, as the too-old notice's.
     ["renderer/app/shell/UpdateCard.tsx", 1],
     // A caution directly before a yes that spends money or sends to many (Fable 2026-11-13; the
     // freeze holds): a spend over the credits left, people left out of a campaign, a card's
@@ -133,11 +133,11 @@ const MEANING = {
     ["renderer/app/approvals/CostCard.tsx", 1],
     ["renderer/app/approvals/LaunchCard.tsx", 1],
     ["renderer/components/card-frame.tsx", 1],
-    // A connection that stopped reading (ESO-429, the developer's design): its status words and
+    // A connection that stopped reading (the developer's design): its status words and
     // dot, and the edge of its card on Connectors, built-in and custom alike.
     ["renderer/app/connectors/connector-parts.tsx", 2],
     ["renderer/app/connectors/ConnectedList.tsx", 1],
-    // Disconnect, the key that stops Atlas reading an app (ESO-429, red in the developer's design):
+    // Disconnect, the key that stops Atlas reading an app (red in the developer's design):
     // the `.btn-sever` rule alone, its words, edge, hover wash and focus ring.
     ["renderer/components/ui/paper.css", 6],
     // A send whose outcome is not known: app/approvals/card-outcome.ts gives "cant_tell" the

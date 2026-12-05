@@ -173,8 +173,8 @@ On Windows (how it does each: "How Windows does it", below):
   threw or timed out where no other code says why. `accessibility_denied` and
   `screen_recording_denied` never happen: Windows asks for neither.
 
-Windows' commands were ported from old Atlas's helper (`.scratch/dictate/issues/10-windows-helper-dictate-commands.md`,
-`.scratch/compose/issues/12-windows.md`). There `insert-text` and `paste` also refuse with
+Windows' commands were ported from old Atlas's helper.
+There `insert-text` and `paste` also refuse with
 `elevated_window` when the front window runs as administrator, which drops whatever Atlas sends
 (old Atlas ADR-1419): the text then stays on the clipboard. Windows reports `click` points and
 `capture`'s `bounds` in physical pixels; main turns them into Electron's points.
@@ -463,8 +463,7 @@ none; a second `on` changes nothing. Like key events, they are lines with `event
   the helper.
 - `capture`, the URL: the `AXURL` of the first `AXWebArea` under the window, read through
   Accessibility so no Automation prompt appears (old Atlas asked each browser over AppleScript).
-  Measured in Arc; the other browsers are checked by hand
-  (`.scratch/compose/issues/14-live-on-a-real-mac.md`).
+  Measured in Arc; the other browsers are checked by hand.
 - `capture`, the selection: the focused element's `AXSelectedText`. A Chromium browser doesn't
   answer that for web content (old Atlas ADR-760), so in a supported browser, when it comes back
   empty and secure input is off, a ⌘C round trip: snapshot every pasteboard item and type, post
@@ -707,8 +706,8 @@ beside the persistent JSON-lines helper. These modes never accept JSON hotkey re
   keeps cloud speaker labels. It refuses audio whose rate is not 16 kHz.
 - `browser-url` (Windows): HTTPS address of the foreground browser, or empty; read through UI
   Automation without changing focus. Mac detection uses fixed, named-browser AppleScripts.
-- `passkey-create <keyPath>` (Mac): makes this computer's passkey for approving purchases
-  (`.scratch/approvals-auto-review/issues/11-purchases-need-a-passkey.md`), a CryptoKit P-256 key
+- `passkey-create <keyPath>` (Mac): makes this computer's passkey for approving purchases,
+  a CryptoKit P-256 key
   in the Secure Enclave whose every use needs Touch ID or the Mac's password
   (`.privateKeyUsage` + `.userPresence`), and writes the enclave's wrapped blob, useless on any
   other Mac, to `keyPath` (0600; its folder 0700). CryptoKit keeps no keychain item, so the

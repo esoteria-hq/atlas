@@ -245,7 +245,7 @@ const NOT_NEEDED_EFFECTS = Object.fromEntries(
 
 /** Atlas writes its dates and numbers in a language the code names, US English ("Wed, Oct 15",
  * "1,000") unless a place means another, never the computer's, so the app reads the same on every
- * Mac and its tests pass on a developer's Mac set to English (India) as on CI (ESO-184). Reading
+ * Mac and its tests pass on a developer's Mac set to English (India) as on CI. Reading
  * the computer's time zone (`Intl.DateTimeFormat().resolvedOptions().timeZone`) is not formatting
  * and stays allowed. */
 const LOCALES = [
