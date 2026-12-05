@@ -9,7 +9,7 @@ import { oneTimer } from "../lib/timers";
 import { show } from "../store/voice";
 
 /** The window claims its notifications this long after it opens, then this often. */
-export const FIRST_CLAIM_MS = 1_000;
+const FIRST_CLAIM_MS = 1_000;
 export const CLAIM_EVERY_MS = 5_000;
 
 export function taskNotifications(engine: EngineClient, navigator: Navigator): () => void {
