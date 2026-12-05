@@ -910,8 +910,14 @@ get_linux_app() {
   [ "$chip" = arm64 ] && feed=latest-linux-arm64.yml
   scratch=$(mktemp -d "${TMPDIR:-/tmp}/atlas-app.XXXXXX") || return 0
   if quietly curl -fL --retry 3 -o "$scratch/feed.yml" "$LINUX_APP_FEEDS/$chip/$feed"; then
-    if ! quietly curl -fL --retry 3 -o "$scratch/feed.yml.sig" "$LINUX_APP_FEEDS/$chip/$feed.sig" ||
-      ! signed_by_esoteria "$scratch/feed.yml" "$scratch/feed.yml.sig"; then
+    # A release from before Linux feeds were signed has no signature beside its feed: Atlas is
+    # installed and the app waits for a signed release.
+    if ! quietly curl -fL --retry 3 -o "$scratch/feed.yml.sig" "$LINUX_APP_FEEDS/$chip/$feed.sig"; then
+      rm -rf "$scratch"
+      say_note "The newest Atlas app for Linux isn't signed yet, so it wasn't installed. Run this installer again after the next release to get it."
+      return 0
+    fi
+    if ! signed_by_esoteria "$scratch/feed.yml" "$scratch/feed.yml.sig"; then
       rm -rf "$scratch"
       fail 1 "the Atlas app at $LINUX_APP_FEEDS/$chip isn't one Esoteria published (its signature doesn't match), so it wasn't installed. The engine is installed; try again later."
     fi

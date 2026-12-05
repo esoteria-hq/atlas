@@ -78,5 +78,7 @@ vouch for.
   stop; neither ships a build Esoteria didn't sign.
 - The website's always-newest download, `Atlas-latest.AppImage`, is a plain HTTPS download, as
   any download from a website is. Once installed, every update is checked.
+- A release from before signing has no `.sig` beside its feed: the installer installs Atlas, skips
+  the app and says it comes with the next release. A signature that doesn't verify still stops it.
 - The release key was added on 2026-12-05. A key file with no key in it means Linux apps take no
   update, the installer installs no Linux app, and a release naming Linux refuses to publish.
