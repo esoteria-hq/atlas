@@ -19,6 +19,7 @@ import re
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -196,7 +197,7 @@ def launch_calculator(session: Session, report: Report) -> None:
     if stores:
         store = stores[0]
         window = session.ask({"cmd": "app-screenshot", "pid": store}).get("window", {}).get("id")
-        if isinstance(window, int):
+        if isinstance(window, int) and sys.platform == "win32":
             ctypes.WinDLL("user32").ShowWindow(ctypes.c_void_p(window), SW_SHOWMINNOACTIVE)
         # The frame lets go of Calculator's window a moment after it minimizes.
         minimized = eventually(
