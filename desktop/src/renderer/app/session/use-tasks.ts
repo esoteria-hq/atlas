@@ -17,7 +17,8 @@ import { useEachEnding } from "../../store/screen";
 import { needsTheRep, WORKING_WAITS } from "../../lib/wait-words";
 
 const LIVE = new Set(["ready", "running"]);
-const LIVE_EVERY_MS = 1_000;
+/** How often a chat reads its tasks again while one is live. */
+export const LIVE_EVERY_MS = 1_000;
 const QUIET_EVERY_MS = 15_000;
 
 const isLive = (task: TaskView) =>

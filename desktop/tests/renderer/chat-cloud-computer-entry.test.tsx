@@ -3,6 +3,8 @@
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { ComputerLifecycle } from "../../src/contract/generated";
+import { LIT_AFTER_MS } from "../../src/renderer/app/session/CloudComputerEntry";
+import { LIVE_EVERY_MS } from "../../src/renderer/app/session/use-tasks";
 import { FakeEngine } from "./fake-engine";
 import type { FakeRun } from "./fake-run";
 import { openMainWindow } from "./open-main-window";
@@ -146,9 +148,9 @@ it("is lit while the helper is on the computer, and not once it has finished", a
 
   vi.useFakeTimers();
   await finished(run);
-  await wait(2_450);
+  await wait(LIT_AFTER_MS - 1);
   expect(entry()).toHaveAccessibleDescription(BUSY);
-  await wait(100);
+  await wait(1);
   expect(entry()).not.toHaveAccessibleDescription(BUSY);
 });
 
@@ -177,11 +179,11 @@ it("a helper started in the background keeps it lit while that helper runs, afte
   vi.useFakeTimers();
   await finished(run);
 
-  await wait(4_000);
+  await wait(LIVE_EVERY_MS + LIT_AFTER_MS);
   expect(entry()).toHaveAccessibleDescription(BUSY);
 
   engine.tasks.set("helper", job("helper", "completed", true));
-  await wait(4_000);
+  await wait(LIVE_EVERY_MS + LIT_AFTER_MS);
   expect(entry()).not.toHaveAccessibleDescription(BUSY);
   expect(entry()).toBeInTheDocument();
 });
