@@ -1,6 +1,9 @@
 # Onboarding connects nothing
 
-Status: accepted.
+Status: accepted. Amended by `2026-12-05-welcome-has-one-key-and-onboarding-offers-the-mail.md`:
+on a Self-hosted Atlas whose engine signs in to Google or Microsoft through Esoteria's built-in
+desktop app, onboarding offers Connect your mail and calendar after Which AI, which the user may
+pass with Not now.
 
 Signing in to Atlas asks Google or Microsoft only who the user is (`openid email profile`), and
 onboarding no longer connects the mail. On a Mac or Windows it is Let Atlas in with the computer's

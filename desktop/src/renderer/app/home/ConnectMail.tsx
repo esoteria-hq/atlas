@@ -1,5 +1,6 @@
-// What Home offers under its ask for the user's email. Onboarding connects nothing
-// (docs/adr/2026-11-05-onboarding-connects-nothing.md), so Home's first screen offers the account
+// What Home offers under its ask for the user's email, while no mailbox is connected. Onboarding
+// connects nothing (docs/adr/2026-11-05-onboarding-connects-nothing.md), and the mail it offers a
+// Self-hosted Atlas may be passed with Not now, so Home's first screen offers the account
 // they signed in to Atlas with, filled in: its email, what one sign-in there brings (its mail and
 // its calendar), a key that starts that sign-in right here as that email, and Not now, which folds
 // the offer to the single Connect email key on this computer. An account from neither Google nor
