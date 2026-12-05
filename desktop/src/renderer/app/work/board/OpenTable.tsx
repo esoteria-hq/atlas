@@ -1,6 +1,6 @@
 // Operations' `Still open` (spec story 24): Atlas's open items as a table, the Deals table's sheet.
 // Each row says what is open and when Atlas looks at it again, whose move it waits on as a pill
-// (the user's in warn, Atlas's in its own plum), how long it has been open, and when it is due.
+// (the user's in warn, as the design draws it), how long it has been open, and when it is due.
 // Each row is one `button`, a stop of the page's roving grid, and opens the chat whose work started
 // the item; the head is for the eye, since each row's label and description say every column.
 import type { OpenItemView } from "../../../../contract/generated";
@@ -60,7 +60,6 @@ export function OpenLine({
   const open = -daysFrom(item.since * 1000, now);
   const since = open <= 0 ? OPEN.today : OPEN.days(open);
   const deadline = item.deadline === null ? null : item.deadline * 1000;
-  const late = deadline !== null && daysFrom(deadline, now) <= 0;
   const due =
     deadline === null
       ? null
@@ -97,17 +96,13 @@ export function OpenLine({
           data-whose={item.whose_move}
           className={cn(
             "justify-self-start truncate rounded-md px-2 py-0.5 text-faint font-medium whitespace-nowrap",
-            item.whose_move === "user"
-              ? "bg-warn-soft text-warn"
-              : item.whose_move === "atlas"
-                ? "bg-work-soft text-work"
-                : "bg-paper-3 text-ink-2",
+            item.whose_move === "user" ? "bg-warn-soft text-warn" : "bg-paper-3 text-ink-2",
           )}
         >
           {who}
         </span>
         <span className="font-medium text-ink tabular-nums">{since}</span>
-        <span className={cn("text-right text-meta", late ? "text-warn" : "text-ink-3")}>{due}</span>
+        <span className="text-right text-meta text-ink-3">{due}</span>
       </button>
     </li>
   );

@@ -142,6 +142,9 @@ const MEANING = {
     // A deal gone quiet on Sales' Deals: its `Gone quiet` pill, red in the developer's approved
     // Work design (spec story 20: which deals are moving and which have gone quiet).
     ["renderer/app/work/board/DealsTable.tsx", 2],
+    // An open item waiting on the user's move on Operations' Still open: its `You` pill, red in
+    // the developer's approved Work design (spec story 24: whose move it is).
+    ["renderer/app/work/board/OpenTable.tsx", 2],
     // Disconnect, the key that stops Atlas reading an app (ESO-429, red in the developer's design):
     // the `.btn-sever` rule alone, its words, edge, hover wash and focus ring.
     ["renderer/components/ui/paper.css", 6],
