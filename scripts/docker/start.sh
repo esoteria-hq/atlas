@@ -93,5 +93,5 @@ umask 077
 set -a
 . "$atlas_home/keys.env"
 set +a
-say_note "The engine listens on port $ENGINE_PORT. To connect the Atlas app, run: docker exec atlas atlas-connect"
+say_note "The engine listens on port $ENGINE_PORT. For the connect code the Atlas app takes, run: docker exec atlas atlas connect"
 exec "$atlas" serve --host 0.0.0.0 --port "$ENGINE_PORT"

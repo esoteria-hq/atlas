@@ -134,6 +134,12 @@ export function SignedOut() {
           <p className="m-0 text-faint text-ink-3">
             Free. Uses your Claude or ChatGPT plan, or an AI key.
           </p>
+          <p className="m-0 mt-6 text-faint text-ink-3">
+            Atlas already runs on another computer?{" "}
+            <Button variant="link" onClick={() => navigator.go("connectElsewhere")}>
+              Connect to it
+            </Button>
+          </p>
         </div>
       ) : never ? (
         <>

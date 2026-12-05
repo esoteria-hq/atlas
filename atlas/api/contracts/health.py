@@ -42,3 +42,6 @@ class Health(BaseModel):
 
     build: str | None = None
     loops: list[LoopHealth] = []
+    # The name of the computer the engine runs on, as its user knows it (a Mac's own name, else
+    # its host name), for the app's Settings › Where Atlas runs.
+    computer: str | None = None

@@ -5,6 +5,8 @@ finishing passes reads stalled
 
 import asyncio
 import itertools
+import socket
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -63,11 +65,22 @@ async def test_startup_checks_the_skill_library_before_accepting_work(
         await starting
 
 
-def test_health_reports_ok_and_the_running_version() -> None:
+def test_health_reports_ok_the_running_version_and_the_computer_it_runs_on(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(socket, "gethostname", lambda: "mac-mini.local")
+
     response = rep_client(create_app()).get("/health")
 
     assert response.status_code == 200
-    assert response.json() == {"ok": True, "version": atlas.__version__, "build": None, "loops": []}
+    assert response.json() == {
+        "ok": True,
+        "version": atlas.__version__,
+        "build": None,
+        "loops": [],
+        "computer": "mac-mini",
+    }
 
 
 def test_health_lists_each_background_loop_running_once_the_engine_is_up(

@@ -117,6 +117,7 @@ const OFF_RAIL: Partial<Record<Section, string>> = {
   signedOut: "Signed out",
   plan: "Your plan",
   settingUpHere: "Setting up",
+  connectElsewhere: "Connect",
 };
 
 /** Takeovers (GLOSSARY.md): no rail, no bar, no swipe or Escape-back, and never a place Back
@@ -127,6 +128,7 @@ export const TAKEOVERS: readonly Section[] = [
   "signedOut",
   "plan",
   "settingUpHere",
+  "connectElsewhere",
 ];
 
 /** Pages that keep their place (the tab, what was typed in Find, focus) while the user opens and

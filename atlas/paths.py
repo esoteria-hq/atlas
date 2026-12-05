@@ -147,6 +147,13 @@ def client_file() -> Path:
     return atlas_home() / "client.json"
 
 
+def client_here_file() -> Path:
+    """client-here.json: the Atlas on this computer's own client.json, set aside while the app here
+    connects to Atlas on another computer, and put back by the app's Use this Mac
+    (desktop/src/main/where-atlas-runs.ts)."""
+    return atlas_home() / "client-here.json"
+
+
 def meeting_models_dir() -> Path:
     """The local recording transcriber's executable and model weights."""
     return atlas_home() / "models" / "meetings"

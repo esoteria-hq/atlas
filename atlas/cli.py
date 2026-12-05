@@ -217,6 +217,10 @@ def _profile_command(args: argparse.Namespace, parser: argparse.ArgumentParser) 
         auth.save_token(presented)
     elif args.command == "setup":
         _setup(args.address, parser)
+    elif args.command == "connect":
+        from atlas import connect_command
+
+        connect_command.run_command(args.address, parser)
     elif args.command == "model":
         _model()
 
@@ -252,34 +256,24 @@ def _setup(address: str, parser: argparse.ArgumentParser) -> None:
     the user's own engine, so the app connects with no Esoteria sign-in and leaves out what only
     Esoteria's gateway backs. A token from before stops working."""
     import secrets
-    from urllib.parse import urlsplit
 
     from atlas.api import auth
+    from atlas.connect_command import web_address
     from atlas.integrations.tokens import write_private
 
-    parts = urlsplit(address.strip())
-    scheme = parts.scheme.lower()
-    try:
-        port_reads = parts.port is None or parts.port > 0
-    except ValueError:
-        port_reads = False
-    if (
-        scheme not in ("http", "https")
-        or not parts.hostname
-        or not port_reads
-        or any(c.isspace() for c in address.strip())
-    ):
+    server_url = web_address(address)
+    if server_url is None:
         parser.exit(2, f"atlas setup: {address!r} isn't a web address (http://host:port)\n")
-    server_url = f"{scheme}://{parts.netloc}{parts.path}".rstrip("/")
     token = secrets.token_urlsafe(32)
     auth.save_token(token)
-    path = paths.client_file()
-    write_private(path, {"server_url": server_url, "token": token, "self_hosted": True})
+    write_private(
+        paths.client_file(), {"server_url": server_url, "token": token, "self_hosted": True}
+    )
     print(f"The desktop app on this computer now connects to {server_url}.")
     print("An app still on an earlier key is signed out until it has this file.")
     print(
-        "For an app on another computer: run atlas setup with --address set to an address it can "
-        f"reach, start atlas serve with --host to match, then copy {path} to its ~/.atlas folder."
+        "For an app on another computer: start atlas serve with --host set to an address it can "
+        "reach, then run atlas connect with --address to match and paste its code in that app."
     )
 
 
@@ -398,6 +392,7 @@ BUILTIN_COMMANDS = frozenset(
         "retire",
         "token",
         "setup",
+        "connect",
         "model-allowance",
         "langfuse",
         "guest-week",
@@ -473,6 +468,16 @@ def _parser(argv: Sequence[str] = ()) -> argparse.ArgumentParser:
         "--address",
         default="http://127.0.0.1:8700",
         help="where the app reaches this engine (default: atlas serve's own address)",
+    )
+    connect = commands.add_parser(
+        "connect",
+        help="print the connect code that connects the Atlas app on another computer to this "
+        "engine (a secret: it holds this profile's token)",
+    )
+    connect.add_argument(
+        "--address",
+        help="how that computer reaches this engine, such as http://192.168.1.20:8700 (default: "
+        "the address the app on this computer uses)",
     )
     commands.add_parser(
         "model",

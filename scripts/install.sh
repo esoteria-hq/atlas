@@ -47,7 +47,8 @@ usage() {
 Installs Atlas's engine on this computer and keeps it running.
 
   install.sh [--from <git address or folder>] [--ref <branch, tag or commit>] [--port <n>]
-             [--cloud-computer docker] [--no-browser | --browser] [--no-app] [--machine]
+             [--cloud-computer docker] [--no-browser | --browser] [--listen <address> | --no-listen]
+             [--no-app] [--machine]
   install.sh --uninstall [--remove-data] [--machine]
 
   --from            where to get Atlas's code (default: https://github.com/esoteria-hq/atlas)
@@ -55,6 +56,9 @@ Installs Atlas's engine on this computer and keeps it running.
   --port            the engine's port on 127.0.0.1 (default: 8700)
   --cloud-computer  docker: also run Atlas's cloud computer in Docker on this computer
   --no-browser      don't give Atlas its own Chrome on this computer (remembered; --browser undoes it)
+  --listen          let the Atlas app on your other computers reach this engine at <address>, this
+                    computer's address on your network or Tailscale (such as 192.168.1.20), and
+                    print the connect code they take (remembered; --no-listen undoes it)
   --no-app          on a Mac, don't download the Atlas app
   --machine         tab-separated progress lines, for a program to read
   --uninstall       remove the engine's service and code; your data stays
@@ -281,45 +285,76 @@ put_command_on_path() {
   case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) new_terminal=yes ;; esac
 }
 
-# client.json's field `$2`, or nothing: "self_hosted" reads as true or false.
+# client.json's field `$1`, or another client file's ($2), or nothing: "self_hosted" reads as true
+# or false.
 client_field() {
   "$python" -c 'import json, sys
 try:
     value = json.load(open(sys.argv[1])).get(sys.argv[2])
 except Exception:
     value = None
-print("" if value is None else str(value).lower() if isinstance(value, bool) else value)' "$client" "$1" </dev/null 2>/dev/null
+print("" if value is None else str(value).lower() if isinstance(value, bool) else value)' "${2:-$client}" "$1" </dev/null 2>/dev/null
 }
 
-# The profile: made self-hosted the first time; one that exists keeps its data and keys.
-set_up_profile() {
-  say_step profile "Setting up your Atlas profile in $atlas_home"
-  mkdir -p "$atlas_home" && chmod 700 "$atlas_home"
-  address="http://127.0.0.1:$port"
-  if [ -f "$client" ]; then
-    if [ "$(client_field self_hosted)" = true ]; then
-      say_note "Kept your profile: the app on this computer already connects to this engine."
-      if [ "$(client_field server_url)" != "$address" ]; then
-        "$python" -c 'import json, os, sys
+# Whether client file $1 names this computer's own engine: self-hosted, at a loopback address, as
+# atlas connect tells (connect_command.on_this_computer). One at another address is the app's
+# choice of Atlas on another computer.
+names_this_engine() {
+  "$python" -c 'import ipaddress, json, sys
+from urllib.parse import urlsplit
+fields = json.load(open(sys.argv[1]))
+host = urlsplit(str(fields.get("server_url"))).hostname or ""
+try:
+    loopback = host == "localhost" or ipaddress.ip_address(host).is_loopback
+except ValueError:
+    loopback = False
+sys.exit(0 if fields.get("self_hosted") is True and loopback else 1)' "$1" </dev/null 2>/dev/null
+}
+
+# Points client file $1 at this engine's $address; its token and other fields stay.
+point_at_this_engine() {
+  "$python" -c 'import json, os, sys
 path, address = sys.argv[1], sys.argv[2]
 fields = json.load(open(path))
 fields["server_url"] = address
 staged = path + ".install"
 with open(os.open(staged, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as file:
     json.dump(fields, file)
-os.replace(staged, path)' "$client" "$address" </dev/null || fail 1 "couldn't point $client at $address."
-        say_note "The app now connects to $address."
-      fi
-    else
-      say_note "Kept your profile. The app on this computer still connects to $(client_field server_url)."
-      app_elsewhere=yes
+os.replace(staged, path)' "$1" "$address" </dev/null || fail 1 "couldn't point $1 at $address."
+}
+
+# The profile: made self-hosted the first time; one that exists keeps its data and keys. While the
+# app here uses Atlas on another computer, client.json is that one's and stays, and the app keeps
+# this computer's own aside in client-here.json, which follows this engine instead. engine_client
+# names the file that holds this engine's token.
+set_up_profile() {
+  say_step profile "Setting up your Atlas profile in $atlas_home"
+  mkdir -p "$atlas_home" && chmod 700 "$atlas_home"
+  address="http://127.0.0.1:$port"
+  client_here="$atlas_home/client-here.json"
+  if [ -f "$client" ] && names_this_engine "$client"; then
+    engine_client=$client
+    say_note "Kept your profile: the app on this computer already connects to this engine."
+    if [ "$(client_field server_url)" != "$address" ]; then
+      point_at_this_engine "$client"
+      say_note "The app now connects to $address."
     fi
+  elif [ -f "$client" ] && [ "$(client_field self_hosted)" = true ] && [ -f "$client_here" ]; then
+    engine_client=$client_here
+    point_at_this_engine "$client_here"
+    app_on_another=yes
+    if [ "${os:-}" = macos ]; then this=Mac; else this=computer; fi
+    say_note "Kept your profile. The app on this computer uses Atlas on another computer ($(client_field server_url)); Settings › Where Atlas runs › Use this $this switches it to this one."
+  elif [ -f "$client" ] && { [ "$(client_field self_hosted)" != true ] || [ -f "$atlas_home/token.sha256" ]; }; then
+    say_note "Kept your profile. The app on this computer still connects to $(client_field server_url)."
+    app_elsewhere=yes
   elif [ -f "$atlas_home/token.sha256" ]; then
     say_note "Kept your profile, which already has a token; the app needs client.json to connect."
     app_elsewhere=yes
   else
     (cd "$atlas_home" && quietly env ATLAS_HOME="$atlas_home" "$atlas" setup --address "$address") ||
       fail 1 "couldn't set up the profile."
+    engine_client=$client
     say_note "Made a new profile; the app on this computer connects to $address."
   fi
 }
@@ -417,6 +452,10 @@ service_path() {
   IFS=$saved_ifs
   printf '%s' "$path_out"
 }
+
+# The address the engine listens on: every one of this computer's with --listen, so other computers
+# reach it, else this computer's own only.
+engine_host() { if [ -n "$listen" ]; then echo 0.0.0.0; else echo 127.0.0.1; fi; }
 
 xml() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
 
@@ -518,7 +557,7 @@ $(logged_to "$logs/engine.log" | plist_strings)
     <string>$(xml "$atlas")</string>
     <string>serve</string>
     <string>--host</string>
-    <string>127.0.0.1</string>
+    <string>$(engine_host)</string>
     <string>--port</string>
     <string>$port</string>
   </array>
@@ -544,7 +583,7 @@ write_linux_unit() {
   mkdir -p "$(dirname "$unit")"
   cat >"$unit" <<EOF
 # Atlas's engine for this user, written by scripts/install.sh: the same \`atlas serve\` as the
-# server's atlas-serve@.service, on 127.0.0.1, started at login and again whenever it stops.
+# server's atlas-serve@.service, on $(engine_host), started at login and again whenever it stops.
 [Unit]
 Description=Atlas engine
 After=network-online.target
@@ -554,7 +593,7 @@ Environment="ATLAS_HOME=$atlas_home"
 Environment="PATH=$(service_path)"
 EnvironmentFile=$atlas_home/keys.env
 WorkingDirectory=$atlas_home
-ExecStart="$atlas" serve --host 127.0.0.1 --port $port
+ExecStart="$atlas" serve --host $(engine_host) --port $port
 Restart=always
 RestartSec=2
 KillMode=mixed
@@ -594,12 +633,12 @@ write_engine_process() {
   cat >"$install_dir/services/engine" <<EOF
 #!/bin/sh
 # Atlas's engine for this user, written by scripts/install.sh where there is no systemd user
-# session: $LINUX_UNIT's \`atlas serve\` on 127.0.0.1, run again whenever it stops.
+# session: $LINUX_UNIT's \`atlas serve\` on $(engine_host), run again whenever it stops.
 set -a && . $(sh_quote "$atlas_home/keys.env") && set +a
 export ATLAS_HOME=$(sh_quote "$atlas_home") PATH=$(sh_quote "$(service_path)")
 cd $(sh_quote "$atlas_home") || exit 1
 umask 077
-while :; do $(sh_quote "$atlas") serve --host 127.0.0.1 --port $port; sleep 2; done
+while :; do $(sh_quote "$atlas") serve --host $(engine_host) --port $port; sleep 2; done
 EOF
   chmod 755 "$install_dir/services/engine"
 }
@@ -769,10 +808,10 @@ engine_log_tail() {
   fi
 }
 
-# Up once /health answers: 200 with the token client.json holds, any answer without one.
+# Up once /health answers: 200 with the token engine_client holds, any answer without one.
 wait_for_engine() {
   token=""
-  [ -f "$client" ] && [ -z "$app_elsewhere" ] && token=$(client_field token)
+  [ -n "$engine_client" ] && token=$(client_field token "$engine_client")
   tries=0
   while [ "$tries" -lt 120 ]; do
     if [ -n "$token" ]; then
@@ -895,7 +934,9 @@ next_steps() {
     return 0
   fi
   if [ -n "$machine" ]; then :; else printf '\nAtlas is running on this computer at http://127.0.0.1:%s.\n\nNext:\n' "$port"; fi
-  if [ "$os" = macos ]; then
+  if [ -n "$app_on_another" ]; then
+    :
+  elif [ "$os" = macos ]; then
     if [ -n "$app_place" ]; then
       say_next "Open Atlas ($app_place). It connects to this engine with no sign-in."
     else
@@ -904,7 +945,7 @@ next_steps() {
   elif [ -n "$app_place" ]; then
     say_next "Open Atlas from your apps menu (or run $app_place). It connects to this engine with no sign-in."
   else
-    say_next "Get the Atlas app for Linux from $LINUX_APP_FEEDS/$chip/Atlas-latest.AppImage, make it executable (chmod +x) and open it. It connects to this engine with no sign-in. To use this engine from another computer instead, run atlas setup with an --address it can reach (see the README)."
+    say_next "Get the Atlas app for Linux from $LINUX_APP_FEEDS/$chip/Atlas-latest.AppImage, make it executable (chmod +x) and open it. It connects to this engine with no sign-in. For the app on another computer instead, run this command again with --listen and this computer's address on your network (curl … | bash -s -- --listen 192.168.1.20)."
   fi
   if [ -n "$app_elsewhere" ]; then
     say_next "Your profile was kept as it was, so the app doesn't connect to this engine yet. To connect it, run: ATLAS_HOME=$atlas_home $atlas setup --address http://127.0.0.1:$port (a token from before stops working)."
@@ -932,6 +973,27 @@ next_steps() {
   fi
   [ -n "$new_terminal" ] && say_next "To use the atlas command, open a new terminal."
   say_next "Run this command again any time to update Atlas; your data stays."
+}
+
+# With --listen, the connect code the Atlas app on another computer takes (`atlas connect`). It is
+# the key to this Atlas, so it goes to the terminal alone, never to install.log; a program reading
+# --machine lines is given the command instead.
+show_connect_code() {
+  [ -n "$listen" ] || return 0
+  reached="http://$listen:$port"
+  how="atlas connect --address $reached"
+  own_command_link || how="$atlas connect --address $reached"
+  [ "$atlas_home" = "$HOME/.atlas" ] || how="ATLAS_HOME=$atlas_home $how"
+  if [ -n "$machine" ]; then
+    say_next "For the Atlas app on another computer, run $how and paste its code in that app."
+    return 0
+  fi
+  printf '\n'
+  if (cd "$atlas_home" && env ATLAS_HOME="$atlas_home" "$atlas" connect --address "$reached" </dev/null 2>>"$log"); then
+    printf "If that computer can't reach it, let this computer's firewall take connections on port %s.\n" "$port"
+  else
+    say_next "The connect code for your other computers waits until the app on this computer connects to this engine. Then run: $how"
+  fi
 }
 
 # Atlas's Chrome (.scratch/eso-621/spec.md): the cloud computer's own service run on this
@@ -1481,6 +1543,7 @@ read_settings() {
   saved_port=""
   saved_browser=""
   saved_chrome_port=""
+  saved_listen=""
   [ -f "$install_dir/settings" ] || return 0
   while IFS='=' read -r key value; do
     case "$key" in
@@ -1489,12 +1552,13 @@ read_settings() {
       port) saved_port=$value ;;
       browser) saved_browser=$value ;;
       chrome_port) saved_chrome_port=$value ;;
+      listen) saved_listen=$value ;;
     esac
   done <"$install_dir/settings"
 }
 
 write_settings() {
-  printf 'source=%s\nref=%s\nport=%s\nbrowser=%s\n' "$source" "$ref" "$port" "$browser" >"$install_dir/settings"
+  printf 'source=%s\nref=%s\nport=%s\nbrowser=%s\nlisten=%s\n' "$source" "$ref" "$port" "$browser" "$listen" >"$install_dir/settings"
   [ -z "$chrome_port" ] || printf 'chrome_port=%s\n' "$chrome_port" >>"$install_dir/settings"
 }
 
@@ -1524,6 +1588,7 @@ install() {
   fi
   port=${port_flag:-${saved_port:-$DEFAULT_PORT}}
   browser=${browser_flag:-${saved_browser:-yes}}
+  case "$listen_given" in yes) listen=$listen_flag ;; no) listen="" ;; *) listen=$saved_listen ;; esac
   chrome_port=$saved_chrome_port
   code="$install_dir/code"
   client="$atlas_home/client.json"
@@ -1545,6 +1610,7 @@ install() {
   say_note "The engine answers on 127.0.0.1:$port."
   if [ "$os" = macos ]; then get_mac_app; else get_linux_app; fi
   next_steps
+  show_connect_code
   release_lock
   if [ -n "$cloud_failed" ]; then
     [ -n "$machine" ] && printf 'failed\t9\t%s\n' "the cloud computer didn't start"
@@ -1613,23 +1679,27 @@ main() {
   cloud_computer=""
   no_app=""
   browser_flag=""
+  listen_flag=""
+  listen_given=""
   mode=install
   remove_data=""
   while [ $# -gt 0 ]; do
     case "$1" in
-      --from | --ref | --port | --cloud-computer)
+      --from | --ref | --port | --cloud-computer | --listen)
         [ $# -ge 2 ] || { usage >&2; exit 2; }
         case "$1" in
           --from) from=$2 ;;
           --ref) ref_flag=$2 ;;
           --port) port_flag=$2 ;;
           --cloud-computer) cloud_computer=$2 ;;
+          --listen) listen_flag=$2; listen_given=yes ;;
         esac
         shift 2
         ;;
       --no-app) no_app=yes; shift ;;
       --no-browser) browser_flag=no; shift ;;
       --browser) browser_flag=yes; shift ;;
+      --no-listen) listen_given=no; shift ;;
       --machine) machine=yes; shift ;;
       --uninstall) mode=uninstall; shift ;;
       --remove-data) remove_data=yes; shift ;;
@@ -1640,6 +1710,12 @@ main() {
   case "$port_flag" in "" | [1-9] | [1-9][0-9] | [1-9][0-9][0-9] | [1-9][0-9][0-9][0-9] | [1-9][0-9][0-9][0-9][0-9]) ;;
     *) printf 'Atlas install: --port takes a number.\n' >&2; exit 2 ;;
   esac
+  if [ "$listen_given" = yes ]; then
+    case "$listen_flag" in "" | [.-]* | *[!A-Za-z0-9.-]*)
+      printf "Atlas install: --listen takes this computer's address on your network or Tailscale, such as 192.168.1.20 or a host name, with no http:// or port.\n" >&2
+      exit 2 ;;
+    esac
+  fi
   case "$cloud_computer" in "" | docker) ;;
     *) printf 'Atlas install: --cloud-computer takes docker.\n' >&2; exit 2 ;;
   esac
@@ -1654,6 +1730,8 @@ main() {
   system_root=${ATLAS_INSTALL_SYSTEM_ROOT:-}
   install_dir=${ATLAS_INSTALL_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/atlas}
   app_elsewhere=""
+  app_on_another=""
+  engine_client=""
   app_place=""
   cloud_failed=""
   chrome_failed=""

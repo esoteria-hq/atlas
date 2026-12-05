@@ -80,6 +80,7 @@ import { answerCanvases } from "./canvas-pdf";
 import { answerPages, SEALED_SCHEME, SealedPages } from "./sealed-pages";
 import { answerSignIn, answerSignOut, SignInState } from "./sign-in";
 import { answerSelfHosting } from "./self-hosting";
+import { answerWhereAtlasRuns } from "./where-atlas-runs";
 import { createTray, type TrayPorts, type TrayState, voiceItems } from "./tray";
 import {
   pressesTaught,
@@ -189,6 +190,7 @@ function startAtlas(): void {
       mainWindowPage,
     );
     answerConnection();
+    answerWhereAtlasRuns();
     answerPageCopy();
     answerSignIn(signIn);
     // Setting Atlas up on this computer: an update never installs over it, and quitting stops it.

@@ -1170,6 +1170,7 @@
         "src/renderer/app/session/**/*.{ts,tsx}",
         "src/renderer/app/settings/**/*.{ts,tsx}",
         "src/renderer/app/trail/**/*.{ts,tsx}",
+        "src/renderer/app/where-atlas-runs/**/*.{ts,tsx}",
         "src/renderer/app/work/**/*.{ts,tsx}"
       ],
       "rules": {
@@ -1271,6 +1272,10 @@
               {
                 "regex": "^(?:(?:\\.\\./)+|@renderer/app/)trail/(?!index$).+",
                 "message": "trail/ is a page folder: import from src/renderer/app/trail/index.ts (as \"../trail\"), exporting there what you need, never from the files inside it."
+              },
+              {
+                "regex": "^(?:(?:\\.\\./)+|@renderer/app/)where-atlas-runs/(?!index$).+",
+                "message": "where-atlas-runs/ is a page folder: import from src/renderer/app/where-atlas-runs/index.ts (as \"../where-atlas-runs\"), exporting there what you need, never from the files inside it."
               },
               {
                 "regex": "^(?:(?:\\.\\./)+|@renderer/app/)work/(?!index$).+",

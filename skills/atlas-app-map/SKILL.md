@@ -60,6 +60,8 @@ This Mac.
   Glances on a Mac.
 - `settings/permissions`: Settings › This Mac (a Mac): every permission macOS gives Atlas and the
   apps it asks for (Contacts, Notes, Mail, Messages).
+- `settings/where`: Settings › Where Atlas runs (the desktop app): which computer Atlas runs on,
+  connecting to Atlas on another computer by its connect code, and Use this Mac.
 - `settings/updates`: Settings › Updates.
 - `what-atlas-knows`: What Atlas knows: memory.
 - `what-atlas-did`: What Atlas did: everything Atlas did.
