@@ -1,4 +1,4 @@
-// A settled card in a chat shrinks to its settled line (GLOSSARY: Settled line): its icon and
+// A settled card in a chat shrinks to its settled line: its icon and
 // source, an outcome pill (green done, red failed, grey denied or put aside), a short detail, its
 // follow-up keys, and a toggle that opens the whole card again, read-only. A card still going, or
 // stuck with Try again, stays whole.

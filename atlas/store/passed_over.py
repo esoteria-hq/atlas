@@ -1,5 +1,5 @@
-"""What source readers saw and deliberately did not keep as an Observation, and why (GLOSSARY:
-Passed over): Promotions, spam, the bin, junk, a draft, an Echo of Atlas's own send, a shared
+"""What source readers saw and deliberately did not keep as an Observation, and why:
+Promotions, spam, the bin, junk, a draft, an Echo of Atlas's own send, a shared
 drive's own change, a webhook delivery to a routine not switched on, a reader's first read, an
 email Atlas couldn't record, set aside so the mail after it still comes.
 Written in the transaction that moves the reader past it where the reader has one, so the record

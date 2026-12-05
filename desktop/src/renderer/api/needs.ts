@@ -51,7 +51,7 @@ export type Need =
       at: number;
       from: "approval";
       part: CardPart;
-      /** A card group's cards (GLOSSARY: Card group), `part` first: one thing to the user, decided
+      /** A card group's cards, `part` first: one thing to the user, decided
        * with one press. Absent for a card of its own. */
       group?: CardPart[];
       /** The blocker that holds this failed or waiting card (R70, V17): the key of the lost

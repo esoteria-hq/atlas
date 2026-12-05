@@ -48,7 +48,7 @@ type OpenItemTracking = Literal["active", "paused", "stopped"]
 
 
 class ExecutionCard(BaseModel):
-    """The work behind Atlas cards (GLOSSARY: Atlas card): its result card's heading (`title`)
+    """The work behind Atlas cards: its result card's heading (`title`)
     and message (`communication`), its stuck reason and fix, and the approval cards and questions
     it prepared, each its own card. Atlas writes nearly all of it; the engine checks it."""
 
@@ -96,7 +96,7 @@ class ExecutionCard(BaseModel):
     id: str
     routine_id: str | None
     origin: ExecutionOrigin
-    # A status card (GLOSSARY): it only says how Atlas's own work went (a routine's missed run,
+    # A status card: it only says how Atlas's own work went (a routine's missed run,
     # work that ended early, the Open-items move, a login card). It is no Finding, so Home's
     # Today's output leaves it out; What Atlas did keeps it, and one that needs the user still
     # shows where Home lists what holds Atlas up.

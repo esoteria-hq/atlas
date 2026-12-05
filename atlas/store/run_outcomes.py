@@ -1,4 +1,4 @@
-"""How a proactive run ended for the user (GLOSSARY: Run outcome), decided as it ends from its
+"""How a proactive run ended for the user, decided as it ends from its
 ending, its task's card and that card's holds, and the card refusals in its Trace: card shown,
 card held (and which hold), card refused (the last refusal), quiet (its last private reply),
 waiting, fenced (why the work was stopped before anyone saw it), stopped, failed or stuck. Chat

@@ -1,4 +1,4 @@
-// The cards one of Atlas's calls asks for under its reply in a chat (GLOSSARY: Asked card): the
+// The cards one of Atlas's calls asks for under its reply in a chat: the
 // Saved-login row, Connect card, MCP App card, Secure Form and Secret request card. For each, how a
 // chat's cards are read and kept live, and when one is still asking, which puts its call under the
 // run going (`askedCardOf`). `useLiveCards` is the one live list for these five and for any chat

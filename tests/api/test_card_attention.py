@@ -1,7 +1,7 @@
 """Not now sets a card aside until 8am the next morning in the rep's time zone, Dismiss removes it
 for good (a result's Dismiss takes its approval cards along) and What Atlas did brings it back; an
 untouched result leaves Home at the end of its working day, a day after it came with no time zone
-saved, and stays in What Atlas did (GLOSSARY: Card attention). The approval cards' own:
+saved, and stays in What Atlas did. The approval cards' own:
 `test_card_attention_reviews.py`."""
 
 import json

@@ -1,4 +1,4 @@
-// The saved-login row in a chat (GLOSSARY: Saved-login row): a fill of a saved login is a row
+// The saved-login row in a chat: a fill of a saved login is a row
 // under Atlas's reply with the site, "Saved login · {username}" and a pill (Filling…, Filled,
 // Failed), with no keys. A Vault login on a website it isn't saved for asks first, a small card
 // with the lookalike warning under it and Don't allow · Allow; once answered it shows the fill's

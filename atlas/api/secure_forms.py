@@ -1,4 +1,4 @@
-"""Secure Forms over the socket (GLOSSARY: Secure Form): `secure_form.list`, `.submit`,
+"""Secure Forms over the socket: `secure_form.list`, `.submit`,
 `.dismiss` and `.on_screen`, and the `secure_form.card` event.
 
 Submit carries the user's values on its own request, never in the chat's messages: they become

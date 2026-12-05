@@ -3,7 +3,7 @@
 Writing first, the proactive tools and Open items, a card of Atlas's own work, what work nobody asked for may do, proactive questions and initial discovery. Moved from `atlas/tools/AGENTS.md`.
 
 `SetWritingFirst` (`writing_first.py`) saves the user's word on Atlas writing to them first
-(GLOSSARY: Writing first) as config.yaml's `writing_first:`: `hours` (start and end, HH:MM on their
+ as config.yaml's `writing_first:`: `hours` (start and end, HH:MM on their
 clock; one end given alone keeps the other as saved) and `notifications_a_day`; a field left out
 keeps what is saved, null clears it, and every call returns what is saved after it with the
 default number apart (`default_notifications_a_day`) and two lines Atlas follows:

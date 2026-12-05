@@ -73,8 +73,8 @@ async function openLongChat(
   await openFromRail("Acme");
   // It opens at its newest message, shown once the chat has scrolled there.
   const last = messages.at(-1)?.[1] ?? "";
-  await eventually(async () => {
-    const shown = await message(last);
+  await eventually(() => {
+    const shown = messageNow(last);
     expect(shown).toBeVisible();
     expect(onScreen(shown)).toBe(true);
   });
@@ -93,9 +93,9 @@ function newestPageOf(engine: FakeEngine, turns: number) {
  * the user's to the list, which takes the page back to its end and keeps following it. */
 const scrollToRead = (top: number, words: string) =>
   eventually(async () => {
+    // eslint-disable-next-line tests/wait-reads-at-once -- the scroll is tried again with its check
     await scrollPageTo(top);
-    const found = within(sessionLog()).getByText(words).closest("article");
-    if (!found) throw new Error(`No message says ${words}`);
+    const found = messageNow(words);
     if (showsEnd(page())) throw new Error("The list took the page back to its end");
     return found;
   });
@@ -103,13 +103,15 @@ const scrollToRead = (top: number, words: string) =>
 /** The messages the log drew. */
 const drawn = () => [...sessionLog().querySelectorAll("article")];
 
-/** The message saying `words`, drawn. */
-const message = (words: string) =>
-  eventually(() => {
-    const found = within(sessionLog()).getByText(words).closest("article");
-    if (!found) throw new Error(`No message says ${words}`);
-    return found;
-  });
+/** The message saying `words`, drawn now, read at once. */
+function messageNow(words: string) {
+  const found = within(sessionLog()).getByText(words).closest("article");
+  if (!found) throw new Error(`No message says ${words}`);
+  return found;
+}
+
+/** The message saying `words`, once drawn. */
+const message = (words: string) => eventually(() => messageNow(words));
 
 /** Where a message starts on the screen (px from its top). */
 const topOf = (element: Element) => element.getBoundingClientRect().top;
@@ -175,9 +177,7 @@ describe("a long chat", () => {
     await user.type(messageBox(), "Did the renewal move?{Enter}");
     await engine.nextRun();
 
-    await eventually(async () =>
-      expect(onScreen(await message("Did the renewal move?"))).toBe(true),
-    );
+    await eventually(() => expect(onScreen(messageNow("Did the renewal move?"))).toBe(true));
   });
 
   it("leaves the user where they are when they've scrolled up to read", async () => {
@@ -207,7 +207,7 @@ describe("a long chat", () => {
         null,
       ),
     );
-    await eventually(async () => expect(topOf(await message("Question 30"))).toBe(readingAt));
+    await eventually(() => expect(topOf(messageNow("Question 30"))).toBe(readingAt));
     expect(await message("Question 30")).toHaveAttribute("aria-posinset", "61");
     expect(await message("Question 30")).toHaveAttribute("aria-setsize", "260");
   });
@@ -227,10 +227,8 @@ describe("a long chat", () => {
 
     await engineDoes(() => engine.atlasSaid("acme", "Acme signed the renewal."));
 
-    await eventually(async () =>
-      expect(await message("Question 10")).toHaveAttribute("aria-setsize", "61"),
-    );
-    await eventually(async () => expect(topOf(await message("Question 10"))).toBe(30));
+    await eventually(() => expect(messageNow("Question 10")).toHaveAttribute("aria-setsize", "61"));
+    await eventually(() => expect(topOf(messageNow("Question 10"))).toBe(30));
   });
 
   it("keeps the message the user reads in place when earlier ones make a short chat long", async () => {
@@ -247,10 +245,8 @@ describe("a long chat", () => {
 
     await user.click(within(sessionLog()).getByRole("button", { name: "Show earlier messages" }));
 
-    await eventually(async () =>
-      expect(await message("Question 15")).toHaveAttribute("aria-setsize", "70"),
-    );
-    await eventually(async () => expect(topOf(await message("Question 15"))).toBe(30));
+    await eventually(() => expect(messageNow("Question 15")).toHaveAttribute("aria-setsize", "70"));
+    await eventually(() => expect(topOf(messageNow("Question 15"))).toBe(30));
     expect(await message("Question 15")).toHaveAttribute("aria-posinset", "31");
   });
 

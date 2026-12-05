@@ -1,7 +1,7 @@
 // The Status line beside the moving orb while Atlas works in a chat: Atlas's own
 // line or the engine's phrase for a kind of step, shown as "Checking your calendar…", the orb alone
 // for plain work, each line held at least 800 ms, kept while the user sends a follow-up, and gone
-// with the orb when the turn ends (GLOSSARY: Status line).
+// with the orb when the turn ends.
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";

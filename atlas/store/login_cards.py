@@ -1,4 +1,4 @@
-"""Login cards (GLOSSARY: Login card; docs/specs/2026-10-29-cloud-computer.md, Routines and logins):
+"""Login cards (docs/specs/2026-10-29-cloud-computer.md, Routines and logins):
 the Atlas card a routine's, Atlas's own or an event's run leaves on Approvals when a site's sign-in
 ran out and saved sign-ins don't pass it. Such a run never fills a Vault secret or shows a Secure
 Form itself, and never waits: it leaves the card and finishes the rest of its work.

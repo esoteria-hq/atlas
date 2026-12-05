@@ -2,8 +2,8 @@
 
 Each account's permission level and how a call finds its account, Auto Review (which tools it checks, Allow once, blocks and receipts) and the "Add rule?" card. Moved from `atlas/tools/AGENTS.md`.
 
-- Each connected account's action carries the user's permission level (GLOSSARY: Permission
-  level; `.scratch/approvals-auto-review/` ticket 02). An action is an operation, not a tool:
+- Each connected account's action carries the user's permission level.
+  An action is an operation, not a tool:
   `connector_actions` lists an account's rows from the rows Atlas's tools declare where they
   register (`register(row=(label, effect))`, `registry.row_of`: required of every tool that
   `needs` an `Account`, which fails as it registers without one; `row=None` for the generic app
@@ -47,7 +47,7 @@ Each account's permission level and how a call finds its account, Auto Review (w
   Review and on Always allow with no review; Needs approval keeps its raw request card. `store.permission_levels.drafts_off` is what the send
   tools read for Drafts off (`action_decision.sends`).
 
-- Auto Review (GLOSSARY; `.scratch/approvals-auto-review/` ticket 04) checks a call
+- Auto Review checks a call
   that would run with no card, after the floor and the level, only on Auto-review (or no account's
   action). It is always on: there is no switch. Which tools: each declares it
   (`Effects.auto_review`; `auto_review_calls` describes them: the tools whose own

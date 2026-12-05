@@ -341,7 +341,7 @@ class BrowserSend(BaseModel):
 
 
 class AppItem(BaseModel):
-    """The thing in one of the rep's apps a card is about (GLOSSARY: App item), as the engine
+    """The thing in one of the user's apps a card is about, as the engine
     read it from what the app sent, never from the model: "On ENG-412 · API key for staging"."""
 
     model_config = ConfigDict(extra="forbid")
@@ -437,7 +437,7 @@ class CardRateLimited(BaseModel):
 class FailedBefore(BaseModel):
     """When (Unix seconds) and through which connection a returned card was turned back.
 
-    GLOSSARY: Returned card. The connection needed reconnecting; the card's old yes is spent, so it
+    The connection needed reconnecting; the card's old yes is spent, so it
     goes only on a new one."""
 
     model_config = ConfigDict(extra="forbid")
@@ -672,7 +672,7 @@ class ApprovalCard(BaseModel):
     # What became of it, decided by the engine: its state, its pill's and settled line's words
     # and the reason behind them. On every card this engine sends; null from an older engine.
     outcome: CardOutcome | None = None
-    # Its card group (GLOSSARY: Card group): the cards sharing this value (the same kind of
+    # Its card group: the cards sharing this value (the same kind of
     # action, in the same account, from the same chat or piece of work) show as one card whose
     # Allow all or Send all decides them together (`approval.decide_all`). Null on a card that
     # keeps a card of its own: one the floor keeps, money and credits, a click-only card.

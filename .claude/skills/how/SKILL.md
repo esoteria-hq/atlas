@@ -11,8 +11,8 @@ the level of a senior engineer onboarding onto a subsystem: enough to build a wo
 not so much that it reads like annotated source code.
 
 Explorers are `Explore` subagents. The explainer is a `general-purpose` subagent told to read only
-and not edit files. All run on the session's model. Start with the area's `AGENTS.md` (the table
-in the root `AGENTS.md` names each one); it is the fastest map.
+and not edit files. All run on the session's model. Start with the area's `AGENTS.md` (the root `AGENTS.md`
+links each one); it is the fastest map.
 
 ## 1. Assess complexity
 

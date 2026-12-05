@@ -1,4 +1,4 @@
-"""Each computer's Execution setting (GLOSSARY: Execution setting), "Execution on this
+"""Each computer's Execution setting, "Execution on this
 computer": whether Atlas may run commands that change that computer, asked every time (the
 default, for a computer with no row), always allowed, or never. Only the user writes it: in
 Settings, or with Always allow or Never on a command's card

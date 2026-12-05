@@ -1,4 +1,4 @@
-// The Secret request card (GLOSSARY: Secret): Atlas asks the user for an
+// The Secret request card: Atlas asks the user for an
 // API key or token a command on the cloud computer needs, and the user pastes it into a masked box.
 // It is an asked card under the reply whose request_secret step asked (`AskedCards.tsx`). The
 // value lives only in this card's own state while typed: Submit sends it on its own request

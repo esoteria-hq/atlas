@@ -345,7 +345,7 @@ V20), as Ramp asks nobody, its key naming the amount (the engine's `yes_key`, "B
 its title, its body already naming what, from whom and with what card; then why it ended, or once paid what the site said, the confirmation page's words and
 its picture (`approval.picture`). In a chat a paid purchase, or a paid Sales quote once its work is
 done and it charged something, is followed under its settled line by its receipt card
-(GLOSSARY: Receipt card; `ReceiptCard.tsx`, after `ChatCard` in `session/ReplyView.tsx`):
+(`ReceiptCard.tsx`, after `ChatCard` in `session/ReplyView.tsx`):
 "Receipt" with the purchase card's worth tag and the time, a thumbnail (the confirmation page's
 picture), the item (a quote's summary), "Paid {amount} · {paid_with} · Order {order}" from the
 purchase's `receipt` (a quote's "Paid {charged} · Atlas balance"), a missing order left out, and

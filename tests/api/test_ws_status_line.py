@@ -1,6 +1,6 @@
 """While Atlas works in a chat, the Status line beside the orb says what it is doing: the phrase
 its SetStatus set, which stands until its next one, or else a phrase for the kind of step it runs,
-never a tool's name. The line is cleared when the turn ends (GLOSSARY: Status line)."""
+never a tool's name. The line is cleared when the turn ends."""
 
 import pytest
 from fastapi.testclient import TestClient

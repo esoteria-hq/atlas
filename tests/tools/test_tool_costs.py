@@ -79,12 +79,18 @@ def test_a_tool_that_spends_credits_says_so(name: str) -> None:
     module = inspect.getmodule(_handler(name))
     web = module is not None and TAVILY in inspect.getsource(module)
     if paid_read or web or _reaches(name, SPENDS):
-        assert spends_credits(name), f"{name} spends credits but isn't registered as doing so"
+        assert spends_credits(name), (
+            f"{name} spends credits but isn't registered as doing so: register it with "
+            "spends_credits=True"
+        )
 
 
 @pytest.mark.parametrize("name", sorted(registered_names()))
 def test_a_tool_that_publishes_a_file_says_so(name: str) -> None:
-    assert makes_file(name) == _reaches(name, PUBLISHES), name
+    assert makes_file(name) == _reaches(name, PUBLISHES), (
+        f"{name}: register it with makes_file=True exactly when a call of it publishes a file "
+        "for download"
+    )
 
 
 def test_atlas_lookups_spend_only_on_their_paid_operations() -> None:

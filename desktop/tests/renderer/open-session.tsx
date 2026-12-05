@@ -37,8 +37,8 @@ export async function openFromRail(title: string) {
   await engineDoes(() => undefined);
 }
 
-/** Opens a card settled in a chat from its settled line to the whole card (GLOSSARY: Settled
- * line); the line must be on screen already. */
+/** Opens a card settled in a chat from its settled line to the whole card;
+ * the line must be on screen already. */
 export async function openSettled(card: HTMLElement) {
   fireEvent.click(within(card).getByRole("button", { name: "Show the card" }));
   await engineDoes(() => undefined);

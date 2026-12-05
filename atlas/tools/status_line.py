@@ -2,7 +2,7 @@
 when Atlas set none: every tool is one kind of work (its namespace's, unless it
 declares its own where it registers), each kind has a few phrases ("is digging around" for a web
 search), and none is ever a tool's name. Plain thinking, with no step, shows the moving orb alone.
-A leaf the tool and the harness (through the registry) share (GLOSSARY: Status line)."""
+A leaf the tool and the harness (through the registry) share."""
 
 from __future__ import annotations
 

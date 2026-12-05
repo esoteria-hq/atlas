@@ -702,7 +702,7 @@ def _owed(owed: Mapping[str, Any], top: Mapping[str, Any], today: date) -> PageO
 
 def _lapsed(top: Mapping[str, Any], due: str | None, today: date) -> bool:
     """A step has lapsed after `_LAPSED_DAYS` with nothing between them, unless its due date is
-    still ahead: no longer pushed as next, only picking the thread back up (GLOSSARY.md, Lapsed)."""
+    still ahead: no longer pushed as next, only picking the thread back up."""
     quiet = _days_quiet(top, today)
     ahead = due is not None and date.fromisoformat(due) >= today
     return quiet is not None and quiet >= _LAPSED_DAYS and not ahead

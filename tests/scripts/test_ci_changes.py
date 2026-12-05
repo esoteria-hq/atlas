@@ -21,7 +21,7 @@ def test_a_change_to_docs_and_the_developers_skills_runs_no_test_job() -> None:
         ".claude/skills/full-send/SKILL.md",
         ".claude/skills/poteto-mode/scripts/worktree-audit.sh",
         "AGENTS.md",
-        "GLOSSARY.md",
+        "CONTRIBUTING.md",
         "atlas/tools/AGENTS.md",
         "infra/server/AGENTS.md",
     ]

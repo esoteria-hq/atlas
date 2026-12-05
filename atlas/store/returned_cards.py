@@ -1,4 +1,4 @@
-"""Returned cards (GLOSSARY: Returned card): a draft or held action whose send its connection turned
+"""Returned cards: a draft or held action whose send its connection turned
 back, because the connection needs reconnecting, waits for the user's yes again instead of failing,
 marked with when and through which connection; the yes it went on is spent and the rule its Send
 carried dropped, so it never goes on the old yes. While a card's connection needs reconnecting,

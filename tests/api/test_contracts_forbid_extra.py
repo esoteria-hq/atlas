@@ -33,11 +33,11 @@ PROVIDER_ENVELOPES = frozenset(
 )
 
 
-def _named(model: type[BaseModel]) -> str:
+def named(model: type[BaseModel]) -> str:
     return f"{model.__module__.removeprefix(contracts.__name__ + '.')}.{model.__qualname__}"
 
 
-def _contract_models() -> Iterator[type[BaseModel]]:
+def contract_models() -> Iterator[type[BaseModel]]:
     for found in pkgutil.iter_modules(contracts.__path__):
         module = importlib.import_module(f"{contracts.__name__}.{found.name}")
         for value in vars(module).values():
@@ -65,7 +65,7 @@ def _models_in(
 def reachable() -> set[type[BaseModel]]:
     """Every model in `contracts/`, and every model their fields hold, wherever it is defined."""
     seen: set[type[BaseModel]] = set()
-    waiting = list(_contract_models())
+    waiting = list(contract_models())
     while waiting:
         model = waiting.pop()
         if model not in seen:
@@ -78,12 +78,12 @@ def reachable() -> set[type[BaseModel]]:
 def test_every_atlas_contract_model_forbids_extra_fields() -> None:
     models = reachable()
     lenient = sorted(
-        _named(model)
+        named(model)
         for model in models
-        if model.model_config.get("extra") != "forbid" and _named(model) not in PROVIDER_ENVELOPES
+        if model.model_config.get("extra") != "forbid" and named(model) not in PROVIDER_ENVELOPES
     )
 
-    assert {_named(model) for model in models} >= PROVIDER_ENVELOPES, "an envelope that is gone"
+    assert {named(model) for model in models} >= PROVIDER_ENVELOPES, "an envelope that is gone"
     assert lenient == [], (
         f"Contract models that take fields they don't name: {lenient}. Give each"
         ' `model_config = ConfigDict(extra="forbid")`; only a signed provider envelope, which'

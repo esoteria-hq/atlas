@@ -222,7 +222,11 @@ def test_every_tool_that_reaches_an_account_or_a_mac_says_what_it_needs() -> Non
         if not registered[name][1] and name not in _NEED_NOTHING
     )
     assert len(checked) > 60
-    assert undeclared == []
+    assert undeclared == [], (
+        f"{undeclared} reach an account or a Mac but declare no needs=: register each with "
+        "needs=Account(<kind>) or needs=OnTheMac(...), with its row= on the Connectors page for an "
+        "Account, or add it to _NEED_NOTHING here with why."
+    )
 
 
 def test_a_tool_that_keeps_atlas_own_rows_needs_nothing_connected(

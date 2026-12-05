@@ -1,6 +1,7 @@
 ---
 name: benchmark-checklist
 description: "Vet a measured number (limiter, tuning, limits, errors, repeatability, relevance, and whether the work happened) before you report or act on it. Use when you run a benchmark, or report a speedup, a regression, a CI or test time, a cache or token rate, or an eval result you measured."
+disable-model-invocation: true
 ---
 
 # Benchmark checklist

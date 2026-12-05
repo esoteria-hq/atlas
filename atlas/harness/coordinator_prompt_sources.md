@@ -1,5 +1,7 @@
 # The Coordinator's prompts: what each says and why
 
+Prompt modules: `coordinator_prompt.py`.
+
 The Coordinator's run (deciding on reports) and its hourly round read prompts in v2's
 style (`coordinator_prompt.py`, built through `subagent_prompt.build`), as
 `.scratch/atlas-harness-v2/spec.md` ("Other runs → The Coordinator") and issue 24 ask. What the

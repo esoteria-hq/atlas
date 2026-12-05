@@ -796,7 +796,7 @@ export interface BrowserSend {
   fields: PageField[];
 }
 
-/** The thing in one of the rep's apps a card is about (GLOSSARY: App item), as the engine */
+/** The thing in one of the user's apps a card is about, as the engine */
 export interface AppItem {
   app: string;
   title: string;
@@ -1769,7 +1769,7 @@ export interface CardDecisionStatusResult {
   problem?: string | null;
 }
 
-// atlas.api.contracts.card_groups: Card groups on the wire (GLOSSARY: Card group;
+// atlas.api.contracts.card_groups: Card groups on the wire
 
 export type GroupKind =
   | "email.send"
@@ -1951,7 +1951,7 @@ export interface SecretRequestResult {
   request: SecretRequest;
 }
 
-// atlas.api.contracts.coding_jobs: The coding job card on the wire (GLOSSARY: Coding job): under the latest message
+// atlas.api.contracts.coding_jobs: The coding job card on the wire: under the latest message
 
 export type CodingJobState =
   "waiting" | "starting" | "working" | "done" | "failed" | "stopped" | "unknown";
@@ -2333,7 +2333,7 @@ export interface ScreenControlResult {
   continuation?: ScreenContinuation;
 }
 
-// atlas.api.contracts.connect_cards: The Connect card on the wire (GLOSSARY: Connect card): in a chat, Atlas asks the user to connect
+// atlas.api.contracts.connect_cards: The Connect card on the wire: in a chat, Atlas asks the user to connect
 
 export type ConnectCardState = "waiting" | "connected" | "not_now";
 
@@ -3646,7 +3646,7 @@ export type StuckFix = "connect" | "take_over" | "try_again";
 
 export type OpenItemTracking = "active" | "paused" | "stopped";
 
-/** The work behind Atlas cards (GLOSSARY: Atlas card): its result card's heading (`title`) */
+/** The work behind Atlas cards: its result card's heading (`title`) */
 export interface ExecutionCard {
   financial?: FinancialView | null;
   needs_you?: boolean;
@@ -4152,7 +4152,7 @@ export interface ImessageActivityResult {
   more: boolean;
 }
 
-// atlas.api.contracts.info_cards: Info cards on the wire (GLOSSARY: Info card): what Atlas found, shown under its reply in a chat
+// atlas.api.contracts.info_cards: Info cards on the wire: what Atlas found, shown under its reply in a chat
 
 /** News Atlas read: "Acme raises $40M Series C", from TechCrunch. */
 export interface HeadlineCard {
@@ -4952,7 +4952,7 @@ export interface FilesWriteResult {
   trashed: string[];
 }
 
-// atlas.api.contracts.mcp_apps: MCP App cards on the wire (GLOSSARY: MCP App card): the app a custom or hosted MCP tool answered
+// atlas.api.contracts.mcp_apps: MCP App cards on the wire: the app a custom or hosted MCP tool answered
 
 /** An app's page as its server served it, and the https origins it declared: those it reaches */
 export interface McpAppPage {
@@ -6930,7 +6930,7 @@ export interface RoutineScheduleParams {
   unbounded?: boolean;
 }
 
-/** Why a routine the user set up is stuck, and its one fix (GLOSSARY: Stuck routine): */
+/** Why a routine the user set up is stuck, and its one fix: */
 export interface RoutineStuck {
   reason: string;
   fix: "connect" | "take_over" | "try_again" | "answer";
@@ -7131,7 +7131,7 @@ export interface ProfileEventFrame {
 
 export type ServerFrame = RpcSuccess | RpcFailure | EventFrame | ProfileEventFrame;
 
-// atlas.api.contracts.saved_logins: The saved-login row on the wire (GLOSSARY: Saved-login row): a chat's `browser_fill` filling a
+// atlas.api.contracts.saved_logins: The saved-login row on the wire: a chat's `browser_fill` filling a
 
 export type SavedLoginState = "asking" | "filling" | "filled" | "failed" | "declined" | "ended";
 
@@ -7176,7 +7176,7 @@ export interface SavedLoginResult {
   row: SavedLoginRow;
 }
 
-// atlas.api.contracts.secure_forms: The Secure Form on the wire (GLOSSARY: Secure Form): a run asks the user to type private
+// atlas.api.contracts.secure_forms: The Secure Form on the wire: a run asks the user to type private
 
 export type SecureFormState =
   "waiting" | "uncertain" | "filled" | "declined" | "on_screen" | "ended";

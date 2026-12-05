@@ -188,7 +188,7 @@ function eachDealOnce(worths: readonly (Worth | undefined)[]): Worth[] {
   });
 }
 
-/** A card group's figure (GLOSSARY: Card group): the figures its cards show added, each deal
+/** A card group's figure: the figures its cards show added, each deal
  * once, so its tag never says less or more than its cards. None when no card has a figure, or
  * when the figures mix currencies, books or cadences, which are never added: the head then shows
  * none and each card opened its own. */

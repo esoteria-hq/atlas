@@ -1,4 +1,4 @@
-"""Secure Forms (GLOSSARY: Secure Form): what a run asked the user to type into its cloud
+"""Secure Forms: what a run asked the user to type into its cloud
 computer's page, and how each form ended. Each waits until the user fills it (Submit), declines it
 (Dismiss), does it on the Screen themselves, or the work it was asked for ends; any of these
 settles it once. The values typed never reach this table: the engine holds them in memory only

@@ -1,5 +1,5 @@
 // A card's Details: the fold its face's quiet fields open into above its keys (`CardFold`), and
-// Details in place, one Escape folding it (GLOSSARY: Details).
+// Details in place, one Escape folding it.
 import {
   createContext,
   type ReactNode,
@@ -45,7 +45,7 @@ export function CardFoldScope({ children }: { children: ReactNode }) {
   return <CardFold value={{ open, setOpen, panel, setPanel, count, add, id }}>{children}</CardFold>;
 }
 
-/** The exact request behind a card (GLOSSARY: Details): the app call, the command, the request
+/** The exact request behind a card: the app call, the command, the request
  * sent, folded until the user opens it. Its toggle is a button, so a keyboard and a screen reader
  * reach it by name and hear whether it is open. */
 /** What a card keeps under Details at its foot's left, as an approval card's folded fields are

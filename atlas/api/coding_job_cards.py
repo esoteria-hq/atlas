@@ -1,4 +1,4 @@
-"""Coding job cards over the socket (GLOSSARY: Coding job): `coding_job.list`, the `coding_job.card`
+"""Coding job cards over the socket: `coding_job.list`, the `coding_job.card`
 event, published to the chat that launched the job and each chat watching it whenever how it
 stands changes (`store.coding_jobs.show_changes_with`: its launch, a read of its receipt, its end,
 the user's Stop, its pull request moving on GitHub), `coding_job.stop`, the card's Stop, and

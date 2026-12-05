@@ -21,7 +21,7 @@ Spawn three `general-purpose` adversaries in one message, each with `isolation: 
 branch head. Commit or write a patch of any uncommitted changes first, and tell each adversary how
 to apply it. Give each a different angle so they don't find the same thing three times: for
 example, inputs and edge cases; concurrency, retries and restarts; and the user's path in the real
-app with `verify-atlas`. Each gets the scope, the intent and this brief:
+app with verify-atlas (read `.claude/skills/verify-atlas/SKILL.md` and follow it). Each gets the scope, the intent and this brief:
 
 > Break this change. Prove each finding with a run against the real code, such as a failing test
 > (`scripts/test.sh <paths>`), a repro script, a `verify-atlas` run, or command output that shows

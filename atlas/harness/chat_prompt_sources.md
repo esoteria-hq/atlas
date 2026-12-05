@@ -1,5 +1,7 @@
 # The chat prompt: changes from the v2 artifact
 
+Prompt modules: `chat_instructions.py`, `chat_sections.py`, `compose_instructions.py`, `slim_chat_prompt.py`.
+
 The user's chat, which talks through SendToUser, reads the "Atlas System Prompt v2" artifact's
 prompt (`chat_instructions.py`, words in `chat_sections.py`): its sections in the artifact's
 order, brought up to date with main, with Atlas's own sections written in (below)

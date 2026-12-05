@@ -430,7 +430,7 @@ _ENDED_REFUSALS: dict[RoutineEnd, str] = {
 
 
 async def fix(connection: Connection, params: RoutineFixParams) -> RoutineFixResult:
-    """The user fixed the stuck routine (GLOSSARY: Stuck routine): their answer goes to the
+    """The user fixed the stuck routine: their answer goes to the
     Coordinator, which writes it into the instruction; any other fix clears it. Either way it runs
     once at once. Refused when it isn't stuck, or isn't waiting on an answer when given one."""
     database = connection.database

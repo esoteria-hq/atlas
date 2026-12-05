@@ -1,5 +1,5 @@
-// The Connect card in a chat (GLOSSARY: Connect card;
-// docs/adr/2026-10-22-a-connect-card-is-a-row-under-the-answer.md): Atlas's offer to connect the app
+// The Connect card in a chat (docs/adr/2026-10-22-a-connect-card-is-a-row-under-the-answer.md):
+// Atlas's offer to connect the app
 // that would do the user's request, or do it clearly better, under its answer: the app's
 // mark, its name with its shelf and what Atlas reads there, and Connect (no Not now: the user's next
 // message answers it, as every chat card): the app's sign-in started from here, in the browser, so

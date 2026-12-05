@@ -1,4 +1,4 @@
--- A Secure Form (GLOSSARY: Secure Form): a run asks the user to type private values that go
+-- A Secure Form: a run asks the user to type private values that go
 -- straight into fields on its cloud computer's page. The row holds what the card shows and how it
 -- ended, never a value: those stay in the engine's memory (atlas/store/secure_forms.py).
 CREATE TABLE secure_forms (

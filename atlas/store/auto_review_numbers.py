@@ -1,4 +1,4 @@
-"""Auto Review's numbers since a time (GLOSSARY: Auto Review; the ADR's "a bad reviewer shows up in
+"""Auto Review's numbers since a time (the ADR's "a bad reviewer shows up in
 the numbers"): every review is recorded, an ALLOW in its run's Trace alone (an `auto_review` entry,
 `harness.auto_review`) and a block or a failed review also in `auto_review_blocks`, with what the
 user then did on the card it brought them (Allow once, Always allow or Send: allowed; Deny or

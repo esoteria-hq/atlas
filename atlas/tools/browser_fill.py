@@ -8,7 +8,7 @@ for fills one (`users_chat.user_is_there`): their own chat, or a login card's si
 Continue started; any other run is refused before a value leaves the Vault, whatever its toolset
 offers (Routines and logins).
 
-The chat shows the fill as a saved-login row (`saved_login_fills`, GLOSSARY: Saved-login row).
+The chat shows the fill as a saved-login row (`saved_login_fills`).
 On a page whose origin isn't one the login is saved for, nothing is typed. In a login card's
 sign-in work the model is told to ask with the Secure Form; in a chat the row asks the user
 "Also use your … login on …?" and the run ends; their Allow adds the site to the login and fills

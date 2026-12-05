@@ -16,7 +16,6 @@ const isMain = (url) => url.startsWith("file://") && url.endsWith("/out/renderer
 /** Why this run can't be explored, or null. Random clicks press Send and Connect, so only a run
  * whose model and suppliers are scripted, off the user's screen, is safe to hand to Bombadil. */
 export function exploreRefusal(state, platform) {
-  if (state.website) return "explore drives the desktop app; a website run has its own browser";
   if (state.kept !== undefined)
     return `explore never drives a kept profile ("${state.kept}"): its real accounts would get the clicks`;
   if (!scriptedFixture(state.fixture))

@@ -1,4 +1,4 @@
-// A Result's words on Home (GLOSSARY: Result; .scratch/home-today-output/issues/02): what kind of
+// A Result's words on Home: what kind of
 // thing it was and the app it acted in ("Email · Gmail"), what happened there ("Sent"), what let
 // it go (without asking, or because the user asked for it), whether the user can ask to be asked
 // first next time, and the Ask first rule that key saves, naming the action and whom it reached.

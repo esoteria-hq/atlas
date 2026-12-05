@@ -21,7 +21,7 @@ const twMerge = extendTailwindMerge({
       ],
       spacing: ["sheet"],
       radius: ["paper", "paper-2", "sheet", "inset"],
-      shadow: ["lift", "pop"],
+      shadow: ["lift", "pop", "sheet", "raise", "card", "line", "edge", "ask", "ask-lit"],
     },
   },
 });

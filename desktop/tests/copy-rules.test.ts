@@ -77,8 +77,8 @@ describe("the rules can't become loopholes", () => {
 });
 
 // What the app says, in the renderer and in main's answers (a refusal reaches the user on Home and
-// Atlas's model alike), never calls the user "the rep": GLOSSARY.md names them the user, and copy
-// speaks to them or plainly says what to do.
+// Atlas's model alike), never calls the user "the rep" (allow-word: rep), and copy speaks to them
+// or plainly says what to do.
 const MAIN = join(__dirname, "..", "src", "main");
 const SPOKEN = [
   ...FILES.map((file) => join("src", "renderer", file)),

@@ -89,6 +89,7 @@ it("reads the followed pages once again after the connection comes back", async 
 
   engine.drop();
   await eventually(async () => {
+    // eslint-disable-next-line tests/wait-reads-at-once -- moves the fake clock on until the socket is back
     await after(1_000);
     expect(engine.sockets.length).toBe(2);
   });

@@ -35,7 +35,7 @@ export interface NeedsSummary {
   ringing: string[];
   /** Every other approval card waiting (Today, Whenever): its notice stays in the window. */
   quiet: string[];
-  /** Each card group's cards (GLOSSARY: Card group): one thing to the user, so of each group's
+  /** Each card group's cards: one thing to the user, so of each group's
    * notices only the first rings. */
   together?: string[][];
 }

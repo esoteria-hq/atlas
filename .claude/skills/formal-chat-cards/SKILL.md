@@ -1,6 +1,7 @@
 ---
 name: formal-chat-cards
-description: "Check a change to how one chat card (a draft, or a held action's approval card) is decided, carried out, tried again and told to Atlas against the TLA+ model in formal/chat_cards. Use when `scripts/formal.py covers` names chat card code, when changing ApprovalDesk's decide, typed_yes, dismiss, _execute, _try_again, _look_again, carry_on or turn_ended, chat_wakes, failed_cards, checked_sends' looks, approvals.settle_interrupted, settle_unknown or unheard, or how a turn takes card outcomes or ends (conversation_notes, loop._turns, Agent._task_events), or when asked whether a card can send twice, go after a Deny, or leave Atlas untold."
+description: "Check a change to how one chat card is decided, carried out, tried again and told to Atlas against the TLA+ model in formal/chat_cards. Use when `scripts/formal.py covers` names it, or when asked whether a card can send twice, go after a Deny, or leave Atlas untold."
+disable-model-invocation: true
 ---
 
 # The chat cards model
@@ -13,7 +14,7 @@ again; Atlas setting it aside (an expiry, Stop, the user's next message on a hel
 unknown, the user's answer to "Did this go through?"; the chat's turns hearing the outcome; a
 restart; Forget everything. TLC checks every order of those steps for one card of each kind, three
 yeses, two messages from the user and two restarts. A card group's one press is
-`formal/card_group_press` (`/formal-card-group-press`), not this model.
+`formal/card_group_press` (`.claude/skills/formal-card-group-press/SKILL.md`), not this model.
 
 The properties, in the user's words:
 
@@ -72,7 +73,7 @@ applies each break in `breaks.json` and expects TLC to report the property it na
 TLC prints the shortest trace to the bad state. Retell it to the user as its steps in order,
 one line each, named after the function or event below, with the card and the chat after each in
 plain words (the card's status, whether a try is under way or may still land, whether Atlas has
-heard). To read it as a chart, or show it to someone who decides, use `/statechart` on the model
+heard). To read it as a chart, or show it to someone who decides, read `.claude/skills/statechart/SKILL.md` and follow it on the model
 with `formal/chat_cards/flow/`'s config and view (`flow/README.md`). Each action is one of these:
 
 | Action | Code |
@@ -124,7 +125,7 @@ When covered code changed:
    commit the record on its own, so `sync` names a commit on the branch. Move it only after the
    model describes the code at HEAD.
 
-For drift across many commits, use `/maintain-formal-verification-skill`.
+For drift across many commits, read `.claude/skills/maintain-formal-verification-skill/SKILL.md` and follow it.
 
 ## What it leaves out
 

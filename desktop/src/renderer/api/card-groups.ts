@@ -1,4 +1,4 @@
-// Card groups (GLOSSARY: Card group): the cards the engine gives one `group` (the same kind of
+// Card groups: the cards the engine gives one `group` (the same kind of
 // action, in one account, from one chat or piece of work) are drawn as one card wherever they are
 // listed: Needs you and Home count and show it once, and a chat reply draws it in place of them.
 import type { ApprovalCard, GroupKind } from "../../contract/generated";
@@ -6,7 +6,7 @@ import type { CardPart } from "../store/chat";
 import { failedBeforeOf } from "../app/approvals/failed-before-mark";
 
 /** Each kind's words: one of it and many, what waits on them, what became of them, and its
- * group's yes (GLOSSARY: Card group: Send all, Allow all on held actions). */
+ * group's yes. */
 const WORDS: Record<
   GroupKind,
   { one: string; many: string; waiting: string; went: string; yes: "Send" | "Allow" }

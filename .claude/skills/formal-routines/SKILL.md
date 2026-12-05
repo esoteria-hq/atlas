@@ -1,6 +1,7 @@
 ---
 name: formal-routines
-description: "Check a change to how a routine pauses, resumes, stops or starts its runs against the TLA+ model in formal/routines. Use when `scripts/formal.py covers` names routine code, when changing routine_states.py, routines.blocked, scheduler.enqueue or tick, the Routines page's Pause, Resume or Stop (api/routines.py change, stop), pause_tree, resume_tree, stop_tree, the pass that takes a run up (task_recovery), or Continue and Try again on a run, or when asked whether a paused routine can still run, two runs can overlap, or a routine can show on and never run."
+description: "Check a change to how a routine pauses, resumes, stops or starts its runs against the TLA+ model in formal/routines. Use when `scripts/formal.py covers` names it, or when asked whether a paused routine can still run, two runs can overlap, or a routine can show on and never run."
+disable-model-invocation: true
 ---
 
 # The routines model
@@ -70,7 +71,7 @@ It installs the pinned Java and TLC the first time, checks the model, then appli
 
 TLC prints the shortest trace to the bad state. Retell it to the user as steps in the code's
 words, one line each, with what changed after each (the switch, the goal, the fence, each run).
-To see it as a chart of the user's flow, use the `/statechart` skill on the model (the flow chart
+To see it as a chart of the user's flow, read `.claude/skills/statechart/SKILL.md` and follow it on the model (the flow chart
 in `formal/routines/flow/` is one). Each action is one of these:
 
 | Action | Code |
@@ -114,7 +115,7 @@ When covered code changed:
    `sync` names a commit on the branch. Move it only after the model describes the code at HEAD.
    `covers --update` rewrites every model's record: commit only the ones you checked.
 
-For drift across many commits, use `/maintain-formal-verification-skill`.
+For drift across many commits, read `.claude/skills/maintain-formal-verification-skill/SKILL.md` and follow it.
 
 ## What it leaves out
 

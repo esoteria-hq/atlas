@@ -1,6 +1,6 @@
 """What an engine killed mid-work leaves (a run with no ending, a model call going, a hold on
 spending no call will settle) is recognised at the next start and settled as the work cut short it
-was (CODING_STANDARDS.md, Running twice ends the same as running once)."""
+was."""
 
 import io
 import json

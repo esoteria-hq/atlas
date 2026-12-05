@@ -280,8 +280,8 @@ Atlas's pins, progress panel and cost quote are gone.
   compaction note over it, unchanged by a follow-up the user sends, gone when the turn ends;
   Atlas's reaction (`message.reaction`, `RepMessage.reaction`) is a pill under the user's bubble
   (`RepMessageView.tsx`); and a
-  Mac permission it waits on (`Reply.waiting`) is its card. The asked cards (GLOSSARY: Asked
-  card: Saved-login row, Connect card, MCP App card, Secure Form, Secret request card, in that
+  Mac permission it waits on (`Reply.waiting`) is its card. The asked cards
+  (Saved-login row, Connect card, MCP App card, Secure Form, Secret request card, in that
   order, `app/cards/AskedCards.tsx`) sit under the reply whose calls (`underReply`: its steps' and
   `Reply.callIds`, from `call_ids` and the cards' own events while they still ask) asked. One table
   (`api/asked-cards.ts`, `ASKED_CARDS`) says for each how a chat's cards are read, which event

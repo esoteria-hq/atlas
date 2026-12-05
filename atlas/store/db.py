@@ -131,7 +131,7 @@ def migrate(connection: sqlite3.Connection, folder: Path = MIGRATIONS) -> list[s
     """Apply unapplied migrations in name order, with declared batches in one transaction.
 
     Applied names, not order, decide what runs, so a migration merged later with an earlier
-    timestamp still runs (CODING_STANDARDS.md). Returns the names applied, empty when the database
+    timestamp still runs. Returns the names applied, empty when the database
     is up to date. A migration that fails is rolled back, unrecorded, and its error carries a note
     naming its files; earlier transactions stay applied. `batches.json` may group adjacent files
     atomically, including their applied-name records, so a failed batch leaves none applied.

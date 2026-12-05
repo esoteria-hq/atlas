@@ -1,4 +1,4 @@
-"""MCP App cards (GLOSSARY: MCP App card), through real profile RPC and a scripted MCP server: a
+"""MCP App cards, through real profile RPC and a scripted MCP server: a
 chat's MCP step whose tool names a `ui://` app shows that app under the reply, and the app's own
 tool calls run only after a click, only reads of its connection
 (docs/adr/2026-11-02-mcp-app-cards-run-sealed-and-call-back-through-the-engine.md)."""

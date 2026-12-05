@@ -28,7 +28,7 @@ The profile database: `connect()`, auto-vacuum and compaction, what of Atlas's f
   `tests/store/test_usage.py`, `test_approvals.py` and `test_connections.py` check the last rebuild
   against the code's `Task`, `CardKind` (`atlas.card_kinds`) and `PROVIDER_NAMES`, which names all nine finance
   providers since `202610121200_connections_take_finance_providers.sql`). Never edit a migration
-  that has been merged. Migrations expand, then contract (CODING_STANDARDS.md): the release before
+  that has been merged. Migrations expand, then contract: the release before
   must still run on the migrated database.
 
 - A state column's lifecycle (its states, the moves between them, the named groups readers use)

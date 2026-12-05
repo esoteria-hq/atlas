@@ -1,5 +1,5 @@
 // The user's own Claude Code and Codex on this computer, which a Self-hosted Atlas reaches their
-// Claude or ChatGPT plan through (GLOSSARY: Claude subscription, ChatGPT subscription): whether
+// Claude or ChatGPT plan through: whether
 // each is installed and signed in to the plan, installing it (`plan-installs.ts`), and its own
 // sign-in, which it opens in the user's browser itself. Atlas never reads their sign-in files:
 // each program says whether it is signed in. The engine checks again when the user picks the plan

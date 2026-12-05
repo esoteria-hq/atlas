@@ -16,7 +16,7 @@ from atlas.store.lifecycles import TASKS
 # The newest runs the line names; it says how many older ones it left out.
 MOST = 3
 
-# What kind of run each was, in the project's words (GLOSSARY.md).
+# What kind of run each was, in the project's words.
 _KINDS: dict[str, str] = {
     "wake_up": "Wake-up",
     "open_item_check": "check",

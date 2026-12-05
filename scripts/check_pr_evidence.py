@@ -1,5 +1,5 @@
 """A PR that changes what users see or what Atlas does names its verify-atlas run, or says why
-nothing could be driven (CODING_STANDARDS.md, Definition of done, item 2).
+nothing could be driven.
 
 A run id (`2026-11-08-06-06-54-11338`, as `$V up` prints it) anywhere in the description counts
 as the run; the cases and evidence around it are the reviewer's to read. A line starting
@@ -196,7 +196,7 @@ def problems(changed: list[str], body: str) -> list[str]:
         "This PR changes what users see or what Atlas does:\n"
         f"{listed}{more}\n"
         "Drive it with the verify-atlas skill and put the run id it printed, each case and its "
-        "evidence in the description (CODING_STANDARDS.md, Definition of done, item 2). If no "
+        "evidence in the description. If no "
         "run can reach it, add a line `Nothing to drive: <what it waits on>` instead."
     ]
 

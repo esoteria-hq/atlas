@@ -114,7 +114,7 @@ def receipts(database: sqlite3.Connection) -> list[Entry]:
                 _entry(call, text=text, origin="skill_saved", link=link, result=False), done=True
             )
         elif current_name(call.tool) == "MessageSubagent":
-            # The user never reads "Subagent" (GLOSSARY): the part of the work, in plain words.
+            # The user never reads "Subagent": the part of the work, in plain words.
             text = (
                 f"Gave new direction on “{call.about}”"
                 if call.about

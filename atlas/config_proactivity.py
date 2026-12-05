@@ -84,8 +84,8 @@ class Hours(BaseModel):
 
 
 class WritingFirst(BaseModel):
-    """config.yaml's `writing_first:`, what the user told Atlas about it writing to them first
-    (GLOSSARY: Writing first), saved by `SetWritingFirst`: the `hours` it may (none: any hour) and
+    """config.yaml's `writing_first:`, what the user told Atlas about it writing to them first,
+    saved by `SetWritingFirst`: the `hours` it may (none: any hour) and
     the most `notifications_a_day` (none: `proactivity.daily_notifications`). Outside the hours
     every notice Atlas raised without the user in the turn waits for them (`store.notifications`);
     rounds and Open item checks still run."""

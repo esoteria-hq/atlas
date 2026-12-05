@@ -1,4 +1,4 @@
-"""A payment card's tag (GLOSSARY, Card category): Answer, unless paying avoids a loss the evidence
+"""A payment card's tag: Answer, unless paying avoids a loss the evidence
 states (a late fee, a paid service lapsing, an early-payment discount), then Save with that loss
 as its figure, never what the payment pays; never Grow, whoever chose the tag: money research,
 Atlas's own work or the user. A Save on a payment counts in the month like any Save."""

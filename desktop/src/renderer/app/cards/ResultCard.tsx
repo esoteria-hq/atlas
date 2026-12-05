@@ -1,4 +1,4 @@
-// A result card (GLOSSARY: Result card): something for the rep to know from Atlas's own work or a
+// A result card: something for the user to know from Atlas's own work or a
 // routine. Its about line, Atlas's heading, what happened, the rep's next move on its Your move
 // line (none when Atlas suggests none), the files the work made (opened like a chat's file
 // cards) and what it rests on under "Why", with its Grow/Save/Answer tag on its top line; Not now

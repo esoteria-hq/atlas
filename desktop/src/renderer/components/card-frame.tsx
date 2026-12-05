@@ -1,5 +1,5 @@
 // The one frame every card wears (approval, result, question, stuck, routine proposal, suggestion,
-// promise), its parts in one order (GLOSSARY: Card layout): the top line with its source and kind
+// promise), its parts in one order: the top line with its source and kind
 // and about line, its pill and its time at the end (the pill its Grow/Save/Answer tag while it waits,
 // else its state: working, done, failed or paused, closed, with one line of why under its heading,
 // `CardStatePill`, `CardWhy`; .scratch/home-today-output/issues/05-card-state-in-the-pill.md); its
@@ -10,8 +10,8 @@
 // docs/adr/2026-11-02-cards-take-one-layout-in-atlas-look.md). The about line says where an
 // Atlas card came from in a few words ("Weekly prospects routine", or the app item's app and short
 // reference with Open to it: "Linear · ESO-92 · Open"); inside a chat the user's message is the
-// context, so it isn't drawn. Settled in a chat, a card shrinks to its settled line (GLOSSARY:
-// Settled line) whose toggle opens the whole card again, read-only.
+// context, so it isn't drawn. Settled in a chat, a card shrinks to its settled line
+// whose toggle opens the whole card again, read-only.
 import { useKeysWait, useShownReach } from "../store/reach";
 import { NOT_SENT, REACH_WORDS } from "../../shared/reach";
 import { after } from "../lib/timers";
@@ -62,7 +62,7 @@ const FRAME =
 
 /** What a card is, as its top line names it; an approval card names its own kind or app. Work that
  * waits on the user's fix is never "Stuck" (the user, 2026-10-22): it reads Paused, or Reconnect or
- * Connect when the fix is an app (GLOSSARY: Stuck card). */
+ * Connect when the fix is an app. */
 export const CARD_KIND = {
   stuck: "Paused",
   reconnect: "Reconnect",
@@ -153,7 +153,7 @@ export function CardMainKey({
   );
 }
 
-/** A settled card's line (GLOSSARY: Settled line): "Salesforce · Allowed once · Move Acme to
+/** A settled card's line: "Salesforce · Allowed once · Move Acme to
  * Negotiation". */
 export interface SettledLine {
   icon: IconName;
@@ -397,7 +397,7 @@ function SettledCard({
  * is. */
 export type KindWord<T extends string = string> = T extends "" ? never : T;
 
-/** The card's top line, built here for every card (GLOSSARY: Card layout, Top line): its icon, its
+/** The card's top line, built here for every card: its icon, its
  * source and what it is (its kind word, always), where it came from (outside a chat: its routine,
  * its app item, else its origin's words, `ORIGIN_WORDS`), and at the end its pill (`tag`: its money
  * while it waits, `app/approvals/CategoryTag.tsx`, else its state, `CardStatePill`; `pillSays`
@@ -474,7 +474,7 @@ export function CardSub({ children }: { children: ReactNode }) {
   );
 }
 
-/** A rule on the card (GLOSSARY: Rule box): the one Always allow would save ("Adding to your
+/** A rule on the card: the one Always allow would save ("Adding to your
  * Allow rules"), or the user's own Ask first rule that paused it, in the user's words, with its
  * key (`action`: Edit rule) after the words; a label alone says it all ("You asked for this"). */
 export function CardRuleBox({
@@ -509,7 +509,7 @@ export function CardRuleBox({
 }
 
 /** What Atlas suggests the rep do next, on its own line under what happened, the same place on
- * every result card (GLOSSARY: Your move line). Never a wait: what waits is a card of its own. */
+ * every result card. Never a wait: what waits is a card of its own. */
 export function CardYourMove({ children }: { children: ReactNode }) {
   return (
     <p className="m-0 flex flex-wrap items-baseline gap-2 text-body text-ink">

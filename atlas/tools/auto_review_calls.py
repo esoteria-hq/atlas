@@ -1,4 +1,4 @@
-"""What dispatch and the harness share of Auto Review (GLOSSARY: Auto Review), a leaf the registry
+"""What dispatch and the harness share of Auto Review, a leaf the registry
 imports: which tools' calls it checks, as each tool declares where it registers
 (`Effects.auto_review`; `store.reviewed_calls` says which act on the cloud computer), the two
 retry fields those tools take (`request_approval`, `block_reason`), the call the run's reviewer is

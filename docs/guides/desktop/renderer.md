@@ -11,9 +11,9 @@ commands (One writer per stored value, below); server data flows through `api/` 
 v4 plus shadcn/ui in `components/ui/` (new-york-v4, copied from the registry), themed on old
 Atlas's paper-and-ink tokens in `app/main-window.css`; shadcn code imports through `@renderer/…`.
 The renderer is built with React's compiler (`renderer-react.ts`, shared by the app, the
-website, the preview and the renderer's tests), which memoizes every component and hook, so code
+preview and the renderer's tests), which memoizes every component and hook, so code
 follows the rules `react-hooks` lints for. It caches a clock read in render (`new Date()`, which
-the lint misses) as if time never moved, so a time that must move reads `useNow(ms)`
+`react/purity` fails) as if time never moved, so a time that must move reads `useNow(ms)`
 (`lib/use-now.ts`, left out of the compiler). A component or hook the compiler can't compile is
 left out without a build error and redraws more, so `tests/react-compiler.test.ts` compiles every
 renderer file and fails each refusal, naming the fix: most are a `try … finally` or a `throw`
@@ -22,7 +22,7 @@ the cleanup after it. Hand-written `useMemo` and `useCallback` fail lint (`memos
 caches values only to save work, so a live object kept for a component's life (a microphone) is
 `useState(() => new …)`, and a function a memoized child needs kept while what's around it changes
 comes from a module-level factory (`openerOf` in `app/session/ReplyWords.tsx`). How much the main
-window redraws is held to budgets (`docs/guides/desktop/tests.md`). No animation plays forever except while Atlas
+window redraws is held to budgets. No animation plays forever except while Atlas
 is doing something that moment (Compose's dots, the mic opening, the capsule at work, the Cloud
 computer entry's dot while Atlas is on the computer):
 `tests/motion.test.ts` fails any other, so what waits on the user (a lit card's dot light, the
@@ -102,7 +102,7 @@ Pages open with data, never grey lines, when the window has any
 window's first frame, and are held for the window's life. Sign-out and a Forget empty the copy
 (`forgetPageCopy`, `emptyPageCopy`), which has main delete IndexedDB's files
 (`window.atlas.pageCopy.erase`): IndexedDB keeps a cleared record's words in them until it
-compacts. A read of a followed page (GLOSSARY)
+compacts. A read of a followed page
 spreads `followed(page, every)` instead of `kept` and its timer (`api/followed-pages.ts`): kept the
 same way, and once the engine names its page in `pages.changed` on this connection, not read again
 until it names it again, neither when its page opens nor on its timer; an engine from before it

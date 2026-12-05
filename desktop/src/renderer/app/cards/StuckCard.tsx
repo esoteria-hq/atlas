@@ -1,4 +1,4 @@
-// A stuck card (GLOSSARY: Stuck card): the work can't go on: Paused in the dark-red pill at the
+// A stuck card: the work can't go on: Paused in the dark-red pill at the
 // right of its top line, why or what the fix lets Atlas finish on one line under its heading, in
 // Atlas's words (never a wait code; the rest under Details), what happened, and Not now, Dismiss and
 // the one fix the engine can carry out, rightmost. Its kind names what the user is asked for, never

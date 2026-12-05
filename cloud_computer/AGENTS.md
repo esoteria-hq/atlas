@@ -6,14 +6,7 @@ and open the topic's file before you change that topic.
 
 ## The project
 
-- This independent Python project never imports the engine: `lint-imports` fails a module of
-  `cloud_computer/cloud_computer/` that imports `atlas` by name, at its top or inside a function
-  (an `importlib` call passes). The tests are outside that package, and no check holds them to it.
-- Only the browser driver and its owned observation, input, lifecycle and SDK adapter modules
-  import browser-use; they are a driver, never an agent. `lint-imports` fails any other module of
-  the service that imports it by name (an `importlib` call passes). A new driver module joins
-  `ignore_imports` in `cloud_computer/pyproject.toml`, and a line there that matches no import
-  fails too.
+- The browser driver's modules use browser-use as a driver, never an agent.
 - Check this project with `uv run ruff format --check .`, `ruff check`, `pyright`, `lint-imports`
   and `pytest` in `cloud_computer/`; `scripts/check cloud-computer` runs them all. What runs on
   the machine itself is checked by `infra/cloud-computer/conformance/in-docker.sh` (CI's
@@ -25,45 +18,10 @@ and open the topic's file before you change that topic.
 
 ## Requests and routes
 
-- Every HTTP request requires the service key, which the HTTP guard checks first. WebSockets pass
-  by the HTTP guard, so each checks the key itself, as `/tunnel` and `/screen` do:
-  `tests/test_routes.py` fails a WebSocket that accepts a caller with no key or a wrong one,
-  however it was added, but not `/screen` without its key check, since a caller with no
-  ticket is refused there anyway. WebSockets also pass by `answer_hiding.py`, the outermost
-  middleware, which replaces every held value in each JSON answer over HTTP only, so a socket
-  hides any held value itself.
-- Every model-facing request and response is a Pydantic contract: shared identities in
-  `contracts_base.py`, browser requests in `contracts_browser_input.py` and browser outcomes in
-  `contracts_browser_state.py`, all re-exported by `contracts.py`, except coding jobs'
-  (`contracts_coding.py`) and password managers' (`contracts_password_managers.py`), which
-  `routes.py` imports itself.
+- WebSockets pass by `answer_hiding.py`, the outermost middleware, which replaces every held value
+  in each JSON answer over HTTP only, so a socket hides any held value itself: no check.
 - Session/task identity and execution epoch travel together. Claims and persistent lease fences
   reject superseded, stopped and deleted work. Route authorization precedes resource allocation.
-- `routes.py` is the route table: every HTTP route declares there, once, its method, its request
-  and answer models and what the guard does with it, and `guard.py` reads only the request's
-  route. A new route is declared there before it is served: `tests/test_routes.py` fails a route
-  the service serves that the table doesn't declare, and one the table declares that the service
-  doesn't serve.
-- A browser route is input unless it says it only reads. Input is every route run under the
-  browser's control except those `routes.py` declares `control="reads"`, so a new browser route is
-  kept off a site the user holds with Take over until it is declared to read. `_browser` in
-  `routes.py` makes a route input by default; nothing checks a `Route` written by hand, whose
-  default is no control at all.
-- Changing a route or a contract means running `uv run python -m cloud_computer.wire` in
-  `cloud_computer/` and committing `wire.json`: `tests/test_wire.py` fails when it is stale, a
-  route's properties included. The engine reads its route sets from it and holds its pretend
-  cloud computer to its schemas.
-- Two parts have a twin in desktop main, and each pair passes one example file:
-  `public_address.py` and `mac-route/public-address.ts` pass `tests/public_addresses.json`;
-  `tunnel_frames.py` and `mac-route/frames.ts` pass `tests/tunnel_frames.json`. Change both sides
-  together: `tests/test_public_address.py` and `tests/test_tunnel_frames.py` fail when the Python
-  side and its file disagree, and the desktop's own tests read the same files.
-- There are no Projects: no route, request field or sandbox mount names one but the move list's
-  (`/home/move-in`), and a request carrying `project_ids` or `write_project` is refused
-  (`tests/test_home_folder.py` sends both and expects the refusal). `StoragePolicyRequest`'s
-  `project_bytes` names no Project: it sizes the disk by its historical name, `/data/projects`
-  (`storage.py`). `tests/test_home_folder.py` fails any other route or request field, nested ones
-  included, whose name says project; nothing checks a sandbox mount.
 
 ## Privacy and limits
 
@@ -75,29 +33,20 @@ and open the topic's file before you change that topic.
 
 ## A new route's checklist
 
-In order. Each step says what fails when it is skipped, or "no check" where only review holds it.
+In order: the steps only review holds. The tests name any other piece a new route leaves out.
 
-1. Its request and answer models in `contracts.py` or a `contracts_*.py` it re-exports; coding
-   jobs' and password managers' modules are imported by `routes.py` itself. A model the
-   engine parses by hand gets one full answer in `wire_examples.py`: `tests/test_wire.py`
-   fails an example that leaves a field unset, and no check asks a new model for one.
-2. A line in `routes.py`'s table (`tests/test_routes.py`): `_reads` for a browser route that never
-   types, clicks, presses or submits, `_acts` or `_browser` for input, the table's other helpers
-   or `Route` for the rest, with each property the guard reads. An endpoint's annotated body and
-   answers are the models its line declares, and the table's own combinations hold, such as a
-   GET carrying no body or lease (`tests/test_routes.py`).
-3. The handler beside its part's others (a `*_routes.py`, or `app.py`); the guard admits it by
-   the table. A WebSocket checks the key itself (`tests/test_routes.py`).
-4. `uv run python -m cloud_computer.wire`, then commit `wire.json` (`tests/test_wire.py`). The
-   engine's side reads its route sets from it (root `AGENTS.md`, One wire contract).
-5. What it returns from a page rechecks protection after capture before returning it, as DOM
+1. A model the engine parses by hand gets one full answer in `wire_examples.py`: no check asks a
+   new model for one.
+2. Its line in `routes.py` uses `_reads` for a browser route that never types, clicks, presses or
+   submits, `_acts` or `_browser` for input.
+3. What it returns from a page rechecks protection after capture before returning it, as DOM
    results, ordinary pictures and action evidence do
    (`docs/guides/cloud-computer/private-fill.md`); recordings, which check each frame before
    and after it (`docs/guides/cloud-computer/home-folder.md`), and the Screen stream are not
    among them: no check.
-6. An input whose outcome the service can't be sure of answers uncertain and is never replayed, as
+4. An input whose outcome the service can't be sure of answers uncertain and is never replayed, as
    clicks, commands, reconnects and dialogs do (their topic files): no check.
-7. Its tests (on local pages and real headless Chrome for a browser route), then
+5. Its tests (on local pages and real headless Chrome for a browser route), then
    `scripts/check cloud-computer`.
 
 ## Where it is written down
@@ -112,10 +61,9 @@ authorized run.
 
 ## Map
 
-Each topic's detail, moved from this guide, with the changes listed in
-`.scratch/dune-lockdown/cloud-computer-guide/edits.tsv`. A module's topic is the file that
-names it: `rg -l '<module>' docs/guides/cloud-computer` finds it. A module found in none has
-no detail beyond its own docstring.
+Each topic's detail, moved from this guide. A module's topic is the file that names it:
+`rg -l '<module>' docs/guides/cloud-computer` finds it. A module found in none has no detail
+beyond its own docstring.
 
 - `docs/guides/cloud-computer/checks.md`: the service's checks and tests: the project's
   boundary, the commands, local pages and real Chrome, and the budgets and fault cases its
@@ -172,12 +120,3 @@ no detail beyond its own docstring.
 - `docs/guides/cloud-computer/browser-observers.md`: new tabs, native dialogs and modal privacy,
   pre-action observation and outcome reading (`browser_operations.py`), owned teardown
   (`async_cleanup.py`), regions, diagnostics and their cap.
-
-## Keeping this guide
-
-A topic's detail goes in its file, never here; a new topic is a new file in
-`docs/guides/cloud-computer/` with a line in the map. `scripts/check_docs.py` fails a topic file no
-guide names and a pointer outside `.scratch/` to one that doesn't exist. This guide and each topic
-file are capped at 10,000 words (`scripts/check_changes.py`); a topic file past it splits by topic.
-Why a guide holds only rules and a map: `docs/adr/2026-11-14-a-guide-holds-rules-and-a-map.md`.
-Where a guide's words go: `CODING_STANDARDS.md`, Definition of done, item 4.

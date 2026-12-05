@@ -1,4 +1,4 @@
-// An Atlas card's Not now and Dismiss (GLOSSARY: Card attention), and Pause, Stop, Resume and Stop
+// An Atlas card's Not now and Dismiss, and Pause, Stop, Resume and Stop
 // bringing these (`track`: its Open item's checks paused, stopped or running again, or a rule kept
 // in Preferences; the card stays), through its work's own identity
 // (`execution.attention`): Not now sets the card aside until the rep's next morning (the engine

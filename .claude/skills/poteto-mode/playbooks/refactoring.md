@@ -8,7 +8,7 @@ cross-cutting move goes to Multi-phase plan.
 1. **Pin the behaviour first.** Run `how` over the area to learn its contract, then make sure a
    test, snapshot or equivalence script captures today's behaviour before anything moves. If the
    area has no coverage, write the pin first. Type checks and lint are not a pin.
-2. **Name the structure the code is missing** ("Model the domain in data", `CODING_STANDARDS.md`).
+2. **Name the structure the code is missing.**
    Boring code stays when its shape is already clear and local. The reshape must delete branches
    or invalid states, not add indirection.
 3. **Name the target shape**: the module layout, types and call graph you'd build today
