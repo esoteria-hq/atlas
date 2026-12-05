@@ -1,9 +1,9 @@
 # atlas/api/: what the desktop talks to
 
-The rules every change to a method, an event, a route or a page's read keeps, a checklist for
-adding a method or an event, then a map: one line per topic, naming the file that holds its
-detail. Read the rules before you touch anything in `atlas/api/`, and open the topic's file before
-you change that topic.
+The rules every change to a method, an event, a route or a page's read keeps, what adding a
+method touches, then a map: one line per topic, naming the file that holds its detail. Read the
+rules before you touch anything in `atlas/api/`, and open the topic's file before you change that
+topic.
 
 ## The wire
 
