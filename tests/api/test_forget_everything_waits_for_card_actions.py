@@ -5,6 +5,7 @@ runs writes nothing then and is carried out once it has finished, unless its car
 Forget everything deleted (docs/adr/2026-11-09-engine-services-declare-what-they-need.md)."""
 
 import asyncio
+import logging
 import threading
 import time
 import uuid
@@ -17,7 +18,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from atlas.api import app as engine_app
-from atlas.api import background_loops
+from atlas.api import approval_cards, background_loops
 from atlas.api.group_presses import GroupPresses
 from atlas.one_off_tasks import OneOffTasks
 from atlas.store import forget_everything
@@ -225,7 +226,13 @@ def test_a_card_approved_while_forget_everything_is_refused_at_its_limit_is_carr
     carried: Carried,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(background_loops, "STOPS_WITHIN", 5.0)
+    limit = threading.Event()
+
+    async def at_the_limit(going: list[asyncio.Future[Any]]) -> set[asyncio.Future[Any]]:
+        assert await asyncio.to_thread(limit.wait, HANG_GUARD)
+        return {each for each in going if not each.done()}
+
+    monkeypatch.setattr(background_loops, "still_going", at_the_limit)
     first = _delete_card(other, fake_openai, "people/raj-mehta.md", RAJ, "Raj")
     second = _delete_card(other, fake_openai, NEW_PAGE, DANA, "Dana")
     fake_openai.reply("Raj is gone.")
@@ -239,6 +246,7 @@ def test_a_card_approved_while_forget_everything_is_refused_at_its_limit_is_carr
     decide(other, second, "approve")
     assert carried.asked.acquire(timeout=HANG_GUARD)
     assert carried.asked.acquire(timeout=HANG_GUARD)
+    limit.set()
     with pytest.raises(RpcError, match="nothing was forgotten"):
         rpc.answer(forgetting)
     carried.let_go.set()
@@ -258,6 +266,7 @@ def test_a_card_whose_chat_forget_everything_deleted_is_not_carried_out_after_it
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
+    caplog.set_level(logging.INFO, logger=approval_cards.__name__)
     go_on = _forget_held(monkeypatch, deletes=True)
     card = _delete_card(other, fake_openai, "people/raj-mehta.md", RAJ, "Raj")
     fake_openai.reply("Raj is gone.")
@@ -269,7 +278,8 @@ def test_a_card_whose_chat_forget_everything_deleted_is_not_carried_out_after_it
     go_on.set()
     assert rpc.answer(forgetting)["sessions"] == 1
 
-    assert quiet_for(1.0, lambda: carried.cards)
+    until(lambda: carried.cards or "went with Forget everything" in caplog.text)
+    assert carried.cards == []
     with closing(connect()) as database:
         assert find_card(database, card["id"]) is None
     assert "executing approval card" not in caplog.text
