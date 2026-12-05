@@ -62,6 +62,8 @@ export const PICTURE = {
   readingAgain: "Reading…",
   failed: (apps: readonly string[]) =>
     `${andList(apps)} didn't answer, so ${apps.length === 1 ? "its" : "their"} figures are left out.`,
+  cut: (apps: readonly string[]) =>
+    `Owed and overdue count only the newest 1,000 unpaid invoices from ${andList(apps)}.`,
 } as const;
 
 /** `Stripe`, `Stripe and QuickBooks`, `Stripe, QuickBooks and Xero`. */

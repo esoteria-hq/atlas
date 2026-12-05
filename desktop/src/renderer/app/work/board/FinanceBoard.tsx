@@ -14,6 +14,7 @@ export function FinanceBoard({ reads, shelves, arrived, offline }: BoardProps) {
   const navigator = useNavigator();
   const { now, picture } = reads;
   const failed = picture?.state === "read" ? picture.picture.failed : [];
+  const cut = picture?.state === "read" ? picture.picture.cut : [];
   return (
     <>
       <div className="flex flex-col gap-2">
@@ -36,6 +37,11 @@ export function FinanceBoard({ reads, shelves, arrived, offline }: BoardProps) {
         {failed.length > 0 && (
           <p data-picture-failed="" className="m-0 text-meta text-ink-3">
             {PICTURE.failed(failed)}
+          </p>
+        )}
+        {cut.length > 0 && (
+          <p data-picture-cut="" className="m-0 text-meta text-ink-3">
+            {PICTURE.cut(cut)}
           </p>
         )}
       </div>
