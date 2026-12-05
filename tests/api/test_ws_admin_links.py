@@ -139,6 +139,19 @@ def test_a_link_works_until_seven_days_have_passed(
     assert (late.status_code, EXPIRED in late.text) == (400, True)
 
 
+def test_a_sign_in_begun_before_the_link_expired_connects_within_its_own_ten_minutes(
+    rpc: Rpc, browser: TestClient, fake_stripe: FakeStripe, clock: MovableClock
+) -> None:
+    sent = invite(rpc)
+    clock.now += SEVEN_DAYS - timedelta(minutes=1)
+    consent = open_link(browser, sent["url"])
+    clock.now += timedelta(minutes=9)
+
+    page = browser.get("/oauth/callback", params=fake_stripe.returned(consent, ACME)).text
+
+    assert "finance@acme.com is connected to your colleague's Atlas." in page
+
+
 def test_opening_a_link_twice_before_anyone_signs_in_still_works(
     rpc: Rpc, browser: TestClient, fake_stripe: FakeStripe
 ) -> None:
