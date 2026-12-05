@@ -1,8 +1,8 @@
-"""`open_item.list` reads the open items for Operations' `Open` (.scratch/work-areas spec,
-`open_item.list`): each with its heading, whose move it is, since when, its deadline, its next
-check, its people, the work area of the task that started it and the chat that task is in; the
-user's moves first, then the nearest deadline, then the oldest; paged, and with an area, only that
-area's. A closed item is not listed, and nothing else about an item is sent."""
+"""`open_item.list` reads the open items for Operations' `Still open`: each with its heading,
+whose move it is, since when, its deadline, its next check, its people, the work area of the task
+that started it and the chat that task is in; the user's moves first, then the nearest deadline,
+then the oldest; paged, and with an area, only that area's. A closed item is not listed, and
+nothing else about an item is sent."""
 
 import sqlite3
 import uuid
