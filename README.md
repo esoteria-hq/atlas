@@ -99,7 +99,17 @@ Paste the code it prints in the app's **Settings → Where Atlas runs**.
 
 ### Windows
 
-A Windows app is on the way. Until then, run Atlas in Docker.
+On Windows 10 or 11, paste this in PowerShell (not run as administrator). It installs Atlas's
+engine and its own Chrome for you alone, with no administrator rights, and starts them when you
+sign in:
+
+```powershell
+irm https://raw.githubusercontent.com/esoteria-hq/atlas/main/scripts/install.ps1 | iex
+```
+
+The Windows app isn't published yet, and the installer ends by saying so. Until it is, run the
+app from a clone (`bun run --cwd desktop dev`, [CONTRIBUTING.md](CONTRIBUTING.md)); it connects
+to this engine with no sign-in. Run the command again to update.
 
 Installer flags, Atlas on another computer, Docker, updates and backups:
 [Running Atlas yourself](docs/self-hosting.md).
