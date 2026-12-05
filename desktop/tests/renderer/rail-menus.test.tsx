@@ -29,8 +29,7 @@ function lostSlack() {
 }
 
 function stoppedInSales(engine: FakeEngine) {
-  // HubSpot is listed, so the rail can tell its business category.
-  engine.providers = [...engine.providers, "hubspot" as never];
+  // Stopped on HubSpot, which the engine places in Sales.
   atlasWork(
     engine,
     "hubspot-lost",
@@ -40,6 +39,7 @@ function stoppedInSales(engine: FakeEngine) {
       stuck_reason: "HubSpot no longer accepts Atlas's sign-in.",
       stuck_fix: "connect",
       stuck_connector: "hubspot",
+      area: "sales",
     },
     { status: "waiting", wait_reason: "connect" },
   );

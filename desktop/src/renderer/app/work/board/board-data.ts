@@ -10,7 +10,6 @@ import type {
 } from "../../../../contract/generated";
 import type { Connector } from "../../../api/connectors";
 import type { DocSummary } from "../../../api/documents";
-import { chatOf } from "../../../api/published-files";
 import type { Meeting } from "../../../api/meetings";
 import type { Need } from "../../../api/needs";
 import type { Routine } from "../../../api/routines";
@@ -136,21 +135,6 @@ export interface BoardShelves {
   routines: Routine[];
 }
 
-/** The chats of the user's campaigns (`campaign.list`'s `session_id`). */
-export const campaignChats = (campaigns: readonly Pick<CampaignView, "session_id">[]) =>
-  new Set(campaigns.map((c) => c.session_id));
-
-/** Whether a thing made in `chat` is this area's: the engine's `area` on it; with none, on Sales,
- * made in a campaign's chat (S-10). */
-export function isHere(
-  reads: Pick<BoardReads, "area" | "campaigns">,
-  area: string | null | undefined,
-  chat: string | null | undefined,
-): boolean {
-  if (area) return area === reads.area.id;
-  return reads.area.id === "sales" && !!chat && campaignChats(reads.campaigns).has(chat);
-}
-
 /** A file Atlas wrote to be read: a `.doc.md`, a text document, a PDF (RULINGS-AREAS S-22). */
 const WRITTEN: ReadonlySet<string> = new Set(["doc", "markdown", "text", "pdf"]);
 
@@ -179,12 +163,11 @@ const pieceOf = (file: ArtifactView, kind: Piece["kind"]): Piece => ({
  * other kind (picture, deck, canvas, video, other) goes to `Made`, even when `document.list` returns
  * it. Nothing is on the page twice: `boardShelves` drops a read whose file is a piece. */
 export function piecesOf(
-  reads: Pick<BoardReads, "area" | "campaigns" | "files">,
+  reads: Pick<BoardReads, "area" | "files">,
   readFiles: ReadonlySet<string> = new Set(),
 ): { lists: Piece[]; made: Piece[] } {
   const mine = reads.files.filter(
-    (file) =>
-      isHere(reads, file.area, chatOf(file)) && !(isWritten(file) && readFiles.has(file.id)),
+    (file) => file.area === reads.area.id && !(isWritten(file) && readFiles.has(file.id)),
   );
   // A sheet is a sheet whatever kind the engine gives it (a CSV comes as text).
   const sheets = mine.filter(isSheetFile).map((file) => pieceOf(file, "sheet"));
@@ -245,7 +228,7 @@ export function dealsOf(pages: readonly RolodexPageEntry[]): StagedEntry[] {
 /** Operations' reads also hold today's meeting briefs, and lead with them (A-R23): what Atlas
  * wrote unasked for the day comes first, then the rest newest first. */
 function readsFor(reads: BoardReads): DocSummary[] {
-  const placed = readsOf(reads.area, reads.documents, campaignChats(reads.campaigns));
+  const placed = readsOf(reads.area, reads.documents);
   if (reads.area.id !== "operations") return placed;
   const isBrief = (doc: DocSummary) => doc.kind === "pre" && doc.forDate === reads.today;
   const briefs = reads.documents.filter(isBrief).sort(newestUnreadFirst);

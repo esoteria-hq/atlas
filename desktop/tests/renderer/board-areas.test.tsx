@@ -119,8 +119,8 @@ describe("Sales' Reads (S-23)", () => {
   it("comes last on Sales when it holds something", () => {
     const reads = emptyReads("sales", {
       campaigns: [campaign("c1")],
-      files: [file("deck", "Pitch.pptx", "chat-c1")],
-      documents: [doc("call", { session: "chat-c1" })],
+      files: [file("deck", "Pitch.pptx", "chat-c1", { area: "sales" })],
+      documents: [doc("call", { session: "chat-c1", area: "sales" })],
     });
     const { container } = draw(
       <BoardView reads={reads} shelves={boardShelves(reads)} offline={false} arrived={new Set()} />,

@@ -206,7 +206,10 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
   /** This month's Grow and Save totals and answers (api/worth.ts `Tally`, the engine's
    * `worth.tally`); absent where nothing totals them, which hides the month line. */
   tally?: () => Promise<Tally>;
-  financial?: () => Promise<import("../../contract/generated").FinancialSummary>;
+  /** The month's money (`financial.summary`); with an area, only that work area's. */
+  financial?: (
+    area?: import("./financial").WorkArea,
+  ) => Promise<import("../../contract/generated").FinancialSummary>;
   /** The rep's routines and the built-in ones, with this week's runs. */
   routines(): Promise<RoutinesRead>;
   /** What one run said, whole, as its row says it once open: a run whose listed words are only

@@ -7,7 +7,7 @@ import type { Tally, Worth } from "./worth";
 
 /** Home's month line and What Atlas did's doors, read from the engine. */
 export const engineTally = (engine: EngineClient): Reads<"tally"> => ({
-  financial: async () => engine.request("financial.summary", {}),
+  financial: async (area) => engine.request("financial.summary", area ? { area } : {}),
   tally: async () => tallyFrom(await engine.request("worth.tally", {})),
 });
 

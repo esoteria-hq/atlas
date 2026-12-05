@@ -1,13 +1,11 @@
 // An area's reads (FIX-SPEC-AREAS 6; RULINGS-AREAS S-10, A-R23): a document is placed by the area
-// the engine puts on it (its chat's), else on Sales by a campaign's chat, then by the skill that
-// wrote it, never by its title; one another area holds is that area's alone; one with none of these
-// is in no area. Operations adds today's briefs, first.
+// the engine puts on it (its chat's), never by its title or the skill that wrote it; one another
+// area holds is that area's alone; one with no area is in no area. Operations adds today's briefs,
+// first.
 import { describe, expect, it } from "vitest";
 import { boardShelves } from "../../src/renderer/app/work/board";
 import { readsOf } from "../../src/renderer/app/work/board/reads-of";
-import { area, campaign, doc, emptyReads, file } from "./board-fixtures";
-
-const NONE = new Set<string>();
+import { area, doc, emptyReads, file } from "./board-fixtures";
 
 describe("readsOf", () => {
   it("places a document the engine says is Marketing's in Marketing, and in no other area", () => {
@@ -34,26 +32,13 @@ describe("readsOf", () => {
     expect(boardShelves(finance).reads).toEqual([]);
   });
 
-  it("keeps a campaign's documents for Sales alone", () => {
-    const read = doc("d1", { session: "chat-c1", skillId: "bundled:competitor-pulse" });
-    const marketing = emptyReads("marketing", { campaigns: [campaign("c1")], documents: [read] });
-    expect(boardShelves(marketing).reads).toEqual([]);
-  });
-
-  it("places a document with no area by its skill id alone, bundled or bare", () => {
-    const docs = [
-      doc("a", { skillId: "bundled:competitor-pulse" }),
-      doc("b", { skillId: "marketing-plan" }),
-      doc("c", { skillId: "bundled:cash-forecast" }),
-    ];
-    expect(readsOf(area("marketing"), docs, NONE).map((d) => d.id)).toEqual(["a", "b"]);
-    expect(readsOf(area("finance"), docs, NONE).map((d) => d.id)).toEqual(["c"]);
-  });
-
-  it("places a document with neither an area nor a skill in no area, whatever its title says", () => {
-    const read = doc("d1", { title: "Marketing plan for Q1: cash forecast and vendor check" });
+  it("places a document with no area in no area, whatever its title or skill says", () => {
+    const read = doc("d1", {
+      title: "Marketing plan for Q1: cash forecast and vendor check",
+      skillId: "bundled:marketing-plan",
+    });
     for (const id of ["sales", "marketing", "finance", "operations"] as const)
-      expect(readsOf(area(id), [read], NONE)).toEqual([]);
+      expect(readsOf(area(id), [read])).toEqual([]);
   });
 
   it("puts the newest first, and an unread one first among equals", () => {
@@ -63,11 +48,7 @@ describe("readsOf", () => {
       doc("read", { ...placed, at: "2026-11-12T09:00:00Z", readAt: "2026-11-12T10:00:00Z" }),
       doc("unread", { ...placed, at: "2026-11-12T09:00:00Z" }),
     ];
-    expect(readsOf(area("marketing"), docs, NONE).map((d) => d.id)).toEqual([
-      "unread",
-      "read",
-      "old",
-    ]);
+    expect(readsOf(area("marketing"), docs).map((d) => d.id)).toEqual(["unread", "read", "old"]);
   });
 });
 
@@ -133,9 +114,8 @@ describe("Sales' reads (S-23)", () => {
   it("draws a written document with a row as a Read tile on Sales, not in Made", () => {
     const shelves = boardShelves(
       emptyReads("sales", {
-        campaigns: [campaign("c1")],
-        files: [file("battle", "Battlecard.doc.md", "chat-c1")],
-        documents: [doc("battle-doc", { session: "chat-c1", file: "battle" })],
+        files: [file("battle", "Battlecard.doc.md", "chat-c1", { area: "sales" })],
+        documents: [doc("battle-doc", { session: "chat-c1", area: "sales", file: "battle" })],
       }),
     );
     expect(shelves.reads.map((d) => d.id)).toEqual(["battle-doc"]);

@@ -38,19 +38,20 @@ const said = (engine: FakeEngine) =>
     request.method === "prompt.submit" ? [(request.params as { text: string }).text] : [],
   );
 
-/** A page that is not day one: one thing Atlas is stopped on, in the area of `app`'s kind
- * (`hubspot` places it on Sales, `stripe` on Finance). */
-function full(engine: FakeEngine, app = "hubspot") {
-  engine.providers = [...engine.providers, app as never];
+/** A page that is not day one: one thing Atlas is stopped on, on HubSpot, which the engine
+ * places in Sales. */
+function full(engine: FakeEngine) {
+  engine.providers = [...engine.providers, "hubspot" as never];
   atlasWork(
     engine,
-    `${app}-a`,
+    "hubspot-a",
     {
-      title: `${app} stopped`,
+      title: "hubspot stopped",
       needs_you: true,
       stuck_reason: "The app no longer accepts Atlas's sign-in.",
       stuck_fix: "connect",
-      stuck_connector: app,
+      stuck_connector: "hubspot",
+      area: "sales",
     },
     { status: "waiting", wait_reason: "connect" },
   );

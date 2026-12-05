@@ -8,6 +8,9 @@ import { boardShelves, BoardView } from "../../src/renderer/app/work/board";
 import { createNavigator } from "../../src/renderer/store/nav";
 import { campaign, doc, draw, emptyReads, file, NOW } from "./board-fixtures";
 
+// A campaign's chat, which the engine places in Sales.
+const SALES = { area: "sales" as const };
+
 describe("Made", () => {
   it("draws a piece the engine says is this area's, as Make's own tile", () => {
     const reads = emptyReads("marketing", {
@@ -31,10 +34,13 @@ describe("Made", () => {
     expect(boardShelves(finance).made).toEqual([]);
   });
 
-  it("puts a sheet in Lists and never in Made; a campaign's chat is Sales'", () => {
+  it("puts a sheet in Lists and never in Made", () => {
     const reads = emptyReads("sales", {
       campaigns: [campaign("c1")],
-      files: [file("sheet", "Leads.xlsx", "chat-c1"), file("deck", "Pitch.pptx", "chat-c1")],
+      files: [
+        file("sheet", "Leads.xlsx", "chat-c1", SALES),
+        file("deck", "Pitch.pptx", "chat-c1", SALES),
+      ],
     });
     const shelves = boardShelves(reads);
     expect(shelves.lists.map((p) => p.id)).toEqual(["sheet"]);
@@ -138,8 +144,8 @@ describe("Made", () => {
   it("shows a campaign's sheet once, in Lists, even when it is listed as a document", () => {
     const reads = emptyReads("sales", {
       campaigns: [campaign("c1")],
-      files: [file("sheet", "Leads.xlsx", "chat-c1")],
-      documents: [doc("sheet-doc", { session: "chat-c1", file: "sheet" })],
+      files: [file("sheet", "Leads.xlsx", "chat-c1", SALES)],
+      documents: [doc("sheet-doc", { session: "chat-c1", file: "sheet", ...SALES })],
     });
     expect(boardShelves(reads).lists.map((p) => p.id)).toEqual(["sheet"]);
   });
@@ -147,7 +153,7 @@ describe("Made", () => {
   it("draws a picture whose bytes cannot be read as Make's cover, never an empty cell (F3, E-3)", async () => {
     const reads = emptyReads("sales", {
       campaigns: [campaign("c1")],
-      files: [file("pic", "Globex renewal banner.png", "chat-c1")],
+      files: [file("pic", "Globex renewal banner.png", "chat-c1", SALES)],
     });
     const { container } = draw(
       <BoardView reads={reads} shelves={boardShelves(reads)} offline={false} arrived={new Set()} />,

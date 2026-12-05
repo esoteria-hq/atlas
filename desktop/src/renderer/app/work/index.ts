@@ -13,16 +13,7 @@ export {
   type Starter,
   startersFor,
 } from "./areas";
-export {
-  areaOfAct,
-  areaOfCard,
-  areaOfConnector,
-  areaOfFile,
-  areaOfNeed,
-  areaOfSuggestion,
-  areaOfWork,
-  stoppedIn,
-} from "./area-of";
+export { areaOfAct, areaOfConnector, areaOfNeed, areaOfSuggestion, stoppedIn } from "./area-of";
 export { areaMoney } from "./area-money";
 export { useArea, useStoppedIn } from "./use-area";
 export { useStartStarter } from "./start";
