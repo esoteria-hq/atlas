@@ -105,8 +105,6 @@ _PAGE = (
     "card id), how many were left "
     "out as unreadable, whether the page was cut short, and next_cursor for another page."
 )
-# Each tool: its name, its step words, its row on the connection's Connectors page, its Status kind
-# when not reading (the research namespace's), its operation, its description and its arguments.
 _TOOLS: tuple[tuple[str, Words, Row, StatusKind | None, str, str, JsonObject], ...] = (
     (
         "ReadRedditPost",

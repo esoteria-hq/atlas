@@ -10,17 +10,12 @@ from atlas.tools.declarations import hands_on
 from atlas.tools.registry import JsonObject
 from atlas.tools.toolsets import CODING_AGENT
 
-# The tools whose paths into a job's folder are the job's own business or the user's to see.
 _OPEN = frozenset({CODING_AGENT, "SendToUser"})
-# The jobs' folder as a path segment (`~/coding-jobs`, `…/Atlas/coding-jobs/…`, `coding-jobs/x`),
-# the job named in it when there is one, and what follows in its path.
 _JOBS_FOLDER = re.compile(
     rf"(?<![\w.-])(?:(?<=/){re.escape(CODING_JOBS)}(?![\w.-])|{re.escape(CODING_JOBS)}(?=/))"
     r"(?:/(job-[0-9a-f]+)([^\s'\"`;|&<>()]*))?",
     re.IGNORECASE,
 )
-# What follows a job's id in the path of its transcript: beside its folder on the cloud computer,
-# in it on the Mac. Only the read tools read it; a command on it is refused like any other.
 _TRANSCRIPT = frozenset({".transcript.jsonl", "/transcript.jsonl"})
 _READ_TOOLS = ("Read", "SearchFiles")
 

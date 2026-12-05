@@ -46,29 +46,23 @@ from atlas.tools.wording import counted
 _LOG_BY_HEADING = (
     "log.md takes headings one at a time, through UpdateRolodex's log action, never a rewrite."
 )
-# What the model hears once a forget or the user's word to stop keeping a page leaves a mark.
 _NOT_AGAIN = " Atlas won't keep a page on them again unless the user asks for one."
-# A run whose words aren't the user's changes no page
+# Only the user's own runs change pages
 # (docs/adr/2026-10-30-only-the-users-own-runs-and-the-reading-write-rolodex-pages.md).
 _LEAVE_A_NOTE = (
     "This run began with someone else's words, not the user's, so it changes no Rolodex page:"
     " leave what you learned with LeaveRolodexNote, and the next reading checks it."
 )
-# RULES.md: "Change them with the user when they ask for something different."
 _RULES_WITH_THE_USER = (
     "RULES.md changes only with the user, when they ask for something different: give their"
     " words asking for it as users_word, or leave the rules as they are."
 )
-# A reading's check corrects and trims the reading's pages and logs itself; it never undoes,
-# forgets or deletes a page, so no card ever holds the reading's changes back.
 _CHECK_ACTIONS = frozenset({"write", "edit", "log"})
 _A_CHECK_CHANGES = (
     "A check changes a page's words with action edit (or write) and logs with action log; it"
     " never undoes, forgets or deletes a page. Empty a page no source supports down to its"
     " Uncertainties line, saying why."
 )
-# Forgetting is the user's ask in their own chat alone: Compose, a card's discussion and the
-# reading change pages but never forget, and a chat run Atlas's own words started changes none.
 _FORGETS_IN = "chat"
 _FORGET_IN_CHAT = (
     "Only the user's chat with Atlas forgets from the Rolodex, in a run the user's own words"
@@ -111,7 +105,6 @@ def _edit(args: JsonObject, context: ToolContext) -> str:
     if path is None or version is None or why is None or not isinstance(edits, list) or not edits:
         return tool_error("path, version, edits and why are required for action edit.")
     path = page_path(path)
-    # Before any check of the edit itself: no version or old text makes an edit of log.md right.
     if path == LOG:
         return tool_error(_LOG_BY_HEADING)
     try:
@@ -585,7 +578,6 @@ register(
     namespace="atlas",
     step=Step(("update", "your Rolodex"), about=step_words.rolodex),
     card=delete_card,
-    # Adding a heading to the Rolodex's log never acts for the user.
     effects=Effects(
         acts=lambda args: args.get("action") != "log",
         deletes_for_good=deletes,

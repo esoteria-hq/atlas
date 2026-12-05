@@ -17,7 +17,6 @@ from atlas.store.read_names import NAME_KEYS, names_an_id
 from atlas.tools.action_cards import AN_ID
 from atlas.tools.registry import JsonObject, namespace_of
 
-# Linear's kind of thing each field names, by the field.
 _LINEAR_FIELDS = {
     "teamId": "team",
     "teamIds": "team",

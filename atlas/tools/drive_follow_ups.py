@@ -186,9 +186,7 @@ async def still_there(
     return placed
 
 
-# How many of Atlas's Drive files that a search didn't find one search looks for in the drive.
 _MOST_LOOKED_FOR = 3
-# What a search's message says of the Drive files under `removed`.
 REMOVED = (
     " Atlas made the files under removed, but the user removed them from their drive: Atlas never"
     " restores one or looks for a copy. To change one, WriteDocument from its published_id (the"

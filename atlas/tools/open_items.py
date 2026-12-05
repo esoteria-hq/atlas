@@ -26,17 +26,9 @@ async def open_items(args: JsonObject, context: ToolContext) -> str:
     return await context.routine_control("UpdateOpenItems", args, context)
 
 
-# How `close` names why an item is over, and the store's resolution for it.
 _CLOSING = {"done": "fulfilled", "not needed": "not_applicable", "dropped": "dropped"}
 _MERGED = re.compile(r"merged into (?P<id>[0-9a-z-]+)", re.IGNORECASE)
-# Every change goes through the file's actions and so the block's checks: the store's row actions
-# that change an item (add, edit, advance, reopen, resolve) are what write and close become inside
-# the code, and a call naming one is refused. Its two reads (get, search), which change nothing,
-# are still answered for a call an older conversation made, though never offered
-# (`_OLD_READS`).
 _OLD_READS = frozenset({"get", "search"})
-# The actions that change nothing, so no scope check stands in their way: the file's reads and
-# the store's older ones (`Effects.only_reads`).
 _READS = frozenset({"read", "search_closed"}) | _OLD_READS
 
 
@@ -129,9 +121,6 @@ def _written(args: JsonObject, context: ToolContext, now: float) -> JsonObject |
     identifier = heading_id or str(args.get("id") or "")
     item = document.get(database, identifier) if identifier else None
     if item is None and heading_id and not args.get("id") and args.get("version") in (None, ""):
-        # Live, the model keeps heading a new item with an id of its own ("new", "acme-renewal"),
-        # whatever the template says. Atlas gives a new item its id, so that one is dropped; a
-        # write meant for an item that exists carries the version its read gave.
         identifier = ""
     if identifier and item is None:
         return tool_error(
@@ -158,7 +147,6 @@ def _written(args: JsonObject, context: ToolContext, now: float) -> JsonObject |
                 "Nothing was written: a write of an item gives its whole block, one change to it "
                 "(old_string and new_string), or only the sources to take off (remove_sources)."
             )
-        # Only sources taken off: the item's block as it reads now, everything else kept.
         text = open_items_file.block_of(database, item.id, now=now) or ""
     block = open_items_file.parse(text, now=now)
     if item is not None and block.item_id not in (None, item.id):
@@ -214,7 +202,6 @@ def _sources_written(
         resolved = _resolved(context.database, context, cast(list[str], values.pop("source_ids")))
         if isinstance(resolved, str):
             return resolved
-        # A source is never taken off by a rewrite: the line adds to what the item has.
         written = [*cast(list[JsonObject], values["source_refs"]), *resolved]
         values["source_refs"] = [*held, *written]
     removed = _removed(args.get("remove_sources")) if item is not None else None
@@ -224,8 +211,6 @@ def _sources_written(
     if removed:
         kept = cast(list[JsonObject], values.get("source_refs", held))
         values["source_refs"] = [ref for ref in kept if _key(ref) not in removed]
-    # A block as read gives every source on its Sources line, so one a snippet or a written
-    # Sources line leaves off was deleted from it, and deleting doesn't take it off.
     named = {_key(ref) for ref in written} | removed
     left_on = [_shown(ref) for ref in held if (snippet or lined) and _key(ref) not in named]
     return {
@@ -292,8 +277,6 @@ def _removed(given: object) -> set[tuple[str, str, str]] | str | None:
     return keys
 
 
-# A round hands work it found needing doing now to a Wake-up, never to the item's check
-# (.scratch/round-starts-wake-ups/spec.md, "The old hand-off from the Round is refused").
 _START_A_WAKE_UP = (
     "Nothing was written: a round doesn't set a check to now. When the item needs work now, "
     "start a Wake-up for it with StartWakeUp, naming the item and why. A Next check at a later "
@@ -312,7 +295,6 @@ def _identity(slug: str, refs: list[JsonObject]) -> str:
     return f"{slug}-{hashlib.sha256(chr(10).join(keys).encode()).hexdigest()[:10]}"
 
 
-# The tools whose result names an email thread, whose id an item's Sources line may give alone.
 _MAIL_READS = frozenset({"ReadEmailThread", "SearchEmailThreads"})
 
 
@@ -455,7 +437,6 @@ def _write(
     taken_off = cast(list[list[str]], args.get("remove_sources") or [])
     sources = document.SourceChange(frozenset((s, c, r) for s, c, r in taken_off))
     if values.get("check_at") == "now":
-        # The item's check runs at the scheduler's next look.
         values["check_at"] = now
     if action == "add":
         item = document.add(
@@ -665,6 +646,5 @@ register(
     namespace="atlas",
     step=("check", "pending work"),
     effects=Effects(only_reads=lambda args: args.get("action") in _READS, open_items=named_items),
-    # A change to its Open items (GLOSSARY: Open items) only keeps Atlas's records.
     in_a_run=InARun(keeps_records=lambda args: args.get("action") not in _READS),
 )

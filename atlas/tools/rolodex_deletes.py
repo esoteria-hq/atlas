@@ -21,7 +21,6 @@ type JsonObject = dict[str, Any]
 
 _APP = "Rolodex"
 _WORD = re.compile(r"\w+")
-# The most pages a delete's summary names; the card's Deletes line names every one.
 _NAMED = 5
 
 
@@ -232,7 +231,6 @@ def card(call: Call) -> ActionCard:
             no="Deny",
         )
     if args.get("action") == "undo":
-        # The pages named when the card was made: once the undo is done, none is still there.
         undoes = list(dict.fromkeys(call.names.values())) or undone(args)
         return ActionCard(
             _APP,
@@ -246,7 +244,6 @@ def card(call: Call) -> ActionCard:
     gone = [call.names.get(c.path, c.path) for c in changes if c.text is None]
     notes = len(with_its_notes(changes)) - len(changes)
     also = f" and {counted(notes, 'source note')}" if notes else ""
-    # index.md follows the pages, as code takes a deleted page's line out of it: no line names it.
     kept = [
         page.name if (page := pages.indexed(c.path)) else c.path
         for c in changes

@@ -21,7 +21,6 @@ if TYPE_CHECKING:
     from atlas.tools.registry import ToolContext
 
 
-# What `connected_connectors` holds once the user has connected any app at all.
 ANY_APP = "any_app"
 
 
@@ -38,10 +37,6 @@ def connector_guides() -> Mapping[str, str]:
     return MappingProxyType(guides)
 
 
-# The connector skills each connector brings: the plugin skills for that connector,
-# imported as `<app>-<skill>` (each SOURCE.json names the plugin and skill it came from). Kept
-# here beside the guides, not in the packages, so the table is one place a later batch adds its
-# plugin.
 _CONNECTOR_SKILLS: Mapping[str, tuple[str, ...]] = {
     "notion": (
         "notion-create-database-row",

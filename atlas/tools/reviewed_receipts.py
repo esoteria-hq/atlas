@@ -17,7 +17,6 @@ from atlas.tools.registry import JsonObject, ToolContext, parse_arguments
 
 logger = logging.getLogger(__name__)
 
-# The longest a Subagent's job or a routine's words run on its receipt.
 _ABOUT_CHARS = 120
 
 
@@ -48,7 +47,6 @@ def record(
             now=context.clock().timestamp(),
         )
     except sqlite3.Error:
-        # The call already ran: a receipt that couldn't be kept never turns it into a failure.
         logger.exception("Could not keep the receipt of %s", name)
 
 

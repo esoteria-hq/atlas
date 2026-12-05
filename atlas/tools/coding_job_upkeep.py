@@ -11,7 +11,6 @@ from atlas.tools.coding_job_views import named, shown
 from atlas.tools.registry import JsonObject, ToolContext
 from atlas.tools.tool_outcome import tool_error
 
-# The longest a title may be.
 _TITLE_CHARS = 200
 
 

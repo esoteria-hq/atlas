@@ -110,8 +110,6 @@ _ITEMS = (
     + " Returns items (id, link, type, title, author, time, text, score; in a chat, a story's "
     "headline card id), and any problems or whether the list was cut short."
 )
-# Each tool: its name, its step words, its Status kind when not reading (the research
-# namespace's), its handler, its description and its arguments.
 _TOOLS: tuple[tuple[str, Words, StatusKind | None, Any, str, JsonObject], ...] = (
     (
         "ListHackerNewsStories",

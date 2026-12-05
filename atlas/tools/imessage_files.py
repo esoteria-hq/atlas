@@ -22,7 +22,6 @@ from atlas.tools.registry import (
 from atlas.tools.untrusted import FROM_OTHERS
 
 _WITHIN_S = 30
-# The most the Mac reads of one file (`MOST_BYTES` in desktop/src/main/imessage/attachments.ts).
 MOST_BYTES = 100 * 1024 * 1024
 
 
@@ -59,7 +58,6 @@ async def imessage_attachment(args: JsonObject, context: ToolContext) -> str:
         try:
             picture = await prepared(bytes(content))
         except Unreadable:
-            # A picture Atlas can't open still goes where the document tools can try.
             return await _brought(context, name, bytes(content), answered.device_name)
         return await _looked(args, context, name, picture, answered.device_name)
     return await _brought(context, name, bytes(content), answered.device_name)

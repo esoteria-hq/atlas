@@ -12,8 +12,6 @@ from atlas.tools.action_context import Refused
 from atlas.tools.cloud_computer_asks import ask_cloud_computer, run_asker
 from atlas.tools.registry import JsonObject, ToolContext
 
-# What the model is told when an input names no look of its own: "Take a fresh
-# browser_snapshot and use a ref from it".
 LOOK_FIRST = {
     "browser": (
         "That observation_id isn't from your latest look at this page. Look at the page with "
@@ -140,7 +138,6 @@ def _latest_look(context: ToolContext, task_id: str, screen: str | None) -> Json
     return json.loads(row[0]) if row else {}
 
 
-# What of a file the check reads with the command that runs it, and how much in all.
 _FILE_BYTES = 256 * 1024
 _FILE_CHARS = 16000
 _ALL_CHARS = 32000
@@ -175,7 +172,7 @@ async def _named_files(command: str, context: ToolContext) -> list[JsonObject]:
                 ),
             )
         except (CloudComputerError, ValueError):
-            continue  # not one of the task's files: a program, a flag, a URL
+            continue
         try:
             text = content.decode()
         except UnicodeDecodeError:

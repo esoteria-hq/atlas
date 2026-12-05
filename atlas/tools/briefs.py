@@ -206,8 +206,6 @@ def category(args: JsonObject, context: ToolContext) -> str:
         briefs.title_by_headline(context.database, task.id, " ".join(headline.split()))
     now = context.clock().timestamp()
     with transaction(context.database):
-        # Each call says whether the brief is quiet: one set quiet earlier in the run and not now
-        # reaches the Coordinator when its run ends, as any brief does.
         coordinator_reports.take_back_drop(context.database, task.id)
         if quiet:
             coordinator_reports.report(context.database, task.id, "done", now)
@@ -250,8 +248,6 @@ def _refused_headline(headline: object, kind: str | None) -> str:
     return ""
 
 
-# A time of day that passes while the brief is still on Home: the headline writes it as an
-# absolute time.
 _PASSING_TIME = re.compile(
     r"\b(?:this (?:morning|afternoon|evening)|tonight(?:'s)?|morning|afternoon|evening|noon"
     r"|midday|lunch(?:time)?|end of (?:the )?day|eod|later today|in (?:an|a few|\d+) hours?)\b",

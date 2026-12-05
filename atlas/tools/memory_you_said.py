@@ -27,7 +27,6 @@ from atlas.tools.registry import Account, JsonObject, ToolContext, register, too
 from atlas.tools.slack_read_by_the_run import SlackRead, read_by_the_run
 
 type Kind = Literal["about_user", "fact", "preference"]
-# Where each kind of fact waits for the upkeep, which decides where it goes in the end.
 _SECTIONS: dict[Kind, Section] = {
     "about_user": "notes",
     "fact": "facts",
@@ -213,11 +212,8 @@ register(
         },
     },
     memory_you_said,
-    # Through the user's mail or their Slack.
     needs=Account(None),
     namespace="atlas",
     step=("keep", "what you wrote about yourself for what Atlas remembers"),
-    # No action of its own: it reads the email or Slack message again (Slack never) only to
-    # check whose words they are.
     row=None,
 )

@@ -36,5 +36,4 @@ async def execute(card: Card, context: ToolContext, guard: Callable[[], None]) -
             context.devices if isinstance(context.devices, Devices) else Devices(context.database)
         )
         done = await approvals.execute(card, using, devices)
-        # Carried out at once, the step waits on what Atlas can tell of a checked send's answer.
         return await checked_sends.found_at_once(done, using)

@@ -17,13 +17,11 @@ from atlas.integrations.api_catalogue import Method
 from atlas.store.made_campaigns import made_campaign
 from atlas.tools.registry import JsonObject, ToolContext
 
-# The changes that may prepare approval cards, and when, for search's results.
 APPLY_WHEN = {
     "patchCampaign": "the campaign is one Atlas made and it isn't sending",
     "pauseCampaign": "the campaign is one Atlas made",
     "bulkAddLeads": "campaign_id is a campaign Atlas made and it isn't sending",
 }
-# Keys that would start a campaign sending, refused anywhere in an edit.
 _STARTS = {"status", "activate", "active", "is_active"}
 
 
@@ -87,7 +85,6 @@ async def allowed(
         return Sends(campaign_id, None, [])
     if method.id == "pauseCampaign":
         return Change(None, [])
-    # What a waiting launch card shows is what Launch launches, so it stays as shown.
     waiting = waiting_launch(context.database, reach.connection.id, campaign_id)
     if waiting is not None:
         raise Refused(
@@ -174,7 +171,6 @@ def _leads(
     context: ToolContext, method: Method, body: JsonObject
 ) -> tuple[list[JsonObject], list[str]]:
     _takes_only(method, body)
-    # Any value Instantly might read as yes ("true", 1), wherever it is put.
     if _anywhere(body, lambda key, value: key == "verify_leads_on_import" and bool(value)):
         raise Refused(
             "Verifying emails on import spends Instantly credits, which needs the user's yes"

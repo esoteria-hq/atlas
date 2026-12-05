@@ -35,9 +35,7 @@ from atlas.tools.step_verbs import Verb
 from atlas.tools.untrusted import FROM_OTHERS
 
 _CONNECTOR = "mac_files"
-# Spotlight answers a search over a whole Mac in seconds; a walk where it can't help takes longer.
 _WITHIN_S = 30
-# The kinds the Mac names files by (the device line's MacFileKind).
 _KINDS = ("folder", "pdf", "document", "spreadsheet", "presentation", "image", "text", "other")
 _UNREAD = (
     "Atlas can't read the words of {name}: it reads PDF, Word, Excel, PowerPoint, CSV, text,"
@@ -278,7 +276,6 @@ def on_the_users_computer() -> str:
     )
 
 
-# What Read reads on a Mac, for its description.
 ON_THE_MAC = on_the_users_computer()
 
 

@@ -15,7 +15,6 @@ from atlas.tools.cloud_computer_asks import STOPPED, Stopped, ask_cloud_computer
 from atlas.tools.registry import ToolContext
 
 logger = logging.getLogger(__name__)
-# The only browser this module runs in: research offers it only on Atlas's Chrome.
 _BROWSER = "Atlas's Chrome"
 
 SEARCH_PAGE = "https://html.duckduckgo.com/html/"
@@ -28,9 +27,7 @@ _ELEMENT = re.compile(
     r'^\[\d+\] <[^>]+>(?: "(?P<text>.*?)")?(?: \{(?P<attrs>.*)\})? \(\d+ children\)$'
 )
 _ATTRIBUTE = re.compile(r'([\w-]+)="(.*?)"(?:, |$)')
-# The tab in front of each task's browser (`Asker.task_id`), held from opening a page until it is
-# read: a step's web reads run at the same time (`tool_batches.TOGETHER`) and the browser reads
-# only the page in front, so without it each read would get whichever page loaded last.
+# The browser reads only the page in front, and a step's web reads run at once.
 _FRONT_TABS: WeakValueDictionary[str | None, asyncio.Lock] = WeakValueDictionary()
 
 

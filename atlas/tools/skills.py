@@ -26,8 +26,6 @@ from atlas.tools.registry import (
 )
 from atlas.tools.word_ranking import Entry, ranked
 
-# Said beside every skill Skill loads: its code (a site's field names, status codes, ids) is how
-# Atlas works, never words for the user (2026-11-03 verification, issue 43).
 OWN_NOTES = (
     "These are your own working notes. When you tell the user about them, say what they mean in "
     "the user's words; never quote their code, field names, keys, ids or status codes."
@@ -79,8 +77,6 @@ async def view(args: JsonObject, context: ToolContext) -> str:
         return tool_error(str(error))
 
 
-# A package's import records, kept for the developer: what it was copied from, what changed and
-# the licences it came under. They are not the skill, so Skill neither lists nor loads them.
 _RECORDS = frozenset({"CHANGES.md", "SOURCE.json"})
 
 
@@ -103,7 +99,6 @@ def instructions_of(name: str) -> str:
     return _body(str(catalog.load(name)["content"])).strip()
 
 
-# The most skills one search names.
 MATCHES = 10
 _LOAD_ONE = "Call Skill with one of these names to load it."
 
@@ -143,7 +138,6 @@ def matches(
     found = ranked(
         words,
         (
-            # A connector guide is the exact answer to its app's name ("notion" → using-notion).
             Entry(skill.name, skill.name, skill.description, skill, (_app(skill.name),))
             for skill in loadable
         ),
@@ -167,8 +161,6 @@ def matches(
 
 
 def save(args: JsonObject, context: ToolContext) -> str:
-    # Only the user's own conversation saves (`toolsets.SAVES_SKILLS`); the skill security scan
-    # in `management.install` is the second layer.
     if not users_own_conversation(context):
         return tool_error(
             "Save a personal skill only at the user's request in their chat or their reply on "
@@ -233,8 +225,6 @@ def reset(args: JsonObject, context: ToolContext) -> str:
         return tool_error(str(error))
 
 
-# What UpdateSkill's result asks of the reply: the user reads what changed, never the skill's id
-# (2026-11-03 verification, issue 62: "Saved as `linkedin-profile-talking-points`" in a code chip).
 _SAY_IT = (
     "Tell the user in one line, in their words, what Atlas will now do differently; never show"
     " them the skill's name as code or its id."
@@ -372,8 +362,6 @@ register(
                 "name": {
                     "type": "string",
                     "minLength": 1,
-                    # Live run 2026-11-26-06-58-54-21008: unnamed by the user, the model passed
-                    # demo-follow-up-email, and What Atlas did can't tell its hyphens from spaces.
                     "description": "Required on write: the job as the user would say it, in"
                     ' words with its own hyphens ("Demo follow-up email"), never an id.',
                 },

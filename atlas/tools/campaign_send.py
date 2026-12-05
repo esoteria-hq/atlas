@@ -79,8 +79,6 @@ async def _deliver(
     def check() -> None:
         _ready(campaign, row, step_id, context)
 
-    # A reply since the last check stops the follow-up; reading before the slot is taken lets
-    # a mailbox that can't be read now be tried again later.
     try:
         await campaign_threads.replied(
             context.database, using(context), campaign.id, row.prospect.email
@@ -162,7 +160,6 @@ def _ready(campaign: Campaign, row: ProspectRow, step_id: str, context: ToolCont
         or DRAFT_EXTERNAL_MESSAGE not in current_names(context.offered)
     ):
         raise ValueError("This plan/task does not cover sending.")
-    # A campaign Atlas runs never sends without its footer: nothing is reserved until it can.
     if business_address() is None and stackless_campaigns.funding(context.database, campaign):
         raise ValueError(NO_ADDRESS)
     current = next(

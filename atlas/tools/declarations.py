@@ -26,7 +26,6 @@ from atlas.tools.tool_outcome import EndsRun
 type JsonObject = dict[str, Any]
 type CheckFn = Callable[[], bool]
 
-# A handler that waits on the network is async, so the event loop keeps serving meanwhile.
 type Handler = Callable[[JsonObject, ToolContext], str | Awaitable[str]]
 
 
@@ -60,13 +59,8 @@ class OnTheMac:
         return bool(self.serving(on_the_line))
 
 
-# What a tool can't work without; discovery says not_connected while nothing the user has serves it.
 type Needs = Account | OnTheMac
 
-# The group GetDynamicTools lists a tool in (.scratch/atlas-harness-v2/spec.md, The catalog by
-# namespace): Atlas's own, one per app, public research and the data partner; `computer` holds what
-# any of the user's computers serves (Files, ListMachines), `mac` what only a Mac or its apps do. A
-# connected MCP connector is a namespace of its own, by its connection id (`atlas.tools.discovery`).
 type Namespace = Literal[
     "atlas",
     "google",
@@ -90,10 +84,7 @@ type Namespace = Literal[
 NAMESPACES: frozenset[str] = frozenset(get_args(Namespace.__value__))
 
 
-# What the step line says of a call (`step_words`): its verb and what it acts on, ("check",
-# "pending work") for "Checking pending work".
 type Words = tuple[Verb, str]
-# The words a call's arguments give where they say more than its tool's own; None where they don't.
 type WordsFor = Callable[[JsonObject], Words | None]
 
 
@@ -108,15 +99,9 @@ class Step:
     atlas_mailboxes: Words | None = None
 
 
-# The gates of a tool that declares none: it only reads.
 ONLY_READS = Effects()
-# How a run counts a call of a tool that declares nothing of it: a read whose results it reports.
 COUNTED_AS_A_REPORT = InARun()
-# What a call that ended the run waits on, as its tool declares (`register(waits_on=...)`): the
-# same for every call, or by the call's arguments, None leaving it what the task waited on before.
 type WaitsOnFor = WaitsOn | Callable[[JsonObject], WaitsOn | None]
-# The kind of work a tool's steps are on the Status line, as it declares
-# (`register(status=...)`): the same for every call, or by the call's arguments.
 type StatusFor = StatusKind | Callable[[JsonObject], StatusKind]
 
 
@@ -148,7 +133,6 @@ class Declaration:
     hands_on: tuple[str, ...] = ()
 
 
-# The argument names that are always a file handed on: a tool taking one declares it `hands_on`.
 _ATTACHMENT_SLOTS = ("attachments", "file_attachments")
 
 
@@ -163,7 +147,6 @@ class DeclarationRefused(ValueError):
 
 
 _TOOLS: dict[str, Declaration] = {}
-# The file each tool registered from, for the error a second tool of the same name gets.
 _REGISTERED_IN: dict[str, str] = {}
 _REPOSITORY = Path(__file__).resolve().parents[2]
 
@@ -306,7 +289,6 @@ def row_of(name: str) -> Row | None:
     return tool.row if (tool := declared_now(name)) else None
 
 
-# The store reads a level kept under an old tool name by the rows the tools declare.
 connector_action_words.rows_from(row_of)
 
 
@@ -314,7 +296,6 @@ def _on_the_screen() -> dict[str, OnTheScreen]:
     return {name: tool.screen for name, tool in _TOOLS.items() if tool.screen is not None}
 
 
-# The browser's and the screen's tools are the ones that declare it (`browser_state`).
 browser_state.screens_from(_on_the_screen)
 
 

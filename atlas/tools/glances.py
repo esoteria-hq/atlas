@@ -17,7 +17,6 @@ from atlas.tools.step_verbs import Verb
 from atlas.tools.untrusted import FROM_OTHERS
 
 _DEFAULT_LIMIT, _MAX_LIMIT = 10, 25
-# A match's snippet, enough to tell one page from another.
 _SNIPPET_CHARS = 300
 _DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 
@@ -29,7 +28,6 @@ def search_glances(args: JsonObject, context: ToolContext) -> str:
     query = text(args, "query")
     expression = match_expression(query or "")
     zone = rep_timezone() or UTC
-    # A query of no words (only punctuation) matches nothing, rather than listing every Glance.
     found = (
         []
         if query and not expression
@@ -153,7 +151,6 @@ register(
     "SearchGlances",
     _SEARCH,
     search_glances,
-    # A Mac or Windows app records Glances; with neither, there are none to search.
     check_fn=files_computer.an_app_records_glances,
     namespace="atlas",
     step=_on_the_computer("search", "what you looked at on your"),

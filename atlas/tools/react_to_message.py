@@ -14,7 +14,6 @@ from atlas.tools.registry import (
     tool_error,
 )
 
-# The most one emoji may take.
 _MOST_EMOJI_CHARS = 16
 
 SCHEMA: JsonObject = {
@@ -72,7 +71,6 @@ def react_to_message(args: JsonObject, context: ToolContext) -> str:
     except reactions.Refused as refused:
         return tool_error(str(refused))
     if now is None:
-        # Taking a reaction off is no reply: the turn goes on.
         message = "The reaction is off that message."
         if args.get("end_turn"):
             message += " Taking it off doesn't end your turn: reply if the user needs one."

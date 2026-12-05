@@ -47,7 +47,6 @@ _NOT_SENT = (
     "typed. Only a value the user sent in this chat goes in this way; ask with "
     f"{REQUEST_USER_FORM}."
 )
-# The user's own words in the chat: not Atlas's carried in, nor a compression summary.
 _USERS_WORDS = (
     "SELECT content FROM messages WHERE session_id=? AND role='user' AND active=1 AND summary=0 "
     "AND NOT COALESCE(json_extract(display_metadata,'$.from_atlas'),0)"
@@ -198,7 +197,6 @@ register(
     namespace="cloud-computer",
     step=("fill", "in what you sent"),
     status="signing_in",
-    # The user's own value typed into the site they named.
     effects=Effects(
         auto_review=AsItRuns(
             "types a password or code the user sent in this chat into the website they sent it "

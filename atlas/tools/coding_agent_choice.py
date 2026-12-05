@@ -27,7 +27,6 @@ from atlas.tools.cloud_computer_asks import saved_secrets
 from atlas.tools.registry import JsonObject, ToolContext
 from atlas.tools.tool_outcome import tool_error
 
-# What the run is told to ask before the user's own coding agent takes its first job.
 ASK_WHERE: dict[UsersAgent, str] = {
     "claude_code": (
         "Before the user's Claude Code takes its first job, ask the user in a short message where"

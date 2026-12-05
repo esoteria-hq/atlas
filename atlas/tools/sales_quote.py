@@ -34,8 +34,6 @@ from atlas.tools.registry import Effects, JsonObject, ToolContext, register, too
 from atlas.tools.toolsets import GET_DYNAMIC_TOOLS
 
 UNAVAILABLE = "Atlas's own lookups aren't switched on for this user, so there's nothing to quote."
-# What each step does, said to the model, and what it finds with the tool that does it once the
-# rep pays (Research and writing has no tool: it's Atlas's own work).
 _DOING: dict[str, tuple[str, str, str | None]] = {
     "companies": ("finding up to {most:,} companies", "the companies", "FindProspectCompanies"),
     "people": ("finding up to {most:,} people", "the people", "FindProspects"),

@@ -15,7 +15,6 @@ from atlas.tools.registry import JsonObject, Look, LookFailed, ToolContext
 from atlas.tools.wording import counted
 
 MOST_SCANNED = 20
-# Looks going on at once while a read's scanned pages are read.
 _LOOKS_AT_ONCE = 4
 PAGES: JsonObject = {
     "type": "string",
@@ -33,8 +32,6 @@ _READ_PAGE = (
     " Answer with the page's text alone, or say that the page is blank."
 )
 _PAGES = re.compile(r"(\d+)(?:\s*[-–]\s*(\d*))?")
-# The pictures `Read` looks at rather than reads (jpeg, png, gif and webp, and an
-# iPhone's HEIC); a tool result carries no picture, so a look's words come back instead.
 _PICTURES = frozenset({".jpg", ".jpeg", ".png", ".gif", ".webp", ".heic", ".heif"})
 _LOOK = "Describe what this picture shows in detail, quoting any words in it exactly."
 

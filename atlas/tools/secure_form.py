@@ -37,7 +37,6 @@ from atlas.tools.untrusted import carries_a_secret
 
 SECURE_FORM_REMAP = "RemapSecureFormFields"
 
-# A field found but not of the kind its value goes in: another target fixes it.
 _WRONG_KIND = frozenset({"not_a_password_field", "not_for_secrets"})
 
 _TAKE_OVER = (
@@ -80,7 +79,6 @@ async def request_user_form(args: JsonObject, context: ToolContext) -> str:
             "each field the target its kind goes in."
         )
     if refused := [each for each in checks if each.status == "refused"]:
-        # "Password: The field…" would read as a credential to the redaction on the way out.
         named = " ".join(
             f"The {labels.get(each.id, each.id)} field can't be filled. {each.detail}"
             for each in refused
@@ -107,7 +105,6 @@ async def request_user_form(args: JsonObject, context: ToolContext) -> str:
     return json.dumps(
         {
             "secure_form": form.id,
-            # Said to the user as the step's words too; the description says to stop.
             "message": "Asked the user to fill the Secure Form; their answer carries this work on.",
         }
     )
@@ -250,7 +247,6 @@ register(
     namespace="atlas",
     step=("ask", "you to fill in a Secure Form"),
     status="signing_in",
-    # A Secure Form: Submit, Dismiss or doing it on the screen answers it.
     waits_on="answer",
     in_a_run=InARun(honest_waiting=True),
 )

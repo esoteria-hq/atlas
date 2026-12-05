@@ -46,10 +46,8 @@ async def ask_cloud_computer[T](context: ToolContext, ask: Ask[T]) -> T:
     ):
         raise Stopped
     if has_cloud_computer():
-        # A whole cloud computer's storage and home folder; Atlas's Chrome has neither.
         limits = cloud_capabilities()
         asker = run_asker(context)
-        # Waking is heard where the asker asks: a computerUse Subagent's, in its parent's chat.
         await or_stop(
             context,
             computer.configure_storage(
@@ -97,7 +95,6 @@ async def or_stop[T](context: ToolContext, waiting: Awaitable[T]) -> T:
     try:
         await asyncio.wait({asked, stop}, return_when=asyncio.FIRST_COMPLETED)
     except asyncio.CancelledError:
-        # The call was cancelled: the ask goes with it, never left polling on its own.
         asked.cancel()
         raise
     finally:

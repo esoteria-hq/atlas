@@ -59,8 +59,6 @@ async def ensure(
 
     result: JsonObject
     creation_started = False
-    # Once the CRM accepted the creation, any later problem leaves the contact possibly made:
-    # uncertain, so it's reconciled by an exact read and never created again.
     created_contact = False
     try:
         with guarded(guard):

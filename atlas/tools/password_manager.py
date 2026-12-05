@@ -123,9 +123,8 @@ def _connected(status: ManagerStatus) -> str:
     )
 
 
-# How each manager can stay unlocked for later tasks' browsers, by its own settings only; Atlas
-# never carries a manager's unlock between browsers. See
-# docs/adr/2026-10-29-password-managers-are-signed-in-once-for-every-task.md
+# Atlas never carries a manager's unlock between browsers
+# (docs/adr/2026-10-29-password-managers-are-signed-in-once-for-every-task.md).
 _STAYING_UNLOCKED = {
     "bitwarden": "Say in the same reason that each new task's browser finds Bitwarden locked "
     "unless they set its Vault timeout to Never (Settings > Account security), which keeps its "
@@ -179,7 +178,6 @@ def _filled(fill: ManagerFill) -> str:
             f"{name} filled no password here: it isn't signed in, is locked, or holds no login "
             "for this site. Go on with the sign-in order: the Secure Form, then Take over."
         )
-    # A list, as a "password" key would read as a secret to `text_security.redact`.
     filled = [kind for kind, held in (("username", fill.username), ("password", True)) if held]
     return json.dumps(
         {

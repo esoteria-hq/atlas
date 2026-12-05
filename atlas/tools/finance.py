@@ -26,9 +26,7 @@ from atlas.tools.registry import Account, Effects, JsonObject, ToolContext, regi
 from atlas.tools.saved import answered
 from atlas.tools.skill_guides import usage_guides
 
-# How much of a read's answers is sent to the model, shared by its accounts; more is saved whole.
 _ANSWER_CHARS = 30_000
-# Shown a change only where the run can propose one.
 _CHANGE_TOOL = "ProposeFinanceChange"
 
 
@@ -73,8 +71,6 @@ async def _found_accounts(args: JsonObject, context: ToolContext) -> Found[None]
     return Found(action_accounts(args, context), None)
 
 
-# The accounts a finance call works in, found once: a read's every one, a change's one (a change
-# naming several acts in none, and asks which). Its level applies there, and it goes there.
 ACCOUNTS = Target(_found_accounts, lambda error: str(error) if isinstance(error, Refused) else None)
 
 

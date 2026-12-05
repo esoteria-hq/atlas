@@ -23,14 +23,11 @@ from atlas.store.db import transaction
 from atlas.store.lifecycles import COORDINATOR_REPORTS
 from atlas.tools.registry import JsonObject, ToolContext, register, tool_error
 
-# What a card's own words never name (its Card words): the machinery behind it, or an id. Not
-# "coordinator" or "report", which are also people's jobs and documents.
 _MACHINERY = re.compile(
     r"\b(?:subagents?|routinerun|openitemcheck|tool calls?|task[_ ]id|run_id)\b"
     r"|\b[0-9a-f]{16,}\b",
     re.IGNORECASE,
 )
-# A Markdown heading or list mark opening a line: card text is sentences, not a layout.
 _LAYOUT = re.compile(r"^\s*(?:#{1,6}\s|[-*+]\s|\d+[.)]\s)", re.MULTILINE)
 
 

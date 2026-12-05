@@ -14,7 +14,6 @@ from atlas.store.rolodex_figures import figures as _figures
 from atlas.store.rolodex_figures import value as _value
 from atlas.store.rolodex_top_block import is_page_path, split_page, top_fields
 
-# A deal's fields that state a figure.
 _DEAL_FIGURES = ("amount", "close")
 
 

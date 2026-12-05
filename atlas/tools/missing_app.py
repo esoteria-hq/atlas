@@ -14,9 +14,7 @@ from atlas.tools import connectable_apps
 from atlas.tools.ask_to_connect import ask_to_connect
 from atlas.tools.registry import JsonObject, ToolContext
 
-# The kind of work each draft platform needs a connection for; a text needs a Mac instead.
 _KIND = {"email": "mail", "slack": "slack"}
-# What the draft needs the app for, as the card says it, and what is missing, as the model hears.
 _WHY = {"email": "to draft your email", "slack": "to draft your Slack message"}
 _MISSING = {"email": "No email account", "slack": "No Slack workspace"}
 

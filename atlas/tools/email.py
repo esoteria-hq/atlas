@@ -26,7 +26,6 @@ from atlas.tools.connected import reach_from, reachable_from
 from atlas.tools.registry import Account, JsonObject, Step, ToolContext, register, tool_error
 from atlas.tools.saved import saved_whole
 
-# One message's text, and a whole thread's, as sent to the model; the rest is cut.
 _MESSAGE_CHARS = 8_000
 _THREAD_CHARS = 32_000
 _DEFAULT_RESULTS, _MAX_RESULTS = 10, 25
@@ -98,7 +97,6 @@ async def email_read_thread(args: JsonObject, context: ToolContext) -> str:
         resource=thread.thread_id,
     )
     if context.task is not None and context.task.toolset == "rolodex_reading":
-        # The Rolodex ticks a person off only once every thread it handed for them was read.
         to_read.thread_read(
             context.database, context.task.id, reach.connection.id, thread.thread_id
         )
@@ -117,7 +115,6 @@ async def email_read_thread(args: JsonObject, context: ToolContext) -> str:
         "times_in": mail_times.times_in(zone),
         "messages": read,
     }
-    # What already waits about this thread or its people, whichever run made it.
     result |= related_work.about(
         context.database,
         connection_id=reach.connection.id,

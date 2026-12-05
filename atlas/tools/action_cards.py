@@ -12,10 +12,7 @@ from atlas.store.card_headings import action_words
 
 type JsonObject = dict[str, Any]
 
-# Calls whose card is the raw request itself, with Run as its yes: each provider's method caller,
-# with the provider whose catalogue holds its methods.
 RAW_REQUESTS: Mapping[str, str] = {"RunGoogleMethod": "google", "RunMicrosoftMethod": "microsoft"}
-# The yes of a write whose tool no longer says how its card reads (a card older than its tool).
 APPLY = "Apply"
 
 
@@ -65,7 +62,6 @@ class AppCards:
         return ActionCard(self.app, heading, yes, lines, self.quiet)
 
 
-# A tool's card: one way it always reads, or one per call (a rename and a move read apart).
 type Declared = ActionCard | Callable[[Call], ActionCard]
 
 
@@ -155,8 +151,6 @@ def named(value: object, names: Mapping[str, str]) -> object:
 
 
 _PLACE = re.compile(r"\{([^{}|]+)(?:\|([^{}]*))?\}")
-# A token the rep can't read as a name: long, with a digit, no spaces or punctuation (a UUID, a
-# Notion page's id, a Figma file's key).
 AN_ID = re.compile(r"(?=.*\d)[A-Za-z0-9_-]{16,}")
 
 
@@ -170,8 +164,6 @@ def _filled(heading: str, call: Call) -> str:
     return " ".join(_PLACE.sub(filled, heading).split())
 
 
-# Verbs an app's action names start with (or end with, named noun first: "lead_delete"), and the
-# plain word for an API's own ("upsert" saves).
 _VERBS = frozenset(
     {
         *("activate", "add", "append", "archive", "assign", "attach", "book", "cancel", "change"),
@@ -218,14 +210,9 @@ def catalogue_card(
     )
 
 
-# An action named by its API path, which never reads as words: HubSpot's
-# "crm_contacts__post-/crm/objects/2026-09/contacts_/crm/objects/2026-09-beta/{objectType}".
 _API_PATH = re.compile(r"[/{}]")
-# A description that is a path itself (a few of HubSpot's are), or holds one.
 _A_PATH_IN_WORDS = re.compile(r"(?:^|\s)/|[{}]")
-# Where a description's first clause ends: "Read a batch of objects by internal ID, or …".
 _CLAUSE_END = re.compile(r"[.,;:(]\s|[.;:]$|\s\(")
-# The first word of an action's name that names no kind of record ("crm_associations__…").
 _ANY_RECORD = frozenset({"crm", "associations", "objects", "object", "schema", "records"})
 
 
@@ -234,12 +221,9 @@ def _by_description(app: str, action: str, described: str) -> tuple[str, str]:
     if not said or _A_PATH_IN_WORDS.search(said):
         return f"Make changes in {app}", "Allow"
     first, *rest = said.split()
-    # "Create Association" is "Create association"; a name in capitals ("GDPR") keeps them.
     rest = [word.lower() if word[:1].isupper() and word[1:].islower() else word for word in rest]
     if not rest:
         rest = [_record_of(action)]
-    # One thing named alone takes its article: "an association", "a user" (a u most often sounds
-    # as "you"); "objects" stays as it is.
     one = rest[0] if len(rest) == 1 else ""
     if first.lower() in _VERBS and one.isalpha() and one.islower() and not one.endswith("s"):
         rest = ["an" if one[0] in "aeio" else "a", one]
@@ -247,8 +231,6 @@ def _by_description(app: str, action: str, described: str) -> tuple[str, str]:
     heading = " ".join([lead, *rest])
     if app.casefold() not in heading.casefold():
         heading = f"{heading} in {app}"
-    # Its verb is its yes ("Create"); a description that leads with anything else ("Batch",
-    # "Permanently") allows.
     return heading, lead if first.lower() in _VERBS else "Allow"
 
 
@@ -265,7 +247,6 @@ def _record_of(action: str) -> str:
     return word[:-1] if word.endswith("s") and not word.endswith(("ss", "series")) else word
 
 
-# Keys that only wrap an action's real fields, as many APIs nest them ({"values": {...}}).
 _WRAPPERS = frozenset(
     {
         *("values", "data", "properties", "fields", "attributes", "record", "body", "input"),

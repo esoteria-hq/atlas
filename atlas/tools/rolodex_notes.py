@@ -12,7 +12,6 @@ from atlas.store.rolodex_notes import KINDS, OUTCOMES, LeftBy, NotPending
 from atlas.tools.arguments import text
 from atlas.tools.registry import JsonObject, ToolContext, register, tool_error
 
-# What the model hears when a note is left.
 _LEFT = (
     "Left note {id} for the next Rolodex reading, which checks it against its sources before"
     " changing a page. Don't tell the user the page changed."

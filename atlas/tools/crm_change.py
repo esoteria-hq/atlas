@@ -100,8 +100,6 @@ async def _found_record(
     return Found([reach], (subject, subject_id, name, link))
 
 
-# The record a change is to and the CRM account it is in, found once: its level applies there,
-# and the change's card is made there.
 RECORD = Target(_found_record, lambda error: str(error) if isinstance(error, Refused) else None)
 
 

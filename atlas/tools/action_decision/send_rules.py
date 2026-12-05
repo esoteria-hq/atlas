@@ -13,8 +13,6 @@ from atlas.store.approvals import Card, JsonObject
 from atlas.store.card_recipients import one_address, recipients
 from atlas.tools.action_decision.floor import MANY_PEOPLE
 
-# How a DM's or group DM's label starts (`connections.slack_searches`), left out of the rule,
-# which names the people.
 _DM_LABELS = ("Group DM with ", "DM with ")
 
 

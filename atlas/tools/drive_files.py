@@ -26,7 +26,6 @@ from atlas.tools.files import prepare_save
 from atlas.tools.proposed_cards import capture_proposal
 from atlas.tools.registry import JsonObject, ToolContext
 
-# The tool parameter that puts a spreadsheet, document or deck in the user's drive.
 SAVE_TO_DRIVE: JsonObject = {
     "type": "boolean",
     "description": (
@@ -35,12 +34,10 @@ SAVE_TO_DRIVE: JsonObject = {
         " file stays in Atlas, where the user opens it from its file card or downloads it."
     ),
 }
-# What a result says of a file that stays in Atlas.
 STAYS = (
     "It stays in Atlas: the user opens it from its file card, and Download saves it to their Mac."
     " It is not in their drive; save_to_drive puts it there only when they ask for that."
 )
-# The tool parameter that names the drive a spreadsheet, document or deck goes to.
 GOOGLE_FORMAT: JsonObject = {
     "type": "boolean",
     "description": (
@@ -106,7 +103,6 @@ async def place_published(
     return said
 
 
-# Why an earlier version's Drive file was left as it was, for the model.
 _LEFT = {
     "shared": (
         " The {app} file the earlier version went into is shared with others now, so Atlas didn't"
@@ -242,9 +238,7 @@ async def _save_card(
     )
     if isinstance(prepared, str):
         return {"drive_message": f"Atlas couldn't ask to put it in the drive: {prepared}"}
-    # Pinned to the drive chosen, though another provider's account has the same address.
     prepared["connection"] = reach.connection.id
-    # The save card is this file's, never the proposal of the call that made the file.
     with capture_proposal() as save_card:
         said = propose("UploadFile", prepared, context, account=reach.account)
     if save_card.proposal is None:

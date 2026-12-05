@@ -16,9 +16,6 @@ from atlas.tools.word_ranking import Entry, ranked
 MATCHES = 10
 NOT_AVAILABLE = "not available in this build"
 
-# The words a user asks for each kind of work by, which find the apps Atlas reaches for it: an
-# app that does the work outranks one whose line mentions it (live 2026-11-07 "email gmail
-# outlook inbox" found ten email finders and no mailbox).
 _KIND_WORDS = {
     "mail": "mail email inbox mailbox",
     "calendar": "calendar meetings events invites",
@@ -36,8 +33,6 @@ class _App:
     connected: bool
     available: bool
     hosted: bool
-    # What finds it besides its name and id (its tile's name, its products, what it does), and
-    # what describes it besides `about` (its Connectors shelf or catalog category).
     named: str = ""
     described: str = ""
 

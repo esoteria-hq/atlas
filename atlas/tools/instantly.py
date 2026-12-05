@@ -26,10 +26,8 @@ from atlas.tools.wording import counted
 NOT_ANSWERING = "Instantly didn't answer. Try again in a moment."
 _DEFAULT_CAMPAIGNS, _MOST_CAMPAIGNS = 25, 100
 _DEFAULT_REPLIES, _MOST_REPLIES = 20, 50
-# One email's words as sent to the model, and a page of replies' words; the rest is cut.
 _TEXT_CHARS = 4_000
 _REPLIES_CHARS = 32_000
-# Instantly's ids are UUIDs.
 _ID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.IGNORECASE)
 
 
@@ -169,8 +167,6 @@ async def _found_workspace(args: JsonObject, context: ToolContext) -> Found[None
     return Found([workspace(context, text(args, "workspace"))], None)
 
 
-# The workspace an Instantly call works in, found once: its level applies there, and the call
-# goes there.
 CHOSEN_WORKSPACE = Target(
     _found_workspace, lambda error: str(error) if isinstance(error, NotConnected) else None
 )

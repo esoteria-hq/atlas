@@ -65,7 +65,6 @@ def round_note(args: JsonObject, context: ToolContext) -> str:
     )
     with transaction(context.database):
         rounds.note(context.database, found.task_id, text, context.clock().timestamp())
-        # Since the round began reading: what came in while it read is new to the next round.
         for connection_id, product in dict.fromkeys(kept):
             last_looked.looked(context.database, connection_id, product, "round", found.started_at)
     answer: dict[str, object] = {"noted": True, "wake_ups_started_for": started}

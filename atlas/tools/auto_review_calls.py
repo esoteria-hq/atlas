@@ -24,21 +24,15 @@ from atlas.tools.toolsets import DRIVES_THE_USERS_COMPUTER
 
 type JsonObject = dict[str, Any]
 
-# The kind of the card a blocked call's retry makes (Allow once, Always allow, Deny).
 AUTO_REVIEW_CARD = "auto_review.action"
 
-# The words when a review fails: the user's, when nothing more is known.
 REVIEW_FAILED = "An error occurred while reviewing this action. Please review it manually."
 
-# Where an app call's card evidence names the vendor's own tool (`apps_api`): its server, name,
-# description and MCP annotations, which the reviewer reads as the call's definition.
 APP_TOOL = "app_tool"
 
-# The names `action_reviews.RETRY_WORDING` leaves out of a call's effect.
 REQUEST_APPROVAL = "request_approval"
 BLOCK_REASON = "block_reason"
 
-# What the model is told of the retry fields.
 RETRY_FIELDS: dict[str, JsonObject] = {
     REQUEST_APPROVAL: {
         "type": "boolean",
@@ -53,12 +47,9 @@ RETRY_FIELDS: dict[str, JsonObject] = {
     },
 }
 
-# What the reviewer is told an input on a website on the cloud computer does: a click, drag,
-# typing, a choice, a key, a file attached or a dialog answered (`AsItRuns`).
 ACTS_ON_A_WEBSITE = "acts on a website on the cloud computer"
 
-# Suffixes under which each name is its own site (acme.co.uk, alice.github.io), short of the full
-# public suffix list: a host under one is told apart by one more label.
+# Suffixes under which each name is its own site, short of the full public suffix list.
 _SHARED_SUFFIXES = frozenset(
     {
         *("co.uk", "org.uk", "ac.uk", "gov.uk", "com.au", "net.au", "org.au", "co.nz", "co.jp"),
@@ -157,9 +148,6 @@ class ReviewedCall:
     account: str | None
     description: str
     app_tool: JsonObject | None = None
-    # For a command on the cloud computer (`reviewed_calls.COMMAND_TOOLS`): the Shell call as
-    # the reviewer reads it (the command, its folder, `isolated_box` and, for a skill's helper,
-    # its script).
     command: JsonObject | None = None
 
 

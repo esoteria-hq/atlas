@@ -7,8 +7,6 @@ from typing import Any, cast
 
 from atlas.store.card_recipients import entries
 
-# Its own, not the registry's, so the registry's own modules (`tool_effects`) read arguments
-# the way the tools do.
 type JsonObject = dict[str, Any]
 
 

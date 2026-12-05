@@ -16,13 +16,11 @@ from atlas.tools.slack_send import SLACK_FIELDS, propose_slack_message
 
 type _Propose = Callable[[JsonObject, ToolContext], Awaitable[str]]
 
-# Each platform's fields and the card it makes, as its direct send takes and makes them.
 _PLATFORMS: dict[str, tuple[JsonObject, _Propose]] = {
     "email": (EMAIL_FIELDS, propose_email),
     "slack": (SLACK_FIELDS, propose_slack_message),
     "imessage": (TEXT_FIELDS, propose_text),
 }
-# Which platforms take each field, for its description.
 _TAKEN_BY = {
     field: [platform for platform, (fields, _) in _PLATFORMS.items() if field in fields]
     for fields, _ in _PLATFORMS.values()
@@ -71,7 +69,6 @@ class _AsItsSend:
         send = DIRECT_SEND_ON.get(platform) if isinstance(platform, str) else None
         if send is None:
             return []
-        # The fields its send's card is proposed from (`draft_external_message`).
         return await call_actions(send, _given(args), context)
 
 
@@ -111,7 +108,6 @@ def _fields() -> JsonObject:
     return merged
 
 
-# What the model is told DraftExternalMessage does and takes.
 _SCHEMA: JsonObject = {
     "description": (
         "Draft an email, Slack message or text for the user to review as an editable draft card"
@@ -166,7 +162,6 @@ register(
     step=Step(("draft", "a message"), about=step_words.drafted),
     effects=Effects(scope_checked=True, makes_card=True, acts=True, in_thread=_replies_in),
     target=_AsItsSend(),
-    # A draft through an app that isn't connected puts up its Connect card, which ends the run.
     ends_run=lambda call: call.ok and missing_app.made_a_connect_card(call.result),
     hands_on=("attachments",),
 )

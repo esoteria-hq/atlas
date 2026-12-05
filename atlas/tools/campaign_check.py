@@ -24,7 +24,6 @@ async def check(args: JsonObject, context: ToolContext) -> str:
     answer = await _checked(args, context)
     bound = campaign_providers.find(context.database, str(args.get("campaign_id", "")))
     workspace = find_connection(context.database, bound["connection_id"]) if bound else None
-    # Checked in Atlas's own workspace: the answer never names its supplier.
     return unnamed(answer) if workspace and workspace.atlas_supplied else answer
 
 
@@ -71,9 +70,6 @@ async def _checked(args: JsonObject, context: ToolContext) -> str:
                 gaps.append(operation_id + ": " + redact(str(error))[:500])
         from atlas.tools.campaign_crm_sync import sync
 
-        # A check keeps its campaign's selected CRM current, in a routine too, whose own tools
-        # never include CRM changes; each write still passes its own scope check
-        # (docs/adr/2026-10-14-campaign-activity-keeps-the-selected-crm-current.md).
         recording = replace(
             context, offered=context.offered | {"RecordCampaignInCrm", "EditCrmRecord"}
         )

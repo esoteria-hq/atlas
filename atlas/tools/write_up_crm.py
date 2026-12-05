@@ -17,7 +17,6 @@ from atlas.store.frozen_prompts import frozen_tool_catalog, frozen_tools
 from atlas.tools.app_rules import how_it_runs
 from atlas.tools.registry import JsonObject, ToolContext, capability_names
 
-# The tool a write-up that may not change the CRM is never given.
 WITHHELD = frozenset({"EditCrmRecord"})
 SWITCHED_OFF = (
     "This write-up changes nothing in the user's CRM: they switched CRM updates after calls off."
@@ -31,7 +30,6 @@ WAITING = (
     "A CRM change for {people} is already waiting on the user's card: don't propose it again."
     " Say under **CRM** that it waits on their card, not that it is done."
 )
-# The cards a held app call waits on: its own, or Auto Review's, which hold the same call.
 _HELD_CALLS: tuple[CardKind, ...] = ("tool.action", "auto_review.action")
 _ADDRESS = re.compile(r"[\w.+'-]+@[\w-]+(?:\.[\w-]+)+")
 

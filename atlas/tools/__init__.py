@@ -9,13 +9,11 @@ import traceback
 
 
 def _cannot_import(name: str, error: BaseException) -> str:
-    # Imported only now, so the folder's modules still load (and register) in name order.
     from atlas.tools.declarations import DeclarationRefused
 
     spec = importlib.util.find_spec(name)
     file = spec.origin if spec and spec.origin else name
     here = os.path.dirname(__file__)
-    # Frames a failed import passes through on its way to the tool file's own line.
     machinery = (
         os.path.dirname(importlib.__file__),
         __file__,

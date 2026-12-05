@@ -9,7 +9,6 @@ from atlas.tool_names import current_name, old_names
 from atlas.tools.registry import JsonObject, ToolContext
 from atlas.tools.toolsets import DRIVES_THE_USERS_COMPUTER
 
-# Each Mac app tool by its name now and every old one, as a task's steps may name it.
 _APP_STEPS = tuple(
     sorted(name for tool in DRIVES_THE_USERS_COMPUTER for name in (tool, *old_names(tool)))
 )

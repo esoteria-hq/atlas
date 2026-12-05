@@ -17,7 +17,6 @@ from atlas.tools.connected import selected_connection
 from atlas.tools.registry import Account, Effects, JsonObject, ToolContext, register, tool_error
 from atlas.tools.saved import kept
 
-# What each argument of the Figma tools is.
 _ARGUMENTS = {
     "connection": "The Figma connection's id, as a Figma result names it. Needed only when"
     " several Figma accounts are connected.",
@@ -267,7 +266,6 @@ register(
     card=_comment_card,
     namespace="figma",
     step=("comment", "on a Figma file"),
-    # A comment posted for the user, as Linear's are: it acts.
     effects=Effects(
         scope_checked=True,
         review="card",

@@ -16,12 +16,7 @@ from atlas.integrations.slack_web import is_channel_id, message_link
 from atlas.text_security import redact
 from atlas.tools.registry import JsonObject
 
-# One message's text, and all of a result's messages, as sent to the model, in characters; the
-# rest is cut, mostly within the 40,000 bytes a result reaches the model whole
-# (`task_sources.SOURCE_BYTES`).
 MESSAGE_CHARS, RESULT_CHARS = 4_000, 32_000
-# What a read or found message the user wrote carries: the model sees which are theirs, and
-# `SubmitUserFact` hands over only those (`atlas.tools.slack_read_by_the_run`).
 BY_THE_USER = {"by_the_user": True}
 
 

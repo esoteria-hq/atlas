@@ -50,10 +50,8 @@ from atlas.tools.word_ranking import Entry, ranked
 
 logger = logging.getLogger(__name__)
 
-# Pattern-search and catalog results shorten a description to this many characters.
 _SHORT = 200
 _PATTERN_CHARS = 256
-# How long a pattern may take over one name.
 _PATTERN_SECONDS = 0.1
 _ARGUMENTS = frozenset({"namespace", "toolName", "pattern"})
 
@@ -345,7 +343,6 @@ def _summary(tool: JsonObject, context: ToolContext) -> JsonObject:
     }
 
 
-# The using-guide of each native tool that has one, beside Instantly's tools' using-instantly.
 _GUIDES = {
     "FindApolloProspects": "using-apollo",
     "FindApolloEmails": "using-apollo",
@@ -401,8 +398,6 @@ def _guide(name: str, context: ToolContext) -> JsonObject:
     return result
 
 
-# Its result names the guides of the apps whose actions it found (`apps_api`), so a search that
-# names no app brings no reminder for every app the user connected.
 _SEARCHES_EVERY_APP = frozenset({"SearchAppActions"})
 
 
@@ -429,7 +424,6 @@ def _of_named_app(linked: dict[str, str], named: str) -> dict[str, str]:
 
 
 def _linked(name: str, context: ToolContext) -> dict[str, str]:
-    # An app's tools are in its namespace; a research source's come from `_research_provider`.
     namespace = namespace_of(name)
     providers = [provider for provider in _PROVIDER_PREFIXES if provider == namespace]
     if researched := _research_provider(name):
@@ -529,8 +523,6 @@ def _custom_connections(needs: Needs, context: ToolContext) -> list[SavedMcp]:
     return custom_mcp.available(context) if needs == Account("apps") else []
 
 
-# Words a request uses for a tool's work that its name and description may not, scored like the
-# name: the way to make a tool findable by what people ask for.
 _TASK_WORDS = {
     "UpdateLessons": "learned learnt lesson lessons noticed bring cards habits wrong",
     "FindFreeTime": "availability available free busy open slot slots when",
@@ -553,7 +545,6 @@ _TASK_WORDS = {
     "EditCrmRecord": "deal stage won lost pipeline amount close update record contact field "
     "owner move",
     "SearchRolodex": "people companies deals pipeline opportunities accounts contacts",
-    # Shell runs on the user's Mac too, so it carries the words a Mac's app data brings up.
     "Shell": "script command shell code python bash run convert terminal any app apps data chats"
     " conversations messenger whatsapp telegram signal links desktop installed history saved"
     " database sqlite library settings preferences logs computer laptop mac",

@@ -12,13 +12,8 @@ from atlas.store.coding_jobs import Job
 from atlas.store.sessions import Message, active_messages
 from atlas.tools.toolsets import CODING_AGENT
 
-# Words that talk about a coding job of the chat without naming which, in any turn.
 _A_CODING_JOB = re.compile(r"\bcoding jobs?\b", re.IGNORECASE)
-# Words that do so only in a turn that worked on a coding job: elsewhere "the job" is anyone's,
-# a prospect's new job among them (ticket 33, the Mac run's case 6).
 _THE_JOB = re.compile(r"\b(?:the|that|this|both) jobs?\b", re.IGNORECASE)
-# A job's id as Atlas makes them, and the folders jobs work in, on the Mac or the cloud computer,
-# a Mac job's temporary folder among them (`jobTemp`, desktop/src/main/coding-jobs/box.ts).
 _INTERNAL = re.compile(
     r"\bjob-[0-9a-f]{8,}\b|\bcoding-jobs/|(?:/private)?/tmp/atlas-[0-9a-f]{12}\b", re.IGNORECASE
 )

@@ -37,7 +37,6 @@ async def launch(args: JsonObject, context: ToolContext) -> str:
     answer = await _launch(args, context)
     campaign = campaigns.find(context.database, str(args.get("campaign_id", "")))
     if campaign and stackless_campaigns.from_atlas_mailboxes(context.database, campaign):
-        # Made in Atlas's own workspace: the answer never names its supplier.
         return unnamed(answer)
     return answer
 
@@ -208,7 +207,6 @@ async def _getting_ready(campaign: Campaign, reach: Reach, context: ToolContext)
     try:
         readiness = await mailbox_readiness.readied(using(context), reach, funded.atlas_mailboxes)
     except (ProviderError, httpx.HTTPError) as error:
-        # The supplier's own words name it and speak of reconnecting what only Esoteria can.
         logger.warning("couldn't read the Atlas mailboxes' readiness: %s", error)
         raise ValueError(
             "Atlas couldn't check that its mailboxes are ready to send: its mailbox partner didn't"

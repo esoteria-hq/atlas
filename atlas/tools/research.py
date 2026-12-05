@@ -29,15 +29,9 @@ from atlas.tools.wording import counted
 _RESULTS, _MOST_RESULTS = 5, 20
 _MOST_PAGES = 5
 PAGE_CHARS, _LEAST_PAGE_CHARS, _MOST_PAGE_CHARS = 15_000, 4_000, 32_000
-# What one call's pages share at most, in characters, so one read can't flood the session: with
-# its JSON, mostly within the 40,000 bytes a result reaches the model whole
-# (`task_sources.SOURCE_BYTES`), so each page is cut and saved on its own rather than the whole
-# result.
 ALL_PAGES_CHARS = 32_000
 _TIME_RANGES = ("day", "week", "month", "year")
-# The most a kept picture may be, as a picture the user attaches.
 _MOST_PICTURE_BYTES = 25_000_000
-# What WebSearch's pictures are for, with a cloud computer and without one.
 _PICTURES_HERE = (
     "To show a picture, download it to your cloud computer with Shell and attach the file; "
     "never send its web address as the picture."

@@ -49,19 +49,12 @@ from atlas.tools.registry import (
 from atlas.tools.saved import kept
 from atlas.tools.tool_effects import on_users_computer
 
-# The limits on how long a call blocks: Shell's before its command goes to the background,
-# AwaitShell's on one wait.
 DEFAULT_BLOCK_MS = 30_000
 MOST_BLOCK_MS = 780_000
 MOST_AWAIT_MS = 7_140_000
-# Command output returned at once; longer output is retained for Read.
 OUTPUT_CHARS = 12_000
-# How long a command started straight into the background is given to say its first words (a
-# server's "listening on").
 _FIRST_WORDS = 3.0
-# Past its time limit, how long a background command's receipt is still read for how it ended.
 _READ_ALLOWANCE = 300
-# How often AwaitShell reads a running command's receipt.
 _LOOK_AGAIN_S = 1.0
 
 
@@ -95,7 +88,6 @@ async def _on_the_cloud_computer(command: str, args: JsonObject, context: ToolCo
     block_ms = _block_ms(args, MOST_BLOCK_MS)
     ceiling = cloud_capabilities().command_seconds
     if context.task is None:
-        # Nothing follows a command once a call outside a task answers: it runs within its block.
         if block_ms == 0:
             return tool_error("A background command needs a task to belong to.")
         return await _foreground(command, min(math.ceil(block_ms / 1000), ceiling), context)
@@ -109,8 +101,6 @@ async def _on_the_cloud_computer(command: str, args: JsonObject, context: ToolCo
         try:
             answer = await _start(command, ceiling, identity, watch, context)
         except NoAnswer:
-            # The start may have been heard: the same identity answers its receipt, never a
-            # second run.
             answer = await _start(command, ceiling, identity, watch, context)
         while answer.get("status") == "running":
             # real clock: the time limit the model set on a command
@@ -125,7 +115,6 @@ async def _on_the_cloud_computer(command: str, args: JsonObject, context: ToolCo
                     context, lambda computer, asker: computer.command_status(identity, asker)
                 )
             except (NoAnswer, Unreachable):
-                # A lost read says nothing about the command: read its receipt again.
                 continue
         if answer.get("status") == "unknown":
             raise NoAnswer(str(answer.get("output") or "The command's outcome is unknown."))
@@ -369,7 +358,6 @@ _MACHINE_ID: JsonObject = {
     "description": "Registered machine identifier, from ListMachines. Omit for the cloud computer.",
 }
 
-# What Shell does anywhere, before what a command on a Mac does (`ON_THE_MAC`).
 _RUNS = (
     "Executes a given command in a shell session with optional foreground timeout.\n\n"
     "Use it for commands, scripts, installs, and creating or converting files. Read files"
@@ -384,8 +372,6 @@ _RUNS = (
     "- Run independent commands as parallel Shell calls. Chain dependent commands with"
     " `&&`.\n\n"
 )
-# Offered only while a Mac app runs Shell's commands (`files_computer.commands_on_a_mac`): no other
-# computer runs them, so elsewhere the model is never told to pass a machineId.
 _ON_A_MACHINE = (
     "Omit machineId to run on your cloud computer. To run on one of the user's computers"
     " instead, call ListMachines and pass its machineId. Machine-targeted commands use that"
@@ -435,7 +421,6 @@ _SHELL: JsonObject = {
                 " the shell startup time. Must not exceed 780000ms (13 minutes), the per-call"
                 " limit.",
             },
-            # Shell's `description`: read by Auto Review in the call's arguments, never run.
             "description": {
                 "type": "string",
                 "description": "Very short phrase naming what this command does; shown to the"
@@ -453,7 +438,6 @@ _SHELL: JsonObject = {
         "required": ["command"],
     },
 }
-# Shell where no Mac app runs its commands: the cloud computer's alone.
 _SHELL_ON_THE_CLOUD_COMPUTER: JsonObject = {
     "description": f"{_RUNS}{_ON_THE_CLOUD_COMPUTER}",
     "parameters": {
@@ -584,8 +568,6 @@ register(
         scope_checked=True,
         review="mixed",
         may_run_on_users_computer=True,
-        # Every Shell call is reviewed; a skill's helper is one command, reviewed once as it
-        # starts.
         auto_review=AsItRuns(
             "runs a command on the cloud computer", only_looks=_on_the_users_computer
         ),

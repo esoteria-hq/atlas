@@ -78,7 +78,6 @@ class Target[T]:
         if found is None or action is None:
             return []
         if len(found.reaches) != 1:
-            # A read spans them all; a call that acts in several acts in none: its handler asks.
             acts = action.effect != "reads"
             return [] if acts else [CallAction(r.connection.id, action) for r in found.reaches]
         connection_id = found.reach.connection.id
@@ -101,7 +100,6 @@ class Target[T]:
         return await self._find(args, context)
 
 
-# The arguments a tool names its account by, in the order they are read.
 _NAMED_BY = ("account", "workspace", "connection", "connection_id", "crm")
 
 
@@ -138,9 +136,7 @@ class NamedAccount:
         return [CallAction(reach.connection.id, action) for reach in chosen]
 
 
-# A tool with a row that declares no target names its account by its arguments.
 NAMED_ACCOUNT = NamedAccount()
-# One whose handler takes the first of several accounts the call could mean.
 FIRST_UNLESS_NAMED = NamedAccount(lambda args: True)
 
 

@@ -45,37 +45,26 @@ from atlas.tools.registry import JsonObject, ToolContext
 from atlas.tools.tool_outcome import tool_error
 
 CODING_AGENT = "CodingAgent"
-# How long the Mac has to take a start, a follow-up or a stop: the clone and the coding agent run
-# after it answers.
 _ANSWER_S = 60
-# How long the Mac has to say how a job stands: its counts are git's read of the job's folder.
 _STATUS_S = 30
-# How long the Mac has to say which Project folders it has: a walk of the home folder.
 _PROJECTS_S = 30
-# How long the Mac has to remove a job's folder: its repository's dependencies and builds with it.
 _REMOVE_S = 120
 _OFFER = " Offer to run it on the cloud computer instead (launch again with where: cloud_computer)."
-# What a computer that isn't a Mac is, as a refused job names it.
 _NOT_A_MAC = {"windows": "a Windows PC", "linux": "a Linux computer"}
 _ONLY_A_MAC = (
     "Coding jobs run only on a Mac, and the user's computer with Commands on is {computer}, so"
     " nothing started."
 )
-# The coding skills a coding job is given wherever it runs (cloud_computer/coding_agent/skills/,
-# which the desktop app carries too), named in its brief.
 _SKILLS = (
     " Your coding skills fit this work: systematic-debugging, test-driven-development,"
     " code-review, simplify-code, spike, fix-ci and fix-merge-conflicts."
 )
-# How a job on a Mac takes its screenshots: Chrome's own sandbox can't start inside the job's box
-# (desktop/src/main/coding-jobs/box.ts), and Docker and other daemons are refused there.
+# Chrome's own sandbox can't start inside the job's box.
 _BROWSER = (
     " Take screenshots with headless Chrome or Chromium started with --no-sandbox (Playwright"
     " does this itself); Chrome's own sandbox can't start inside this job's."
 )
-# What a job on a Mac is told beside the user's task, as facts: the same work as on the cloud
-# computer, kept in its own folder, git's settings kept in a file of its own, and which branch
-# Atlas pushes, which no rule of git binds
+# A job on a Mac works in a side copy
 # (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
 _BRIEF = (
     "Atlas, the user's assistant, handed you this coding job on a Mac. The repository is the"
@@ -86,7 +75,6 @@ _BRIEF = (
     " settings in a file of this job's own and reads only that file (git remote -v names the"
     " remotes)." + _SKILLS + SHOW_IT_AND_SUM_UP + _BROWSER + ASK_THE_USER
 )
-# How the branch goes, whichever it is: over Atlas's own push of it, else only made or moved on.
 _HOW_IT_GOES = (
     " A branch Atlas pushed before goes as it stands, amended or rebased commits included, unless"
     " someone else pushed to it since; a branch Atlas never pushed goes when it adds to what the"
@@ -99,8 +87,6 @@ _PUSHED = (
     " you have no GitHub sign-in here." + _HOW_IT_GOES
 )
 _STAYS = " This repository is new and stays in its folder; there is nothing to push."
-# A Project folder's job: its branch ends in the user's project, whose git data the side copy
-# shares with the user's own checkout.
 _IN_THE_PROJECT = (
     " When you're done, the branch is in the user's project, and Atlas pushes the branch the side"
     " copy is on, this Work branch or another you made, with the user's own sign-in when the"

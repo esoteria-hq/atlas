@@ -7,13 +7,9 @@ import re
 from collections.abc import Callable, Iterable
 from typing import Literal, NamedTuple
 
-# Why a line is refused: a command it runs deletes for good, erases, throws away uncommitted work
-# or changes access ("destructive"), or it runs code the floor can't read, so can't clear
-# ("unreadable_code"). A line with both is destructive.
 type Refusal = Literal["destructive", "unreadable_code"]
 
-# Commands that delete for good, erase, or change permissions, owners or administrator rights:
-# refused wherever they run. Read as their lower-case base name, since macOS's disk ignores case.
+# Read as their lower-case base name, since macOS's disk ignores case.
 _REFUSED_NAMES = frozenset(
     {
         "sudo",
@@ -50,7 +46,6 @@ _REFUSED_NAMES = frozenset(
         "rimraf",
     }
 )
-# Commands that run the next command they're given: read past them (and their options) to it.
 _RUNS_THE_NEXT = frozenset(
     {
         "command",
@@ -68,11 +63,9 @@ _RUNS_THE_NEXT = frozenset(
         "bunx",
     }
 )
-# Options of those that take a value as the next word.
 _OPTION_VALUES = frozenset(
     {"-I", "-n", "-P", "-L", "-d", "-E", "-s", "-u", "-o", "-e", "-p", "--package"}
 )
-# Options whose next word is an argument depend on the wrapper.
 _WRAPPER_OPTION_VALUES = {
     "env": frozenset({"-u", "--unset", "-C", "--chdir", "--argv0"}),
     "nice": frozenset({"-n", "--adjustment"}),
@@ -84,7 +77,6 @@ _INLINE_CODE = {
     "php": frozenset({"-r"}),
 }
 _PYTHON = re.compile(r"python(?:[23](?:\.\d+)?)?")
-# Shell words that come before a command without being one.
 _KEYWORDS = frozenset({"!", "{", "}", "then", "do", "else", "elif", "if", "while", "until"})
 _SHELLS = frozenset({"sh", "bash", "zsh", "dash", "ksh", "fish"})
 _ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=(.*)", re.S)
@@ -116,7 +108,6 @@ def _refusal(words: list[str], assigned: set[str]) -> Refusal | None:
     name = _name(first)
     if name in _REFUSED_NAMES or name.startswith("mkfs"):
         return "destructive"
-    # A command named by what another command prints can't be read.
     if first == "":
         return "unreadable_code"
     if (first.startswith("$") or name == "alias") and assigned & _REFUSED_NAMES:
@@ -240,7 +231,6 @@ def _git_clear(rest: list[str]) -> bool:
             return True
 
 
-# The command line each command that runs another is told to run (`_Inner`), by its name.
 _INNER_LINES: dict[str, Callable[[list[str]], _Inner]] = {
     "eval": _eval_line,
     **dict.fromkeys(_SHELLS, _shell_line),
@@ -249,20 +239,16 @@ _INNER_LINES: dict[str, Callable[[list[str]], _Inner]] = {
     "pwsh": _powershell_line,
     "osascript": _osascript_line,
 }
-# The command line each command that runs the code in its input runs when a heredoc's body is that
-# input, by its name.
 _READS_INPUT: dict[str, Callable[[str], str | None]] = {
     **dict.fromkeys(_SHELLS | {"cmd", "powershell", "pwsh"}, lambda body: body),
     "osascript": lambda body: _osascript_line([body]),
 }
-# perl's option letters that take the rest of their word, or the next word, as a value: a folder, a
-# split pattern, a module to load (which runs its import, so it counts as code).
+# perl's option letters that take a value; `-M` loads a module, which runs its import.
 _PERL_VALUES = frozenset("IFMmCd")
-# A substitution or a transliteration with one delimiter for its parts, and what follows it: its
-# flags. A substitution's `e` runs its replacement as code.
+# A substitution's `e` runs its replacement as code.
 _SUBSTITUTION = re.compile(r"\s*(s|tr|y)([^\w\s{(\[<])(.*)\s*;?\s*", re.S)
-# What inside a substitution runs code as perl reads it: an expression in a pattern, a block
-# interpolated into a replacement (`@{[ ... ]}`, `${\ ... }`).
+# What runs code inside a perl substitution: `(?{ })` in a pattern, `@{[ ]}` or `${\ }` in a
+# replacement.
 _CODE_INSIDE = re.compile(r"\(\?\??\{|[$@]\s*\{")
 
 
@@ -323,8 +309,6 @@ def _destroys_unless(clear: Callable[[list[str]], bool]) -> Callable[[list[str]]
     return lambda rest: None if clear(rest) else "destructive"
 
 
-# Why a command that is refused only with some of its arguments is refused with these, by its
-# name.
 _CHECKS: dict[str, Callable[[list[str]], Refusal | None]] = {
     "perl": _perl_refusal,
     "find": _find_refusal,
@@ -360,7 +344,7 @@ def _past_prefixes(words: list[str]) -> list[str]:
                 return [""]
             at += 2 if option in _WRAPPER_OPTION_VALUES.get(name, _OPTION_VALUES) else 1
         if name == "timeout" and at < len(words):
-            at += 1  # Its duration follows its options.
+            at += 1
     return words[at:]
 
 
@@ -408,7 +392,6 @@ class _Reader:
 
     def __init__(self) -> None:
         self.done: list[list[str]] = []
-        # The command being read, and those a `$(` or backtick interrupted, innermost last.
         self.open: list[tuple[list[str], list[str]]] = [([], [])]
         self.started = False
         self.heredocs: list[_Heredoc] = []
@@ -535,7 +518,6 @@ class _Reader:
         self._word()
         words = self.open[-1][0]
         if words:
-            # Handed over whole, so a heredoc opened in this command keeps its words.
             self.done.append(words)
             self.open[-1] = ([], self.open[-1][1])
 

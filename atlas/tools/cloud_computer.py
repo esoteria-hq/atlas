@@ -384,7 +384,6 @@ async def park_for_review(
     computer = cast(CloudComputer | None, context.cloud_computer)
     if computer is None:
         return tool_error(NO_CLOUD_COMPUTER)
-    # Parked in the task's own browser, where the page is: the user's yes clicks it there.
     parking = asyncio.ensure_future(
         computer.parked.park(ref, run_asker(context), at=at, typed=typed)
     )
@@ -393,7 +392,6 @@ async def park_for_review(
     except CloudComputerError as error:
         return tool_error(str(error))
     except Stopped:
-        # A page parked after Stop gets no card, so nothing would let go of it for two hours.
         parking.add_done_callback(lambda done: _let_go_if_parked(computer, done))
         return tool_error(STOPPED)
     card = site_sends.propose_browser_send(
@@ -416,7 +414,7 @@ async def park_for_review(
     )
 
 
-# Pages let go of after Stop, kept until done so the tasks aren't collected mid-request.
+# Held until done: asyncio keeps only a weak reference to a task.
 _LETTING_GO: set[asyncio.Task[None]] = set()
 
 
@@ -428,8 +426,7 @@ def _let_go_if_parked(computer: CloudComputer, parking: asyncio.Future[Parked]) 
     task.add_done_callback(_LETTING_GO.discard)
 
 
-# The picture LookAtPage looks at has browser-use's numbered boxes (its vision mode): an answer
-# that names an element by its number lets Atlas click it by number, not by pixel.
+# browser-use's vision mode numbers the boxes, so an answer can name an element by number.
 NUMBERED_PICTURE = (
     "Each element of the page that can be acted on is drawn in a box with its number. When "
     "your answer points at one, give its number as [N]. "
@@ -460,7 +457,6 @@ async def browser_vision(args: JsonObject, context: ToolContext) -> str:
     return json.dumps(labelled, ensure_ascii=False)
 
 
-# RequestTakeOver's reasons; and the old `purpose` each was before.
 TAKE_OVER_REASONS = ("auth", "captcha", "payment", "other")
 _OLD_PURPOSES = {"sign-in": "auth", "verification": "captcha", "manual": "other"}
 
@@ -486,7 +482,6 @@ def browser_ask_user(args: JsonObject, context: ToolContext) -> str:
     ):
         return tool_error(instead)
     if reason == "auth" and nobody_there:
-        # Work nobody watches never waits on a sign-in (Routines and logins).
         return tool_error(
             "This run doesn't wait for the user to sign in: leave a login card with "
             f"{LEAVE_LOGIN_CARD} and carry on with the rest of the work."
@@ -569,15 +564,9 @@ class _Tool:
     ends_run: bool = False
     waits_on: WaitsOn | None = None
     hands_on: tuple[str, ...] = ()
-    # Offered while Atlas has a browser to drive (its cloud computer's, or Atlas's Chrome); a tool
-    # that needs the cloud computer's files too is offered only with a whole one.
     check_fn: Callable[[], bool] = browser_configured
 
 
-# The inputs act on the page, each scope checked: an input whose effect depends on what it does,
-# checked by Auto Review as it runs, and the clicks that make a card (a send's own, or one proposed
-# for the user's approval). The inputs and the history moves change the page, so working one is
-# progress for the loop guards.
 _ACTS = Effects(scope_checked=True, review="mixed", auto_review=AsItRuns(ACTS_ON_A_WEBSITE))
 _PROGRESS = InARun(progress=True)
 _TOOLS: dict[str, _Tool] = {
@@ -587,13 +576,11 @@ _TOOLS: dict[str, _Tool] = {
         ("open", "a web page"),
         "page input",
         card=ActionCard(APP, "Open {url|a web page}", "Open", (Line("Page", "url"),)),
-        # Every page the browser goes to is reviewed: an address can carry data out.
         effects=Effects(
             scope_checked=True,
             review="mixed",
             auto_review=AsItRuns("opens a web page in the cloud computer's browser"),
         ),
-        # A failed navigation is normal work output.
         in_a_run=InARun(failure_tolerant=True),
     ),
     "ReadPageElements": _Tool(
@@ -604,7 +591,6 @@ _TOOLS: dict[str, _Tool] = {
         browser_click,
         ("click", "on the page"),
         "page input",
-        # Hovering over an element changes nothing.
         effects=Effects(
             scope_checked=True,
             review="mixed",
@@ -620,7 +606,6 @@ _TOOLS: dict[str, _Tool] = {
         browser_read,
         ("read", "the page"),
         "browser",
-        # Its steps the Status line shows as reading, not as working on the cloud computer.
         status="reading",
     ),
     "SearchPage": _Tool(schemas.SEARCH_PAGE, browser_search, ("search", "the page"), "browser"),
@@ -721,7 +706,6 @@ _TOOLS: dict[str, _Tool] = {
         effects=_ACTS,
         in_a_run=_PROGRESS,
         hands_on=("path", "paths"),
-        # The file it attaches is on the cloud computer; Atlas's Chrome has no files.
         check_fn=cloud_computer_configured,
     ),
     "ProposeElementClick": _Tool(
@@ -740,8 +724,6 @@ _TOOLS: dict[str, _Tool] = {
         browser_ask_user,
         ("ask", "you to take over the cloud computer"),
         "browser",
-        # Its steps the Status line shows as signing in; asking the user to take over is honest
-        # waiting.
         status="signing_in",
         in_a_run=InARun(honest_waiting=True),
         ends_run=True,

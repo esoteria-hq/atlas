@@ -10,14 +10,10 @@ from atlas.devices.devices import CONNECTOR_NAMES, ENGINE_DEVICE_ID, Devices
 from atlas.store import devices as stored
 from atlas.tools.registry import JsonObject, ToolContext, register
 
-# What each tool that takes a machineId needs switched on there, for the model, where every
-# computer listed is a Mac.
 _NEEDS = (
     "Shell needs Commands switched on there, Read and the copy tools Files; the user switches them"
     f" on in Atlas on that computer: {mac_app_tile('Commands')} and the Files tile."
 )
-# The same where a computer listed isn't a Mac: Shell runs only on a Mac (`mac_commands`), never
-# with a Windows PC's Commands; Read and the copy tools take any desktop's machineId.
 _SHELL_ON_A_MAC = (
     "Shell takes only a Mac's machineId, with Commands switched on there:"
     f" {mac_app_tile('Commands')}."
@@ -28,7 +24,6 @@ _READ_NEEDS = (
 )
 
 
-# Where the engine's own Device reads a computer's files (a Self-hosted Atlas off a Mac).
 _READ_OFF_A_MAC = (
     "Read reaches the files of {name} through machineId"
     f" {ENGINE_DEVICE_ID}, which reads that computer's folders itself, as switched on in Atlas's"
@@ -44,8 +39,6 @@ def list_machines(_args: JsonObject, context: ToolContext) -> str:
     on_line = devices.on_line() if isinstance(devices, Devices) else frozenset[str]()
     listed = stored.listed(context.database)
     engine = next((d for d in listed if d.id == ENGINE_DEVICE_ID), None)
-    # An app names its computer by host name; the engine's own Device does too, but on a PC it is
-    # This PC.
     here = {engine.name.casefold(), socket.gethostname().casefold()} if engine else set[str]()
     a_mac = any(device.platform == "macos" for device in listed)
     machines = [

@@ -12,9 +12,7 @@ from atlas.store.connections import Connection
 from atlas.tools.registry import JsonObject
 from atlas.tools.untrusted import carries_a_secret
 
-# A billion or more in any currency is never a guess Atlas should put on a card.
 _ESTIMATE_CEILING_CENTS = 10**11
-# An estimate's words, each with its longest: what it is for, its arithmetic, where it came from.
 _ESTIMATE_WORDS = [("basis", 120), ("how", 1000), ("source", 1000)]
 
 

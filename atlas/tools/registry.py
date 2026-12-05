@@ -8,40 +8,40 @@ from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, replace
 from typing import cast
 
-from atlas.browser_state import OnTheScreen as OnTheScreen  # for the tools, which declare theirs
+from atlas.browser_state import OnTheScreen as OnTheScreen
 from atlas.connection_problems import capture_problems
-from atlas.connector_action_words import Drafts as Drafts  # for the tools, which declare theirs
-from atlas.connector_action_words import Row as Row  # for the tools, which declare theirs
+from atlas.connector_action_words import Drafts as Drafts
+from atlas.connector_action_words import Row as Row
 from atlas.model_providers import PromptSize
-from atlas.skills.catalog import one_look as one_look  # for the harness's prompt rebuilds
+from atlas.skills.catalog import one_look as one_look
 from atlas.source_refs import capture_sources, current_sources
 from atlas.store import devices as stored_devices
 from atlas.store import open_item_runs, rolodex_held
-from atlas.store.run_kind import RunKind as RunKind  # for the harness
+from atlas.store.run_kind import RunKind as RunKind
 from atlas.text_security import redact
 from atlas.tool_names import USERS_MAC, current_name, current_names, current_tool_call
 from atlas.tools import attachment_claims
 from atlas.tools.action_decision.decision import Held, RunsNow, WaitsOnCard
-from atlas.tools.action_decision.scope import within_scope as within_scope  # tools and harness
-from atlas.tools.acts import acts as acts  # for the harness, which reaches tools through here
+from atlas.tools.action_decision.scope import within_scope as within_scope
+from atlas.tools.acts import acts as acts
 from atlas.tools.added_fields import card_words_of, offered_parameters, retry_of
 from atlas.tools.added_fields import without_quiet as without_quiet
 from atlas.tools.auto_review_calls import AUTO_REVIEW_CARD
-from atlas.tools.auto_review_calls import REVIEW_FAILED as REVIEW_FAILED  # for the harness
+from atlas.tools.auto_review_calls import REVIEW_FAILED as REVIEW_FAILED
 from atlas.tools.auto_review_calls import DispatchedCall as DispatchedCall
-from atlas.tools.auto_review_calls import ReviewAnswer as ReviewAnswer  # for the harness
-from atlas.tools.auto_review_calls import ReviewedCall as ReviewedCall  # for the harness
-from atlas.tools.auto_review_calls import review_failed as review_failed  # for the harness
-from atlas.tools.auto_review_calls import works_a_screen as works_a_screen  # the harness's
+from atlas.tools.auto_review_calls import ReviewAnswer as ReviewAnswer
+from atlas.tools.auto_review_calls import ReviewedCall as ReviewedCall
+from atlas.tools.auto_review_calls import review_failed as review_failed
+from atlas.tools.auto_review_calls import works_a_screen as works_a_screen
 from atlas.tools.card_arrival import arrived
 from atlas.tools.card_arrival import of_call as arrival_of
-from atlas.tools.card_claims import holds_the_turn as holds_the_turn  # for the harness
-from atlas.tools.card_claims import waits_on_its_card as waits_on_its_card  # for the harness
+from atlas.tools.card_claims import holds_the_turn as holds_the_turn
+from atlas.tools.card_claims import waits_on_its_card as waits_on_its_card
 from atlas.tools.card_headings import give_heading
-from atlas.tools.catalog_hints import ATLAS_TOOLS_FIRST as ATLAS_TOOLS_FIRST  # for the harness
-from atlas.tools.catalog_hints import CATALOG_HINTS as CATALOG_HINTS  # for the harness
-from atlas.tools.coding_job_mentions import job_words_refused as job_words_refused  # the harness
-from atlas.tools.coding_job_mentions import jobs_worked_on as jobs_worked_on  # for the harness
+from atlas.tools.catalog_hints import ATLAS_TOOLS_FIRST as ATLAS_TOOLS_FIRST
+from atlas.tools.catalog_hints import CATALOG_HINTS as CATALOG_HINTS
+from atlas.tools.coding_job_mentions import job_words_refused as job_words_refused
+from atlas.tools.coding_job_mentions import jobs_worked_on as jobs_worked_on
 from atlas.tools.computer_away import without_the_users_computer
 from atlas.tools.declarations import COUNTED_AS_A_REPORT as COUNTED_AS_A_REPORT
 
@@ -91,11 +91,11 @@ from atlas.tools.instruction_parts import skill_catalog_prompt as skill_catalog_
 from atlas.tools.instruction_parts import skill_context_prompt as skill_context_prompt
 from atlas.tools.instruction_parts import skill_list_changes as skill_list_changes
 from atlas.tools.proposed_cards import Proposal, capture_proposal
-from atlas.tools.research_and_lookups import ATLAS_LOOKUPS as ATLAS_LOOKUPS  # for the harness
-from atlas.tools.run_counts import InARun as InARun  # for the tools, which declare theirs
-from atlas.tools.run_counts import keeps_records as keeps_records  # for the harness
-from atlas.tools.run_counts import makes_progress as makes_progress  # for the harness
-from atlas.tools.sent_message import SentFile as SentFile  # for the harness and the history
+from atlas.tools.research_and_lookups import ATLAS_LOOKUPS as ATLAS_LOOKUPS
+from atlas.tools.run_counts import InARun as InARun
+from atlas.tools.run_counts import keeps_records as keeps_records
+from atlas.tools.run_counts import makes_progress as makes_progress
+from atlas.tools.sent_message import SentFile as SentFile
 from atlas.tools.sent_message import SentMessage as SentMessage
 from atlas.tools.sent_message import as_sent as as_sent
 from atlas.tools.sent_message import ends_turn as ends_turn
@@ -108,15 +108,15 @@ from atlas.tools.status_line import read_status as read_status
 
 # What a tool call may use of its run, for the tools and the harness.
 from atlas.tools.subagent_types import BACKGROUND_TYPES as BACKGROUND_TYPES
-from atlas.tools.subagent_types import MEDIA as MEDIA  # for the harness
-from atlas.tools.subagent_types import OFFERED_TYPES as OFFERED_TYPES  # for the harness
-from atlas.tools.subagent_types import ONLY_IN_CHAT as ONLY_IN_CHAT  # for the harness
-from atlas.tools.subagent_types import SUBAGENT_TYPES as SUBAGENT_TYPES  # for the harness
-from atlas.tools.subagent_types import VIDEO_TYPES as VIDEO_TYPES  # for the harness
+from atlas.tools.subagent_types import MEDIA as MEDIA
+from atlas.tools.subagent_types import OFFERED_TYPES as OFFERED_TYPES
+from atlas.tools.subagent_types import ONLY_IN_CHAT as ONLY_IN_CHAT
+from atlas.tools.subagent_types import SUBAGENT_TYPES as SUBAGENT_TYPES
+from atlas.tools.subagent_types import VIDEO_TYPES as VIDEO_TYPES
 from atlas.tools.subagent_types import BackgroundType as BackgroundType
 from atlas.tools.subagent_types import Manifest, manifests, readonly_manifest
 from atlas.tools.subagent_types import SubagentType as SubagentType
-from atlas.tools.subagent_types import offered_in as offered_in  # for the harness
+from atlas.tools.subagent_types import offered_in as offered_in
 from atlas.tools.tool_context import ActionInspector as ActionInspector
 from atlas.tools.tool_context import ActionReviewer as ActionReviewer
 from atlas.tools.tool_context import Authorizer as Authorizer
@@ -127,13 +127,13 @@ from atlas.tools.tool_context import Look as Look
 from atlas.tools.tool_context import LookFailed as LookFailed
 from atlas.tools.tool_context import MemoryWrites as MemoryWrites
 from atlas.tools.tool_context import StepWaiting as StepWaiting
-from atlas.tools.tool_context import Targeted as Targeted  # for the tools' targets
+from atlas.tools.tool_context import Targeted as Targeted
 from atlas.tools.tool_context import ToolContext as ToolContext
-from atlas.tools.tool_effects import AsItRuns as AsItRuns  # for the tools, which declare theirs
-from atlas.tools.tool_effects import Effects as Effects  # for the tools, which declare theirs
+from atlas.tools.tool_effects import AsItRuns as AsItRuns
+from atlas.tools.tool_effects import Effects as Effects
 from atlas.tools.tool_effects import changes_something
-from atlas.tools.tool_effects import only_reads as only_reads  # for the harness
-from atlas.tools.tool_outcome import FinishedCall as FinishedCall  # for the tools
+from atlas.tools.tool_effects import only_reads as only_reads
+from atlas.tools.tool_outcome import FinishedCall as FinishedCall
 from atlas.tools.tool_outcome import ToolOutcome as ToolOutcome
 from atlas.tools.tool_outcome import already as already
 from atlas.tools.tool_outcome import invalid_arguments as invalid_arguments
@@ -141,29 +141,27 @@ from atlas.tools.tool_outcome import outcome_of
 from atlas.tools.tool_outcome import parse_arguments as parse_arguments
 from atlas.tools.tool_outcome import tool_error as tool_error
 from atlas.tools.toolsets import (
-    ASK_USER_QUESTION as ASK_USER_QUESTION,  # the ask tools' names, for the harness
+    ASK_USER_QUESTION as ASK_USER_QUESTION,
 )
 from atlas.tools.toolsets import BROWSER_ASK_USER as BROWSER_ASK_USER
-from atlas.tools.toolsets import CALL_DYNAMIC_TOOL as CALL_DYNAMIC_TOOL  # for the harness
-from atlas.tools.toolsets import CODING_AGENT as CODING_AGENT  # for the harness
+from atlas.tools.toolsets import CALL_DYNAMIC_TOOL as CALL_DYNAMIC_TOOL
+from atlas.tools.toolsets import CODING_AGENT as CODING_AGENT
 from atlas.tools.toolsets import DRIVES_THE_USERS_COMPUTER as DRIVES_THE_USERS_COMPUTER
-from atlas.tools.toolsets import GET_DYNAMIC_TOOLS as GET_DYNAMIC_TOOLS  # for the harness
+from atlas.tools.toolsets import GET_DYNAMIC_TOOLS as GET_DYNAMIC_TOOLS
 from atlas.tools.toolsets import REACT_TO_MESSAGE as REACT_TO_MESSAGE
 from atlas.tools.toolsets import ROLODEX_READS as ROLODEX_READS
 from atlas.tools.toolsets import SAVES_SKILLS as SAVES_SKILLS
 from atlas.tools.toolsets import SEND_TO_USER as SEND_TO_USER
-from atlas.tools.toolsets import SENT_UNFINISHED as SENT_UNFINISHED  # for the harness
+from atlas.tools.toolsets import SENT_UNFINISHED as SENT_UNFINISHED
 from atlas.tools.toolsets import SET_STATUS as SET_STATUS
 from atlas.tools.toolsets import SUBAGENT_TOOLS as SUBAGENT_TOOLS
-from atlas.tools.toolsets import USERS_APPS as USERS_APPS  # for the harness
-from atlas.tools.toolsets import drives_the_screen as drives_the_screen  # for the harness
-from atlas.tools.toolsets import tools_in as tools_in  # for the harness
+from atlas.tools.toolsets import USERS_APPS as USERS_APPS
+from atlas.tools.toolsets import drives_the_screen as drives_the_screen
+from atlas.tools.toolsets import tools_in as tools_in
 
 logger = logging.getLogger(__name__)
 
 
-# Which tools the user's connections serve now (`connected_tools.tools_connected`, which installs
-# itself as tools register, like the level gate, so the registry reaches no connection).
 type ServedTools = Callable[[sqlite3.Connection, Collection[str]], frozenset[str]]
 _served: ServedTools | None = None
 
@@ -188,8 +186,6 @@ def switched_on_somewhere(context: ToolContext, connector: str) -> bool:
     return bool(ask(connector)) if callable(ask) else False
 
 
-# The tools that read the Mac's documents, which work Atlas starts on its own reaches only in the
-# folders of Files macOS lets Atlas open (`mac_files_own`).
 FILES_FOLDER_READS = frozenset(
     {"SearchComputerFiles", "ListComputerFolder", "ListChangedComputerDocuments"}
 )
@@ -258,7 +254,7 @@ def definitions(toolset: str, *, users_own: bool = False) -> list[JsonObject]:
             "name": name,
             "description": tool.effects.requested_action or schema["description"],
             "parameters": offered_parameters(name, schema, users_own=users_own),
-            # Hermes's schemas leave parameters optional, which strict mode refuses.
+            # Hermes's schemas leave parameters optional, which OpenAI's strict mode refuses.
             "strict": False,
         }
         for name in tools_in(toolset)
@@ -305,8 +301,6 @@ async def dispatch(
             "message": "Tool arguments must be a valid JSON object; tool was not executed.",
         }
         return outcome_of(json.dumps(invalid, ensure_ascii=False))
-    # The call as the tool it goes to now takes it: renamed arguments, an old name's action,
-    # and an old send's choice of draft card or direct send (`tool_names.current_tool_call`).
     name, parsed = current_tool_call(written, parsed)
     if name not in offered or declared_now(name) is None:
         return missing()
@@ -349,8 +343,6 @@ async def dispatch(
         return outcome_of(tool_error(f"Tool execution failed: {type(error).__name__}: {error}"))
 
 
-# What a call of Atlas's own work hears when other work is at work on an Open item it names, or
-# on the thread it acts in.
 WAITS_ON_OTHER_WORK = (
     "Not run: other work of Atlas is working on {what} right now, and only one piece of work "
     "works on it at a time. This work waits for it and carries on once it ends or waits on the "
@@ -373,7 +365,6 @@ def _waits_on_other_work(
     if not named and not threads:
         return None
     now = context.clock().timestamp()
-    # What a call's result gave back, it read.
     reads = result is not None or bool(effects.only_reads and effects.only_reads(parsed))
     holder = open_item_runs.touch(
         context.database, context.task, named, now=now, threads=threads, reads=reads
@@ -473,7 +464,7 @@ async def _dispatch_concrete(
                     return ran
                 output = ran
             case Held(context=held):
-                assert held.prepare_review is not None  # the decision holds no call without one
+                assert held.prepare_review is not None
                 with capture_proposal() as review:
                     output = await held.prepare_review(name, parsed, held)
                 give_heading(held, heading)
@@ -520,7 +511,6 @@ async def _run_now(
     return await _with_its_card(said.proposal, output, context)
 
 
-# Why a call that proposed a card can't go on, in a run the API didn't start.
 NO_CARD_DESK = "No requested-action executor is connected."
 
 
@@ -547,8 +537,6 @@ def _ends_run(name: str, parsed: JsonObject, ok: bool, output: str) -> bool:
     return ends or result.get("uncertain") is True
 
 
-# Kept only for the sessions pinned before they retired: source_read, whose retained sources
-# Read now opens (.scratch/context-and-cache/spec.md, One store for long results).
 RETIRED = frozenset({"ReadRetainedSource"})
 
 
@@ -581,11 +569,7 @@ def unserved_sent(database: sqlite3.Connection, toolset: str) -> frozenset[str]:
     return names - tools_connected(database, names)
 
 
-# What a rebuilt root keeps whatever its session pinned, where its toolset has it: the to-do list,
-# the Notepad's tools, the user's voice, and the user's word on Atlas writing first, so a chat
-# stored before that tool hears "you check in too much" too.
 _ROOT_KEEPS = frozenset({"TodoWrite", "WriteFile", "EditFile", "GetUserVoice", "SetWritingFirst"})
-# The tools that run a command, which a Subagent gets only with somewhere to run one.
 _COMMAND_TOOLS = frozenset({"Shell", "AwaitShell"})
 
 
@@ -731,7 +715,6 @@ async def invoke_reviewed(name: str, arguments: JsonObject, context: ToolContext
         or card.payload["arguments"] != arguments
     ):
         return tool_error("This call does not match an approved action card.")
-    # A card made before its tool was renamed still runs it.
     now, called = current_tool_call(name, arguments)
     given = on_the_users_mac(called, context)
     if isinstance(given, str):

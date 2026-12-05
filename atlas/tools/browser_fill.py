@@ -47,15 +47,12 @@ from atlas.tools.toolsets import LEAVE_LOGIN_CARD, REQUEST_USER_FORM
 from atlas.tools.users_chat import in_users_chat, user_is_there
 from atlas.vault_entries import LoginDetails, read_fill_reference
 
-# Said before any value is read from the Vault: only a run the user is there for fills a saved
-# login.
 _NOT_HERE = (
     "Only the user's own chat, or a login card's sign-in after their Continue, fills a saved "
     "login, since the user is there to see it, so nothing was read from the Vault or typed. Work "
     f"nobody watches leaves a login card ({LEAVE_LOGIN_CARD}) and carries on; the card's own "
     "sign-in fills the login once the user continues it."
 )
-# A login card's sign-in on a page its login isn't saved for: no row asks there.
 _NOT_SAVED_HERE = (
     "This login isn't saved for the page in front, so nothing was typed. Ask the user for the "
     f"login with {REQUEST_USER_FORM}."
@@ -207,7 +204,6 @@ def _asked(
     return row
 
 
-# The result's key for an ask the run ends on (`registry._ends_run`).
 SAVED_LOGIN_ASK = "saved_login_ask"
 
 
@@ -246,7 +242,6 @@ def _fill_of(
     fill = PrivateFieldFill(
         id=_fill_id(field, before),
         value=PrivateValue(login.value_of(part)),
-        # The service types a password only into a password field.
         kind="username" if part == "username" else "password",
         ref=field.ref,
         selector=field.selector,
@@ -314,14 +309,11 @@ register(
     namespace="cloud-computer",
     step=("fill", "in a login from your Vault"),
     status="signing_in",
-    # The user's sign-ins typed into a page: the reviewer
-    # reads the fill references and the site, never a value.
     effects=Effects(
         auto_review=AsItRuns(
             "types a login saved in the Vault into a website on the cloud computer"
         )
     ),
-    # A saved login's ask before filling a website it isn't saved for: Allow or Don't allow.
     waits_on="answer",
     in_a_run=InARun(progress=True),
     screen="browser",

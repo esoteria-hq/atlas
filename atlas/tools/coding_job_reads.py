@@ -30,13 +30,9 @@ from atlas.tools.registry import JsonObject, ToolContext
 from atlas.tools.tool_outcome import tool_error
 from atlas.tools.untrusted import FROM_OTHERS
 
-# A list's default and most.
 _LISTED = 20
 _MOST_LISTED = 100
-# The repositories page's size.
 _REPOSITORIES_PAGE = 100
-# How long the Mac has to answer `projects`: its walk of the home folder stops itself at five
-# seconds (desktop/src/main/project-folders/find.ts).
 _PROJECTS_S = 30
 _PROJECTS_NOT_ON_A_MAC = (
     "Project folders are read only on a Mac, and the user's computer with Commands on is"
@@ -44,7 +40,6 @@ _PROJECTS_NOT_ON_A_MAC = (
 )
 # The folders of the home folder macOS keeps Atlas out of until the user lets it in.
 _GUARDED = {"desktop": "Desktop", "documents": "Documents", "downloads": "Downloads"}
-# A Project folder's origin when it names no GitHub repository.
 _NOT_GITHUB = {"other": "not on GitHub", "none": "none"}
 
 

@@ -1,18 +1,15 @@
 """The one-line hints a chat's <dynamic_tool_catalog> gives the tools that need one: what the tool
 is for and the mistake to avoid, so the model can pick among names it hasn't looked up."""
 
-# The line on Atlas's own namespace.
 ATLAS_TOOLS_FIRST = (
     "Atlas's own tools, listed first: they are trusted and core to your job, so prefer one over "
     "a connector that covers the same need. Read a tool's schema with GetDynamicTools, then call "
     "it with CallDynamicTool."
 )
 
-# What every send-now tool's hint ends on.
 _SEE_IT_FIRST = "For a message the user should see first, use DraftExternalMessage."
 
 CATALOG_HINTS: dict[str, str] = {
-    # atlas
     "AskToConnect": (
         "Search the connector catalog and ask the user to connect an app a requested deliverable "
         "needs, without asking first: its Connect card is the ask, never an offer in words. "
@@ -77,14 +74,12 @@ CATALOG_HINTS: dict[str, str] = {
         "Share a file Atlas made with named people or by link, only when the user asked. The share "
         "waits on its card."
     ),
-    # cloud-computer
     "AwaitShell": "Wait for a background Shell job, or sleep. Never sleep in Shell.",
     "CopyToCloudComputer": "Copy a file from the user's computer onto your cloud computer.",
     "DownloadFile": (
         "Fetch a Drive, OneDrive, SharePoint, email or Slack file onto your cloud computer. Not "
         "for URLs (WebFetch)."
     ),
-    # mac
     "ListMachines": "List the user's computers and the machineId for Shell, Read and file copies.",
     "FetchConnectedActivity": (
         "Read how the user uses their Claude Code or Codex (connectors, plugins, skills, recent "
@@ -95,7 +90,6 @@ CATALOG_HINTS: dict[str, str] = {
         "Sends a text as the user now, with no draft card. Only when they explicitly asked for "
         "that send."
     ),
-    # email
     "SendEmail": (
         f"Sends now as the user, with no draft card, and can't be recalled. {_SEE_IT_FIRST}"
     ),
@@ -103,15 +97,12 @@ CATALOG_HINTS: dict[str, str] = {
         "Saves to the user's own mailbox drafts. Not for a draft for them to review here "
         "(DraftExternalMessage)."
     ),
-    # apps
     "EditCrmRecord": "Make a requested reversible change to a record in the user's CRM.",
     "RunAppAction": (
         "Run an action in a connected app found with SearchAppActions. Read its input_schema first."
     ),
     "UploadFile": "Put a file into the user's Google Drive or OneDrive and give its link.",
-    # slack
     "SendSlackMessage": (f"Posts now as the user, with no draft card. {_SEE_IT_FIRST}"),
-    # finance
     "RequestCardPurchase": (
         "Pay at a filled checkout with the user's Ramp or Link card; never type a card. Load "
         "purchases first."

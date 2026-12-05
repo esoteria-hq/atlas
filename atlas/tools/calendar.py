@@ -30,11 +30,9 @@ _PRODUCT = "calendar"
 _NO_CALENDAR = (
     "No calendar is connected. Ask the user to connect Google or Microsoft on the Connectors page."
 )
-# The most of the user's other events an invite card shows of their day.
 _DAY_MOST = 12
 _DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 _MAX_FREE = 20
-# The most of an event's description the model is handed; the rest is cut.
 _DESCRIPTION_CHARS = 2_000
 _VERBS = {"accepted": "Accept", "declined": "Decline", "tentative": "Maybe"}
 
@@ -102,8 +100,6 @@ async def calendar_free_time(args: JsonObject, context: ToolContext) -> str:
         found = await asyncio.gather(
             *(calendars.busy(reach, guests, start=start, end=end) for reach in reaches)
         )
-        # The rep is busy whenever any of their calendars says so; a guest is seen if any
-        # account can see them.
         _keep_calendar_zone(context, [(r, t.zone) for r, t in zip(reaches, found, strict=True)])
         mine = [span for times in found for span in times.mine or []]
         seen = {
@@ -121,7 +117,6 @@ async def calendar_free_time(args: JsonObject, context: ToolContext) -> str:
         return tool_error("The calendar didn't answer. Try again in a moment.")
     wanted = timedelta(minutes=count(args, "duration_minutes", 30))
     busy = sorted([*mine, *(span for spans in seen.values() if spans for span in spans)])
-    # Working hours are the calendar's own, never a guess: none given, the whole window counts.
     given = next((times.working_hours for times in found if times.working_hours), None)
     hours = given if args.get("working_hours") is not False else None
     windows = _windows(start, end, hours)
@@ -173,7 +168,6 @@ async def calendar_change(args: JsonObject, context: ToolContext) -> str:
     if change.payload["action"] in ("create", "update"):
         change.payload["day"] = await _day_around(context, change.payload, zone)
     for address, held in left_out_among(change.guests):
-        # The same rule as an email's: an invite is written to its guests.
         return tool_error(refusal(address, held, of_every="invite"))
     card = approvals.propose(
         context.database,
@@ -235,8 +229,8 @@ class _Change:
             **{name: value if value is not None else "" for name, value in given.items()},
         }
         payload["attendees"] = given["attendees"] or []
-        # Every time on the card names its zone: the user's, and beside it another the change
-        # concerns (docs/adr/2026-10-12-the-reps-clock-follows-their-computer.md).
+        # Every time on the card names its zone
+        # (docs/adr/2026-10-12-the-reps-clock-follows-their-computer.md).
         payload["zone"] = _key(zone)
         if action == "create":
             if not given["title"] or not given["start"] or not given["end"]:
@@ -250,7 +244,6 @@ class _Change:
         current = await calendars.event(reach, calendar_id, event_id)
         payload["event_id"] = event_id
         payload["all_day"] = current.all_day
-        # As it stands now, for the card to show what an update changes.
         payload["before"] = {
             "title": current.title,
             "start": _iso(current.start),
@@ -266,14 +259,12 @@ class _Change:
         payload["start"] = given["start"] or _iso(current.start)
         payload["end"] = given["end"] or _iso(current.end)
         if starts is not None and ends is None:
-            # Moved by its start alone, it keeps its length: an end left behind is refused.
             payload["end"] = _iso(current.end + (starts - current.start))
             payload["changed"] = sorted([*changed, "end"])
         payload["other_zone"] = _beside(stated, zone, current.zone, starts or current.start)
         before = [a.email for a in current.attendees]
         everyone = given["attendees"] if given["attendees"] is not None else before
         payload["attendees"] = everyone
-        # Guests taken off the event are told too, so they count, and the card names them.
         kept = {a.lower() for a in everyone}
         payload["removed"] = [a for a in before if a.lower() not in kept]
         guests = [a for a in dict.fromkeys([*before, *everyone]) if a.lower() != reach.account]
@@ -311,7 +302,6 @@ class _Change:
             case "cancel" if self.guests:
                 return f"Cancel {title}, {when}, for {', '.join(self.guests)}"
             case "cancel":
-                # No guests to tell (live 2026-10-20 read "Cancel …, 4:52 PM, for ").
                 return f"Cancel {title}, {when}"
             case _:
                 return f"{_VERBS[self.payload['response']]} {title} from {self.organizer}"
@@ -722,7 +712,5 @@ register(
         acts=True,
     ),
     row=("Change your calendar", "changes"),
-    # Bound to the first of several accounts only where its handler takes the first: a new
-    # event, or a call naming its account; otherwise none, and the handler asks which.
     target=NamedAccount(lambda args: bool(text(args, "account")) or args.get("action") == "create"),
 )

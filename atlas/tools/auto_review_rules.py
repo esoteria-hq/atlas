@@ -12,7 +12,6 @@ from atlas.tools.arguments import text
 from atlas.tools.proposed_cards import ProposedCard, proposes
 from atlas.tools.registry import FinishedCall, JsonObject, ToolContext, register, tool_error
 
-# One sentence, or a short paragraph at most, as Settings takes it.
 _MOST_CHARS = 1000
 
 
@@ -59,7 +58,6 @@ def rule_propose(args: JsonObject, context: ToolContext) -> str:
         )
     joining = action == "add" or (rule is not None and action == "update" and rule.kind != kind)
     if joining and len(_in(kept, kind)) >= rules.MOST_RULES:
-        # When no rule can make room.
         return tool_error(
             f"No card was shown: the user already has {rules.MOST_RULES} {LISTS[kind]} rules,"
             " the most there can be. Ask which one to remove or reword first.",

@@ -16,13 +16,10 @@ from atlas.strict_json import quote_in
 from atlas.tools.arguments import text
 from atlas.tools.registry import JsonObject, ToolContext
 
-# What the user wrote themselves and the chat still shows: not what Atlas carried into it, nor
-# compression's summary (the messages it summarized still count), nor a message they edited away.
 _USERS_OWN_WORDS = (
     f"SELECT content FROM messages WHERE session_id = ? AND role = 'user' AND {SHOWN}"
     " AND COALESCE(json_extract(display_metadata, '$.from_atlas'), 0) = 0"
 )
-# The parameter as `UpdateRolodex` offers it: when the model gives it, and what giving it does.
 ROLODEX_PARAMETER: JsonObject = {
     "type": "string",
     "description": (
@@ -51,15 +48,11 @@ def users_word(args: JsonObject, context: ToolContext) -> str | NotSaid | None:
     if context.task is not None and context.task.toolset == "rolodex_reading":
         return _in_a_note(said, context)
     if context.memory_writes != "full" or not _the_user_speaks_here(context):
-        # Only a run the user's own words began has them: their chat, Compose or discussion of a
-        # card; a run other people's words began may quote the user's chat, but isn't them asking,
-        # a run Atlas started has its brief, and a Subagent its assignment.
         return NotSaid(
             "users_word is only for what the user said in their chat, Compose or discussion of a"
             " card."
         )
     rows = context.database.execute(_USERS_OWN_WORDS, (context.session_id,))
-    # The quote must be enough to show something on its own, never a word or a mark.
     if any(quote_in(said, str(row[0])) for row in rows):
         return said
     return NotSaid(

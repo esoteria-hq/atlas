@@ -8,10 +8,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Literal, assert_never
 
 if TYPE_CHECKING:
-    # The declarations import this leaf for `StatusKind`.
     from atlas.tools.declarations import Namespace
 
-# A few words beside the orb, never a message.
 MOST_CHARS = 80
 
 type StatusKind = Literal[
@@ -37,9 +35,6 @@ type StatusKind = Literal[
     "obsidian",
 ]
 
-# Each kind's phrases, in the third person as SetStatus takes one, drawn in turn each time a run's
-# steps come to that kind. Speaking (a message, a reaction, a line of its own) has none: its step
-# leaves the line as it is.
 STATUS_PHRASES: dict[StatusKind, tuple[str, ...]] = {
     "speaking": (),
     "working": ("is getting it done", "is working on it", "is chipping away"),
@@ -52,20 +47,14 @@ STATUS_PHRASES: dict[StatusKind, tuple[str, ...]] = {
     "remembering": ("is thinking back",),
     "waiting": ("is waiting on results",),
     "signing_in": ("is signing in",),
-    # Its cloud computer: its screen's tools and a hand-off to a helper there, one
-    # phrase for both.
     "on_its_cloud_computer": ("is on its cloud computer",),
     "commands": ("is running a few commands",),
-    # A coding job: starting one, following one up, reading one.
     "coding": ("is coding",),
-    # The user's own computer, named as `files_computer` names it: a Mac's apps, notes and mail, and
-    # files on whichever computer a call goes to (`mac_files.computer_status`).
     "on_your_mac": ("is working on your Mac",),
     "on_your_pc": ("is working on your PC",),
     "on_your_computer": ("is working on your computer",),
     "on_your_computers": ("is working on your computers",),
     "slack": ("is checking Slack",),
-    # A vault on a Mac or a Windows PC alike, so it names no computer.
     "obsidian": ("is working in Obsidian",),
 }
 

@@ -1,9 +1,6 @@
 """The words UpdateOpenItems gives the model (`tools.open_items`): its description, and the line
 both tools that close an item share."""
 
-# A close never takes the closing work's own card (`open_item_cards.leave_with`). Both tools that
-# close say so: a run that read only that a draft leaves with its item kept a finished item open to
-# save its own draft (live 2026-11-25-15-21-00-1366966, ESO-281).
 KEEPS_ITS_OWN = (
     "Closing never takes this work's own card or the drafts it made: they still reach the user."
 )

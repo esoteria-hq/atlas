@@ -43,7 +43,6 @@ from atlas.tools.saved import kept
 _NO_FILES = (
     "No files are connected. Ask the user to connect Google or Microsoft on the Connectors page."
 )
-# How much of a file's text is sent to the model; a longer one is saved whole.
 _TEXT_CHARS = 30_000
 _DEFAULT_RESULTS, _MAX_RESULTS = 10, 25
 _TYPES = {

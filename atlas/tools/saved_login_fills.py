@@ -19,12 +19,10 @@ type ShowRow = Callable[[SavedLoginRow], None]
 
 _show: ShowRow | None = None
 
-# What the model is told to do when the user didn't allow a login on a new website.
 OTHER_WAYS = (
     f"Offer the Secure Form ({REQUEST_USER_FORM}) for the user to type the login into the page, "
     f"or Take over ({BROWSER_ASK_USER})."
 )
-# A row that failed with no words from the cloud computer.
 _NOT_FOUND = "Atlas couldn't find that field on the page."
 STOPPED_FILLING = "Stopped before it finished."
 

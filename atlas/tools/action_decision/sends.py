@@ -18,7 +18,6 @@ from atlas.tools.registry import (
     tools_where,
 )
 
-# A text's draft card, which no account's Drafts off skips (`text_allowances`).
 TEXT = "imessage.send"
 
 
@@ -42,7 +41,6 @@ def _makes_drafts(tool: Declaration) -> bool:
     return tool.drafts is not None
 
 
-# Comments on what other people see: a Linear issue, a Figma file.
 _COMMENTS = frozenset({"CreateLinearComment", "CreateFigmaComment"})
 
 
@@ -63,8 +61,6 @@ def goes_now(card: Card, context: ToolContext, *, confirmed_draft: bool = False)
         or levels.needs_approval(context)
     ):
         return False
-    # A website send is always held for review at dispatch (`action_context`), so only the other
-    # cards read whether this call must be reviewed.
     if kind != "browser.send" and levels.waits_on_its_card(context):
         return False
     if kind in draft_sends():

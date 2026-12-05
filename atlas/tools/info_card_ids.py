@@ -15,7 +15,6 @@ from atlas.tools.sent_message import fallback_line
 from atlas.tools.tool_context import ToolContext
 from atlas.tools.toolsets import SEND_TO_USER
 
-# What a result that registered cards tells the model to do next.
 NEXT_STEP = (
     'Each item with a "card" id is a headline card: to show one, list its id in SendToUser cards '
     "(at most 5); it shows under your reply. Keep your text to a sentence or two on what matters: "
@@ -23,19 +22,14 @@ NEXT_STEP = (
     "source and link. Card ids last this turn and the later turns of this chat, so you can still "
     "show them after a Subagent reports or once the user asks to see one."
 )
-# How many of the user's turns after its own a card's id lasts; its turn resumed by a
-# Subagent's report is the same turn.
 RESTORE_TURNS = 12
-# What each tool that gives headline cards says in its description: only the run that called it
-# shows them, so a news ask fetched with WebFetch or handed to a Subagent ends in links in prose
-# (docs/adr/2026-11-07-a-chat-sends-its-news-tools.md).
+# Only the run that called it shows them (docs/adr/2026-11-07-a-chat-sends-its-news-tools.md).
 CALL_IT_YOURSELF = (
     "In a chat, call it yourself for stories the user wants to see, not WebFetch on the same site "
     "or a Subagent: only the stories it finds for you show as cards. Then pick and rank the "
     "stories yourself from what it returns and show them in the same turn; don't hand a ranking "
     "or a pick of the top few to a Subagent, which gets no card ids."
 )
-# The refusals of a send's cards.
 UNAVAILABLE = (
     "cards are not available here, so nothing was sent. Send again without cards, with the "
     "answer in content."
@@ -92,8 +86,7 @@ def headline(
     )
 
 
-# What a result's item is as a headline: its title, its web page and when it was published (Unix
-# seconds, or None), or None for an item that is no story (a comment, a removed post).
+# A result item's title, web page and publishing time (Unix seconds or None); None for no story.
 type Story = Callable[[dict[str, Any]], tuple[str, str, float | None] | None]
 
 
@@ -165,7 +158,6 @@ def _lasts(context: ToolContext, call_id: str) -> bool:
 
 _URL = re.compile(r"https?://[^\s<>\[\]\"'`]+")
 _LIST_LINE = re.compile(r"^\s*(?:[-*+]|\d{1,2}[.)])\s+")
-# A lead naming this many of its cards' items restates them.
 _MOST_NAMES = 3
 
 

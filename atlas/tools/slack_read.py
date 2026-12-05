@@ -53,7 +53,6 @@ async def slack_read(args: JsonObject, context: ToolContext) -> str:
             " (person)."
         )
     if reach.waited:
-        # First, so the model can tell the rep why reading on is slow, and the step keeps it.
         note = (
             f"Slack made Atlas wait {round(reach.waited)} seconds for this page, as it limits how"
             f" often Atlas may read. {note}"

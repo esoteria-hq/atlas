@@ -22,7 +22,6 @@ from atlas.tools.registry import (
 
 MOST_CODE = 16_384
 
-# What the model is told RunBrowserCode does.
 DESCRIPTION = (
     "Automate a web task in one call: pass one async Playwright function, "
     "`async (page) => { ...; return value; }`, that does the task and returns what it found or "

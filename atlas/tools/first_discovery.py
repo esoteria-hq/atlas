@@ -24,7 +24,6 @@ from atlas.tools import proactive_result
 from atlas.tools.connected import selected_connection
 from atlas.tools.registry import Account, JsonObject, ToolContext, register, tool_error
 
-# How long the conversation's reads may take before the finding is left for another candidate.
 _READ_WITHIN_S = 30
 
 
@@ -235,7 +234,6 @@ def _deliver(
             )
         result = proactive_result.publish(forwarded, context)
         if "error" in json.loads(result):
-            # Keep evidence retryable without consuming one of the successful deliveries.
             discovery.unpublish(context.database, finding.identity)
         return result
 
@@ -248,7 +246,6 @@ def _qualifies(
     received: float,
     addresses: list[str],
 ) -> str | None:
-    # The user's unsent drafts are nobody's words yet: neither a request answered nor a promise.
     sent = thread.sent()
     message = next(m for m in sent if m.message_id == message_id)
     own_addresses = {address.lower() for address in addresses}
@@ -341,7 +338,6 @@ def _outcome_refusal(
                 "The Open item must retain this exact conversation as evidence: name it on the "
                 f"item's Sources line ({thread})."
             )
-        # This run's own item, about a conversation just read again and quoted: it keeps it.
         source = {"source": "mail.thread", "connection_id": batch.connection_id, "resource": thread}
         try:
             open_items.change(

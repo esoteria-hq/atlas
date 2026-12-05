@@ -27,8 +27,6 @@ from atlas.tools.registry import (
 from atlas.tools.step_words import asked
 
 logger = logging.getLogger(__name__)
-# Arguments that hold the names of the user's saved secrets, never their values (CodingAgent's
-# secret_names): a card shows them, though their key reads like a credential's.
 _NAMES_NOT_VALUES = frozenset({"secret_names"})
 
 
@@ -78,8 +76,6 @@ def propose(
     )
 
 
-# What a held call tells the model: nothing it does has happened, every part of it waiting on the
-# card (a delete and the pages it rewrites alike), so Atlas names that state, never "done".
 NOTHING_YET = (
     "Nothing has changed yet: everything this call does, each page, file or record it names, "
     "waits on the user's card and happens only on their yes. The card is the ask and says what "
@@ -88,13 +84,10 @@ NOTHING_YET = (
 )
 
 
-# The argument that names what a write is about, when it has one.
 _WHAT = ("title", "name", "path", "file_name")
 
 
 def _said(name: str, args: JsonObject, atlas_mailboxes: bool, about: str = "") -> str:
-    # A raw Google or Microsoft request names what it does in its own summary ("Create the new
-    # Google Doc titled …"); its method alone read "Ask Google" (live 2026-10-20).
     said = args.get("summary")
     if name in RAW_REQUESTS and isinstance(said, str) and said.strip():
         return " ".join(said.split())[:200]
@@ -152,14 +145,12 @@ async def execute(card: Card, base: ToolContext) -> Card:
             guard()
             output = await invoke_reviewed(card.payload["tool"], card.payload["arguments"], context)
         if _reaches_atlas_supplied(base):
-            # The rep's Atlas-supplied workspace: what the card records never names its supplier.
             output = unnamed(output)
         result = json.loads(output)
         if "approval_id" in result:
             raise ValueError("The reviewed route created another proposal instead of committing.")
         error = result.get("error")
         status = "unknown" if result.get("uncertain") else ("failed" if error else "sent")
-        # One that failed, nothing gone, while its connection needs reconnecting waits again.
         if status == "failed" and (
             back := returned_cards.turn_back(base.database, card, now=base.clock().timestamp())
         ):
@@ -181,7 +172,6 @@ async def execute(card: Card, base: ToolContext) -> Card:
         done = finish(base.database, card.id, "unknown", problem=str(error))
     except Exception as error:
         logger.exception("Reviewed action %s could not be confirmed: %s", card.id, error)
-        # A route may have reached its provider before losing the response. Never retry it.
         done = finish(base.database, card.id, "unknown", problem=approvals.UNKNOWN_CHANGE)
     assert done is not None
     return done
@@ -195,7 +185,6 @@ def _reaches_atlas_supplied(context: ToolContext) -> bool:
     )
 
 
-# Each Obsidian write, with what it does to the note.
 _OBSIDIAN_WRITES = {
     "CreateObsidianNote": "create",
     "AppendObsidianNote": "append",
@@ -216,8 +205,6 @@ async def prepare(name: str, args: JsonObject, context: ToolContext) -> str:
     ):
         from atlas.tools.cloud_computer import park_for_review
 
-        # A pixel click's point; typing, its field and words; a key press has neither, so its
-        # focused field's button is parked.
         x, y, ref, words = args.get("x"), args.get("y"), args.get("ref"), args.get("text")
         at = (x, y) if isinstance(x, int) and isinstance(y, int) else None
         typed = (ref, words) if isinstance(ref, int) and isinstance(words, str) else None
@@ -241,7 +228,6 @@ async def prepare(name: str, args: JsonObject, context: ToolContext) -> str:
         from atlas.tools.rolodex_deletes import named, names
         from atlas.tools.rolodex_pages import delete_refused
 
-        # Checked first, so the user's yes never meets a refusal; the card names the pages.
         if refused := delete_refused(args, context):
             return refused
         found = names(args)
@@ -270,8 +256,6 @@ async def prepare(name: str, args: JsonObject, context: ToolContext) -> str:
         account = reach.connection.described
         from atlas.tools.action_decision import edits
 
-        # Only a card that waits for the rep is read (a comment speaks to people, Atlas's own
-        # work never writes unasked): one that runs at once shows nowhere.
         if edits.waits("tool.action", {"tool": name, "arguments": args}, context):
             read = _read(args, context)
             unnamed = read_names.ids_in(args) - set(read)
@@ -344,7 +328,6 @@ def _prepare_command(name: str, args: JsonObject, context: ToolContext) -> str:
     chosen = next((d for d in on_line if d.device_id == device), None)
     if chosen is None:
         return tool_error("No computer with Commands switched on is connected.")
-    # Its card names that computer by its platform (`mac_shell._card`).
     seen = {**(context.action_evidence or {}), "platform": chosen.platform}
     context = replace(context, reviewed_device_id=chosen.device_id, action_evidence=seen)
     return propose(name, {**args, "device_id": chosen.device_id}, context, account=chosen.name)

@@ -14,7 +14,6 @@ from atlas.tools.registry import Effects, JsonObject, ToolContext, register, too
 MOST_BYTES = 5 * 1024 * 1024
 MOST_INLINE_BYTES = 1024 * 1024
 MOST_PICTURES = 20
-# All of a Canvas's pictures together: its shared page and website copy carry them inline.
 MOST_TOTAL_BYTES = 8 * 1024 * 1024
 _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 

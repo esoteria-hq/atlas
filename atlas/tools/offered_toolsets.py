@@ -23,18 +23,11 @@ def waits_on_the_user() -> frozenset[str]:
 def never_asks() -> frozenset[str]:
     """What Atlas's first runs on a new connection (the kinds that never ask) leave out, so they
     never wait on the user: what may wait on them, and the Subagents."""
-    # The Subagents' tools: these runs start no helpers, since a Subagent could ask for the run.
     return waits_on_the_user() | toolsets.SUBAGENT_TOOLS
 
 
-# Driving the cloud computer's browser and screen, which is a computerUse Subagent's alone: the
-# main agent cannot click, type or scroll its desktop
-# (docs/adr/2026-10-30-atlas-coordinates-and-delegates-past-two-rounds.md): the element tools and
-# Computer. Every other run keeps a read-only look at the page (whose numbered elements its Vault
-# and Secure Form fills name) and at the Screen (`Screenshot`), and recording a demo of it. The
-# engine's private Vault fill and fill of a value the user sent stay with the user's current chat,
-# like its Secure Form and emailed-code fill. Handing the user the screen (Take over) is no tool
-# that drives it: `OfferedToolsets` says which runs keep it.
+# The main agent can't drive the cloud computer's desktop
+# (docs/adr/2026-10-30-atlas-coordinates-and-delegates-past-two-rounds.md).
 LOOKS_AT_THE_SCREEN = frozenset(
     {"ReadPageElements", "Screenshot", "RecordScreen", "PublishScreenRecording"}
 )

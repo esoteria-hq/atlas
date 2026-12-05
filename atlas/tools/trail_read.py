@@ -15,7 +15,6 @@ DAYS = 30
 MOST = 200
 _BODY_CHARS = 600
 
-# On whose say-so a record happened, in the words the user reads on What Atlas did.
 _SAY_SO: dict[ByKind, str] = {
     "yes": "the user's yes on its card",
     "spoken": "the user's spoken yes",

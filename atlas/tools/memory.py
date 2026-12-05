@@ -30,7 +30,6 @@ from atlas.tools.users_word import NotSaid, latest, said_in_full, users_word
 
 _SECTIONS = [rule.title for rule in SECTIONS]
 _BY_NAME = {rule.title.casefold(): rule for rule in SECTIONS}
-# The old `memory` tool's shape, which a stored session's model may still call by its old name.
 _OLD_ACTIONS = frozenset({"add", "replace", "remove", "read", "search", "evidence"})
 _OLD_SHAPE = (
     "The memory tool is now UpdateMemory: one fact a call, with action 'write' or 'forget', "
@@ -42,8 +41,7 @@ _OLD_SHAPE = (
 RECALL_LIMIT = 20
 _MOST_RECALLED = 50
 
-# Vault details stay out of memory (docs/specs/2026-10-29-cloud-computer.md, The Vault), and nothing
-# goes in while the Vault holds entries it can't open to check against.
+# Vault details stay out of memory (docs/specs/2026-10-29-cloud-computer.md, The Vault).
 _IN_THE_VAULT = tool_error(
     "That detail is saved in the user's Vault, and memory never repeats one. Change it there "
     "with EditVaultEntry (or add a new one with SaveVaultEntry), then, if useful, note in memory"
@@ -59,8 +57,6 @@ _VAULT_SHUT = tool_error(
 )
 
 _NOT_THEIRS = tool_error(NOT_THEIRS, success=False)
-# How much Atlas brings in general is the level: as a Preference the Decision model would read it
-# as the user's rule and leave real mail asleep (`memory.how_much`).
 _THE_LEVEL = tool_error(
     "Nothing was saved: that's the level, not a Preference. It says only how much or how often"
     " you bring the user, naming no topic, person or kind of card. Call SetWritingFirst with"
@@ -69,14 +65,11 @@ _THE_LEVEL = tool_error(
     ' invitations".',
     success=False,
 )
-# A Preference in the user's own words outranks every lesson (LESSONS.md).
 _ABOUT_THE_LESSONS = (
     "The user's Preferences outrank these lessons, what Atlas noticed from what they did. If this"
     " Preference contradicts or overrides a line here, remove that line with UpdateLessons in the"
     " same turn; leave the rest."
 )
-# The user's name and what to call them are kept only as they said it in their own chat
-# (`stated_name`).
 _NAME_NOT_STATED = (
     "Nothing was saved: the user's name, or what to call them, is kept only as the user stated it "
     "in their own chat, with their words quoted exactly as users_word. A name from a draft, an "
@@ -88,8 +81,6 @@ _WORDS_NEEDED = (
     "note of the change or an id. Those words weren't found in what you read; give them."
 )
 
-# What UpdateMemory says of forget and the user's word, which only the user's own work is offered:
-# work someone else's message started is always refused both.
 _FORGET_SAID = (
     "write saves a fact (deduped); forget drops one line by its text, or a part of it no other "
     "line holds (quotes and dashes may differ; find it with RecallMemory), so pair it with a "
@@ -193,8 +184,6 @@ def _update_schema(*, forget: bool) -> JsonObject:
 
 
 UPDATE_SCHEMA = _update_schema(forget=True)
-# UpdateMemory as work the user's own words didn't start is pinned it, its Subagents' too
-# (`run_kind.pinned_for_the_user`): a forget there is always refused.
 WRITE_ONLY_SCHEMA = _update_schema(forget=False)
 
 RECALL_SCHEMA: JsonObject = {
@@ -365,10 +354,8 @@ async def _heard(context: ToolContext, target: Target, fact: str, section: str, 
         return tool_error(_WORDS_NEEDED, success=False)
     said = replace(said, words=words.strip())
     if read_in_a_mac_file(context.database, read_in, words):
-        # The user's own file: heard there, never from someone else.
         said = replace(said, where="mac_files", heard_from=None)
     elif not carried_in(context.database, said.session_id, said.message_id, words):
-        # Read in a tool's result, which may hold anyone's words: never the sender's.
         said = replace(said, where="atlas_work", heard_from=None)
     if refusal := _vault_refusal(context, [fact, *said.evidence_texts()]):
         return refusal

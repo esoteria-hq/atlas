@@ -5,12 +5,10 @@ action."""
 
 from atlas.tools.action_cards import APPLY, ActionCard, Call, Line
 
-# The app every card of the cloud computer names, and the page and field a page step acts on.
 APP = "Cloud computer"
 PAGE = Line("Page", "target.title")
 FIELD = Line("Field", "target.label")
 
-# What a native app input's yes does, by its action.
 _INPUTS = {
     "click": "Click",
     "double_click": "Double-click",

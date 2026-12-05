@@ -23,11 +23,6 @@ from atlas.store.sessions import Message, active_messages
 from atlas.store.tasks import Task
 from atlas.tool_names import current_name
 
-# Words that say a card is in front of the user, or that something waits on their yes or Send:
-# a card, draft or button below or above, connecting an app below, a card here or up, one Atlas has
-# put up, or the user's own card. Words about cards in general ("a draft card is…") and about a
-# card that couldn't be made ("it can't sit as a card yet") say none of these, nor does a yes the
-# user types ("once you say yes I'll write the real slides"), which answers a question in words.
 _POINTS_AT_A_CARD = re.compile(
     r"\bcards?(?:'s|’s| is| are)?\s+(?:just\s+)?(?:below|above|up|ready|waiting|here)\b"
     r"|\b(?:draft|button|form)(?:'s|’s| is| are)?\s+(?:just\s+)?(?:below|above)\b"
@@ -43,7 +38,6 @@ _POINTS_AT_A_CARD = re.compile(
     re.IGNORECASE | re.MULTILINE,
 )
 
-# Each store of a chat's cards, by the call that made the card.
 _MADE_BY_CALL: tuple[Callable[[sqlite3.Connection, str, str], object], ...] = (
     lambda database, session, call: approvals.cards_of_call(database, session, call) or None,
     connect_cards.of_call,
@@ -52,7 +46,6 @@ _MADE_BY_CALL: tuple[Callable[[sqlite3.Connection, str, str], object], ...] = (
     mcp_app_cards.of_call,
     saved_login_rows.of_call,
 )
-# Calls whose card lives in their own arguments: info cards under the reply.
 _CARDS_IN_ARGUMENTS = frozenset({"ShowInfoCards"})
 
 NO_CARD_HERE = (
@@ -63,7 +56,6 @@ NO_CARD_HERE = (
     "actual state without pointing at a card."
 )
 
-# A result card of Atlas's own work whose words point at an approval no tool of that work made.
 NO_APPROVAL_CARD = (
     "The card's words point at something waiting on the user's yes or Send (a draft, a change "
     "that goes when they approve), but no approval card or question of this work waits, so "
@@ -73,13 +65,8 @@ NO_APPROVAL_CARD = (
 )
 
 
-# The cards that hold their turn while they wait on the user: an approval card (a held action) or a
-# money card. Nothing new with an effect starts
-# meanwhile (`auto_review_gate.locked`), and nothing is said about them (`CARD_SPEAKS_FOR_ITSELF`).
 _HOLD_THEIR_TURN = in_family("held_action", "payment")
 
-# A message about a card that holds the turn (ticket 33: "waits on your OK to run", then "still
-# waiting on your approval card", both in the turn that raised it).
 CARD_SPEAKS_FOR_ITSELF = (
     "content talks about the card that waits on the user, so nothing was sent: the card is the "
     "whole ask and says what it does, and nothing is said about it while it waits. Send only "

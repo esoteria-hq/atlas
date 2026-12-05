@@ -13,7 +13,6 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal
 
-# The registry imports this module, so each rule reads a tool's declaration when it is asked.
 from atlas.tools import registry
 from atlas.tools.action_decision import levels
 from atlas.tools.arguments import text
@@ -22,13 +21,9 @@ if TYPE_CHECKING:
     from atlas.tools.registry import ToolContext
 
 type JsonObject = dict[str, Any]
-# A fact true of every call of a tool, or, as a function of the call's arguments, of some.
 type ByArguments = bool | Callable[[JsonObject], bool]
 
 
-# The Open items a call names, by id: read from its arguments before it runs (result None), and
-# from its result once it ran, for the items a call that changed nothing gave back (a refused
-# second item's).
 type NamesOpenItems = Callable[[JsonObject, JsonObject | None], Sequence[str]]
 
 
@@ -37,10 +32,6 @@ def cites_an_open_item(args: JsonObject, result: JsonObject | None) -> list[str]
     return [str(args["open_item"])] if result is None and args.get("open_item") else []
 
 
-# The thread a call acts in (a reply it drafts, sends or saves there), in the account it is bound
-# to, named as that app's change names its thread (`observations.thread_of`): read from its
-# arguments and what its target found for it (`Targeted.found`, None when it kept nothing). None
-# for a call that acts in no thread, a new message among them.
 type ActsInThread = Callable[[JsonObject, object], str | None]
 
 
@@ -215,11 +206,8 @@ HEADING: JsonObject = {
     " approval or notification.",
 }
 
-# The most of a reason a card arrives by (`card_arrival`) that is kept.
 MOST_REASON_CHARS = 300
 
-# What a card of Atlas's own work takes to arrive with no ring (`card_arrival`): a result, a
-# question, and every card tool's card in work Atlas started itself (`added_fields`).
 QUIET: JsonObject = {
     "type": "string",
     "maxLength": MOST_REASON_CHARS,

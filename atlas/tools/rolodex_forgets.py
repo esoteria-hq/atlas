@@ -63,7 +63,6 @@ def keep_out(
     suggestion_events.forget_holding(database, suggested)
 
 
-# The most lines a forget's card or answer names; the rest are counted.
 _MOST_SAID = 10
 
 

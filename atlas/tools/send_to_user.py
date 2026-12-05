@@ -62,8 +62,6 @@ _FILE = {
     ),
 }
 
-# The refusal: the memo is
-# the turn's answer, never also an audio file.
 AUDIO_AFTER_VOICE_MEMO = (
     "A voice memo already carries this answer; don't also send an audio file. Nothing was sent."
 )
@@ -76,7 +74,6 @@ _NO_CLOUD_FILES = (
     "this profile has no cloud computer, so no file:// file exists. Attach a file Atlas made "
     "(with WriteDocument, yours or a Subagent's) by its id instead."
 )
-# A published file's id (`published_files.publish`, uuid4 hex).
 _FILE_ID = re.compile(r"^[0-9a-f]{32}$")
 _NOT_THIS_WORK = (
     "that file was made in other work than this chat's. Attach a file you or a Subagent of this "
@@ -293,7 +290,6 @@ async def send_to_user(args: JsonObject, context: ToolContext) -> str:
             " was sent. List this chat's jobs with CodingAgent list; to show another chat's or a"
             " routine's job, watch it first."
         )
-    # A voice memo is words alone: it shows no card, listed or not.
     jobs = message.coding_jobs if message.voice_memo else _jobs_shown(context, message.coding_jobs)
     if refused := coding_job_mentions.job_words_refused(
         context.database, context.session_id, message.content, jobs
@@ -330,15 +326,11 @@ async def send_to_user(args: JsonObject, context: ToolContext) -> str:
         if isinstance(got, str):
             return tool_error(f"Couldn't attach {file.path}: {got} Nothing was sent.")
         sent.append(got.id)
-    # What it sent is finished; its work's other files were the way there (issue 76).
     published_files.mark_sent(context.database, sent, context.clock().timestamp())
-    # A job's picture sent here is its card's tile now: the card goes out again with it.
     for job_id in jobs:
         coding_jobs.show_again(context.database, job_id)
     info_card_ids.show(context, message.cards)
     left = _checks_left(context, sent)
-    # A one-shot, one-slide deck went to the user as its storyboard, its plan text standing for
-    # the deck (PR #262's run): the send says what a storyboard is, and the turn goes on.
     plans = _storyboards(context, sent)
     named: JsonObject = {STORYBOARD_SENT: " ".join(plans)} if plans else {}
     if jobs:
@@ -348,8 +340,6 @@ async def send_to_user(args: JsonObject, context: ToolContext) -> str:
     if not left:
         ended = {"turn": "ended"} if message.end_turn and not plans else {}
         return json.dumps({"sent": True, **named, **ended})
-    # Its card says only "Unfinished": the turn goes on until a message says what is left
-    # (`undelivered_reply.UNFINISHED_UNSAID`).
     return json.dumps(
         {
             "sent": True,
@@ -415,9 +405,6 @@ def _sent_this_turn(context: ToolContext) -> list[tuple[str, str]]:
     ]
 
 
-# A message this many words or longer that is this alike to one sent this turn repeats it: the
-# deck's outline went twice in one turn, a few words changed (PR #262's third run). A short
-# update ("Still working on slide 4.") may look like the one before it and still be news.
 _REPEAT_WORDS = 30
 _REPEAT_ALIKE = 0.8
 REPEATED = (
@@ -582,7 +569,6 @@ register(
     namespace="atlas",
     step=("write", "you a message"),
     status="speaking",
-    # A widget asks the user; a message with end_turn waits on nothing.
     waits_on=lambda args: "answer" if args.get("type") == "widget" else None,
     in_a_run=InARun(speaks=True),
 )

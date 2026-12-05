@@ -11,7 +11,6 @@ from atlas.tools.arguments import text
 from atlas.tools.document_summaries import SUMMARY
 from atlas.tools.registry import Effects, JsonObject, ToolContext, register, tool_error
 
-# The longest Doc body taken: a document, not a data dump.
 MOST_CHARACTERS = 200_000
 _UNSAFE = re.compile(r'[\\/:*?"<>|\x00-\x1f]+')
 

@@ -46,12 +46,8 @@ FLOOR_KEEPS = (
     "quiet is never for a card the floor keeps (money, a delete, an access change, a list put "
     "into a campaign, a send to many): leave it out, and the card arrives as usual."
 )
-# Said with a card tool's result when a card the floor keeps waits in its work, so it rings.
 RINGS_AS_USUAL = "It arrives with its notice as usual: the floor keeps a card of this work."
-# How a card tool's call left how its work's card arrives (`keep_for_call`).
 type Kept = Literal["kept", "floor", "nothing"]
-# Said with a card tool's result once its card waits quietly, so the run's words rest on what
-# happened, not on what it meant to do.
 ARRIVES_QUIETLY = "It arrives quietly on Needs you, with no notice."
 
 

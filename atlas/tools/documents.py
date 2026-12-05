@@ -76,7 +76,6 @@ async def source_bytes(source: dict[str, str] | None, context: ToolContext) -> b
     return found.content
 
 
-# The arguments that say where the file goes, or what Atlas says of it, not what it is.
 _NOT_THE_FILE = frozenset({"save_to_drive", "drive_account", "google_format", "summary"})
 
 
@@ -269,8 +268,6 @@ def _published(
     return file
 
 
-# What of a document's request is its source: the content it is built from and the template it
-# starts from, never how it was asked for (mode, overwrite, replacements, the drive).
 _BUILT_FROM = ("title", "blocks", "sheets", "slides", "content", "font_size", "storyboard")
 
 
@@ -385,8 +382,6 @@ def _words(content: bytes) -> _Words:
     )
 
 
-# The blocks a user's edit to a line is carried into: a table, a picture or a page break has no
-# line of its own.
 _WORDED = frozenset({"paragraph", "heading"})
 
 
@@ -490,8 +485,6 @@ def _merged_sheets(kept: list[Any], given: object) -> list[Any]:
     return merged
 
 
-# The words a reader sees in a document's source, which a replacement changes: never a
-# picture's data, a block's kind or the template's path.
 _SHOWN = ("title", "content")
 _SHOWN_IN = {
     "blocks": ("text", "rows"),
@@ -541,8 +534,6 @@ async def edit(args: JsonObject, context: ToolContext) -> str:
         else None
     )
     if kept is not None:
-        # A file Atlas made is rebuilt from its source, never patched
-        # (.scratch/files-and-documents/issues/12).
         rebuilt = _rebuilt(args, _as_a_deck_rebuilds(kept, str(published)))
         if isinstance(rebuilt, str):
             return tool_error(rebuilt)
@@ -580,8 +571,6 @@ async def inspect(args: JsonObject, context: ToolContext) -> str:
             ),
         )
         guard(context)
-        # A question's answer is never the file's checks: one about slide 2 failed slides 1 and
-        # 3, and the correct deck went to the user marked Unfinished (PR #262's third run).
         if not question:
             document_checks.save(
                 context.database,
@@ -594,7 +583,6 @@ async def inspect(args: JsonObject, context: ToolContext) -> str:
                 "id": file.id,
                 "verification": result.verification.model_dump(),
                 **layouts_said(result),
-                # What document_edit changes and rebuilds from, for a file Atlas made.
                 **({"source": source} if source is not None else {}),
             },
             ensure_ascii=False,

@@ -107,65 +107,30 @@ class ToolContext:
     """What a tool call may use of the run it belongs to."""
 
     session_id: str
-    # The run's memory store, which counts the run's failed memory consolidations.
     memory: MemoryStore
-    # The profile's database, which the run reads and writes on the event loop.
     database: sqlite3.Connection
-    # How the run's memory saves land: straight in the files (work the user's own words started),
-    # or heard, not yet kept (work someone else's message started:
-    # docs/adr/2026-10-30-who-may-change-memory.md). Only a
-    # "full" run changes a Rolodex page outside a reading; the others leave a note.
+    # Saves from work the user's words didn't start are heard, not kept
+    # (docs/adr/2026-10-30-who-may-change-memory.md).
     memory_writes: MemoryWrites = "full"
-    # The providers that reach the user's connections (`atlas.integrations.providers.Providers`),
-    # passed through by whoever starts the run; the harness never reaches outside services.
     providers: object | None = None
-    # The user's cloud computer (`atlas.integrations.cloud_computer.CloudComputer`), passed through
-    # the same way; None when the profile has none.
     cloud_computer: object | None = None
-    # Web search and page reads (`atlas.integrations.tavily.Tavily`, searching through Perplexity
-    # when the server has its key), passed through the same way; None when the server has no
-    # Tavily key.
     web: object | None = None
-    # Speech to text for a recording the user sent (`atlas.integrations.deepgram.Transcriber`),
-    # passed through the same way; None when the server has no Deepgram key.
     transcriber: object | None = None
-    # Atlas's own lookups (`atlas.integrations.blitz.Blitz`), passed through the same way; None
-    # when the server has no Blitz key.
     blitz: object | None = None
-    # What started the run ("chat", "compose", "job", "event", "round"); "" for a call outside
-    # a run.
     trigger: str = ""
-    # Asks the model about a picture in a side call (`Look`); None outside a run.
     look_at: Look | None = None
-    # The time the run sees.
     clock: Callable[[], datetime] = field(default=lambda: datetime.now(UTC))
-    # The call being run, so what it proposes sits beside its step; set per call by the loop.
     tool_call_id: str = ""
-    # The session's permitted tools, including deferred catalog names, so a result never points
-    # the model at one it doesn't have; set per call by the loop.
     offered: frozenset[str] = frozenset()
-    # Set when the user presses Stop: a tool waiting to try a busy provider again stops waiting.
     stopped: asyncio.Event | None = None
-    # Told of each wait on a busy provider for as long as it lasts (the provider as the user knows
-    # it, why in the user's words, the seconds), or on the Mac's permission, so the user sees it on
-    # the step; set per call by the loop.
     waiting: StepWaiting | None = None
-    # The user's Devices on the device line (`atlas.devices.devices.Devices`), passed through like
-    # `providers`, so a tool can ask the user's Mac to read Notes or Messages.
     devices: object | None = None
-    # The API a new coding job's calls go through the model relay on, for a coding agent that
-    # speaks the Messages API too (on the Mac) or not, or why no model can serve them
-    # (`OpenAITransport.coding_wire`); None where nothing asks before a launch (a Rerun), whose
-    # relay still refuses each call.
     coding_wire: Callable[[bool], ModelWire | NoModel] | None = None
     task: Task | None = None
     instruction_revision: str | None = None
     delegate: Delegator | None = None
     authorize: Authorizer | None = None
-    # Applies the decision on the card a call proposes (`CardDesk`); None outside the API.
     card_desk: CardDesk | None = None
-    # Prepares the card a held call waits on (`action_review.prepare`, the API's one adapter);
-    # None is a run with no preparer, which the action decision refuses to hold a call in.
     prepare_review: ActionReviewer | None = None
     authority_guard: Callable[[], None] | None = None
     provider_connection_ids: frozenset[str] | None = None
@@ -174,32 +139,18 @@ class ToolContext:
     inspect_action: ActionInspector | None = None
     action_evidence: JsonObject | None = None
     expected_evidence: str | None = None
-    # The call waits on its card: Needs approval, or a website input pressing a send button
-    # (`action_context`); read by the tools and the card's checks, which hold it on that card.
     review_required: bool = False
-    # The user's permission level for the account's action this call is, after Auto Review
-    # (`permission_gate`); None for a call of no account's action or one that only reads.
     permission_level: PermissionLevel | None = None
-    # The account whose action permission dispatch checked; source files keep the run's scope.
     action_connection_id: str | None = None
-    # What the call's target found for that account, for its handler (`call_targets.Target.of`).
     target: Targeted | None = None
     reviewed_card_id: str | None = None
     reviewed_device_id: str | None = None
     skill_roots: list[tuple[str, Path]] = field(default_factory=list[tuple[str, Path]])
     skill_refresh: dict[str, object] = field(default_factory=dict[str, object])
     tool_catalog: list[JsonObject] = field(default_factory=list[JsonObject])
-    # The pinned definitions the run left out as it started, because no Mac on the device line
-    # served them (`frozen_prompt.on_the_line`); a call to one runs once a Mac serves it again.
     left_out: tuple[JsonObject, ...] = ()
-    # Possible sources visible to the model, never evidence of which lines it actually used.
     evidence_sources: tuple[SourceRef, ...] = ()
-    # The run's Auto Review, which checks a call that can change something before it runs
-    # (`auto_review_gate`). None is no reviewer, whose every review fails (`no_reviewer`); a call
-    # outside a run (no task) reaches no reviewer at all.
     auto_review: AutoReviewer | None = None
-    # The call dispatch is running, set per call by dispatch, so a check made where its card
-    # would run (`action_decision.when_a_card_is_made`) knows which call it is.
     dispatched: DispatchedCall | None = None
 
     @cached_property

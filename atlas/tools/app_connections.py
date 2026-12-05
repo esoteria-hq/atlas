@@ -17,13 +17,8 @@ from atlas.tools.connected import acting, reachable_from
 from atlas.tools.connector_actions import app_action
 from atlas.tools.registry import JsonObject, ToolContext
 
-# Where an instruction starts in a routine's instruction: the start of the text, of a sentence or
-# of a clause, after "and", "then" or "please". Words after "never", "don't", "until", "when it's"
-# or "ready to" aren't an instruction to do it (Auto Review's rule: only an explicit ask of
-# that action authorizes it, and a later stop withdraws it).
 _INSTRUCTION_STARTS = r"(?:^|[.;:,!?\n]|\b(?:and|then|please)\b)\s*(?:(?:and|then|please)\s+)*"
 
-# The Connectors page's shelves, as the user reads them.
 SHELVES: dict[AppShelf, str] = {
     "finance": "Finance",
     "crm": "CRM",
@@ -55,7 +50,6 @@ class AppCall:
         return [found] if found else []
 
     def _call(self, args: JsonObject, context: ToolContext) -> CallAction | None:
-        # Trimmed as the handler trims them, so a padded name can't miss the user's level.
         named = text(args, "app")
         action = text(args, "action")
         if named is None or action is None:
@@ -71,7 +65,7 @@ class AppCall:
             return None
         try:
             reach = app_connection(context, app, text(args, "connection"))
-        except (NotConnected, AppRefused):  # the tool says why in its own words
+        except (NotConnected, AppRefused):
             return None
         found = app_action(app, action, "")
         return CallAction(reach.connection.id, found) if found else None

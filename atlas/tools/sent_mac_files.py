@@ -14,15 +14,10 @@ from atlas.tools.on_the_mac import ask_mac
 from atlas.tools.registry import JsonObject, ToolContext, parse_arguments
 
 _FILES = "mac_files"
-# A Mac job's folder (`~/Atlas/coding-jobs/<job id>`) however the home folder is spelled, and the
-# path within it.
 _IN_A_JOB = re.compile(r"(?:^|/)Atlas/coding-jobs/(job-[0-9a-f]+)/(.+)$")
 _STATUS_S = 30
 _LIST_S = 30
-# The most entries files.list gives; a folder holding more is looked into by a read.
 _MOST_LISTED = 200
-# A read of the file's first chunk when its folder is too big to list whole: a file only in iCloud
-# is downloaded first, so the wait is short and its end says so.
 _READ_S = 15
 _AS_GIVEN = (
     "Attach a file on the user's {computer} by its path exactly as the tool that found it gave it,"

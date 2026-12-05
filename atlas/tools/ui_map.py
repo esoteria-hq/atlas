@@ -11,7 +11,6 @@ from atlas import config, paths
 from atlas.tools.arguments import text
 from atlas.tools.registry import JsonObject, ToolContext, register, tool_error
 
-# Below this likeness an item matches no row, and the whole surface answers instead.
 _CLOSE_ENOUGH = 0.45
 
 
@@ -30,8 +29,6 @@ def _surfaces() -> dict[str, JsonObject]:
     }
 
 
-# What a row holds only for its check against the renderer (tests/skills/test_ui_map.py), and
-# what says whether this Atlas shows it and in what words.
 _CHECKED_ONLY = frozenset(
     {
         "source",

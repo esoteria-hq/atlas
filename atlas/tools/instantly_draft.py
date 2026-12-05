@@ -50,14 +50,11 @@ from atlas.tools.registry import (
 from atlas.tools.wording import counted
 
 PREFIX = "Atlas: "
-# Defaults the answer states: weekdays, office hours in the rep's timezone, emails a day for
-# each sending account.
 _DAYS = ("mon", "tue", "wed", "thu", "fri")
 _FROM, _TO = "09:00", "17:00"
 _A_DAY_EACH = 30
 _WAIT_DAYS = 3
 _MOST_EMAILS = 10
-# Names shown for each reason people were skipped.
 _NAMED = 5
 _HOUR = re.compile(r"^([01][0-9]|2[0-3]):[0-5][0-9]$")
 
@@ -421,8 +418,6 @@ def _people_shown(leads: object) -> str | None:
     return ", ".join(str(lead.get("email")) for lead in cast(list[JsonObject], leads)) or None
 
 
-# The campaign as Instantly will hold it (the draft and its people as the engine resolved them),
-# never only the words the model asked for.
 _DRAFT_CARD = ActionCard(
     "Instantly",
     "Make the paused campaign {target.campaign.name}",

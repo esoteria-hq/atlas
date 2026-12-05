@@ -42,9 +42,7 @@ from atlas.tools.registry import (
 from atlas.tools.saved import answered
 from atlas.tools.skill_guides import usage_guides
 
-# How much of an answer is sent to the model; a longer one is saved whole.
 _ANSWER_CHARS = 30_000
-# Each provider's tools: the one that finds a method, and the one that calls it.
 METHOD_TOOLS: dict[str, tuple[str, str]] = {
     "google": ("SearchGoogleMethods", "RunGoogleMethod"),
     "microsoft": ("SearchMicrosoftMethods", "RunMicrosoftMethod"),
@@ -337,9 +335,7 @@ def _schemas(provider: str) -> tuple[JsonObject, JsonObject]:
     return search, call
 
 
-# Each provider's tools sit in the namespace named for it.
 _NAMESPACES: dict[str, Namespace] = {"google": "google", "microsoft": "microsoft"}
-# A call of a provider's method, as the requested action describes itself to the model.
 _REQUESTED = {
     "google": "Call a discovered Google method. Reads and requested ordinary edits run "
     "directly; protected effects retain their exact action card or refusal. A method that sends, "
@@ -351,7 +347,6 @@ _REQUESTED = {
 
 for _provider in provider_catalogues.CATALOGUES:
     _search_schema, _call_schema = _schemas(_provider)
-    # Any of the provider's products: the rep's accounts there, whatever each allows.
     _needs = Account(None, provider=_provider)
     _namespace = _NAMESPACES[_provider]
     register(
@@ -371,9 +366,7 @@ for _provider in provider_catalogues.CATALOGUES:
         namespace=_namespace,
         step=("ask", _provider.capitalize()),
         row=(f"Other {_provider.capitalize()} requests", "changes"),
-        # The account named at the provider, else the user's first there (`_reach`).
         target=FIRST_UNLESS_NAMED,
-        # Its card is the method it calls, raw, checked by Auto Review when it runs.
         effects=Effects(
             scope_checked=True,
             makes_card=True,

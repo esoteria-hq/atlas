@@ -15,16 +15,11 @@ from atlas.tools.file_shape import file_bytes
 from atlas.tools.registry import JsonObject, ToolContext
 from atlas.tools.tool_outcome import tool_error
 
-# The most one attachment may be: the limit for a document, the largest one taken.
 EACH_BYTES = 25_000_000
-# The limit for a video, as the cloud computer checks it (coding_files.py).
 _VIDEO_BYTES = 15_000_000
-# The most all of one launch's or follow-up's attachments may be for the user's Mac: one ask over
-# the device line is at most 16 MiB, and base64 makes the bytes a third larger.
 MAC_CALL_BYTES = 12_000_000
 _IMAGES = frozenset({".png", ".jpg", ".jpeg", ".gif", ".webp"})
 _VIDEOS = frozenset({".mp4", ".mov", ".webm", ".m4v", ".mkv", ".avi"})
-# Documents taken whatever their bytes; any other file only when it is text.
 _DOCUMENTS = frozenset(
     {
         *(".pdf", ".txt", ".md", ".csv", ".tsv", ".json", ".yaml", ".yml", ".xml", ".html"),
@@ -33,7 +28,6 @@ _DOCUMENTS = frozenset(
     }
 )
 
-# An attachment as the call names it: a path on the cloud computer, or a file in the file shape.
 type Named = str | JsonObject
 
 _NOT_A_FILE = (

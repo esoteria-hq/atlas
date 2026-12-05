@@ -78,12 +78,9 @@ async def decide(card: Card, context: ToolContext) -> Stacked | None:
         context,
     )
     if isinstance(decision, str) and card.kind == "email.send":
-        # The email is a card the user decides; declining Stacked execution leaves it for their
-        # click rather than dropping it.
         return None
     if isinstance(decision, str):
         return Stacked(Refused.because(decision, withdraws=dismissed))
-    # Someone the user left out is refused before any card reaches them, waiting or not.
     if problem := _exclusion_problem(card, context):
         return Stacked(Refused.because(problem, withdraws=dismissed))
     if decision is not False:
@@ -101,7 +98,6 @@ async def decide(card: Card, context: ToolContext) -> Stacked | None:
     try:
         guard()
     except AuthorityChanged as error:
-        # Nothing has been dispatched yet, so this is a definite not-done, never an unknown.
         return Stacked(Refused.because(str(error) + " Nothing was sent.", withdraws=dismissed))
     funded = stackless_campaigns.authorizing(
         context.database, context.tool_call_id, card.kind, card.payload, card.connection_id
@@ -111,7 +107,6 @@ async def decide(card: Card, context: ToolContext) -> Stacked | None:
         or card.kind in {"email.send", "instantly.send", "app.launch"}
     ):
         return None
-    # A spend goes only with the user's Approve and passkey (`spend_approval`), never in scope.
     if spend_approval.charge_of(card.kind, card.payload) is not None:
         return None
     return Stacked(GoesNow(card, requested_actions.ASKED, guard))

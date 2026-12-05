@@ -4,10 +4,8 @@ a sentence, clause or word end, never mid-word or on a dangling word."""
 import re
 from functools import lru_cache
 
-# The mark a cut leaves where words were dropped, which `skill_list_changes` reads.
 MARK = "…"
 
-# The opening of a sentence that says when to load a skill.
 _TRIGGER = re.compile(
     r"use (?:(?:this|it) (?:skill )?)?"
     r"(?:when|whenever|for|before|after|if|during|only|once|to|on|in)\b"
@@ -20,7 +18,6 @@ _TRIGGER = re.compile(
 )
 _SENTENCE_END = re.compile(r"[.!?][\"')\]”’]*(?= )")
 _ABBREVIATION = re.compile(r"(?:^|[\s(])(?:e\.g|i\.e|etc|vs|cf)\.$", re.IGNORECASE)
-# The words a cut never ends on.
 _DANGLING = frozenset(
     [
         "a",
@@ -97,9 +94,6 @@ _LOOSE_END = " .!?,;:-–—/([{“‘"
 _SENTENCE, _CLAUSE, _WORD = 3, 2, 1
 
 
-# A prompt build cuts the same descriptions at the same lengths each time, about 7,000 cuts and
-# 0.2 s of CPU uncached for every bundled skill (measured 2026-11-16), and a chat's prompt builds
-# its list more than once.
 @lru_cache(maxsize=16_384)
 def cut(description: str, longest: int) -> str:
     """`description` in at most `longest` characters, unchanged when it fits."""

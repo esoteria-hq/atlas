@@ -33,9 +33,7 @@ from atlas.tools.atlas_lookup_gate import PAST_THE_QUOTE, LookupNotAsked, asked,
 from atlas.tools.prospects import named_list, no_list_named, shown_row
 from atlas.tools.registry import JsonObject, ToolContext, register, tool_error
 
-# A row's email_status or phone_status for what Atlas's own lookups found: Blitz says no more.
 FOUND_BY_ATLAS = "from_atlas_data_partner"
-# How the places Atlas's lookups and the rep's apps give end when the person is in the US.
 _THE_US = frozenset({"us", "usa", "united states", "united states of america"})
 
 

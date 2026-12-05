@@ -9,12 +9,9 @@ from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    # The tools read the level here before the registry loads, which imports the context.
     from atlas.tools.tool_context import JsonObject, ToolContext
     from atlas.tools.tool_outcome import ToolOutcome
 
-# The call's context carrying its level and the account it is bound to; an ordinary tool result
-# when its account can't be selected (`ToolOutcome`); or why the user switched the action off.
 type LevelGate = Callable[
     [str, JsonObject, ToolContext], Awaitable[ToolContext | ToolOutcome | str]
 ]

@@ -9,29 +9,19 @@ from typing import Literal, cast
 from atlas.apps import ApiRoute, App, AskedFor, CreditAction, LaunchAction
 from atlas.sales_policy import SALES_SHELVES, app_runs
 
-# What an action does: never run; only reads, costing nothing (the sheet's free reads); spends
-# the rep's credits; starts a campaign or sequence or adds people to one that is sending; or
-# changes something else (the sheet's free changes, or on a CRM any action it doesn't list).
 type Runs = Literal["never", "reads", "spends_credits", "launches", "changes"]
 
-# The shelves whose every action but its free reads spends credits.
 _SPENDING_SHELVES = frozenset({"find_people", "research"})
 
-# The words of a name that say it does what Atlas never does in any app.
 _NEVER_WORDS = frozenset(
     {
-        # Deleting, archiving or emptying anything.
         *("delete", "deletes", "destroy", "purge", "erase", "trash", "archive", "empty"),
-        # Cancelling, buying and topping up.
         *("cancel", "cancels", "buy", "purchase", "purchases", "order", "orders", "checkout"),
         "topup",
-        # Keys and secrets.
         *("key", "keys", "apikey", "apikeys", "secret", "secrets", "token", "tokens"),
         *("password", "passwords", "credential", "credentials"),
-        # Who is in the account and what they may do.
         *("user", "users", "member", "members", "invite", "invites", "invitation"),
         *("invitations", "role", "roles", "permission", "permissions"),
-        # Paying.
         *("billing", "invoice", "invoices", "subscription", "subscriptions"),
         *("payment", "payments"),
     }
@@ -67,9 +57,7 @@ def how_it_runs(app: App, action: str) -> Runs:
 class Cost:
     """What a call of an action that spends credits may cost, as its cost card estimates it."""
 
-    # The estimate; None when the app's sheet has no figure for the action.
     credits: float | None
-    # The app charges only when it finds something, so it may spend less, down to nothing.
     up_to: bool
 
 
@@ -169,11 +157,8 @@ def _with(arguments: Mapping[str, object], path: str, value: object) -> dict[str
 class Launched:
     """What a call of an action that launches starts, as its launch card shows it."""
 
-    # What the app calls what it launches, such as sequence.
     called: str
-    # The campaign or sequence the call names (its id there); None when it names none.
     campaign: str | None
-    # How many people it adds; None when it adds nobody (a start sends to everyone in it).
     people: int | None
 
 

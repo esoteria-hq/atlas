@@ -14,7 +14,6 @@ from atlas.tools.registry import ToolContext, tool_error
 from atlas.tools.untrusted import FROM_THE_NOTEPAD
 from atlas.tools.wording import counted
 
-# The longest diff a patch answers, as on the cloud computer.
 _DIFF_CHARS = 20_000
 # Hermes's refusal (`tools/file_tools_write_guards.py`, `_stale_write_refusal`), for a page.
 _STALE = (

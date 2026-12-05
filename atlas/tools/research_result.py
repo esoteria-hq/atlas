@@ -3,7 +3,6 @@
 from atlas.tools.registry import JsonObject, ToolContext
 from atlas.tools.saved import answered
 
-# These fields are evidence about a read, not its potentially long source content.
 _METADATA = frozenset(
     {
         "usage",

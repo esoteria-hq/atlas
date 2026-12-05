@@ -40,7 +40,6 @@ class _Card:
     label: str
     names: frozenset[str]
     shown: JsonObject
-    # The Ramp fund the Agent Card pays from; None for a Link card.
     fund: JsonObject | None = None
 
 
@@ -363,6 +362,5 @@ register(
     step=("prepare", "a purchase for your approval"),
     effects=Effects(makes_card=True, always_asks=True),
     row=("Buy and pay", "spends"),
-    # It chooses its paying account after reading payment methods, and checks that account then.
     target=NO_ACCOUNT_YET,
 )

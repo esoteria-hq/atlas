@@ -18,7 +18,6 @@ from atlas.tools.saved import kept
 from atlas.tools.untrusted import FROM_OTHERS
 from atlas.tools.wording import counted
 
-# How much of a file's text is sent to the model; a longer one is saved whole.
 _TEXT_CHARS = 30_000
 _LOOK = "Describe what this picture shows in detail, quoting any words in it exactly."
 _LONG = " It is long, so its start and end are here."
@@ -147,7 +146,6 @@ async def _heard(file: MessageFile, context: ToolContext) -> str:
         "note": FROM_OTHERS,
     }
     if file.is_video:
-        # The watchVideo Subagent's answers about it; looking at it again is that Subagent's.
         result["answers"] = [
             {"question": each.question, "answer": each.answer}
             for each in video_answers.of_file(context.database, file.id)

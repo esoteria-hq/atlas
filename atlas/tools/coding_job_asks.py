@@ -50,7 +50,6 @@ from atlas.tools.connected import using
 from atlas.tools.registry import JsonObject, ToolContext
 from atlas.tools.tool_outcome import tool_error
 
-# What a follow-up's mode did, as the run tells the user.
 _SENT: dict[ReplyMode, str] = {
     "queue": "queued after its current turn",
     "steer": "steered into its running turn at its next step",

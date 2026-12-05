@@ -14,15 +14,12 @@ from atlas.tools.registry import ToolContext, tool_error
 
 _CONNECTOR = "mac_files"
 _WITHIN_S = 30
-# Each folder of Files as the Mac names it (`FilesFolder`), from the user's home folder, in the
-# order Manage Files lists them.
 _FOLDERS = {
     "desktop": "~/Desktop",
     "documents": "~/Documents",
     "downloads": "~/Downloads",
     "icloud_drive": "~/Library/Mobile Documents/com~apple~CloudDocs",
 }
-# The folders own work may reach, when the Mac doesn't say which are open.
 _AS_SWITCHED_ON = "Desktop, Documents, Downloads and iCloud Drive, as each is switched on"
 _OWN_REACH = (
     "Not read: {path} isn't in the folders the user leaves on for Files. Work Atlas starts on its"
@@ -68,7 +65,6 @@ def open_folders(context: ToolContext, device_id: str | None) -> OpenFolders | N
     mac = next((d for d in devices.files_open() if device_id in (None, d.device_id)), None)
     if mac is None or mac.files_open is None:
         return None
-    # The engine's own Device's folders are where its computer keeps them, OneDrive's included.
     own = mac.device_id == ENGINE_DEVICE_ID
     return OpenFolders(
         mac.device_id,
@@ -85,7 +81,6 @@ def _refused(context: ToolContext, path: str, device_id: str | None) -> str:
     folders = _AS_SWITCHED_ON if reach is None else _and(reach.folders)
     refused = _OWN_REACH.format(path=path, folders=folders)
     if not files_computer.on_a_mac():
-        # Off a Mac chat too reaches only the folders Files reads.
         refused = refused.replace("; the rest of the Mac only when the user asks.", ".")
     return tool_error(refused)
 

@@ -4,7 +4,6 @@ where it registers (`Effects.acts`, `Effects.made_or_sent`)."""
 
 from collections.abc import Mapping
 
-# The registry imports this module, so each rule reads a tool's declaration when it is asked.
 from atlas.tools import registry
 from atlas.tools.tool_effects import holds
 

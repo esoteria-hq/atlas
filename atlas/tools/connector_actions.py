@@ -22,7 +22,6 @@ from atlas.tools.registry import (
     tools_where,
 )
 
-# How an app's action runs, as the effect its row shows; one it never runs has no row.
 _RUNS_AS: dict[Runs, Effect | None] = {
     "reads": "reads",
     "changes": "changes",
@@ -31,31 +30,23 @@ _RUNS_AS: dict[Runs, Effect | None] = {
     "never": None,
 }
 
-# The longest vendor words a row label takes; longer ones label it by its id.
 _LABEL_CHARS = 60
 
-# The order Atlas's own rows read on an account's page, by their tools' names: each kind of work in
-# turn, its reads first. A row not named here comes after them, by its tool's name.
 _PAGE_ORDER = (
-    # Email
     "SearchEmailThreads",
     "ReadEmailThread",
     "EnterSignInCode",
     "SaveEmailDraft",
     "SendEmail",
-    # Calendar
     "ListCalendarEvents",
     "FindFreeTime",
     "EditCalendarEvent",
-    # Files and contacts
     "SearchConnectedFiles",
     "ReadConnectedFile",
     "UploadFile",
     "FindContacts",
-    # Google and Microsoft requests beyond the rows above
     "RunGoogleMethod",
     "RunMicrosoftMethod",
-    # Slack
     "FindSlackPeopleAndChannels",
     "ReadSlackConversation",
     "SearchSlack",
@@ -64,19 +55,15 @@ _PAGE_ORDER = (
     "DeleteSlackMessage",
     "ReactToSlackMessage",
     "SetSlackStatus",
-    # CRMs
     "EditCrmRecord",
-    # People finders
     "FindApolloProspects",
     "FindApolloEmails",
     "RunClayResearch",
-    # Instantly
     "RunInstantlyMethod",
     "ListInstantlyCampaigns",
     "ListInstantlyReplies",
     "CreateInstantlyCampaign",
     "LaunchInstantlyCampaign",
-    # Notion
     "SearchNotion",
     "ReadNotionPage",
     "ListNotionBlocks",
@@ -84,7 +71,6 @@ _PAGE_ORDER = (
     "CreateNotionPage",
     "AppendNotionPage",
     "EditNotionPage",
-    # Linear
     "SearchLinear",
     "ReadLinearIssue",
     "ReadLinearProject",
@@ -94,23 +80,18 @@ _PAGE_ORDER = (
     "CreateLinearProject",
     "EditLinearProject",
     "CreateLinearComment",
-    # Figma
     "ReadFigmaFile",
     "ListFigmaFileItems",
     "DownloadFigmaNode",
     "CreateFigmaComment",
-    # GitHub
     "ListGitHubRepositories",
     "CloneGitHubRepository",
     "PublishGitHubBranch",
-    # Finance
     "ListFinanceActions",
     "RunFinanceRead",
     "ProposeFinanceChange",
     "RequestCardPurchase",
-    # Messaging apps' events
     "ListMessagingEvents",
-    # Public research
     "ReadLinkedInProfile",
     "ReadLinkedInCompany",
     "ListLinkedInCompanyPosts",

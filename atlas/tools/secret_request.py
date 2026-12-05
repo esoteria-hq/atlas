@@ -106,7 +106,6 @@ register(
     device="cloud computer",
     namespace="atlas",
     step=("ask", "you for a secret"),
-    # A Secret request card: Submit or Dismiss answers it.
     waits_on="answer",
     in_a_run=InARun(honest_waiting=True),
 )

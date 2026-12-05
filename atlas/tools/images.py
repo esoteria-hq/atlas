@@ -71,7 +71,6 @@ async def image_generate(args: JsonObject, context: ToolContext) -> str:
         )
         return tool_error(str(failed))
     except BaseException:
-        # Stopped or broken mid-call: whether OpenAI charged is unknown, so it stays uncertain.
         allowances.settle(reservation, None)
         paid_calls.cut(traced, now=context.clock().timestamp())
         raise
@@ -82,8 +81,6 @@ async def image_generate(args: JsonObject, context: ToolContext) -> str:
         usage=Usage(
             input_tokens=made.tokens_in,
             output_tokens=made.tokens_out,
-            # A delivered picture was charged: with no usage reported, at what it was held at,
-            # which its task's spending keeps as uncertain.
             cost_usd=held if made.cost_usd is None else made.cost_usd,
         ),
         now=context.clock().timestamp(),
@@ -108,7 +105,6 @@ async def image_generate(args: JsonObject, context: ToolContext) -> str:
         {
             "file": asdict(file),
             "message": f"Made {name}; it shows in the chat.",
-            # The model's alone: the step shows only `message`.
             "card": "It shows in the chat by itself; put no MEDIA: line for it.",
         },
         ensure_ascii=False,

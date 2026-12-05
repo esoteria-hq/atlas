@@ -40,7 +40,6 @@ from atlas.tools.registry import (
 )
 from atlas.tools.tool_effects import replies_in
 
-# A campaign Atlas runs can't send without the footer the rep's business address makes.
 NO_ADDRESS = (
     "This campaign's emails end with the user's business address, which Atlas no longer has, so"
     " nothing was sent: ask the user for their company name and business postal address and save"
@@ -60,18 +59,12 @@ class _Email:
     bcc: list[str]
     subject: str
     body: str
-    # The thread it answers, and the headers that put it there.
     thread_id: str | None = None
     in_reply_to: str | None = None
     references: str | None = None
-    # Each attachment as file sources pinned it: where it is, its name, size and digest.
     attachments: tuple[JsonObject, ...] = ()
-    # The email a reply answers, as its card shows it: who sent it, when, its subject and its
-    # opening words, and its id for the rep to see it whole.
     replying_to: JsonObject | None = None
-    # The rep's signature for the account (HTML), as their mail service keeps it; "" for none.
     signature: str = ""
-    # A campaign Atlas runs ends every email with its footer; "" for any other email.
     footer: str = ""
 
     def payload(self) -> JsonObject:
@@ -127,7 +120,6 @@ async def propose_email(args: JsonObject, context: ToolContext) -> str:
         task=context.task,
         payload=email.payload(),
     ):
-        # A finding, not a failed step: the email is already in front of the user.
         return json.dumps(
             {
                 "message": "Already drafted: it waits for your Send.",
@@ -190,14 +182,11 @@ async def email_save_draft(args: JsonObject, context: ToolContext) -> str:
     try:
         email = await _written(args, context)
         if waiting := _card_for(context, email):
-            # No double drafts: the card's own Save to Drafts puts it in the mailbox.
             return tool_error(
                 f"Nothing was saved: this email waits on its card (card {waiting.id}). Don't also"
                 " save it to Drafts: the user saves it from the card (Save to Drafts) or sends it."
             )
         connection_id = email.reach.connection.id
-        # One draft of Atlas's own per thread: a reply drafted again updates the one it saved,
-        # while the user hasn't changed it.
         kept = (
             saved_drafts.on_thread(context.database, connection_id, email.thread_id)
             if email.thread_id
@@ -277,7 +266,6 @@ async def _described(args: JsonObject, context: ToolContext) -> _Email:
         raise _Refused(str(error)) from error
     except httpx.HTTPError as error:
         raise _Refused("The mail service didn't answer. Try again in a moment.") from error
-    # Whom the mail service says a reply answers (`mail_types.answering`): one entry each.
     answering = [
         formataddr((name, address)) for name, address in getaddresses([reply.to]) if "@" in address
     ]
@@ -310,7 +298,6 @@ async def _signature(reach: Reach) -> str:
         return ""
 
 
-# How much of the answered email its card shows before the rep opens it whole.
 _PREVIEW_CHARS = 280
 
 
@@ -383,7 +370,6 @@ def _sender(context: ToolContext, account: str | None, *, replying: bool) -> Rea
 
 _ADDRESSES = {"type": "array", "items": {"type": "string"}}
 
-# An email's fields, as SendEmail, SaveEmailDraft and DraftExternalMessage's email take them.
 EMAIL_FIELDS: JsonObject = {
     "account": {
         "type": "string",
@@ -423,8 +409,6 @@ EMAIL_FIELDS: JsonObject = {
     },
 }
 
-# SendEmail, from the user's connected mail, with Atlas's draft card and floor;
-# THIRD_PARTY_NOTICES.md.
 _SEND_SCHEMA: JsonObject = {
     "description": (
         "Send an email, new or a reply, from one of the user's connected mail accounts, as the"
@@ -466,8 +450,6 @@ register(
     namespace="email",
     step=Step(("send", "an email"), about=step_words.sent_email),
     status="working",
-    # Sent now, with no draft card (`action_decision.sends`): Auto Review checks it as its card
-    # runs, and DraftExternalMessage's card going now, with the account's Drafts off, as this send.
     effects=Effects(
         scope_checked=True,
         makes_card=True,
@@ -475,11 +457,7 @@ register(
         acts=True,
         in_thread=replies_in,
     ),
-    # Its draft card (DraftExternalMessage) is this action too, as the email it would send.
     row=("Send email", "sends"),
-    # Bound to the first of several accounts only where its handler takes the first
-    # (`_sender`): a new email, or a call naming its account; a reply's thread is in one account,
-    # which the handler asks for.
     target=NamedAccount(lambda args: bool(text(args, "account")) or not text(args, "thread_id")),
     drafts=Drafts(card="email.send", called="email"),
     hands_on=("attachments",),

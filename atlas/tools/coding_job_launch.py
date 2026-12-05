@@ -36,7 +36,6 @@ from atlas.tools.no_cloud_computer import NO_CLOUD_COMPUTER
 from atlas.tools.registry import JsonObject, ToolContext
 from atlas.tools.tool_outcome import tool_error
 
-# What a launch tells the coding agent beside the user's task.
 _BRIEF = (
     "Atlas, the user's assistant, handed you this coding job. The repository is the folder you"
     " work in, on its Work branch {branch}. Find the cause before you change anything, make the"
@@ -45,7 +44,6 @@ _BRIEF = (
     " skills fit this work: systematic-debugging, test-driven-development, code-review,"
     " simplify-code, spike, fix-ci and fix-merge-conflicts." + SHOW_IT_AND_SUM_UP + ASK_THE_USER
 )
-# The brief's end for a job in a picked Repository, and for one in a new repository of its own.
 _PUSHED = (
     " When you're done, Atlas pushes this branch to GitHub and opens its pull request from your"
     " summary and the files it names, so don't push or open one yourself. Only this branch is"
@@ -57,13 +55,11 @@ _STAYS = (
     " This repository is a new project of its own, not on GitHub: there is nothing to push."
     " Atlas publishes it only when the user asks."
 )
-# What a launch on a Repository Atlas can't reach adds, once.
 _CONNECT = (
     " When GitHub isn't connected, or the user hasn't picked this Repository for Atlas, ask with"
     " AskToConnect (connector github), once for this problem; once they've done it, confirm with"
     " them before launching again."
 )
-# A GitHub token's name, which secret_names never hands a job.
 _GITHUB_TOKEN = re.compile(r"(?i)(^|_)(GH|GITHUB)(_|$)|GITHUB_PAT|GH_TOKEN")
 
 
@@ -185,8 +181,6 @@ async def _started(launched: Launch, job: Job, note: str, context: ToolContext) 
         coding_job_tokens.revoke(context.database, job_id=job.job_id, now=now)
         return tool_error(str(error))
     except Stopped:
-        # The start may have landed: the job is kept stopped, its token ended and its Stop owed
-        # on the cloud computer (`api.coding_job_stops`).
         follow(job, context)
         coding_jobs.stopped(context.database, job.job_id, now=now)
         return tool_error(STOPPED)
@@ -217,7 +211,6 @@ async def _start(
     try:
         return await started()
     except NoAnswer:
-        # The start may have been heard: the same job id answers its receipt, never a second job.
         return await started()
 
 

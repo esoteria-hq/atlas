@@ -15,7 +15,6 @@ from atlas.tools.cloud_computer_asks import or_stop
 from atlas.tools.document_looks import inspect_images
 from atlas.tools.registry import ToolContext
 
-# The kinds of file the document worker can draw and read back.
 CHECKED = frozenset({".pdf", ".docx", ".pptx", ".xlsx", ".doc", ".ppt", ".xls"})
 _WORKBOOKS = frozenset({".xlsx", ".xls"})
 
@@ -47,7 +46,6 @@ async def check_published(
         preview = base64.b64decode(result.preview, validate=True) if result.preview else b""
         document_checks.save(context.database, file.id, checks.model_dump_json(), preview)
     except (OSError, ValueError) as error:
-        # The checks stand without the drawn pages; the preview draws them when first asked.
         checks.warnings.append("Preview could not be retained: " + str(error))
         document_checks.save(context.database, file.id, checks.model_dump_json())
     return checks

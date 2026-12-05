@@ -31,7 +31,6 @@ from atlas.tools.card_claims import now_a_card
 from atlas.tools.tool_context import ToolContext
 from atlas.tools.tool_outcome import tool_error
 
-# What a tool's proposal says of its card, which Stacked's receipt replaces.
 _PROPOSAL_ONLY = frozenset({"approval_id", "message", "warnings"})
 
 
@@ -51,7 +50,6 @@ async def carry_out(decision: CardDecision, proposed: str, context: ToolContext)
             approvals_store.move_to_session(context.database, decision.card.id, decision.session_id)
             return decision.output
         case Repeats(of=Card() as repeated, withdraws=Withdraws(card=card, unseen=True)):
-            # Its card forgotten and the repeat kept on the send it repeats, together.
             task = context.task
             with transaction(context.database):
                 _forget_unseen(card, context)

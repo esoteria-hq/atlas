@@ -115,7 +115,6 @@ async def imessage_read(args: JsonObject, context: ToolContext) -> str:
             f" {conversation['chat_id']} and cursor set to next_cursor."
         )
     elif answered.result["more"]:
-        # A Mac on an older Atlas gives no cursor (atlas/api/contracts/device.py).
         message += (
             "; there are older ones, but Atlas on this Mac can't read on to them until it"
             " updates, which it does on its own."
@@ -194,7 +193,6 @@ def _service(answered: Answered) -> text_files.Service | None:
     return said if said in get_args(text_files.Service.__value__) else None
 
 
-# The newest texts a send reads: enough to find the other person's newest past the user's own.
 _NEWEST = 20
 
 
@@ -233,14 +231,9 @@ async def _conversation(
 def _text_payload(answered: Answered, person: str | None, words: str) -> JsonObject:
     conversation: JsonObject = answered.result["conversation"]
     texts = cast(list[JsonObject], answered.result.get("messages") or [])
-    # The card shows the text it replies to: the newest, unless that is the user's own.
     newest = texts[0] if texts and texts[0].get("sender") != "me" else None
-    # What it answers, compared with the sends Atlas made (`send_repeats`): the newest text from
-    # someone else, so a text that already went (the user's, sent by Atlas) leaves it the same.
     other = next((text for text in texts if text.get("sender") != "me"), None)
     people = conversation["people"]
-    # A known conversation is sent into as Messages knows its person; a new one to the person named,
-    # a number in international form (read in the user's region when it has no country).
     one = (
         people[0]
         if conversation["chat_id"] and people
@@ -248,15 +241,12 @@ def _text_payload(answered: Answered, person: str | None, words: str) -> JsonObj
         if person
         else (people or [None])[0]
     )
-    # The Mac matched `person` to this conversation; one whose person isn't the one asked for (a
-    # number in another country ending in the same digits) keeps its card (`floor.send_clear`).
     asked = phone_numbers.handle(person) if person else None
     elsewhere = bool(asked and one and phone_numbers.handle(str(one)) != asked)
     return {
         "chat_id": conversation["chat_id"],
         "to": None if conversation["group"] else one,
         **({"asked_for": asked} if elsewhere else {}),
-        # The service it goes over: someone new, iMessage; a Mac that doesn't say, none.
         "service": _service(answered) or (None if conversation["chat_id"] else "iMessage"),
         "conversation": conversation["name"],
         "group": conversation["group"],
@@ -353,7 +343,6 @@ _READ: JsonObject = {
     },
 }
 
-# A text's fields, as SendIMessage and DraftExternalMessage's text take them.
 TEXT_FIELDS: JsonObject = {
     "chat_id": {
         "type": "string",
@@ -382,7 +371,6 @@ TEXT_FIELDS: JsonObject = {
     },
 }
 
-# SendIMessage, with Atlas's draft card and Auto Review (THIRD_PARTY_NOTICES.md).
 _SEND: JsonObject = {
     "description": (
         "Send a text from the user's own Messages on their Mac:"
@@ -425,8 +413,6 @@ register(
     needs=OnTheMac("imessage"),
     namespace="mac",
     step=Step(("send", "a text"), about=step_words.sent_text),
-    # Sent now, with no draft card (`action_decision.sends`): Auto Review checks it as its card
-    # runs, and DraftExternalMessage's card going now, with the account's Drafts off, as this send.
     effects=Effects(
         scope_checked=True, makes_card=True, auto_review="when its card runs", acts=True
     ),

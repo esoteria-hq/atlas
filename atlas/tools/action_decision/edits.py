@@ -51,16 +51,12 @@ def waits(kind: str, payload: JsonObject, context: ToolContext) -> bool:
         or context.authority_guard is None
     ):
         return True
-    # The user lets this action run with no review: only the floor keeps its card.
     if context.permission_level == "always_allow" and clear_of_floor(kind, payload):
         return False
     if _auto_reviewed_app_write(kind, payload, context):
         return False
     if not ordinary(kind, payload):
         return True
-    # An ordinary edit Atlas's own work makes on Auto-review runs once Auto Review allows it, as
-    # one the user asked for would, but only one Auto Review checks as its card runs: anything
-    # else would run unchecked. Needs approval keeps its card.
     if (
         context.permission_level == "auto_review"
         and context.dispatched is not None
@@ -68,7 +64,7 @@ def waits(kind: str, payload: JsonObject, context: ToolContext) -> bool:
         and clear_of_floor(kind, payload)
     ):
         return False
-    # Work Atlas started itself edits only the user's own things, and keeps their CRM current
+    # Atlas's own work keeps the user's CRM current
     # (docs/adr/2026-10-15-atlas-edits-crm-records-without-a-card.md).
     its_own = (
         (kind == "notes.append" and payload.get("shared") is False)

@@ -13,13 +13,9 @@ from atlas.tools.saved import kept
 from atlas.tools.untrusted import FROM_OTHERS
 
 CONNECTOR = "mac_commands"
-# The most the Mac lets a command run (`atlas/api/contracts/mac_commands.py`).
 MOST_SECONDS = 120
-# How much of what a command printed goes to the model; more is saved whole (the Shell's size).
 _OUTPUT_CHARS = 12_000
-# The Mac has this long beyond the command's own time limit to set up the box and answer.
 _ANSWER_S = 15
-# Only a Mac has the read-only box; Windows runs commands through RunComputerCommand alone.
 _ONLY_A_MAC = (
     "Shell’s sealed command box runs only on a Mac, and none with Commands on is on the line. On"
     " Windows,"
@@ -27,7 +23,6 @@ _ONLY_A_MAC = (
 )
 _NOT_A_MAC = "Shell's machineId runs a command only on a Mac, and {name} isn't one."
 
-# What a command on the Mac can and can't do, for Shell's description.
 ON_THE_MAC = (
     "On the user's Mac a command runs with zsh to read what no other tool reaches: another"
     " app's own data, settings, logs, folders Spotlight skips. It runs in a sealed box: it can"
@@ -73,11 +68,9 @@ async def run_on_mac(command: str, block_ms: int, args: JsonObject, context: Too
         macs = [d.device_id for d in devices.switched_on(CONNECTOR) if d.platform == "macos"]
         if not macs or (named is not None and named not in macs):
             return tool_error(_ONLY_A_MAC)
-        # The Mac used last, named in its card so Allow once runs it there.
         device_id = named or macs[0]
         args = {**args, "machineId": device_id}
         if context.reviewed_card_id is None and context.prepare_review is not None:
-            # "Allow this on your computer?": the user's Allow runs it.
             return await context.prepare_review("Shell", args, context)
     answered = await ask_mac(
         context,

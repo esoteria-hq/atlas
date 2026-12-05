@@ -11,7 +11,6 @@ from typing import Any, cast
 from atlas.integrations.slack_web import MessageLink, message_link
 from atlas.tool_names import old_names
 
-# With their old names, which a run that began before they were renamed stored its results under.
 _READS = tuple(
     name for tool in ("ReadSlackConversation", "SearchSlack") for name in (tool, *old_names(tool))
 )

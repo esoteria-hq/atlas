@@ -110,6 +110,5 @@ register(
     update_lessons,
     namespace="atlas",
     step=("update", "what Atlas noticed"),
-    # Removing or correcting a line keeps only Atlas's own records.
     effects=Effects(acts=lambda arguments: arguments.get("action") != "read"),
 )

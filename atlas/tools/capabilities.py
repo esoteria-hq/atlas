@@ -59,21 +59,13 @@ type _Naming = Literal["plain", "product", "calendar", "provider", "each"]
 @dataclass(frozen=True)
 class _Group:
     label: str
-    # Shown when any of these is in the run, and one of `with_any` too when it names some.
     tools: frozenset[str]
     with_any: frozenset[str] = frozenset()
-    # Checked instead of the tools' own needs, when some of its tools need nothing.
     needs: Needs | None = None
     naming: _Naming = "plain"
-    # Its words under "Not connected" when nothing serves it; None leaves it out.
     missing: str | None = None
-    # The providers that could serve it: under "Not connected" its words say which of them can be
-    # connected here (live 2026-10-20 Atlas offered three CRMs where none could be).
     providers: tuple[str, ...] = ()
-    # Needs the run's browser (its cloud computer's, or Atlas's Chrome), or a whole cloud
-    # computer.
     cloud: Literal["browser", "whole"] | None = None
-    # Whether the run's tools reach it at all, as they were offered (None: always).
     offered: Callable[[], bool] | None = None
 
 
@@ -81,10 +73,7 @@ def _tools(*names: str) -> frozenset[str]:
     return frozenset(names)
 
 
-# In the order the line names them (.scratch/instructions-rewrite/design/part1.json, tools.groups).
 _GROUPS: tuple[_Group, ...] = (
-    # Each missing kind says which of its apps can be connected, or a CRM's "none can be" reads as
-    # covering email too (live 2026-11-07, trace 32808e15).
     _Group(
         "email",
         _tools("SearchEmailThreads", "ReadEmailThread"),
@@ -189,7 +178,6 @@ _GROUPS: tuple[_Group, ...] = (
         with_any=_tools("LocatePageTarget", "ClickElement", "TypeIntoElement"),
         cloud="browser",
     ),
-    # A run that only looks at the browser drives it through a computerUse Subagent.
     _Group(
         "cloud browser (through a computerUse Subagent)",
         _tools("ReadPageElements"),
@@ -203,14 +191,10 @@ _GROUPS: tuple[_Group, ...] = (
     ),
     _Group("shell commands", _tools("Shell"), cloud="whole"),
     _Group("{computer} files", _tools("SearchComputerFiles")),
-    # Named by what it reaches, not as "Commands" (its switch's name): a request about any app
-    # with no connector of its own should bring it to mind. A Windows PC's Commands runs only
-    # RunComputerCommand, so a Mac alone serves it.
     _Group(
         "any app's data on a Mac",
         _tools("Shell"),
         needs=OnTheMac("mac_commands", macs_only=True),
-        # Shell takes a Mac's machineId only while a Mac app runs its commands.
         offered=files_computer.commands_on_a_mac,
     ),
     _Group(
@@ -263,7 +247,6 @@ _GROUPS: tuple[_Group, ...] = (
 @dataclass(frozen=True)
 class _Shown:
     group: _Group
-    # Its section: "connect" is a snapshot's "needs a connection"; "broken", needs reconnecting.
     state: Literal["available", "connect", "missing", "broken"]
     working: tuple[ServingConnection, ...] = ()
     broken: tuple[ServingConnection, ...] = ()
@@ -299,7 +282,6 @@ def capability_line(tool_names: Collection[str], context: ToolContext | None = N
     if line and any(each.state == "connect" for each in shown):
         line += " Each request's task note says what is connected now."
     if line and live is not None and "AskToConnect" in tool_names:
-        # The line names only apps with tools of their own; a Connect card reaches the rest.
         line += " Other apps on the Connectors page can be connected too; AskToConnect says which."
     if live is not None and (away := _macs_away(live)):
         line = f"{line} {away}".strip()
@@ -308,8 +290,6 @@ def capability_line(tool_names: Collection[str], context: ToolContext | None = N
     return line
 
 
-# Told to a run while the user's Mac is away, so it does the rest without the Mac instead of
-# reaching for it by a machineId.
 MAC_OFFLINE = (
     "{} is offline (asleep, or Atlas isn't open on it), so its files, notes, messages and apps"
     " can't be reached in this run. Do the rest of the work without it; Mac work waits until"
@@ -317,8 +297,6 @@ MAC_OFFLINE = (
 )
 
 
-# Why work Atlas starts on its own finds no tool that reads the Mac's documents while the Mac is
-# on line (`registry.off_the_line`), so it doesn't go looking for them.
 FILES_LOCKED = (
     "Files is on for {}, but no folder is open to Atlas yet, so work Atlas starts on its own"
     " can't read the Mac's documents until the user allows them."

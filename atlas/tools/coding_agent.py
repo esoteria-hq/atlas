@@ -36,7 +36,6 @@ async def coding_agent(args: JsonObject, context: ToolContext) -> str:
     return await answered if inspect.isawaitable(answered) else answered
 
 
-# An attachment, as a path, a {"url": "file:///…"}, or a file Atlas reaches.
 _ATTACHMENT: JsonObject = {
     "anyOf": [
         {"type": "string"},
@@ -52,8 +51,6 @@ _ATTACHMENT: JsonObject = {
 }
 
 
-# The user's own coding agents config.yaml switches on (`config_coding_agents`): what the model
-# is offered is built from them, so it never sees one switched off.
 type Own = tuple[UsersAgent, ...]
 
 
@@ -80,7 +77,6 @@ def _launch_said(own: Own) -> str:
         " the chat and remembered: pass where only when the user says where."
     )
     model = " Pass model only when the user explicitly asked for one (models lists them)."
-    # The user's cue for a job on a Mac, in the words of the computer Files names off a Mac.
     computer = "Mac" if files_computer.commands_on_a_mac() else files_computer.word()
     return _LAUNCH.format(
         model=model if own else "", their_own=their_own if own else "", computer=computer
@@ -289,7 +285,6 @@ _AND_MORE = (
     " into the job's repository too, the same ways named, at most 12 MB together on one call."
     " Atlas's coding agent's model calls are Atlas's own; never ask the user for a key for it."
 )
-# How each of the user's own coding agents works, told only while it is switched on.
 _HOW_IT_WORKS: dict[UsersAgent, str] = {
     "claude_code": (
         " The user's own Claude Code works on the Mac under their sign-in there (a Claude Pro or"
@@ -303,7 +298,6 @@ _HOW_IT_WORKS: dict[UsersAgent, str] = {
         " sign-in first."
     ),
 }
-# Every parameter but those built from the user's own coding agents switched on (`_schema`).
 _PROPERTIES: JsonObject = {
     "prompt": {
         "type": "string",
@@ -466,8 +460,6 @@ def _schema(own: Own) -> JsonObject:
                 "action": {"type": "string", "enum": list(actions), "description": "What to do."},
                 **_PROPERTIES,
                 **for_their_own,
-                # No enum: a call naming one switched off gets the tool's own words, not a
-                # schema error.
                 "agent": {"type": "string", "description": agent},
                 "where": {
                     "type": "string",
@@ -522,8 +514,6 @@ register(
     _schema(USERS),
     coding_agent,
     device="cloud computer",
-    # Built from config.yaml's switches when a session pins its tools; a switch changes the prompt
-    # version (`harness.prompt.prompt_version`), so every session pins them again.
     in_toolset=lambda _toolset: _schema(users_coding_agents_on()),
     card=_card,
     namespace="cloud-computer",

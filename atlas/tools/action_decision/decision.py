@@ -20,9 +20,6 @@ class RunsNow:
     its target found there, the live evidence it was checked on and its scope's guard."""
 
     context: ToolContext
-    # What let it go (`reviewed_calls.LetGo`: the reviewer's ALLOW, on a rule of the user's or its
-    # own, the user's Allow on this call's card, or Allow once earlier in the turn); None when
-    # nothing checked it.
     let_go: LetGo | None
 
     @property
@@ -60,11 +57,7 @@ class Held:
 class Withdraws:
     """A card the decision takes back before the user sees it, decided by nobody."""
 
-    # Dismissed while still pending, letting go of what it held (a parked page, a spend request).
     card: Card
-    # Forgotten instead, as if never made, so no card lists it: a repeat of a reply the user
-    # dismissed or saved to Drafts (`dismissed_repeats`) or of a send Atlas already made
-    # (`send_repeats`); the step that proposed it keeps what the run was told.
     unseen: bool = False
 
 
@@ -74,13 +67,9 @@ class WaitsOnCard:
     found (an Auto Review card, the floor's, the card asking to use an app on the user's Mac)."""
 
     output: str
-    # The card it waits on; None when the card asked earlier still waits (the Mac app's).
     card_id: str | None
-    # The run ends here: the user's answer to the Mac app's card wakes it.
     ends_run: bool = False
-    # The call's heading names its card; a Mac app's card asks about the app, not the call.
     takes_heading: bool = True
-    # The proposed card an Auto Review card holds, which its Allow once carries out.
     holding: str | None = None
 
 
@@ -93,7 +82,6 @@ class Repeats:
 
     status: str
     withdraws: Withdraws | None = None
-    # The send it repeats, named to the run; None before the call.
     of: Card | None = None
 
     @property
@@ -187,11 +175,8 @@ class Stacked:
     answer: GoesNow | Refused
 
 
-# What Auto Review's check says in the call's place, before the call or as its card runs.
 type Review = WaitsOnCard | AsksInChat | Withheld | LeftToCheck | Refused
-# The answer before a call runs (`before_a_call.decide_call`).
 type CallDecision = RunsNow | Held | Repeats | Review
-# The answer when a call's card is made (`when_a_card_is_made.decide_card`).
 type CardDecision = GoesNow | Review | WaitsInParentChat | Stacked | Repeats
 type Decision = CallDecision | CardDecision
 

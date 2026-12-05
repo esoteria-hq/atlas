@@ -7,7 +7,6 @@ from collections.abc import Collection
 from atlas.store.connections import PROVIDER_NAMES
 from atlas.tools.registry import Account, namespace_of, needs_of, registered_names
 
-# The namespaces that hold Atlas's own and the apps' pair: no app is called by them.
 _NOT_AN_APP = frozenset({"atlas", "apps"})
 
 

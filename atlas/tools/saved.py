@@ -14,14 +14,11 @@ from atlas.tools.registry import JsonObject, ToolContext
 
 logger = logging.getLogger(__name__)
 
-# Where the session's saved results show in Atlas's files.
 SAVED = "saved/"
-# A session begun before saved results could be read is told it can't, never pointed elsewhere.
 _CANT_READ = (
     "This chat began before Atlas kept long results whole, so it can't open the rest: ask for"
     " less, or ask again in a new chat."
 )
-# Of a long text's window, the share its start gets; its end gets the rest.
 _START_SHARE = 0.75
 
 

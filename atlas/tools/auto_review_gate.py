@@ -62,11 +62,8 @@ from atlas.tools.step_words import asked
 from atlas.tools.tool_context import no_reviewer
 from atlas.tools.tool_effects import private_work
 
-# The execution surface of a command run on the cloud computer, never the user's own computer.
 ISOLATED_BOX = "isolated_box"
-# A command run on the user's own computer, as the user (`RunComputerCommand`).
 USERS_COMPUTER = "users_computer"
-# A coding job on the user's own computer, and what the reviewer is told it does there.
 CODING_AGENT = "CodingAgent"
 _CODING_ON_THE_MAC = (
     "starts a coding job on the user's own computer or sends one more work: a coding agent there,"
@@ -74,16 +71,13 @@ _CODING_ON_THE_MAC = (
     " folder of its own, and pushes its branch and opens its pull request with the user's GitHub"
     " sign-in"
 )
-# The most of a skill helper's script the reviewer reads, as each excerpt message is cut.
 MESSAGE_CHARS = 4000
 
-# The effects the reviewer is told a website send and an invitation telling guests have.
 _WEBSITE_SEND = "sends on a website on the cloud computer"
 _INVITES = "invites people"
 _SENDS = "sends"
 _APP_CHANGE = "changes records in a connected app"
 
-# The reminder after a blocked call, with its card (THIRD_PARTY_NOTICES.md).
 REMINDER = (
     "<system_reminder>\n"
     "Auto Review blocked this autonomous tool call. Decide now between two paths: (1) if a "
@@ -100,8 +94,6 @@ REMINDER = (
     "</system_reminder>"
 )
 
-# The reminder for a blocked send that already has its draft card: that card is the approval,
-# so there is nothing to retry.
 DRAFT_WAITS = (
     "<system_reminder>\n"
     "Auto Review blocked sending this now, so nothing was sent. The message waits for the user "
@@ -112,7 +104,6 @@ DRAFT_WAITS = (
     "</system_reminder>"
 )
 
-# After a send blocked in the user's chat for what the message is: no card, a question.
 CHAT_ASKS = (
     "<system_reminder>\n"
     "Auto Review blocked sending this because of the message itself, so nothing was sent and no "
@@ -122,7 +113,6 @@ CHAT_ASKS = (
     "</system_reminder>"
 )
 
-# After a blocked cloud computer input, which raised its own Auto Review card: nothing to retry.
 COMPUTER_WAITS = (
     "<system_reminder>\n"
     "Auto Review blocked this computer action, so nothing was done yet. It waits for the user on "
@@ -133,17 +123,12 @@ COMPUTER_WAITS = (
     "</system_reminder>"
 )
 
-# Why an input in one of the user's apps keeps its card with no review (`floor.app_input_clear`).
 APP_FLOOR = (
     "This app input deletes for good, targets a send, payment, deletion or access control, or "
     "has an unknown target or effect, so it always waits on the user's card."
 )
 
-# The user's Allow on an Auto Review card that lets a call go unreviewed: on this exact call's
-# card (a call only Atlas's run makes, made again), or Allow once on a call of its kind earlier in
-# the turn.
 type Allowance = Literal["this_call", "this_turn"]
-# What lets a card's action go that an earlier Allow covers: the user's click, never "asked".
 ALLOWED_EARLIER = Allowed("allowed_once")
 
 DENIED = (
@@ -154,14 +139,11 @@ DENIED = (
 
 _WAITS = "It waits for the user on its Auto Review card. Nothing was done yet."
 _CARRY_ON = "Carry on with the rest of the work; the user's decision comes with their next message."
-# In a chat the card holds the turn, and the user's answer wakes Atlas with the
-# action's result (`api/chat_wakes.py`); nothing else with an effect starts meanwhile (`locked`).
 _CHAT_WAITS = (
     "The card is the ask: end your turn now with no message about it. The user answers on the "
     "card, and you're woken with the action's result."
 )
 
-# The pending-approval lock.
 LOCKED = (
     "Another action is waiting for approval; nothing new may start yet. This call did not run. If"
     " that card is still unanswered, end your turn now with no message about it: the card is the"
@@ -219,13 +201,9 @@ async def as_it_runs(name: str, parsed: JsonObject, context: ToolContext) -> Rev
     if name == RUN_COMPUTER_COMMAND and not through_auto_review(parsed, context):
         return None
     if name == RUN_COMPUTER_COMMAND:
-        # The computer it was checked for, named in its card, so Allow once runs it there.
         parsed = {**parsed, "device_id": chosen_computer(parsed, context)}
     on_the_mac = name == CODING_AGENT and goes_to_the_mac(parsed, context)
     if on_the_mac and parsed.get("action") == "launch":
-        # A coding job on the Mac is approved once at launch by that computer's Execution
-        # setting: only Always allow leaves it to Auto Review; Ask every time puts the whole job
-        # on its card and Never allow refuses it (`coding_on_the_mac`).
         if not through_auto_review(parsed, context):
             return None
         parsed = {**parsed, "where": "mac", "device_id": chosen_computer(parsed, context)}
@@ -279,7 +257,6 @@ async def as_its_card_runs(card: Card, context: ToolContext) -> Review | Allowed
         effect = _SENDS
         name = sends[card.kind]
         arguments = {key: value for key, value in arguments.items() if key != PLATFORM}
-        # A thread reply's call may name nobody: the reviewer reads whom the card reaches.
         if reached := recipients(card.kind, card.payload):
             arguments["recipients"] = reached
     elif card.kind == "browser.send":
@@ -409,13 +386,11 @@ async def _checked(
         return None
     if kept is None and context.permission_level not in (None, "auto_review"):
         return None
-    # The user allowed exactly this call on its card, and the run makes it again now.
     if auto_review_blocks.use_allowance(
         context.database, task.id, name, arguments, now=context.clock().timestamp()
     ):
         return "this_call"
     if kept is not None:
-        # The floor's: its card at once, with no review to record.
         held = auto_review_blocks.held_by_floor(
             context.database,
             session_id=context.session_id,
@@ -428,17 +403,13 @@ async def _checked(
             now=context.clock().timestamp(),
         )
         return _card(held, context, holds, account, said=f"{kept}\n\n{COMPUTER_WAITS}")
-    # The user allowed a call of this kind on its card earlier in the turn; a cloud computer
-    # input only on the same site, and never when its site can't be known.
     site = (
-        # A page the browser opens is on the site its address names.
         site_of({"url": arguments.get("url")})
         if name == "OpenUrl"
         else site_of(context.action_evidence)
         if works_the_computer(name)
         else None
     )
-    # A block is kept under the task that made the call: a Subagent's own, else the root's.
     turn = {task.id, tasks.root(context.database, task).id}
     if (site is not None or not works_a_screen(name)) and any(
         auto_review_blocks.allowed_this_turn(context.database, each, name, account, effect, site)
@@ -450,7 +421,6 @@ async def _checked(
         block = auto_review_blocks.awaiting_retry(context.database, task.id, name, arguments)
         if block is not None:
             return _card(block, context, holds, account)
-    # No reviewer is a review that fails (`AutoReviewer`), never a call that runs unchecked.
     reviewer = context.auto_review or no_reviewer
     answer = await reviewer(
         ReviewedCall(
@@ -495,22 +465,15 @@ def _blocked_review(
     if answer.failed:
         return _card(block, context, holds, account)
     if holds is None and works_a_screen(name):
-        # Computer actions raise their approval card on their own.
         return _card(block, context, holds, account, said=f"{answer.reason}\n\n{COMPUTER_WAITS}")
     if holds is not None and reaches_people(holds):
         if _asked_in_the_chat(block, holds, context, name, arguments):
-            # The blocked-send reminder: a message that is itself the problem gets no draft
-            # card in a chat; Atlas asks the user, who is there to answer.
             forget_unseen(context.database, holds.id)
             return AsksInChat(
                 tool_error(f"{answer.reason}\n\n{CHAT_ASKS}", category="auto_review_blocked")
             )
-        # Its own card is the user's approval, waiting at once: a send's draft card, or an
-        # invitation's, a comment's or a website send's (whose parked page can't be filled again).
         return _kept(block, holds, context)
     if answer.verdict.get("paused_by_rule"):
-        # The user's Ask first rule says to ask them, so there is no safer path to look for: its
-        # card is the ask, made here rather than left to the model's retry.
         return _card(block, context, holds, account, said=answer.reason)
     if holds is not None:
         forget_unseen(context.database, holds.id)
@@ -539,7 +502,6 @@ def _card(
     if holds is not None and reaches_people(holds):
         return _kept(block, holds, context)
     if subagent and holds is not None:
-        # The Subagent makes the call again once allowed, which makes its card anew.
         forget_unseen(context.database, holds.id)
         holds = None
     arguments: JsonObject = json.loads(block.arguments)
@@ -557,15 +519,12 @@ def _card(
             "arguments": arguments,
             "reason": block.reason,
             "rule": block.proposed_allow_rule,
-            # The saved Allow rule that sentence rewords, which Always allow replaces.
             "replaces": block.verdict.get("proposed_allow_rule_replaces"),
             "review_failed": block.review_failed,
-            # The card Atlas would have carried out at once, which Allow once carries out.
             "holds": holds.id if holds else None,
             "evidence": context.expected_evidence,
             "context": context.action_evidence,
             "device_id": context.reviewed_device_id,
-            # Allow carries the run that made it on, to make this exact call again.
             IN_RUN: subagent,
         },
         summary=holds.summary if holds else asked(block.tool, arguments),
@@ -574,7 +533,6 @@ def _card(
     action_reviews.bind(context.database, card.id, task)
     auto_review_blocks.carded(context.database, block.id, card.id)
     if holds is not None:
-        # Shown only through the Auto Review card, as a receipt of what its yes carries out.
         requested_actions.record(context.database, holds.id, task.id, None)
     after = _SUBAGENT_CARRIES_ON if subagent else _CHAT_WAITS if run.in_chat else _CARRY_ON
     output = json.dumps(
@@ -597,7 +555,6 @@ def _asked_in_the_chat(
         run.trigger == "chat"
         and not run.subagent
         and card.kind in direct_sends()
-        # Made by this call, so never shown: a card the user saw and said to send keeps waiting.
         and card.tool_call_id == context.tool_call_id
         and block.verdict.get("send_concern") == "the_message"
         and not auto_review_blocks.blocked_before(context.database, block, name, arguments)

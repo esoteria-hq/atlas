@@ -14,7 +14,6 @@ from atlas.tools.registry import JsonObject, OnTheMac, ToolContext, register, to
 
 _CONNECTOR = "mac_files"
 _WITHIN_S = 60
-# A file larger than this, or longer than this many pages, isn't listed: a book or an archive.
 MOST_BYTES = 20 * 1024 * 1024
 MOST_PAGES = 250
 
@@ -80,7 +79,6 @@ def _schema() -> JsonObject:
                 "since": {"type": "string", "description": "Changed on or after (ISO 8601)."},
                 "before": {"type": "string", "description": "Changed before (ISO 8601)."},
                 "cursor": {"type": "string", "description": "The cursor of the page before."},
-                # Only while a Mac and the computer Atlas runs on both answer: one names which.
                 **({"machineId": machine_id()} if files_computer.both() else {}),
             },
         },

@@ -89,7 +89,6 @@ async def _written(
             "version": version.version,
             "file": asdict(file),
             "message": f"Wrote {title}; it shows in the chat.",
-            # The model's alone: the step shows only `message`.
             "card": "Its card shows in the chat by itself; put no MEDIA: line for a Canvas.",
         },
         ensure_ascii=False,
@@ -170,7 +169,6 @@ async def edit(args: JsonObject, context: ToolContext) -> str:
             }
         ]
     )
-    # A draft that didn't compile is what the edit patches; else the version showing.
     if found.draft is not None:
         source = found.draft
     elif found.current is not None:

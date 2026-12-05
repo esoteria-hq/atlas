@@ -6,21 +6,13 @@ docs/adr/2026-10-29-a-run-nobody-watches-leaves-a-login-card.md)."""
 from atlas.store import login_cards, waits
 from atlas.tools.registry import ToolContext
 
-# What a run of the chat's work waits on that keeps the user's turn (their answer or Secure Form,
-# their Hand back, their yes on a card, the chat's own helpers): a run carried on from one is still
-# theirs.
 _USERS_WAITS = sorted(waits.STILL_THE_USERS_TURN)
-# The time of the chat's newest message the user wrote themselves, when it is the newest user
-# message at all (Atlas's own words carried into the chat, and compression summaries, aren't).
 _USERS_NEWEST = (
     "SELECT created_at FROM messages WHERE session_id=? AND role='user' AND active=1 "
     "AND summary=0 AND NOT COALESCE(json_extract(display_metadata,'$.from_atlas'),0) "
     "AND id=(SELECT max(id) FROM messages WHERE session_id=? AND role='user' AND active=1 "
     "AND summary=0)"
 )
-# A run of the task that ended after the user's newest words other than on the user or its own
-# helpers (answered, stopped, failed, or waiting on a command or a busy provider): the run now
-# going is one Atlas carried on.
 _ENDED_SINCE = (
     "SELECT 1 FROM runs WHERE task_id=? AND ended_at>? AND (ending IN "
     "('answered','stopped','failed','crashed','cancelled') OR ending='waiting' AND "
@@ -50,7 +42,6 @@ def in_users_chat(context: ToolContext) -> bool:
     return resumed.fetchone() is None
 
 
-# When the user last pressed Continue on the login card whose sign-in work this is.
 _CONTINUED_AT = "SELECT max(created_at) FROM task_authority WHERE task_id=? AND instruction=?"
 
 

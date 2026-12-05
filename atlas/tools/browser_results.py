@@ -22,7 +22,6 @@ from atlas.tools.saved import kept
 from atlas.tools.toolsets import BROWSER_ASK_USER
 from atlas.tools.untrusted import FROM_THE_WEB
 
-# The one line saying what an action did to the page (WORKING_RULES says what each means).
 _CHANGE_LINES: dict[PageChange, str] = {
     "navigated": "navigated to {url}",
     "changed": "page changed",
@@ -145,7 +144,6 @@ async def page_tool(
     return json.dumps(result, ensure_ascii=False)
 
 
-# Said on a page step while the Mac route is switched on but no Mac carries it.
 _FELL_BACK = " The user's Mac isn't connected, so browsing from the cloud."
 _SEEN_ON = {"cloud": "the cloud", "mac": "the user's Mac's connection"}
 
@@ -164,9 +162,6 @@ def _in_the_way(challenge: Challenge | None, *, fell_back: bool, hands_over: boo
     return f" {words}.{seen} " + then.format(_HAND_OVER if hands_over else _REPORT_IT)
 
 
-# What Atlas does about a challenge: a person is asked to pass a check or CAPTCHA, so Atlas tries
-# it before handing the user the Screen; a refused page asks nothing anyone could try. Each names
-# a tool, so the step the user reads leaves it out (`step_words.shown_summary`).
 _TRY_FIRST = (
     "Try it yourself first: tick its checkbox, press and hold its button (ClickElement or "
     "ClickPoint with mode hold and hold_ms), or work its puzzle or picture with "

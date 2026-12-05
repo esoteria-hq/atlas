@@ -12,20 +12,11 @@ from atlas.tool_names import current_name
 from atlas.tools import command_words, registry
 
 type JsonObject = dict[str, Any]
-# The kind of effect that keeps a card on the floor, when one stands out: a change of who has
-# access (a share of a file), a send to many people (a campaign's launch), a campaign set up to
-# email a list, which sends nothing until its launch, or one that can't be undone (a delete for
-# good, a replace, a cancelled event).
 type KeptEffect = Literal["access_change", "many_people", "campaign_set_up", "permanent"]
 
-# A send reaching more people than this keeps its card.
 MANY_PEOPLE = 10
 
-# A link into where people keep their own files (Google Drive and Docs, OneDrive and SharePoint,
-# Dropbox, Box, Notion), which in a message hands on what the file holds: with a scheme or none,
-# since mail apps, Slack and Messages show a bare domain as a link, but not an address's domain.
-# A shortened link hides where it leads and can't be followed offline, so it may be one too
-# (AGENTS.md: unknown effects stay conservative).
+# Mail apps, Slack and Messages show a bare domain as a link, so the scheme is optional.
 _PRIVATE_FILE_LINK = re.compile(
     r"(?<![\w.@-])(?:https?://)?(?:[\w-]+\.)*(?:docs\.google\.com|drive\.google\.com"
     r"|sharepoint\.com|onedrive\.live\.com|1drv\.ms|dropbox\.com|box\.com|notion\.so"
@@ -33,10 +24,7 @@ _PRIVATE_FILE_LINK = re.compile(
     r"|shorturl\.at|rb\.gy|lnkd\.in)\b",
     re.IGNORECASE,
 )
-# The words of an email Atlas writes that reach its recipients: the signature too, read from the
-# user's mailbox as the email was written and sent under it as the card pinned it.
 _EMAIL_TEXT = ("subject", "body", "signature")
-# Slack's mentions that notify a whole conversation.
 _NOTIFIES_EVERYONE = ("<!here", "<!channel", "<!everyone")
 
 
@@ -45,23 +33,13 @@ def _any_word(*words: str) -> re.Pattern[str]:
     return re.compile(rf"\b({'|'.join(each)})\b", re.IGNORECASE)
 
 
-# The words that read as paying, buying, deleting or changing who has access, on a website's
-# button and on an element in one of the user's apps alike.
 _FLOOR_WORDS = "pay payment buy purchase checkout subscribe donate delete grant transfer revoke"
-# A send on a website that presses a button with one of these words keeps its card
-# (`site_send_clear`): the shared words plus those a website's checkout and account pages use.
 _SITE_FLOOR = _any_word(
     _FLOOR_WORDS,
     r"order check\s+out upgrade remove cancel deactivate close\s+account permissions? admin",
 )
-# A click or action on an element in one of the user's apps with one of these words keeps its
-# card (`app_input_clear`): the shared words, not the website's extras an app's everyday buttons
-# and menus use (Cancel, Remove, Order, Upgrade, Admin, Permissions), plus a send, an erase and a
-# move to the Trash.
 _APP_FLOOR = _any_word(_FLOOR_WORDS, r"send erase (move\s+to|empty)\s+(the\s+)?(trash|bin)")
-# The keys that delete for good in the user's apps, as `apps.key` names them: Finder's Delete
-# Immediately (cmd+option+delete), Empty Trash (shift+cmd+delete, with option never asking),
-# and Windows's permanent delete (shift+forwarddelete).
+# Finder's Delete Immediately and Empty Trash, and Windows's permanent delete.
 _DELETES_FOR_GOOD = frozenset(
     {
         frozenset({"cmd", "alt", "delete"}),
@@ -70,7 +48,6 @@ _DELETES_FOR_GOOD = frozenset(
         frozenset({"shift", "forwarddelete"}),
     }
 )
-# The Helper's other names for a key (`KeyCombo.swift`).
 _KEY_NAMES = {
     "command": "cmd",
     "meta": "cmd",
@@ -80,9 +57,6 @@ _KEY_NAMES = {
     "backspace": "delete",
 }
 
-# Commands that delete something or change who has access through the CLI logins the cloud
-# computer keeps for the user (gh, glab, npm): the floor refuses them, whatever Auto Review, a rule
-# or an Allow says.
 _COMMAND_FLOOR = re.compile(
     # `delete` as a subcommand, after any `-R owner/repo` style flags.
     r"\b(?:gh|glab)\s+(?:-{1,2}[\w-]+(?:[\s=]+[^\s-]\S*)?\s+)*(?:\S+\s+)?delete\b"
@@ -99,12 +73,6 @@ COMMAND_REFUSED = (
     "Atlas doesn't run a command that deletes or changes who has access through the user's "
     "logins. Nothing ran. Tell the user what it would do so they can run it themselves."
 )
-# On the user's own computer a delete is destructive (the cloud computer's is Auto Reviewed like
-# any change: Atlas's own workspace): removing files for good, erasing a disk, throwing away
-# uncommitted work, and changing permissions, owners or administrator rights
-# (`RunComputerCommand`), read from the commands the line runs (`command_words`). Moving a file to
-# the Trash is not a delete. Code the floor can't read is refused too, and says so: it may or may
-# not have deleted anything.
 COMPUTER_COMMAND_REFUSED: dict[command_words.Refusal, str] = {
     "destructive": (
         "Atlas doesn't run a command that deletes files for good, erases a disk, throws away work"
@@ -120,7 +88,6 @@ COMPUTER_COMMAND_REFUSED: dict[command_words.Refusal, str] = {
     ),
 }
 
-# The calendar changes that destroy nothing.
 _CALENDAR_KEEPS = frozenset({"create", "update", "respond"})
 
 
@@ -186,8 +153,6 @@ def send_clear(kind: str, payload: JsonObject) -> bool:
     email with its footer). Anything else keeps its card, whatever a rule, a permission level or
     Auto Review says."""
     if kind == "email.send":
-        # Each person once, every entry one address: one holding many, or a name a mail service
-        # may widen to a list, is no person the floor can count.
         return (
             _each_one_address(payload)
             and len(recipients(kind, payload)) <= MANY_PEOPLE
@@ -199,7 +164,6 @@ def send_clear(kind: str, payload: JsonObject) -> bool:
         )
     if kind == "slack.send":
         text = str(payload.get("text") or "")
-        # Everyone in the conversation but the user; a count Slack didn't give is many.
         members = _object(payload.get("destination")).get("members")
         return (
             isinstance(members, int)
@@ -209,9 +173,6 @@ def send_clear(kind: str, payload: JsonObject) -> bool:
             and not _PRIVATE_FILE_LINK.search(text)
         )
     if kind == "imessage.send":
-        # A card from before texts said their service keeps its card; so does a text to someone
-        # with no conversation yet, which the Mac sends over SMS when iMessage can't reach them,
-        # and one the Mac matched to someone other than the person asked for (`asked_for`).
         to = payload.get("to")
         return (
             not payload.get("group")
@@ -248,14 +209,12 @@ def app_input_clear(name: str, arguments: JsonObject, element: JsonObject | None
 
 def _tool_clear(payload: JsonObject) -> bool:
     tool = payload.get("tool")
-    # A card made before its tool was renamed names it by its old name (`atlas.tool_names`).
     name = current_name(tool) if isinstance(tool, str) else None
     arguments = _object(payload.get("arguments"))
     declared = registry.effects(name) if name is not None else registry.ONLY_READS
     if declared.access_change or declared.deletes(arguments) or declared.emails_a_list:
         return False
     if name == "EditSlackMessage":
-        # New words that tell a whole conversation or hand on a private file, as a send would.
         text = str(arguments.get("text") or "")
         return not any(m in text for m in _NOTIFIES_EVERYONE) and not _PRIVATE_FILE_LINK.search(
             text

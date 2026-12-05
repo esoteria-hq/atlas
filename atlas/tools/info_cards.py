@@ -96,7 +96,6 @@ class _Shown(BaseModel):
     )
 
 
-# A headline the model wrote itself, which the tool that found the story shows by id instead.
 HEADLINES_BY_ID = (
     "A headline shows by its card id, not here: list the id the tool that found the story gave "
     '(its item\'s "card") in SendToUser cards. ShowInfoCards is for products and shipments. '

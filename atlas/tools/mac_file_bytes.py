@@ -11,7 +11,7 @@ from atlas import files_computer
 from atlas.tools.on_the_mac import ask_mac
 from atlas.tools.registry import ToolContext, tool_error
 
-# Each chunk is at most 1 MiB; a Mac downloading a file from iCloud first takes up to a minute.
+# A Mac downloads a file from iCloud first, which takes up to a minute.
 _CHUNK_WITHIN_S = 120
 _NOT_WHOLE = "{path} didn't arrive whole from the {computer}: read it again."
 
@@ -19,7 +19,6 @@ _NOT_WHOLE = "{path} didn't arrive whole from the {computer}: read it again."
 @dataclass(frozen=True)
 class MacBytes:
     content: bytes
-    # Where it really is, as the rep sees it.
     path: str
     # Unix seconds.
     changed: float

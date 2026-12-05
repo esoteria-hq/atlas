@@ -280,7 +280,6 @@ def named_list(listed: ProspectList) -> dict[str, Any]:
     return {"list_id": listed.id, "list": listed.name}
 
 
-# Atlas's own lookups' lists, by the word the model reads: Atlas's suppliers are never named.
 _SOURCES = {"blitz": "atlas"}
 
 

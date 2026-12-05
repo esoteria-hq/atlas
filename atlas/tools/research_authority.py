@@ -39,7 +39,6 @@ def preflight(name: str, arguments: JsonObject, context: ToolContext) -> None:
         raise AuthorityChanged("This outcome is resolved or its automatic monitoring is inactive.")
 
 
-# The sources switched on for the whole Profile rather than reached through a connection.
 _SWITCHED = frozenset({"hacker_news", "polymarket"})
 
 

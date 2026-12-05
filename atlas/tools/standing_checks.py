@@ -81,7 +81,6 @@ register(
     standing_checks,
     namespace="atlas",
     step=("check", "standing checks"),
-    # A watch with no end that every hourly round runs, as unwatched as a routine's run.
     effects=Effects(
         auto_review=AsItRuns(
             "saves a standing check: a watch with no end that every hourly round runs, unattended",

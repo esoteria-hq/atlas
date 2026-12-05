@@ -32,9 +32,7 @@ PAST_THE_QUOTE = (
     " for the rest."
 )
 STOPPED = "The user pressed Stop, so nothing more was looked up."
-# Blitz as the rep hears of it, on a step that waits on it.
 _PARTNER = "Atlas's data partner"
-# How many times Atlas waits on Blitz busy before giving up, and the longest it waits each time.
 _BUSY_TRIES = 3
 _LONGEST_WAIT = 120.0
 
@@ -78,8 +76,6 @@ async def asked[T](
         if not isinstance(answer, BlitzError):
             return answer
         if answer.unknown and not lost:
-            # It may have counted on Blitz's side, so it is never charged; asking again is a
-            # read that changes nothing but Esoteria's cost.
             lost += 1
             continue
         if answer.wait is None:

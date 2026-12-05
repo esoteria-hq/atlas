@@ -37,7 +37,6 @@ async def said_to_send(
     if goes is None:
         return None
     if not isinstance(goes, Allowed):
-        # Its draft card is the user's approval, still waiting: nothing for this step to bind.
         said: JsonObject = json.loads(goes.output)
         said["waiting_card"] = said.pop("approval_id", card.id)
         return json.dumps(said, ensure_ascii=False)

@@ -10,7 +10,6 @@ from atlas.tools import step_words
 from atlas.tools.registry import InARun, JsonObject, Step, ToolContext, register, tool_error
 
 _TOOL = "TodoWrite"
-# The old shape's keys, still read: a stored session's model may write them.
 _OLD_KEYS = {"action", "offset", "limit", "expected_revision"}
 
 

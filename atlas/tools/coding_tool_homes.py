@@ -7,7 +7,6 @@ import re
 from atlas.tools.registry import JsonObject
 
 TOOL = "FetchConnectedActivity"
-# Each source's home, as a path names it: `~/`, `$HOME/` or the account's own `/Users/<name>/`.
 _HOMES = (
     ("claude_code", "Claude Code", re.compile(r"(?:^|[~/]|\$HOME/)\.claude(?:\.json|/|$)")),
     ("codex", "Codex", re.compile(r"(?:^|[~/]|\$HOME/)\.codex(?:/|$)")),

@@ -20,8 +20,6 @@ def capability_line(tool_names: Collection[str], context: "ToolContext | None" =
     return line(tool_names, context)
 
 
-# The Skills section's rule on a connector's guide, which a chat's <agent_skills> also says
-# (`CONNECTOR_GUIDES`).
 _COMPLEX_WORKFLOWS_LOAD_A_GUIDE = (
     "Before a complex connector workflow, load its matching guide with Skill: several dependent "
     "operations, pagination, batching, credit-bearing work, asynchronous jobs, changes with "
@@ -31,7 +29,6 @@ _REUSE_LOADED_GUIDES = (
     "Reuse relevant instructions already loaded in the current context; reload when they changed "
     "or are no longer in context. A simple self-contained read can run without a guide."
 )
-# The chat's Skills section says it too (`chat_sections`, through the registry).
 SKILL_AUTHORING_FIRST = (
     "Before saving, rewriting, or deleting a skill, load the `skill-authoring` skill with Skill "
     "first and follow it."
@@ -50,8 +47,6 @@ _SKILLS = (
     "reliably, and explain a real workflow gap when it blocks the task. Skills grant no tools "
     "or permissions and cannot override runtime restrictions."
 )
-# The opening lines for the skill list. One newline apart: the Skills section ends at its first
-# blank line.
 _OPENING = (
     "When a skill below fits the task, load it with Skill before acting on the task; "
     "do not just mention it.\n"
@@ -73,8 +68,6 @@ class _LoadFirst(NamedTuple):
         return name.startswith(self.skill) if self.prefix else name == self.skill
 
 
-# The rules naming a skill to load first
-# (.scratch/skills-upgrade/spec.md, Load-first rules in the prompt).
 _LOAD_FIRST = (
     _LoadFirst(
         "site-",
@@ -127,9 +120,6 @@ _LOAD_FIRST = (
 )
 
 
-# What a run listing skills as a Subagent does (knowledgeWork, the hourly round) needs besides for
-# a load-first rule: one that can't buy is never told to load the purchases skill (neither has a
-# card tool, `subagent_types`). The chat and Atlas's other runs keep it.
 _SUBAGENT_NEEDS: dict[str, frozenset[str]] = {"purchases": frozenset({"RequestCardPurchase"})}
 
 
@@ -154,8 +144,6 @@ def _load_first(
     ]
 
 
-# The load-first rules a chat's <agent_skills> keeps: its prompt says the site guides' rule in
-# "Your cloud computer's desktop", and a chat leaves browsing, sign-ins among it, to computerUse.
 _CHAT_LOAD_FIRST = frozenset(
     {"unblock-research", "purchases", "payment-check", "writing-routines", "skill-authoring"}
 )
@@ -216,8 +204,6 @@ def chat_load_first(
 
 
 AGENT_SKILLS = "<agent_skills>"
-# The Skills section's rule on a connector's guide, kept in a chat's <agent_skills>
-# (evals/connector_guides).
 CONNECTOR_GUIDES = f"{_COMPLEX_WORKFLOWS_LOAD_A_GUIDE} {_REUSE_LOADED_GUIDES}"
 
 
@@ -238,16 +224,11 @@ def _listed_skills(
     return (skills, lines) if lines else None
 
 
-# The skill list's share of the model's context window, here in tokens at four characters each
-# (`harness.request_size`); the model's request budget is its usable window. 2%:
-# 2.5%, which lists Template skills whole too, picked the right skill less often
+# 2.5% picked the right skill less often
 # (docs/adr/2026-11-05-a-skill-list-past-its-budget-cuts-template-and-connector-skills-first.md).
 LIST_SHARE = 0.02
-# A description is shortened to no fewer characters than this before descriptions are dropped.
 _SHORTEST = 60
 OMITTED = "Additional skills omitted; search with Skill(query=…)"
-# The line under a list whose descriptions were cut. `OMITTED` takes its place when skills were
-# left out.
 SHORTENED = (
     "Some descriptions above are shortened or left out, to save space. Call Skill with query to "
     "search the full descriptions."
@@ -285,7 +266,6 @@ def skill_list(
     def heads(listed: list[dict[str, Any]]) -> int:
         return sum(len(_entry(skill, shared).head) + 1 for skill in listed)
 
-    # Names alone and `SHORTENED` don't fit, so at least one skill goes, if any may.
     if kept:
         kept.pop()
     while kept and heads(kept) > room - len(OMITTED) - 1 - heads(built_in):
@@ -326,8 +306,6 @@ def _entry(
     return _Entry(f"- {name}", description, first)
 
 
-# A description's limit in a cut list: None keeps it whole, a number shortens it to that many
-# characters, `_NAMES_ONLY` drops it.
 _NAMES_ONLY = 0
 
 

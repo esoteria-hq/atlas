@@ -59,7 +59,6 @@ from atlas.tools.untrusted import FROM_OTHERS, FROM_THE_NOTEPAD
 from atlas.tools.wording import counted
 
 _SOURCE_ID = re.compile(r"[a-f0-9]{64}")
-# How much one search gives back at most.
 SEARCH_CHARS = 40_000
 _MATCHES, _MOST_MATCHES = 50, 200
 _MOST_CONTEXT = 10
@@ -77,8 +76,8 @@ _READ_ONLY = (
     " cloud computer."
 )
 _CAPPED = " The search stopped counting at 1,000: narrow it to see all."
-# A money check reads the rest of what it was given, never the Mac's, the cloud computer's or the
-# Notepad's files (docs/adr/2026-10-17-financial-research-uses-a-dedicated-prompt-surface.md).
+# A money check reads only its saved results
+# (docs/adr/2026-10-17-financial-research-uses-a-dedicated-prompt-surface.md).
 _SAVED_ONLY = "A money check opens only its saved results: give a path in saved/."
 
 type Mode = Literal["content", "files_only", "count"]
@@ -339,7 +338,6 @@ async def _search_saved(context: ToolContext, search: _Search) -> str:
     if not names:
         return _answer(_found(search, [], 0))
     try:
-        # Off the event loop: a pattern may take up to its time limit.
         hits = await asyncio.to_thread(saved_results.search, holder, search.pattern, names)
     except (NotSaved, BadPattern) as refused:
         return tool_error(str(refused))
@@ -371,7 +369,6 @@ async def _search_notepad(context: ToolContext, search: _Search) -> str:
         return _answer(found, label=FROM_THE_NOTEPAD)
 
     try:
-        # Off the event loop: a pattern may take up to its time limit.
         hits = await asyncio.to_thread(
             saved_results.search_texts, [(path, pages[path]) for path in paths], search.pattern
         )
@@ -406,8 +403,6 @@ def _where(path: str | None, task: tasks.Task | None) -> _Where | str:
     told = _FOLDERS if computer else _NO_COMPUTER
     if path is None:
         return f"path is required. {told}"
-    # An old task folder's full path (`/data/tasks/<digest>/work/…`, old transcripts) as `work/…`,
-    # which the cloud computer finds in that task's old folder; another task's isn't this one's.
     old_folder = OLD_TASK_FOLDER.match(path)
     own = task and task_digest(task.id)
     if old_folder and old_folder.group(1) != own:

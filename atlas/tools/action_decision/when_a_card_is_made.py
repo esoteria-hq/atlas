@@ -75,13 +75,10 @@ async def decide_card(card: Card | None, proposed: str, context: ToolContext) ->
     site_send = run_rules.sends_its_own(card, run)
     if (goes := await _goes_at_once(card, context)) is not None:
         if site_send and isinstance(goes, WaitsOnCard) and goes.card_id == card.id:
-            # Auto Review blocked it: it goes as one that didn't go now.
             return _site_send_waits(card, context)
         return goes
     if run_rules.brings_no_card(run) and not run.subagent:
         return LeftToCheck(tool_error(run_rules.ROUND), withdraws=Withdraws(card))
-    # A Round's Subagent's website send neither waits in the Round's session nor is reported to
-    # be pressed: it goes back as its draft, below.
     if site_send and not run_rules.brings_no_card(run):
         return _site_send_waits(card, context)
     if (stacked := await stacked_sales.decide(card, context)) is not None:

@@ -6,9 +6,7 @@ from dataclasses import replace
 from atlas.tools.no_cloud_computer import NO_CLOUD_COMPUTER, no_computer_for_commands
 from atlas.tools.registry import JsonObject, ToolContext
 
-# The website inputs that press a button (typing, with a line break: browser-use types it as
-# Enter), which a send's card holds instead (`action_review.prepare` parks the page by the button
-# they press).
+# TypeIntoElement with a line break presses Enter: browser-use types it so.
 PRESSES_A_BUTTON = frozenset({"ClickElement", "ClickPoint", "PressKey", "TypeIntoElement"})
 
 
@@ -42,12 +40,10 @@ async def with_live_evidence(
     if context.cloud_computer is None:
         return no_computer_for_commands(context.database) if name == "Shell" else NO_CLOUD_COMPUTER
     if context.inspect_action is None:
-        # A command's files help its check; without an inspector it is judged as written.
         return context if name == "Shell" else "No live target inspector is connected."
     try:
         evidence = await context.inspect_action(name, args, context)
     except Refused as error:
-        # Refused as the action itself would be refused: the look meets the same page.
         return str(error)
     inspected = replace(
         context,

@@ -50,7 +50,6 @@ async def _invoke(name: str, args: JsonObject, context: ToolContext) -> str:
         return tool_error("Delegation is unavailable outside a task execution.")
     videos: list[MessageFile] = []
     linked: tuple[list[JsonObject], list[MessageFile]] = ([], [])
-    # What the user asked, kept with each video before its transcript is added to the prompt.
     question = str(args.get("prompt") or "")
     if name == "Task" and isinstance(args.get("video_url"), str):
         found = await _from_link(str(args["video_url"]), context)
@@ -165,7 +164,6 @@ async def _watched_in_parts(
     watched: list[JsonObject] = []
     for part in chosen:
         number = cut.index(part) + 1
-        # The part's lines, their times moved to times in the part, as the part gives its own.
         said = video_parts.shifted(
             video_parts.transcript_between(whole, part.starts, part.ends), -part.starts
         )
@@ -182,7 +180,6 @@ async def _watched_in_parts(
             "description": f"{args.get('description') or 'The video'} (part {number})",
             "run_in_background": False,
         }
-        # Each part is its own Subagent, so its own call to the engine's once-only start.
         own = replace(context, tool_call_id=f"{context.tool_call_id}:part{number}")
         started = await context.delegate("Task", part_args, own)
         _keep_asked(started, videos, str(args.get("prompt") or ""), context)
@@ -207,9 +204,7 @@ async def _watched_in_parts(
     return json.dumps({"parts": watched, "message": message}, ensure_ascii=False)
 
 
-# The chat's copy of a video from elsewhere, carried beside its media until the copy is read.
 _KEPT = "_kept_copy"
-# The home folder's folder of Teach recordings (the cloud computer's `teaching.SESSIONS`).
 TEACH_SESSIONS = "teach-sessions"
 
 
@@ -493,8 +488,6 @@ register(
     in_a_run=InARun(progress=True),
     hands_on=("file_attachments",),
 )
-# CheckSubagent, MessageSubagent and StopSubagent, a Subagent named by the
-# subagent_id its Task result gave.
 _register(
     "CheckSubagent",
     "Check how a background Subagent you started (via Task) is doing without waiting for it to "
@@ -515,7 +508,6 @@ _register(
     [],
     step=("check", "on part of this work"),
     status="waiting",
-    # Checking on a Subagent is honest waiting, never a loop.
     in_a_run=InARun(honest_waiting=True),
 )
 _register(

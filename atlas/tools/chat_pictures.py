@@ -19,8 +19,6 @@ from atlas.tools.registry import ToolContext
 
 logger = logging.getLogger(__name__)
 
-# A kept picture's extension by its first bytes: a slide's pictures are only these
-# (`pictures.for_a_slide`).
 _EXTENSIONS = {b"\x89PNG": ".png", b"\xff\xd8\xff": ".jpg", b"GIF8": ".gif"}
 
 
@@ -66,8 +64,6 @@ async def slide_pictures(spec: DocumentSpec, context: ToolContext) -> dict[int, 
                 f"{said}: no picture {slide.picture!r} was sent in this chat or made by Atlas."
                 " Name one by the file_id its message names or the published_id its result gave."
             )
-        # Judged on the file as sent, before it is read or redrawn, so an oversized one is never
-        # decoded; a redrawn one is at most `pictures.LONG_SIDE` on its long side.
         if found.size > most_mb * 1024 * 1024:
             raise ValueError(f"{said}: {found.name} is over {most_mb:.0f} MB, too big for a deck.")
         content = await asyncio.to_thread(found.read)

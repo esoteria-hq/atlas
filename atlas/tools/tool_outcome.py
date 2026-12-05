@@ -16,7 +16,6 @@ from atlas.tools.step_words import shown_summary
 
 type JsonObject = dict[str, Any]
 
-# The most of a step's summary the user sees.
 _SUMMARY_CHARS = 200
 
 
@@ -36,7 +35,6 @@ class ToolOutcome:
     ends_run: bool = False
     parks: bool = False
     source_refs: tuple[SourceRef, ...] = ()
-    # A Rerun alone supplies the exact model-visible result already recorded by its Trace.
     recorded_output: str | None = None
 
 
@@ -45,13 +43,10 @@ class FinishedCall:
     """A call that ran, as its tool's `ends_run` reads it to say whether the run ends there."""
 
     args: dict[str, Any]
-    # The result's JSON object, with "error" when the call failed; empty when it isn't one.
     result: dict[str, Any]
     ok: bool
 
 
-# Whether a tool's call ends the run once the round's calls are done: True for every call that
-# works, or read from the call and its result.
 type EndsRun = bool | Callable[[FinishedCall], bool]
 
 
@@ -90,7 +85,6 @@ def _object(value: object) -> JsonObject | None:
     return cast(JsonObject, value) if isinstance(value, dict) else None
 
 
-# A repeat as the user reads it in the chat's step: what became of the card it repeats.
 _ALREADY = {
     "pending": "Already prepared: it waits for your yes.",
     "sending": "Already under way.",
@@ -112,8 +106,6 @@ def already(status: str) -> str:
     )
 
 
-# A send Atlas didn't make again, by what became of the one it repeats (`send_repeats`): whether
-# that one went or still waits, named by its card's summary.
 _SENT_BEFORE = {
     "pending": "Already prepared: “{}” waits for your yes, so no second one was made.",
     "sending": "Already under way: “{}” is going, so it wasn't sent again.",
@@ -154,9 +146,6 @@ def outcome_of(output: str) -> ToolOutcome:
                 ends_run=result.get("uncertain") is True,
             )
         case {"approval_id": str(), "message": str()}:
-            # A card's state lives on the card, which changes when the user decides it; the step
-            # keeps its own words ("Drafted an email to …"), never the tool's "It has not been
-            # sent", which went stale beside a sent card (live 2026-10-20).
             return ToolOutcome(output, ok=True, summary="")
         case {"message": str() as message}:
             return ToolOutcome(output, ok=True, summary=_short(shown_summary(message)))

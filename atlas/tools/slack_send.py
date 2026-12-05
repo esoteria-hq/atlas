@@ -138,7 +138,6 @@ def replies_in(args: JsonObject, found: object) -> str | None:
     return None
 
 
-# The message's workspace and conversation, found once: its level applies there and it goes there.
 DESTINATION = Target(
     _destination,
     lambda error: why_not(error, Refused, CantPost, NotConnected, Unclear, CutShort),
@@ -196,8 +195,6 @@ async def _files(context: ToolContext, reach: Reach, given: object) -> list[Json
     return found
 
 
-# A Slack message's fields, as SendSlackMessage and DraftExternalMessage's Slack take them: where it
-# goes is one of channel, people or link.
 SLACK_FIELDS: JsonObject = {
     "channel": {
         "type": "string",
@@ -240,7 +237,6 @@ SLACK_FIELDS: JsonObject = {
     },
 }
 
-# The direct send through the connector, in SendEmail's words (THIRD_PARTY_NOTICES.md).
 _SEND_SCHEMA: JsonObject = {
     "description": (
         "Post a Slack message as the user, with no draft card: in a channel, as a reply in a"
@@ -270,8 +266,6 @@ register(
     namespace="slack",
     step=Step(("send", "a Slack message"), about=step_words.sent_slack_message),
     status="working",
-    # Sent now, with no draft card (`action_decision.sends`): Auto Review checks it as its card
-    # runs, and DraftExternalMessage's card going now, with the account's Drafts off, as this send.
     effects=Effects(
         scope_checked=True,
         makes_card=True,

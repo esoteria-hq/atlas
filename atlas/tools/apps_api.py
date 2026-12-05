@@ -67,7 +67,6 @@ _READING_REACHES_A_CRM = (
     "A Rolodex reading reads only the user's CRM among their apps; chat reads the others when the"
     " user asks."
 )
-# What the search says of how each action it offers runs.
 _RUNS: dict[Runs, str] = {
     "reads": "at once",
     "changes": "requested connected sales preparation runs after scope verification; "
@@ -344,7 +343,6 @@ async def apps_api_call(args: JsonObject, context: ToolContext) -> str:
             call = {**args, "arguments": arguments, "connection": reach.connection.id}
             names = await _record_names(context, reach, app, action_id, arguments, listed)
             context = _with_app_tool(context, app, listed[action_id])
-            # Said as its card reads ("Create a contact in HubSpot"), never "Ask one of your apps".
             summary = _change_card(Call(call, context.action_evidence or {})).heading
             return propose(
                 "RunAppAction",
@@ -488,7 +486,6 @@ def _never(app: App, action: str) -> str:
     )
 
 
-# What an action Compose doesn't run would do, in words.
 _WOULD: dict[Runs, str] = {
     "changes": "change something in {app}",
     "spends_credits": "spend the user's credits",
@@ -619,8 +616,6 @@ def _change_card(call: Call) -> ActionCard:
     )
     arguments = call.arguments.get("arguments")
     if call.target.get("provider") == "custom_mcp" or named == "custom_mcp":
-        # The custom connection as the user named it: kept on the card, else found by the id its
-        # call names, else its kind as the user reads it, never the raw "custom_mcp".
         app = str(
             call.target.get("account")
             or call.apps.get(str(call.arguments.get("connection") or ""))
@@ -661,7 +656,6 @@ register(
     spends_credits=True,
     namespace="apps",
     step=("ask", "one of your apps"),
-    # A change clear of the floor runs once Auto Review allows it (`action_decision.edits`).
     effects=Effects(makes_card=True, auto_review="when its card runs"),
     row=None,
     target=AppCall(),

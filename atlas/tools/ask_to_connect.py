@@ -112,7 +112,6 @@ def ask_to_connect(args: JsonObject, context: ToolContext) -> str:
         if isinstance(by_address, str):
             return by_address
         connector, server_url, name = by_address
-    # A custom MCP server's card waits for that address, whatever custom servers there are.
     if (
         not server_url
         and (refused := stuck_cards.connector_refusal(context.database, connector, in_chat=True))
@@ -132,8 +131,6 @@ def ask_to_connect(args: JsonObject, context: ToolContext) -> str:
     assert isinstance(connector, str)
     name = name or connections.PROVIDER_NAMES.get(connector, connector)
     if not connectable_apps.offered(context, connector):
-        # A finding, not a failed step (live 2026-10-20 the chat read "Failed: Asking you to
-        # connect an app."): a Connect card would open a page that doesn't offer it.
         return json.dumps(
             {
                 "connect_card": None,
@@ -182,7 +179,6 @@ def ask_to_connect(args: JsonObject, context: ToolContext) -> str:
         {
             "card": now_a_card(f"Connecting {name}", card.id),
             "connect_card": card.id,
-            # Said to the rep as the step's words too; the description says to stop.
             "message": f"Asked the user to connect {name}; the user's answer carries this work on.",
         }
     )
@@ -261,6 +257,5 @@ register(
     step=Step(
         ("ask", "you to connect an app"), about=step_words.searched("the apps you can connect")
     ),
-    # A Connect card: connecting, or Not now, is the user's answer.
     waits_on="answer",
 )

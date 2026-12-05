@@ -17,11 +17,8 @@ from atlas.tools.file_shape import file_bytes
 from atlas.tools.folders import plain
 from atlas.tools.registry import Effects, JsonObject, ToolContext, register, tool_error
 
-# The most Atlas puts onto the cloud computer at once.
 MOST_UPLOADED = 100 * 1024 * 1024
-# Where uploads go: the home folder's one uploads folder, which every task reaches.
 UPLOADS = home_paths.shown(home_paths.UPLOADS)
-# Names tried before giving up: name.pdf, name (1).pdf, … name (19).pdf.
 _MOST_NAMES = 20
 
 
@@ -82,7 +79,6 @@ async def upload_to_cloud_computer(
                 )
                 return path
             except CloudComputerError as error:
-                # The service's name-collision refusal carries no code.
                 if "already there" not in str(error):
                     raise
         raise CloudComputerError(
@@ -97,7 +93,6 @@ def _one_name(name: str) -> str:
     return named if named.strip(".") else "file"
 
 
-# DownloadFile's sources: a file in a connected drive, email or Slack.
 _CONNECTED = ("file_id", "message_id", "attachment_id", "account")
 
 

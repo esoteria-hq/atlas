@@ -10,7 +10,6 @@ from atlas.store import messaging_events
 from atlas.store.left_out import left_out_among, refusal
 from atlas.tools.registry import ToolContext
 
-# Each messaging send, by its provider and action, and the argument naming who it goes to.
 _RECIPIENT = {
     ("twilio", "send_message"): "To",
     ("whatsapp_business", "send_text"): "to",

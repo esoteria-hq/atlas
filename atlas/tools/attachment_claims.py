@@ -5,8 +5,6 @@ from typing import cast
 
 from atlas.tools.declarations import Declaration, JsonObject
 
-# Words saying a file goes with this message: it is attached or enclosed, the writer attached or
-# is attaching it, or the reader is pointed at it.
 _SAYS_ATTACHED = re.compile(
     r"\b(?:"
     r"(?:is|are)\s+(?:attached|enclosed)"
@@ -19,8 +17,6 @@ _SAYS_ATTACHED = re.compile(
     r")",
     re.IGNORECASE | re.MULTILINE,
 )
-# Shorthand that ends a clause on the word ("renewal attached.", "signed copy attached, thanks"),
-# unless the word before it says someone else attached it.
 _ENDS_ON_ATTACHED = re.compile(
     r"\b(\w+)\s+attached\b(?=\s*(?:[.,;!?)]|$))", re.IGNORECASE | re.MULTILINE
 )

@@ -16,12 +16,7 @@ from atlas.skills import management
 from atlas.store import home_moves, task_folders
 
 logger = logging.getLogger(__name__)
-# The move on its way to each cloud computer, by its address: an ask that comes meanwhile waits
-# for it, so no task works among files still moving.
 _moving: dict[str, asyncio.Task[None]] = {}
-# The cloud computers on the release before, which has no move-in, by their address, with how often
-# the machine broker had started them then: not sent the list again until it starts them again,
-# when they wake on the new release.
 _older_releases: dict[str, int] = {}
 
 
@@ -71,7 +66,6 @@ async def _move_in(database: sqlite3.Connection, computer: CloudComputer, *, now
         try:
             management.install(skill["files"])
         except (ValueError, KeyError, TypeError, UnicodeDecodeError) as error:
-            # A skill of that name is the user's own already, or the package isn't a skill.
             logger.info("A moved Project's skill was not kept: %s", error)
     moved = answer.get("projects", {})
     for project_id, routine_id in home_moves.sole_projects(database):

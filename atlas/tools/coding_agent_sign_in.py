@@ -24,14 +24,10 @@ from atlas.tools.on_the_mac import wait_a_while
 from atlas.tools.registry import JsonObject, ToolContext
 from atlas.tools.tool_outcome import tool_error
 
-# What the run follows the sign-in as: its command, as the run is told of it when it ends.
 COMMAND = "codex login --device-auth"
-# How long the cloud computer gives the sign-in (its code lasts 15 minutes, after Codex's first
-# install), and past that how long its receipt is still read.
+# Codex's device code lasts 15 minutes, after its first install.
 _SIGN_IN_SECONDS = 30 * 60
 _READ_ALLOWANCE = 300
-# How long this call waits for the address and code (Codex's first install comes first), and how
-# often it reads the command's receipt meanwhile.
 WAITS_S = 150.0
 LOOK_AGAIN_S = 1.0
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
@@ -65,7 +61,6 @@ async def sign_in(args: JsonObject, context: ToolContext) -> str:
             lambda computer, asker: computer.coding_jobs.sign_in(agent, identity, asker),
         )
     except NoAnswer as error:
-        # It may have started: followed all the same, and read by its id, never started twice.
         _followed(identity, context, now)
         return tool_error(
             f"{error} Read the sign-in with AwaitShell and shell_id {identity}; don't start it"

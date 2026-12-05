@@ -31,7 +31,6 @@ from atlas.tools.registry import (
 from atlas.tools.saved import answered
 from atlas.tools.wording import counted
 
-# How much of an answer is sent to the model; a longer one is saved whole.
 _ANSWER_CHARS = 30_000
 
 

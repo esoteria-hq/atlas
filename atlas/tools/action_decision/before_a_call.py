@@ -24,9 +24,7 @@ from atlas.tools.action_decision.decision import CallDecision, Held, Refused, Re
 from atlas.tools.tool_context import JsonObject, ToolContext
 from atlas.tools.tool_outcome import ToolOutcome, tool_error
 
-# Why a call can't run while no permission-level gate is installed.
 NO_LEVEL_CHECK = "No permission-level check is connected."
-# Why a call held for its card can't be held with no one to prepare that card.
 NO_PREPARER = "No action-review preparer is connected."
 
 
@@ -50,7 +48,6 @@ async def decide_call(name: str, parsed: JsonObject, context: ToolContext) -> Ca
     if isinstance(permitted, str):
         return Refused(permitted)
     context = permitted
-    # An app on the user's Mac is asked for before anything is done in it, Auto Review after.
     if (asking := mac_app_permission.asked(name, parsed, context)) is not None:
         return asking
     if (
@@ -73,7 +70,6 @@ async def decide_call(name: str, parsed: JsonObject, context: ToolContext) -> Ca
         context = checked
     if not context.run.decided_card and (
         tool_effects.held_for_review(name, parsed, context)
-        # Needs approval on a tool that makes no card of its own: the call itself waits.
         or (levels.needs_approval(context) and not tool_effects.makes_cards(name))
     ):
         if context.prepare_review is None:
@@ -88,7 +84,6 @@ async def decide_call(name: str, parsed: JsonObject, context: ToolContext) -> Ca
 async def _permitted(name: str, parsed: JsonObject, context: ToolContext) -> ToolContext | str:
     gate = levels.installed()
     if gate is None:
-        # Never run a call as though the user had set no levels.
         return tool_error(NO_LEVEL_CHECK)
     leveled = await gate(name, parsed, context)
     if isinstance(leveled, ToolOutcome):

@@ -21,11 +21,9 @@ from atlas.tools.registry import JsonObject, ToolContext
 
 logger = logging.getLogger(__name__)
 
-# The most an app's page may be; a larger one isn't shown.
 MOST_BYTES = 2 * 1024 * 1024
-# The most origins an app may name of each kind.
 MOST_ORIGINS = 20
-# An https origin as a page policy names one: a host (a `*.` wildcard below it allowed), a port.
+# An https origin as a CSP names one: a host, a `*.` wildcard below it, a port.
 _ORIGIN = re.compile(r"^https://(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(:[0-9]{1,5})?$")
 
 

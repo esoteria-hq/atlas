@@ -25,30 +25,17 @@ if TYPE_CHECKING:
 
 type JsonObject = dict[str, Any]
 
-# The longest quote of the rep's or the model's words a step shows.
 _QUOTE_CHARS = 60
-# The longest quote of what Atlas remembers.
 _MEMORY_CHARS = 80
-# USER.md's sections: a fact in one is about the user.
 _ABOUT_YOU = frozenset({rule.title for rule in SECTIONS if rule.target == "user"})
-# A single token holding a digit is an id (`p_81f2`, `deal-1234`), never words for the rep.
 _ID = re.compile(r"[\w.-]*\d[\w.-]*")
-# Words for the model: a word shaped like a tool's or a field's name (`rolodex_read`,
-# `thread_ts`; not part of an address, a file's name or a longer name), or the LLM wiki or the
-# Notepad, which the app never names
-# (docs/adr/2026-10-12-the-app-never-shows-the-llm-wiki-skills-or-projects.md,
-# docs/adr/2026-10-14-the-notepad-lives-on-the-server.md).
+# The app never names the LLM wiki or the Notepad
+# (docs/adr/2026-10-12-the-app-never-shows-the-llm-wiki-skills-or-projects.md).
 _MODELS_WORD = re.compile(
     r"(?<![\w.@-])[a-z][a-z0-9]*(?:_[a-z0-9]+)+(?![\w@-]|\.\w)|\b(?i:LLM wiki|notepad)\b"
 )
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
-# A word of several capitalised words, which may be a tool's name now (`ReadSlackConversation`;
-# not a bare noun such as Read, which is also a plain word).
 _CAPITALISED = re.compile(r"\b[A-Z][a-z]+(?:[A-Z][a-z0-9]*)+\b")
-# A result speaks of "the rep" (or "the user", as the model's words call them) to the model; its
-# step says it to the rep. "Ask the rep to connect Slack…" is the rep's to do, so the step says
-# "Connect Slack…"; a sentence that asks the model to tell or ask the rep, or speaks to the model
-# as "you", is the model's alone.
 _ASK_THE_REP_TO = re.compile(r"^Ask the (?:rep|user) to (\w)")
 _THE_REP = re.compile(
     r"\b(?P<the>[Tt])he (?:rep|user)(?P<s>['’]s)?\b(?: (?P<verb>[a-z]+(?:'t)?)\b)?"
@@ -56,7 +43,6 @@ _THE_REP = re.compile(
 _TO_THE_MODEL = re.compile(
     r"(?i)\b(?:you|your|do not|don't|stop here)\b|\b(?:tell|ask) (?:the rep|the user|them)\b"
 )
-# "the rep is" is "you are": a verb after the rep, as it reads after "you".
 _AS_AFTER_YOU = {
     "is": "are",
     "isn't": "aren't",
@@ -80,7 +66,6 @@ class StepWords:
 
 _CLOUD = "the cloud computer"
 
-# A tool with no words of its own: what any step is, never its name.
 _ANY_STEP: Words = ("work", "on your ask")
 
 
@@ -128,7 +113,6 @@ def _to_the_rep(sentence: str) -> str:
 def _you(said: re.Match[str]) -> str:
     verb = said["verb"]
     if said["s"]:
-        # "the rep's CRM" is "your CRM"; "not the rep's:" is "not yours:".
         alone = not verb and not re.match(r" [\w“]", said.string[said.end() :])
         you = "yours" if alone else "your"
     else:
@@ -163,7 +147,6 @@ def step_words(name: str, arguments: JsonObject, *, atlas_mailboxes: bool = Fals
 
 
 def _words(name: str, arguments: JsonObject, atlas_mailboxes: bool) -> Words:
-    # A step stored before its tool was renamed has the words the tool it calls now has.
     name, arguments = current_tool_call(name, arguments)
     declared = registry.declaration(name)
     if declared is None:
@@ -245,7 +228,6 @@ def mailbox_draft(arguments: JsonObject) -> Words | None:
     return ("save", f"a draft{to} in your mail") if to else None
 
 
-# DraftExternalMessage's words, by its platform.
 _DRAFTED = {"email": _email, "slack": _slack, "imessage": _text}
 
 
@@ -296,7 +278,6 @@ def skill_change(arguments: JsonObject) -> Words | None:
     return ("reset", "how Atlas does this") if arguments.get("action") == "delete" else None
 
 
-# What UpdateRolodex's actions say beside a write's "update your Rolodex".
 _ROLODEX_ACTIONS: dict[str, Words] = {
     "edit": ("update", "a page in your Rolodex"),
     "forget": ("forget", "from your Rolodex"),

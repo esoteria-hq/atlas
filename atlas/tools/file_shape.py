@@ -29,7 +29,6 @@ def named(given: object) -> JsonObject | None:
     return None
 
 
-# How a card line says where a file comes from, by the way the file shape names it.
 _SOURCES = {
     "message_file_id": "A file you sent",
     "published_id": "A file Atlas made",

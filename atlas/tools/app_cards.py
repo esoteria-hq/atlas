@@ -93,8 +93,6 @@ def propose_launch(
     """A launch card for calling `launch` of `app` with `arguments` through `reach`, as the tool's
     answer."""
     starts = launched(launch, arguments)
-    # The campaign by its name, as the work read it, else as its app's read gave it; its id
-    # stays in the exact call.
     names = (
         read_names.names_read(context.database, context.task.id, {starts.campaign})
         if context.task and starts.campaign
@@ -112,7 +110,6 @@ def propose_launch(
         "people": starts.people,
         "names": names,
     }
-    # Checked again at Approve; refused now so the rep is never offered a launch that can't go.
     if problem := exclusion_problem(payload, context.database):
         return tool_error(problem)
     summary = f"Run {card_headings.action_words(launch.action)} in {app.name}"

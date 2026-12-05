@@ -9,7 +9,6 @@ from atlas.store.brief_notes import MEETING_BRIEFS
 from atlas.tools.registry import Effects, JsonObject, ToolContext, register, tool_error
 from atlas.tools.skills import users_own_conversation
 
-# What a call to change a brief's words is told: where that change goes now.
 _ITS_OWN_SKILL = (
     "A lasting change to what a brief says is the user's own version of the brief's skill: load"
     " it with Skill (morning-brief, meeting-brief or meeting-write-up), change only what they"

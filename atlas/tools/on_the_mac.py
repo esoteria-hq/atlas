@@ -17,10 +17,8 @@ from atlas.tools.coding_tool_homes import refused_there
 from atlas.tools.computer_away import without_the_users_computer
 from atlas.tools.registry import ToolContext, tool_error
 
-# How long a chat's Mac tool waits for the user to let Atlas in, and how often it asks again.
 PERMISSION_WAIT_S = 600
 LOOK_AGAIN_S = 10
-# What macOS keeps Atlas out of each Mac app without: the permission, and its name for the model.
 _PERMISSIONS: dict[str, tuple[str, str]] = {
     "apple_notes": ("automation", "Automation for Notes"),
     "imessage": ("full_disk_access", "Full Disk Access"),
@@ -30,7 +28,6 @@ _PERMISSIONS: dict[str, tuple[str, str]] = {
     "apple_mail": ("automation", "Automation for Mail"),
     "mac_contacts": ("contacts", "Contacts access"),
 }
-# The words once the wait ends with the permission still missing.
 NOT_GRANTED = (
     "The user's Mac has not granted Atlas {}, so this cannot run. Ask the user to grant it to"
     " Atlas in System Settings under Privacy & Security, then try again."
@@ -196,6 +193,5 @@ def used_last(context: ToolContext, connector: str) -> str | None:
     devices = context.devices
     if not isinstance(devices, Devices):
         return None
-    # The engine's own Device reads files but opens and changes none: those go to a Mac.
     on = [d for d in devices.switched_on(connector) if d.device_id != ENGINE_DEVICE_ID]
     return on[0].device_id if on else None

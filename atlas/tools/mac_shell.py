@@ -27,9 +27,7 @@ from atlas.tools.untrusted import FROM_OTHERS
 
 _CONNECTOR = COMMANDS
 DEFAULT_SECONDS = 60
-# How long a background start waits for its first output unless told: it comes back at that output.
 BACKGROUND_SECONDS = 10
-# The device line's bounds (`atlas/api/contracts/mac_commands.py`).
 MOST_SECONDS = 600
 DEFAULT_WAIT = 30
 _ANSWER_S = 15
@@ -56,7 +54,6 @@ async def run_computer_command(args: JsonObject, context: ToolContext) -> str:
     device = chosen_computer(args, context)
     if device is not None:
         mode = mac_execution.mode(context.database, device)
-        # Never allow holds even for a card decided earlier.
         if mode == "never":
             return tool_error(NEVER_ALLOWED.format(mac=_name(context, device)))
         if mode == "ask" and context.reviewed_card_id is None:
@@ -266,11 +263,8 @@ register(
     needs=OnTheMac(_CONNECTOR),
     card=_card,
     namespace="computer",
-    # A Mac or a Windows PC runs them, so its line names no computer.
     status="commands",
     step=("run", "a command on your computer"),
-    # Only where the user's computer is Always allow: Ask every time puts the command before the
-    # user on its own card instead (`computer_commands.through_auto_review`).
     effects=Effects(
         auto_review=AsItRuns("runs a command on the user's own computer, which can change it")
     ),

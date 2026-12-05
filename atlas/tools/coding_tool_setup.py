@@ -23,12 +23,9 @@ from atlas.tools.registry import (
 from atlas.tools.untrusted import FROM_OTHERS
 
 TOOL = "FetchConnectedActivity"
-# The setup is files on the user's Mac, so Files' switch is the one it goes by.
 CONNECTOR = "mac_files"
 _WITHIN_S = 30
-# Each source by the name the user knows it by.
 SOURCES = {"claude_code": "Claude Code", "codex": "Codex"}
-# What the card says each read gives Atlas.
 _READS = {
     "claude_code": "Connector names, plugins, skill and command names, and your recent prompts,"
     " shortened. Never secrets, links, file paths, emails or Claude's replies.",
@@ -55,7 +52,6 @@ async def fetch_connected_activity(args: JsonObject, context: ToolContext) -> st
         named = text(args, "machineId")
         if context.prepare_review is None:
             return tool_error(_NO_PREPARER)
-        # Its card is the ask: nothing is read before the user's Allow, on the Mac it names.
         held = {"source": source, "machineId": named if named in macs else macs[0]}
         return await context.prepare_review(TOOL, held, context)
     answered = await ask_mac(

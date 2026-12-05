@@ -51,13 +51,8 @@ from atlas.tools.sign_in_order import SIGN_IN_ORDER
 from atlas.tools.users_chat import in_users_chat
 from atlas.web_origins import web_origin
 
-# Seconds before the mailboxes are looked in once more, when the email hasn't arrived.
 LOOK_AGAIN_AFTER = 15.0
-# Mail older than this is never read, however long ago the run last acted on the page: a code
-# that old has expired, and an older one may be another sign-in's.
 _LOOKED_BACK = 10 * 60
-# Seconds before the run's last action on the page that mail still counts from, as the mailbox's
-# clock and the engine's may differ a little.
 _CLOCKS_APART = 5
 _THREADS = 5
 

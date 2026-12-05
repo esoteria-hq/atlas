@@ -14,7 +14,6 @@ REFUSED = (
     " them when the user asks, or in a routine the user set up. Nothing was read, changed or"
     " bought."
 )
-# The browser's one call that names the page it goes to.
 _OPENS_A_PAGE = "OpenUrl"
 
 

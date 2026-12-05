@@ -10,8 +10,7 @@ from pathlib import Path
 
 from atlas import paths
 
-# The longest stretch of video one watch takes: Gemini watches about an hour at once, so a part
-# leaves room for the prompt, the part's transcript and the answer.
+# Gemini watches about an hour at once; a part leaves room for the prompt and the answer.
 PART_SECONDS = 20 * 60
 _SECONDS = 120
 # Codec timestamps can pad the remuxed container beyond the video's segment boundary.

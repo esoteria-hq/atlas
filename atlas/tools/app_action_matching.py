@@ -11,9 +11,7 @@ from atlas.integrations.app_actions import AppAction
 from atlas.sales_apps import discoverable_app, every_app
 from atlas.tools.app_rules import Runs, how_it_runs
 
-# What Compose, which only reads, never runs.
 NOT_IN_COMPOSE: frozenset[Runs] = frozenset({"changes", "spends_credits", "launches"})
-# Words that fit what any action does, so they say nothing of which one the user wants.
 COMMON_WORDS = frozenset(
     {
         *("an", "the", "my", "your", "our", "their", "this", "that", "these", "those", "it"),
@@ -50,7 +48,6 @@ def matching(actions: dict[str, list[AppAction]], query: str, *, compose: bool) 
             if score or not wanted:
                 found.append(Found(app, action, runs, score))
     order = [app.id for app in every_app()]
-    # On a tie: reading before changing, listing before getting one, the table's order.
     found.sort(
         key=lambda f: (
             -f.score,

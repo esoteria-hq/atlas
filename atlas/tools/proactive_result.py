@@ -30,7 +30,6 @@ from atlas.tools.open_item_words import KEEPS_ITS_OWN
 from atlas.tools.registry import JsonObject, ToolContext, connectable, register, tool_error
 from atlas.tools.tool_effects import Effects, cites_an_open_item
 
-# What a routine's run hears once it waits for a reconnect; its step shows the first sentence.
 _WAITS_FOR_RECONNECT = (
     "This run now waits for the user to reconnect that account, with no card of its own: the "
     "connection's own card asks the user once. Finish now; you carry on from here, told so, once "
@@ -45,7 +44,6 @@ async def proactive_result(args: JsonObject, context: ToolContext) -> str:
         published = publish(args, context)
         replaced = json.loads(published).get("replaced")
         if replaced and context.routine_control is not None:
-            # The card it replaced stopped its work; the engine lets go of what that work held.
             await context.routine_control("card_let_go", {"card": replaced}, context)
         return published
     if "closes_item" in args:
@@ -60,9 +58,7 @@ async def proactive_result(args: JsonObject, context: ToolContext) -> str:
     return await _join(args, context, card, tasks.root(context.database, task).id)
 
 
-# How `closes_item` says why an item is over, as UpdateOpenItems' close does.
 _CLOSES = frozenset({"done", "not needed", "dropped"})
-# The most of the card's words the closing keeps as its evidence.
 _CLOSING_EVIDENCE_CHARS = 2000
 
 
@@ -189,8 +185,6 @@ def _publish(
             "machine words, and only figures the sources write."
         )
     with transaction(context.database):
-        # A routine's run that waits on a reconnect has no card of its own: the connection's own
-        # stuck card tells the user once, and the run carries on by itself once reconnected.
         reconnect = (
             isinstance(stuck_reason, str)
             and args.get("stuck_fix") == "connect"
@@ -253,12 +247,9 @@ def _report_stuck(
         str(args.get("question") or "").strip() or None,
     )
     if root.subagent_type == "routineRun":
-        # A routine's run reports it is stuck to the Coordinator, which fixes it or shows the
-        # routine as stuck on Routines; it raises no stuck card of its own.
         coordinator_reports.stuck(context.database, root.id, blocker, now)
         return
     if root.subagent_type == "openItemCheck":
-        # Atlas's own stuck card waits for the Coordinator to raise it when worth asking.
         coordinator_reports.stuck(context.database, root.id, blocker, now)
     stuck_cards.stuck(
         context.database,
@@ -389,7 +380,6 @@ def _card_refusal(
             and isinstance(connector, str)
             and connectable(context, connector) is False
         ):
-            # Its Connect would open a page that doesn't offer it (live-test-fixes, cards pass).
             return (
                 f"This Atlas can't connect {connector!r} yet, so a Connect fix can't carry the "
                 "work on. " + stuck_cards.NO_FIX
@@ -707,8 +697,6 @@ register(
                 },
             },
             "required": ["text"],
-            # A card of its own needs what `card_shapes.refusal` checks; news for another card only
-            # the card it joins (`card_shapes.join_refusal`).
             "anyOf": [{"required": ["join_card"]}, {"required": ["category", "title", "reason"]}],
         },
     },

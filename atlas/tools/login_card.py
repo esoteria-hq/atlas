@@ -86,7 +86,6 @@ def report_signed_in(args: JsonObject, context: ToolContext) -> str:
     now = context.clock().timestamp()
     if task is None or not login_cards.mark_signed_in(context.database, task.id, now=now):
         return tool_error("Only a login card's own sign-in work reports its site signed in.")
-    # The sign-in worked, so a password the user typed for a saved login here is the one to keep.
     with contextlib.suppress(VaultUnavailable):
         for entry_id in vault.new_passwords_held_in(context.database, context.session_id, now=now):
             with contextlib.suppress(NoNewPassword, NoSuchEntry):

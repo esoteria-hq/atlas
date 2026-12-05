@@ -137,7 +137,6 @@ async def atlas_find_people(args: JsonObject, context: ToolContext) -> str:
             "Say who to find: titles, levels, departments or places, at a company list's"
             " companies or at companies these filters match."
         )
-    # One page of the employee finder a company, which pages by number at a fixed size.
     per_company = min(whole(args, "per_company") or 0, PAGE)
     if per_company and not at:
         return tool_error("per_company finds people at a company list's companies: name one.")

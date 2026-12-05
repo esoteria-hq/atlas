@@ -41,7 +41,6 @@ async def slack_search(args: JsonObject, context: ToolContext) -> str:
         return tool_error(str(refused))
     limit = count(args, "max_results", _DEFAULT_RESULTS, at_most=_MAX_RESULTS)
     everywhere = await asyncio.gather(*(_search(reach, wanted, limit) for reach in reaches))
-    # A channel id is one workspace's: the others not having it is said only when none has it.
     searched = [(reach, found) for reach, found in everywhere if not isinstance(found, NotHere)]
     if not searched:
         return tool_error(str(everywhere[0][1]))

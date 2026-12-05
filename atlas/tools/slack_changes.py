@@ -32,14 +32,12 @@ from atlas.tools.registry import (
 )
 from atlas.tools.slack_results import Refused, answer_or_why, located, why_not
 
-# The writes that change a message Atlas sent.
 _OWN_MESSAGE = frozenset({"EditSlackMessage", "DeleteSlackMessage"})
-# Slack's longest status (`users.profile.set`), and the longest it is set for here: a week.
+# Slack's longest status (`users.profile.set`).
 _STATUS_CHARS = 100
 _MOST_MINUTES = 7 * 24 * 60
 # An emoji's name as Slack takes it: letters, digits, `_`, `-`, `+`, with or without colons.
 _EMOJI = re.compile(r":?([a-z0-9_+-]+):?")
-# The most of a message its card quotes.
 _QUOTE_CHARS = 80
 _NOT_ATLAS = (
     "Atlas didn't send that message, so it won't change or delete it: Atlas only edits or takes"
@@ -120,10 +118,7 @@ def _why(error: Exception) -> str | None:
     return why_not(error, Refused, NotConnected, Unclear, CutShort)
 
 
-# The message a change acts on, found once: by its link, or by its channel in the one workspace
-# that has it. Its account's level applies there, and its card pins it (`pinned`).
 MESSAGE = Target(_found_message, _why)
-# The workspace a status is set in: the one named, or the only one.
 STATUS = Target(_found_workspace, _why)
 
 
@@ -218,8 +213,7 @@ async def slack_delete(args: JsonObject, context: ToolContext) -> str:
     try:
         await reach.slack().delete(reach, str(args["channel"]), str(args["ts"]))
     except ProviderError as error:
-        # The message not there any more: already taken back, as asked. Any other "not found"
-        # (the channel, say, once the user left it) leaves it where everyone still sees it.
+        # The message not there any more: already taken back, as asked.
         if error.said != "message_not_found":
             return _refused(error)
     return json.dumps({"message": "The message is gone from Slack."})
@@ -258,7 +252,6 @@ async def slack_status(args: JsonObject, context: ToolContext) -> str:
 
 
 _SLACK = AppCards("Slack", ("connection", "workspace", "link"))
-# A message's card lines: its conversation and the message, each read as its name (`_names`).
 _MESSAGE = (Line("Conversation", "channel"), Line("Message", "ts"))
 _WHERE = {
     "link": {"type": "string", "description": "The message's Slack link."},
@@ -326,7 +319,6 @@ register(
     card=_SLACK.card("Delete your Slack message", "Delete", *_MESSAGE),
     namespace="slack",
     step=("take", "back a Slack message"),
-    # On the floor, so it runs only on the user's yes, when Auto Review checks it.
     effects=Effects(
         scope_checked=True,
         review="card",

@@ -87,7 +87,6 @@ async def run(
     output = outcome.output
     selected = find_connection(context.database, connection_id)
     if selected is not None and selected.atlas_supplied:
-        # Atlas's own workspace: the rep and the model never hear its supplier's name.
         output = unnamed(output)
     tasks.complete_step(context.database, task, receipt["call_id"], output)
     result: dict[str, Any] = json.loads(output)

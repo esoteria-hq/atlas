@@ -12,21 +12,16 @@ from typing import TYPE_CHECKING, Protocol
 from atlas.connector_action_words import Effect
 
 if TYPE_CHECKING:
-    # The context imports the registry, which imports this module for its declarations.
     from atlas.tools.tool_context import JsonObject, Targeted, ToolContext
 
 
 @dataclass(frozen=True)
 class ConnectorAction:
-    # The tool's name, or the app's or MCP server's own action id.
     id: str
     label: str
     effect: Effect
-    # Drafts off applies: Gmail's and Outlook's Send email, Slack's Send messages.
     makes_drafts: bool = False
-    # The app's or server's own words for it; empty for Atlas's tools.
     about: str = ""
-    # Every call proposes a card the floor keeps, whatever the level (`Effects.always_asks`).
     always_asks: bool = False
 
     @property

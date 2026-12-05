@@ -35,15 +35,11 @@ logger = logging.getLogger(__name__)
 
 VERSION = 1
 BRIDGES = frozenset({GET_DYNAMIC_TOOLS, CALL_DYNAMIC_TOOL})
-# A connector's tool runs through the call that runs any of the user's apps' actions.
 CONNECTOR_CALL = "RunAppAction"
-# Defined in every kind of run: what nearly every task reaches for, and the sign-in hand-off,
-# which has to work whether or not the browser tools are.
 CORE = frozenset(
     {
         "UpdateMemory",
         "RecallMemory",
-        # Looked in before asking the user for an address, phone or email (`tools.vault`).
         "ListVaultEntries",
         "TodoWrite",
         "SearchPastChats",
@@ -66,9 +62,6 @@ CORE = frozenset(
         "WebSearch",
         "WebFetch",
         "PublishFile",
-        # The cloud computer's basics: once looked up first, two to six steps of every
-        # browsing or terminal task went on finding them (sweep, 2026-10-21). A run without a
-        # cloud computer still leaves them out (their check fails).
         "OpenUrl",
         "ReadPageElements",
         "ClickElement",
@@ -81,18 +74,11 @@ CORE = frozenset(
         BROWSER_ASK_USER,
     }
 )
-# The tools whose stories show as headline cards, and only in the run that called them: info
-# cards come from search tools the chat calls itself. Left to be found, they lost to
-# WebFetch or a Subagent, which show none (docs/adr/2026-11-07-a-chat-sends-its-news-tools.md).
-# Each is sent only while it works: Hacker News switched on (its tools' check), Reddit connected
-# (`sent_while_served`).
+# Info cards come from search tools the chat calls itself
+# (docs/adr/2026-11-07-a-chat-sends-its-news-tools.md).
 NEWS_TOOLS = frozenset(
     {"SearchHackerNews", "ListHackerNewsStories", "SearchReddit", "ListSubredditPosts", "ReadFeed"}
 )
-# A chat defines these and nothing else: the 21 always-sent tools, the two dynamic tools
-# among them (.scratch/atlas-harness-v2/spec.md, Tools, Always sent (21)), the web tools, which
-# a sales agent researching accounts and people reaches for in most chats, and the news tools.
-# Every other chat tool is in the catalog, found with GetDynamicTools.
 CHAT_ALWAYS_SENT = frozenset(
     {
         *TALKS_IN_CHAT,
@@ -117,11 +103,7 @@ CHAT_ALWAYS_SENT = frozenset(
         *NEWS_TOOLS,
     }
 )
-# A chat on the slim prompt (`PromptSize`, a model on the user's own server) defines only these:
-# replying, the user's files, memory, the Rolodex and the web. Each request carries every
-# definition, and a computer without a graphics card reads them all before the first word, so
-# every other chat tool waits in the catalog, found with GetDynamicTools. A small model calls a
-# tool it was told of by its name, never through CallDynamicTool, so the user's files are here
+# A small model calls a tool by its name, never through CallDynamicTool
 # (docs/adr/2026-12-04-a-chat-on-the-users-model-server-sends-a-slim-prompt.md).
 SLIM_CHAT_SENT = frozenset(
     {
@@ -137,12 +119,6 @@ SLIM_CHAT_SENT = frozenset(
         "WebFetch",
     }
 )
-# What each other kind of run adds to `CORE`: asking the user where they can be asked, and the
-# tools its own job ends in. A saved routine's run never asks; a Subagent returns its blockers to
-# Atlas instead. Compose keeps Open items. A brief's discussion keeps which meetings get a
-# brief (`UpdateBriefNotes`). Where the user can be asked, the Secure Form is defined beside the
-# sign-in hand-off, which it comes before. A run nobody watches leaves a login card at a sign-in
-# instead.
 _ADDED: dict[str, frozenset[str]] = {
     "compose": frozenset(
         {
@@ -154,7 +130,6 @@ _ADDED: dict[str, frozenset[str]] = {
             RULE_PROPOSE,
         }
     ),
-    # A saved routine's run changes or ends its own routine with `UpdateRoutine`.
     "routine": frozenset(
         {"UpdateRoutine", "UpdateRoutineProgress", "PublishResultCard", LEAVE_LOGIN_CARD}
     ),
@@ -198,8 +173,6 @@ _ADDED: dict[str, frozenset[str]] = {
         }
     ),
     "financial": frozenset({"SubmitFinancialFindings"}),
-    # Defined whole: deciding on reports is all a Coordinator run does, so it never looks its
-    # deciding tools up.
     "coordinator": frozenset(
         {
             "ShowReport",
@@ -209,14 +182,12 @@ _ADDED: dict[str, frozenset[str]] = {
             CODING_AGENT,
         }
     ),
-    # Defined whole, so a reading and its check look up no tools.
     "rolodex_reading": frozenset(ROLODEX_READING),
     "rolodex_check": frozenset(ROLODEX_CHECK),
     "first_discovery": frozenset({"PublishFirstDiscovery", "UpdateOpenItems"}),
     "sign_in": frozenset(SIGNING_IN),
     "child": DRIVES_THE_USERS_COMPUTER,
 }
-# Every name some kind of run defines, for a call outside one.
 DEFINED_ANYWHERE = CORE.union(*_ADDED.values(), CHAT_ALWAYS_SENT)
 
 
@@ -269,12 +240,10 @@ class DynamicCall:
     name: str
     arguments: JsonObject
     write_to_file: bool = False
-    # The namespace the call named, None when it named none (tool_call's arguments).
     namespace: str | None = None
 
 
 _CALL_FIELDS = frozenset({"namespace", "toolName", "arguments", "write_to_file", "mcpDetails"})
-# tool_call's arguments, from before it became CallDynamicTool.
 _OLD_CALL_FIELDS = frozenset({"name", "arguments"})
 
 
@@ -302,8 +271,6 @@ def named_call(args: JsonObject) -> DynamicCall | str:
         name, arguments = current_tool_call(tool_name, arguments)
         if name in BRIDGES:
             return "Choose one concrete tool; CallDynamicTool can't call the dynamic tools."
-        # An old name was in its old tool's namespace, which the tool now may not be in, as was a
-        # call naming the namespace a tool moved out of.
         moved = name != tool_name or OLD_NAMESPACES.get(name) == namespace
         return DynamicCall(name, arguments, write, None if moved else namespace)
     connector_call: JsonObject = {
@@ -349,7 +316,6 @@ def validate_call(args: JsonObject, context: ToolContext) -> DynamicCall | str:
         return tool_error(
             f"Invalid arguments for {call.name}: {problem}", category="invalid_arguments"
         )
-    # Counted with GetDynamicTools's lines, to decide from real use which tools to define.
     logger.info(
         "CallDynamicTool %s",
         json.dumps(
@@ -388,9 +354,6 @@ def _target(call: DynamicCall, context: ToolContext) -> JsonObject | str:
     return tool
 
 
-# Lists a run's MCP connectors with their statuses (`custom_mcp.listed`), handed here with
-# `list_connectors_with` when the tool package loads, so this module, which the harness reaches
-# through the registry, never imports the connections itself.
 type ConnectorListing = Callable[[ToolContext], list[tuple[SavedMcp, str]]]
 _listing: ConnectorListing | None = None
 
@@ -401,8 +364,6 @@ def list_connectors_with(listing: ConnectorListing) -> None:
     _listing = listing
 
 
-# Names the connector guides a concrete call follows (`discovery_tools.call_guides`), handed here
-# with `guide_calls_with` for the same reason.
 type GuideLookup = Callable[[str, str, ToolContext], dict[str, str]]
 _guide_lookup: GuideLookup | None = None
 
@@ -464,8 +425,6 @@ def find_tool(name: str, context: ToolContext) -> JsonObject | None:
     )
 
 
-# The dynamic tools' descriptions (.scratch/atlas-harness-v2/spec.md, Tools). Left out: the
-# namespace states Atlas has no use for (needsGrant, loading) and `$file:` arguments.
 SCHEMAS: dict[str, JsonObject] = {
     GET_DYNAMIC_TOOLS: {
         "description": (

@@ -21,11 +21,8 @@ from atlas.tools.cloud_computer_copies import upload_to_cloud_computer
 from atlas.tools.connected import using
 from atlas.tools.registry import ToolContext
 
-# Where each job's repository is made, one folder per job.
 NEW_REPOSITORIES = "~/coding-jobs"
-# The address a new repository's commits carry when GitHub isn't connected: one nobody owns.
 _NO_ADDRESS = "coding-job@atlas.invalid"
-# What the run is told of a new project's repository (it starts unpublished).
 NEW_PROJECT_NOTE = (
     " It's a new project in a repository of its own on the cloud computer, not on GitHub yet."
     " Once its work is there, offer to publish it: ask the user in a question card for only its"
@@ -62,7 +59,6 @@ async def repository(
     """Put the job's repository on the cloud computer. Raises NoRepository for a Repository the user
     didn't pick or GitHub didn't give, CloudComputerError when the cloud computer couldn't take it,
     and Stopped when the user pressed Stop meanwhile."""
-    # A job's id is letters, digits and dashes, so the folder needs no quoting and `~` expands.
     folder = f"{NEW_REPOSITORIES}/{job_id}"
     if new_repo:
         lines = reachable(using(context), "repositories")
@@ -95,7 +91,6 @@ async def repository(
         try:
             await upload_to_cloud_computer(context, bundle, checkout.bundle, at=bundle)
         except CloudComputerError as error:
-            # A launch tried again finds its own bundle already there.
             if "already there" not in str(error):
                 raise
         await _run(

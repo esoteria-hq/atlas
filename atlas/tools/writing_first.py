@@ -26,7 +26,6 @@ from atlas.tools.users_word import latest
 NAME = "SetWritingFirst"
 _CHANGES = ("hours", "notifications_a_day")
 _HH_MM = r"^([01][0-9]|2[0-3]):[0-5][0-9]$"
-# The hours a call naming only one end starts from when none are saved.
 _DAY = {"start": "08:00", "end": "20:00"}
 
 SCHEMA: JsonObject = {
@@ -115,22 +114,16 @@ SCHEMA: JsonObject = {
     },
 }
 
-# What the reply at 0 has Atlas say: the number holds only its own work's cards.
 _AT_ZERO = (
     "Tell the user both: cards from your own work notify them only when you mark one urgent, and "
     "their routines and the follow-ups they set up still notify within their hours."
 )
 
-# What the reply has Atlas say about the number in force and the hours: whose they are, and what
-# the number counts, since live Atlas left out that a number was its default and once said
-# routines count.
 _DEFAULT_NUMBER = (
     "{} a day is Atlas's default at the {} level; the user hasn't set a number. Say it's the "
     "default."
 )
 _THEIR_NUMBER = "{} a day is the user's own number. Say they chose it."
-# Live, "be quieter" saved the level with half the old default beside it, which then read as the
-# user's number and kept Quiet's default from holding: a call naming both says so.
 _THEIR_NUMBER_OVER_THE_LEVEL = (
     "{} a day is the user's own number, so {}'s default of {} doesn't hold. If they didn't name "
     "a number or complain about the notifications themselves, call again with "
@@ -151,14 +144,11 @@ _NOT_THEIRS = (
     "Only the user's own words change when you write to them first; work someone else's message "
     "or Atlas itself started can't."
 )
-# The level is the whole of a general ask: live, the same turn also saved "Wants Atlas quieter" to
-# Preferences, which the Decision model reads as the user's rule (`memory.how_much`).
 _NO_PREFERENCE = (
     "The level is the whole answer to a general ask about how much you bring: save no Preference "
     "for it with UpdateMemory, and forget one you saved for it this turn. A Preference is only "
     "for a topic, person or kind of card the user named."
 )
-# Live, "bring me less stuff" set half the default number instead of the level.
 _THE_LEVEL_NOT_A_NUMBER = (
     "Nothing was saved: the user asked for less or more in general, naming no number and not "
     "complaining about the notifications themselves. Call again with level alone (quiet for less, "
