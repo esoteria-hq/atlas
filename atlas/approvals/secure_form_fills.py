@@ -152,4 +152,5 @@ def _hold(form: SecureForm, values: dict[str, PrivateValue], now: float, until: 
         held.values.update(values)
         return
     _HELD[form.id] = _Held(form.task_id, dict(values), until)
+    # real clock: drops held secrets from memory once the window ends; a remap checks `now`
     _TIMERS[form.id] = asyncio.get_running_loop().call_later(until - now, drop, form.id)

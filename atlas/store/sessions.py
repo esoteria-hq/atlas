@@ -381,9 +381,9 @@ def compact(
 def set_title(
     connection: sqlite3.Connection, session_id: str, title: str, *, source: TitleSource
 ) -> bool:
-    """Name the session unless its title outranks this one (derived < llm < rep), in one statement
-    so a rename racing an automatic title is never lost. Returns whether it landed; False when the
-    session isn't stored. allow-word: rep"""
+    """Name the session unless its title outranks this one, in one statement so a rename racing an
+    automatic title is never lost. Ranks: derived < llm < rep (allow-word: rep). Returns whether
+    it landed; False when the session isn't stored."""
     rank = " ".join(f"WHEN '{kind}' THEN {n}" for kind, n in _TITLE_RANK.items())
     with transaction(connection):
         cursor = connection.execute(
