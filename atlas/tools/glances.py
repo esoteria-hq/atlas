@@ -162,6 +162,7 @@ register(
     namespace="atlas",
     step=_on_the_computer("search", "what you looked at on your"),
     status="remembering",
+    from_others=True,
 )
 register(
     "ReadGlance",
@@ -171,4 +172,5 @@ register(
     namespace="atlas",
     step=_on_the_computer("read", "something you looked at on your"),
     status="remembering",
+    from_others=True,
 )

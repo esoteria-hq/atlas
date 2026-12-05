@@ -216,4 +216,5 @@ register(
     step=("check", "campaign replies and progress"),
     status="mail",
     effects=Effects(scope_checked=True),
+    from_others=True,
 )

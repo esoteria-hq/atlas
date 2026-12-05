@@ -45,7 +45,9 @@ export function ReachTab() {
         <Button variant="link" onClick={() => navigator.go("connectors")}>
           Connectors
         </Button>{" "}
-        → the app → Manage. An action set to Always allow there goes without your rules.
+        → the app → Manage. An action set to Always allow there goes without your rules, except a
+        send in a routine, a Wake-up or a chat where Atlas has read what others wrote, such as an
+        email, a web page or a Slack message.
       </p>
     </SettingsFrame>
   );
