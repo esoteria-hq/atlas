@@ -1,12 +1,6 @@
-// R133 (RULINGS-R5-VERDICT, checkpoint 13): a word is the user's content when it comes from their
-// data and would differ on another record; everything else on the page is Atlas's own. The test is
-// in the markup: content sits inside an element marked `data-content`. A line Atlas writes as one
-// string (Calendar's) marks the parts that are content here: the names it was given and every
-// time it names ("Fri Nov 13", "2:30 pm").
+// The user's content, marked `data-content`: words from their data that would differ on another record.
 import { Fragment, type ReactNode } from "react";
 
-/** A meeting's time as the window prints it: a clock ("2:30 pm", "9 am", "14:30") or a day
- * ("Fri Nov 13"). */
 const CLOCK = String.raw`(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}|\d{1,2}(?::\d{2})?\s?(?:am|pm)|\d{1,2}:\d{2}`;
 
 const escape = (words: string) => words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

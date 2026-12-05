@@ -1,21 +1,14 @@
-// A card's state once the user has done their part: the pill at the right of its top line and the
-// one line of why under its heading (GLOSSARY: Card state).
+// A card's state once the user has done their part: its pill and its line of why (GLOSSARY: Card state).
 import { cn } from "../lib/utils";
 import { CardDetails } from "./card-details";
 import { Icon, type IconName } from "./icon";
 
-/** How a card stands once the user has done their part, as the pill at the right of its top line
- * says it: grey with a clock while Atlas works on it, ink with a tick once done, the warning colour
- * with an alert once it failed, ink with the pause mark once paused or stopped, grey once it closed
- * without going (denied, dismissed, expired), grey with the hand of the Screen's Hand back once the
- * user handed back a card they took to send themselves, which claims neither that it went nor that
- * it didn't. */
+/** How a card stands once the user has done their part; `handed` claims neither that it went nor
+ * that it didn't. */
 export type CardStateTone = "working" | "success" | "failure" | "stopped" | "quiet" | "handed";
 
-/** A card's state: its pill's tone and word ("Sending…", "Sent", "Didn't send", "Dismissed"),
- * why, in the engine's words, for the one line under its heading, and once it failed, the reason
- * it came back with when that line is the engine's own sentence instead ("Your Mac isn't
- * reachable right now…" under "This text didn't go, and nothing was sent."). */
+/** A card's state: its pill's tone and word, why (the engine's words, the line under its heading),
+ * and once failed, the reason when that line is the engine's own sentence. */
 export interface CardState {
   tone: CardStateTone;
   word: string;
@@ -23,7 +16,6 @@ export interface CardState {
   reason?: string | null;
 }
 
-/** How a settled card's outcome reads: done, failed, or closed without going. */
 export type SettledTone = Exclude<CardStateTone, "working">;
 
 /** Each state's icon and colours: every state says its word beside its icon, never colour alone. */
@@ -31,7 +23,6 @@ export const STATE_LOOK: Record<CardStateTone, { icon: IconName; className: stri
   working: { icon: "clock", className: "bg-paper text-answer" },
   success: { icon: "check", className: "bg-done-soft text-done" },
   failure: { icon: "alert", className: "bg-warn-soft text-warn" },
-  // Paused or stopped: a state, not a failure, so ink with the pause mark (Fable 2026-11-13).
   stopped: { icon: "pause", className: "bg-paper text-ink" },
   quiet: { icon: "x", className: "bg-paper text-answer" },
   handed: { icon: "hand", className: "bg-paper text-answer" },
@@ -43,12 +34,8 @@ export interface PillWorth {
   word: string;
 }
 
-/** What a card's pill says, decided here for every card, its row on Needs you and Home, and the
- * card opened (GLOSSARY: Card state, Card category): the one thing the user needs now. A card Atlas
- * works on, or that stopped, failed, paused or closed, says its state alone (live 2026-11-07
- * "Paused · Answer" read as "you must answer"); one that went says its state and its money ("Sent ·
- * $14,000 Grow", "Sent · Answer"); one waiting says its tag, Grow or Save beside a figure, else
- * Answer (the user kept Answer, 2026-11-07). */
+/** What a card's pill says, decided here for every card: a card at work, stopped, failed, paused or
+ * closed says its state alone; one that went, its state and its money; one waiting, its tag. */
 export function pillSays(
   state: Pick<CardState, "tone"> | null,
   worth: PillWorth | null,
@@ -56,9 +43,7 @@ export function pillSays(
   return { worth: state && state.tone !== "success" ? null : worth };
 }
 
-/** The card's state in the pill at the right of its top line (or on its settled line), and after
- * a dot what `pillSays` lets it say of its money ("Sent · $14,000 Grow"). While a card waits its
- * tag (`app/approvals/CategoryTag.tsx`) stands there instead. */
+/** The card's state in the pill, and after a dot what `pillSays` lets it say of its money. */
 export function CardStatePill({
   state,
   worth: offered,
@@ -94,11 +79,8 @@ export function CardStatePill({
   );
 }
 
-/** Why a card failed or paused (or what Atlas waits out while it works, or what a provider said of
- * a send it took), one grey line under its heading: its pill already says it failed, so the reason
- * is never red (the user, 2026-11-06). A failed card's reason, when the line is the engine's own
- * sentence, is a line under it in the second ink, the words the user acts on. Each shows its first
- * sentence when too long for a line, and what follows of either goes under one Details. */
+/** Why a card failed or paused, one grey line under its heading, never red: its pill already says it
+ * failed. What runs past a line goes under one Details. */
 export function CardWhy({ state }: { state: CardState | null }) {
   if (!state?.why) return null;
   const [line, rest] = firstSentence(state.why);
@@ -119,11 +101,8 @@ export function CardWhy({ state }: { state: CardState | null }) {
   );
 }
 
-/** About as many characters as the reason's one line holds on a card. */
 const ONE_LINE = 120;
 
-/** A reason as one line and what follows it: whole when it fits, else its first sentence (or line)
- * and the rest. */
 function firstSentence(why: string): [string, string | null] {
   const text = why.trim();
   if (text.length <= ONE_LINE && !text.includes("\n")) return [text, null];

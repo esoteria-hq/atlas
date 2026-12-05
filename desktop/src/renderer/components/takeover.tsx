@@ -1,7 +1,5 @@
-// A takeover's frame (old Atlas apps/desktop/src/renderer/views/atlas/FirstRunFrame.tsx): the
-// lockup at the top of an 880px column with the steps beside it, the scene below, and a foot with
-// Back on the left and the one primary key on the right. No rail and no top bar. A tall scene
-// scrolls inside the frame while the foot stays put.
+// A takeover's frame: lockup, steps, scene and foot, with no rail or top bar (ported from old Atlas
+// apps/desktop/src/renderer/views/atlas/FirstRunFrame.tsx).
 import type { ReactNode } from "react";
 import { cn } from "../lib/utils";
 import { APP_LOCKUP, Lockup } from "./brand";
@@ -9,7 +7,7 @@ import { Icon } from "./icon";
 import { Diamond } from "./mark";
 import { Button } from "./ui/button";
 
-/** Where the rep is in a run of scenes, counted from 0. */
+/** Where the user is in a run of scenes, counted from 0. */
 export interface Steps {
   at: number;
   of: number;
@@ -30,7 +28,6 @@ export function TakeoverFrame({
   return (
     <div className="mx-auto flex h-full min-h-0 max-w-[880px] flex-col px-6 py-[22px]">
       <div className="relative z-[1] flex min-h-8 items-center gap-3 pb-2 max-[420px]:flex-wrap max-[420px]:gap-y-2.5">
-        {/* 40 px, as the open rail draws it (V-R10). */}
         <Lockup size={APP_LOCKUP} />
         {steps && (
           <div
@@ -46,8 +43,7 @@ export function TakeoverFrame({
       </div>
       <div
         className={cn(
-          // Each block keeps its height and the scene scrolls as a whole: a list that clips its
-          // corners (overflow-hidden) would otherwise shrink to fit and hide its own rows.
+          // Flex children shrink to fit, so a list with overflow-hidden would hide its own rows.
           "flex min-h-0 flex-1 flex-col gap-6 overflow-auto pt-6 pb-8 [justify-content:safe_center] [&>*]:shrink-0",
           center && "items-center text-center",
         )}

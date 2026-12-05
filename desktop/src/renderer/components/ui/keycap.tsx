@@ -1,5 +1,4 @@
-// A key the user presses, drawn as old Atlas's solid keycap tile (paper.css `.kc`). `taught`: the
-// key is being taught where it is printed (a card's say line): it pulses.
+// A key the user presses, drawn as old Atlas's solid keycap tile; `taught` pulses it where it is taught.
 import { cn } from "@renderer/lib/utils";
 
 export function Keycap({

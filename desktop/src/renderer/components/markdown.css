@@ -1,14 +1,11 @@
-/* Markdown Atlas wrote (a finished answer, a document), in old Atlas's answer face (old Atlas
-   apps/desktop/src/renderer/styles/paper/app-session.css `.ca-a`). An answer's headings are one
-   size, a previewed document's keep theirs; blockquotes are plain. And a code file's numbered
-   lines. ASCII-only comments. */
+/* Markdown Atlas wrote, in old Atlas's answer face (ported from old Atlas
+   apps/desktop/src/renderer/styles/paper/app-session.css `.ca-a`). */
 @layer components {
   .markdown {
     font-size: 0.9375rem;
     line-height: 1.6;
     color: var(--color-ink);
     overflow-wrap: anywhere;
-    /* Words to read and copy: the I-beam, though the window's chrome keeps the arrow. */
     cursor: text;
   }
   .markdown :is(p, ul, ol, blockquote, pre, .markdown-table) {
@@ -47,7 +44,6 @@
     box-shadow: inset 0 0 0 1px var(--color-hair-2);
     overflow: auto;
   }
-  /* Inside Atlas's grey message box, inline code keeps a chip of its own. */
   [data-message="atlas"] .markdown code {
     background: var(--color-paper-2);
   }
@@ -79,8 +75,6 @@
     font-weight: 500;
   }
 
-  /* A document (a file Atlas wrote, shown in a preview): its own heading sizes and a reading
-     measure, as Hermes's preview sets them. */
   .markdown-document {
     max-width: 68ch;
     line-height: 1.7;
@@ -106,7 +100,6 @@
     font-weight: 500;
     margin: 20px 0 10px;
   }
-  /* The edges last: they outrank every margin above, so an answer ends at its last line. */
   .markdown > :first-child {
     margin-top: 0;
   }
