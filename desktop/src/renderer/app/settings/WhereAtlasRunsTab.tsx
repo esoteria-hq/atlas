@@ -80,7 +80,8 @@ export function WhereAtlasRunsTab() {
 }
 
 /** Run Atlas on this Mac instead: the Atlas set up here, put back; or, with none here, setting
- * Atlas up here. */
+ * Atlas up here. Once it is put back, a press after a reopen that failed only reopens: nothing is
+ * set aside any more, so switching again would set Atlas up afresh. */
 function UseThisComputer({ computer, setUpHere }: { computer: string; setUpHere: boolean }) {
   const navigator = useNavigator();
   const [busy, setBusy] = useState(false);
@@ -89,15 +90,21 @@ function UseThisComputer({ computer, setUpHere }: { computer: string; setUpHere:
     const bridge = window.atlas.whereAtlasRuns;
     if (!bridge) return;
     setBusy(true);
-    const used = await attempt(bridge.switchToThisComputer());
-    if (used.ok && used.value === "none-here") {
-      void attempt(selfHosting().setUp());
-      navigator.go("settingUpHere");
-      return;
+    if (stuck !== "reopen") {
+      const used = await attempt(bridge.switchToThisComputer());
+      if (!used.ok) {
+        setStuck("switch");
+        setBusy(false);
+        return;
+      }
+      if (used.value === "none-here") {
+        void attempt(selfHosting().setUp());
+        navigator.go("settingUpHere");
+        return;
+      }
     }
-    const reopened = used.ok && (await attempt(window.atlas.signIn.reopen())).ok;
-    if (!reopened) {
-      setStuck(used.ok ? "reopen" : "switch");
+    if (!(await attempt(window.atlas.signIn.reopen())).ok) {
+      setStuck("reopen");
       setBusy(false);
     }
   };
