@@ -1,7 +1,4 @@
-// The email a first connection tells Google or Microsoft to sign in as (`login_hint`), so it skips
-// its account chooser: the one the user signed in to Atlas with, at that same provider, when the
-// provider can take it (at most 254 characters, as ConnectionStartParams checks, and nothing that
-// would split the sign-in's address). Any other connector, or an email it can't take, gets none.
+// The email a first Google or Microsoft connection signs in as (`login_hint`), so it skips the account chooser.
 import type { AccountView } from "../../contract/generated";
 
 const HINTABLE = /^[^@\s&?#=]+@[^@\s&?#=]+$/;
