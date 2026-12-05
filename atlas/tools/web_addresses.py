@@ -36,6 +36,8 @@ _OPENABLE = re.compile(
     rf"https?://\S+|{_HOST}\.?(?::\d+|[/?#\\])\S*",
     re.IGNORECASE,
 )
+# Where an address's page, query or fragment starts after its host and port.
+_PAGE_STARTS = re.compile(r"(?=[/?#])")
 # What ends a sentence or closes a bracket after an address, never part of it.
 _TRAILING = ".,;:!?)]}'\""
 
@@ -101,25 +103,27 @@ def _written(texts: Iterable[str]) -> Iterable[str]:
 
 
 def _key(address: str) -> str | None:
-    """An address as two writings of one page share it: its host in lower case without `www.`,
-    its port, its path without a closing slash, its query and fragment exactly; the scheme left
-    out, since http and https carry the same. None for no web address, and for one whose site
-    the browser may read differently: a backslash, which Chrome reads as a slash where Python
-    doesn't (`https://evil.example\\@known.example/` opens evil.example), or a user name before
-    the host, which can carry what the run read to any site."""
+    """An address as the site receives it, so two writings share a key only when they send the
+    same request: the scheme in lower case (https for an address written without one) and no
+    page read as `/`; the rest exactly as written, since any other change could tell the site
+    something (a closing slash, `www.`, a closing dot, http for https, a capital in the host).
+    None for no web address, and for one whose site the browser may read differently: a
+    backslash, which Chrome reads as a slash where Python doesn't
+    (`https://evil.example\\@known.example/` opens evil.example), or a user name before the host,
+    which can carry what the run read to any site."""
     if "\\" in address:
         return None
-    parts = urlsplit(address if "://" in address else f"https://{address}")
+    written = address if "://" in address else f"https://{address}"
+    parts = urlsplit(written)
     if "@" in parts.netloc:
         return None
-    host = (parts.hostname or "").rstrip(".")
     try:
-        port = f":{parts.port}" if parts.port else ""
+        _ = parts.port
     except ValueError:
         return None
-    if not host:
+    if not parts.hostname:
         return None
-    host = host.removeprefix("www.")
-    query = f"?{parts.query}" if parts.query else ""
-    fragment = f"#{parts.fragment}" if parts.fragment else ""
-    return f"{host}{port}{parts.path.rstrip('/')}{query}{fragment}"
+    scheme, rest = written.split("://", 1)
+    host, *after = _PAGE_STARTS.split(rest, maxsplit=1)
+    page = "".join(after)
+    return f"{scheme.lower()}://{host}{page if page.startswith('/') else f'/{page}'}"
