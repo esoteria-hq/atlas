@@ -13,10 +13,10 @@ every call (`session_reads`), so a restart or a retry decides the same."""
 import re
 from collections.abc import Iterable
 from typing import cast
-from urllib.parse import urlsplit
 
 from atlas.store import session_reads, tasks
 from atlas.tools.arguments import addresses, text
+from atlas.tools.auto_review_calls import as_the_browser_reads
 from atlas.tools.registry import JsonObject, ToolContext
 from atlas.tools.tool_outcome import parse_arguments
 
@@ -107,21 +107,11 @@ def _key(address: str) -> str | None:
     same request: the scheme in lower case (https for an address written without one) and no
     page read as `/`; the rest exactly as written, since any other change could tell the site
     something (a closing slash, `www.`, a closing dot, http for https, a capital in the host).
-    None for no web address, and for one whose site the browser may read differently: a
-    backslash, which Chrome reads as a slash where Python doesn't
-    (`https://evil.example\\@known.example/` opens evil.example), or a user name before the host,
-    which can carry what the run read to any site."""
-    if "\\" in address:
-        return None
+    None for no web address, and for one whose site Chrome may read otherwise or that names more
+    than its page, such as a user name, which could carry what the run read anywhere
+    (`as_the_browser_reads`)."""
     written = address if "://" in address else f"https://{address}"
-    parts = urlsplit(written)
-    if "@" in parts.netloc:
-        return None
-    try:
-        _ = parts.port
-    except ValueError:
-        return None
-    if not parts.hostname:
+    if as_the_browser_reads(written) is None:
         return None
     scheme, rest = written.split("://", 1)
     host, *after = _PAGE_STARTS.split(rest, maxsplit=1)

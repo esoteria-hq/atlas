@@ -20,7 +20,7 @@ import ipaddress
 import uuid
 from dataclasses import dataclass
 from typing import Any, cast
-from urllib.parse import urlsplit
+from urllib.parse import SplitResult, urlsplit
 
 from atlas.browser_state import cloud_computer_tools
 from atlas.skills import catalog
@@ -99,24 +99,38 @@ def works_a_screen(tool: str) -> bool:
     return works_the_computer(tool) or works_the_users_computer(tool)
 
 
+def as_the_browser_reads(address: str) -> SplitResult | None:
+    """`address` in its parts, when Chrome would open the site Python reads in it. None when it
+    may not: a backslash, which Chrome reads as a slash (`https://evil.example\\@known.example/`
+    opens evil.example), a user name before the host, no host, or no reading at all (an unclosed
+    `[`, a full-width `＃` before the host, a port past 65535)."""
+    if "\\" in address:
+        return None
+    try:
+        parts = urlsplit(address)
+        _ = parts.port
+    except ValueError:
+        return None
+    if "@" in parts.netloc or not parts.hostname:
+        return None
+    return parts
+
+
 def site_of(evidence: JsonObject | None) -> str | None:
     """The site a cloud computer input acts on, from the live evidence the engine read of its
     target (`ToolContext.action_evidence`), never from the model: the registrable domain of the
     page's host (www.calendly.com is calendly.com), an address's own host for an IP. None when
-    no page is named (a native app's input), its address has no host, or Chrome may read its host
-    otherwise than Python: a backslash, which Chrome reads as a slash
-    (`https://evil.example\\@known.example/` opens evil.example), or a user name before the host."""
+    no page is named (a native app's input), or Chrome may read its site otherwise
+    (`as_the_browser_reads`)."""
     if not evidence:
         return None
     source: object = evidence.get("source")
     page = cast(JsonObject, source) if isinstance(source, dict) else evidence
     url = page.get("url")
-    if not isinstance(url, str) or "\\" in url:
+    parts = as_the_browser_reads(url) if isinstance(url, str) else None
+    if parts is None or parts.hostname is None:
         return None
-    parts = urlsplit(url)
-    if "@" in parts.netloc:
-        return None
-    host = (parts.hostname or "").rstrip(".")
+    host = parts.hostname.rstrip(".")
     try:
         return str(ipaddress.ip_address(host))
     except ValueError:
