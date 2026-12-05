@@ -247,4 +247,72 @@ describe("a coding job's box on Linux", () => {
       `empty (from ${HOME}/.cache/.aws)`,
     );
   });
+
+  describe("for a job in a side copy of a Project folder", () => {
+    const checkout = `${HOME}/code/billing`;
+    const common = `${checkout}/.git`;
+    const admin = `${common}/worktrees/repo`;
+    const project = { checkout, common, admin };
+    const gitFolder = (more: string[] = []) =>
+      computer({
+        folders: [
+          ...["hooks", "info", "objects/info", "objects/pack", "refs/heads", "logs"].map(
+            (place) => `${common}/${place}`,
+          ),
+          `${common}/worktrees/mine`,
+          admin,
+        ],
+        files: [
+          `${checkout}/login.py`,
+          ...["config", "HEAD", "index", "description"].map((name) => `${common}/${name}`),
+          ...["gitdir", "commondir", "HEAD"].map((name) => `${admin}/${name}`),
+          `${common}/worktrees/mine/HEAD`,
+          ...more,
+        ],
+      });
+
+    it("shows its git folder as a throwaway folder: objects, refs and logs writable, and the side copy's own folder but for where it points", () => {
+      const args = argsFor(gitFolder(), { project });
+
+      expect(shownAt(args, `${checkout}/login.py`)).toBe(`empty (from ${HOME})`);
+      expect(shownAt(args, common)).toBe("empty");
+      for (const place of ["objects", "refs", "logs"]) {
+        expect(shownAt(args, `${common}/${place}`), place).toBe(`write ${common}/${place}`);
+      }
+      for (const place of ["config", "HEAD", "index", "hooks", "info", "description"]) {
+        expect(shownAt(args, `${common}/${place}`), place).toBe(`read ${common}/${place}`);
+      }
+      expect(shownAt(args, `${common}/objects/info`)).toBe(`read ${common}/objects/info`);
+      expect(shownAt(args, `${common}/worktrees/mine/HEAD`)).toBe(
+        `read ${common}/worktrees (from ${common}/worktrees)`,
+      );
+      expect(shownAt(args, admin)).toBe(`write ${admin}`);
+      expect(shownAt(args, `${admin}/HEAD`)).toBe(`write ${admin} (from ${admin})`);
+      expect(shownAt(args, `${admin}/gitdir`)).toBe(`read ${admin}/gitdir`);
+      expect(shownAt(args, `${admin}/commondir`)).toBe(`read ${admin}/commondir`);
+      expect(shownAt(args, `${admin}/config.worktree`)).toBe("read /dev/null");
+      // What git outside the box would follow, were it made there: it is made in the throwaway
+      // folder, or can't be.
+      expect(shownAt(args, `${common}/commondir`)).toBe(`empty (from ${common})`);
+      expect(shownAt(args, `${common}/packed-refs`)).toBe("read /dev/null");
+      expect(shownAt(args, `${common}/shallow`)).toBe("read /dev/null");
+    });
+
+    it("keeps a git folder's own packed refs, and an objects/info it lacks unwritable", () => {
+      const look = gitFolder([`${common}/packed-refs`]);
+      const lacking: Look = {
+        ...look,
+        found: (path) => (path === `${common}/objects/info` ? null : look.found(path)),
+      };
+
+      const args = argsFor(lacking, { project: { ...project, admin: null } });
+
+      expect(shownAt(args, `${common}/packed-refs`)).toBe(`read ${common}/packed-refs`);
+      expect(shownAt(args, `${common}/objects/info`)).toBe("read-only");
+      expect(shownAt(args, `${common}/objects/info/alternates`)).toBe(
+        `read-only (from ${common}/objects/info)`,
+      );
+      expect(shownAt(args, admin)).toBe(`read ${common}/worktrees (from ${common}/worktrees)`);
+    });
+  });
 });

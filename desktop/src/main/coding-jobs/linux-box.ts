@@ -7,7 +7,7 @@
 import { join } from "node:path/posix";
 import type { MacCodingAgent } from "../../contract/generated";
 import { offLimitsOn, offLimitsRoots, SECRETS } from "../mac-files/off-limits";
-import { type JobBoxPlaces, REPOSITORY, STATE } from "./box";
+import { type JobBoxPlaces, type ProjectGit, REPOSITORY, STATE } from "./box";
 
 export interface LinuxBoxPlaces extends Omit<JobBoxPlaces, "temp"> {
   /** The PATH the job's commands get. */
@@ -22,9 +22,12 @@ export interface Look {
   names(folder: string): string[];
 }
 
-/** What the box shows at a place: an empty, throwaway folder; or what is at `from`, read-only or
- * writable. A later mount at a place or above it hides an earlier one. */
-type Mount = { at: string; show: "empty" } | { at: string; show: "read" | "write"; from: string };
+/** What the box shows at a place: an empty, throwaway folder, writable or not (`sealed`); or what
+ * is at `from`, read-only or writable. A later mount at a place or above it hides an earlier one. */
+type Mount =
+  | { at: string; show: "empty" }
+  | { at: string; show: "sealed" }
+  | { at: string; show: "read" | "write"; from: string };
 
 /** The system's places where other programs keep their sockets, temporary files and the drives
  * the user mounted: /run holds the user's session (an SSH or GPG agent's socket, D-Bus, rootless
@@ -105,6 +108,7 @@ export function linuxBoxArgs(places: LinuxBoxPlaces, look: Look): string[] {
     read(folder),
     write(join(folder, REPOSITORY)),
     write(join(folder, STATE)),
+    ...(places.project ? projectGit(places.project, look) : []),
     write(places.ownTemp),
   ];
   return [
@@ -177,6 +181,58 @@ function usersOwn(places: LinuxBoxPlaces, look: Look): Mount[] {
   return [...sorted, ...covers];
 }
 
+/** What a job in a side copy of a Project folder sees of the project's git folder (C), whose
+ * checkout stays hidden with the home folder. C is a throwaway folder with each thing in it bound
+ * back: `objects`, `refs` and `logs` writable, so a commit, a branch, a stash, a tag, a rebase or
+ * a fetch works; the rest read-only, the other worktrees' folders among them; and the side copy's
+ * own folder writable but for the files naming where it and C are. Whatever git makes in C itself
+ * (a ref deletion's `packed-refs.lock`, `gc.pid`) is made in the throwaway folder and gone with
+ * the box, so nothing git outside the box would follow (a `commondir`, `config.worktree`,
+ * `modules/`) reaches the project. Rewriting `packed-refs` fails, as replacing a file bound in
+ * fails, and so does making one or a `shallow` where there is none (git would otherwise lose the
+ * refs it packs, or keep objects whose parents it lacks): deleting a branch or tag with `git
+ * branch -D` or `git tag -d`, `git pack-refs` and `git gc` fail in the box. `objects/info` is
+ * read-only (other places to read objects from, `alternates`), which fails `git commit-graph
+ * write`. git's measured runs are in the ADR. */
+function projectGit({ common, admin }: ProjectGit, look: Look): Mount[] {
+  const writable = new Set(["objects", "refs", "logs"]);
+  const info = join(common, "objects", "info");
+  const own = admin && look.found(admin) ? admin : null;
+  return [
+    empty(common),
+    ...look
+      .names(common)
+      .sort()
+      .map((name) => {
+        const place = join(common, name);
+        return writable.has(name) ? write(place) : read(place);
+      }),
+    ...["packed-refs", "shallow"]
+      .map((name) => join(common, name))
+      .filter((place) => !look.found(place))
+      .map(hiddenFile),
+    look.found(info) ? read(info) : { at: info, show: "sealed" },
+    ...(own ? sideCopysOwn(own, look) : []),
+  ];
+}
+
+/** The side copy's own folder in the project's git folder, writable but for the files naming
+ * where it and the git folder are, which `git worktree prune` outside the box trusts to say what
+ * to delete, and its own settings, which git reads only for it. An empty, unwritable stand-in is
+ * made in the folder for those settings when it has none; never for the other two, as git takes
+ * an empty `gitdir` for a side copy to prune. */
+function sideCopysOwn(admin: string, look: Look): Mount[] {
+  const settings = join(admin, "config.worktree");
+  return [
+    write(admin),
+    ...["gitdir", "commondir"]
+      .map((name) => join(admin, name))
+      .filter((place) => look.found(place))
+      .map((place) => read(place)),
+    look.found(settings) ? read(settings) : hiddenFile(settings),
+  ];
+}
+
 /** Whether a path is in one of Linux's secret places (`LINUX_SECRETS`) at any depth. */
 function isLinuxSecret(path: string): boolean {
   const names = path.split("/");
@@ -222,5 +278,6 @@ function hiddenFile(at: string): Mount {
 
 function argsOf(mount: Mount): string[] {
   if (mount.show === "empty") return ["--tmpfs", mount.at];
+  if (mount.show === "sealed") return ["--tmpfs", mount.at, "--remount-ro", mount.at];
   return [mount.show === "read" ? "--ro-bind" : "--bind", mount.from, mount.at];
 }
