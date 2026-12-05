@@ -22,6 +22,7 @@ function standIn({ lines, code, hold = "" }: { lines: string[]; code: number; ho
     [
       `printf '%s\\n' "$*" > '${said}'`,
       `printf 'PATH=%s\\nATLAS_HOME=%s\\n' "$PATH" "$ATLAS_HOME" >> '${said}'`,
+      `printf 'ATLAS_INSTALL_PARTS=%s\\n' "\${ATLAS_INSTALL_PARTS-unset}" >> '${said}'`,
       `while IFS= read -r line; do printf '%s\\n' "$line"; sleep 0.02; done < '${printed}'`,
       hold,
       `exit ${code}`,
@@ -87,6 +88,22 @@ describe("setting Atlas up on this computer", () => {
     await setUp.run();
 
     expect(fake.said()[0]).toBe("--no-app --machine --from /Users/ada/code/atlas");
+  });
+
+  it("leaves out where install.ps1's own steps come from, so the app always runs the steps it carries", async () => {
+    const fake = standIn({ lines: [], code: 0 });
+    const setUp = installer({
+      script: () => fake.script,
+      environment: async () => ({
+        ...(await environment()),
+        ATLAS_INSTALL_PARTS: "https://example.com/install-windows",
+      }),
+      log: () => undefined,
+    });
+
+    await setUp.run();
+
+    expect(fake.said()).toContain("ATLAS_INSTALL_PARTS=unset");
   });
 
   it("requests the fully qualified release tag for a packaged app", async () => {

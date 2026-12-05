@@ -13,6 +13,7 @@ import subprocess
 import sys
 import threading
 from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -265,10 +266,17 @@ class Computer:
             cwd=self.home,
         )
 
-    def paste(self, **env: str) -> subprocess.CompletedProcess[str]:
-        """install.ps1 pasted into a PowerShell as `irm <its address> | iex` reads it, its steps
-        from this checkout (ATLAS_INSTALL_PARTS); what that PowerShell says after it is the last
-        line."""
+    def paste(
+        self, *flags: str, script: Path = SCRIPT, **env: str
+    ) -> subprocess.CompletedProcess[str]:
+        """install.ps1 pasted into a PowerShell as `irm <its address> | iex` reads it, or with
+        flags as `& ([scriptblock]::Create((irm <its address>))) <flags>`, its steps from this
+        checkout (ATLAS_INSTALL_PARTS) unless `env` says otherwise; what that PowerShell says
+        after it is the last line."""
+        read = f"Get-Content -Raw '{script}'"
+        pasted = (
+            f"& ([scriptblock]::Create(({read}))) {' '.join(flags)}" if flags else f"{read} | iex"
+        )
         return subprocess.run(
             [
                 "powershell.exe",
@@ -276,7 +284,7 @@ class Computer:
                 "-ExecutionPolicy",
                 "Bypass",
                 "-Command",
-                f"Get-Content -Raw '{SCRIPT}' | iex; 'still open, exit ' + $LASTEXITCODE",
+                f"{pasted}; 'still open, exit ' + $LASTEXITCODE",
             ],
             env={**self.env, "ATLAS_INSTALL_PARTS": str(PARTS), **env},
             capture_output=True,
@@ -285,6 +293,81 @@ class Computer:
             timeout=HANG_GUARD,
             cwd=self.home,
         )
+
+
+# A commit GitHub doesn't have, as main's in GITHUB_REFS, so a fetch of its code fetches nothing.
+MAIN_COMMIT = "feed" * 10
+
+# GitHub's reply to info/refs for esoteria-hq/atlas (recorded 2026-12-05), trimmed to a few of its
+# refs, one a branch whose name holds main's, with main's commit replaced by MAIN_COMMIT.
+GITHUB_REFS = (
+    b"001e# service=git-upload-pack\n"
+    b"0000"
+    b"0159287f5ad216914347299ca188c960b99e13211384 HEAD\x00multi_ack thin-pack side-band"
+    b" side-band-64k ofs-delta shallow deepen-since deepen-not deepen-relative no-progress"
+    b" include-tag multi_ack_detailed allow-tip-sha1-in-want allow-reachable-sha1-in-want no-done"
+    b" symref=HEAD:refs/heads/main filter object-format=sha1 agent=git/github-e8bf84c4ed2c-Linux\n"
+    b"005acef5cd4bad36801ea20b9dc53d2876ee6a0bc144 refs/evidence/2026-12-03-10-57-53-129-885096\n"
+    b"007f5e2c6e20f96095e70aa4ea32391ed27b7600dd1a refs/heads/gh-readonly-queue/main/pr-105-"
+    b"287f5ad216914347299ca188c960b99e13211384\n"
+    b"004b0c942dd1dd397136d556b69061445c7cf5436ee8 refs/heads/laptop/on-new-main\n"
+    b"003d287f5ad216914347299ca188c960b99e13211384 refs/heads/main\n"
+    b"0059354f204c3a0a8c81a5e8dae552941e0762b5eb8e refs/heads/perf/ci-connector-guide-profiles\n"
+    b"0000"
+).replace(b"287f5ad216914347299ca188c960b99e13211384", MAIN_COMMIT.encode())
+
+# install.ps1's GitHub addresses, which the stand-in's replace in the copies it serves.
+GITHUB_REPOSITORY = "https://github.com/esoteria-hq/atlas"
+GITHUB_FILES = "https://raw.githubusercontent.com/esoteria-hq/atlas"
+
+
+@dataclass
+class GitHub:
+    """GitHub as a pasted install.ps1 reaches it, served here: `refs` as main's info/refs reply,
+    and this checkout's install.ps1 and steps at MAIN_COMMIT. `pasted` is install.ps1 as GitHub
+    serves it by name, with the stand-in's addresses for GitHub's. Every request's path is kept,
+    in order, in `requests`."""
+
+    pasted: Path
+    requests: list[str]
+    address: str
+
+
+@contextmanager
+def github(folder: Path, refs: bytes = GITHUB_REFS) -> Iterator[GitHub]:
+    files: dict[str, bytes] = {}
+
+    class Answers(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            seen.requests.append(self.path)
+            body = files.get(self.path)
+            self.send_response(200 if body is not None else 404)
+            self.end_headers()
+            self.wfile.write(body or b"Not Found")
+
+        def log_message(self, format: str, *args: object) -> None:
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Answers)
+    address = f"http://127.0.0.1:{server.server_address[1]}"
+    script = (
+        SCRIPT.read_text()
+        .replace(GITHUB_REPOSITORY, f"{address}/repository")
+        .replace(GITHUB_FILES, f"{address}/files")
+    )
+    folder.mkdir(parents=True, exist_ok=True)
+    seen = GitHub(folder / "install.ps1", [], address)
+    seen.pasted.write_text(script)
+    at = f"/files/{MAIN_COMMIT}/scripts"
+    files["/repository.git/info/refs?service=git-upload-pack"] = refs
+    files[f"{at}/install.ps1"] = script.encode()
+    for part in PARTS.glob("*.ps1"):
+        files[f"{at}/install-windows/{part.name}"] = part.read_bytes()
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield seen
+    finally:
+        server.shutdown()
 
 
 def call(part: str, command: str) -> str:

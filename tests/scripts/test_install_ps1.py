@@ -8,6 +8,8 @@ import ctypes
 import hashlib
 import json
 import os
+import re
+import shutil
 import subprocess
 import sys
 import xml.etree.ElementTree as ElementTree
@@ -17,7 +19,17 @@ from pathlib import Path
 
 import pytest
 
-from tests.scripts.install_ps1_harness import Computer, call, computer, stand_in
+from tests.scripts.install_ps1_harness import (
+    GIT_VERSION,
+    GITHUB_REFS,
+    MAIN_COMMIT,
+    PARTS,
+    Computer,
+    call,
+    computer,
+    github,
+    stand_in,
+)
 from tests.waits import HANG_GUARD
 
 pytestmark = pytest.mark.skipif(
@@ -33,6 +45,7 @@ ARM_NOTE = (
 )
 
 
+STEPS = ["common", "system", "code", "profile", "tasks", "chrome", "main"]
 PACKAGES_STEP = "Installing Python and Atlas's packages (the first time takes a few minutes)"
 WINDOWS_10_ON_ARM = (
     "Atlas needs Windows 11 on a PC with an ARM processor: its engine is an x64 program, which"
@@ -554,16 +567,152 @@ def test_pasted_into_powershell_it_installs_and_leaves_that_powershell_open(
     assert (pc.install_dir / "code" / "VERSION").read_text() == "first\n"
 
 
-def test_pasted_where_its_steps_cant_be_fetched_it_says_so_and_ends_6(pc: Computer) -> None:
-    pasted = pc.paste(ATLAS_INSTALL_PARTS="http://127.0.0.1:9/install-windows")
+def test_pasted_it_runs_the_installer_and_steps_of_the_commit_main_is_on(
+    pc: Computer, tmp_path: Path
+) -> None:
+    settings = pc.install_dir / "settings"
+    settings.write_bytes(f"source={pc.source}\n".encode() + settings.read_bytes())
+
+    with github(tmp_path / "github") as hub:
+        pasted = pc.paste(script=hub.pasted, ATLAS_INSTALL_PARTS="")
+
+    assert pasted.stdout.splitlines()[-1] == "still open, exit 0", pasted.stdout + pasted.stderr
+    at = f"/files/{MAIN_COMMIT}/scripts"
+    assert hub.requests == [
+        "/repository.git/info/refs?service=git-upload-pack",
+        f"{at}/install.ps1",
+        *(f"{at}/install-windows/{part}.ps1" for part in STEPS),
+    ]
+    assert pc.task_state("engine") == "running"
+    assert pc.settings()["ref"] == ""
+
+
+def test_pasted_with_no_ref_it_fetches_the_code_at_the_commit_main_is_on(
+    pc: Computer, tmp_path: Path
+) -> None:
+    """Its code from GitHub at MAIN_COMMIT, which GitHub doesn't have: the fetch fails the same
+    with or without a network."""
+    with github(tmp_path / "github") as hub:
+        pasted = pc.paste("-Machine", script=hub.pasted, ATLAS_INSTALL_PARTS="")
 
     assert pasted.stdout.splitlines()[-1] == "still open, exit 6", pasted.stdout + pasted.stderr
-    assert "Atlas install: couldn't read its own steps from http://127.0.0.1:9/install-windows" in (
-        pasted.stderr
+    assert lines(pasted.stdout)[-2] == [
+        "failed",
+        "6",
+        f"couldn't fetch Atlas's code from https://github.com/esoteria-hq/atlas at {MAIN_COMMIT}."
+        " Check the address, and that you can reach it.",
+    ]
+    log = (pc.install_dir / "install.log").read_text(encoding="utf-8")
+    assert f"https://github.com/esoteria-hq/atlas/archive/{MAIN_COMMIT}.zip" in log
+
+
+@pytest.mark.parametrize("flags", [[], ["-Machine"]])
+def test_pasted_where_github_names_no_commit_for_main_it_ends_6_and_fetches_nothing_else(
+    pc: Computer, tmp_path: Path, flags: list[str]
+) -> None:
+    refs = GITHUB_REFS.replace(b" refs/heads/main\n", b" refs/heads/trunk\n")
+
+    with github(tmp_path / "github", refs) as hub:
+        pasted = pc.paste(*flags, script=hub.pasted, ATLAS_INSTALL_PARTS="")
+
+    assert pasted.stdout.splitlines()[-1] == "still open, exit 6", pasted.stdout + pasted.stderr
+    says = (
+        "couldn't find the commit Atlas's main branch is on at"
+        f" {hub.address}/repository.git/info/refs?service=git-upload-pack: GitHub's reply doesn't"
+        " name it."
     )
+    if flags:
+        assert lines(pasted.stdout)[:-1] == [["failed", "6", says]]
+    else:
+        assert f"Atlas install: {says}" in pasted.stderr
+    assert hub.requests == ["/repository.git/info/refs?service=git-upload-pack"]
     assert not (pc.install_dir / ".atlas-install").exists()
 
 
+@pytest.mark.parametrize("flags", [[], ["-Machine"]])
+def test_pasted_where_its_steps_cant_be_fetched_it_says_so_and_ends_6(
+    pc: Computer, flags: list[str]
+) -> None:
+    pasted = pc.paste(*flags, ATLAS_INSTALL_PARTS="https://127.0.0.1:9/install-windows")
+
+    assert pasted.stdout.splitlines()[-1] == "still open, exit 6", pasted.stdout + pasted.stderr
+    says = "couldn't read its own steps from https://127.0.0.1:9/install-windows (common.ps1): "
+    if flags:
+        [failed] = lines(pasted.stdout)[:-1]
+        assert failed[:2] == ["failed", "6"] and failed[2].startswith(says), pasted.stdout
+    else:
+        assert f"Atlas install: {says}" in pasted.stderr
+    assert not (pc.install_dir / ".atlas-install").exists()
+
+
+@pytest.mark.parametrize("address", ["http://127.0.0.1:9/install-windows", "ftp://example.com/x"])
+def test_steps_named_at_an_address_that_isnt_https_are_refused(pc: Computer, address: str) -> None:
+    refused = pc.install("-From", str(pc.source), "-Machine", ATLAS_INSTALL_PARTS=address)
+
+    assert refused.returncode == 6, refused.stdout + refused.stderr
+    assert lines(refused.stdout) == [
+        [
+            "failed",
+            "6",
+            f"won't read its own steps from {address}: ATLAS_INSTALL_PARTS takes an https://"
+            " address or a folder.",
+        ]
+    ]
+    assert not (pc.install_dir / ".atlas-install").exists()
+
+
+def steps_fetching_git_from(folder: Path, url: str, sha256: str | None = None) -> Path:
+    """This checkout's steps with git's download at `url`, and its SHA-256 `sha256` when given:
+    a PC whose git download serves other bytes than Atlas pins."""
+    shutil.copytree(PARTS, folder)
+    code = folder / "code.ps1"
+    text = re.sub(r'(?m)^\$GitUrl = ".*"$', f'$GitUrl = "{url}"', code.read_text())
+    if sha256:
+        text = re.sub(r'(?m)^\$GitSha256 = ".*"$', f'$GitSha256 = "{sha256}"', text)
+    code.write_text(text)
+    return folder
+
+
+def test_a_download_whose_sha256_isnt_the_pinned_one_is_refused_and_nothing_kept(
+    pc: Computer, tmp_path: Path
+) -> None:
+    served = tmp_path / "MinGit.zip"
+    with zipfile.ZipFile(served, "w") as made:
+        made.writestr("cmd/git.exe", "another program")
+    shutil.rmtree(pc.git.parent)
+    steps = steps_fetching_git_from(tmp_path / "steps", served.as_uri())
+
+    refused = pc.install("-From", str(pc.source), "-Machine", ATLAS_INSTALL_PARTS=str(steps))
+
+    assert refused.returncode == 7, refused.stdout + refused.stderr
+    assert lines(refused.stdout)[-1] == [
+        "failed",
+        "7",
+        f"couldn't get git: what {served.as_uri()} served isn't the one Atlas pins, so none of it"
+        " was kept.",
+    ]
+    assert list((pc.install_dir / "git").iterdir()) == []
+
+
+def test_a_download_whose_sha256_is_the_pinned_one_is_unpacked_in_place(
+    pc: Computer, tmp_path: Path
+) -> None:
+    served = tmp_path / "MinGit.zip"
+    with zipfile.ZipFile(served, "w") as made:
+        made.writestr("cmd/git.exe", "git")
+    shutil.rmtree(pc.git.parent)
+    sha256 = hashlib.sha256(served.read_bytes()).hexdigest()
+    steps = steps_fetching_git_from(tmp_path / "steps", served.as_uri(), sha256)
+
+    installed = pc.install("-From", str(pc.source), ATLAS_INSTALL_PARTS=str(steps))
+
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+    assert (pc.git / "git.exe").read_text() == "git"
+    assert [p.name for p in (pc.install_dir / "git").iterdir()] == [GIT_VERSION]
+
+
+# An old PowerShell and Windows 10 on ARM can't be staged on a test PC, so these two ask the check
+# itself.
 def test_an_old_powershell_is_refused_with_its_reason() -> None:
     said = call("system", "(Get-CantRunHere 'Windows_NT' 'AMD64' 22631 ([version]'4.0')) -join '|'")
 
@@ -584,21 +733,6 @@ def test_an_arm_pc_on_windows_10_is_refused_with_its_reason_on_any_test_pc() -> 
 
     assert said.split("|") == ["windows-10-on-arm", WINDOWS_10_ON_ARM]
     assert call("system", "(Get-CantRunHere 'Windows_NT' 'ARM64' 22631 ([version]'5.1'))") == ""
-
-
-def test_a_pinned_download_is_unpacked_only_when_its_sha256_matches(tmp_path: Path) -> None:
-    served = tmp_path / "served.zip"
-    with zipfile.ZipFile(served, "w") as made:
-        made.writestr("uv.exe", "a program")
-    url, sha256 = served.as_uri(), hashlib.sha256(served.read_bytes()).hexdigest()
-    kept, refused = tmp_path / "kept", tmp_path / "refused"
-
-    assert call("common", f"Get-PinnedZip '{url}' '{sha256}' '{kept}'") == ""
-    assert (kept / "unpacked" / "uv.exe").read_text() == "a program"
-    assert call("common", f"Get-PinnedZip '{url}' '{'0' * 64}' '{refused}'") == (
-        f"what {url} served isn't the one Atlas pins, so none of it was kept"
-    )
-    assert not refused.exists()
 
 
 def refused_as_administrator() -> bool:
