@@ -13,8 +13,13 @@ WebFetch meets Auto Review unless every address it reads is, exactly, one a web 
 or one the user wrote in this chat (`web_addresses`). Such an address carries nothing the run
 read: it existed before the run read anything. Any other address (a query string or fragment, a
 page or a host the run put together) goes to the reviewer, which sees the address beside the
-user's words and blocks one carrying what the user didn't ask to send. Exact means host (less
-`www.`), port, path (less a closing slash), query and fragment; http and https count as one.
+user's words and blocks one carrying what the user didn't ask to send. Exact means the request
+the site receives is the same: only the scheme's case is ignored, an address written without a
+scheme is https, and a bare host is the same as its page `/`. A closing slash, `www.`, a closing
+dot after the host, a capital in the host, http for https (or https for an http address) and an
+empty `?` all count as different. Each of them can be chosen per fetch, so each could tell the
+site something: a search steered to `https://evil.example/hub` once made `/hub` followed by as
+many slashes as a letter's code unreviewed, one fetch per letter of what the run read.
 
 - A search returned an address when it is a result's own address, a picture's, or the page a
   picture is on. The rest of a stored result doesn't count: it echoes the words searched, so a
@@ -26,8 +31,9 @@ user's words and blocks one carrying what the user didn't ask to send. Exact mea
   whose work assigned it. An address the user typed carries nothing the run read, whichever run
   opens it. It doesn't count its parent's search results; a page only the parent's search found
   meets the reviewer when a Subagent reads it.
-- An address with a backslash, or a user name before its host, never counts, and names no site an
-  Allow once covers. Chrome reads such an address by the WHATWG URL standard, Python's parser
+- An address with a backslash, a user name before its host, or that Python can't read at all
+  (an unclosed `[`, a full-width `＃` before the host), never counts, and names no site an Allow
+  once covers; one check decides this for both (`as_the_browser_reads`). Chrome reads such an address by the WHATWG URL standard, Python's parser
   doesn't: `https://evil.example\@en.wikipedia.org/wiki/Paris` is the Wikipedia page to Python
   and evil.example to Chrome, which opens it when Atlas fetches through its own browser.
 
@@ -54,3 +60,9 @@ site alone, as for `OpenUrl`.
   now meets the reviewer, which allows a plain read; with no reviewer model the fetch waits on an
   Auto Review card.
 - Links followed from a fetched page meet the reviewer; links from a search don't.
+- A fetch of an address the search found written a little otherwise (with a closing slash, over
+  http, without `www.`) meets the reviewer, which allows a plain read.
+- A narrow channel stays, accepted: which of the found and typed addresses Atlas fetches, and
+  whether it fetches at all, are choices an injected email can steer and the sites can see. A
+  site learns a few bits per fetch at most, and only from addresses a search returned or the user
+  wrote, never a text of its choosing. Closing it would mean reviewing every fetch.
