@@ -197,7 +197,8 @@ function taughtCount(path: string, field: string): { taught(): number; count(): 
   };
 }
 
-/** The presses taught as each press asks as its key goes down (the first three that heard words). */
+/** The presses taught as each press asks as its key goes down (the first three that heard words
+ * count). */
 export const pressesTaught = (path = PATH) => taughtCount(path, "presses_taught");
 
 /** The answers that said how to ask more (FIX-SPEC-PILL P22): the first three do. */

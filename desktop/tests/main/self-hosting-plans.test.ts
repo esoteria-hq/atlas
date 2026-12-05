@@ -287,7 +287,8 @@ describe("signing a program in to the plan", () => {
 /** Windows's own tar on a PC, where Git's GNU tar may come first on the Path. */
 const TAR = WINDOWS ? win32.join(process.env["SystemRoot"] ?? "", "System32", "tar.exe") : "tar";
 
-/** Runs a program to its end in `home`: the system's own, tar among them (Windows's own on a PC). */
+/** Runs a program to its end in `home`: the system's own, tar among them (Windows's own on a
+ * PC). */
 const runIn =
   (at: string) =>
   (program: string, args: readonly string[]): Promise<number | null> =>
