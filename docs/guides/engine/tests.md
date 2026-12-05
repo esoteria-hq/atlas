@@ -39,7 +39,11 @@ How the engine's tests are laid out and run: the throwaway `ATLAS_HOME` and its 
 
 - A test waiting for the engine waits for what it needs, failing only on a hang: `until` and
   every wait helper give up after `HANG_GUARD` (`tests/waits.py`, two minutes), never a
-  budget sized to the normal case, which a machine busy with parallel suites outruns. A test that
+  budget sized to the normal case, which a machine busy with parallel suites outruns. `until`
+  fails naming its check (a lambda's source, or a function's name, with where it is), and a
+  `Hold` nobody releases by then lets its work go on and fails the test's later `release`. A
+  change can't add a local `until` or a deadline loop of its own beside it
+  (`scripts/hand_rolled_waits.py`); older loops go as their lines change. A test that
   something doesn't happen asserts `quiet_for(seconds, check)` (true when nothing came; the fake
   Mac's `asks_nothing_for`), or counts a loop's `Passes`; where time is the subject it moves
   `MovableClock`. `fake_openai.late(seconds, when=)` makes a request arrive late, as load does.
