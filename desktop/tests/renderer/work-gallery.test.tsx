@@ -1,8 +1,8 @@
 // `Start something` (FIX-SPEC-AREAS 4.3, A-R9 to A-R12): the order (pinned, new, used, table, one
-// that needs an app last); tabs only for kinds with a listed starter; four pins at most and `P` pins;
-// a starter whose skill is absent is nowhere; no skill's name reaches the DOM or a name; one list,
-// a row a start, in the page's right column; over 24 starters the `Find` field, the first 12 and
-// `All N`.
+// that needs an app last); tabs only for kinds with a listed starter; `P` pins (four at most:
+// work-starts-read); a starter whose skill is absent is nowhere; no skill's name reaches the DOM or
+// a name; one list, a row a start, in the page's right column; over 24 starters the `Find` field,
+// the first 12 and `All N`.
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
@@ -10,7 +10,6 @@ import { describe, expect, it } from "vitest";
 import { AREAS, areaById, type ListedStarter } from "../../src/renderer/app/work/areas";
 import { StartGallery } from "../../src/renderer/app/work/StartGallery";
 import { lastUsedAt, orderStarters, skillOfDoc } from "../../src/renderer/app/work/starter-order";
-import { MOST_PINS, togglePin } from "../../src/renderer/app/work/starter-pins";
 import { createNavigator, NavigatorContext } from "../../src/renderer/store/nav";
 import { engineSkill } from "./fake-skills";
 import { engineWith, open } from "./work-fixtures";
@@ -54,35 +53,18 @@ describe("the gallery's order (A-R12)", () => {
     expect(ordered.map((one) => one.id)).toEqual(["f", "d", "e", "c", "a", "b"]);
   });
 
-  it("counts a start made here or a document its skill wrote as used, never by title", () => {
+  it("counts a chat started with it or a document its skill wrote as used, never by title", () => {
     const docs = [
       { at: "2026-11-10T10:00:00Z", skillId: "bundled:prospecting" },
       { at: "2026-11-12T10:00:00Z", skillId: "prospecting" },
       { at: "2026-11-13T10:00:00Z", title: "prospecting" },
     ];
     expect(skillOfDoc(docs[0] ?? {})).toBe("prospecting");
-    expect(lastUsedAt({ id: "prospecting", skill: "prospecting" }, [], docs)).toBe(
+    expect(lastUsedAt({ id: "prospecting", skill: "prospecting" }, new Map(), docs)).toBe(
       Date.parse("2026-11-12T10:00:00Z"),
     );
-    const here = [
-      {
-        id: "r",
-        area: "sales" as const,
-        starterId: "prospecting",
-        words: "",
-        session: null,
-        at: 9e12,
-      },
-    ];
-    expect(lastUsedAt({ id: "prospecting", skill: "prospecting" }, here, docs)).toBe(9e12);
-  });
-
-  it("keeps four pins at most: a fifth is refused", () => {
-    let pins = {};
-    for (const id of ["a", "b", "c", "d"]) pins = togglePin(pins, "sales", id);
-    expect(MOST_PINS).toBe(4);
-    expect(togglePin(pins, "sales", "e")).toBe(pins);
-    expect(togglePin(pins, "sales", "a")).toEqual({ sales: ["b", "c", "d"] });
+    const chats = new Map([["prospecting", 9e12]]);
+    expect(lastUsedAt({ id: "prospecting", skill: "prospecting" }, chats, docs)).toBe(9e12);
   });
 });
 
@@ -125,13 +107,15 @@ describe("on the page", () => {
   });
 
   it("pins the focused starter with P and leads with it, its pin mark named", async () => {
-    const { user } = await open(engineWith(), "Operations");
+    const engine = engineWith();
+    const { user } = await open(engine, "Operations");
     const tile = await within(main()).findByRole("button", { name: "Two vendors compared" });
     // Keyboard-led, as after a Tab: a key that is not lit does nothing from a key (STOP-LINE).
     await user.keyboard("{Tab}");
     tile.focus();
     await user.keyboard("p");
     await waitFor(() => expect(titles()[0]).toBe("Two vendors compared"));
+    expect(engine.starts.pins.get("operations")).toEqual(["vendor-risk"]);
     expect(
       within(grid()).getAllByRole("button")[0]?.querySelector("[aria-label='Pinned']"),
     ).not.toBeNull();

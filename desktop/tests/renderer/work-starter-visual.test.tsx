@@ -250,14 +250,7 @@ describe("no type under 11 px in the areas or Make (M-12)", () => {
 });
 
 describe("what a start last made (V-R5)", () => {
-  const record = (session: string, starterId = "prospecting") => ({
-    id: session,
-    area: "sales" as const,
-    starterId,
-    words: "Find me CFOs",
-    session,
-    at: 1,
-  });
+  const record = (session: string, starter = "prospecting") => ({ id: session, starter });
   const doc = (session: string, at: string, line = "First line") => ({
     title: "A doc",
     line,
@@ -273,7 +266,7 @@ describe("what a start last made (V-R5)", () => {
     created_at: created,
   });
 
-  it("reads only the chats this starter opened here", () => {
+  it("reads only the chats started with this starter", () => {
     const started = [record("s1"), record("s2", "cold-outreach")];
     expect(lastMadeOf("prospecting", started, [doc("s2", "2026-11-12T10:00:00Z")], [])).toBeNull();
     expect(lastMadeOf("prospecting", started, [doc("s1", "2026-11-12T10:00:00Z")], [])).toEqual({
@@ -304,7 +297,7 @@ describe("what a start last made (V-R5)", () => {
     ).toBe("lines");
   });
 
-  it("is nothing with no start made here", () => {
+  it("is nothing with no chat started with it", () => {
     expect(lastMadeOf("prospecting", [], [doc("s1", "2026-11-12T10:00:00Z")], [])).toBeNull();
   });
 });

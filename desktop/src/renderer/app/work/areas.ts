@@ -224,13 +224,14 @@ export const skillName = (skill: Pick<SkillView, "name">) => skill.name;
 
 const connectorId = (c: Connector) => c.connector ?? c.id;
 
-/** The area's starters this profile can list, in table order: only those whose skill is in
+/** Of an area's starters (`rows`, area-starts.ts), the ones this profile can list, in their order:
+ * only those whose skill is in
  * `skills`, enabled and with no problem. One that needs an app of a category no connected app is
  * of cannot run; its `needsName` is the first app of that category the profile can connect, else
  * the category's name. One that needs a single app cannot run until that app is connected; one
  * whose app the profile does not offer at all is not listed. */
 export function startersFor(
-  area: Area,
+  rows: readonly Starter[],
   skills: readonly SkillState[],
   connectors: readonly Connector[],
 ): ListedStarter[] {
@@ -238,7 +239,7 @@ export function startersFor(
     skills.filter((s) => s.enabled === true && s.problem === null).map(skillName),
   );
   const listed: ListedStarter[] = [];
-  for (const starter of area.starters) {
+  for (const starter of rows) {
     if (!healthy.has(starter.skill)) continue;
     if (starter.app) {
       const mine = connectors.filter((c) => connectorId(c) === starter.app);

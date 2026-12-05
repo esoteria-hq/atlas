@@ -113,7 +113,6 @@
     "src/renderer/app/views/ViewCard.tsx": 3,
     "src/renderer/app/views/ViewPane.tsx": 1,
     "src/renderer/app/work/Noticed.tsx": 1,
-    "src/renderer/app/work/starter-new.ts": 1,
     "src/renderer/app/work/WorkPage.tsx": 1
   }
 }

@@ -16,7 +16,14 @@ import { useEngine } from "../../api/engine-context";
 import { allPublishedQuery } from "../../api/published-files";
 import { useNavigator } from "../../store/nav";
 import { MADE_GROUP, openPiece, piecesForPalette } from "../make";
-import { DRAWN, isAreaId, needsApp, startersFor, useStartStarter } from "../work";
+import {
+  DRAWN,
+  isAreaId,
+  needsApp,
+  startersFor,
+  useEveryAreaStarts,
+  useStartStarter,
+} from "../work";
 import { EVERY_PAGE } from "./nav";
 import type { PaletteRow } from "./palette-rows";
 
@@ -52,8 +59,9 @@ function useStarterRows(): PaletteRow[] {
   const skills = useSkills().data ?? [];
   const connectors = useConnectors().data?.connectors ?? [];
   const start = useStartStarter();
+  const startsOf = useEveryAreaStarts(DRAWN);
   return DRAWN.flatMap((area) =>
-    startersFor(area, skills, connectors).map((starter) => ({
+    startersFor(startsOf(area).starters, skills, connectors).map((starter) => ({
       key: `starter:${starter.id}`,
       group: "Atlas does" as const,
       label: starter.title,

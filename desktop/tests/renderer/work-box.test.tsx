@@ -2,7 +2,7 @@
 // word; `Anything` sends the words alone; a chosen starter sends its words then the user's; Escape
 // returns the key to `Anything`; out of reach the box waits with its line; the keycaps step aside
 // while a card is lit; a starter that acts in another app fills the box and starts nothing until
-// Return, which sends its sentence once. (What a start records: work-started-here.test.ts.)
+// Return, which sends its sentence once.
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { FakeEngine } from "./fake-engine";

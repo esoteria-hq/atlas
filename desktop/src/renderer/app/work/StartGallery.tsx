@@ -7,7 +7,7 @@
 // `skill.list` answers, one row of breathing cells. A whole starter that only reads starts on the
 // press; an unfinished one, or one that acts in another app, goes into the box (S-6).
 import { type ReactNode, useState } from "react";
-import type { ArtifactView } from "../../../contract/generated";
+import type { ArtifactView, SessionListEntry } from "../../../contract/generated";
 import type { Connector } from "../../api/connectors";
 import type { DocSummary } from "../../api/documents";
 import { SectionLabel, SKELETON_AFTER_MS, Tabs } from "../../components/page";
@@ -19,7 +19,6 @@ import { SIDE_CARD } from "./board";
 import { type Area, type ListedStarter, starterMark } from "./areas";
 import { connectorCategory } from "../connectors";
 import { ConnectTile, connectTilesFor } from "./ConnectTile";
-import type { StartedHere } from "./started-here";
 import { lastMadeOf } from "./starter-order";
 import type { Subject } from "./starter-subject";
 import { StarterSearch, filterStarters } from "./StarterSearch";
@@ -48,7 +47,7 @@ export function StartGallery({
   connectors,
   invitedOnBoard = NONE_INVITED,
   documents,
-  started = [],
+  chats = [],
   files = [],
   subjectOf = () => null,
   pinned,
@@ -66,8 +65,8 @@ export function StartGallery({
   /** The apps the board already invites the user to connect: no connect tile repeats them. */
   invitedOnBoard?: ReadonlySet<string>;
   documents: readonly DocSummary[];
-  /** The starts made on this page, and every published file: what a start last made (V-R5). */
-  started?: readonly StartedHere[];
+  /** The user's chats, and every published file: what a start last made (V-R5). */
+  chats?: readonly Pick<SessionListEntry, "id" | "starter">[];
   files?: readonly ArtifactView[];
   /** A start's true subject today (starter-subject.ts). */
   subjectOf?: (starterId: string) => Subject | null;
@@ -151,7 +150,7 @@ export function StartGallery({
             pinned={pinned.includes(one.id)}
             isNew={isNew(one.id)}
             app={appOf(one)}
-            made={lastMadeOf(one.id, started, documents, files)}
+            made={lastMadeOf(one.id, chats, documents, files)}
             subject={subjectOf(one.id)}
             waits={waits}
             onStart={() => press(one)}

@@ -31,7 +31,6 @@ import { type Area, BUSINESS, type ListedStarter, starterMark } from "./areas";
 import { useStartHere } from "./AreaBox";
 import { RunningBar, runningTitle, useWorking } from "./board/RunningBar";
 import { useStartStarter } from "./start";
-import { useStartedHere } from "./started-here";
 import { useStartOrder } from "./use-start-order";
 import { type AreaView, useAreas } from "./use-area";
 import {
@@ -216,12 +215,11 @@ function AreaCard({
   waits: boolean;
 }) {
   const navigator = useNavigator();
-  const started = useStartedHere(area.id);
   const chats = useStore(useChatStores().sessions.$sessions).sessions.filter(
     (chat) => chat.area === area.id,
   );
   const { working, progress } = useWorking(chats.map((chat) => chat.id));
-  const { ordered, opened } = useStartOrder(area, view.starters, started);
+  const { ordered } = useStartOrder(area, view.starters);
   const startHere = useStartHere(area);
   const startStarter = useStartStarter();
   const starts = ordered.filter((one) => one.canRun).slice(0, MOST_STARTS);
@@ -233,7 +231,6 @@ function AreaCard({
   // for more words or acts in another app opens a new chat with its words, as ⌘K's starts do.
   const press = (starter: ListedStarter) => {
     if (waits) return;
-    opened(starter.id);
     if (starter.whole && !starter.acts) startHere(starter.say, starter.id);
     else startStarter(starter, area.id);
   };

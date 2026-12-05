@@ -31,6 +31,7 @@ import { useNavigator } from "../../store/nav";
 import { useKeysWait, useReachNow } from "../../store/reach";
 import { ConnectMail, HomeMore, HomeSection, useConnectFirstRun } from "../home";
 import { NeedsList } from "../needs/NeedsList";
+import { useChatStores } from "../session";
 import { $comingBackTo, focusFree, rowLeftDrawn } from "../shell/keep-place";
 import { useScreenMeta } from "../shell/screen-meta";
 import { TRAIL_ROWS, TrailRow } from "../trail";
@@ -50,7 +51,6 @@ import { SHELF } from "./board/board-words";
 import { nextFor } from "./next-moves";
 import { CARD_WIDTH, Noticed } from "./Noticed";
 import { StartGallery } from "./StartGallery";
-import { useStartedHere } from "./started-here";
 import { subjectOf } from "./starter-subject";
 import { useArea } from "./use-area";
 import { useStartOrder } from "./use-start-order";
@@ -105,7 +105,7 @@ function AreaPage({ area }: { area: Area }) {
   const field = useRef<HTMLTextAreaElement>(null);
   const [box, setBox] = useState<BoxState>(EMPTY_BOX);
   const startHere = useStartHere(area);
-  const started = useStartedHere(area.id);
+  const chats = useStore(useChatStores().sessions.$sessions).sessions;
   const boardReads = useBoardReads({ area, view });
   const boardHolds = holdsOf(boardReads);
   // The end review, Finance 1: with the board's `Money` shelf drawn, the account carries no money;
@@ -123,7 +123,7 @@ function AreaPage({ area }: { area: Area }) {
   const acts = view.acts.slice(0, MOST_DONE);
   const moves = nextFor(area, suggestionsRead.data ?? [], view.starters);
   const openings = [moves.opening, ...moves.waiting].filter((one) => one !== null);
-  const starts = useStartOrder(area, view.starters, started);
+  const starts = useStartOrder(area, view.starters);
   const ordered = starts.ordered;
   const choices = ordered.filter((one) => one.canRun && !one.whole);
   // R209: first run is the whole profile's, by Home's own test, never one area's.
@@ -158,7 +158,6 @@ function AreaPage({ area }: { area: Area }) {
    * box's frame is not whole in view, the page glides to its top, so the press is seen to fill it
    * (DESIGN-ROUND-START-TILES 7.7, Ruling A). Focus itself never scrolls (A-R4's guard). */
   const choose = (starter: ListedStarter) => {
-    starts.opened(starter.id);
     setBox(boxWith(starter));
     nextFrame(() => {
       const el = field.current;
@@ -171,7 +170,6 @@ function AreaPage({ area }: { area: Area }) {
     });
   };
   const start = (starter: ListedStarter) => {
-    starts.opened(starter.id);
     startHere(starter.say, starter.id);
   };
   if (needsRead.failed)
@@ -296,7 +294,7 @@ function AreaPage({ area }: { area: Area }) {
             connectors={connectors}
             invitedOnBoard={invitedOnBoard}
             documents={documents}
-            started={started}
+            chats={chats}
             files={boardReads.files}
             subjectOf={(id) => subjectOf(id, boardReads)}
             pinned={starts.pinned}
