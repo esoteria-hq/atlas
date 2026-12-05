@@ -51,6 +51,9 @@ class SendingAccount:
 
 @dataclass(frozen=True)
 class Email:
+    """One email of a sequence: `subject` is empty on a follow-up in the same thread, and Instantly
+    waits `then_wait_days` after it before the next."""
+
     subject: str
     text: str
     then_wait_days: int

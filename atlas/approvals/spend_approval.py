@@ -21,6 +21,8 @@ from atlas.store import passkeys
 from atlas.store.approvals import Card, DecidedBy, JsonObject
 from atlas.store.site_buttons import site_amount, site_cancels, site_pays
 
+# Seconds: long enough for Touch ID and a second try, short enough that a signature is of this
+# moment.
 CHALLENGE_LASTS = 300.0
 NOT_SIGNED = "Your passkey didn't sign this purchase, so nothing was paid. Approve it again."
 CHANGED = "This purchase changed since you approved it, so nothing was paid. Approve it again."

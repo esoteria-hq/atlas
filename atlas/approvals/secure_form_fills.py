@@ -18,6 +18,7 @@ from atlas.secure_form_fields import FieldKind, FormTarget
 from atlas.store import tasks
 from atlas.store.secure_forms import FieldOutcome, SecureForm
 
+# Seconds a missed field's value stays held for a remap.
 REMAP_WINDOW = 300.0
 
 _REMAPPABLE = frozenset(

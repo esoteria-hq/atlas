@@ -23,6 +23,9 @@ class FoundEmail:
 
 @dataclass(frozen=True)
 class Matched:
+    """Each person's email in the order asked, and the credits Apollo said the call spent (None when
+    it didn't say)."""
+
     found: list[FoundEmail]
     credits: float | None
 

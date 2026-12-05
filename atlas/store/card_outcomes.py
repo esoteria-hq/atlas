@@ -10,6 +10,10 @@ from atlas.card_kinds import CardKind, facts
 from atlas.store import approvals, screen_endings, screen_hand_overs
 from atlas.store.approvals import Card
 
+# working: approved and under way, or in the user's hands. went: done or handed to the provider.
+# handed_back: the user took it to send and handed it back, unconfirmed. saved: kept in Drafts.
+# withdrawn: by Atlas. denied: the user's no to a held action. dismissed: their no to any other
+# card. cant_tell: Atlas can't tell whether it went.
 type OutcomeState = Literal[
     "waiting",
     "working",

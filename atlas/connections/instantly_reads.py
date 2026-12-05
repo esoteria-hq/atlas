@@ -60,6 +60,7 @@ class Variant:
 
 @dataclass(frozen=True)
 class Step:
+    # Days Instantly waits after this email before the next one.
     wait_days: float
     variants: tuple[Variant, ...]
 

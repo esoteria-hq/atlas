@@ -23,11 +23,14 @@ from atlas.store.users_name import users_name
 
 logger = logging.getLogger(__name__)
 
+# Seconds after an answer was lost before Atlas looks for the order among the supplier's.
 LOOK_AGAIN_AFTER = 60.0
 MOST_ASKS = 2
 ABSENT_LOOKS = 3
 LOOK_SLOWLY_AFTER = 15 * 60.0
 LOOKED_FOR = 24 * 3600.0
+# Seconds after an order is placed, and then between looks, that its mailboxes' readiness is looked
+# at.
 READY_LOOK_AFTER = 60.0
 _LOST = (
     " The mailbox order's answer was lost, so Atlas is checking whether it went through before it"

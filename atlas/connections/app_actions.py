@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from atlas.connections.reach import Reach
 from atlas.integrations.app_actions import AppAction
 
+# Seconds a connection's actions are kept before they are read again.
 KEPT_FOR = 3600.0
 
 

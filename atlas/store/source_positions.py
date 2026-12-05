@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 from atlas.store.db import transaction
 
+# A position read again only when its app tells Atlas of a change, never on a timer.
 UNTIL_WOKEN = 253402300799.0
 
 

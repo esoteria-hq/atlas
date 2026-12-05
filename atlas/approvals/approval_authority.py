@@ -43,6 +43,8 @@ def reconnect_first(lost_app: str) -> str:
 
 
 def click_only(kind: CardKind, payload: JsonObject) -> bool:
+    """Whether the card waits for the user's click, never a spoken approve: its kind is click-only,
+    or it spends whatever its kind."""
     return facts(kind).click_only or spend_approval.charge_of(kind, payload) is not None
 
 

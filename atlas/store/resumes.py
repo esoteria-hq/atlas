@@ -9,6 +9,7 @@ from atlas.store.db import transaction
 
 LOST_PLACE = "checkpoint"
 TRIES = 3
+# Seconds before the first try; each later one waits four times as long.
 FIRST_WAIT = 60.0
 STALE_AFTER = 86400.0
 GAVE_UP = "Atlas lost its place on this and couldn't pick it up again. Ask again to start over."

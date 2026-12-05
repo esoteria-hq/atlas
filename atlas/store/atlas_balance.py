@@ -10,6 +10,7 @@ from atlas.store.db import transaction
 
 type EntryKind = Literal["grant", "hold", "charge", "release"]
 
+# Millionths of a dollar in a cent.
 CENT = 10_000
 
 

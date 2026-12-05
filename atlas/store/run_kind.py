@@ -46,9 +46,13 @@ type KindName = Literal[
 class RunKind:
     name: KindName
     toolset: str
+    # A Subagent's or background run's type (`tasks.subagent_type`); None for the rest.
     subagent_type: str | None = None
     subagent: bool = False
+    # Atlas's own sealed jobs: only their own tools, no memory review or title, in no list of tasks.
     sealed: bool = False
+    # The user's chat or their reply on a card or a brief: the only runs where a skill is saved or
+    # reset.
     own_conversation: bool = False
     never_asks: bool = False
     drives_the_screen: bool = False
@@ -58,6 +62,7 @@ class RunKind:
     users_chat: bool = False
     # A Round's work brings no cards (docs/adr/2026-10-19-atlas-does-rounds-not-routines.md).
     brings_cards: bool = True
+    # Work Atlas started from what it noticed: it does what it may, then shows it.
     nobody_asked: bool = False
 
     @property
@@ -135,9 +140,11 @@ class Run:
     one's request, nowhere."""
 
     trigger: Trigger | None = None
+    # The root task's trigger; a Subagent's is the run that assigned it.
     root_trigger: Trigger | None = None
     started_by: Origin | None = None
     users_words: bool = False
+    # The root task's session source; None for a session no longer stored.
     session: Source | None = None
     subagent: bool = False
     subagent_type: str | None = None

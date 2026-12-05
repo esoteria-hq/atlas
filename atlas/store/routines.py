@@ -32,6 +32,7 @@ class Routine:
     timing: str | None = None
     early_minutes: int | None = None
     late_minutes: int | None = None
+    # What it does in plain words, as the app shows it; None until one is written.
     description: str | None = None
 
     @property

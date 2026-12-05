@@ -27,6 +27,8 @@ UNKNOWN_SPEND = (
 
 
 def warnings(payload: JsonObject) -> list[str]:
+    """What the user should know before approving: a balance the app wouldn't say, an estimate over
+    the balance, or more than the app's `actions` left (Clay's is a plan limit no top-up lifts)."""
     if payload["work"] == app_spends.WORK:
         return app_spends.warnings(payload)
     app, balance = str(payload["app"]), payload.get("balance")

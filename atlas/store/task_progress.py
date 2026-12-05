@@ -19,6 +19,8 @@ OUTAGE_FIRST_WAIT_SECONDS = 60.0
 OUTAGE_MOST_WAIT_SECONDS = 600.0
 OUTAGE_SECONDS = 86_400.0
 SOMEONE_WAITING = frozenset({"chat", "compose"})
+# The fraction longer than Retry-After a wait may be, so tasks refused together don't all come back
+# at once.
 ASKED_WAIT_SPREAD = 0.1
 PLAN_RESET_SPREAD = 60.0
 
@@ -89,7 +91,8 @@ def defer(
     jitter: Callable[[], float] = random.random,
 ) -> bool:
     """Set the task's failed model call to be tried again later; True when it is, False when the
-    task no longer owns its run or its tries are used up, which pauses it `provider-exhausted`."""
+    task no longer owns its run or its tries are used up, which pauses it `provider-exhausted`.
+    The wait is never shorter than `asked`, the API's Retry-After in seconds."""
     policy = execution_policy()
     tries = policy.model_api_attempts if most is None else min(most, policy.model_api_attempts)
     with transaction(database):

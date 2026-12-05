@@ -74,6 +74,8 @@ def over_limit(me: Json, amount: Json) -> str | None:
 
 
 def spend_ask(payload: JsonObject, *, test: bool) -> Json:
+    """Link's spend request for the purchase card's payload: the amount in minor units, and a
+    context of at least 100 characters."""
     amount = cast(Json, payload["amount"])
     currency = str(amount["currency"]).lower()
     return {

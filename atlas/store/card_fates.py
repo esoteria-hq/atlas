@@ -8,22 +8,30 @@ from atlas.store import card_expiry, execution_cards
 from atlas.store.card_outcomes import THE_USERS_NO, OutcomeState
 
 type Fate = Literal[
+    # A draft saved to the user's Drafts counts as acted on as written.
     "acted as written",
     "acted after edits",
     "answered",
+    # A Result: a rule, permission level or Auto Review let it go with nobody deciding.
     "went by itself",
     "dismissed",
     "set aside",
+    # On screen, then left: ended unanswered, a Finding faded, or still waiting a day later.
     "seen and left",
+    # Ended unanswered and never on screen: it teaches nothing.
     "never seen",
+    # The user wrote on its thread themselves while it waited.
     "handled elsewhere",
+    # Approved, and nothing went.
     "failed",
     "withdrawn by Atlas",
     "waiting",
     "no card",
+    # Nothing brought, and the user then wrote on that thread themselves.
     "missed",
 ]
 
+# Seconds a card may wait after it was first seen before it reads as seen and left.
 LEFT_AFTER = 24 * 3600.0
 
 type Withdrawn = Literal["moved on", "unanswered", "by Atlas"]

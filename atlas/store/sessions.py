@@ -96,6 +96,8 @@ class Message:
     tool_call_id: str | None = None
     tool_name: str | None = None
     display_metadata: DisplayMetadata = DisplayMetadata()
+    # Compression's summary of the messages before it: a `user` message sent ahead of every other
+    # active one, never shown to the user.
     summary: bool = False
     # Assistant: the model that wrote `reasoning_items`, the only one they are sent back to.
     reasoning_model: str | None = None

@@ -18,6 +18,7 @@ _UNDECIDED = (
     "reported_at=CASE WHEN decision IS NULL THEN reported_at ELSE excluded.reported_at END,"
     "decision=NULL,reason='',decided_at=NULL"
 )
+# Seconds after a Coordinator run failed before the next one starts.
 RETRY_AFTER = 300.0
 
 

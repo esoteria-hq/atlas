@@ -484,6 +484,7 @@ def paused_sharing(
 
 
 def cited_resources(database: sqlite3.Connection, connection_id: str, prefix: str) -> list[str]:
+    """Most recently updated first, at most 100: targets to read, never authority to read them."""
     rows = database.execute(
         "SELECT DISTINCT json_extract(ref.value,'$.resource') FROM open_items AS item, "
         "json_each(item.sources_json) AS ref WHERE item.status='open' "

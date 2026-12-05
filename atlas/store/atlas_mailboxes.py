@@ -33,6 +33,7 @@ class Order:
     problem: str | None
     mailboxes_charged: int | None
     domains_charged: int | None
+    # The quote's priced lines it is charged within; None for an order begun before they were kept.
     lines: list[dict[str, object]] | None = None
     told_not_ready: bool = False
 

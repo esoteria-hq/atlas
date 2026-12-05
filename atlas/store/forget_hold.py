@@ -8,6 +8,7 @@ from contextlib import contextmanager
 from atlas import paths
 from atlas.file_locks import LockFile, Mode
 
+# Seconds Forget everything waits for the lock before it takes it for another Forget everything's.
 PATIENCE = 0.25
 
 

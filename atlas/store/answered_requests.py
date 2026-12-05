@@ -15,6 +15,8 @@ type Outcome = Literal["done", "refused"]
 @dataclass(frozen=True)
 class Accepted:
     method: str
+    # An HMAC of the method and its params, never the params themselves; empty once Forget
+    # everything ran.
     fingerprint: str
     # None while running or cut off (docs/adr/2026-11-09-one-request-key-per-user-intent.md).
     outcome: Outcome | None
