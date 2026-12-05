@@ -1,4 +1,4 @@
-"""The cards the rep dismissed (GLOSSARY: Card attention), which What Atlas did lists, each with
+"""The cards the user dismissed, which What Atlas did lists, each with
 Bring back: an Atlas card, or an approval card dismissed on its own. An approval card a result's
 Dismiss took with it is kept against that result and comes back with it. An Atlas card Atlas
 withdrew itself (its ask already done or no longer applying) keeps Atlas's reason."""

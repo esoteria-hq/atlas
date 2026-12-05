@@ -33,7 +33,7 @@ MOST_MEETING_KEYTERMS = 12
 @dataclass(frozen=True)
 class MeetingTranscript:
     turns: list[Json]
-    # The mic heard the far end coming back through the user's speakers (GLOSSARY, Speaker bleed).
+    # The mic heard the far end coming back through the user's speakers.
     speaker_bleed: bool = False
 
 

@@ -1,4 +1,4 @@
-"""MCP App cards over the socket (GLOSSARY: MCP App card): `mcp_app.list`, the `mcp_app.card` event
+"""MCP App cards over the socket: `mcp_app.list`, the `mcp_app.card` event
 and `mcp_app.call_tool`, the tool calls an app makes. A call runs only
 after the user's click in the app, only for a tool its connection has switched on, and only when
 Atlas's own check of the effect (the one the model's calls get, `mcp_effects`) reads it as a read;

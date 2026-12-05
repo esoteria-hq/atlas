@@ -1,4 +1,4 @@
--- Each approved card Atlas checks before asking (a checked send, GLOSSARY.md): its latest try,
+-- Each approved card Atlas checks before asking (a checked send): its latest try,
 -- when it began and when it ended (Atlas stopped waiting for its answer; null while it is under
 -- way or when the engine stopped during it), which a stamped send may still land up to
 -- `checked_sends.LANDS_WITHIN` after; whether Atlas couldn't tell whether it went, so the user is

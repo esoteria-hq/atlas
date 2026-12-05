@@ -19,7 +19,7 @@ its checkpoint couldn't be saved) starts from what the turn said, every message 
 stored ones since the turn's first, so it never says it again (`_Turn.so_far`); any other run
 starts afresh. While it works, its Status line says what it is doing: what its last SetStatus
 set, else a phrase for the kind of step it runs (a message or reaction leaves it as it is); the
-run's end clears it (GLOSSARY: Status line). A Compose press shows only its result, with the
+run's end clears it. A Compose press shows only its result, with the
 Status line from its steps while it works (`status_lined`)."""
 
 import sqlite3

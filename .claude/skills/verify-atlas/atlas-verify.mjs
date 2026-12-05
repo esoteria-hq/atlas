@@ -28,7 +28,6 @@ import { engineCall } from "./engine-rpc.mjs";
 import { alive, relaunched, stopGroup } from "./processes.mjs";
 import { filesSetting, standInRefusal } from "./stand-in-home.mjs";
 import { buildDesktop, failedStarts, freePort, runFolders, setUpStep } from "./start-up.mjs";
-import { startWebsite } from "./website.mjs";
 import { VERIFY_HELPER_ENV, writeKeyHelper } from "./key-helper.mjs";
 import { seed } from "./seed.mjs";
 import { explore } from "./explore-run.mjs";
@@ -51,8 +50,7 @@ const TOKEN = "dev";
 // address (`http://127.0.0.1:8700/oauth/callback`), `atlas serve`'s own default.
 const KEPT = join(RUNS, "kept");
 const KEPT_PORT = 8700;
-// What `rpc` and the health check present: the engine's token, or in a website run a desktop
-// Device's key at the gateway.
+// What `rpc` and the health check present: the engine's token, or an installed engine's key.
 let key = TOKEN;
 const { values: flags, positionals } = parseArgs({
   allowPositionals: true,
@@ -72,8 +70,6 @@ const { values: flags, positionals } = parseArgs({
     "no-build": { type: "boolean", default: false },
     onboarding: { type: "boolean", default: false },
     fixture: { type: "string" },
-    website: { type: "boolean", default: false },
-    plan: { type: "string", default: "free" },
     "cloud-binding": { type: "string" },
     keep: { type: "string" },
     installed: { type: "string" },
@@ -128,8 +124,7 @@ const readState = (dir = runDir()) => {
     dir,
     ...JSON.parse(readFileSync(join(dir, "state.json"), "utf8")),
   };
-  if (state.website) websiteAt = state.website;
-  if (state.website || state.installed) key = state.key;
+  if (state.installed) key = state.key;
   // A first launch's engine is the one its installer set up, once it has.
   const firstEngine = state.firstLaunch ? firstLaunchEngine(state) : null;
   if (firstEngine) {
@@ -203,13 +198,8 @@ const health = async (port) =>
 const rpc = (port, method, params, timeoutMs) =>
   engineCall({ port, key, method, params, timeoutMs });
 
-/** The main window: the built renderer's page without a hash (the capsule's is #capsule); in a
- * website run, the website's page (anything at its address but the fake Google's). */
-let websiteAt = null;
-const isMain = (url) =>
-  websiteAt
-    ? url.startsWith(websiteAt) && !url.startsWith(`${websiteAt}/fake-google`)
-    : url.startsWith("file://") && url.endsWith("/out/renderer/index.html");
+/** The main window: the built renderer's page without a hash (the capsule's is #capsule). */
+const isMain = (url) => url.startsWith("file://") && url.endsWith("/out/renderer/index.html");
 
 async function targets(cdpPort) {
   return (
@@ -271,13 +261,11 @@ async function keptPortFree() {
 }
 
 async function up() {
-  if (flags["cloud-binding"] && (flags.fixture || flags.website))
-    fail("choose a live cloud binding or a scripted/website fixture");
-  if (flags["as-rep"] && flags.website)
-    fail("--as-rep is for the desktop app: a website run drives Chrome, which has no developer mode");
+  if (flags["cloud-binding"] && flags.fixture)
+    fail("choose a live cloud binding or a scripted fixture");
   if (flags.keep !== undefined) {
-    if (flags.fixture || flags.website || flags["cloud-binding"])
-      fail("--keep is for real accounts: run it without a fixture, --website or --cloud-binding");
+    if (flags.fixture || flags["cloud-binding"])
+      fail("--keep is for real accounts: run it without a fixture or --cloud-binding");
     if (!/^[a-z0-9][a-z0-9-]{0,40}$/.test(flags.keep))
       fail("--keep takes a short name: lowercase letters, digits and dashes");
     await keptPortFree();
@@ -286,8 +274,8 @@ async function up() {
   const id = `${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}-${process.pid}`;
   const dir = join(RUNS, id);
   if (flags.installed !== undefined) {
-    if (flags.fixture || flags.website || flags.keep !== undefined || flags["cloud-binding"])
-      fail("--installed drives the installer's own engine: no fixture, --website, --keep or binding");
+    if (flags.fixture || flags.keep !== undefined || flags["cloud-binding"])
+      fail("--installed drives the installer's own engine: no fixture, --keep or binding");
     runFolders(dir, process.env.ATLAS_VERIFY_SHARED);
     const building = buildDesktop(DESKTOP, join(dir, "logs", "build.log"), flags["no-build"]).catch(() => fail("the desktop build failed"));
     const run = { fail, health, writeState, startDesktop, building, latest: join(RUNS, "latest") };
@@ -352,36 +340,6 @@ async function up() {
 
   const setToken = () =>
     step("atlas token set", "uv", ["run", "atlas", "token", "set"], env, join(logs, "setup.log"), `${TOKEN}\n`);
-  if (flags.website) {
-    // The engine migrates the profile as it opens it (`atlas/store/db.py`); the website's gateway
-    // reads it first.
-    step("atlas migrate", "uv", ["run", "atlas", "migrate"], env, join(logs, "setup.log"));
-    setToken();
-    await startWebsite(state, dir, env, {
-      step,
-      background,
-      freePort,
-      waitFor,
-      health,
-      targets,
-      isMain,
-      writeState,
-      fail,
-      build: !flags["no-build"],
-      plan: flags.plan,
-      useWebsite: (address, presented) => {
-        websiteAt = address;
-        if (presented) key = presented;
-      },
-    });
-    console.log(
-      `run ${id}: website ${state.website} (gateway, engine on ${state.socket}), Chrome DevTools ${state.cdpPort}`,
-    );
-    console.log(
-      `profile ${relative(REPO, home)}, evidence ${relative(REPO, join(dir, "evidence"))}`,
-    );
-    return;
-  }
   // Built while the engine starts.
   const building = buildDesktop(DESKTOP, join(logs, "build.log"), flags["no-build"]).catch(() =>
     fail(`the desktop build failed; see ${relative(REPO, join(logs, "build.log"))}`),
@@ -520,25 +478,6 @@ async function doctor() {
     await check(`worker process ${state.workerPid} running`, () =>
       alive(state.workerPid),
     );
-  if (state.website) {
-    await check(`gateway process ${state.gatewayPid} running`, () =>
-      alive(state.gatewayPid),
-    );
-    await check(
-      `the gateway serves the profile or its plan gate at ${state.website}`,
-      async () => [200, 402].includes(await health(state.enginePort)),
-    );
-    await check(`Chrome ${state.desktopPid} running`, () =>
-      alive(state.desktopPid),
-    );
-    await check("the website open in Chrome", async () =>
-      (await targets(state.cdpPort)).some((t) => isMain(t.url)),
-    );
-    for (const [ok, what] of checks)
-      console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
-    if (checks.some(([ok]) => !ok)) process.exit(1);
-    return;
-  }
   await check(
     `engine on 127.0.0.1:${state.enginePort} accepts ${state.installed ? "client.json's token" : `token "${TOKEN}"`}`,
     async () => (await health(state.enginePort)) === 200,
@@ -751,17 +690,6 @@ switch (command) {
   case "reload":
     await withMain(readState(), (page) => page.reload({ waitUntil: "load" }));
     break;
-  case "go": {
-    const state = readState();
-    if (!state.website)
-      fail("go is a website run's: the desktop has no address bar");
-    if (!args[0]?.startsWith("/"))
-      fail("go takes a path at the website, e.g. /account/plan");
-    await withMain(state, (page) =>
-      page.goto(state.website + args[0], { waitUntil: "load" }),
-    );
-    break;
-  }
   case "say":
   case "say-undo": {
     const words = args.join(" ");

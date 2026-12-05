@@ -1,5 +1,6 @@
 """Every wait a task can wait on is declared once (`atlas.store.waits`), with its kind and what it
-means for the user, and every wait the code writes or names is one of them. The column takes no
+means for the user, and every wait the code writes or names is one of them; a reader asks a kind
+or a named group there rather than listing waits. The column takes no
 CHECK: older releases wrote waits no longer written (`try_again`), which a profile may still hold
 (.scratch/state-machines/issues/16-wake-ups-and-waits.md)."""
 
@@ -25,6 +26,12 @@ _WAIT_NAMES = {"wait_reason", "waits_on"}
 # A wait is one word or several joined by hyphens: a busy provider's `wait_reason` is the user's
 # words for why it waits (`integrations.errors`), never a wait.
 _WAIT_WORD = re.compile(r"[\w-]+")
+# The files that list waits by name, from before readers were held to asking a kind or a named
+# group: each with why, so the list only shrinks.
+LISTS_WAITS = {
+    "atlas/store/task_progress.py": "the two waits a retry row times (`_RETRY_DUE`), listed "
+    "beside the retry that writes them",
+}
 
 
 def _names_a_wait(node: ast.AST) -> bool:
@@ -83,6 +90,27 @@ def spelt_waits(source: str) -> set[str]:
     return named | _python_waits(ast.parse(source))
 
 
+def listed_waits(source: str) -> list[int]:
+    """The line of each list of two or more waits `source` spells out: `wait_reason IN ('a','b')`
+    in its SQL, `task.wait_reason in ("a", "b")` in its Python."""
+    lines = [
+        source.count("\n", 0, listed.start()) + 1
+        for listed in _SQL_LISTED.finditer(source)
+        if len(re.findall(r"['\"]([^'\"]+)['\"]", listed.group(1))) >= 2
+    ]
+    lines += [
+        node.lineno
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.Compare)
+        and _names_a_wait(node.left)
+        and any(
+            isinstance(op, ast.In | ast.NotIn) and len(_words(side)) >= 2
+            for op, side in zip(node.ops, node.comparators, strict=True)
+        )
+    ]
+    return sorted(set(lines))
+
+
 def test_every_wait_is_declared_with_its_kind_and_meaning() -> None:
     assert set(waits.WAITS) == set(get_args(waits.Wait.__value__))
     assert set(waits.WAIT_MEANINGS) == set(waits.WAITS)
@@ -103,6 +131,36 @@ def test_every_wait_the_code_spells_out_is_declared() -> None:
         f"{found} write or read waits atlas/store/waits.py doesn't declare: declare each in WAITS "
         "(and Wait) with its kind and meaning"
     )
+
+
+def test_readers_ask_a_kind_or_a_named_group_instead_of_listing_waits() -> None:
+    found: dict[str, list[int]] = {}
+    for path in sorted(_ENGINE.rglob("*.py")):
+        if path != _ENGINE / "store" / "waits.py" and (lines := listed_waits(path.read_text())):
+            found[str(path.relative_to(_ENGINE.parent))] = lines
+    listing = {path: lines for path, lines in found.items() if path not in LISTS_WAITS}
+
+    assert not listing, (
+        f"{listing} list waits by name: ask a kind or a named group in atlas/store/waits.py "
+        "(`waits.of(kinds=..., meanings=...)`, or a group declared there) instead"
+    )
+    assert set(LISTS_WAITS) <= set(found), (
+        f"{set(LISTS_WAITS) - set(found)} list no waits now: take them out of LISTS_WAITS"
+    )
+
+
+def test_the_check_sees_every_shape_of_a_list_of_waits() -> None:
+    source = textwrap.dedent(
+        """
+        SQL = "SELECT id FROM tasks WHERE wait_reason IN ('a','b')"
+        ONE = "SELECT id FROM tasks WHERE wait_reason IN ('a')"
+        BOUND = f"SELECT id FROM tasks WHERE wait_reason IN ({marks})"
+        waiting = task.wait_reason in ("c", "d") or row["wait_reason"] not in {"e", "f"}
+        alone = task.wait_reason in ("g",)
+        """
+    )
+
+    assert listed_waits(source) == [2, 5]
 
 
 def test_the_check_sees_every_shape_of_a_spelt_wait() -> None:

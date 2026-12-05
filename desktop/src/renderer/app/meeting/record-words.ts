@@ -58,8 +58,8 @@ export function captureCaveats(record: MeetingRecord, forWriteUp = true): string
   return out;
 }
 
-/** By the transcript of a call whose mic heard the far end through the user's speakers (GLOSSARY,
- * Speaker bleed): what makes the next one cleaner. */
+/** By the transcript of a call whose mic heard the far end through the user's speakers:
+ * what makes the next one cleaner. */
 export const headphonesNextTime =
   "Atlas heard your speakers in your microphone on this call. Headphones next time give a cleaner transcript.";
 

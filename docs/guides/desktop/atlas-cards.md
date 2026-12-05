@@ -2,10 +2,6 @@
 
 Atlas cards in full: the three rules, card groups, user-facing words, the layout, Home and chat, the keys, the tag, the state pill, the rule box, settled lines, the work behind Atlas cards, proactive work's cards and their money. Moved from `desktop/AGENTS.md`.
 
-`.scratch/card-system/spec.md` (decisions 3, 4, 5, 9, 10, 21), `.scratch/card-parity/spec.md`;
-GLOSSARY "Atlas card", "Result card", "Stuck card", "App item", "Card category", "Card layout",
-"Details", "Rule box", "Settled line".
-
 **A spoken yes and the engine's first-three count** (V7, L5; FIX-SPEC-QUEUE Q4). The engine
 holds the count and says it on the card as `spoken_confirm`, read in one place
 (`shared/spoken-rule.ts`: absent, passed, or an ask). Absent, the window keeps its rules: a card lit
@@ -51,7 +47,7 @@ drawn inside a card group.
 
 - **Words a user reads never name the server's insides** (User-facing words, below).
 
-**Card groups** (GLOSSARY: Card group; `docs/adr/2026-11-09-one-card-for-many-approvals.md`):
+**Card groups** (`docs/adr/2026-11-09-one-card-for-many-approvals.md`):
 cards sharing the engine's `group` are one card, `app/approvals/CardGroupView.tsx`: its heading
 counts them (`api/card-groups.ts`), each card a line opened in place to decide alone, and Send all
 or Allow all and Dismiss all or Deny all calling `approval.decide_all`. Needs you, Home and the
@@ -96,8 +92,8 @@ own field, the user 2026-11-06), a purchase "item · amount"; no body line repea
 (a Slack card's To when the heading names the channel, a CRM card's record, a note's name, a
 memo's merchant). Approval cards, routine proposals, suggestions and promises (`components/proposal-card.tsx`)
 wear the frame too. Three are rows under the reply instead, by decision, their keys in the same
-order: a chat's Connect card, a Secure Form with a secret field and a saved login's fill (all in
-`docs/guides/desktop/needs-you.md`). Tests: `tests/renderer/card-layout.test.tsx`, `card-one-place.test.tsx` (the cards that
+order: a chat's Connect card, a Secure Form with a secret field and a saved login's fill.
+Tests: `tests/renderer/card-layout.test.tsx`, `card-one-place.test.tsx` (the cards that
 live in one place).
 
 **Home and chat.** A card reads the same in both places (the user, 2026-11-02: "not
@@ -180,7 +176,7 @@ decline reads Not now and sends `dismiss`, as a spoken "not now" does there (`no
 `card-voice.ts`), settling as Denied or Dismissed as a Deny would; it has no Not now that sets it
 aside beside it, no Always allow and no draft menu.
 
-**Settled lines.** Settled in a chat, a card shrinks to its settled line (GLOSSARY: Settled line; `CardFrame
+**Settled lines.** Settled in a chat, a card shrinks to its settled line (`CardFrame
 settled`): its icon and source ("Linear", "Email", "Question", a Secure Form's site), an outcome
 pill (the state pill, below: green with a tick when it went, dark red with an alert when it failed,
 grey when denied or put aside), a short detail on one

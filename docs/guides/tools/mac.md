@@ -199,8 +199,8 @@ Apps on the user's Mac, asked of it as a tool runs, and files anywhere on it. Mo
   whatever the level, a rule or the reviewer says, kept as the floor's with no review recorded
   (`auto_review_blocks.held_by_floor`); unknown or unnamed targets and coordinate-only drags also
   keep their card. Only Allow on that card lets the exact call go.
-  Before any of that, a request asks first to use each app (GLOSSARY: App permission card;
-  `mac_app_permission.asked`, in the action decision after the level and lock checks, before the repeat check
+  Before any of that, a request asks first to use each app
+  (`mac_app_permission.asked`, in the action decision after the level and lock checks, before the repeat check
   and Auto Review): a call that sees into an app or acts in it (`USES_AN_APP`: every one with a
   `pid`), for an app the user doesn't always allow (`store.mac_app_grants`), raises a
   `mac_app.use` card in the request's chat, bound to the calling task, and ends the run

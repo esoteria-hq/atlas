@@ -196,14 +196,11 @@ the `JAVA` and `TLA2TOOLS` variables the command already reads, in place of mise
 steps (its model roles, `arena`, `how`, `why`, `/visualize`, the poteto-mode playbooks) are
 replaced by this repo's tools and paths; `benchmark-checklist` takes in
 `principle-explain-the-number`; `typescript-best-practices` uses the generated contract types in
-place of zod. The Design rules in `CODING_STANDARDS.md` restate `principle-fix-root-causes`,
-`principle-model-the-domain`, `principle-make-operations-idempotent`,
-`principle-separate-before-serializing-shared-state` and
-`principle-test-behavior-not-implementation` from the same commit.
+place of zod.
 
 `.claude/skills/no-comments/`, `.claude/skills/principle-fix-root-causes/` and
 `.claude/agents/comment-sicko.md` (copied from `pstack/skills/` and `pstack/agents/` at commit
-`2f87c85`). Comment Sicko's keep list follows the comment rule in `CODING_STANDARDS.md` (any
+`2f87c85`). Comment Sicko's keep list follows this repo's comment rule (any
 one-line why that names its record stays, and so does a suppression in this repo's form), its
 suppressions include Python's, and it runs on Opus; `/no-comments` stops on uncommitted work instead
 of committing it, and its unattended runs are `full-send`'s.
@@ -249,7 +246,7 @@ files, `.claude/skills/in-your-own-words/`, `sharpen/`, and the `principle-*` sk
 `migrate-callers-then-delete-legacy-apis`, `minimize-reader-load`, `never-block-on-the-human`,
 `outcome-oriented-execution`, `prove-it-works`, `redesign-from-first-principles`,
 `sequence-verifiable-units`, `subtract-before-you-add`, `type-system-discipline`) are copied with
-links to principles this repo keeps elsewhere pointed at `CODING_STANDARDS.md` or the `correct`
+links to principles this repo keeps elsewhere pointed at the checks `scripts/check changed` runs or the `correct`
 skill, and a line of Atlas context in a few.
 
 MIT License — Copyright (c) 2026 Lauren Tan

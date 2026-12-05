@@ -1,4 +1,4 @@
-"""Notifications (GLOSSARY: Notification; `.scratch/card-system/spec.md` decision 12): durable
+"""Notifications: durable
 notices, each leased to one of the rep's Devices at a time. An approval, question or stuck card
 notifies, once when it first needs the rep and again only when it needs them afresh (a new
 question, a new stuck reason, a newly prepared approval card); a finished run or a result never

@@ -27,8 +27,9 @@ def test_each_contract_is_found_by_the_name_it_declares() -> None:
 
 def test_a_name_declared_twice_is_refused_naming_it() -> None:
     again = MethodContract("ping", PingParams, PingResult, "Check the socket again.")
-    with pytest.raises(ValueError, match="'ping' is declared twice"):
+    with pytest.raises(ValueError, match="'ping' is declared twice") as refused:
         by_name(PING, again)
+    assert "registry_<area>.py" in str(refused.value)  # it says where to look
 
 
 def test_every_method_in_the_contract_has_its_handler_by_name() -> None:
@@ -37,23 +38,31 @@ def test_every_method_in_the_contract_has_its_handler_by_name() -> None:
 
 
 @pytest.mark.parametrize(
-    "methods,answers,refusal",
+    "methods,answers,refusal,fix",
     [
         (
             {"ping": PING},
             [answered_by(PING, ping), answered_by(PING, ping)],
             "answered twice: ping",
+            "Keep one answered_by",
         ),
-        ({"ping": PING, "pong": PONG}, [answered_by(PING, ping)], "not answered: pong"),
+        (
+            {"ping": PING, "pong": PONG},
+            [answered_by(PING, ping)],
+            "not answered: pong",
+            "*_ANSWERS",
+        ),
         (
             {"ping": PING},
             [answered_by(PING, ping), answered_by(PONG, ping)],
             "not in the contract: pong",
+            "registry_<area>.py",
         ),
         (
             {"ping": PING},
             [answered_by(MethodContract("ping", PingParams, PingResult, "Stale."), ping)],
             "not in the contract: ping",
+            "registry_<area>.py",
         ),
     ],
 )
@@ -61,6 +70,8 @@ def test_a_method_answered_twice_not_at_all_or_outside_the_contract_is_refused_b
     methods: dict[str, MethodContract[Any, Any]],
     answers: list[MethodAnswer],
     refusal: str,
+    fix: str,
 ) -> None:
-    with pytest.raises(ValueError, match=refusal):
+    with pytest.raises(ValueError, match=refusal) as refused:
         answered_by_name(methods, answers)
+    assert fix in str(refused.value)  # it says what to do

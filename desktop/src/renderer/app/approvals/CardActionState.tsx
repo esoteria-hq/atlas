@@ -1,5 +1,5 @@
-// A decided approval card's state, the one every place shows (GLOSSARY: Card layout,
-// .scratch/home-today-output/issues/05-card-state-in-the-pill.md): in the pill at the right of its
+// A decided approval card's state, the one every place shows:
+// in the pill at the right of its
 // top line while it goes, once it failed and on Needs you's receipt lines, and in a chat once
 // settled, its settled line's pill and detail (`settledOutcome`). No card shows a status box. The
 // words are the engine's (`card-outcome.ts`); only a rate limit's countdown is this app's.
@@ -56,7 +56,7 @@ export function OpenIn({ card }: { card: ApprovalCard }) {
   );
 }
 
-/** What a settled card in a chat shrinks to: its pill and detail (GLOSSARY: Settled line); null
+/** What a settled card in a chat shrinks to: its pill and detail; null
  * while it waits or goes (a paid quote's work too), while Atlas checks on it or can't tell whether
  * it went, and while it is stuck with Try again, all of which stay whole. */
 export function settledOutcome(card: ApprovalCard): Omit<SettledLine, "icon" | "source"> | null {

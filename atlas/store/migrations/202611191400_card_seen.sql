@@ -1,4 +1,4 @@
--- When each card first came on screen in a focused window on Needs you or Home (GLOSSARY: Seen),
+-- When each card first came on screen in a focused window on Needs you or Home,
 -- keyed as card_dismissals keys a card: an Atlas card by its task id, an approval card by its
 -- card id (atlas/store/card_seen.py). Only the first time is kept; the Cards log reads it.
 CREATE TABLE card_seen (

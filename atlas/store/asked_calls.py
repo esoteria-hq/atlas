@@ -1,5 +1,5 @@
-"""Which of a chat's tool calls asked the user for a card that hangs under its reply (GLOSSARY:
-Asked card): a Connect card, a Saved-login row, an MCP App card, a Secure Form, a Secret request,
+"""Which of a chat's tool calls asked the user for a card that hangs under its reply:
+a Connect card, a Saved-login row, an MCP App card, a Secure Form, a Secret request,
 or a chat question; by the call's id, as `session.history`'s `call_ids` name them."""
 
 import sqlite3

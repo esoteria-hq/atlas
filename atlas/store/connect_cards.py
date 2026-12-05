@@ -1,4 +1,4 @@
-"""Connect cards (GLOSSARY: Connect card): Atlas asking, in a chat, for a connector the request
+"""Connect cards: Atlas asking, in a chat, for a connector the request
 needs or would do clearly better with. Each waits until the user connects that connector (any
 account of it connected after it was asked, or for a card naming the account or workspace the
 work needs, one that reaches it) or says Not now; either settles it once. A connection that misses

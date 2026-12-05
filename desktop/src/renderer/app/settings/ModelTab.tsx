@@ -1,7 +1,8 @@
 // Settings › Model: whose AI Atlas runs on. Atlas's own, included in the Plan, the user's own
 // key to OpenAI, Anthropic, OpenRouter, DeepSeek, Kimi or Gemini, with the model they choose
-// (GLOSSARY: Own model key) and a provider's free tier said beside its key box, or for their chats a subscription of the user's own (GLOSSARY: Claude subscription, ChatGPT
-// subscription). Four groups: Runs on, its one row; Claude subscription and ChatGPT subscription,
+// and a provider's free tier said beside its key box, or for their chats a subscription of the
+// user's own.
+// Four groups: Runs on, its one row; Claude subscription and ChatGPT subscription,
 // offered where no gateway names a Plan (the engine is the user's own), each Use it checking the
 // user's own Claude Code or Codex is signed in (`model_key.use_subscription`) and saying plainly
 // what's missing, Claude's with a masked box for a token from `claude setup-token` on a server;

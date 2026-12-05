@@ -180,7 +180,7 @@ time. `routine_event_coverage` fences enabled selectors to current installed sou
 a whole-Drive binding covers an exact file selector and each changed file is reread under it,
 and a derived routine's selectors are narrowed against its origin's (`narrow`). Receipt ownership
 is captured once in `store.event_ownership`, including paused matches. An email or Slack
-routine's `sent_by` and `about` (GLOSSARY: Routine filter) ride on its match until
+routine's `sent_by` and `about` ride on its match until
 `routine_filters` checks them in source admission, sender by code and topic by one side call
 (`INSTRUCTIONS`, fail-open once sender checks pass); Slack callbacks and startup catchup retain
 the changed message timestamp so filters read that message even after newer replies arrive.

@@ -4,8 +4,7 @@
 
 1. **Ground it.** Read the area's `AGENTS.md`, the spec or ticket, and the code it extends. Run
    `how` over the area it touches.
-2. **Name the shape.** Name the data shape and its organizing structure before any logic ("Model
-   the domain in data", `CODING_STANDARDS.md`): a state machine over booleans kept in sync, a
+2. **Name the shape.** Name the data shape and its organizing structure before any logic: a state machine over booleans kept in sync, a
    table over a growing `if` chain, a typed model over a shape assumed in several files. If the
    change crosses a function boundary, run `architect`.
 3. **Write the throughput checkpoint** as four todo items. One that doesn't apply keeps its item
@@ -13,8 +12,7 @@
    - **Blocking first steps.** What must land before anything can run in parallel.
    - **Independent workstreams.** Disjoint files, services or layers that can run side by side.
      Shared writes run one after another.
-   - **Shared mutable state.** Split it first ("Separate shared state before locking it",
-     `CODING_STANDARDS.md`); lock only for a real invariant.
+   - **Shared mutable state.** Split it first; lock only for a real invariant.
    - **Smallest safe decomposition.** If one worker is best, say why.
 4. **Build it test-first** (the `tdd` skill), in small units, each checked and committed before
    the next (**sequence-verifiable-units**). Code-coupled work stays with one owner; fan out only

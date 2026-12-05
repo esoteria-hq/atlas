@@ -1,4 +1,4 @@
-"""A saved login filled where the user sees it (GLOSSARY: Saved-login row): the row a chat shows
+"""A saved login filled where the user sees it: the row a chat shows
 while `browser_fill` types a Vault login or `password_manager` has a manager fill one, Filling…
 then Filled or Failed, and what the model is told of a Vault login's ask before it fills a website
 it isn't saved for. The rows reach the chat through the one publisher the engine installs

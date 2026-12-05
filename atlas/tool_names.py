@@ -1,4 +1,4 @@
-"""The one map of old tool names (GLOSSARY: Old tool name): each name a tool had before it took
+"""The one map of old tool names: each name a tool had before it took
 its present format, with the name it has now (.scratch/atlas-harness-v2/spec.md, Old tool names).
 
 Everything that can hand the engine a tool name the code no longer uses resolves it here: a stored

@@ -9,7 +9,7 @@ import { lintProbe } from "./lint-probe";
 
 /** The shape rules: the config's own plugins, and the built-in restricted ones it sets. */
 const OURS =
-  /^((set-aside|effect-reads|page-effects|memos|ui-looks|edges|locales|hidden-consoles|react-you-might-not-need-an-effect)\/|no-restricted-(globals|properties|imports|syntax)$)/;
+  /^((set-aside|effect-reads|page-effects|memos|ui-looks|edges|locales|hidden-consoles|tests|query-reads|react-you-might-not-need-an-effect)\/|no-restricted-(globals|properties|imports|syntax)$)/;
 
 /** What the shape rules say of `code` were it the renderer's file at `path`. */
 function said(path: string, code: string): string[] {
@@ -636,6 +636,163 @@ describe("processes main starts", () => {
           "const options = { timeout: 5 };\n" +
           'export const a = () => spawn("uv", [], { ...options, windowsHide: true });\n' +
           'export const b = () => run("powershell.exe", [], { windowsHide: true });\n',
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("reads asked again on a timer", () => {
+  it("refuse a query that retries or polls, naming Try again", async () => {
+    const words = await said(
+      "src/renderer/api/probe.ts",
+      'import { queryOptions, useQuery } from "@tanstack/react-query";\n' +
+        "declare const read: () => Promise<number>;\n" +
+        'export const a = () => useQuery({ queryKey: ["a"], queryFn: read, retry: 3 });\n' +
+        "export const b = () => useQuery({ ...kept(), refetchInterval: 5000 });\n" +
+        'export const c = queryOptions({ queryKey: ["c"], queryFn: read, refetchInterval: () => 1 });\n' +
+        "export const D = { retry: (tries: number) => tries < 3, retryDelay: 1000 };\n" +
+        "declare function kept(): object;\n",
+    );
+    expect(words).toEqual(
+      Array.from({ length: 4 }, () =>
+        expect.stringMatching(/^query-reads\/no-restricted-syntax: .*Try again/),
+      ),
+    );
+  });
+
+  it("let a query not retry, and a hook hand back its Try again", async () => {
+    expect(
+      await said(
+        "src/renderer/api/probe.ts",
+        'import { useQuery } from "@tanstack/react-query";\n' +
+          "declare const read: () => Promise<number>;\n" +
+          "export function useProbe() {\n" +
+          '  const query = useQuery({ queryKey: ["a"], queryFn: read, retry: false });\n' +
+          "  return { failed: query.isError, retry: () => void query.refetch() };\n" +
+          "}\n",
+      ),
+    ).toEqual([]);
+  });
+
+  // READS_AGAIN only shrinks: a file that no longer asks a read again leaves it.
+  const config: unknown = JSON.parse(
+    readFileSync(new URL("../.oxlintrc.json", import.meta.url), "utf8").replace(/^\/\/.*\n/, ""),
+  );
+  const overrides = isRecord(config) && Array.isArray(config.overrides) ? config.overrides : [];
+  const readsAgain = overrides.flatMap((override: unknown) =>
+    isRecord(override) &&
+    isRecord(override.rules) &&
+    override.rules["query-reads/no-restricted-syntax"] === "off" &&
+    Array.isArray(override.files)
+      ? override.files.filter((file): file is string => typeof file === "string")
+      : [],
+  );
+
+  it.each(readsAgain)("still find %s asking a read again, or it leaves READS_AGAIN", (file) => {
+    const code = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+    const elsewhere = file.replace(/\/([^/]+)$/, "/probe-$1");
+    expect(
+      said(elsewhere, code).filter((words) => words.startsWith("query-reads/")),
+      `${file} asks no read again now: take it out of READS_AGAIN in lint/config.mjs`,
+    ).not.toEqual([]);
+  });
+});
+
+describe("waits in tests", () => {
+  it("refuse a wait whose callback waits itself, naming getBy", async () => {
+    const words = await said(
+      "tests/renderer/probe.test.tsx",
+      'import { screen, waitFor } from "@testing-library/react";\n' +
+        'import { expect, it } from "vitest";\n' +
+        'import { eventually } from "./eventually";\n' +
+        "declare const later: () => Promise<void>;\n" +
+        'it("waits", async () => {\n' +
+        '  await waitFor(async () => expect(await screen.findByText("Saved")).toBeVisible());\n' +
+        '  await eventually(() => screen.findAllByRole("row"));\n' +
+        "  await eventually(async () => {\n" +
+        "    await later();\n" +
+        "  });\n" +
+        "});\n",
+    );
+    expect(words).toEqual(
+      Array.from({ length: 3 }, () =>
+        expect.stringMatching(/^tests\/wait-reads-at-once: .*read it at once with getBy/),
+      ),
+    );
+  });
+
+  it("refuse a fully fake clock in a test that types after it, naming toFake Date", async () => {
+    const words = await said(
+      "tests/renderer/probe.test.tsx",
+      'import userEvent from "@testing-library/user-event";\n' +
+        'import { beforeEach, describe, it, vi } from "vitest";\n' +
+        "declare const box: HTMLElement;\n" +
+        'it("types", async () => {\n' +
+        "  vi.useFakeTimers();\n" +
+        "  const user = userEvent.setup();\n" +
+        '  await user.type(box, "Hi");\n' +
+        "});\n" +
+        'describe("clicks", () => {\n' +
+        "  beforeEach(() => vi.useFakeTimers({ now: 0 }));\n" +
+        '  it("clicks", async () => {\n' +
+        "    await userEvent.click(box);\n" +
+        "  });\n" +
+        "});\n",
+    );
+    expect(words).toEqual(
+      Array.from({ length: 2 }, () =>
+        expect.stringMatching(/^tests\/typing-fakes-the-date: .*\{ toFake: \["Date"\] \}/),
+      ),
+    );
+  });
+
+  it("let a test that types fake only the date, and one that doesn't type fake the clock", async () => {
+    expect(
+      await said(
+        "tests/renderer/probe.test.tsx",
+        'import userEvent from "@testing-library/user-event";\n' +
+          'import { it, vi } from "vitest";\n' +
+          "declare const box: HTMLElement;\n" +
+          'it("types on a fake date", async () => {\n' +
+          '  vi.useFakeTimers({ toFake: ["Date"] });\n' +
+          '  await userEvent.type(box, "Hi");\n' +
+          "});\n" +
+          'it("types on a clock that moves", async () => {\n' +
+          "  vi.useFakeTimers({ shouldAdvanceTime: true });\n" +
+          '  await userEvent.type(box, "Hi");\n' +
+          "});\n" +
+          'it("types, then waits on a fake clock", async () => {\n' +
+          "  const user = userEvent.setup();\n" +
+          '  await user.type(box, "Hi");\n' +
+          "  vi.useFakeTimers();\n" +
+          "  vi.advanceTimersByTime(5_000);\n" +
+          "});\n" +
+          'it("fakes the clock and types after a real one is back", async () => {\n' +
+          "  vi.useFakeTimers();\n" +
+          "  vi.useRealTimers();\n" +
+          "  await userEvent.click(box);\n" +
+          "});\n" +
+          'it("never types", () => {\n' +
+          "  vi.useFakeTimers();\n" +
+          "});\n",
+      ),
+    ).toEqual([]);
+  });
+
+  it("let a wait read at once, and a function inside it wait", async () => {
+    expect(
+      await said(
+        "tests/renderer/probe.test.tsx",
+        'import { screen, waitFor } from "@testing-library/react";\n' +
+          'import { expect, it } from "vitest";\n' +
+          'it("reads", async () => {\n' +
+          '  await waitFor(() => expect(screen.getByText("Saved")).toBeVisible());\n' +
+          '  expect(await screen.findByText("Saved")).toBeVisible();\n' +
+          "  await waitFor(() => {\n" +
+          '    const later = async () => screen.findByText("Saved");\n' +
+          "    expect(later).toBeDefined();\n" +
+          "  });\n" +
+          "});\n",
       ),
     ).toEqual([]);
   });

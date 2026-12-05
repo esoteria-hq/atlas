@@ -1,5 +1,5 @@
 // Every card's top line says where the card came from, built in one place (`CardHead`,
-// components/card-frame.tsx; GLOSSARY: Top line): its icon and, outside a chat, its routine, its app
+// components/card-frame.tsx): its icon and, outside a chat, its routine, its app
 // item, else its origin's words; its kind word ("Question", "Found") only when nothing names where
 // it came from (docs/adr/2026-11-06-cards-say-each-thing-once.md). Never a lone icon (live
 // 2026-11-07: a paused card from Atlas's own check showed the "i" and nothing else). Every origin, every kind

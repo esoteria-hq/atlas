@@ -31,8 +31,8 @@ its story in the shared record, so don't rebuild it from transcripts alone.
    goal, decisions, open threads, corrections, and artifacts (PRs, tickets, branches), citing the
    session id. For one or two sessions, search directly. The raw transcripts stay in the
    subagents.
-4. **Sweep the shared record** whenever the topic names a feature, file, area or bug. Run the
-   **why** skill's source control and written-record investigators alongside step 3, with the
+4. **Sweep the shared record** whenever the topic names a feature, file, area or bug. Read
+   `.claude/skills/why/SKILL.md` and run its source control and written-record investigators alongside step 3, with the
    question turned from "why was this built this way" to "what's the current state, what's been
    tried and didn't hold, and what is still failing". Skip this only for pure activity recall
    ("what did I do this week").
@@ -49,5 +49,5 @@ its story in the shared record, so don't rebuild it from transcripts alone.
   next attempt starts where the last one failed.
 - **Next move.** The single most useful next action, concrete.
 
-Write it through the **unslop** skill, citing history by session id and the shared record by its
+Write it through the unslop skill (read `.claude/skills/unslop/SKILL.md` and follow it), citing history by session id and the shared record by its
 source (PR #, ticket path, ADR).

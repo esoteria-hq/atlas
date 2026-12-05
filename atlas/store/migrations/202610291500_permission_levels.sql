@@ -1,4 +1,4 @@
--- Each connected account's actions' permission levels (GLOSSARY: Permission level), set by the
+-- Each connected account's actions' permission levels, set by the
 -- user on the account's Connectors page. No row means the action is on, on Auto-review, with its
 -- drafts on. Off is the row's toggle, so switching it back on keeps the level it had. A custom or
 -- hosted MCP tool's toggle stays its `enabled` flag in custom_mcp.tools, where a changed tool

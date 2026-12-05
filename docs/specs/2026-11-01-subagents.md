@@ -368,7 +368,7 @@ Subagents cannot change routines, memory, skills or the profile; Atlas makes tho
 
 ## Further Notes
 
-- The tracking word for this is "Subagent type" in `GLOSSARY.md`. "Helper" is never used for a
+- The tracking word for this is "Subagent type". "Helper" is never used for a
   Subagent, because "Helper" is Atlas's native binary.
 - executor and knowledgeWork have no model of their own, so they default to Atlas's main model.
 - On the default cloud computer (`t3.medium`), only two task browsers fit. Driving the parent's

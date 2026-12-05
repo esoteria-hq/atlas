@@ -1,5 +1,5 @@
 // A card's state once the user has done their part: the pill at the right of its top line and the
-// one line of why under its heading (GLOSSARY: Card state).
+// one line of why under its heading.
 import { cn } from "../lib/utils";
 import { CardDetails } from "./card-details";
 import { Icon, type IconName } from "./icon";
@@ -44,7 +44,7 @@ export interface PillWorth {
 }
 
 /** What a card's pill says, decided here for every card, its row on Needs you and Home, and the
- * card opened (GLOSSARY: Card state, Card category): the one thing the user needs now. A card Atlas
+ * card opened: the one thing the user needs now. A card Atlas
  * works on, or that stopped, failed, paused or closed, says its state alone (live 2026-11-07
  * "Paused · Answer" read as "you must answer"); one that went says its state and its money ("Sent ·
  * $14,000 Grow", "Sent · Answer"); one waiting says its tag, Grow or Save beside a figure, else

@@ -82,8 +82,7 @@ How a request, its answer and an event are declared and carried: contract models
   Model carries Atlas on, else `ours`.
 
 - HTTP routes are added by each area's own module (`add_voice_routes`, `add_sign_in_routes`,
-  `linear_events.add_routes`…, called from `app_routes.py`); `routers/` holds only its planned first
-  line. WebSocket methods dispatch from a table in `ws.py`
+  `linear_events.add_routes`…, called from `app_routes.py`). WebSocket methods dispatch from a table in `ws.py`
   (`/ws`, JSON-RPC 2.0; `HANDLERS` is built at import from the areas' answers
   (`area_handlers.AREA_ANSWERS`) and ws.py's own by `answered_by_name`, which refuses to start the
   engine, naming the method, when an answer is for a method no registry lists, or one is answered twice or not at all;

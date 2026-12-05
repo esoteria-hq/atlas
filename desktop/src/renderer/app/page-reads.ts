@@ -48,7 +48,9 @@ import type { Section } from "./shell/nav";
 /** One read asked ahead; settles once it is answered, refused, or already held. */
 type Ahead = (queries: QueryClient) => Promise<void>;
 
-export type PageReads = Partial<Record<Section, Ahead[]>>;
+/** Every page's first reads, so a new page can't be missed: one with none says why beside its
+ * []. */
+export type PageReads = Record<Section, Ahead[]>;
 
 /** A read asked ahead that fails is let go, so its page asks as if it never was, drawing its
  * loading state rather than its failure while it does. */
@@ -162,6 +164,23 @@ export function pageReads(
       trail,
       ...money,
     ],
+    // Never read ahead: reading one has Atlas write its overview (PageRow).
+    person: [],
+    company: [],
+    deal: [],
+    topic: [],
+    // One of many, opened by its id; the newest chats' pages come with readChatsAhead.
+    meeting: [],
+    session: [],
+    // More only links to the other pages.
+    work: [],
+    // Shown before or in place of the window's pages, each reading as it opens.
+    onboarding: [],
+    grants: [],
+    plan: [],
+    signedOut: [],
+    settingUpHere: [],
+    connectElsewhere: [],
   };
 }
 
@@ -226,6 +245,6 @@ export function useReadPageAhead(): (section: Section) => void {
   return (section) => {
     void loadPageAhead(pageView(section));
     if (engine.state !== "open") return;
-    for (const read of pageReads(sources, engine)[section] ?? []) void read(queries);
+    for (const read of pageReads(sources, engine)[section]) void read(queries);
   };
 }

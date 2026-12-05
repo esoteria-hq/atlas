@@ -1,8 +1,8 @@
 """What an undo of a Rolodex change counts as a later change to a file: any difference but in what
 code alone keeps on a page, its top block's `overview` (rewritten from the page's words when the
 app opens it, `api/rolodex_overviews.py`) and its Touches section (rewritten from the envelopes,
-`rolodex_touches`), so code's own upkeep of a page never stands between the user and an undo
-(GLOSSARY.md, History). index.md is shared, each of its lines a page's (`index_lines`): an undo
+`rolodex_touches`), so code's own upkeep of a page never stands between the user and an undo.
+index.md is shared, each of its lines a page's (`index_lines`): an undo
 puts back or takes out only the lines of the pages its changes changed there, and a later line
 of another page is no change to it. Pure: no files, no git."""
 

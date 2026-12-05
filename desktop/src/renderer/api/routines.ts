@@ -29,7 +29,7 @@ import { type AtlasSources, useSources } from "./sources";
 export type SkipReason =
   "off" | "budget" | "noModelKey" | "alreadyRunning" | "readingMail" | "waitsOnTool" | "other";
 
-/** One run a routine started (GLOSSARY.md: Run, its trigger the routine). */
+/** One run a routine started. */
 export interface Run {
   taskId?: string;
   /** The document the run wrote (a brief's), which its result opens. */

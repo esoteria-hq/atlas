@@ -1,5 +1,5 @@
 """verify-atlas's fault switches (`faults.mjs`): what each does to the window's socket or the app's
-calls, that `off` undoes it, and that a kept profile or a website run takes none."""
+calls, that `off` undoes it, and that a kept profile takes none."""
 
 import subprocess
 from pathlib import Path
@@ -140,12 +140,11 @@ assert.throws(
     )
 
 
-def test_a_kept_profile_or_a_website_run_takes_no_fault() -> None:
+def test_a_kept_profile_takes_no_fault() -> None:
     _node(
         """
 import assert from 'node:assert/strict';
 assert.match(faults.faultRefusal({ kept: 'dev' }), /never a kept profile/);
-assert.match(faults.faultRefusal({ website: 'http://127.0.0.1:1' }), /not a website run/);
 assert.equal(faults.faultRefusal({ id: 'run' }), null);
 let said = null;
 await assert.rejects(

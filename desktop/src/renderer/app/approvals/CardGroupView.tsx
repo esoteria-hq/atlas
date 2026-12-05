@@ -1,4 +1,4 @@
-// A card group (GLOSSARY: Card group): the waiting cards the engine says are one kind of action,
+// A card group: the waiting cards the engine says are one kind of action,
 // in one account, from one chat or piece of work, as one card.
 // Each card is a line, opened in place to read or
 // decide it on its own; one press of Send all (or Allow all) or Dismiss all decides every card
@@ -119,7 +119,7 @@ export function CardGroupView({
             source={head.source}
             kind={head.kind}
             from={lead.about ? { about: lead.about } : null}
-            // A chat's cards carry no tag (GLOSSARY: Card category); Needs you's carry theirs.
+            // A chat's cards carry no tag; Needs you's carry theirs.
             tag={lead.place === "chat" ? undefined : <CategoryTag {...headMoney} />}
           />
           <CardHeading>{title}</CardHeading>

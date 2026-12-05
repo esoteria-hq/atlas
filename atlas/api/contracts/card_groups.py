@@ -1,5 +1,5 @@
-"""Card groups on the wire (GLOSSARY: Card group;
-docs/adr/2026-11-09-one-card-for-many-approvals.md): the kinds a group can hold, and
+"""Card groups on the wire
+(docs/adr/2026-11-09-one-card-for-many-approvals.md): the kinds a group can hold, and
 `approval.decide_all`, a group's one press."""
 
 from typing import Literal
@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.api.contracts.approvals import ApprovalCard
 
-# The kinds of card a card group can hold (GLOSSARY: Card group): `card_groups` groups only
+# The kinds of card a card group can hold: `card_groups` groups only
 # these, and the desktop words each one's heading and keys (`card-groups.ts`).
 type GroupKind = Literal[
     "email.send",

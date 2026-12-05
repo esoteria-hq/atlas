@@ -14,7 +14,7 @@ Spec: `docs/specs/2026-10-29-cloud-computer.md`.
 
 ## Comments
 
-- **Term.** "Park" already means a page held for the user's send (`GLOSSARY.md`, Parked page), so
+- **Term.** "Park" already means a page held for the user's send (a Parked page), so
   the code and docs say *closing an idle browser*. Decision recorded in
   `docs/adr/2026-10-29-idle-task-browsers-close-to-their-page-note.md`.
 - **Rule.** `cloud_computer/idle_closing.py`: once a minute, 30 idle minutes, or 5 while memory

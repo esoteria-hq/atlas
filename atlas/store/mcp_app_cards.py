@@ -1,4 +1,4 @@
-"""MCP App cards (GLOSSARY: MCP App card): the app a custom or hosted MCP tool answered with, as
+"""MCP App cards: the app a custom or hosted MCP tool answered with, as
 its server served it, kept for the step that called the tool, so the chat shows the app under that
 reply with the tool's arguments and answer. The app's page is kept once (`McpAppPage`), however
 many steps show it

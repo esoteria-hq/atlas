@@ -14,7 +14,10 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
+from cloud_computer.cli_logins import HOME_FOLDERS
 from cloud_computer.routes import ROUTES
+from cloud_computer.terminal_sandbox import InHome, OldFolders, app_arguments, sandbox_arguments
+from cloud_computer.workspaces import Workspaces
 from tests.conftest import service_on
 
 MONDAY = {"session_id": "monday", "trigger": "chat", "task_id": "monday-task"}
@@ -372,4 +375,58 @@ def test_no_route_or_request_field_names_a_project() -> None:
     assert sorted(name for name in fields | set(ROUTES) if "project" in name.lower()) == [], (
         "There are no Projects: a request names a task's folder (`folder`, a home-folder path)"
         " instead; an old Project's folder is a folder in the home folder"
+    )
+
+
+# Each bubblewrap option that mounts something, and how many of its arguments follow it.
+_MOUNTS = {
+    "--bind": 2,
+    "--ro-bind": 2,
+    "--bind-fd": 2,
+    "--ro-bind-data": 2,
+    "--tmpfs": 1,
+    "--dir": 1,
+}
+
+
+def _mounted(arguments: list[str], data: Path) -> set[str]:
+    """Every path a command line mounts, the data folder's own written as `/data`."""
+    paths: set[str] = set()
+    for at, option in enumerate(arguments):
+        for each in arguments[at + 1 : at + 1 + _MOUNTS.get(option, 0)]:
+            if each.startswith("/"):
+                paths.add(each.replace(str(data), "/data", 1))
+    return paths
+
+
+def test_no_sandbox_mount_names_a_project(data_dir: Path) -> None:
+    data_dir.mkdir()
+    workspaces = Workspaces(data_dir)
+    task = MONDAY["task_id"]
+    display = workspaces.task_root(task) / "display"
+    display.mkdir(parents=True)
+    (display / "Xauthority").touch()
+    kept = [(3, name) for name in HOME_FOLDERS]
+    in_home = sandbox_arguments(
+        InHome(workspaces.home(), workspaces.task_folder("chats/Lead list")),
+        "true",
+        logins=3,
+        home_folders=kept,
+        hidden=HOME_FOLDERS,
+    )
+    old = sandbox_arguments(
+        OldFolders(workspaces.folder(task, "work"), workspaces.folder(task, "downloads")), "true"
+    )
+    with_app, descriptor = app_arguments(
+        in_home, workspaces, task, 1, workspaces.task_root(task) / "apps"
+    )
+    os.close(descriptor)
+
+    mounted = _mounted(with_app, data_dir) | _mounted(old, data_dir)
+
+    assert "/data/home" in mounted  # the walk sees the home folder's mount
+    projects = [p for p in mounted if "project" in p.lower() and p != "/data/projects"]
+    assert sorted(projects) == [], (
+        "There are no Projects: a command's sandbox (terminal_sandbox.py) mounts the home folder"
+        " and its task's folders, never a Project's (/data/projects, the disk's name, passes)"
     )

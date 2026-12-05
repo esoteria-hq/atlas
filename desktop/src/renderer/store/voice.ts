@@ -201,8 +201,8 @@ export const spokenOf = (heard: Heard): SpokenDecide | undefined =>
 /** How a lit card was lit (Q-R3), read as the words land: by its arrival (drawn open and lit as
  * the page first showed), by the user moving the light to it (a row opened, a notice, "next", a
  * click on its body, Tab or an arrow), or null: lit only because it is the newest showing (a
- * chat's newest waiting card the user never aimed at), which a spoken yes or dismiss can't act on
- * (GLOSSARY, Lit card). The one place this is decided. */
+ * chat's newest waiting card the user never aimed at), which a spoken yes or dismiss can't act on.
+ * The one place this is decided. */
 export function litBy(
   cardId: string,
   target = $target.get(),
@@ -214,7 +214,7 @@ export function litBy(
 
 /** Whether a spoken yes or dismiss can act on a card lit so, which is also whether the card
  * invites one: not on a card lit by arrival before its engine holds the first-three count (N6),
- * nor, once it does, on one lit only as the newest (GLOSSARY, Lit card). */
+ * nor, once it does, on one lit only as the newest. */
 export const takesSpokenYes = (lit: LitBy | null, rule: SpokenRule): boolean =>
   rule === "absent" ? lit !== "arrival" : lit !== null;
 

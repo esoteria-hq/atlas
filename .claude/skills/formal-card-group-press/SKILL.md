@@ -1,6 +1,7 @@
 ---
 name: formal-card-group-press
-description: "Check a change to how a card group's press wakes its chat against the TLA+ model in formal/card_group_press. Use when `scripts/formal.py covers` names card group code, when changing group_presses.py, approval.decide_all, or how the approval desk decides, dismisses, carries out or retries a card, or when asked whether a press can wake twice, early, or never."
+description: "Check a change to how a card group's press wakes its chat against the TLA+ model in formal/card_group_press. Use when `scripts/formal.py covers` names it, or when asked whether a press can wake twice, early, or never."
+disable-model-invocation: true
 ---
 
 # The card group press model
@@ -73,7 +74,7 @@ When covered code changed:
    and commit the record on its own, so `sync` names a commit on the branch. Move it only after
    the model describes the code at HEAD.
 
-For drift across many commits, use `/maintain-formal-verification-skill`.
+For drift across many commits, read `.claude/skills/maintain-formal-verification-skill/SKILL.md` and follow it.
 
 ## What it leaves out
 

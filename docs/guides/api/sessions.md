@@ -175,8 +175,8 @@ text}`, from a user row marked `out_of_band`, never its sent copy) where the run
   result was saved, else when it was called (Unix seconds). `history.tool_step`
   and `finish_tool_step` build the steps of both the stored history and the live snapshot
   (`session.resume`'s `inflight`). A successful `ShowInfoCards` step carries the info cards
-  it showed (`contracts/info_cards.py`: `HeadlineCard`, `ProductCard`, `ShipmentCard`;
-  GLOSSARY: Info card), read back from its stored arguments by `history.info_cards`. A quiet chat
+  it showed (`contracts/info_cards.py`: `HeadlineCard`, `ProductCard`, `ShipmentCard`),
+  read back from its stored arguments by `history.info_cards`. A quiet chat
   publishes `info_cards.shown` and includes an `info_cards` reply part in history and the live
   snapshot, so clients show the cards without the tool step. A message that listed info card
   ids does the same, keyed by its SendToUser call: its cards are read from

@@ -1,6 +1,7 @@
 ---
 name: unslop
 description: Cut AI tells from any writing. Use when writing or reviewing docs, specs, ADRs, PR descriptions, commit messages, or replies, or when the developer says a text reads machine-written.
+disable-model-invocation: true
 ---
 
 # Unslop

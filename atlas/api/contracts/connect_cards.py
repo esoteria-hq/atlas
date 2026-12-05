@@ -1,4 +1,4 @@
-"""The Connect card on the wire (GLOSSARY: Connect card): in a chat, Atlas asks the user to connect
+"""The Connect card on the wire: in a chat, Atlas asks the user to connect
 a connector the request needs, with Connect (that connector's own steps on the Connectors page)
 and Not now; for an app that connects with only a key, the card asks for the key itself, with
 Save (`connect_card.save_key`). Connecting is the user's reply and Atlas carries on; Not now is

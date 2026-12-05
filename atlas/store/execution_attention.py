@@ -1,4 +1,4 @@
-"""Atlas card attention (GLOSSARY: Card attention; `.scratch/card-system/spec.md` decision 11):
+"""Atlas card attention:
 the user's Not now sets a card aside until 8am the next morning in their time zone
 (`next_morning`), Dismiss removes it for good (`card_dismissals` keeps it for What Atlas did's
 Bring back) unless its work gets stuck (`recall`), a card set aside comes back once its work needs

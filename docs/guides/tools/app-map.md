@@ -2,7 +2,7 @@
 
 ReadUiMap and the app map. Its paragraph also holds how a busy provider is waited on and shown (`Reach.allows`, `Providers.wait`, `Reach.waited`). Moved from `atlas/tools/AGENTS.md`.
 
-- `ReadUiMap` reads the app map (`atlas/ui_map.json`, GLOSSARY: App map): a surface's rows, one row
+- `ReadUiMap` reads the app map (`atlas/ui_map.json`): a surface's rows, one row
   by anchor or label, the closest row (`closest: true`) for an unknown item, and the valid ids for
   an unknown surface. The `atlas-app-map` skill lists the surfaces; `tests/skills/test_ui_map.py`
   holds every row's words to the renderer file it names, every link to a real page or Settings

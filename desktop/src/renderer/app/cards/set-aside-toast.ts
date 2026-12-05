@@ -1,4 +1,4 @@
-// Every Not now's toast (GLOSSARY: Card attention): it says when the card is back, and its Undo
+// Every Not now's toast: it says when the card is back, and its Undo
 // brings the card back now, as Needs you's Set aside list does, so a mistaken Not now costs one
 // press.
 import { setAsideWords } from "../../../shared/card-outcome";

@@ -1,4 +1,4 @@
-"""Secret request cards over the socket (GLOSSARY: Secret): `secret_request.list`, `.submit` and
+"""Secret request cards over the socket: `secret_request.list`, `.submit` and
 `.dismiss`, and the `secret_request.card` event.
 
 Submit carries the user's value on its own request, never in the chat's messages: it is saved at

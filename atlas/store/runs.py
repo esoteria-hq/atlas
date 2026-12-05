@@ -102,7 +102,7 @@ def begin(
     its parent task's newest run; a routine's run names the routine and occurrence its task does.
     Memory's words are scrubbed of secrets and stored once among the Traces' texts. The task's
     earlier runs that ended waiting keep no Run outcome: their work goes on in this one, whose own
-    end says how it came out (GLOSSARY: Run outcome)."""
+    end says how it came out."""
     run_id = uuid.uuid4().hex
     with transaction(database):
         parent = database.execute(

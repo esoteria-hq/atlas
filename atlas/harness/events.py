@@ -56,7 +56,7 @@ class Reacted:
 class StatusLine:
     """The Status line beside the orb changed: `text` is what Atlas is doing in a few words, in
     the third person ("is checking your calendar"), from its own SetStatus or else the phrase for
-    the step it runs; None clears it, as the run's end does (GLOSSARY: Status line).
+    the step it runs; None clears it, as the run's end does.
     `on_cloud_computer` is whether a step on the cloud computer runs now (its own screen step, or
     a hand-off to a helper there), whatever the words say."""
 

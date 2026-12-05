@@ -1,4 +1,4 @@
-"""`RequestSecret`: the Secret request card (GLOSSARY: Secret), where
+"""`RequestSecret`: the Secret request card, where
 the user pastes an API key or token into a masked box for the cloud computer's commands. Atlas
 never sees the value: Submit saves it (`store.cloud_secrets`) and carries the chat on told only
 its name, and every later command has it as `$NAME`. Only the user's chat asks: a routine, Atlas's

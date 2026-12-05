@@ -1,6 +1,6 @@
 """Atlas's own estimate of what an Atlas card's work is worth when no open deal is behind it, read
 as a deal's figure is: "$40,000 Grow · Wingtip's 40-seat plan · Atlas's estimate", How? opening its
-arithmetic and where the numbers came from (GLOSSARY: Worth). It is kept apart from `card_worth`,
+arithmetic and where the numbers came from. It is kept apart from `card_worth`,
 so it never counts toward the Month line or What Atlas did's totals."""
 
 import sqlite3

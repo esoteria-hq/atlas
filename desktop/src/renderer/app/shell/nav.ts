@@ -120,7 +120,7 @@ const OFF_RAIL: Partial<Record<Section, string>> = {
   connectElsewhere: "Connect",
 };
 
-/** Takeovers (GLOSSARY.md): no rail, no bar, no swipe or Escape-back, and never a place Back
+/** Takeovers: no rail, no bar, no swipe or Escape-back, and never a place Back
  * returns to. */
 export const TAKEOVERS: readonly Section[] = [
   "onboarding",

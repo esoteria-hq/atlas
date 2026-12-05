@@ -1,4 +1,4 @@
-// The coding job card (GLOSSARY: Coding job): under
+// The coding job card: under
 // the words of the latest message that lists the job, which it never replaces, so it shows once; the coding agent and its kind
 // on the top line, its state in the pill, where it runs, its Repository or "New project", a branch
 // that reads as words, its change counts, its pull request's state and View PR, the files it saved,

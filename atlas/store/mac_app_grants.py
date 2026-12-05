@@ -1,5 +1,5 @@
-"""Which apps on the user's Mac Atlas may use (GLOSSARY: App permission card;
-.scratch/card-parity/issues/13-mac-app-permission.md): the apps the user pressed Always allow for,
+"""Which apps on the user's Mac Atlas may use:
+the apps the user pressed Always allow for,
 kept until they remove one in Settings, and what one request's own "Let Atlas use … on your Mac?"
 card for an app says: allowed for the rest of the request, not allowed, or still waiting."""
 

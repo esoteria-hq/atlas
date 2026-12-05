@@ -124,7 +124,7 @@ This replaces V2(d)'s numbered peer-update mechanism and requires the updated de
   time: the same kind, account and session, and a held action's tool and effect; null for a card
   the floor keeps, money, credits and click-only cards), and `approval.decide_all` is a group's
   one press, each card decided as a pressed `approval.decide` in turn, a card no longer in the
-  group or refused left waiting and named (`card_decisions.decide_all`; GLOSSARY: Card group;
+  group or refused left waiting and named (`card_decisions.decide_all`;
   `docs/adr/2026-11-09-one-card-for-many-approvals.md`). It takes no `by`: no spoken approve all.
   A press sent again under its `decision_id` is answered as it was, and a chat wakes once per
   press, when every card it decided has its outcome (`group_presses`). The kinds a group can hold

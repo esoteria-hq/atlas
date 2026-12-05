@@ -1,4 +1,4 @@
-"""Rerun a whole run (GLOSSARY: Rerun): today's harness runs it again from the start its Trace
+"""Rerun a whole run: today's harness runs it again from the start its Trace
 recorded, on a throwaway copy of the profile, with every tool call answered from the Trace, so an
 Admin sees what a fix would have done.
 

@@ -1,4 +1,4 @@
-// A card group (GLOSSARY: Card group; docs/adr/2026-11-09-one-card-for-many-approvals.md): the
+// A card group (docs/adr/2026-11-09-one-card-for-many-approvals.md): the
 // waiting cards the engine gives one group are one card on Needs you, counted once, each a line
 // to open and decide alone, and one press of Send all or Dismiss all decides every one.
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";

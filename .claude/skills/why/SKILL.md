@@ -44,7 +44,7 @@ empty search is a finding. Spawn one investigator per source below, all in one m
    Always spawn. Best at rationale captured during review. Playbook: the git and `gh` commands
    above, plus `git log -G '<regex>'`, co-changed files in the same commits, and
    `rg -n -C2 '(TODO|FIXME|HACK|NOTE)' <file>`.
-2. **The written record**: ADRs (`docs/adr/`), specs (`docs/specs/`), `GLOSSARY.md`, each area's `AGENTS.md`, and specs and tickets in
+2. **The written record**: ADRs (`docs/adr/`), specs (`docs/specs/`), each area's `AGENTS.md`, and specs and tickets in
    `.scratch/<feature>/` with their `## Comments`. Always spawn. Best at decisions written before
    they became code. Playbook: `rg -l` for the target's symbols and its glossary words across
    these paths, then read each hit whole.

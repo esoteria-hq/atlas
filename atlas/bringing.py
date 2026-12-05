@@ -1,4 +1,4 @@
-"""The user's level, how much Atlas brings them from work it started itself (GLOSSARY: Level), a
+"""The user's level, how much Atlas brings them from work it started itself, a
 user setting in config.yaml's `bringing:` saved by `SetWritingFirst` and Settings' What Atlas
 brings you, and the number of notifications a day it sets when the user gave none. It also tells
 a run of Atlas's own work the bar the user set (`harness/lessons_note.BAR`); nothing else

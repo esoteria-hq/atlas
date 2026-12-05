@@ -4,7 +4,7 @@ How a call is decided and how its card is made, kept and carried out: the card r
 
 ## Cards: the full rules
 
-The root `AGENTS.md` says when a card comes; this is the rest, moved from there unchanged.
+These are the rules for when a card comes, and the rest of how a card is decided.
 The user's request authorizes ordinary work. Permitted research, navigation and private
 preparation proceed directly. Supported requested reversible edits to notes/files, CRM,
 shared documents, issues and private calendar entries execute within checked scope. Anything
@@ -95,7 +95,7 @@ routine results/questions on Approvals.
   the screen (`docs/adr/2026-11-19-the-chat-hands-the-user-the-screen.md`).
 
 - The action decision (`action_decision/`;
-  `docs/adr/2026-11-05-one-action-decision-answers-two-questions.md`, GLOSSARY: Action decision)
+  `docs/adr/2026-11-05-one-action-decision-answers-two-questions.md`)
   is the one place whether a call runs, waits on a card, is refused or asks is decided. It
   answers two questions with one `decision.Decision` type, sharing its rule tables (`run_rules`
   for the run's kind, read from `ToolContext.run`; `levels` for Needs approval; `floor`; the send

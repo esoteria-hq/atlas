@@ -553,8 +553,8 @@ describe("Home's Today's output", () => {
     expect(row).toHaveAttribute("aria-expanded", "false");
     await user.click(row);
     const body = await openedUnder(row);
-    // What it is and where it came from, said once, on its row (GLOSSARY: Top line, 2026-11-07;
-    // docs/adr/2026-11-06-cards-say-each-thing-once.md): the body under it is no second card.
+    // What it is and where it came from, said once, on its row
+    // (docs/adr/2026-11-06-cards-say-each-thing-once.md): the body under it is no second card.
     expect(row).toHaveAccessibleDescription(/^Found, Hiring signals routine/);
     expect(row).not.toHaveTextContent(/Found/);
     expect(row).toHaveAttribute("aria-expanded", "true");

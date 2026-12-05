@@ -15,8 +15,8 @@ import { clockOf, daysFrom, whenOf } from "../../lib/time";
 import { cap } from "../../lib/words";
 import type { Section } from "../shell/nav";
 
-/** What every connector's drawers promise Atlas always brings to the user first: the floor
- * (GLOSSARY: Floor), which no rule, permission level or Auto Review lifts. */
+/** What every connector's drawers promise Atlas always brings to the user first: the floor,
+ * which no rule, permission level or Auto Review lifts. */
 export const ALWAYS_ASKS =
   "Before it pays or buys, deletes for good, changes who has access, launches a campaign, or sends to more than 10 people or with an attachment or a link to a private file";
 

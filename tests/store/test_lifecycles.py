@@ -27,7 +27,7 @@ from tests.store.test_notifications import card_work
 NOT_YET_DECLARED = frozenset(
     {
         # Retired with no writers: the old Rolodex's tables, routine proposals and knowledge
-        # saves, kept until a later release drops them (CODING_STANDARDS.md, migrations).
+        # saves, kept until a later release drops them.
         "commitments.status",
         "facts.status",
         "knowledge_saves.status",

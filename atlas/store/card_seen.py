@@ -1,4 +1,4 @@
-"""Seen (GLOSSARY): when each card first came on screen in a focused window on Needs you, Home
+"""Seen: when each card first came on screen in a focused window on Needs you, Home
 or a chat (where a Comeback's cards live), as the desktop reports it (`card.seen`). A card is
 keyed as `card_dismissals` keys it: an Atlas card by its task id, an approval card by its card id.
 Only the first time is kept, so a report sent again changes nothing. The Cards log reads it

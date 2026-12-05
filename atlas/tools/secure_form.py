@@ -1,4 +1,4 @@
-"""`RequestUserForm` and `RemapSecureFormFields`: the Secure Form (GLOSSARY: Secure Form), where
+"""`RequestUserForm` and `RemapSecureFormFields`: the Secure Form, where
 the user types a password, code, card detail or other private value that goes straight into a field
 on the cloud computer's page; Atlas never sees it.
 

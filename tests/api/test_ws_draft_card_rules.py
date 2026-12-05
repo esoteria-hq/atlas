@@ -1,4 +1,4 @@
-"""A rule saved from a draft card (GLOSSARY: Auto Review rule), over /ws: an email or Slack draft
+"""A rule saved from a draft card, over /ws: an email or Slack draft
 card offers an Allow automatically rule for exactly its recipients ("Send emails from
 rowan@example.com to sam@acme.com without a draft card"); the user's click saves it, kept as saved
 from a draft card, listed in Settings' Custom Rules, where Remove revokes it. The card itself still

@@ -1,4 +1,4 @@
-// What a notification says its card needs (GLOSSARY: Notification), or that Atlas wrote first in a
+// What a notification says its card needs, or that Atlas wrote first in a
 // chat it came back to (a Comeback); shown before the heading.
 import type { NotificationKind } from "../contract/generated";
 

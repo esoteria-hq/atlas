@@ -1,4 +1,4 @@
-// Settings › Vault's Secrets (GLOSSARY: Secret): the API keys and tokens saved for the cloud
+// Settings › Vault's Secrets: the API keys and tokens saved for the cloud
 // computer's commands, which every command has as `$NAME`. Listed by name only (`secret.list`); the
 // user adds one or replaces one by name with a masked box (`secret.save`), and deletes one
 // (`secret.delete`), after which no command gets it. A value is never shown, here or anywhere.

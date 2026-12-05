@@ -1,6 +1,6 @@
 """The rounds Atlas did: one per slot of the rep's day, each with its task, the apps its first
 message listed and the note it left for the next round; and each slot that didn't run, skipped
-or missed, with why (GLOSSARY: Round slot)."""
+or missed, with why."""
 
 import json
 import sqlite3

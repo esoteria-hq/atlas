@@ -79,8 +79,8 @@ SNAPSHOT_KEEP_ALL = 24 * 3600.0
 _PROFILE_ONLY_WAKES = "A profile may only wake its own cloud computer."
 # The requests that wait for news as long as it takes, dropped when their asker hangs up.
 FOLLOWS = frozenset({"follow"})
-# What a profile hears never names an admin: Atlas has none the user can turn to (GLOSSARY.md,
-# Admin), so each says what Atlas does instead.
+# What a profile hears never names an admin: Atlas has none the user can turn to, so each says
+# what Atlas does instead.
 _NO_MACHINE = "This Atlas has no cloud computer, so it works without one."
 _GONE = "Your cloud computer is gone, so Atlas works without one."
 _RESTARTING = (

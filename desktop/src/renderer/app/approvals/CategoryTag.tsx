@@ -1,4 +1,4 @@
-// Every card's Grow, Save or Answer (GLOSSARY: Card category, Worth) as the tag at the end of its
+// Every card's Grow, Save or Answer as the tag at the end of its
 // top line, beside its time or "‹ 1 of 3 ›" (the user, 2026-10-23: no line of its own under the
 // content). Grow and Save show only beside a figure ("● $14,000 Grow"); the tag is a label and opens
 // nothing. The figure is the financial engine's researched one (FinancialLine), else the open deal

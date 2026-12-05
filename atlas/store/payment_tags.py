@@ -1,4 +1,4 @@
-"""Which cards pay, and the tag a payment carries (GLOSSARY, Card category): paying adds no money,
+"""Which cards pay, and the tag a payment carries: paying adds no money,
 so a payment is never Grow; it is Save only when paying avoids a loss the evidence states (a late
 fee, a paid service lapsing, an early-payment discount), its figure that loss and never what the
 payment pays; otherwise it is an Answer. A card pays when its money goes out (a purchase, a credit

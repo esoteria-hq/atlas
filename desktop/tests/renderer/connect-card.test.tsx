@@ -1,5 +1,5 @@
-// The Connect card in a chat (GLOSSARY: Connect card;
-// docs/adr/2026-10-22-a-connect-card-is-a-row-under-the-answer.md): one row under Atlas's answer,
+// The Connect card in a chat
+// (docs/adr/2026-10-22-a-connect-card-is-a-row-under-the-answer.md): one row under Atlas's answer,
 // the app's mark and name, Connect (the app's sign-in, started from the chat; an app
 // that asks something first opens its own steps on Connectors) and a quiet Not now; never "Stuck",
 // with no Grow/Save/Answer line. It arrives live by `connect.card`, a reopened chat reads it from

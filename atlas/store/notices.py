@@ -1,5 +1,5 @@
-"""The notices apps send Atlas's receivers: each one refused before anything was read (GLOSSARY:
-Rejected notice), kept 7 days with its provider, route and reason and never its content; and when
+"""The notices apps send Atlas's receivers: each one refused before anything was read,
+kept 7 days with its provider, route and reason and never its content; and when
 each provider's last notice was taken, for the alarm that one went silent."""
 
 import sqlite3

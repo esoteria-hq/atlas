@@ -31,7 +31,7 @@ if [ ${#missing[@]} -gt 0 ]; then
 fi
 if ! $all && [ "$paths" -eq 0 ]; then
   echo "test.sh: name the test files or folders to run, e.g. scripts/test.sh tests/api/test_x.py" >&2
-  echo "test.sh: the whole suite is CI's (CODING_STANDARDS.md, item 3); --all runs it anyway" >&2
+  echo "test.sh: the whole suite is CI's; --all runs it anyway" >&2
   exit 2
 fi
 

@@ -1,4 +1,4 @@
-"""Saved-login rows over the socket (GLOSSARY: Saved-login row): `saved_login.list`, `.allow` and
+"""Saved-login rows over the socket: `saved_login.list`, `.allow` and
 `.decline`, and the `saved_login.card` event, published as a row changes, mid-call too
 (`tools.saved_login_fills.show_rows_with`).
 

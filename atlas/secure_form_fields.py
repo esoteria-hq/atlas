@@ -1,4 +1,4 @@
-"""The Secure Form's request (GLOSSARY: Secure Form): the fields a run asks the user to type, each
+"""The Secure Form's request: the fields a run asks the user to type, each
 with its kind and the field on the cloud computer's page it goes in, the page's origin, the reason,
 and whether a one-field one-time code submits once filled. A leaf, so the tool
 (`tools.secure_form`), the store and the wire contracts (`api/contracts/secure_forms.py`) share one
