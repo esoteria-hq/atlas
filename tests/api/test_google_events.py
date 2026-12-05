@@ -753,7 +753,7 @@ def test_a_gmail_push_is_checked_with_the_last_good_certificates_while_a_downloa
 
 
 @pytest.mark.parametrize("product", ["chat", "meet"])
-def test_a_chat_or_meet_binding_an_older_atlas_saved_wakes_nothing_and_breaks_nothing(
+def test_a_chat_or_meet_binding_an_older_atlas_saved_wakes_nothing_and_goes_with_its_account(
     rpc: Rpc,
     browser: TestClient,
     fake_google: FakeGoogle,
@@ -767,3 +767,4 @@ def test_a_chat_or_meet_binding_an_older_atlas_saved_wakes_nothing_and_breaks_no
     rpc.call("connection.remove", {"connection_id": account})
     assert rpc.call("connection.list")["connections"] == []
     assert len(fake_openai.requests) == 1
+    assert list(paths.credentials_dir().glob("google-event-*.json")) == []
