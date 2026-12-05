@@ -251,6 +251,7 @@ async def _written_offer(
             task="rolodex",
             model=reply.model,
             usage=reply.usage,
+            call_id=reply.call_id,
             now=using.clock().timestamp(),
         )
         answer = parsed(reply.text)

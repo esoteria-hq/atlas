@@ -165,6 +165,7 @@ class YourVoice:
             task="your_voice",
             model=reply.model,
             usage=reply.usage,
+            call_id=reply.call_id,
             now=now,
         )
         try:

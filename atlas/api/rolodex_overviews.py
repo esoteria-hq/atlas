@@ -288,6 +288,7 @@ async def _answer(
         task="rolodex",
         model=reply.model,
         usage=reply.usage,
+        call_id=reply.call_id,
         now=now.timestamp(),
     )
     answer = parsed(reply.text)

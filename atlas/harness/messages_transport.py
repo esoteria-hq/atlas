@@ -284,7 +284,10 @@ class MessagesTransport:
                 failure = (None, "refusal", f"{self._name} declined")
                 raise ModelError(_DECLINED, retryable=False)
             usage = self._usage(final.usage)
-            reply, ending = replace(reply, usage=usage), "answered"
+            reply, ending = (
+                replace(reply, usage=usage, call_id=traced.id if traced else None),
+                "answered",
+            )
             allowances.settle(reservation, usage.cost_usd)
             yield reply
         except TimeoutError as error:

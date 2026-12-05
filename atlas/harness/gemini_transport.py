@@ -123,7 +123,7 @@ class GeminiTransport(OpenAITransport):
             text = said
             yield TextDelta(text)
             ending = "answered"
-            yield ModelReply(self.model, text, usage=usage)
+            yield ModelReply(self.model, text, usage=usage, call_id=traced.id if traced else None)
         finally:
             allowances.settle(reservation, actual)
             traces.ended(

@@ -478,6 +478,7 @@ class _Turn:
             usage=usage,
             now=self._run.now(),
             message_id=message_id,
+            call_id=None,
         )
         self.total += usage
 

@@ -49,8 +49,8 @@ you touch anything in `atlas/harness/`, and open the topic's file before you cha
 
 ## Model calls
 
-- Whoever makes a model call records it with `atlas.store.usage.record_usage(..., task=...)`; no
-  check fails a call that records nothing.
+- Whoever makes a model call records it with `atlas.store.usage.record_usage(..., task=...,
+  call_id=reply.call_id)`; no check fails a call that records nothing.
 - Nothing branches on a `ModelError`'s message: callers read `status`, `retryable` and
   `retry_after`. `tests/harness/test_model_error_words.py` holds its wording.
 - With the model off, words said over Atlas's window work only two ways: a say phrase said

@@ -194,6 +194,7 @@ class Titler:
                 task="title",
                 model=reply.model,
                 usage=reply.usage,
+                call_id=reply.call_id,
                 now=self._clock().timestamp(),
             )
             if not isinstance(title, str):

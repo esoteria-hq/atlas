@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 from typing import Any, Literal, cast
 
-from atlas.store import runs, trace_outbox, trace_texts, traced_call
+from atlas.store import runs, trace_outbox, trace_texts
 from atlas.store.db import transaction
 from atlas.store.forgetting import Phase, Step
 from atlas.store.lifecycles import TRACE_CALLS
@@ -127,7 +127,6 @@ def begin(
     except sqlite3.Error:
         logger.exception("Could not trace a %s call", model)
         return None
-    traced_call.last.set(call_id)
     return Begun(database, call_id)
 
 

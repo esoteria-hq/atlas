@@ -306,7 +306,11 @@ class GenerateContentTransport:
                     raise ModelError(plainly(500), retryable=True)
                 case _:
                     pass
-            reply = replace(reading.reply(self.model), usage=self._usage(reading.used))
+            reply = replace(
+                reading.reply(self.model),
+                usage=self._usage(reading.used),
+                call_id=traced.id if traced else None,
+            )
             ending = "answered"
             allowances.settle(reservation, 0.0)
             yield reply

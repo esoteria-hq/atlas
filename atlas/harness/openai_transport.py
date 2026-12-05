@@ -165,6 +165,8 @@ class ModelReply:
     reasoning_items: list[JsonObject] = field(default_factory=list[JsonObject])
     tool_calls: list[ToolCall] = field(default_factory=list[ToolCall])
     usage: Usage = Usage()
+    # The traced call that made it, which recording its usage names; None when nothing traced it.
+    call_id: str | None = None
 
     def message(self) -> Message:
         """The reply as the assistant message stored and sent back with the history."""
@@ -377,7 +379,7 @@ class OpenAITransport:
                             actual = usage.cost_usd if response.usage is not None else None
                             allowances.settle(reservation, actual)
                             reply, ending = replace(reply, usage=usage), "answered"
-                            yield reply
+                            yield replace(reply, call_id=traced.id if traced else None)
                             return
                         case _:
                             pass

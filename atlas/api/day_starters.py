@@ -217,6 +217,7 @@ async def _write(
             task="rolodex",
             model=reply.model,
             usage=reply.usage,
+            call_id=reply.call_id,
             now=now.timestamp(),
         )
         on_needs_you = tuple(plain(line, CAPS["needs you"].chars) for line in ground.day.needs_you)

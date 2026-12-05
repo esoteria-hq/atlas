@@ -70,8 +70,8 @@ Run records, Traces of every model and tool call and how long they are kept, des
   (`trace_spans._usage_buckets`); a call recorded with more reasoning than output (a provider
   counting them apart, or a Gemini call recorded before its thinking counted as output) sends its
   answer bucket as 0, never negative, with a WARNING each time it is built. `record_usage` labels
-  the call it records (`traced_call.last`: the kind and stored reply), so side calls show under
-  the run they served. `atlas trace show <run>` prints a run call by call
+  the call it records (`call_id`, the `ModelReply.call_id` its transport traced: the kind and
+  stored reply), so side calls show under the run they served. `atlas trace show <run>` prints a run call by call
   (`atlas/trace_view.py`). A paid call that isn't a model's reply is traced the same way by
   `store/paid_calls.py`, with its kind and cost: a picture GenerateImage made (`image`, under its
   run, so `atlas trace show` lists it with its cost beside the run's model calls) and a voice

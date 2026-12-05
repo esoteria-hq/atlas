@@ -165,6 +165,7 @@ class WriteUpReader:
                 task="write_up",
                 model=reply.model,
                 usage=reply.usage,
+                call_id=reply.call_id,
                 now=now,
             )
             parts = checked(unread, parsed(reply.text))

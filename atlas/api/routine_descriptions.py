@@ -98,6 +98,7 @@ async def _written(
         task="routine_rewrite",
         model=reply.model,
         usage=reply.usage,
+        call_id=reply.call_id,
         now=connection.accounts.clock().timestamp(),
     )
     description = " ".join(str(parsed(reply.text).get("description") or "").split())

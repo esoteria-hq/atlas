@@ -173,6 +173,7 @@ class Compressor:
                 task="compression_summary",
                 model=reply.model,
                 usage=reply.usage,
+                call_id=reply.call_id,
                 now=now,
             )
             body, sent = _summary_body(session_id, plan, reply)

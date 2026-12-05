@@ -170,6 +170,7 @@ async def suggest(
             task="rolodex",
             model=reply.model,
             usage=reply.usage,
+            call_id=reply.call_id,
             now=now.timestamp(),
         )
         asks = page_suggestions.suggestions(parsed(reply.text).get("asks"))

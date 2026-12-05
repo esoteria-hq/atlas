@@ -272,6 +272,7 @@ async def _read(
         task="rolodex",
         model=reply.model,
         usage=reply.usage,
+        call_id=reply.call_id,
         now=using.clock().timestamp(),
     )
     return _reading(parsed(reply.text), offer)

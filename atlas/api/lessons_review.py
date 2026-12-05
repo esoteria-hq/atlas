@@ -195,6 +195,7 @@ class LessonsReview:
                 task="lessons_review",
                 model=self._model.transport.model,
                 usage=reply.usage,
+                call_id=reply.call_id,
                 now=self._clock().timestamp(),
             )
             if not jobs.still_running(self._database, job_run_id):

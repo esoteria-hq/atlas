@@ -257,6 +257,7 @@ class MemoryUpkeep:
             task="memory_upkeep",
             model=reply.model,
             usage=reply.usage,
+            call_id=reply.call_id,
             now=self._clock().timestamp(),
         )
         if not jobs.still_running(database, job_run_id):

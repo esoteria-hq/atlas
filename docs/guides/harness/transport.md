@@ -151,7 +151,7 @@ One history format and three transports (the Responses API's, the Messages API's
   cached and cache-write input add up to everything sent; output includes reasoning) and prices
   it from `pricing.PRICES`, keyed by model: a model with no price stops the engine at start, and
   a request over the model's long-context threshold is billed whole at the higher step. Whoever
-  makes the call records it with `atlas.store.usage.record_usage(..., task=...)` (`run`, `title`,
+  makes the call records it with `atlas.store.usage.record_usage(..., task=..., call_id=reply.call_id)` (`run`, `title`,
   `compression_summary`, `task_checkpoint`, `memory_upkeep`, `GetUserVoice`, `vision`, `request_scope`
   (since the safety check went, the custom MCP effect reader `mcp_effects`),
   `rolodex` (side calls outside a run: offer replies, page suggestions, write-up parts), and the

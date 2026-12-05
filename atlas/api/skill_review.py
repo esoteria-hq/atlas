@@ -199,6 +199,7 @@ class SkillReview:
             task="skill_review",
             model=reply.model,
             usage=reply.usage,
+            call_id=reply.call_id,
             now=self._clock().timestamp(),
         )
         by_id = {request.session_id: request for request in requests}

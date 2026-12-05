@@ -171,6 +171,7 @@ async def _written(
         task="routine_rewrite",
         model=reply.model,
         usage=reply.usage,
+        call_id=reply.call_id,
         now=now,
     )
     return parsed(reply.text)

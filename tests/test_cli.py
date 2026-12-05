@@ -289,6 +289,7 @@ def test_cache_reports_the_share_of_input_read_from_the_cache_least_cached_first
             model="gpt-6-luna",
             usage=Usage(input_tokens=750, cached_tokens=250),
             now=now,
+            call_id=None,
         )
         record_usage(
             database,
@@ -297,9 +298,16 @@ def test_cache_reports_the_share_of_input_read_from_the_cache_least_cached_first
             model="gpt-6-luna",
             usage=Usage(input_tokens=200, cached_tokens=1_000),
             now=now,
+            call_id=None,
         )
         record_usage(
-            database, None, task="title", model="gpt-6-luna", usage=Usage(input_tokens=40), now=now
+            database,
+            None,
+            task="title",
+            model="gpt-6-luna",
+            usage=Usage(input_tokens=40),
+            now=now,
+            call_id=None,
         )
 
     main(["cache", "--days", "1"])

@@ -6,7 +6,7 @@ import sqlite3
 from dataclasses import dataclass
 from typing import Literal, get_args
 
-from atlas.store import trace_texts, traced_call, traces
+from atlas.store import trace_texts, traces
 from atlas.store.db import transaction
 from atlas.store.usage import Usage
 
@@ -35,14 +35,12 @@ def begin(
     """Record a call to `provider`'s `model` about to be sent what `words` say, under the run the
     code is in, else as a side call. A side call outlives its chat, so its `words` must never be
     the user's own."""
-    labelled = traced_call.last.get()
     begun = traces.begin(
         database,
         {"model": model, "input": [{"role": "user", "content": words}]},
         model=model,
         now=now,
     )
-    traced_call.last.set(labelled)
     if begun is not None:
         try:
             with transaction(begun.database):

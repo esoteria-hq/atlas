@@ -504,6 +504,7 @@ def _record_closing(run: RunContext, reply: ModelReply) -> None:
         task="task_checkpoint",
         model=reply.model,
         usage=reply.usage,
+        call_id=reply.call_id,
         now=run.now(),
     )
 
@@ -709,6 +710,7 @@ def _save_reply(run: RunContext, reply: ModelReply) -> None:
             task="run",
             model=reply.model,
             usage=reply.usage,
+            call_id=reply.call_id,
             now=now,
             message_id=message_id,
         )

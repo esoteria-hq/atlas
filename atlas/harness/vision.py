@@ -82,6 +82,7 @@ class Looker:
                 task="vision",
                 model=reply.model,
                 usage=reply.usage,
+                call_id=reply.call_id,
                 now=self._clock().timestamp(),
             )
         return reply.text
