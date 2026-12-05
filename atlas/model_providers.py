@@ -36,13 +36,17 @@ type PromptSize = Literal["full", "slim"]
 
 # The models Settings offers for the user's own server, by Ollama's names, the first its
 # default, each with the window it was trained for: the check refuses a model trained for less
-# than Atlas's instructions need (`harness.model_server.LEAST_WINDOW`). Read on 2026-12-05 from
-# each tag's GGUF header in Ollama's registry (`<architecture>.context_length`, what Ollama's
-# `/api/show` reports), and from its ollama.com/library page.
+# than Atlas's instructions need (`harness.model_server.LEAST_WINDOW`). Each calls tools and
+# fits a laptop without a graphics card, smallest first. Read on 2026-12-05 from each tag's GGUF
+# header in Ollama's registry (`<architecture>.context_length`, what Ollama's `/api/show`
+# reports) and its ollama.com/library page: qwen3:4b is Qwen3 4B Thinking 2507 (2.5 GB, the
+# model Atlas was measured on without a graphics card), ministral-3:3b takes pictures too
+# (3.0 GB), llama3.1:8b is 4.9 GB. Left out: qwen3:8b and qwen3:1.7b, trained for 40,960;
+# gpt-oss:20b (131,072), which needs 16 GB of memory for itself.
 SERVER_MODELS: dict[str, int] = {
-    "qwen3:8b": 40_960,
     "qwen3:4b": 262_144,
-    "gpt-oss:20b": 131_072,
+    "ministral-3:3b": 262_144,
+    "llama3.1:8b": 131_072,
 }
 
 
