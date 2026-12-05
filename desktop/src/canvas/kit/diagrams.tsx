@@ -1,5 +1,4 @@
-// Diagrams: a flow of boxes and arrows laid out in ranks, a two-by-two matrix and a Venn diagram,
-// and the layout itself for a diagram a Canvas draws on its own.
+// Diagrams: a ranked flow of boxes and arrows, a two-by-two matrix, a Venn diagram, and the layout.
 import type { ReactNode } from "react";
 import { placed } from "./place";
 import { seriesColour, useCanvasTheme } from "./theme";
@@ -51,7 +50,6 @@ export interface DAGLayoutResult {
   height: number;
 }
 
-/** Each node's edges out (with their index), and each node's parents, in the order given. */
 function edgesOf(edges: Array<{ from: string; to: string }>): {
   out: Map<string, Array<{ to: string; index: number }>>;
   parents: Map<string, string[]>;
@@ -71,7 +69,6 @@ function listOf<T>(lists: Map<string, T[]>, key: string): T[] {
   return list;
 }
 
-/** The edges (by index) that close a loop, found walking depth first from each node in turn. */
 function backEdges(ids: string[], edges: Array<{ from: string; to: string }>): Set<number> {
   const back = new Set<number>();
   const state = new Map<string, "open" | "done">();
@@ -89,12 +86,9 @@ function backEdges(ids: string[], edges: Array<{ from: string; to: string }>): S
   return back;
 }
 
-/** The nodes in ranks by longest path from the sources over `forward` edges (which close no
- * loop), each rank ordered by its parents' average place in the rank before. */
 function rankedNodes(ids: string[], forward: Array<{ from: string; to: string }>): string[][] {
   const { out, parents } = edgesOf(forward);
   const rank = new Map(ids.map((id) => [id, 0]));
-  // Each node ranked once all its parents are: the longest path, in one pass over the edges.
   const waiting = new Map(ids.map((id) => [id, parents.get(id)?.length ?? 0]));
   const ready = ids.filter((id) => waiting.get(id) === 0);
   for (let id = ready.pop(); id !== undefined; id = ready.pop()) {
@@ -122,8 +116,7 @@ function rankedNodes(ids: string[], forward: Array<{ from: string; to: string }>
   });
 }
 
-/** Ranks by longest path from the sources (edges that close a loop are back edges and don't
- * rank), each rank ordered by its parents' average place; `x`, `y` are node centres. */
+/** Ranks nodes by longest path from the sources (back edges don't rank); `x`, `y` are node centres. */
 export function computeDAGLayout(options: DAGLayoutOptions): DAGLayoutResult {
   const direction = options.direction ?? "vertical";
   const width = options.nodeWidth ?? 140;
@@ -267,8 +260,6 @@ export function Diagram(props: {
   );
 }
 
-/** An edge's arrow: a curve down the ranks or a line across them, dashed when asked or when it
- * closes a loop, with its label beside it. */
 function DiagramArrow(props: {
   edge: DAGLayoutEdge;
   given: DiagramEdge | undefined;
@@ -301,8 +292,6 @@ function DiagramArrow(props: {
   );
 }
 
-/** A node centred on `x`, `y`: a diamond for a decision, a pill for a terminal, else a box, edged
- * in its series' colour when it has one. */
 function DiagramBox({
   node,
   x: middle,

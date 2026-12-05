@@ -1,10 +1,7 @@
-// The values the window hands a Canvas for its live sources and pictures (.scratch/live-pages):
-// fed by the runtime alone (from the page as served, then the window's messages), read by the kit's
-// `useSource` and `Image`. Not exported to a Canvas: a Canvas reads values, it never sets them.
+// The values the window hands a Canvas for its live sources and pictures; not exported to a Canvas.
 import type { SourceJson } from "./sources";
 
-/** A source's value as the window hands it: the value, and when it came in seconds (null for the
- * snapshot the Canvas was written with). */
+/** A source's value as the window hands it; `asOf` in seconds, null for the written snapshot. */
 export interface FedSource {
   value: SourceJson;
   asOf: number | null;
@@ -18,13 +15,11 @@ const changed = () => {
   for (const listener of listeners) listener();
 };
 
-/** The sources' newest values, added to those held. */
 export function feedSources(sources: Record<string, FedSource>): void {
   fed = { ...fed, ...sources };
   changed();
 }
 
-/** The Canvas's pictures as `data:` addresses, by name. */
 export function feedPictures(given: Record<string, string>): void {
   pictures = { ...pictures, ...given };
   changed();

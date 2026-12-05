@@ -1,5 +1,4 @@
-// Controls that change only what the reader sees (nothing they do is saved), a checkbox that
-// shows recorded status, and the reply button, the one control that reaches the chat.
+// Controls that change only what the reader sees, and the reply button, which reaches the chat.
 import type { ReactNode } from "react";
 import { REPLY_MOST, tellHost } from "./host";
 import { placed } from "./place";

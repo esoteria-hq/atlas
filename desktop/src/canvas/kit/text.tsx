@@ -1,5 +1,4 @@
-// Page and text blocks: the page itself, sections, text, callouts, quotes, a divider, a table of
-// contents and a status.
+// Page and text blocks: the page, sections, text, callouts, quotes, a divider, contents and a status.
 import { useState, type ReactNode } from "react";
 import { placed } from "./place";
 
