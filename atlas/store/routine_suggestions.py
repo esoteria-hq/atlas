@@ -9,14 +9,13 @@ import datetime
 import json
 import re
 import sqlite3
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any, cast
-from urllib.parse import urlparse
 
 from atlas.apps_crm import CRM_APPS
-from atlas.config import FINANCE_SWITCHES, finance_switched_on, rep_timezone
-from atlas.store import open_items, rolodex_pages, routines, worth
+from atlas.config import FINANCE_SWITCHES, finance_switched_on
+from atlas.store import rolodex_pages, routine_suggestions_tracked, routines, worth
 from atlas.store.connections import PROVIDER_NAMES, list_connections
 from atlas.store.db import transaction
 from atlas.store.rolodex_page_index import IndexedPage
@@ -28,6 +27,16 @@ from atlas.store.rolodex_people import (
     page_for_address,
     people_on,
     rep_addresses,
+)
+from atlas.store.routine_suggestion_found import (
+    Check,
+    Found,
+    Subject,
+    counted,
+    largest,
+    listed,
+    subjects_of,
+    user_day,
 )
 from atlas.store.worth import Worth
 from atlas.work_areas import WorkArea
@@ -56,39 +65,6 @@ CLOSING_DAYS = 60
 # The apps that hold the user's money, each read live: every finance provider but Link, which
 # pays and holds no books.
 _MONEY_APPS = frozenset(FINANCE_SWITCHES) - {"link"}
-# The most Rolodex pages a suggestion names: the tile draws two faces, the card three names.
-_MOST_SUBJECTS = 3
-# A competitor is a company whose Rolodex page carries one of these labels: the user's own word,
-# as the Rolodex keeps labels.
-_COMPETITOR_LABELS = frozenset({"competitor", "competitors"})
-# A competitor's page changed lately when a routine's run read it differently from the run before
-# within this many days.
-_CHANGED_DAYS = 7
-# Overdue Open items: fewer than this is a to-do, not work piling up.
-_OVERDUE_AT_LEAST = 3
-
-
-@dataclass(frozen=True)
-class Subject:
-    """A Rolodex page a suggestion's evidence names: a person or a company."""
-
-    name: str
-    # Its path in the Rolodex: `people/<slug>.md` or `companies/<slug>.md`.
-    page: str
-
-
-@dataclass(frozen=True)
-class Found:
-    """What a check found in the user's work: its sentence, the pages it names (most relevant
-    first, `_MOST_SUBJECTS` at most) and what is at stake, the largest open deal behind it with
-    an amount; none when no deal is behind it or none has one."""
-
-    evidence: str
-    subjects: tuple[Subject, ...] = ()
-    figure: Worth | None = None
-
-
-type Check = Callable[[sqlite3.Connection, float], Found | None]
 
 
 @dataclass(frozen=True)
@@ -118,37 +94,8 @@ class Suggestion:
     figure: Worth | None
 
 
-def _subjects(pages: Iterable[IndexedPage]) -> tuple[Subject, ...]:
-    """The first `_MOST_SUBJECTS` of `pages`, each once, in order."""
-    found: list[Subject] = []
-    for page in pages:
-        if len(found) == _MOST_SUBJECTS:
-            break
-        if all(each.page != page.path for each in found):
-            found.append(Subject(page.name, page.path))
-    return tuple(found)
-
-
-def _largest(worths: Iterable[Worth | None]) -> Worth | None:
-    """The largest of `worths`, compared within one currency only: the user's main one (USD) when
-    any is in it, else the first's."""
-    priced = [each for each in worths if each is not None]
-    if not priced:
-        return None
-    currency = "USD" if any(each.currency == "USD" for each in priced) else priced[0].currency
-    return max((each for each in priced if each.currency == currency), key=lambda w: w.amount_cents)
-
-
 def _people_worth(pages: Iterable[IndexedPage]) -> Worth | None:
     return worth.worth_of_people([page.path for page in pages])
-
-
-def _listed(words: list[str]) -> str:
-    return words[0] if len(words) == 1 else ", ".join(words[:-1]) + " and " + words[-1]
-
-
-def _counted(n: int, one: str, many: str) -> str:
-    return f"{n} {one if n == 1 else many}"
 
 
 def _days_since(page: IndexedPage, now: float) -> int | None:
@@ -158,7 +105,7 @@ def _days_since(page: IndexedPage, now: float) -> int | None:
         day = datetime.date.fromisoformat(str(touched)[:10]) if touched else None
     except ValueError:
         return None
-    return (_today(now) - day).days if day else None
+    return (user_day(now) - day).days if day else None
 
 
 def _working_with(page: IndexedPage) -> bool:
@@ -181,14 +128,14 @@ def _deals_gone_cold(database: sqlite3.Connection, now: float) -> Found | None:
         if touched is None:
             continue
         last, day = touched
-        days = (_today(now) - day).days
+        days = (user_day(now) - day).days
         if days >= _QUIET_DAYS:
             quiet.append((deal, last, days))
     if not quiet:
         return None
     ranked = sorted(quiet, key=lambda q: -q[2])
-    subjects = _subjects(who for _, who, _ in ranked)
-    figure = _largest(worth.worth_of_deal(deal.key) for deal, _, _ in ranked)
+    subjects = subjects_of(who for _, who, _ in ranked)
+    figure = largest(worth.worth_of_deal(deal.key) for deal, _, _ in ranked)
     if len(ranked) == 1:
         deal, who, days = ranked[0]
         return Found(
@@ -200,7 +147,7 @@ def _deals_gone_cold(database: sqlite3.Connection, now: float) -> Found | None:
     more = len(ranked) - len(named)
     return Found(
         f"{len(ranked)} open deals have gone quiet: "
-        + _listed([*named, *([_counted(more, "more", "more")] if more else [])])
+        + listed([*named, *([counted(more, "more", "more")] if more else [])])
         + ".",
         subjects,
         figure,
@@ -241,16 +188,16 @@ def _replies_i_owe(database: sqlite3.Connection, now: float) -> Found | None:
     if waiting:
         names = [p.name for _, p in waiting[:3]]
         if len(waiting) > 3:
-            names.append(_counted(len(waiting) - 3, "other", "others"))
+            names.append(counted(len(waiting) - 3, "other", "others"))
         verb = "is" if len(waiting) == 1 else "are"
-        parts.append(f"{_listed(names)} {verb} waiting on your reply")
+        parts.append(f"{listed(names)} {verb} waiting on your reply")
     if promised:
         verb = "is" if promised == 1 else "are"
-        parts.append(f"{_counted(promised, 'thing', 'things')} you promised {verb} still open")
+        parts.append(f"{counted(promised, 'thing', 'things')} you promised {verb} still open")
     sentence = ", and ".join(parts)
     owed_to = [*(p for _, p in waiting), *(p for p, _ in promisers)]
     return Found(
-        sentence[0].upper() + sentence[1:] + ".", _subjects(owed_to), _people_worth(owed_to)
+        sentence[0].upper() + sentence[1:] + ".", subjects_of(owed_to), _people_worth(owed_to)
     )
 
 
@@ -274,10 +221,10 @@ def _brief_before_meetings(database: sqlite3.Connection, now: float) -> Found | 
     guests = [page] if page else []
     return Found(
         "Pre-meeting briefs are off, and you have "
-        + _counted(len(coming), "meeting", "meetings")
+        + counted(len(coming), "meeting", "meetings")
         + " with people outside your company this week, the first with"
         + f" {page.name if page else guest}{about}.",
-        _subjects(guests),
+        subjects_of(guests),
         _people_worth(guests),
     )
 
@@ -331,7 +278,7 @@ def _weekly_pipeline_read(database: sqlite3.Connection, now: float) -> Found | N
     open_deals = sum(1 for deal in deals() if deal.open)
     if not open_deals:
         return None
-    held = _counted(open_deals, "open deal", "open deals")
+    held = counted(open_deals, "open deal", "open deals")
     return Found(f"{crm} is connected and your Rolodex holds {held}.")
 
 
@@ -339,7 +286,7 @@ def _named_some(companies: list[IndexedPage]) -> str:
     """The first two names, then how many more."""
     more = len(companies) - 2
     names = [c.name for c in companies[:2]]
-    return _listed([*names, *([_counted(more, "more", "more")] if more > 0 else [])])
+    return listed([*names, *([counted(more, "more", "more")] if more > 0 else [])])
 
 
 def _companies_with(relationships: frozenset[str]) -> list[IndexedPage]:
@@ -362,7 +309,7 @@ def _overnight_prospecting(database: sqlite3.Connection, now: float) -> Found | 
     return Found(
         f"You have open deals or clients at {_named_some(customers)}, and {mail} is connected"
         " for the drafts.",
-        _subjects(customers[:2]),
+        subjects_of(customers[:2]),
     )
 
 
@@ -372,7 +319,7 @@ def _account_news(database: sqlite3.Connection, now: float) -> Found | None:
     if not accounts:
         return None
     return Found(
-        f"You have open deals or clients at {_named_some(accounts)}.", _subjects(accounts[:2])
+        f"You have open deals or clients at {_named_some(accounts)}.", subjects_of(accounts[:2])
     )
 
 
@@ -394,7 +341,7 @@ def _manager_one_on_one_prep(database: sqlite3.Connection, now: float) -> Found 
     return Found(
         f"You have a one-on-one with {page.name if page else colleague} from your company"
         f" this week{about}.",
-        _subjects([page] if page else []),
+        subjects_of([page] if page else []),
     )
 
 
@@ -406,13 +353,8 @@ def _companies_to_contact(database: sqlite3.Connection, now: float) -> Found | N
         return None
     return Found(
         f"You have open deals, clients or prospects at {_named_some(companies)}.",
-        _subjects(companies[:2]),
+        subjects_of(companies[:2]),
     )
-
-
-def _today(now: float) -> datetime.date:
-    """The user's day at `now`, in their time zone: a deal's close date is a day of theirs."""
-    return datetime.datetime.fromtimestamp(now, rep_timezone() or datetime.UTC).date()
 
 
 def _closes_in(deal: Deal, today: datetime.date) -> int | None:
@@ -431,7 +373,7 @@ def _renewals_closing_soon(database: sqlite3.Connection, now: float) -> Found | 
     """Open Save deals (a renewal, an expansion, a deal with a customer won before) whose close
     date is today or up to `CLOSING_DAYS` ahead, soonest first, with their people and the largest
     one's worth."""
-    today = _today(now)
+    today = user_day(now)
     every = deals()
     people = rolodex_pages.listed("person")
     closing = sorted(
@@ -447,20 +389,20 @@ def _renewals_closing_soon(database: sqlite3.Connection, now: float) -> Found | 
     )
     if not closing:
         return None
-    subjects = _subjects(p for _, deal in closing for p in people_on(deal, people))
-    figure = _largest(worth.worth_of_deal(deal.key) for _, deal in closing)
+    subjects = subjects_of(p for _, deal in closing for p in people_on(deal, people))
+    figure = largest(worth.worth_of_deal(deal.key) for _, deal in closing)
     if len(closing) == 1:
         days, deal = closing[0]
         close = today + datetime.timedelta(days=days)
         when = (
-            "today" if days == 0 else f"on {_day_words(close)}, in {_counted(days, 'day', 'days')}"
+            "today" if days == 0 else f"on {_day_words(close)}, in {counted(days, 'day', 'days')}"
         )
         return Found(f"{deal.name} closes {when}.", subjects, figure)
-    named = [f"{deal.name} in {_counted(days, 'day', 'days')}" for days, deal in closing[:2]]
+    named = [f"{deal.name} in {counted(days, 'day', 'days')}" for days, deal in closing[:2]]
     more = len(closing) - len(named)
     return Found(
         f"{len(closing)} renewals close in the next {CLOSING_DAYS} days: "
-        + _listed([*named, *([_counted(more, "more", "more")] if more else [])])
+        + listed([*named, *([counted(more, "more", "more")] if more else [])])
         + ".",
         subjects,
         figure,
@@ -489,7 +431,7 @@ def _weekly_money_read(database: sqlite3.Connection, now: float) -> Found | None
         return None
     if len(unread) == 1:
         return Found(f"{unread[0]} is connected, and none of your routines reads it.")
-    return Found(f"{_listed(unread)} are connected, and none of your routines reads them.")
+    return Found(f"{listed(unread)} are connected, and none of your routines reads them.")
 
 
 def _all_connected(database: sqlite3.Connection, providers: frozenset[str]) -> list[str]:
@@ -505,171 +447,6 @@ def _all_connected(database: sqlite3.Connection, providers: frozenset[str]) -> l
 
 def _names(text: str, app: str) -> bool:
     return re.search(rf"(?<![\w-]){re.escape(app)}(?![\w-])", text) is not None
-
-
-def _bare(host: str) -> str:
-    return host.strip().casefold().removeprefix("www.")
-
-
-def _strings(value: object) -> list[str]:
-    return [str(each) for each in cast(list[object], value)] if isinstance(value, list) else []
-
-
-def _competitor_sites() -> dict[str, IndexedPage]:
-    """The company page of each competitor, by each host of its site: the domains and website on
-    its Rolodex page."""
-    sites: dict[str, IndexedPage] = {}
-    for page in rolodex_pages.listed("company"):
-        if not {label.casefold() for label in _strings(page.top.get("labels"))} & (
-            _COMPETITOR_LABELS
-        ):
-            continue
-        hosts = _strings(page.top.get("domains"))
-        if website := str(page.top.get("website") or ""):
-            hosts.append(urlparse(website if "//" in website else f"//{website}").hostname or "")
-        for host in filter(None, map(_bare, hosts)):
-            sites.setdefault(host, page)
-    return sites
-
-
-def _competitor_of(url: str, sites: dict[str, IndexedPage]) -> IndexedPage | None:
-    """The competitor whose site holds `url`, on its own host or one beneath it."""
-    host = _bare(urlparse(url).hostname or "")
-    while host:
-        if host in sites:
-            return sites[host]
-        host = host.partition(".")[2]
-    return None
-
-
-def _page_read(observation: str, url: str, watches: int) -> str | None:
-    """What a run read of the page at `url`: its whole snapshot when the routine watches one
-    source, else that page's part of it (`routine_monitoring.prepare`)."""
-    if watches == 1:
-        return observation
-    try:
-        parts = json.loads(observation)
-    except ValueError:
-        return None
-    part = cast(dict[str, object], parts).get(url) if isinstance(parts, dict) else None
-    return part if isinstance(part, str) else None
-
-
-# Each run of a routine still watching a page that read its sources, from the last before `since`
-# on, in order: what changed since is a run that read differently from the one before it.
-_WATCH_RUNS = (
-    "SELECT c.routine_id, c.definition_json, p.observation, c.scheduled_at"
-    " FROM execution_cards c JOIN routine_progress p ON p.task_id = c.task_id"
-    " JOIN routines r ON r.id = c.routine_id"
-    " WHERE r.deleted = 0 AND r.trigger_json LIKE '%\"page\"%' AND p.observation IS NOT NULL"
-    " AND c.scheduled_at >= COALESCE((SELECT MAX(b.scheduled_at) FROM execution_cards b"
-    " JOIN routine_progress q ON q.task_id = b.task_id WHERE b.routine_id = c.routine_id"
-    " AND q.observation IS NOT NULL AND b.scheduled_at < ?), ?)"
-    " ORDER BY c.scheduled_at, c.task_id"
-)
-
-
-def _competitor_changes(
-    database: sqlite3.Connection, since: float
-) -> list[tuple[IndexedPage, str, float]]:
-    """Each competitor's page the user's routines watch that a run read differently from the run
-    before since `since`: its company, its address and when, each page once at its latest
-    change, latest first."""
-    sites = _competitor_sites()
-    if not sites:
-        return []
-    read: dict[tuple[str, str], str] = {}
-    changed: dict[str, tuple[IndexedPage, str, float]] = {}
-    for routine_id, definition, observation, at in database.execute(_WATCH_RUNS, (since, since)):
-        trigger = cast(dict[str, Any], json.loads(definition)).get("trigger")
-        watches: object = (
-            cast(dict[str, object], trigger).get("watches") if isinstance(trigger, dict) else None
-        )
-        watched = cast(list[object], watches) if isinstance(watches, list) else []
-        for watch in watched:
-            fields = cast(dict[str, object], watch) if isinstance(watch, dict) else {}
-            if fields.get("kind") != "page":
-                continue
-            url = str(fields.get("url"))
-            company = _competitor_of(url, sites)
-            text = _page_read(observation, url, len(watched))
-            if company is None or text is None:
-                continue
-            before = read.get((routine_id, url))
-            read[routine_id, url] = text
-            if before is not None and before != text and at >= since:
-                changed[url] = (company, url, at)
-    return sorted(changed.values(), key=lambda change: -change[2])
-
-
-def _page_words(url: str) -> str:
-    """`fieldline.com/pricing`: the page's address as the user reads it."""
-    parsed = urlparse(url)
-    return _bare(parsed.hostname or "") + parsed.path.rstrip("/")
-
-
-def _ago(day: datetime.date, today: datetime.date) -> str:
-    days = (today - day).days
-    return "today" if days <= 0 else "yesterday" if days == 1 else f"{days} days ago"
-
-
-def _weekly_competitor_brief(database: sqlite3.Connection, now: float) -> Found | None:
-    """The pages of competitors (companies the user labelled so in the Rolodex) that the user's
-    routines watch and that read differently from the run before in the last `_CHANGED_DAYS`,
-    latest first."""
-    changes = _competitor_changes(database, now - _CHANGED_DAYS * _DAY)
-    if not changes:
-        return None
-    today = _today(now)
-    subjects = _subjects(company for company, _, _ in changes)
-    if len(changes) == 1:
-        company, url, at = changes[0]
-        return Found(
-            f"{company.name}'s page {_page_words(url)} changed {_ago(_today(at), today)}.",
-            subjects,
-        )
-    named = [
-        f"{company.name}'s {_page_words(url)} ({_ago(_today(at), today)})"
-        for company, url, at in changes[:2]
-    ]
-    more = len(changes) - len(named)
-    return Found(
-        f"{len(changes)} competitor pages changed in the last week: "
-        + _listed([*named, *([_counted(more, "more", "more")] if more else [])])
-        + ".",
-        subjects,
-    )
-
-
-def _late(deadline: float, today: datetime.date) -> str:
-    days = (today - _today(deadline)).days
-    return "due today" if days <= 0 else "a day late" if days == 1 else f"{days} days late"
-
-
-def _overdue_tasks(database: sqlite3.Connection, now: float) -> Found | None:
-    """The Open items past their deadline whose tracking the user hasn't stopped, once there are
-    `_OVERDUE_AT_LEAST`, the most overdue first."""
-    overdue = sorted(
-        (
-            item
-            for item in open_items.open_now(database)
-            if item.deadline is not None and item.deadline < now and item.monitoring != "stopped"
-        ),
-        key=lambda item: cast(float, item.deadline),
-    )
-    if len(overdue) < _OVERDUE_AT_LEAST:
-        return None
-    today = _today(now)
-    named = [
-        f"{item.text.strip().rstrip('.')} ({_late(cast(float, item.deadline), today)})"
-        for item in overdue[:2]
-    ]
-    more = len(overdue) - len(named)
-    return Found(
-        f"{len(overdue)} things Atlas is keeping track of are past their deadline: "
-        + _listed([*named, *([_counted(more, "more", "more")] if more else [])])
-        + "."
-    )
 
 
 CATALOGUE: tuple[Template, ...] = (
@@ -882,7 +659,7 @@ CATALOGUE: tuple[Template, ...] = (
             " competitor, finish quietly without telling me."
         ),
         turns_on=None,
-        check=_weekly_competitor_brief,
+        check=routine_suggestions_tracked.weekly_competitor_brief,
     ),
     Template(
         id="overdue-tasks",
@@ -902,7 +679,7 @@ CATALOGUE: tuple[Template, ...] = (
             " for my review. When nothing is overdue, finish quietly without telling me."
         ),
         turns_on=None,
-        check=_overdue_tasks,
+        check=routine_suggestions_tracked.overdue_tasks,
     ),
 )
 

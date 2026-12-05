@@ -21,7 +21,8 @@ from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.fake_tavily import KEY, FakeTavily
 from tests.store.rolodex_page_records import company, keep, person
-from tests.store.test_routine_suggestions import NOW, days_ago, late, on_the_calendar
+from tests.store.test_routine_suggestions import NOW, days_ago, on_the_calendar
+from tests.store.test_routine_suggestions_tracked import late
 
 DAY = 86_400.0
 
