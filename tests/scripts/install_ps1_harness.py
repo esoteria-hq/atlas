@@ -1,5 +1,5 @@
 """The Windows installer's test computer (tests/scripts/test_install_ps1.py): scripts/install.ps1
-run by Windows PowerShell 5.1 as the app runs it (-File), in a home of its own."""
+run by Windows PowerShell 5.1 as the app runs it (-File), in a home of its own. Windows only."""
 
 import json
 import os

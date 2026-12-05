@@ -1,5 +1,6 @@
 """A draft of Atlas's own work whose every recipient the user's Allow automatically rule names
-goes as its direct send would, through Auto Review."""
+goes as its direct send would, through Auto Review
+(docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md, Amended 2026-11-20)."""
 
 import asyncio
 import sqlite3

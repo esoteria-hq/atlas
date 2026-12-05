@@ -1,5 +1,6 @@
 """What a chat sends up front on each provider: on the user's own model server, the slim prompt
-and the chat's core tools."""
+and the chat's core tools
+(docs/adr/2026-12-04-a-chat-on-the-users-model-server-sends-a-slim-prompt.md)."""
 
 import base64
 import json

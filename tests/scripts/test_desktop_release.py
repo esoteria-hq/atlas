@@ -127,6 +127,8 @@ def _old_blockmap(update: str, running: str, newest: str) -> str:
 def test_an_update_finds_the_running_versions_blockmap_where_electron_updater_asks(
     tmp_path: Path, build: str
 ) -> None:
+    """electron-updater fetches the running version's blockmap from the feed when it saved none, and
+    without it downloads the whole update. An AppImage carries its own blockmap inside it."""
     target = TARGETS[build]
     feed = tmp_path / "feed"
     for version, commit in (("0.5.0", COMMIT), ("0.5.1", "b" * 40)):

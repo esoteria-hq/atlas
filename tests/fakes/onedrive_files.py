@@ -188,7 +188,7 @@ def _free_name(drive: OneDriveBox, parent: str, name: str) -> str:
 def _drive_search(files: list[OneDriveFile], asked: Json) -> httpx.Response:
     """Microsoft Search's answer for driveItems: the files the KQL's `filetype:` and
     `IsContainer:true` keep (words aren't matched), best matches first (here: as added) unless
-    sortProperties orders them, `size` at most."""
+    sortProperties orders them, `size` at most. A hit carries no file or folder facet."""
     query = str(asked["query"]["queryString"])
     types = re.findall(r"filetype:(\w+)", query)
     found = [f for f in files if not types or f.name.rsplit(".", 1)[-1].lower() in types]

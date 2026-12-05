@@ -173,7 +173,8 @@ def fresh_moves_in(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture(autouse=True)
 def nothing_asked_for_an_overview(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Each test starts with no Rolodex page's words asked about, as a new engine does."""
+    """Each test starts with no Rolodex page's words asked about, as a new engine does: pytest cuts
+    a test's folder name to 30 characters and gives a passing test's deleted folder to the next."""
     monkeypatch.setattr(rolodex_overviews, "_asked", set[tuple[str, str, str]]())
 
 
@@ -255,7 +256,8 @@ def pytest_collection_finish(session: pytest.Session) -> None:
 @pytest.fixture(autouse=True)
 def logging_levels_restored() -> Iterator[None]:
     """Each test ends with the loggers as the process had them before its first test, as a new
-    engine starts."""
+    engine starts: `uvicorn.Config` stops uvicorn's lines reaching the root, and
+    `log_lines.configure` quiets the HTTP clients for the whole process."""
     loggers, off = _loggers_at_start or _loggers_now()
     yield
     logging.disable(off)

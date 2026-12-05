@@ -1,5 +1,6 @@
 """A profile's model calls on the user's own key (`harness.own_model`) go to the provider they
-chose, with their key and model."""
+chose, with their key and model: the Responses API for OpenAI, the Messages API for Anthropic and
+OpenRouter."""
 
 import base64
 import sqlite3

@@ -1,5 +1,6 @@
 """The Linux container `infra/verify-linux/verify` runs verify-atlas in: a run's profile stays
-off the folder Docker shares with the Mac, and an idle container goes."""
+off the folder Docker shares with the Mac, where SQLite lost a run's writes, and an idle container
+goes."""
 
 import os
 import shutil

@@ -1,4 +1,6 @@
-"""A profile's model calls on the user's own Gemini key (`harness.generate_content_transport`)."""
+"""A profile's model calls on the user's own Gemini key (`harness.generate_content_transport`),
+through Gemini's `streamGenerateContent`, which needs a function call's thought signature sent
+back with it."""
 
 import base64
 import json

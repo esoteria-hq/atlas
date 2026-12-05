@@ -1,5 +1,6 @@
 """A Comeback that ended leaving nothing of its own waiting on the user is passed over where the
-chat's newest turn is read."""
+chat's newest turn is read
+(docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
 
 from contextlib import closing
 

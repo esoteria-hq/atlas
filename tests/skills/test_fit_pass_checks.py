@@ -113,6 +113,7 @@ def test_the_fixed_list_holds_the_gaps_the_audits_found() -> None:
     } <= set(rules()["capabilities"])
     assert "webhook triggers" not in rules()["capabilities"]
     assert "text-to-speech" in rules()["capabilities_atlas_has"]
+    # The Vault shipped (docs/specs/2026-10-29-sign-in-skills.md).
     assert "the password vault" not in rules()["capabilities"]
 
 

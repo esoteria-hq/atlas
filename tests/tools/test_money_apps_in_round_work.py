@@ -1,4 +1,5 @@
-"""The action decision refuses the user's money apps in a Round's work, its Subagents' included."""
+"""The action decision refuses the user's money apps in a Round's work, its Subagents' included
+(docs/adr/2026-11-18-the-round-never-reads-money-apps.md)."""
 
 import json
 import sqlite3

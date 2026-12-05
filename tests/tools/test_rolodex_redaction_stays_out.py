@@ -1,5 +1,6 @@
 """A Rolodex page read in a chat comes back scrubbed of credentials, and the scrub's mark is
-never written back (docs/adr/2026-10-17-credentials-stay-in-trusted-transports.md)."""
+never written back (docs/adr/2026-10-17-credentials-stay-in-trusted-transports.md,
+docs/adr/2026-11-16-a-rolodex-write-never-stores-the-scrubs-mark.md)."""
 
 import json
 from typing import Any

@@ -1,5 +1,7 @@
 """A model call's response stream is closed on the loop that read it, however the call ends: run
-to its end, broken off, or cancelled."""
+to its end, broken off, or cancelled. Left suspended, the readers openai and httpx read it
+through stayed alive in a cycle until the garbage collector finalized them from whatever thread
+it ran on, which once crashed a test process."""
 
 import asyncio
 import gc

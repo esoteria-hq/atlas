@@ -24,6 +24,7 @@ def received(
 
 
 def steps(database: sqlite3.Connection, run: Callable[[], object]) -> int:
+    """SQLite virtual-machine steps a call takes: proportional to the rows it visits."""
     counted = [0]
 
     def count() -> int:

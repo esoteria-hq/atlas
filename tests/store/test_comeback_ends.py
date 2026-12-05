@@ -1,4 +1,5 @@
-"""A Comeback's turn ends its Open item's check as a check's Wake-up does."""
+"""A Comeback's turn ends its Open item's check as a check's Wake-up does
+(docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
 
 import sqlite3
 from contextlib import closing

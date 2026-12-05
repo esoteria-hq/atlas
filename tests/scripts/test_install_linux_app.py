@@ -1,5 +1,6 @@
 """On Linux the installer gets the Atlas app from the signed Linux feed
-(docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md)."""
+(docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md,
+docs/adr/2026-12-04-linux-updates-are-signed-by-esoterias-release-key.md)."""
 
 import base64
 import hashlib

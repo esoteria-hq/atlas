@@ -1,5 +1,6 @@
 """In a container, scripts/install.sh says to give the container the settings that let Chrome's
-sandbox start, never to install another Chrome."""
+sandbox start, never to install another Chrome: in a container the sandbox starts or not by the
+container's settings, whatever its host's AppArmor says."""
 
 from pathlib import Path
 

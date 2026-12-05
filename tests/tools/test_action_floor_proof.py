@@ -1,4 +1,5 @@
-"""The real action decision answers as its Lean model does (formal/action_floor, `floorHolds`)."""
+"""The real action decision answers as its Lean model does (formal/action_floor, `floorHolds`).
+The table is Lean's own output: `scripts/formal.py check action_floor` regenerates it."""
 
 import asyncio
 import json

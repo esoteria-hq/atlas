@@ -187,6 +187,7 @@ def install_flags(script: str) -> set[str]:
 def test_a_ci_job_installs_its_apt_packages_from_kept_lists_before_the_mirror(
     job: str, refresh: str, packages: tuple[str, ...]
 ) -> None:
+    # Ubuntu's mirror has served its package lists slowly enough to take a job past its budget.
     install = apt_install(ci_jobs()[job], packages)
     kept_on_main = apt_install(jobs_of(CACHES)[refresh], packages)
 
@@ -397,6 +398,7 @@ def test_each_engine_test_shard_keeps_the_times_durations_from_ci_reads() -> Non
 
     tests = next(step["run"] for step in job["steps"] if "python-tests" in step.get("run", ""))
 
+    # Not PYTEST_ADDOPTS: pytest run in a scratch repo by a test would inherit an option it lacks.
     assert "--record-durations" in tests.split()
     assert "--record-durations" not in job["env"]["PYTEST_ADDOPTS"]
     assert kept["path"] == "tests/durations.json"

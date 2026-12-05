@@ -1,4 +1,8 @@
-"""Seeded random sequences of the store's own writers of tasks and cards, on a migrated database."""
+"""Seeded random sequences of the store's own writers of tasks and cards, on a migrated database:
+every state they write is a declared move, and each writer keeps its promises
+(docs/adr/2026-11-10-every-lifecycle-is-declared-once.md,
+docs/adr/2026-10-26-background-work-keeps-going-or-says-it-stopped.md,
+docs/adr/2026-10-26-card-decisions-bind-reviewed-content.md)."""
 
 import functools
 import sqlite3

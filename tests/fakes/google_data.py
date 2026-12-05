@@ -357,7 +357,8 @@ def _raw_message_json(mail: Mail, message_id: str, *, full: bool, only: list[str
 
 def _checked(mail: Mail) -> list[Json]:
     """Gmail's own sender checks, at the top as Gmail stamps every message it received: passing
-    for the From address's domain unless the mail carries its own Authentication-Results."""
+    for the From address's domain unless the mail carries its own Authentication-Results. Mail
+    the user sent (SENT) never passed through Gmail's receiving, so carries none."""
     if "SENT" in mail.labels or any(n.lower() == "authentication-results" for n in mail.headers):
         return []
     domain = mail.sender.rstrip(">").rpartition("@")[2]

@@ -1,5 +1,5 @@
 """A sign-up where the user lets Atlas pick the password: the password reaches no model message,
-event, log line or file."""
+event, log line or file (docs/specs/2026-10-29-cloud-computer.md, The Vault)."""
 
 import base64
 import json

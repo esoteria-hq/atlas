@@ -186,6 +186,7 @@ def test_a_smoke_build_stays_open_and_other_computers_keep_electrons_defaults(
 
 
 def test_no_part_of_the_app_runs_electron_as_node() -> None:
+    """A release's Electron fuses turn RunAsNode and Node's options and inspector off."""
     sources = (ROOT / "desktop" / "src").rglob("*.ts")
     leaning = [
         str(path.relative_to(ROOT))

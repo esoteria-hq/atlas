@@ -11,6 +11,7 @@ _SHADOWS = ("_config", "_content", "_data", "_docsize", "_idx")
 
 
 def _schema(database: sqlite3.Connection) -> set[str]:
+    """Every table, but SQLite's own and an FTS5 table's shadows, which follow it."""
     rows = database.execute(
         "SELECT name, sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
     ).fetchall()

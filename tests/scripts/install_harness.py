@@ -1,5 +1,7 @@
 """The installer's test computer (tests/scripts/test_install*.py): scripts/install.sh run as
-`curl … | bash` runs it, the script on stdin."""
+`curl … | bash` runs it, the script on stdin. The host's own programs are on PATH too, but never
+its Chrome or Chromium. The computer is Debian unless a test writes another os-release
+(`Computer.os_release`), and no container unless a test marks its `system_root`."""
 
 import contextlib
 import os

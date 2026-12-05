@@ -1,5 +1,5 @@
 """Work someone else's message started never writes USER.md or MEMORY.md: what it saves waits in
-Heard."""
+Heard (docs/adr/2026-10-30-who-may-change-memory.md)."""
 
 import json
 from contextlib import closing

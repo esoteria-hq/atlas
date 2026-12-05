@@ -1,5 +1,6 @@
 """The user's word on a page is always marked as theirs: a change given `users_word` marks its
-words **You said** or is refused."""
+words **You said** or is refused
+(docs/adr/2026-11-03-memory-is-stored-about-the-user-and-shown-as-you.md)."""
 
 from atlas.store.rolodex_pages import Change, read, write
 from tests.api.rpc import Rpc

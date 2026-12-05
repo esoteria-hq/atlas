@@ -1,5 +1,5 @@
 """Each tool declares, where it registers, whether a call costs credits and whether it makes a
-file."""
+file (docs/adr/2026-11-02-live-canvas-sources-only-read.md)."""
 
 import functools
 import inspect

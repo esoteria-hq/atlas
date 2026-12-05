@@ -1,5 +1,6 @@
 """A document worker's memory cap holds the same work on a machine of any size: what a program it
-starts reserves doesn't grow with the cores."""
+starts reserves doesn't grow with the cores. Unbounded, numpy's OpenBLAS reserves about 50 MB a
+core, and LibreOffice's threads, one per core, each take a malloc arena."""
 
 import asyncio
 import base64
