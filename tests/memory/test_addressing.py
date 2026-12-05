@@ -1,5 +1,5 @@
 """Memory stored about "the user" reads to the user as "you", and their edits go back about "the
-user" (.scratch/verification-2026-11-03/spec.md, decision 7)."""
+user"."""
 
 import pytest
 
@@ -38,7 +38,6 @@ SHOWN_AS_YOU = [
     ("When the user travels, Sam covers.", "When you travel, Sam covers."),
     ("The user is happy when Sam calls and texts.", "You are happy when Sam calls and texts."),
     ("User prefers concise replies.", "You prefer concise replies."),
-    # "Their" later in a sentence about the user, with nobody else named, is the user's.
     (
         "The user holds an esoteria.ai address ([rowan@example.com](mailto:rowan@example.com))"
         " beside their personal Gmail and works on the desktop app frontend.",
@@ -48,7 +47,6 @@ SHOWN_AS_YOU = [
     ("The user and their wife live in Pune.", "You and your wife live in Pune."),
     ("The user says they will call Sam.", "You say you will call Sam."),
     ("The user lives in Pune and works at Acme.", "You live in Pune and work at Acme."),
-    # Whom "their" means can't be told once someone else is named.
     ("The user met Dana and liked their pitch.", "You met Dana and liked their pitch."),
     (
         "The user emails customers about their renewals.",
@@ -56,7 +54,6 @@ SHOWN_AS_YOU = [
     ),
     ("The user asked a colleague for their notes.", "You asked a colleague for their notes."),
     ("Their briefing says the user is busy.", "Their briefing says you are busy."),
-    # A word after "and" that lists one more thing stays as it is.
     (
         "The user sells software and services to banks.",
         "You sell software and services to banks.",
@@ -65,20 +62,16 @@ SHOWN_AS_YOU = [
         "The user talks to buyers and sellers in Europe.",
         "You talk to buyers and sellers in Europe.",
     ),
-    # "The user" after a word that opens a clause, or right before a verb, is its subject.
     ("Nothing yet says how the user knows Priya.", "Nothing yet says how you know Priya."),
     ("Sasha runs the company the user works at.", "Sasha runs the company you work at."),
     ("Lint: no source says the user owns Esoteria", "Lint: no source says you own Esoteria"),
     ("Atlas knows why the user wants it.", "Atlas knows why you want it."),
-    # After a verb that gives the user something, "the user" is its object.
     ("Priya emails the user updates.", "Priya emails you updates."),
     ("Atlas sends the user reports weekly.", "Atlas sends you reports weekly."),
     ("Sam gave the user notes on it.", "Sam gave you notes on it."),
-    # A "you" in a line naming the user meant Atlas.
     ("The user wants you to cc Sam.", "You want Atlas to cc Sam."),
     ("The user likes it when you keep it short.", "You like it when Atlas keeps it short."),
     ("The user wants your drafts short.", "You want Atlas's drafts short."),
-    # Quoted words, code and links are someone's own words or a name.
     (
         'The user signs off with "Thanks, the user\'s team".',
         'You sign off with "Thanks, the user\'s team".',
@@ -95,7 +88,6 @@ SHOWN_AS_YOU = [
         "[[companies/the-user]] is the user's oldest client.",
         "[[companies/the-user]] is your oldest client.",
     ),
-    # A lesson names the kind of card first: "them" later is that kind, never the user.
     (
         "Podcast guest invitations: bring them quietly or not at all; the user left or "
         "dismissed all five.",
@@ -111,11 +103,8 @@ SHOWN_AS_YOU = [
         "Replies drafted to buyers: keep bringing them; you send them within the hour.",
     ),
 ]
-# The verb right after its subject agrees with it, wherever the subject stands and whatever the
-# verb's ending; a word joined later, or a thing that only looks like a verb, is left alone.
 VERBS_THAT_AGREE = [
     ("The user focuses on EMEA.", "You focus on EMEA."),
-    # A capitalised word after "and" is a name or an acronym, never a second verb.
     ("The user focuses on EMEA and APAC.", "You focus on EMEA and APAC."),
     ("The user works with Dana and Priya.", "You work with Dana and Priya."),
     ("The user sells to Acme and Globex.", "You sell to Acme and Globex."),
@@ -150,9 +139,6 @@ VERBS_THAT_AGREE = [
     ("The team the user manages sells to banks.", "The team you manage sells to banks."),
     ("The note says the user has two kids.", "The note says you have two kids."),
 ]
-# Lines a page shows as it shows another stored line, so saved unchanged they are stored as that
-# one, which says the same: "Atlas" for a "you" that meant Atlas, "is" spelled out, "The user"
-# for a bare "User", a straight apostrophe for a curly one.
 STORED_ANOTHER_WAY = {
     "The user’s team sells to hospitals.": "The user's team sells to hospitals.",
     "The user's based in Oslo.": "The user is based in Oslo.",
@@ -262,7 +248,6 @@ def test_an_edit_to_a_line_shown_as_you_is_stored_about_the_user() -> None:
 
 
 def test_an_edit_to_a_line_never_shown_as_you_keeps_the_users_words() -> None:
-    """There "you" is Atlas and "I" is the user, as in anything they tell Atlas."""
     assert in_its_voice("Lives in Pune.", "You should never email me before 8.") == (
         "You should never email me before 8."
     )
@@ -271,24 +256,20 @@ def test_an_edit_to_a_line_never_shown_as_you_keeps_the_users_words() -> None:
 @pytest.mark.parametrize(
     ("stored", "shown"),
     [
-        # The user's own word, marked as RULES.md says to mark it, stays theirs.
         (
             "The user met her in May.\n\n- **You said** (2026-11-16): she is VP Operations.",
             "You met her in May.\n\n- **You said** (2026-11-16): she is VP Operations.",
         ),
-        # A sender's words in a source note's blockquote stay as they wrote them.
         (
             "Email from Priya Shah to the user.\n\n> Could you send the pricing? Your deck"
             " was great.",
             "Email from Priya Shah to you.\n\n> Could you send the pricing? Your deck was great.",
         ),
-        # "Them" and "their" on someone's page are that person, never the user.
         ("The user owes them a reply since 3 Oct.", "You owe them a reply since 3 Oct."),
         (
             "The user has not answered their last two emails.",
             "You have not answered their last two emails.",
         ),
-        # A page writes "the user"; a line opening with the word "User" is about users.
         (
             "The user sells them seats.\n\n## Product\n- User numbers doubled last quarter.\n"
             "- User churn is 4% a month.",
@@ -302,8 +283,6 @@ def test_an_edit_to_a_line_never_shown_as_you_keeps_the_users_words() -> None:
     ],
 )
 def test_a_page_about_someone_else_keeps_you_and_them_as_written(stored: str, shown: str) -> None:
-    """On a Rolodex page or source note only "the user" is the user: "you" there is the user's own
-    mark or someone's words, and "they" is who the page is about."""
     assert as_you(stored, on_a_page=True) == shown
 
 

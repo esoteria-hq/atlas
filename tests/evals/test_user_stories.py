@@ -1,6 +1,5 @@
-"""The 96 user-story cases load whole, name only tools Atlas has by their names now, and
-run through the engine and its scorer on the fake model, so the suite is known to run before a
-billed run of it (evals/user-stories/README.md)."""
+"""The 96 user-story cases load whole and run through the engine and its scorer on the fake model
+(evals/user-stories/README.md)."""
 
 import importlib.util
 import json
@@ -28,7 +27,6 @@ def say(content: str) -> ToolCall:
 
 
 def first_file(body: dict[str, Any]) -> dict[str, Any]:
-    """ReadMessageFile's arguments for the first file the user sent, as the model is told it."""
     [found, *_] = re.findall(r"message_file_id ([\w-]+)\)", json.dumps(body["input"]))
     return {"file_id": found}
 
@@ -81,10 +79,8 @@ def test_one_arc_runs_through_the_engine_and_is_scored(fake_openai: FakeOpenAI) 
     assert first["messages"] == [
         "Cedar renews on 12 November at INR 50,000; approval and payment are unknown."
     ]
-    # H08 must read the full thread; answering from memory fails it.
     assert second["problems"] == ["used none of ReadMessageFile"]
     assert second["expected"][0] == "Full current thread is read."
-    # The setup message and H07's eight files went with the first turns.
     asked = json.dumps(fake_openai.requests[1]["input"])
     assert "Harness96 synthetic study setup for ARC02" in asked and "crm.json" in asked
 

@@ -1,6 +1,5 @@
-"""An invitation's times as calendars really write them: a floating time is on the reader's clock,
-a zone Atlas can't read keeps its times as written, never as UTC, and a repeat whose UNTIL is a day
-still says when it next takes place."""
+"""An invitation's times as calendars really write them: floating times, unreadable zones and
+day-long UNTILs."""
 
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo

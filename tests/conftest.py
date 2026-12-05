@@ -1,15 +1,11 @@
 """The suite's run: which test files a shard runs, each file's time recorded, and the suite's
-fixtures (`tests/suite_fixtures.py`, the fake providers among them) loaded in every process that
-runs tests. This file imports no engine code: xdist's controller, which only hands tests to its
-workers, loads it alone and starts them at once, instead of importing the whole engine first."""
+fixtures loaded in every process."""
 
 from pathlib import Path
 
 import pytest
 from shard_parts import deal, record, recorded, test_files
 
-# The fixtures every test sees, from every test directory: every test's throwaway ATLAS_HOME, the
-# fake OpenAI, and the fake providers.
 SUITE_PLUGINS = ("tests.suite_fixtures", "tests.fakes.provider_fixtures")
 
 
@@ -46,8 +42,6 @@ def pytest_configure(config: pytest.Config) -> None:
 
 
 def _hands_out_tests(config: pytest.Config) -> bool:
-    """Whether this is xdist's controller, which runs no test itself: what xdist starts its
-    workers for (`--dist` set by `-n`, not only collecting), in the process that isn't one."""
     return (
         not hasattr(config, "workerinput")
         and config.getoption("dist", "no") != "no"
@@ -60,8 +54,7 @@ _SHARD_FILES = pytest.StashKey[frozenset[Path]]()
 
 def shard_files(tests: Path, part: int, parts: int) -> frozenset[Path]:
     """The test files of part `part` of `parts`, dealt by their recorded times as
-    `scripts/shard_parts.py` deals them. Only a part's own files are collected, so no process
-    imports and collects the whole suite to run a part of it."""
+    `scripts/shard_parts.py` deals them."""
     dealt = deal(test_files(tests), recorded(), parts)[part]
     return frozenset(tests.parent / name for name in dealt)
 
@@ -87,7 +80,6 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         items[:] = [item for item in items if item.path in files]
 
 
-# Each test file's seconds in this run; with xdist, the controlling process hears every report.
 _seconds: dict[str, float] = {}
 
 

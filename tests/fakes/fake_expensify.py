@@ -1,7 +1,7 @@
 """Scripted fake of Expensify's MCP server and its sign-in (`fake_finance_mcp`'s machinery).
 
-Expensify answers as its server's live metadata did (read 2026-10-12, `.scratch/finance-connections/
-catalogue.md`): the MCP server at `https://www.expensify.com/mcp/`, its issuer
+Expensify answers as its server's live metadata did:
+the MCP server at `https://www.expensify.com/mcp/`, its issuer
 `https://www.expensify.com` with authorize, token, revocation and registration endpoints under
 `/oauth/`, and the one tool it launched with, Search, here `search` (its real name is unverified).
 Nothing tells who signed in.

@@ -1,6 +1,5 @@
-"""Where the engine's own Device reads the user's files (a Self-hosted Atlas off a Mac), the Files
-tools tell the model and the user of the user's computer, or PC, never of a Mac or Spotlight; on a
-Mac they say what they always said
+"""Where the engine's own Device reads the user's files, the Files tools speak of the user's
+computer, never a Mac
 (docs/adr/2026-12-03-the-engine-reads-files-itself-where-no-mac-app-does.md)."""
 
 import json
@@ -17,7 +16,6 @@ from atlas.tools.registry import JsonObject, definitions
 from atlas.tools.step_words import step_words
 from atlas.tools.toolsets import tools_in
 
-# The tools that find, list and read the user's files, and those that name them.
 FILES_TOOLS = (
     "SearchComputerFiles",
     "ListComputerFolder",
@@ -25,9 +23,7 @@ FILES_TOOLS = (
     "Read",
     "SearchFiles",
 )
-# What a Mac alone has: Spotlight, iCloud Drive, macOS, a Mac.
 A_MACS = re.compile(r"\bMacs?\b|Spotlight|iCloud|macOS|Finder")
-# The Files tools that open or change a file, which only a Mac's Atlas does.
 CHANGES = ("OpenMacFile", "EditMacFiles", "CopyFromCloudComputer")
 
 

@@ -1,6 +1,5 @@
-"""Work Atlas starts on its own names the engine's own Device's open folders where they really are:
-a Documents folder the system keeps elsewhere (OneDrive's, on Windows) is searched there, not at
-~/Documents."""
+"""Work Atlas starts on its own searches the engine's own Device's folders where they really are,
+such as OneDrive's Documents on Windows."""
 
 import sys
 from contextlib import closing

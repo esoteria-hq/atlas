@@ -1,12 +1,12 @@
 """Each app's MCP server and sign-in server as `FakeMcpVendor` serves them: where they answer, how
 their metadata is laid out, and what the tool saying who is signed in answers, from each vendor's
-live metadata and documentation (`.scratch/more-apps/research.md`)."""
+live metadata and documentation."""
 
 from tests.fakes.fake_mcp_vendor import FakeMcpVendor, Json, McpVendor, VendorUser
 
 
 def _hunter_account(user: VendorUser, credits: float) -> Json:
-    """As Hunter's `GET /v2/account` answers (hunter.io/openapi.json, 2026-10-11): the user and
+    """As Hunter's `GET /v2/account` answers (hunter.io/openapi.json): the user and
     their plan, and the `credits` left, wrapped in `data`; its team's id is a number."""
     first, _, last = user.name.partition(" ")
     return {
@@ -27,7 +27,7 @@ def _hunter_account(user: VendorUser, credits: float) -> Json:
     }
 
 
-# Hunter's live metadata (2026-10-11): its protected-resource metadata only at the host's root,
+# Hunter's live metadata: its protected-resource metadata only at the host's root,
 # naming the host itself as the resource and hunter.io as the authorization server, which registers
 # public clients and revokes nothing.
 HUNTER = McpVendor(
@@ -56,7 +56,6 @@ def _hunter_leads_lists(arguments: Json) -> Json:
 
 
 def _schema(**properties: str) -> Json:
-    """An input schema of string properties, each with what it is."""
     return {
         "type": "object",
         "properties": {
@@ -66,10 +65,9 @@ def _schema(**properties: str) -> Json:
 
 
 def serve_hunter_tools(fake: FakeMcpVendor) -> None:
-    """Some of the tools Hunter's MCP server lists (about 100, covering its whole API), named as
-    old Atlas found them and described in Hunter's API reference's words (hunter.io/openapi.json,
-    2026-10-11): free reads, finders that spend credits, a lead write, a sequence start, a lead
-    delete and the push to the rep's CRM."""
+    """Some of the tools Hunter's MCP server lists (about 100, covering its whole API), described
+    in Hunter's API reference's words (hunter.io/openapi.json): free reads, finders that spend
+    credits, a lead write, a sequence start, a lead delete and the push to the user's CRM."""
     fake.add_tool(
         "Get-Account-Details",
         # The server answers it for whoever signed in (`HUNTER.account`), never with this.
@@ -155,11 +153,10 @@ def serve_hunter_tools(fake: FakeMcpVendor) -> None:
 
 
 def _nobody(user: VendorUser, credits: float) -> Json:
-    """The answer of an app with no tool saying who is signed in: never asked for."""
     return {}
 
 
-# Attio's live metadata (2026-10-12): its resource's metadata at its address's path and its host's
+# Attio's live metadata: its resource's metadata at its address's path and its host's
 # root, naming the address and app.attio.com, an OpenID server that registers public clients and
 # revokes nothing. Its `whoami` answers in TOON, so Atlas reads no account from it.
 ATTIO = McpVendor(
@@ -177,7 +174,7 @@ ATTIO = McpVendor(
     account=_nobody,
 )
 
-# Close's live metadata (2026-10-12): its sign-in server api.close.com, whose consent page is on
+# Close's live metadata: its sign-in server api.close.com, whose consent page is on
 # app.close.com and which revokes; three levels of access, each including the one before.
 CLOSE = McpVendor(
     app="close",
@@ -196,7 +193,7 @@ CLOSE = McpVendor(
 
 
 def _folk_current_user(user: VendorUser, credits: float) -> Json:
-    """As folk's `folk_get_current_user` answers (developer.folk.app/mcp/tools, 2026-10-12: the
+    """As folk's `folk_get_current_user` answers (developer.folk.app/mcp/tools: the
     user's id, email and fullName), wrapped in `data` as folk's `GET /v1/users/me` is: one id per
     workspace user."""
     return {
@@ -208,7 +205,7 @@ def _folk_current_user(user: VendorUser, credits: float) -> Json:
     }
 
 
-# folk's live metadata (2026-10-12): its sign-in server Stytch's, at api.stytch.folk.app, whose
+# folk's live metadata: its sign-in server Stytch's, at api.stytch.folk.app, whose
 # consent page is on app.folk.app and which revokes nothing; its resource names no scopes.
 FOLK = McpVendor(
     app="folk",
@@ -225,7 +222,7 @@ FOLK = McpVendor(
     account=_folk_current_user,
 )
 
-# Streak's live metadata (2026-10-12): its resource's metadata only at its address's path, naming
+# Streak's live metadata: its resource's metadata only at its address's path, naming
 # the address itself as its sign-in server, whose metadata is at the well-known address with that
 # path after it and whose endpoints are on api.streak.com; no scopes.
 STREAK = McpVendor(
@@ -245,7 +242,7 @@ STREAK = McpVendor(
 )
 
 
-# Affinity's live metadata (2026-10-12): its resource's metadata only at its address's path (its
+# Affinity's live metadata: its resource's metadata only at its address's path (its
 # host's root asks for a key), naming login.affinity.co, which registers no clients but reads a
 # client's description from the address that is its id, and revokes nothing.
 AFFINITY = McpVendor(
@@ -265,7 +262,7 @@ AFFINITY = McpVendor(
     reads_descriptions=True,
 )
 
-# Day.ai's live metadata (2026-10-12): its resource's metadata at its address's path and its host's
+# Day.ai's live metadata: its resource's metadata at its address's path and its host's
 # root, naming day.ai, which registers clients but gives each a secret its token endpoint asks for
 # (`client_secret_post` only, as its SDK's sign-in sends it), and revokes; its one scope.
 DAYAI = McpVendor(
@@ -286,7 +283,7 @@ DAYAI = McpVendor(
 
 
 def serve_attio_tools(fake: FakeMcpVendor) -> None:
-    """Some of the tools Attio's MCP server lists (42, docs.attio.com/mcp/overview, 2026-10-12),
+    """Some of the tools Attio's MCP server lists (42, docs.attio.com/mcp/overview),
     answering in TOON as Attio's do: who is signed in, a search, a note added, and a merge and a
     delete Atlas never runs."""
     fake.add_tool(
@@ -325,7 +322,7 @@ def serve_attio_tools(fake: FakeMcpVendor) -> None:
 
 def serve_close_tools(fake: FakeMcpVendor) -> None:
     """Some of the tools Close's MCP server lists at its destructive level (developer.close.com/
-    mcp/tools, 2026-10-12): an opportunity read and updated, its delete, and the org's users."""
+    mcp/tools): an opportunity read and updated, its delete, and the org's users."""
     fake.add_tool(
         "fetch_opportunity",
         {"id": "oppo_1", "lead_name": "Acme", "status_label": "Demo", "value": 1200000},
@@ -348,9 +345,9 @@ def serve_close_tools(fake: FakeMcpVendor) -> None:
 
 
 def serve_dayai_tools(fake: FakeMcpVendor) -> None:
-    """Some of the tools Day.ai's MCP server lists (github.com/day-ai/day-ai-sdk TOOLS.md,
-    2026-10-12): its campaigns, a campaign's drafting started for all its members (its launch),
-    and an email sent on the rep's request, which some of its plans have."""
+    """Some of the tools Day.ai's MCP server lists (github.com/day-ai/day-ai-sdk TOOLS.md):
+    its campaigns, a campaign's drafting started for all its members (its launch),
+    and an email sent on the user's request, which some of its plans have."""
     fake.add_tool(
         "list_campaigns",
         {"campaigns": [{"id": "camp-7", "title": "Q4 expansion"}]},

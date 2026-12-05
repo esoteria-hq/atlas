@@ -1,6 +1,5 @@
-"""A routine's run as the scheduler starts it: the routine's four fields once in its instructions
-("This routine", saying who set it up), a first message built once when the run starts, the tools
-it may use (chat's), and quiet retries that surface when retrying can't help any more."""
+"""A routine's run as the scheduler starts it: its instructions, its first message, its tools and
+its quiet retries."""
 
 import json
 import re
@@ -230,7 +229,6 @@ def test_the_first_message_is_built_once_when_the_run_starts(
     admission = scheduler.enqueue(agent, database, routine, NOW, occurrence=f"scheduled:{NOW}")
     task = tasks.find(database, admission.task_id or "")
     assert task is not None
-    # What an earlier run recorded changes while this one waits to start.
     with transaction(database):
         database.execute(
             "UPDATE routine_memory SET previous_result='Acme moved to Negotiation' "
@@ -260,7 +258,6 @@ def test_the_first_message_is_built_once_when_the_run_starts(
 def test_a_run_of_an_occurrence_atlas_no_longer_makes_never_says_the_user_asked_for_it(
     agent: Agent, database: sqlite3.Connection
 ) -> None:
-    # The 8pm pass's runs, admitted before it was removed, still carry its occurrences.
     routine = saved_routine(database)
     admission = scheduler.enqueue(agent, database, routine, NOW, occurrence="reconcile:2026-10-18")
     task = tasks.find(database, admission.task_id or "")
@@ -301,7 +298,6 @@ def test_the_first_message_says_what_changed_and_when_memory_was_shortened(
     sent = message.api_content or ""
     assert "What changed: mail.changed" in sent
     assert "shortened" in sent and "UpdateRoutineProgress" in sent
-    # A run a change started is the routine's run, never a wake-up of Atlas's own.
     prompt = frozen_prompts.frozen_system_prompt(database, task.session_id) or ""
     assert "\n## Routine run\n" in prompt
     assert "# Looking into a change" not in prompt
@@ -371,7 +367,6 @@ def test_a_routines_run_has_chats_tools_with_nothing_listed(
     assert task is not None
     names = _names(database, task.session_id)
     assert {"EditCrmRecord", "SearchEmailThreads", "ReadEmailThread", "ReadRolodexFile"} <= names
-    # Sends and calendar changes are offered; each still waits on its card.
     assert {"DraftExternalMessage", "SendEmail", "SendSlackMessage", "EditCalendarEvent"} <= names
     assert {"UpdateRoutine", "UpdateRoutineProgress", "PublishResultCard"} <= names
 
@@ -387,8 +382,6 @@ def _context(database: sqlite3.Connection, task: tasks.Task, at: float) -> ToolC
 
 
 def _retry(database: sqlite3.Connection, task_id: str, at: float) -> bool:
-    """The run's read failed for a passing reason, as the engine's source reads meet it: whether
-    it waits, quietly, to try again."""
     claimed = tasks.claim(database, task_id, "engine", now=at)
     assert claimed is not None
     retrying = routine_recovery.defer(database, claimed, "The mail server timed out.", at)

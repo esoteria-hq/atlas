@@ -1,6 +1,5 @@
-"""A chat named with the start of its first message cut with "…" before chats waited for the
-model's name has that name taken off by the upgrade, so it reads "New chat" until the engine
-names it; every other name stays."""
+"""A chat named with the cut start of its first message has that name taken off by the upgrade,
+so it reads "New chat" until the engine names it."""
 
 import shutil
 from contextlib import closing
@@ -53,5 +52,4 @@ def test_a_chat_named_with_its_cut_off_first_message_is_unnamed_after_the_upgrad
         "user": ("Acme Q4…", "rep"),
         "routine": ("Check the Acme renewal…", "derived"),
     }
-    # A whole first line is no cut-off sentence, but it is still no name the model gave.
     assert sorted(waiting) == ["cut", "whole"]

@@ -22,7 +22,7 @@ email or phone (`fields`; every one when not given) holds `term` (two characters
 aside, whoever owns them, at most `limit` (one over 100 refused 400), each as Pipedrive's search
 answers one: `owner` and `organization` objects, emails and phones as plain values; it never
 searches an organization's name. `GET /api/v2/organizations/search` finds organizations by name the
-same way. A change the rep approved updates a deal or person (`update`: a stage must be one of the
+same way. A change the user approved updates a deal or person (`update`: a stage must be one of the
 pipeline's) and makes a note (`add_note`). Without contact sync (`crm.contact_sync = False`) a
 person is answered without its contact sync fields and a change setting one is refused 403, as
 Pipedrive does.
@@ -241,7 +241,7 @@ class PipedriveCrm:
             )
 
     def change(self, object: str, id: int, **fields: Any) -> None:
-        """Someone (the rep, a teammate) changed the record now, on the clock."""
+        """Someone (the user, a teammate) changed the record now, on the clock."""
         record = self._records[object][id]
         record.fields.update(fields)
         now = self._clock()
@@ -342,8 +342,6 @@ class PipedriveCrm:
         return 200, answer
 
     def _answered(self, record: Record) -> Json:
-        """A record as a v2 list answers it: a person without contact sync fields when the
-        company has no contact sync."""
         fields = dict(record.fields)
         if record.object == "persons" and not self.contact_sync:
             for name in CONTACT_SYNC_FIELDS:
@@ -493,7 +491,6 @@ def _over_the_search_limit(params: dict[str, str]) -> tuple[int, Json] | None:
 
 
 def _values(items: list[Json] | None) -> list[str]:
-    """The values of a person's emails or phones, as Pipedrive's search lists them."""
     return [str(item["value"]) for item in items or []]
 
 
@@ -509,7 +506,6 @@ def _v1_page(items: list[Json], params: dict[str, str]) -> Json:
 
 
 def _when(value: str) -> datetime:
-    """A Pipedrive time, v2's or v1's, as a moment."""
     if "T" not in value:
         value = value.replace(" ", "T") + "Z"
     return datetime.fromisoformat(value.replace("Z", "+00:00"))

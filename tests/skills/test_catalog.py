@@ -1,8 +1,5 @@
 """The skill catalog is built for every model request, so it reads a package again only once
-something in it has changed, and a change is never missed. A package changed in the last two
-seconds is always read in full; tests of the fingerprint itself treat every file as settled. Each
-root is kept on its own, so a new profile's home leaves the bundled tree as it was found, and the
-bundled tree is looked at again only every few seconds."""
+something in it has changed, and a change is never missed."""
 
 import os
 from pathlib import Path
@@ -37,7 +34,6 @@ def _reads(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
 
 def _looked(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
-    """The packages the catalog looks through one by one from now on."""
     looked: list[Path] = []
     fingerprint = catalog._fingerprint  # pyright: ignore[reportPrivateUsage] - the test checks the catalogue's fingerprint alone
 
@@ -106,8 +102,6 @@ def test_an_unchanged_tree_is_not_looked_through_package_by_package_again(
 def test_another_profiles_home_doesnt_look_through_the_bundled_packages_again(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Each test and each profile has its own home: the bundled tree they share was looked
-    # through package by package for every new one, most of a chat turn's time (2026-10-30).
     catalog.catalog()
     monkeypatch.setenv("ATLAS_HOME", str(tmp_path / "another-home"))
     looked = _looked(monkeypatch)
@@ -119,8 +113,6 @@ def test_another_profiles_home_doesnt_look_through_the_bundled_packages_again(
 def test_the_bundled_packages_are_not_looked_through_again_however_many_homes_came_before(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Past 64 roots every listing was dropped, the bundled tree's with the homes', so a test
-    # process looked through every bundled package again after every 64 tests' homes.
     catalog.catalog()
     looked = _looked(monkeypatch)
     for n in range(70):

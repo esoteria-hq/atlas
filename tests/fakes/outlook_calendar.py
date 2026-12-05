@@ -237,10 +237,6 @@ def window(url: httpx.URL) -> tuple[datetime, datetime]:
 
 @dataclass(frozen=True)
 class _Round:
-    """Where a calendar view delta link or next link stands: the calendar's delta era it was
-    handed out in, its window, the change it was synced to, the change this round goes up to
-    (None: the newest), and how many it gave."""
-
     era: int
     start: str
     end: str
@@ -296,8 +292,6 @@ def _delta(box: OutlookCalendar, request: httpx.Request, address: str) -> httpx.
 
 
 def _delta_json(occurrence: Occurrence, address: str, low: datetime, high: datetime) -> Json:
-    """A changed occurrence as a delta round gives it: removed when cancelled or moved out of the
-    round's window."""
     if occurrence.cancelled or not (occurrence.start < high and occurrence.end > low):
         return {"id": occurrence.occurrence_id, "@removed": {"reason": "deleted"}}
     return occurrence_json(occurrence, address)

@@ -1,8 +1,8 @@
 """Each app of the apps table reached through its own API, as `FakeRestVendor` serves it: Copper,
 signing in through the app Esoteria registers with it, and Tomba, signing in by registering
 itself at its own authorization server; and Nutshell, Icypeas, FullEnrich, ZeroBounce, Coresignal
-and Smartlead, connected with a key the rep pastes, each testing it with its own free read; as
-their docs lay them out (2026-10-12)."""
+and Smartlead, connected with a key the user pastes, each testing it with its own free read; as
+their docs lay them out."""
 
 from datetime import timedelta
 from typing import Any
@@ -86,7 +86,7 @@ def _nutshell_pipelines(user: VendorUser, _used: float) -> Json:
 
 
 def _icypeas_searches(_user: VendorUser, _used: float) -> Json:
-    """Icypeas's `POST /bulk-single-searchs/read`: the rep's latest search, read without cost."""
+    """Icypeas's `POST /bulk-single-searchs/read`: the user's latest search, read without cost."""
     return {"success": True, "items": [], "total": 0, "sorts": [[], []]}
 
 
@@ -130,7 +130,7 @@ CORESIGNAL = RestVendor(
 
 
 def _smartlead_campaigns(_user: VendorUser, _used: float) -> list[Json]:
-    """Smartlead's `GET /campaigns/`: the rep's campaigns, listed without cost."""
+    """Smartlead's `GET /campaigns/`: the user's campaigns, listed without cost."""
     return [{"id": 3021, "name": "Q4 founders", "status": "DRAFTED"}]
 
 

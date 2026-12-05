@@ -1,5 +1,5 @@
 """What an address says on its own: the company domain it belongs to, and whether only a robot
-sends from it (audit 2026-11-16, issue 10: country domains)."""
+sends from it."""
 
 import pytest
 

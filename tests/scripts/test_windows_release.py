@@ -1,7 +1,5 @@
-"""A Windows release is signed only when a signing service's settings are all given, and never
-names a publisher while unsigned; its uninstaller removes the engine, its tasks and the app's own
-data only when the user uninstalls, never on an update; and no part of the app runs Electron as
-Node, which a release's fuses forbid (scripts/windows-release.mjs)."""
+"""A Windows release is signed only when a signing service's settings are all given, and its
+uninstaller removes the user's data only on an uninstall."""
 
 import json
 import re
@@ -88,8 +86,7 @@ def test_trusted_signing_signs_the_release_for_its_publisher() -> None:
 
 
 def test_a_publisher_without_a_signature_is_refused() -> None:
-    # An unsigned installer with a publisher in its app-update.yml refuses every update after it
-    # (ERR_UPDATER_INVALID_SIGNATURE), so the build stops instead.
+    # An unsigned installer naming a publisher refuses each update (ERR_UPDATER_INVALID_SIGNATURE).
     assert "ATLAS_WINDOWS_PUBLISHER" in _refusal(PUBLISHER)
 
 
@@ -141,10 +138,9 @@ def test_the_uninstaller_removes_the_engine_and_the_apps_own_data_only_when_not_
     assert lines[0] == "${ifNot} ${isUpdated}"
     assert lines[-1] == "${endIf}"
     inside = "\n".join(lines[1:-1])
-    # Everything up to the last line is inside it: what opens inside closes inside.
     assert "${ifNot}" not in inside and inside.count("${if}") == inside.count("${endIf}")
     assert '-File "$INSTDIR\\resources\\install.ps1" -Uninstall' in inside
-    assert "-RemoveData" not in inside  # the user's data in ~\.atlas stays
+    assert "-RemoveData" not in inside
     assert 'RMDir /r "$APPDATA\\${APP_PACKAGE_NAME}"' in inside
     assert 'RMDir /r "$LOCALAPPDATA\\${APP_PACKAGE_NAME}-updater"' in inside
     run = "Software\\Microsoft\\Windows\\CurrentVersion\\Run"
@@ -163,7 +159,6 @@ def test_an_engine_that_wouldnt_go_is_named_to_the_user_and_the_app_still_goes()
     assert told.endswith(" /SD IDOK")  # a silent uninstall goes on without asking
     assert "install.ps1" in told and "-Uninstall" in told
     assert lines[uninstall + 4] == "${endIf}"
-    # The app's own parts go either way.
     assert any(line.startswith("RMDir /r") for line in lines[uninstall + 5 :])
 
 
@@ -198,14 +193,11 @@ def test_a_windows_release_closes_electrons_ways_in_and_loads_only_its_checked_b
 def test_a_smoke_build_stays_open_and_other_computers_keep_electrons_defaults(
     platform: str, release: bool
 ) -> None:
-    # verify-atlas drives a smoke build through Node's inspector; a Mac or Linux release keeps
-    # Electron's defaults until its own package is proven with the fuses.
     assert _fuses(platform, release) is None
 
 
 def test_no_part_of_the_app_runs_electron_as_node() -> None:
-    # A release's fuses turn RunAsNode and Node's options and inspector off; code that leaned on
-    # them would work in development and fail only for users.
+    """A release's Electron fuses turn RunAsNode and Node's options and inspector off."""
     sources = (ROOT / "desktop" / "src").rglob("*.ts")
     leaning = [
         str(path.relative_to(ROOT))

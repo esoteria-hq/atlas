@@ -97,8 +97,6 @@ class FakeProfile:
         return JSONResponse({"profile": self.name, "path": request.url.path}, status_code=status)
 
     async def _share(self, request: Request) -> Response:
-        """A share's page: who the gateway says is viewing, and what of the viewer's own
-        credentials reached this profile (none should); 404 for a link of all zeros."""
         link = request.path_params["link"]
         if link.endswith("0" * 64):
             return JSONResponse({"ended": True}, status_code=404)

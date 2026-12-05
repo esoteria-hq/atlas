@@ -1,7 +1,5 @@
-"""A stuck card's need line (`atlas.store.stuck_needs`): Atlas's own when it is one plain sentence
-that says it, and for every fix the engine's own plain line otherwise, naming the app for a
-Connect; a reason longer than a line, in more than one sentence, or asking for a connection
-without naming the app, is refused."""
+"""A stuck card's need line (`atlas.store.stuck_needs`): Atlas's own when it is one plain
+sentence, the engine's own plain line otherwise."""
 
 import pytest
 
@@ -10,7 +8,6 @@ from atlas.store.lifecycles import ConnectionState
 from atlas.store.stuck_cards import FIXES
 from atlas.store.stuck_needs import MOST_CHARS, need, refusal
 
-# A card's reason as the engine or an older Atlas wrote it: what happened, never what to do.
 STORY = (
     "The failed job's annotation and traceback are only visible to an account with access to "
     "the repository. Main moved twice since the card you're seeing, and the red moved from one "
@@ -103,7 +100,6 @@ def test_first_connection_keeps_connect_words() -> None:
 
 
 def _custom(name: str, state: ConnectionState = "needs_reconnect") -> Connection:
-    """A custom connection the user named `name` on Connectors."""
     return Connection(
         id=f"conn-{name}",
         provider="custom_mcp",

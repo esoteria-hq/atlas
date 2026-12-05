@@ -1,9 +1,5 @@
-"""The floor under every card that spends money or credits (a purchase, a credit spend, a Sales
-quote's Pay and start): it shows the shop, the exact amount and the payment method, and goes only
-with the user's Approve plus a signature from the passkey they registered on that computer, over
-a one-time challenge the engine issued for exactly that card, revision, amount and shop. Nothing
-else pays: no spoken approve, no approve without the signature, no scoped run (an Always allow
-level, a rule, Auto Review), no signature over another card or an old amount, no second use."""
+"""Every card that spends goes only with the user's Approve and a passkey signature over its own
+challenge."""
 
 import base64
 import json
@@ -53,7 +49,6 @@ SIGNALHIRE_LOOKUP: dict[str, Any] = {
     "balance": 90.0,
 }
 QUOTE: dict[str, Any] = {"who": "Fintech VPs", "lines": [], "maximum": 12_500_000}
-# Finance cards (`finance.write`) as `finance_cards.proposing` makes them.
 STRIPE_REFUND: dict[str, Any] = {
     "provider": "stripe",
     "app": "Stripe",
@@ -77,7 +72,6 @@ STRIPE_CUSTOMER: dict[str, Any] = {
     "money": None,
 }
 
-# A custom MCP server's tool the effect check read as spending (`custom_mcp.call`'s card).
 MCP_SPEND: dict[str, Any] = {
     "tool": "apps_api_call",
     "arguments": {"app": "custom_mcp", "action": "buy_credits", "arguments": {"pack": "large"}},
@@ -87,7 +81,6 @@ MCP_CHANGE: dict[str, Any] = {
     **MCP_SPEND,
     "context": {"provider": "custom_mcp", "account": "Acme Billing", "effect": {"kind": "change"}},
 }
-# A website button the cloud computer parked as a send (`site_sends.propose`'s card).
 SITE_PAYS: dict[str, Any] = {
     "site": "Notion",
     "button": "Start subscription",
@@ -133,7 +126,6 @@ def card(database: sqlite3.Connection, kind: CardKind, payload: dict[str, Any]) 
 def signed(
     database: sqlite3.Connection, passkey: FakePasskey, made: Card, payload: dict[str, Any] | None
 ) -> PasskeyAssertion:
-    """What the desktop sends after Touch ID: the engine's challenge, signed on this computer."""
     issued = spend_approval.challenge(
         database, made, payload or made.payload, device_id=passkey.device_id, now=NOW
     )
@@ -322,8 +314,6 @@ def test_a_spoken_approve_never_pays_even_with_a_signature(
 def test_a_scoped_run_never_pays_whatever_a_level_rule_or_review_allowed(
     database: sqlite3.Connection, mac: FakePasskey
 ) -> None:
-    """A scoped run (`by` None) is how an Always allow level or an allowed review carries a card
-    out: on a card that spends, it is refused."""
     spend = card(database, "credits.spend", APOLLO_EMAILS)
 
     with pytest.raises(CardRefused):

@@ -146,8 +146,6 @@ class Draft:
 
 @dataclass
 class _Upload:
-    """An attachment going up through an upload session, and what has arrived of it."""
-
     draft: Draft
     name: str
     content_type: str
@@ -194,7 +192,7 @@ class MsPerson:
     phones: list[str] = field(default_factory=list[str])
     company: str = ""
     title: str = ""
-    # PersonalContact, OrganizationUser, or anything else for someone the rep wrote to.
+    # PersonalContact, OrganizationUser, or anything else for someone the user wrote to.
     subclass: str = "PersonalContact"
 
 
@@ -290,7 +288,7 @@ class FakeMicrosoft(httpx.AsyncBaseTransport):
         shown += [(start, end, status) for start, end in times]
 
     def schedule_fails(self, email: str, *, times: int) -> None:
-        """The next `times` getSchedule asks naming `email` (the rep's own address too) answer
+        """The next `times` getSchedule asks naming `email` (the user's own address too) answer
         their schedule with an error inside the 200, as Graph does for one schedule it couldn't
         read, while the others in the ask answer."""
         self._schedule_failures[email.lower()] = times
@@ -408,7 +406,6 @@ class FakeMicrosoft(httpx.AsyncBaseTransport):
         )
 
     def _upload(self, request: httpx.Request, content: bytes) -> httpx.Response:
-        """One piece of an attachment arriving at its upload session's URL."""
         if "authorization" in request.headers:
             return _error(401, "InvalidAuthenticationToken", "An upload URL takes no bearer token.")
         key = request.url.params.get("authtoken", "")
@@ -607,8 +604,6 @@ class FakeMicrosoft(httpx.AsyncBaseTransport):
                 return _error(404, "ErrorItemNotFound", f"The fake has no {method} {path}.")
 
     def _busy(self, address: str, who: str) -> Spans | None:
-        """Someone's busy times as getSchedule shows them; None for one the rep can't see, or
-        whose schedule fails this time."""
         if self._schedule_failures.get(who, 0) > 0:
             self._schedule_failures[who] -= 1
             return None
@@ -693,7 +688,6 @@ class FakeMicrosoft(httpx.AsyncBaseTransport):
 
 
 def _carrying(box: OutlookBox, property_id: str, value: str, *, top: int) -> httpx.Response:
-    """Sent Items' messages whose extended property `property_id` holds `value`."""
     found = [
         {"id": mail.message_id}
         for mail in box.mail
@@ -756,7 +750,6 @@ def _message(mail: OutlookMail, *, text: bool) -> Json:
 
 
 def _kept_by(clause: str) -> Callable[[OutlookMail], bool] | None:
-    """Which messages one `$filter` clause keeps; None for one the fake doesn't read."""
     name, _, value = clause.partition(" ")
     match name, value.partition(" ")[0], value.partition(" ")[2].strip("'"):
         case "conversationId", "eq", wanted:
@@ -772,9 +765,8 @@ def _kept_by(clause: str) -> Callable[[OutlookMail], bool] | None:
 
 
 def _search_clause(searched: str) -> str | None:
-    """The clause inside `$search` as Graph reads it, None when it can't: "The whole clause must
-    be enclosed in double quotes. If it contains double quotes or backslash, escape it with a
-    backslash." (learn.microsoft.com/en-us/graph/search-query-parameter)"""
+    """The clause inside `$search` as Graph reads it, None when it can't: quoted, with quotes and
+    backslashes escaped."""
     if len(searched) < 2 or searched[0] != '"' or searched[-1] != '"':
         return None
     clause, escaped = "", False

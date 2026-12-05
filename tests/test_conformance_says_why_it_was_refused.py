@@ -35,7 +35,6 @@ class _Answering(http.server.BaseHTTPRequestHandler):
 
 @pytest.fixture
 def conformance(monkeypatch: pytest.MonkeyPatch) -> Iterator[ModuleType]:
-    """The conformance's run.py, asking a stand-in service that answers as `_Answering` says."""
     monkeypatch.setattr(sys, "path", [str(CONFORMANCE), *sys.path])
     specification = importlib.util.spec_from_file_location(
         "cloud_computer_conformance_run", CONFORMANCE / "run.py"

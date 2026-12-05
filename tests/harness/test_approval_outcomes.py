@@ -1,6 +1,5 @@
-"""What the model is told of each card the user decided: its id and target, and how far it got,
-telling a provider's acceptance (with its receipt) from a change confirmed done, and the user's
-edits in their own words (a long text's start, the whole saved)."""
+"""What the model is told of each card the user decided: its id and target, how far it got, and
+the user's edits in their own words."""
 
 import re
 from dataclasses import replace
@@ -111,8 +110,6 @@ def test_a_long_edited_body_keeps_its_start_and_says_where_the_whole_of_it_is_sa
 def test_dismissed_failed_and_unknown_cards_say_so_apart() -> None:
     sent = _card("email.send", "sent", EMAIL)
 
-    # A dismissal is a refusal, never to be done another way; a send that may
-    # or may not have gone is checked before anything goes again.
     assert outcome(replace(sent, status="dismissed", decided_by="pressed")).endswith(
         ": dismissed by the user: they refused it. Don't do it yourself another way, through any"
         " connector or tool; only draft or do it again if the user explicitly asks."

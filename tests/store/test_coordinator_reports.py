@@ -21,7 +21,6 @@ from tests.store.work_origins import NOW, saved_routine
 
 
 def _routine_run(database: sqlite3.Connection) -> str:
-    """A finished run of a routine the user set up, with its card."""
     session = uuid.uuid4().hex
     sessions.create_session(database, session, source="job", model="gpt-6-luna", now=NOW)
     message = sessions.add_message(database, session, sessions.Message("user", "Review"), now=NOW)
@@ -85,7 +84,6 @@ def test_a_coordinator_run_claims_at_most_twenty_reports_the_rest_wait() -> None
 
 
 def _coordinator_run(database: sqlite3.Connection, wait: str) -> str:
-    """A Coordinator run that claimed one report, then waited on `wait`."""
     session = uuid.uuid4().hex
     sessions.create_session(database, session, source="job", model="gpt-6-luna", now=NOW)
     message = sessions.add_message(database, session, sessions.Message("user", "Decide"), now=NOW)
@@ -105,7 +103,6 @@ def _coordinator_run(database: sqlite3.Connection, wait: str) -> str:
     return task.id
 
 
-# The waits that end by themselves, each cleared without the user.
 _ENDING_BY_THEMSELVES = (
     "children command capacity provider routine-retry checkpoint mailboxes model"
 )
@@ -152,7 +149,6 @@ def test_a_shown_run_that_later_fails_or_sticks_waits_for_the_coordinator_again(
 
 
 def _statements(database: sqlite3.Connection, now: float) -> int:
-    """The statements one delivery pass runs."""
     ran: list[str] = []
     database.set_trace_callback(ran.append)
     try:

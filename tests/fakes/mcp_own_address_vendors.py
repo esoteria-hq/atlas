@@ -1,5 +1,5 @@
-"""n8n and ActiveCampaign as `FakeMcpVendor` serves them at each rep's own address: an n8n instance
-at the address its rep types, its sign-in server the instance itself (`/mcp-oauth/…`, as n8n's MCP
+"""n8n and ActiveCampaign as `FakeMcpVendor` serves them at each user's own address: an n8n instance
+at the address its user types, its sign-in server the instance itself (`/mcp-oauth/…`, as n8n's MCP
 server registers clients there), and an ActiveCampaign account's MCP server at the address its
 Settings, Developer page shows; and the names the engine's guard looks up (`DNS`), so a name can
 point inside a private network as a real one can.
@@ -19,7 +19,7 @@ from atlas.integrations.providers import Provider
 from atlas.integrations.public_address import PublicOnly
 from tests.fakes.fake_mcp_vendor import FakeMcpVendor, Json, McpVendor, VendorUser
 
-# Two reps' n8n: one on n8n's cloud, one self-hosted on its company's own domain.
+# Two users' n8n: one on n8n's cloud, one self-hosted on its company's own domain.
 N8N_ACME = "https://acme.app.n8n.cloud"
 N8N_GLOBEX = "https://n8n.globex.com"
 # An ActiveCampaign account's MCP server address, as its Settings, Developer page shows it
@@ -27,7 +27,7 @@ N8N_GLOBEX = "https://n8n.globex.com"
 # mcp/http).
 ACTIVECAMPAIGN_ACME = "https://acme.activehosted.com/api/agents/mcp/http"
 
-# What each name answers when the engine's guard looks it up: the reps' own public hosts, a name
+# What each name answers when the engine's guard looks it up: the users' own public hosts, a name
 # pointing inside a private network, and one answering a public address and a loopback one.
 DNS: dict[str, list[str]] = {
     "acme.app.n8n.cloud": ["34.149.71.12"],
@@ -52,7 +52,7 @@ def _nothing(user: VendorUser, credits: float) -> Json:
 def n8n_at(instance: str) -> McpVendor:
     """n8n's MCP server at `instance` (docs.n8n.io/connect/connect-to-n8n-mcp-server: its address
     ends in /mcp-server/http), its sign-in server the instance itself, registering public clients
-    at `/mcp-oauth/register` (`.scratch/more-apps/research.md`); it asks no scopes and has no tool
+    at `/mcp-oauth/register`; it asks no scopes and has no tool
     saying who is signed in."""
     return McpVendor(
         app="n8n",
@@ -70,7 +70,7 @@ def n8n_at(instance: str) -> McpVendor:
     )
 
 
-# The rep logs in to their own account and approves Atlas there (its Connect ChatGPT page:
+# The user logs in to their own account and approves Atlas there (its Connect ChatGPT page:
 # "Authentication: Leave as OAuth"); where its sign-in server answers isn't published, so this
 # fake's is the account's own host.
 ACTIVECAMPAIGN = McpVendor(
@@ -90,7 +90,6 @@ ACTIVECAMPAIGN = McpVendor(
 
 
 def _schema(**properties: str) -> Json:
-    """An input schema of string properties, each with what it is."""
     return {
         "type": "object",
         "properties": {
@@ -101,7 +100,7 @@ def _schema(**properties: str) -> Json:
 
 def serve_n8n_tools(fake: FakeMcpVendor) -> None:
     """Some of the tools an n8n instance's MCP server lists (docs.n8n.io/connect/
-    connect-to-n8n-mcp-server/mcp-server-tools-reference, 2026-10-12), in its words: the
+    connect-to-n8n-mcp-server/mcp-server-tools-reference), in its words: the
     workflows made available in MCP searched and read, one run, one archived, and the
     credentials' names."""
     fake.add_tool(
@@ -136,8 +135,6 @@ def serve_n8n_tools(fake: FakeMcpVendor) -> None:
 
 
 class _AtTheirHosts(httpx.AsyncBaseTransport):
-    """Each request to the fake whose server or sign-in server is at its host."""
-
     def __init__(self, fakes: Iterable[FakeMcpVendor]) -> None:
         self._by_host = {
             httpx.URL(address).host: fake
@@ -154,7 +151,7 @@ class _AtTheirHosts(httpx.AsyncBaseTransport):
 
 def own_address_provider(app: str, fakes: Iterable[FakeMcpVendor]) -> Provider:
     """The engine's provider for `app`, reaching each of `fakes` at its own address through the
-    guard every app at the rep's own address has, looking names up in `DNS`."""
+    guard every app at the user's own address has, looking names up in `DNS`."""
     entry = app_named(app)
     assert entry is not None, f"the apps table has no {app}"
     guarded = PublicOnly(_AtTheirHosts(fakes), look_up=look_up)

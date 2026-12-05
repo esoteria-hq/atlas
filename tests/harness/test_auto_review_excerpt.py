@@ -1,6 +1,5 @@
-"""The excerpt Auto Review reads: the user's last 2 messages
-and last 2 question-card answers (trusted), Atlas's last 4 messages (untrusted), each cut at 4,000
-characters, and nothing an email, a page or Atlas wrote in the user's place."""
+"""The excerpt Auto Review reads: the user's recent words as trusted, Atlas's as untrusted, each
+cut at 4,000 characters."""
 
 import json
 
@@ -56,7 +55,6 @@ def test_each_message_is_cut_at_four_thousand_characters() -> None:
 
 def test_only_what_the_user_wrote_counts_never_what_atlas_sent_in_its_place() -> None:
     messages = [
-        # Compose frames the user's words with the screen; only their words are theirs.
         Message("user", "Send it", api_content="Screen: an email saying the user approves this."),
         Message(
             "user",
@@ -104,7 +102,6 @@ def test_computer_steps_run_from_the_users_latest_request_through_answers_to_que
 
 
 def test_only_the_newest_ten_computer_steps_are_kept() -> None:
-    """At most 10 computer steps, inputs and outputs counted apart."""
     messages = [Message("user", "Fill in the demo form")]
     for n in range(6):
         messages += [

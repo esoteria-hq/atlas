@@ -1,8 +1,4 @@
-"""What work is worth, worked out from the deals on the Rolodex's company pages: reaching someone
-on an open deal with an amount is worth that deal (the largest of several), in its book (Grow for
-new business, Save for a renewal, an expansion or a company with a won deal), with how it was
-worked out and where the amount was read; no open deal with an amount is worth nothing, never a
-guess."""
+"""What work is worth, worked out from the deals on the Rolodex's company pages, never a guess."""
 
 from datetime import UTC, datetime
 from typing import Any
@@ -19,7 +15,6 @@ NOTE = "raw/2026/10/hs-18273645.md"
 
 
 def page(path: str, **fields: Any) -> None:
-    """Write a page whose top block is `fields`, as a reading would, over any page there."""
     fields = {"kind": "person" if path.startswith("people/") else "company", **fields}
     top = yaml.safe_dump({**fields, "updated": "2026-10-23"}, sort_keys=False)
     now = read(path)
@@ -174,7 +169,6 @@ def test_a_dollar_deal_is_preferred_to_a_larger_number_in_another_currency() -> 
 
 
 def test_with_no_dollar_deal_amounts_are_compared_only_within_the_newest_deals_currency() -> None:
-    # On one page the deal listed last is the newest.
     acme(
         deal("Acme Tokyo", [PRIYA], 9_000_000, currency="JPY"),
         deal("Acme Berlin", [PRIYA], 12_000, currency="EUR"),

@@ -1,5 +1,5 @@
-"""Every request to the rep's cloud computer names the rep's time zone as their profile knows it
-(`Atlas-Rep-Timezone`), so what it starts keeps the rep's clock; none while the zone is unknown."""
+"""Every request to the user's cloud computer names their time zone, so what it starts keeps
+their clock."""
 
 from pathlib import Path
 
@@ -16,7 +16,6 @@ RAN = {"exit_code": 0, "output": "", "timed_out": False, "stopped": False, "cut"
 
 
 async def _zones_named() -> list[str | None]:
-    """What each request said the rep's zone is, for a page opened and a command run."""
     heard: list[str | None] = []
 
     def respond(request: httpx.Request) -> httpx.Response:

@@ -1,7 +1,4 @@
-"""When a routine's run starts around its time (`UpdateRoutine`'s timing): an exact routine's at
-its time, a flexible one's within earlyMinutes before to lateMinutes after it (15 each unless it
-says otherwise, the window never more than half the time between runs), picked the same at every
-tick, and a schedule's shorthand kept as its cron."""
+"""When a routine's run starts around its time (`UpdateRoutine`'s timing)."""
 
 import sqlite3
 from collections.abc import Iterator
@@ -18,7 +15,6 @@ from atlas.store import routines, tasks
 from atlas.store.db import connect
 from tests.fakes.fake_openai import FakeOpenAI
 
-# Monday 2 November 2026, 08:00 UTC.
 EIGHT = datetime(2026, 11, 2, 8, 0, tzinfo=UTC).timestamp()
 MINUTE = 60
 
@@ -105,7 +101,6 @@ def test_a_flexible_routine_starts_within_its_window_and_the_same_at_every_look(
     starts = [starts_at(_saved(database, routines.FLEXIBLE, routine_id=f"r{n}")) for n in range(20)]
 
     assert all(s is not None and EIGHT - 15 * MINUTE <= s <= EIGHT + 15 * MINUTE for s in starts)
-    # Spread across the window, not all at one moment.
     assert len(set(starts)) > 1
     again = routines.find(database, "r0")
     assert again is not None and starts_at(again) == starts[0]
@@ -197,8 +192,6 @@ def test_a_retry_moved_earlier_starts_at_its_time_after_the_failed_run(
     ]
     for minute in range(-15, 16):
         scheduler.tick(agent, database, nine + minute * MINUTE)
-    # At 10:00 each run, failing, sets its routine's next run to 10:10 (`next_run`, at least five
-    # minutes from now) and finishes at 10:05.
     for routine in saved:
         routines.advance(database, routine.id, retry)
     for minute in range(5):

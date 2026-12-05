@@ -1,9 +1,6 @@
-"""A profile's model calls on the user's own Gemini key (`harness.generate_content_transport`):
-each goes to Gemini's `streamGenerateContent` with their key in its header and their model, said
-again from the Responses body Atlas writes (instructions, tools and their results, thinking,
-structured output); a function call's thought signature goes back with it; a key Google refuses is
-kept as refused; and the free tier's limits are told plainly, a minute's waited out and a day's
-waited until it renews."""
+"""A profile's model calls on the user's own Gemini key (`harness.generate_content_transport`),
+through Gemini's `streamGenerateContent`, which needs a function call's thought signature sent
+back with it."""
 
 import base64
 import json

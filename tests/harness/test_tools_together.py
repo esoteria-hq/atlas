@@ -23,7 +23,6 @@ pytestmark = pytest.mark.anyio
 
 @pytest.fixture(autouse=True)
 def web_search_set_up(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The server holds a Tavily key, so the web tools are offered."""
     monkeypatch.setenv("TAVILY_API_KEY", KEY)
 
 
@@ -43,8 +42,6 @@ MODEL = LanguageModelConfig(
 
 
 class SlowWeb(FakeTavily):
-    """Tavily where each request takes a moment, counting how many are open at once."""
-
     def __init__(self) -> None:
         super().__init__()
         self.open = 0
@@ -123,7 +120,6 @@ async def test_a_call_that_isnt_only_a_read_keeps_the_step_in_order(
 
 
 async def test_closing_a_batch_closes_every_call_still_running() -> None:
-    # As closing a run's events cancels its one running tool, so it does all of a batch's.
     closed: list[str] = []
 
     async def reading(name: str) -> AsyncGenerator[str]:

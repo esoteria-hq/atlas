@@ -8,7 +8,6 @@ from pathlib import Path
 from atlas.file_locks import LockFile, Mode
 from tests.waits import HANG_GUARD, quiet_for, until
 
-# Another process holding the lock in argv[2] until it is told to let go, then until told to end.
 _HOLDER = (
     "import sys\n"
     "from pathlib import Path\n"

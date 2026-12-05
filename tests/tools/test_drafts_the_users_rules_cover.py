@@ -1,11 +1,6 @@
 """A draft of Atlas's own work whose every recipient the user's Allow automatically rule names
-goes as its direct send would, through Auto Review (`action_decision.send_rules.covered`, read by
-`sends.goes_now`), asked at `when_a_card_is_made.at_once` with an in-memory database and a
-scripted reviewer: the rule a draft card's menu or a Lessons offer's yes saves covers exactly
-those people, or each person alone; the floor still keeps the card for a file or a private link;
-and a chat's draft keeps its card ("Email, Slack and texts: a draft card unless ... a rule covers
-it", AGENTS.md; docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md, Amended
-2026-11-20)."""
+goes as its direct send would, through Auto Review
+(docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md, Amended 2026-11-20)."""
 
 import asyncio
 import sqlite3
@@ -39,16 +34,12 @@ DEALS: JsonObject = {
     "destination": {"channel_id": "C0DEALS", "kind": "channel", "label": "#deals", "members": 4},
     "text": "The Northwind pilot is signed.",
 }
-# A rule: its words, or its words and the Slack conversation its draft card went to.
 type Rule = str | tuple[str, str]
 
 
 def _dm_with_priya(
     channel_id: str | None, *, shared: bool = False, member: str | None = None
 ) -> JsonObject:
-    """A DM with a Priya Rao: the user's colleague's (D_OURS), another company's Priya Rao in
-    Slack Connect (D_THEIRS, shared), or one not yet opened (None), kept to open with her member
-    id; an open one with `member`, the one it is with, as a card proposed now keeps it."""
     destination = {
         "channel_id": channel_id,
         "kind": "dm",
@@ -80,8 +71,6 @@ def _draft(
     trigger: str,
     called_with: JsonObject | None = None,
 ) -> tuple[Allowed | Review | None, ScriptedReviewer, ToolContext]:
-    """What `at_once` says of a DraftExternalMessage card of a run started by `trigger` ("event"
-    for a Wake-up, "chat" for the user's chat) with the user's `rules`."""
     for rule in rules:
         words, conversation = (rule, None) if isinstance(rule, str) else rule
         add_rule(database, words, "allow_automatically", "card", now=NOW, conversation=conversation)
@@ -281,8 +270,6 @@ def test_a_wake_ups_draft_goes_through_auto_review_only_to_people_the_users_rule
 def test_a_chats_draft_to_the_person_a_rule_covers_still_waits_for_the_users_send(
     database: sqlite3.Connection,
 ) -> None:
-    """In a chat the draft card is what the user asked to see; a send the rule covers is the
-    model's SendEmail (DraftExternalMessage's description)."""
     answer, reviewer, context = _draft(
         database, "email.send", DANA, rules=(TO_DANA,), trigger="chat"
     )
@@ -295,8 +282,6 @@ def test_a_chats_draft_to_the_person_a_rule_covers_still_waits_for_the_users_sen
 def test_the_reviewer_sees_who_a_thread_reply_goes_to_though_its_call_named_nobody(
     database: sqlite3.Connection,
 ) -> None:
-    """A reply on a thread names no `to`: the engine finds its recipients, and the reviewer
-    judging it under the user's rule reads them, not only the call's words."""
     reply = {"thread_id": "t-1", "body": "Signed it in DocuSign."}
 
     answer, reviewer, _ = _draft(

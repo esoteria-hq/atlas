@@ -51,6 +51,6 @@ def test_forget_everything_runs_on_a_half_made_folder(
     stopped()
     (step,) = FORGETTING
 
-    for _ in range(2):  # the user's second press, after the first
+    for _ in range(2):
         step.run(Forgetting(database, _NothingRunning(), 1.0, datetime.date(2026, 11, 16), "p"))
         assert not paths.rolodex_dir().exists()

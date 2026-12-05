@@ -251,8 +251,6 @@ def test_free_busy_is_read_from_the_calendars_events() -> None:
 
 
 class StandInWorld:
-    """AutomationBench's world for the phone-number task, as far as the run below reaches it."""
-
     def __init__(self) -> None:
         self.asked: list[Asked] = []
 
@@ -303,8 +301,6 @@ def test_a_task_runs_in_atlas_against_the_world_with_its_card_approved(
         openai=fake_openai.client(),
         with_rules=True,
         limit_seconds=60,
-        # The same looks with nothing new as the eval's, each 10 ms after the last rather than
-        # half a second: the scripted chat leaves nothing to come late.
         look_every=0.01,
     )
 

@@ -1,10 +1,7 @@
 """The installer's test computer (tests/scripts/test_install*.py): scripts/install.sh run as
-`curl … | bash` runs it, the script on stdin. The code comes from a local repository; uv, the
-engine (`atlas`), launchctl, systemctl, curl, uname, unzip, sysctl and an installed Chrome are
-stand-ins on PATH that record how they were run. The host's own programs are on PATH too, but
-never its Chrome or Chromium. The computer's distribution is Debian's unless a test writes
-another into its os-release (`Computer.os_release`), and it is no container unless a test puts
-a container's mark in its `system_root`."""
+`curl … | bash` runs it, the script on stdin. The host's own programs are on PATH too, but never
+its Chrome or Chromium. The computer is Debian unless a test writes another os-release
+(`Computer.os_release`), and no container unless a test marks its `system_root`."""
 
 import contextlib
 import os
@@ -19,16 +16,12 @@ from pathlib import Path
 from tests.waits import HANG_GUARD
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "install.sh"
-# The keys the installer checks a Linux feed's signature against, a copy of the key file.
 EMBEDDED_KEYS = re.compile(r"^LINUX_UPDATE_KEYS='([^']*)'$", re.M)
 MAC_LABEL = "ai.esoteria.atlas.engine"
 CHROME_LABEL = "ai.esoteria.atlas.chrome"
 CHROME_NAMES = ("google-chrome-stable", "google-chrome", "chromium", "chromium-browser")
-# The host's own systemd never answers a test, even one that takes the stand-in away.
 SYSTEMD_PROGRAMS = ("systemctl", "journalctl", "loginctl")
-# A container's first process when it is `sleep infinity`: it adopts each orphan and never reaps
-# one, so a process that ends there stays a zombie until the container does. It runs its
-# arguments and waits for them alone.
+# A container's first process (`sleep infinity`) adopts each orphan and never reaps one.
 NEVER_REAPS = """import ctypes, subprocess, sys
 PR_SET_CHILD_SUBREAPER = 36
 ctypes.CDLL(None).prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0)
@@ -40,8 +33,6 @@ CHROME_FOR_TESTING = (
 )
 
 FAKES = {
-    # `uv sync` makes the environment: an `atlas` stand-in and a Python that reads client.json,
-    # or in cloud_computer/ the service's `cloud-computer`.
     "uv": f"""[ -n "${{FAIL_UV:-}}" ] && exit 1
 mkdir -p .venv/bin
 if [ "${{PWD##*/}}" = cloud_computer ]; then
@@ -60,9 +51,6 @@ echo "uv $*" >> "$LOG"
 ln -sf {sys.executable} .venv/bin/python
 cp "$FAKES/atlas-engine" .venv/bin/atlas
 """,
-    # `atlas serve` runs until stopped, and writes down its process id, Vault key and arguments,
-    # as the cloud-computer stand-in does (SERVED). Each says LOUD bytes first, when a test sets it,
-    # then its last line.
     "atlas-engine": """echo "atlas $* ATLAS_HOME=$ATLAS_HOME" >> "$LOG"
 [ "$1" = serve ] && [ -n "${LOUD:-}" ] &&
   { yes "the engine says a line" | head -c "$LOUD"; echo "its last line"; }
@@ -91,8 +79,7 @@ if [ "$1" = chrome ] && [ "$2" = set-up ]; then
   echo "atlas_chrome: http://127.0.0.1:$4" > "$ATLAS_HOME/config.yaml"
 fi
 """,
-    # launchd as it behaves: a booted-out job keeps exiting for a while and only then leaves the
-    # domain, and until it has left, the label can't be bootstrapped again.
+    # launchd: a booted-out job keeps exiting a while; its label can't be bootstrapped till then.
     "launchctl": """echo "launchctl $*" >> "$LOG"
 mkdir -p "$LAUNCHD"
 case "$1" in bootstrap) label=$(basename "$3" .plist) ;; *) label=${2##*/} ;; esac
@@ -113,7 +100,6 @@ case "$1" in
 esac
 exit 0
 """,
-    # With NO_SYSTEMD it answers as in a container or WSL whose init isn't systemd.
     "systemctl": """echo "systemctl $*" >> "$LOG"
 if [ -n "${NO_SYSTEMD:-}" ]; then
   echo "System has not been booted with systemd as init system (PID 1). Can't operate." >&2
@@ -127,9 +113,6 @@ exit 0
     "journalctl": "",
     "xcode-select": "echo /Library/Developer/CommandLineTools\n",
     "docker": 'echo "docker $*" >> "$LOG"\n',
-    # The engine answers /health with 200 when given the token client.json holds, and 401 to
-    # any other caller; Atlas's Chrome is below. A download (`-o`) is written down and gets a file
-    # that isn't what was asked for.
     "curl": """chrome_key=$(cat "$HOME/.atlas/credentials/atlas-chrome.key" 2>/dev/null)
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -181,7 +164,6 @@ class Computer:
     home: Path
     source: Path
     env: dict[str, str]
-    # The keys the installer carries in place of the release's, when a test gives them.
     update_keys: str | None = None
 
     @property

@@ -1,5 +1,5 @@
 """A Subagent's assignment says where its task came from, labelled by origin: the user's own
-words, a routine the user accepted, or Atlas's own look at a change. Never "Parent request"."""
+words, a routine the user accepted, or Atlas's own look at a change."""
 
 import json
 import re

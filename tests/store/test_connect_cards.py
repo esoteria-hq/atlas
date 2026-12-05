@@ -1,5 +1,5 @@
-"""One missing connection is one card (.scratch/proactivity/spec.md): the card already asking the
-user to connect an app is found, so no other work asks again."""
+"""One missing connection is one card: the card already asking the user to connect an app is
+found, so no other work asks again."""
 
 from contextlib import closing
 from datetime import UTC, datetime

@@ -1,6 +1,5 @@
-"""scripts/install.sh gives a Self-hosted Atlas its own Chrome (Atlas's Chrome, ESO-621): which
-Chrome it runs, never a snap and, where AppArmor restricts user namespaces (ESO-652), only one
-that starts with its sandbox on; its service; and exit 10 with the words for what to do."""
+"""scripts/install.sh gives a Self-hosted Atlas its own Chrome: which Chrome it runs, its
+service, and exit 10 with the words for what to do."""
 
 import os
 import plistlib
@@ -27,7 +26,6 @@ from tests.waits import HANG_GUARD
 
 
 def chrome_downloaded(log: list[str]) -> bool:
-    """Whether the installer downloaded a Chrome; on Linux it also downloads the Atlas app."""
     return any(line.startswith("download") and "chrome" in line for line in log)
 
 
@@ -36,13 +34,11 @@ def chrome_launch_agent(mac: Computer) -> Path:
 
 
 def mac_chrome_service(mac: Computer) -> list[str]:
-    """The service's command the launch agent runs, after the log writer's words before it."""
     program = plistlib.loads(chrome_launch_agent(mac).read_bytes())["ProgramArguments"]
     return program[program.index(str(mac.home / "Library" / "Logs" / "Atlas" / "chrome.log")) + 1 :]
 
 
 def path_with_no_chrome(computer: Computer, tmp_path: Path) -> str:
-    """The stand-ins' PATH with no Chrome or Chromium on it, the host's included."""
     (Path(computer.env["FAKES"]) / "google-chrome").unlink()
     return computer.env["PATH"]
 
@@ -416,7 +412,6 @@ def test_where_userns_isnt_restricted_an_installed_chrome_is_still_started_once_
 
 
 def a_fetched_chrome(linux: Computer, body: str) -> Path:
-    """Chrome for Testing as an earlier install fetched and checked it, running `body`."""
     fetched = linux.install_dir / "chrome" / "158.0.8127.88" / "chrome-linux64" / "chrome"
     fetched.parent.mkdir(parents=True)
     fetched.write_text("#!/bin/bash\n" + body)
@@ -431,8 +426,6 @@ MISSING_LIBRARY = (
     "error while loading shared libraries: libnss3.so: cannot open shared object file: "
     "No such file or directory"
 )
-# A reason of Chrome's own, which the installer passes on as Chrome said it (a missing library has
-# words of its own: test_install_chrome_libraries.py).
 CHROME_REASON = "Check failed: base::PathExists(locale_file)."
 STOPS_ON_IT = (
     f"echo '[7:7:1203/000000.000000:FATAL:resource_bundle.cc(1)] {CHROME_REASON}' >&2\nexit 133\n"

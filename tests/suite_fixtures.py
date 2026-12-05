@@ -1,7 +1,4 @@
-"""The fixtures every process that runs tests loads (`tests/conftest.py` loads them): each test's
-throwaway ATLAS_HOME holding a copy of the run's migrated database, the shipped models with the
-suite's model, the process's memories each test starts without, the engine's loops quickened, and
-the fake OpenAI; plus the fake providers (`tests/fakes/provider_fixtures.py`)."""
+"""The fixtures every process that runs tests loads (`tests/conftest.py` loads them)."""
 
 import hashlib
 import json
@@ -67,7 +64,6 @@ def migrated_database(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 
 def _migrations_key() -> str:
-    """What the migrated database is made of: every migration file and the code applying them."""
     digest = hashlib.sha256(Path(db.__file__).read_bytes())
     for path in sorted(MIGRATIONS.iterdir()):
         if path.is_file():
@@ -78,9 +74,7 @@ def _migrations_key() -> str:
 @pytest.fixture
 def database_in_memory(migrated_database: Path) -> Iterator[sqlite3.Connection]:
     """A database in memory with every migration applied, foreign keys enforced, for a test of
-    code given a connection: a copy of `migrated_database`. Migrating one from empty takes a
-    second and a half; copying takes a millisecond (`tests/store/test_db.py` holds the copy to
-    what migrating builds)."""
+    code given a connection: a copy of `migrated_database`."""
     with closing(sqlite3.connect(":memory:", isolation_level=None)) as memory:
         with closing(sqlite3.connect(migrated_database)) as migrated:
             migrated.backup(memory)
@@ -108,7 +102,7 @@ def isolated_home(
     migrated_database: Path,
 ) -> Path:
     """The test's own ATLAS_HOME, holding a copy of the migrated database unless the test is
-    marked `no_database`. Migrating from empty takes half a second; copying takes a millisecond."""
+    marked `no_database`."""
     home = tmp_path / "atlas-home"
     monkeypatch.setenv("ATLAS_HOME", str(home))
     if "no_database" not in request.keywords:
@@ -117,8 +111,6 @@ def isolated_home(
     return home
 
 
-# The model the suite runs on, whichever the shipped models.yaml configures: the fake Responses API
-# answers in OpenAI's shapes, and tests of another model's API name that model themselves.
 SUITE_MODEL = "gpt-6-luna"
 
 
@@ -130,7 +122,6 @@ def suite_models_template(tmp_path_factory: pytest.TempPathFactory) -> tuple[Pat
     settings = yaml.safe_load(shipped.read_text())
     settings["llm"]["model"] = SUITE_MODEL
     template.write_text(yaml.safe_dump(settings))
-    # The shipped settings start settled. A test's own write still gets a fresh timestamp.
     written = shipped.stat()
     os.utime(template, ns=(written.st_atime_ns, written.st_mtime_ns))
     return shipped, template
@@ -140,7 +131,7 @@ def suite_models_template(tmp_path_factory: pytest.TempPathFactory) -> tuple[Pat
 def shipped_models(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, suite_models_template: tuple[Path, Path]
 ) -> Path:
-    """The shipped models.yaml's path. Each test can edit its own copy of the suite's settings."""
+    """The shipped models.yaml's path."""
     shipped, template = suite_models_template
     models = tmp_path / "models.yaml"
     shutil.copy2(template, models)
@@ -160,9 +151,8 @@ def roomy_window() -> None:
 
 @pytest.fixture(autouse=True)
 def notices_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A notice for a card Atlas brought unasked settles two minutes before a Device may show it
-    (`notifications.SETTLE`); tests about what a notice says get it at once, and
-    `tests/store/test_notification_limit.py` checks the settle itself."""
+    """Tests get a notice at once; `tests/store/test_notification_limit.py` checks its two-minute
+    settle."""
     from atlas.store import notifications
 
     monkeypatch.setattr(notifications, "SETTLE", 0.0)
@@ -170,54 +160,45 @@ def notices_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture(autouse=True)
 def fresh_instantly_limits(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Each test counts Instantly's limits afresh, as a new engine would: the process keeps one
-    `Pace` per key, on the real clock, so tests sharing a key would otherwise wait on each other's
-    reads (listing emails is 20 a minute)."""
+    """Each test counts Instantly's limits afresh, as a new engine would."""
     monkeypatch.setattr(instantly, "_PACES", {})
 
 
 @pytest.fixture(autouse=True)
 def fresh_moves_in(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Each test's cloud computer is one the engine hasn't met, as after a restart: the process
-    remembers a cloud computer on the older release, and every test's has the same address."""
+    """Each test's cloud computer is one the engine hasn't met, as after a restart."""
     monkeypatch.setattr(moving_in, "_moving", {})
     monkeypatch.setattr(moving_in, "_older_releases", dict[str, int]())
 
 
 @pytest.fixture(autouse=True)
 def nothing_asked_for_an_overview(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Each test starts with no Rolodex page's words asked about, as a new engine does: the
-    process keeps them by Rolodex folder, and the cases of a parametrized test share one folder
-    (pytest cuts a test's folder name to 30 characters, deletes a passing test's folder and gives
-    its name to the next)."""
+    """Each test starts with no Rolodex page's words asked about, as a new engine does: pytest cuts
+    a test's folder name to 30 characters and gives a passing test's deleted folder to the next."""
     monkeypatch.setattr(rolodex_overviews, "_asked", set[tuple[str, str, str]]())
 
 
 @pytest.fixture(autouse=True)
 def files_on_a_mac(monkeypatch: pytest.MonkeyPatch) -> None:
     """Each test starts with a Mac's app answering for the files, as an engine does until its own
-    Device attaches (`files_computer`): the process keeps the platform it attached on."""
+    Device attaches."""
     monkeypatch.setattr(files_computer, "_computers", files_computer.FilesComputers())
 
 
 @pytest.fixture(autouse=True)
 def no_kept_pictures(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Each test starts with no message pictures kept, as a new engine does: the process keeps
-    them by session id, and tests reuse session ids."""
+    """Each test starts with no message pictures kept, as a new engine does."""
     monkeypatch.setattr(sent_pictures, "_kept", OrderedDict[str, Any]())
 
 
 @pytest.fixture(autouse=True)
 def fresh_credential_values() -> None:
-    """Each test starts knowing no credential values, as a new engine does: the process keeps
-    every value it has seen, so a worker's later tests masked text against the tokens of every
-    test before them."""
+    """Each test starts knowing no credential values, as a new engine does."""
     forget_credential_values()
 
 
 def forget_credential_values() -> None:
     """Forget every credential value the process has seen, as a new engine starts."""
-    # A new generation, too: caches of masked text are kept by generation.
     with credential_values._lock:  # pyright: ignore[reportPrivateUsage] - each test starts knowing no credential values, as a new engine does
         credential_values._recent.clear()  # pyright: ignore[reportPrivateUsage] - each test starts knowing no credential values, as a new engine does
         credential_values._generation = credential_values.generation() + 1  # pyright: ignore[reportPrivateUsage] - each test starts knowing no credential values, as a new engine does
@@ -227,8 +208,8 @@ def forget_credential_values() -> None:
 def skill_admissions(
     request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory
 ) -> Path:
-    """One file of the bundled packages' scan results for every test process, kept between runs in
-    pytest's cache (CI restores it); in the run's temporary folder with the cache switched off."""
+    """One file of the bundled packages' scan results for every test process, kept between runs
+    in pytest's cache."""
     cache: pytest.Cache | None = getattr(request.config, "cache", None)
     folder = cache.mkdir("skill-admissions") if cache else tmp_path_factory.getbasetemp().parent
     return folder / "skill-admissions.json"
@@ -236,9 +217,8 @@ def skill_admissions(
 
 @pytest.fixture(autouse=True)
 def kept_skill_admissions(skill_admissions: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Each test process takes the bundled packages' scan results from the processes before it, as
-    a new engine does from the last: each test's home is new, and scanning the bundled tree took
-    ten seconds of CPU a worker."""
+    """Each test process takes the bundled packages' scan results from the processes before it,
+    as a new engine does."""
     monkeypatch.setattr(paths, "skill_admissions_file", lambda: skill_admissions)
 
 
@@ -264,9 +244,6 @@ def _loggers_now() -> tuple[dict[logging.Logger, _LoggerState], int]:
     return loggers, logging.Logger.manager.disable
 
 
-# The loggers as the process had them before its first test: each test's fixtures, a module's or
-# a session's included, begin after this. Taken once, so a pytester run inside a test keeps the
-# process's.
 _loggers_at_start: tuple[dict[logging.Logger, _LoggerState], int] | None = None
 
 
@@ -279,13 +256,8 @@ def pytest_collection_finish(session: pytest.Session) -> None:
 @pytest.fixture(autouse=True)
 def logging_levels_restored() -> Iterator[None]:
     """Each test ends with the loggers as the process had them before its first test, as a new
-    engine starts: each one's level, whether it passes lines up, its handlers and whether it is
-    off, and a logger made since as a new one is. `log_lines.configure` quiets the HTTP clients
-    for the whole process, so a worker's later tests missed the request lines httpx logs (and a
-    test that no key is logged passed on nothing); `uvicorn.Config` stops uvicorn's lines reaching
-    the root, so a later test never heard `uvicorn.error` (CI run 44954545794). Not the loggers as
-    each test began: a module-scoped fixture sets uvicorn up before then, and the files after the
-    gateway's servers heard nothing (CI run 44956026713)."""
+    engine starts: `uvicorn.Config` stops uvicorn's lines reaching the root, and
+    `log_lines.configure` quiets the HTTP clients for the whole process."""
     loggers, off = _loggers_at_start or _loggers_now()
     yield
     logging.disable(off)
@@ -299,12 +271,8 @@ def logging_levels_restored() -> Iterator[None]:
 
 @pytest.fixture(autouse=True)
 def quick_recovery_passes(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The engine's pass loop passes every 50 ms, not every half second: each task a test
-    starts would otherwise wait for the next pass, and that waiting was most of the suite's time.
-    So do the loops that carry an app's change to its Wake-up or routine (reading it, admitting
-    it, Linear's and GitHub's deliveries, first mail discovery): each change a test makes waited
-    out a tick of each, half a second to a second, and a proactive case spent most of its time
-    asleep. The cloud computer's upkeep passes every half second, not every ten."""
+    """The engine's pass loops pass every 50 ms, not every half second, so a test's task never
+    waits long for the next pass."""
     monkeypatch.setattr(engine_work, "PASS_EVERY", 0.05)
     for loop in (source_observers, linear_events, github_routines, first_discovery):
         monkeypatch.setattr(loop, "LOOK_EVERY", 0.05)
@@ -329,7 +297,6 @@ def fake_openai(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeOpenAI]:
     report_turns.watch(monkeypatch)
     fake.fallback_reply("Reviewed action complete.", when=_review_continuation)
     fake.fallback_reply(allowed(), when=is_auto_review_call)
-    # The Coordinator decides nothing a test doesn't script, so every report shows as drafted.
     fake.fallback_reply("Nothing to decide.", when=is_coordinator_call)
     yield fake
     settle.close()
@@ -340,7 +307,6 @@ def fake_openai(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeOpenAI]:
 def _review_continuation(body: dict[str, Any]) -> bool:
     frame = task_note(body).partition("[CURRENT TASK]\n")[2]
     try:
-        # The state is the note's first JSON; reference context may follow it.
         state, _ = json.JSONDecoder().raw_decode(frame[frame.index("{") :])
         cards = json.loads(state["action_cards"])
         return bool(cards) and all(c["status"] not in {"pending", "sending"} for c in cards)
@@ -350,5 +316,4 @@ def _review_continuation(body: dict[str, Any]) -> bool:
 
 @pytest.fixture
 def anyio_backend() -> str:
-    # Async tests (`pytest.mark.anyio`) run on asyncio only: the engine and the fake use asyncio.
     return "asyncio"

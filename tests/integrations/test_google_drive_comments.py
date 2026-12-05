@@ -1,6 +1,6 @@
-"""A Drive file's comments as Atlas lists them (`google_drive.comments`), against the fake Google's
-Drive, which answers as Drive's `comments.list` does: `fields` required, `startModifiedTime`
-counting a reply as a change to its comment, deleted comments left out."""
+"""A Drive file's comments as Atlas lists them (`google_drive.comments`), against a fake that
+answers as Drive's `comments.list` does: `fields` required, `startModifiedTime` counting a reply
+as a change to its comment, deleted comments left out."""
 
 import httpx
 import pytest

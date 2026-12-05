@@ -1,8 +1,5 @@
 """After the upgrade, Atlas's own work a provider outage paused waits the outage out like work
-paused from now on, due at once, while a chat stays with its user; and a card an Open item's
-check made before checks were named for their items takes its item's words for its heading
-(live 2026-11-07: eleven cards stayed paused after DeepSeek came back, nine of them headed
-"Follow unfinished outcome")."""
+paused from now on."""
 
 import shutil
 from contextlib import closing
@@ -38,7 +35,6 @@ def test_own_work_an_outage_paused_is_due_again_and_a_chat_stays_paused(tmp_path
             card_work(database, card=False),
             card_work(database),
         )
-        # As the release before left work whose tries ran out: waiting on the user.
         for task in (own, chat, stopped):
             database.execute(
                 "UPDATE tasks SET status='waiting',wait_reason='provider-exhausted',owner=NULL "
@@ -71,7 +67,6 @@ def test_a_check_card_headed_follow_unfinished_outcome_takes_its_items_words(
         cards = {}
         for name, words in {"short": "Review PR #94 for Sasha.", "long": long}.items():
             task = card_work(database)
-            # As the release before kept an item: its words, and what's left to do.
             database.execute(
                 "INSERT INTO open_items(id,goal_key,text,done_when,next,waiting_on,created_at,"
                 "updated_at) VALUES(?,?,?,'Done','Check','user',1,1)",
@@ -87,11 +82,9 @@ def test_a_check_card_headed_follow_unfinished_outcome_takes_its_items_words(
         migrate(database)
         titles = dict(database.execute("SELECT task_id, title FROM execution_cards").fetchall())
 
-    # Word for word as a check made now is named (`event_messages.check_name`).
     assert titles[cards["short"]] == "Review PR #94 for Sasha"
     assert titles[cards["long"]] == check_name(_item(long).text)
     assert titles[cards["long"]].endswith("for the Atlas Mac app…")
-    # A card with no item to name it by keeps its heading.
     assert titles[named.id] == GENERIC
 
 

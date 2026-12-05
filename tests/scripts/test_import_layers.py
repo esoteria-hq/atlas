@@ -1,6 +1,4 @@
-"""Every top-level module of the engine sits in a layer of the engine's layers contract in
-`pyproject.toml`, so an import that points up a layer fails `lint-imports`; a module in no layer
-fails here, naming the lowest layer it may sit in
+"""Every top-level module of the engine sits in a layer of `pyproject.toml`'s layers contract
 (docs/adr/2026-11-08-every-engine-module-sits-in-an-import-layer.md)."""
 
 import ast
@@ -28,7 +26,6 @@ def engine_modules() -> set[str]:
 
 
 def layer_stack() -> list[Layer]:
-    """The contract's layers, highest first."""
     config = tomllib.loads((ROOT / "pyproject.toml").read_text())
     contract = next(
         found for found in config["tool"]["importlinter"]["contracts"] if found["name"] == CONTRACT
@@ -40,7 +37,6 @@ def layer_stack() -> list[Layer]:
 
 
 def atlas_imports(module: str) -> set[str]:
-    """The other top-level engine modules `atlas.<module>` imports anywhere in its code."""
     single = ENGINE / f"{module}.py"
     sources = [single] if single.exists() else sorted((ENGINE / module).rglob("*.py"))
     found: set[str] = set()
@@ -59,7 +55,6 @@ def atlas_imports(module: str) -> set[str]:
 
 
 def where_it_goes(module: str, imports: set[str], stack: list[Layer]) -> str:
-    """The fix for a module in no layer that imports `imports`: the lowest layer it may sit in."""
     position = {name: index for index, layer in enumerate(stack) for name in layer.modules}
     imported = sorted(imports & position.keys(), key=position.__getitem__)
     add = f'in pyproject.toml, add {module!r} to the layers of the contract "{CONTRACT}"'

@@ -16,7 +16,6 @@ def ci_jobs() -> dict[str, dict[str, Any]]:
 
 
 def gate_passes(results: dict[str, Any], *, event: str = "pull_request") -> bool:
-    """Whether ci's `check` step passes on these `needs` results."""
     steps = ci_jobs()["check"]["steps"]
     script = next(step["run"] for step in steps if step.get("name") == "every job passed")
     done = subprocess.run(
@@ -33,7 +32,6 @@ def gate_passes(results: dict[str, Any], *, event: str = "pull_request") -> bool
 
 
 def needs(outcome: str, **others: str) -> dict[str, Any]:
-    """`needs` with `changes` saying every test job runs, and each job `outcome` unless named."""
     results: dict[str, Any] = {
         "changes": {"result": "success", "outputs": dict.fromkeys((*JOBS, *SUITES), "true")},
         "python-static": {"result": "success", "outputs": {}},

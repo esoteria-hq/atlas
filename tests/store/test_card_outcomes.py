@@ -22,7 +22,6 @@ from atlas.store.card_outcomes import (
 from atlas.store.db import connect
 
 KINDS: tuple[CardKind, ...] = get_args(CardKind.__value__)
-# The kinds holding one action Atlas wants to take: the user's no to one is a Deny.
 HELD = {
     "google.request",
     "microsoft.request",
@@ -64,8 +63,6 @@ def _card(
     )
 
 
-# Each stored state: its status, who decided it, what Atlas kept of why it withdrew it, and the
-# outcome every kind reads from it (a user's no below, by kind).
 STATES: dict[str, tuple[CardStatus, DecidedBy | None, Ending | None, Outcome | None]] = {
     "waiting": ("pending", None, None, Outcome("waiting")),
     "approved, under way": ("sending", "pressed", None, Outcome("working")),
@@ -122,7 +119,6 @@ SAVING = {"saving_to_drafts": True}
             {**SAVING, "saved_to_drafts": "draft-1", "mailbox": "Outlook"},
             Outcome("saved", SavedToDrafts("Outlook")),
         ),
-        # Saved before the mailbox was kept, when every save said Gmail.
         (
             "dismissed",
             {**SAVING, "saved_to_drafts": "draft-1"},
@@ -164,7 +160,6 @@ def test_why_atlas_withdrew_a_card_is_read_from_what_was_kept() -> None:
         approvals.dismiss(database, denied.id, now=2, by="pressed")
         card_expiries.record(database, expired.id, now=2, waited=1800)
         card_cancellations.record(database, cancelled.id, now=2)
-        # Expired, brought back, then cancelled: the later one stands.
         card_expiries.record(database, again.id, now=2, waited=600)
         card_cancellations.record(database, again.id, now=5)
         card_expiries.record(database, denied.id, now=2, waited=1800)
@@ -189,7 +184,6 @@ def test_a_card_brought_back_keeps_no_ending_so_withdrawn_again_it_reads_withdra
         else:
             card_cancellations.record(database, card.id, now=2)
         assert approvals.undismiss(database, card.id) is not None
-        # Atlas withdraws it again, for another reason.
         approvals.dismiss(database, card.id, now=3)
         found = approvals.find_card(database, card.id)
         assert found is not None

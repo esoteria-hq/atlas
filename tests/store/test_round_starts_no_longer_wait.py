@@ -1,6 +1,5 @@
-"""After the upgrade, a Round's start the release before left waiting for a run on its thread is let
-go, saying why, since nothing tries it any more (docs/adr/2026-11-15-one-run-per-open-item.md); an
-app's change waiting the same way stays waiting, for source admission to pick up again."""
+"""After the upgrade, a Round's start the release before left waiting is let go, saying why
+(docs/adr/2026-11-15-one-run-per-open-item.md)."""
 
 import shutil
 from contextlib import closing
@@ -12,7 +11,6 @@ from atlas.store import observations, round_wake_ups
 from atlas.store.db import MIGRATIONS, migrate, open_database
 
 UPGRADE = "202611151200_round_starts_no_longer_wait.sql"
-# Why the release before kept a change waiting on its thread.
 _OLD_WAIT = "a run on its thread is still working"
 
 

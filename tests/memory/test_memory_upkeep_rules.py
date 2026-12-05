@@ -1,7 +1,4 @@
-"""The memory writer's rules for what the memory upkeep learned (`atlas.memory.upkeep`): the
-conflict rule (when it was said, and whether the user said it outright or Atlas inferred it), a
-field that holds one value updated rather than doubled, and the prompt's words for an inferred
-line."""
+"""The memory writer's rules for what the memory upkeep learned (`atlas.memory.upkeep`)."""
 
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -14,7 +11,6 @@ from atlas.memory.upkeep import Kind, Learning, apply, may_change
 
 
 def no_vault(_: list[str]) -> None:
-    """The profile's Vault holds nothing, so memory refuses no line for it."""
     return None
 
 
@@ -101,8 +97,6 @@ def test_an_earlier_message_the_same_day_never_overwrites_a_later_one() -> None:
 
 
 def test_the_same_day_is_ordered_by_the_time_each_was_said_whatever_its_source() -> None:
-    """The user's 11:00 line on What Atlas knows is never changed by their 10:00 chat message nor
-    an email they sent at 09:00 that reaches the upkeep later, and is by an email sent at noon."""
     edited = Said("what_atlas_knows", "Lives in Delhi", None, None, _at(9, 11))
     apply([_learning("Lives in Delhi", edited)], kept_out=no_vault)
     chat = Said("chat", "I'm in Pune", "5", "s-1", _at(9, 10))
@@ -172,7 +166,6 @@ def test_a_learning_on_something_the_user_forgot_is_kept_nowhere() -> None:
 
 
 def test_a_name_is_kept_only_when_the_user_stated_it() -> None:
-    # E020: a name read off a draft, or inferred, is a guess (`atlas.memory.stated_name`).
     def named(line: str, said: Said) -> Learning:
         return Learning("about_user", "always", "add", line, "what_to_call_them", None, said)
 
@@ -201,7 +194,6 @@ def test_a_retirement_is_never_recalled_as_a_fact_the_user_just_said() -> None:
     dropped = _said("we dropped the Pro plan last week", 2, 12)
     retired = Learning("fact", "always", "retire", pro, "facts", pro, dropped)
 
-    # The second pass is one run again after its progress was lost.
     assert apply([retired], kept_out=no_vault) == ["retired"]
     assert apply([retired], kept_out=no_vault) == ["left"]
 
@@ -236,7 +228,6 @@ LONDON = ZoneInfo("Europe/London")
 
 
 def test_words_said_later_change_a_line_though_the_users_time_zone_put_them_a_day_earlier() -> None:
-    """00:30 on the 10th in Kolkata is 19:00 on the 9th in London, two hours before 21:00 there."""
     in_delhi = Said(
         "chat", "I live in Delhi", "7", "s-1", datetime(2026, 11, 10, 0, 30, tzinfo=KOLKATA)
     )
@@ -268,8 +259,6 @@ def test_words_said_earlier_never_change_a_line_though_their_time_zone_put_them_
 
 
 def _hours_from_now(hours: int, words: str, message: int) -> Said:
-    """Said that long before or after now: the memory log stamps the user's Remove with the
-    machine's clock."""
     return Said("chat", words, str(message), "s-1", datetime.now(KOLKATA) + timedelta(hours=hours))
 
 

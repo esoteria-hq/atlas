@@ -1,7 +1,5 @@
-"""scripts/install.sh installs a Self-hosted Atlas from a pasted line: its code, its profile and
-Vault key, the engine's service, the `atlas` command a terminal finds, an update and an
-uninstall, on a test computer of stand-ins (install_harness.py) whose services' files are read
-for what they would start. Atlas's Chrome's part is test_install_chrome.py."""
+"""scripts/install.sh installs a Self-hosted Atlas from a pasted line, on a test computer of
+stand-ins (install_harness.py)."""
 
 import base64
 import json
@@ -171,9 +169,6 @@ def launch_agent(mac: Computer) -> dict[str, object]:
 
 
 def start_as_launchd_does(mac: Computer) -> tuple[int, list[str]]:
-    """Starts the launch agent's program as launchd would, with its environment and folder, the
-    engine a stand-in that writes down its process id, the Vault key it was given and its
-    arguments: the launcher's process id, and what the engine wrote."""
     said = mac.home / "engine-said"
     mac.atlas.write_text(
         '#!/bin/sh\nprintf "%s\\n%s\\n%s\\n" "$$" "${ATLAS_VAULT_KEY:-}" "$*" > "$SAID"\n'
@@ -203,7 +198,6 @@ def test_a_first_install_on_a_mac_gives_the_engine_the_vault_key_from_the_key_fi
     assert key not in plist.read_text()
     launcher, (engine, given, arguments) = start_as_launchd_does(mac)
     assert given == key
-    # The engine replaces the launcher, so launchd's own process is the engine it stops.
     assert int(engine) == launcher
     assert arguments == "serve --host 127.0.0.1 --port 8700"
 
@@ -402,8 +396,6 @@ PATH_LINE = (
 
 
 def found_by(machine: Computer, shell: list[str]) -> str:
-    """What `command -v atlas` says in a shell started as `shell` on this computer's home, from
-    the PATH a new terminal starts with."""
     found = subprocess.run(
         [*shell, "command -v atlas"],
         env={"HOME": str(machine.home), "PATH": "/usr/bin:/bin"},

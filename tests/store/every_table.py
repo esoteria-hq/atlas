@@ -1,7 +1,5 @@
 """One row in every table of the migrated schema, each foreign key naming its parent's row: a
-column's value is its parent's, else 1, 1.0 or '{}' by its type, or what `overrides` sets. CHECK
-constraints are ignored while it fills, so a step that reads a column as one of its values needs
-it set. An FTS5 table's shadows fill themselves."""
+column's value is its parent's, else 1, 1.0 or '{}' by its type, or what `overrides` sets."""
 
 import sqlite3
 from functools import cache

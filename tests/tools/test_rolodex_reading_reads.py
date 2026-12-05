@@ -1,5 +1,5 @@
-"""What a Rolodex reading reads with its own tools: a file the user handed in, a part at a time from
-the line it asks for, and a long page, whose saved whole it is pointed to with the tools it has."""
+"""What a Rolodex reading reads with its own tools: a file the user handed in, a part at a time,
+and a long page's saved whole."""
 
 import json
 from contextlib import closing
@@ -66,7 +66,6 @@ async def test_a_long_pages_saved_whole_is_pointed_to_with_the_readings_own_tool
 
 
 async def _reading(fake_openai: FakeOpenAI, *calls: tuple[str, Json]) -> list[Json]:
-    """One Rolodex reading's run that makes `calls` in turn: what each tool answered."""
     for i, (name, arguments) in enumerate(calls):
         fake_openai.reply(ToolCall(name, arguments, call_id=f"call-{i}"))
     fake_openai.reply("Done.")

@@ -1,7 +1,5 @@
-"""Every tool a bundled skill names is one Atlas has under that name
-(.scratch/atlas-harness-v2/issues/13-tool-names-inside-skills-rewritten.md): no skill names a tool
-by an old name (`atlas.tool_names`), which `scripts/rewrite_skill_tool_names.py` rewrites, and
-every tool a skill requires is registered, or an old name of one."""
+"""Every tool a bundled skill names is one Atlas has under that name, never an old one
+(`atlas.tool_names`)."""
 
 from atlas.skills import catalog
 from atlas.tool_names import OLD_TOOL_NAMES
@@ -10,7 +8,6 @@ from scripts.rewrite_skill_tool_names import ROOT, SKILLS, old_names_in, rewritt
 
 
 def _unknown(required: tuple[str, ...]) -> list[str]:
-    """The tools in `required` Atlas has under no name, now or old."""
     return [name for name in required if name not in registered_names() | set(OLD_TOOL_NAMES)]
 
 
@@ -30,7 +27,6 @@ def test_every_tool_a_bundled_skill_requires_is_one_atlas_has() -> None:
 
     assert requiring
     assert {s.name: unknown for s in requiring if (unknown := _unknown(s.requires_tools))} == {}
-    # And by its name now: a required old name is the first test's to catch, by its frontmatter.
     assert {s.name: [n for n in s.requires_tools if n in OLD_TOOL_NAMES] for s in requiring} == {
         s.name: [] for s in requiring
     }

@@ -17,7 +17,6 @@ def test_past_the_budget_the_session_used_least_recently_forgets_its_pictures(
     monkeypatch.setattr(sent_pictures, "BUDGET", 250)
     sent_pictures.remember("compose", 1, [_picture(100)])
     sent_pictures.remember("chat", 7, [_picture(100)])
-    # Compose is used again, so the chat is now the one used least recently.
     assert sent_pictures.of("compose") == {1: (_picture(100),)}
 
     sent_pictures.remember("compose", 2, [_picture(100)])

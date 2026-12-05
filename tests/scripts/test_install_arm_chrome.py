@@ -1,7 +1,5 @@
 """On ARM64 Linux, where Chrome for Testing has no build, scripts/install.sh gives Atlas's Chrome
-the computer's own Google Chrome or Chromium when one starts, never a snap's; with none it still
-installs Atlas, exits 10 and says how to get one on this distribution, a command where one does it.
-The test computer is install_harness.py's, on an aarch64 chip."""
+the computer's own Chrome or Chromium, never a snap's."""
 
 import shlex
 from pathlib import Path
@@ -30,7 +28,6 @@ UBUNTU = 'PRETTY_NAME="Ubuntu 24.04.3 LTS"\nID=ubuntu\nID_LIKE=debian\n'
 
 
 def arm_computer(tmp_path: Path) -> Computer:
-    """An aarch64 Linux computer with no Chrome or Chromium on it."""
     arm = computer(tmp_path)
     arm.env["FAKE_ARCH"] = "aarch64"
     (Path(arm.env["FAKES"]) / "google-chrome").unlink()
@@ -38,7 +35,6 @@ def arm_computer(tmp_path: Path) -> Computer:
 
 
 def snap_chromium(arm: Computer) -> None:
-    """Ubuntu's chromium-browser: a script that runs the snap."""
     a_program(
         arm,
         "chromium-browser",

@@ -154,9 +154,7 @@ class FakeXero(httpx.AsyncBaseTransport):
         self._users: dict[str, XeroUser] = {}
         self._access: dict[str, set[str]] = {}
         self._connections: list[_Connection] = []
-        # A code: the user, the sign-in it makes, and the PKCE challenge it was asked with.
         self._codes: dict[str, tuple[str, str, str]] = {}
-        # An access token: its user, sign-in and expiry; a refresh token: its user and sign-in.
         self._tokens: dict[str, tuple[str, str, datetime]] = {}
         self._refresh_tokens: dict[str, tuple[str, str]] = {}
         self._busy: list[tuple[str, str, int, str, str | None]] = []

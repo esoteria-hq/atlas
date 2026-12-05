@@ -98,7 +98,6 @@ async def test_long_work_keeps_its_task_sources_and_receipts_across_quanta_and_r
     last = fake_openai.requests[-1]
     assert objective in task_note(last)
     assert "recorded-once" in task_note(last)
-    # Work someone else's message started saves to Heard, not yet kept, never the files.
     saved = "Entry added" if trigger in ("chat", "compose") else "Saved to Heard, not yet kept"
     assert saved in task_note(last)
     assert "MIDDLE-731" in str(conversation(last))
@@ -169,7 +168,6 @@ async def test_loop_counts_survive_checkpoint_yields_and_restarts(
     from tests.fakes.fake_openai import ToolCall
 
     task_id = ""
-    # Each query is refused at its 6th repeat and the Task pauses at its 7th (Hermes's limits).
     last = period * 6
     for cycle in range(last + 1):
         fake_openai.reply(
@@ -422,8 +420,6 @@ def _agent(connection: sqlite3.Connection, fake: FakeOpenAI) -> Agent:
 
 
 def _restart_after_asking(monkeypatch: pytest.MonkeyPatch, agent: Agent) -> None:
-    """The engine starts stopping right after the question's step (a SendToUser widget), before
-    the reply's next call."""
     asking = declarations._TOOLS[SEND_TO_USER]  # pyright: ignore[reportPrivateUsage] - the test wraps SendToUser's own handler
 
     async def asks_then_restarts(args: JsonObject, context: ToolContext) -> str:

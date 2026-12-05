@@ -1,7 +1,5 @@
-"""Where a word of Atlas's own work about an Open item goes is one answer (`one_card.where`): for
-every state the item's card can be in, and whether this work's own card waits on the user, the
-move a refused card names is the move the engine takes, so a model following each refusal is
-never sent back (live run 2026-11-14-23-51-44-89437 was, four times)."""
+"""Where a word of Atlas's own work about an Open item goes is one answer (`one_card.where`), and
+its refusals name the move the engine takes."""
 
 from contextlib import closing
 from datetime import UTC, datetime
@@ -15,8 +13,6 @@ from tests.api.document_records import work
 AT = datetime(2026, 10, 9, 15, 0, tzinfo=UTC)
 NOW = AT.timestamp()
 
-# The item's other card: how it stands (visible, shown, set aside until), whose work it is, its
-# work's status and wait, whether it says something and whether the user is discussing it.
 STATES: dict[str, tuple[int, bool, float | None, str, str, str | None, bool, bool]] = {
     "a result": (1, True, None, "event", "completed", None, True, False),
     "waiting on the user": (1, True, None, "event", "waiting", "answer", False, False),
@@ -27,7 +23,6 @@ STATES: dict[str, tuple[int, bool, float | None, str, str, str | None, bool, boo
     "the user's own": (1, True, None, "rep", "completed", None, True, False),
 }
 
-# What the work's word becomes, by the other card's state, when its own card waits on no one.
 EXPECTED: dict[str | None, type[one_card.Answer]] = {
     None: one_card.OwnCard,
     "a result": one_card.Join,

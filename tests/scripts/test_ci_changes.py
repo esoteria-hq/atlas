@@ -9,7 +9,6 @@ import pytest
 from ci_changes import JOBS, SUITES, jobs_for, main, suites_for
 
 EVERY_JOB = dict.fromkeys(JOBS, True)
-# Every job but the formal models' check, which a known path runs only when a model changes.
 EVERY_TEST_JOB = EVERY_JOB | {"formal": False}
 
 
@@ -155,7 +154,6 @@ def test_a_coding_agent_file_the_desktop_reads_runs_its_tests(path: str) -> None
     ["cloud_computer/claude_code/package-lock.json", "cloud_computer/codex/package-lock.json"],
 )
 def test_the_users_own_coding_agents_lockfiles_are_the_engines_side_alone(lockfile: str) -> None:
-    # The Mac runs the user's own installed Claude Code and Codex, never these pins.
     assert jobs_for([lockfile]) == {
         "python-tests": True,
         "desktop": False,
@@ -213,7 +211,6 @@ def git(root: Path, *args: str) -> None:
 
 
 def merge_of(root: Path, changed: dict[str, str]) -> None:
-    """A checkout like CI's for a pull request: HEAD is the merge, its first parent the base."""
     git(root, "init", "-q", "-b", "main")
     git(root, "config", "user.email", "test@example.com")
     git(root, "config", "user.name", "Test")
@@ -233,7 +230,6 @@ def outputs(path: Path) -> dict[str, str]:
 
 
 def shards(path: Path) -> list[str]:
-    """What each engine test shard runs: `--shard=i/n` for every file, or the files it selected."""
     return [shard["tests"] for shard in json.loads(outputs(path)["python-tests-shards"])]
 
 
@@ -298,7 +294,6 @@ def test_a_file_moved_into_the_docs_runs_the_jobs_its_old_place_did(
     assert outputs(tmp_path / "out")["desktop"] == "true"
 
 
-# A push to main and a change in the merge queue, the full check before anything reaches main.
 @pytest.mark.parametrize("event", ["push", "merge_group"])
 def test_a_push_to_main_or_a_queued_change_runs_every_job(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, event: str

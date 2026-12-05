@@ -74,7 +74,7 @@ Any other Google API answers what the test scripts for it, recording each call:
 
 Tokens age as the test says: `fake.expire_access("priya@acme.com")` makes Google refuse that
 account's access tokens (401) until the engine refreshes; `fake.revoke_sign_in(...)` refuses its
-refresh token too (`invalid_grant`), as when the rep removed Atlas in their Google account. A
+refresh token too (`invalid_grant`), as when the user removed Atlas in their Google account. A
 refresh answers a new access token and no refresh token, as Google's do; with `fake.refresh_hold`
 set, it waits there until the test releases it.
 
@@ -364,7 +364,7 @@ class FakeGoogle(httpx.AsyncBaseTransport):
             }
 
     def revoke_sign_in(self, address: str) -> None:
-        """The rep took Atlas's access away in their Google account: no token works any more."""
+        """The user took Atlas's access away in their Google account: no token works any more."""
         self.expire_access(address)
         with self._lock:
             self._dead |= {
@@ -524,7 +524,6 @@ class FakeGoogle(httpx.AsyncBaseTransport):
         )
 
     def _gmail_patience(self, request: httpx.Request) -> httpx.Response | None:
-        """A timeout or quota error the test scripted for this account, if any is left."""
         address = self._account_of(request.headers) or ""
         if address in self._gmail_timeouts:
             raise httpx.ReadTimeout("The fake Gmail never answered.", request=request)
@@ -746,8 +745,6 @@ class FakeGoogle(httpx.AsyncBaseTransport):
         return httpx.Response(200, json=file_json(found, address))
 
     def _write_drive(self, request: httpx.Request, upload: str | None) -> httpx.Response:
-        """A folder made (`upload` None), or an upload begun: of a new file (""), or of new
-        content for the file `upload` names."""
         address = self._owner_of(request)
         if address is None:
             return _error(401, "authError", "Request had invalid authentication credentials.")

@@ -1,8 +1,4 @@
-"""scripts/install.sh where the Atlas app on this computer uses Atlas on another computer: its
-client.json names that computer's address, and only a self-hosted client.json at a loopback
-address is this engine's. The file the app set this computer's own aside in (client-here.json) is
-pointed at this engine instead, a profile with a token is kept, and a new one is set up so the app
-uses this computer. On the test computer of install_harness.py."""
+"""scripts/install.sh where the Atlas app on this computer uses Atlas on another computer."""
 
 import json
 import stat

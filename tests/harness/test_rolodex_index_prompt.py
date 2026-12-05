@@ -1,8 +1,5 @@
-"""The Rolodex's index.md in the prompt (.scratch/atlas-memory/spec.md, The Rolodex): its own block
-in the prompt of every run with the Rolodex's tools but the reading's and the financial run's,
-within its budget; over it, the people, companies and groups the user was most recently in touch
-with come first, and everyone else follows by name under their company, so the chat knows every
-page it has; and a page added while a chat runs is told to that chat once."""
+"""The Rolodex's index.md in the prompt: its own block in every run with the Rolodex's tools,
+within its budget, the most recently in touch first."""
 
 from datetime import UTC, date, datetime, timedelta
 
@@ -82,7 +79,6 @@ def test_over_its_budget_the_most_recently_in_touch_come_first_and_the_rest_are_
     newest = person("zoe-quinn", "Zoe Quinn", NEWEST, "companies/zenith")
     untouched = person("aaron-able", "Aaron Able", None)
     pages = [untouched, *people, newest, company("zenith", "Zenith")]
-    # index.md is by name, as a reading keeps it; Zenith last, after every other line.
     words = "someone the user works with, and what they do there, in a few words"
     index = "# Rolodex\n\n## People\n\n" + "\n".join(
         line(page.path, f"{page.path}: {words}") for page in pages[:-1]
@@ -150,7 +146,6 @@ def test_only_runs_with_the_rolodexs_tools_but_the_reading_and_financial_get_the
 
 def test_the_most_recently_in_touch_come_first_by_their_pages_top_block() -> None:
     def in_touch(slug: str, name: str, day: str) -> Change:
-        """A person's page whose top block alone says when they were last in touch."""
         text = person(slug, name, None).text or ""
         return Change(f"people/{slug}.md", text.replace("updated:", f"last_touch: {day}\nupdated:"))
 

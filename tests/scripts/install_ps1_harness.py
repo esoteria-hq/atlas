@@ -27,7 +27,6 @@ CHROME_VERSION = "158.0.8127.88"
 STEPS = ["common", "system", "code", "profile", "tasks", "chrome", "main"]
 GIT_VERSION = "2.56.1"
 
-# Runs FAKES\<its own name>.py with the same arguments, under FAKE_PYTHON, and exits with its code.
 STAND_IN = r"""
 using System;
 using System.Diagnostics;
@@ -75,8 +74,6 @@ def say(line):
 """
 
 FAKES = {
-    # `uv sync` makes the environment: the engine's `atlas` and the pythonw its tasks run, or in
-    # cloud_computer\ the service's `cloud-computer`.
     "uv": """
 if os.environ.get("FAIL_UV"):
     sys.exit(1)
@@ -122,7 +119,6 @@ if args[:2] == ["chrome", "set-up"]:
     (home / "atlas-chrome" / "key.sha256").write_text("the hash of " + key.read_text())
     (home / "config.yaml").write_text("atlas_chrome: http://127.0.0.1:" + args[3] + "\\n")
 """,
-    # Task Scheduler: a task is its definition (TASKS\\<name>.xml) and its state (<name>.state).
     "schtasks": """
 say("schtasks " + " ".join(args))
 tasks = Path(os.environ["TASKS"])
@@ -149,8 +145,6 @@ elif verb == "/delete":
     definition.unlink()
     state.unlink()
 """,
-    # Google Chrome where its installer puts it, or Chrome for Testing as this script unpacks it;
-    # each fails to start when CHROME_FAILS names it.
     "chrome": """
 kind = "testing" if "chrome-win64" in os.environ["STANDIN_SELF"] else "google"
 say(kind + " chrome " + " ".join(args))
@@ -165,9 +159,6 @@ print("<html><head></head><body></body></html>")
 
 
 class _Answers(BaseHTTPRequestHandler):
-    """The engine's /health and Atlas's Chrome's /activity while its task runs: 200 given the
-    profile's token or key, else 401, as theirs answer. While it doesn't, nothing answers."""
-
     atlas_home: Path
     task_state: Path
 

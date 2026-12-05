@@ -1,7 +1,5 @@
 """A new deck's builder is briefed only past the storyboard the user answered, as the `slides`
-skill's stops say: told "go ahead, your own style", the chat briefed its builder "do NOT stop for
-template or storyboard approval" (PR #262's third run). Only the user's own words ask for one
-shot, so a brief that skips the stop quotes them."""
+skill's stops say."""
 
 import json
 from collections.abc import Mapping
@@ -61,7 +59,6 @@ def test_a_build_after_the_storyboard_the_user_answered_goes() -> None:
 
 
 def test_a_build_right_after_the_storyboard_returned_is_refused() -> None:
-    # The storyboard's report wakes the chat as Atlas's own words, not the user's answer.
     history = [
         *ASKED,
         _user("Go ahead, your own style"),
@@ -93,8 +90,6 @@ def test_briefs_with_no_stop_to_pass_go() -> None:
 
 
 def test_a_brief_is_read_by_its_labelled_phase_not_a_word_before_it() -> None:
-    # "follow it for this phase. Build with WriteDocument." read as phase build, and a storyboard
-    # brief was refused (live run, 2026-11-10).
     storyboard = (
         "Read the `slides-executor` skill first and follow it for this phase. Build with "
         "WriteDocument.\n\nWORKFLOW: new-plain\nPHASE: storyboard\nDECK FILE NAME: q4-wins.pptx"

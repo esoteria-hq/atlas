@@ -1,8 +1,5 @@
 """The floor for commands on the user's own computer (`RunComputerCommand`): deleting for good,
-erasing, throwing away work and changing access are refused whatever the setting or a card says,
-and so is code the floor can't read (inline code, a command named by what another prints, an
-encoded command), each refusal saying which it was; ordinary work, text written through a heredoc,
-and moving files to the Trash, pass to the user's card or Auto Review."""
+erasing, discarding work, changing access and unreadable code are refused."""
 
 import pytest
 
@@ -25,13 +22,11 @@ REFUSED = [
     "del C:\\Users\\me\\notes.txt",
     "icacls C:\\data /grant Everyone:F",
     "gh repo delete me/site --yes",
-    # The name hidden by a path, a backslash or quotes.
     "/bin/rm -rf ~/old",
     "\\rm x",
     "'rm' x",
     '"rm" x',
     "RM -rf x",
-    # Behind another command, a shell or eval.
     'sh -c "rm -rf build"',
     "bash -lc 'rm x'",
     "zsh -c 'cd site && rm -rf dist'",
@@ -61,7 +56,6 @@ REFUSED = [
     "rd /s /q C:\\x",
     "Get-ChildItem | Remove-Item",
     "gci | ri",
-    # Throwing away uncommitted work.
     "git checkout -- .",
     "git checkout notes.txt",
     "git checkout HEAD src/app.py",
@@ -78,14 +72,11 @@ REFUSED = [
     "x=rm; ${x} -rf ~",
     "{ rm x; }",
     "find . -name '*.log' -exec rm {} \\;",
-    # A command named by what another prints, or by an alias.
     "$(echo rm) x",
     "alias s=sudo; s ls",
-    # Other deletes for good.
     "rsync -a --delete empty/ ~/Documents/",
     "npx rimraf node_modules",
     "tmutil deletelocalsnapshots /",
-    # Code perl runs, around or inside an in-place substitution.
     "perl -pi -e 'unlink \"x\"' notes.txt",
     "perl -pi -e 's/x/y/; unlink \"f\"' notes.txt",
     "perl -pi -e 's/x/unlink \"f\"/e' notes.txt",
@@ -105,14 +96,12 @@ ALLOWED = [
     "Get-ChildItem C:\\Users\\me\\Downloads",
     "echo removed > notes.txt",
     "npm run format",
-    # The words only mentioned, not run.
     'git commit -am "Fix the del key"',
     'git commit -m "docs: explain sudo setup"',
     "grep -rn rm src",
     "echo 'rm -rf is dangerous'",
     "ls ~/rm-notes",
     "cat chmod-guide.md",
-    # Git that keeps the work.
     "git checkout -b fix",
     "git checkout -b fix main",
     "git restore --staged src/app.py",
@@ -125,7 +114,6 @@ ALLOWED = [
     "awk '{print $1}' log.txt",
     'echo "${HOME}"',
     "git switch main",
-    # An in-place substitution, as sed -i makes one.
     "cd ~/code/demo-billing && perl -pi -e 's/\\bbiling\\b/billing/g' README.md",
     "perl -i.bak -pe 's|v1|v2|' config.txt",
     "perl -pi -e 's/colour/color/gi' a.md b.md",
@@ -147,7 +135,6 @@ ALLOWED = [
 ]
 
 
-# Refused because the floor can't read what the code does, not because it saw a delete.
 UNREADABLE = [
     "python3 -c 'import os; os.unlink(\"x\")'",
     "python -c 'print(1)'",
@@ -161,8 +148,6 @@ UNREADABLE = [
     "env -S 'rm x'",
     "sh -c \"python3 -c 'print(1)'\"",
 ]
-# Refused because the floor read a command that deletes, erases, discards or changes access, even
-# beside code it can't read.
 DESTRUCTIVE = [
     "rm -rf ~/Documents/old",
     "git reset --hard HEAD~3",

@@ -1,7 +1,4 @@
-"""An Apollo connection keeps working: a call reaches Apollo's MCP server only for a tool on
-Atlas's allow-list, its token is refreshed once it runs out, a token Apollo refuses (401) is
-refreshed once, and a sign-in Apollo has ended turns into Reconnect. A call here is what the
-Apollo tools make: one allowed tool through the connection's `call`."""
+"""An Apollo connection keeps working, and turns into Reconnect once Apollo ends the sign-in."""
 
 import json
 from collections.abc import AsyncIterator
@@ -48,8 +45,6 @@ async def using(fake_apollo: FakeApollo, clock: MovableClock) -> AsyncIterator[U
 
 
 async def connected(using: Using, fake_apollo: FakeApollo) -> Reach:
-    """Priya's Apollo, connected as the Connectors page connects it: Apollo's page, its code
-    exchanged, who signed in read, then the connection and its tokens stored."""
     provider = using.providers.get("apollo")
     assert provider is not None
     challenge = pkce()
@@ -82,7 +77,6 @@ async def connected(using: Using, fake_apollo: FakeApollo) -> Reach:
 
 
 async def find_people(reach: Reach) -> Json:
-    """One Apollo call through the connection, as the Apollo tools make them: people search."""
     return await reach.apollo().call(reach, "people_search", {"person_titles": ["sustainability"]})
 
 

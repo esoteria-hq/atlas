@@ -1,6 +1,5 @@
-"""Atlas picks its own work up again when it lost its place (a checkpoint it couldn't save),
-never handing the user a stuck card for it: it resumes by itself, waiting longer each time, and
-after its tries lets go quietly, or says so in the chat the user is waiting in."""
+"""Atlas picks its own work up again when it lost its place, never handing the user a stuck card
+for it."""
 
 import sqlite3
 import uuid
@@ -36,7 +35,7 @@ def _lost_its_place(
             (task.id, routine, NOW),
         )
     tasks.finish(database, task, "waiting", now=NOW, wait_reason="checkpoint")
-    database.commit()  # the card's row above, written outside a transaction
+    database.commit()
     assert not database.in_transaction
     return task
 
@@ -48,9 +47,6 @@ def _status(database: sqlite3.Connection, task_id: str) -> tuple[str, str | None
 
 
 def test_every_pass_leaves_the_database_with_nothing_held_open() -> None:
-    """The first deploy of this rolled back, the second froze a profile: noting a task's first
-    try outside a transaction left the engine's connection inside one, holding the write lock
-    while every other writer waited."""
     with closing(connect()) as database:
         task = _lost_its_place(database, trigger="event")
         for now in (NOW, NOW + resumes.FIRST_WAIT, NOW + resumes.STALE_AFTER * 9):
@@ -75,7 +71,6 @@ def test_atlas_picks_its_own_work_up_again_without_telling_the_user() -> None:
 
 
 def _fails_every_time(database: sqlite3.Connection, task_id: str) -> float:
-    """Resume the task each time it is due, and have it lose its place again; the time after."""
     now = NOW
     resumes.resume_due(database, now)
     for _ in range(resumes.TRIES):
@@ -110,7 +105,6 @@ def test_a_chat_that_lost_its_place_says_so_in_the_chat() -> None:
 
 
 def test_a_routine_of_the_users_atlas_lets_go_ends_failed_where_they_look_for_it() -> None:
-    """A run of the user's own routine (a brief's too) is theirs: it ends failed, not quietly."""
     from atlas.store import routines
 
     with closing(connect()) as database:
@@ -132,7 +126,6 @@ def test_a_routine_of_the_users_atlas_lets_go_ends_failed_where_they_look_for_it
 
 
 def test_work_lost_long_before_atlas_saw_it_is_let_go_not_started_again() -> None:
-    """Every task already stuck so when this was deployed would otherwise start again at once."""
     with closing(connect()) as database:
         task = _lost_its_place(database, trigger="event")
         resumes.resume_due(database, NOW + resumes.STALE_AFTER)

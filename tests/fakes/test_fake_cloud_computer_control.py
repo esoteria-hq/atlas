@@ -1,7 +1,4 @@
-"""The pretend cloud computer keeps one holder per task, as the service does (one `Control` per task
-id, `cloud_computer/cloud_computer/browsers.py` `control`): the user's Take over of one task's
-browser holds that task alone, a demonstration starting holds its own task, and each answer is
-held to the service's wire at teardown (`tests/conftest.py`)."""
+"""The pretend cloud computer keeps one holder per task, as the service does."""
 
 from collections.abc import AsyncIterator
 

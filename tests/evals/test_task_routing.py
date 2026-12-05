@@ -173,7 +173,6 @@ def test_a_lookup_atlas_does_itself_before_assigning_the_next_step_counts_as_cha
 
 
 def _read(at: float) -> list[Json]:
-    """One rolodex_read that started at `at` and took a tenth of a second."""
     return [
         {"type": "tool.start", "payload": {"name": "ReadRolodexFile", "arguments": {}, "at": at}},
         {"type": "tool.complete", "payload": {"name": "ReadRolodexFile", "at": at + 0.1}},
@@ -189,7 +188,6 @@ def _started(at: float) -> Json:
 def test_unasked_longer_work_goes_to_a_subagent_within_two_rounds_of_atlass_own() -> None:
     score = module("scoring").verdict
     case: Json = {"required": [], "forbidden": [], "mentions": [], "delegates": True}
-    # Three reads in one round (a tenth of a second apart), then a model call's gap.
     one_round = [*_read(0), *_read(0.2), *_read(0.4)]
     handed_off = Press([*one_round, *_read(5), _started(9), _reply("On it.")])
     inline = Press([*one_round, *_read(5), *_read(9), _reply("Here's the table.")])
@@ -199,7 +197,6 @@ def test_unasked_longer_work_goes_to_a_subagent_within_two_rounds_of_atlass_own(
         "did the work itself: 3 rounds, 5 tool calls, no subagent"
     ]
     assert score(case, late)["problems"] == ["3 rounds of its own before delegating"]
-    # A Subagent's calls, in its own session, aren't the main agent's.
     child = [{**event, "session_id": "child"} for event in [*_read(5), *_read(9), *_read(13)]]
     delegated = Press([{**_started(0), "session_id": "root"}, *child, _reply("On it.")])
     assert score(case, delegated)["passed"]

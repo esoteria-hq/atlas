@@ -27,7 +27,6 @@ def test_a_profile_with_atlas_chrome_browses_there_with_no_whole_cloud_computer(
     client = cloud_computer_from_config()
     assert client is not None
     assert client.address == "http://127.0.0.1:8791"
-    # Nothing wakes Atlas's Chrome: it runs beside the engine.
     assert not client.wake_recovery.enabled
 
 

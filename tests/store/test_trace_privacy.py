@@ -153,8 +153,6 @@ def test_a_newly_known_credential_invalidates_cached_trace_redaction(
 def test_a_text_kept_again_in_another_profiles_database_is_scrubbed_once(
     monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory
 ) -> None:
-    # Each new profile (and each test) has its own database: the same system prompt and tools,
-    # scrubbed again for each, were a tenth of a chat turn in the engine's tests (2026-10-30).
     monkeypatch.setenv("REVIEW_API_KEY", KEY_VALUE)
     scrubs: list[str] = []
     redact = trace_texts.redact

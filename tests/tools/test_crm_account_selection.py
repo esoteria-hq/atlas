@@ -85,7 +85,6 @@ async def test_one_account_connected_twice_names_each_and_accepts_its_connection
 async def test_a_crm_named_by_an_accounts_address_is_that_account_and_an_unknown_one_is_refused(
     fake_hubspot: FakeHubSpot, clock: MovableClock
 ) -> None:
-    # Two accounts that share nothing: their addresses and CRM accounts differ.
     fake_hubspot.crm.add(*MAYAS_RECORDS)
     with closing(connect()) as database:
         create_session(database, "selection", source="chat", model="fake", now=0)
@@ -127,8 +126,6 @@ def _connected(
     *,
     addresses: list[str] | None = None,
 ) -> list[Connection]:
-    """HubSpot connected once per account, Maya signed in to each (a second sign-in to the same
-    account as another of her users there), at maya@northwind.io unless `addresses` says."""
     connections: list[Connection] = []
     for n, (account_id, account_name) in enumerate(accounts):
         connection = save_connection(

@@ -1,6 +1,5 @@
 """A card's money check runs again only on a real change to what it is about, and only while the
-card is followed (docs/adr/2026-11-04-money-checks-rerun-only-on-a-real-change.md). Each test
-replays a wave measured on the server, where re-checks filled the disk."""
+card is followed (docs/adr/2026-11-04-money-checks-rerun-only-on-a-real-change.md)."""
 
 import asyncio
 import sqlite3
@@ -36,19 +35,16 @@ from atlas.store.db import connect
 from tests.store.test_financial import NOW, apply, finding, prepare, viewed
 from tests.store.work_origins import asked, saved_routine, woken
 
-# The passage `prepare`'s card says, which a finding may cite from the card.
 _SAID = "order-7 pays 800 USD; direct costs 50 USD."
 
 
 def _revision(database: sqlite3.Connection, key: str) -> int:
-    """How many times the card's check was queued: its first, then each re-check."""
     found = financial.request(database, key)
     assert found is not None
     return int(found["revision"])
 
 
 def _atlas_card(database: sqlite3.Connection, text: str = "Acme asked for a quote.") -> str:
-    """An Atlas card of a wake-up's work, its result written: its check queued once."""
     task = woken(database)
     execution_cards.communicate(
         database, task.id, title="Acme's quote", text=text, category="grow", reason="", quiet=False
@@ -77,7 +73,6 @@ def _change(change: observations.Observation, database: sqlite3.Connection) -> s
 
 
 def _goes_ahead(database: sqlite3.Connection, receipt: str) -> None:
-    """The change is admitted to the run it wakes, as `events.enqueue` admits it."""
     database.execute(
         "UPDATE proactive_observations SET task_id=?,admitted=1 WHERE id=?",
         (woken(database, directed=False).id, receipt),
@@ -116,7 +111,6 @@ def test_an_open_item_check_in_with_no_new_facts_queues_no_check() -> None:
         key = "execution:" + card
         item = _item(database, card)
         before = _revision(database, key)
-        # What a check that found nothing new writes, then one that failed and tries again.
         item = open_items.change(
             database,
             item.id,
@@ -136,7 +130,6 @@ def test_an_open_item_check_in_with_no_new_facts_queues_no_check() -> None:
             now=NOW + 120,
         )
         assert _revision(database, key) == before
-        # A real change: whose move it is now, then the item closing.
         item = open_items.change(
             database,
             item.id,
@@ -165,7 +158,6 @@ def test_a_blocked_card_is_not_revived_by_an_open_item_change() -> None:
         card = _atlas_card(database)
         key = "execution:" + card
         item = _item(database, card)
-        # Six failed checks block it.
         while (found := financial.request(database, key)) and found["state"] != "blocked":
             session = uuid.uuid4().hex
             assert financial.start(database, key, found["revision"], session, NOW)
@@ -186,14 +178,12 @@ def test_a_blocked_card_is_not_revived_by_an_open_item_change() -> None:
 
 
 def _edit(database: sqlite3.Connection, key: str, summary: str) -> None:
-    """The draft's own words change: a real change, which queues its check while it is followed."""
     database.execute(
         "UPDATE approvals SET summary=? WHERE id=?", (summary, key.removeprefix("approval:"))
     )
 
 
 def _draft(database: sqlite3.Connection, work: str) -> str:
-    """A draft the work in session `work` prepared, saying `_SAID`: its card key."""
     draft = approvals.create_card(
         database,
         session_id=work,
@@ -212,10 +202,6 @@ def _draft(database: sqlite3.Connection, work: str) -> str:
 def test_the_users_figure_on_a_shared_benefit_leaves_a_stopped_or_blocked_check_as_it_was(
     parked: str,
 ) -> None:
-    # The user's figure on one card corrects the benefit every card of it shares; a card whose
-    # check stopped with its work, or blocked after six failures, takes the figure but stays
-    # unfollowed, so its next change starts no check (the correction used to move it to assessed,
-    # and the change then reran research, a blocked card's six attempts afresh).
     with closing(connect()) as database:
         work = asked(database, "Follow up order-7.", now=NOW)
         corrected = prepare(database)
@@ -245,14 +231,10 @@ def test_the_users_figure_on_a_shared_benefit_leaves_a_stopped_or_blocked_check_
 
 
 def test_the_users_figure_on_a_shared_benefit_counts_as_a_set_aside_cards_check() -> None:
-    # A check set aside until Home shows its card, holding an earlier finding, takes the user's
-    # figure as its check: assessed, so showing the card later starts no research for a figure
-    # the user already gave.
     with closing(connect()) as database:
         corrected, aside = prepare(database), prepare(database)
         apply(database, corrected, finding())
         apply(database, aside, finding())
-        # Fixture: set aside with its finding, as the 202611041000 migration left status cards.
         database.execute("UPDATE financial_cards SET state='ignored' WHERE card_key=?", (aside,))
 
         assert financial_corrections.say(database, corrected, 60000, "USD", "grow", NOW + 60)
@@ -266,9 +248,6 @@ def test_the_users_figure_on_a_shared_benefit_counts_as_a_set_aside_cards_check(
 def test_a_late_read_of_a_changed_source_leaves_a_stopped_or_blocked_check_as_it_was(
     parked: str,
 ) -> None:
-    # A check that read a source a change went ahead on is done again, but only while it is
-    # still researching: a read recorded after it stopped with its work, or blocked after six
-    # failures, under the session the card kept, used to queue it again with its attempts reset.
     with closing(connect()) as database:
         work = asked(database, "Follow up order-7.", now=NOW)
         key = _draft(database, work.session_id)
@@ -324,7 +303,6 @@ def test_an_unrelated_memory_rechecks_none_of_two_hundred_open_cards() -> None:
     with closing(connect()) as database:
         keys = [prepare(database, order=f"order-{n}") for n in range(200)]
         fingerprint = memory_snapshot().revision
-        # Each card checked once, against memory as it was.
         database.execute(
             "UPDATE financial_cards SET state='assessed',assessed_revision=revision,"
             "profile_fingerprint=?",
@@ -340,7 +318,6 @@ def test_an_unrelated_memory_rechecks_none_of_two_hundred_open_cards() -> None:
             running = asyncio.ensure_future(
                 recover(cast(Agent, object()), database, clock, sessions)
             )
-            # A quiet stretch for it to recheck any card it would.
             await asyncio.sleep(1.5)
             running.cancel()
             with suppress(asyncio.CancelledError):
@@ -358,7 +335,6 @@ def test_a_memory_change_during_a_check_rechecks_only_that_card() -> None:
         assert financial.start(database, checking, 1, session, NOW)
         fingerprint = memory_snapshot().revision
         financial.bind_profile(database, session, fingerprint)
-        # The other card was checked before, against memory as it was.
         database.execute(
             "UPDATE financial_cards SET state='assessed',profile_fingerprint=? WHERE card_key=?",
             (fingerprint, other),
@@ -389,10 +365,6 @@ def test_a_change_the_decision_model_cancels_rechecks_nothing_and_an_admitted_on
 def test_a_change_that_woke_atlas_while_its_check_read_rechecks_it_even_if_found_atlas_own() -> (
     None
 ):
-    """A change admitted to a Wake-up while the card's check was reading the same thread, then
-    delivered again and found to be Atlas's own send (`graph_events`), still went ahead to a run:
-    the check that read the thread before it is done again. A cancel never reaches a Wake-up
-    that started (.scratch/state-machines/issues/16-wake-ups-and-waits.md)."""
     with closing(connect()) as database:
         key = prepare(database)
         request = financial.request(database, key)
@@ -426,11 +398,9 @@ def test_a_dismissed_or_sent_card_is_no_longer_rechecked() -> None:
         approvals.start_sending(database, sent_id, card.payload, now=NOW)
         approvals.finish(database, sent_id, "sent")
         before = {key: _revision(database, key) for key in (dismissed, sent)}
-        # Both checks read the same thread, which changes.
         change = observations.Observation("mail.changed", "", "invoice-7", "v2", NOW + 60, {})
         _goes_ahead(database, _change(change, database))
         assert {key: _revision(database, key) for key in (dismissed, sent)} == before
-        # Brought back, the dismissed card is followed again.
         approvals.undismiss(database, dismissed_id)
         again = observations.Observation("mail.changed", "", "invoice-7", "v3", NOW + 90, {})
         _goes_ahead(database, _change(again, database))
@@ -459,9 +429,6 @@ def test_an_atlas_card_the_user_dismissed_is_no_longer_rechecked() -> None:
 def _next_check(
     version: str, at: float, source: str = next_checks.SOURCE
 ) -> observations.Observation:
-    """An Open item's Next check come due on the thread the card's check read, as
-    `next_checks.observation` writes it (or the Round's own look at the item, as
-    `round_wake_ups.observation` does): Atlas's own look, not a change in the app."""
     return observations.Observation(
         cast(observations.ObservationSource, source),
         "",
@@ -477,10 +444,6 @@ def _next_check(
 def test_an_open_items_next_check_on_a_thread_the_check_read_rechecks_nothing(
     source: str,
 ) -> None:
-    # Live 2026-11-25: every hourly "nothing new" Next check on a PR's Open item was admitted on
-    # the PR's mail thread, and the source-change trigger counted it as the thread changing: the
-    # card from that thread had its money checked again each hour. The Round's own Wake-up on an
-    # item is admitted on its thread the same way (`round_wake_ups.thread_of`).
     with closing(connect()) as database:
         key = prepare(database)
         apply(database, key, finding(), evidence=_SAID)
@@ -496,8 +459,6 @@ def test_an_open_items_next_check_on_a_thread_the_check_read_rechecks_nothing(
 
 
 def test_a_next_check_during_a_check_leaves_it_running_and_a_real_change_restarts_it_once() -> None:
-    # Live 2026-11-25: a Next check admitted on the thread while the card's check was reading it
-    # queued the card again, which stopped the running check and started another, run after run.
     with closing(connect()) as database:
         key = prepare(database)
         request = financial.request(database, key)

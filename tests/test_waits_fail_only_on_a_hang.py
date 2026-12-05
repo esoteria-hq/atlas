@@ -1,6 +1,5 @@
-"""A test waiting for the engine fails only on a hang: every deadline, timeout and polling budget it
-waits against is `HANG_GUARD` (`tests/waits.py`), never a budget sized to the normal case, which a
-machine busy with parallel suites outruns (2026-11-08: four rows of `docs/flaky-tests.md`)."""
+"""A test waiting for the engine fails only on a hang: every deadline, timeout and polling budget
+it waits against is `HANG_GUARD` (`tests/waits.py`)."""
 
 import ast
 import textwrap
@@ -19,8 +18,6 @@ _CLOCKS = {
     "asyncio.get_running_loop().time()",
 }
 _SLEEPS = {"time.sleep", "sleep", "asyncio.sleep", "anyio.sleep", "trio.sleep"}
-# The calls that wait for something with a timeout, and where each takes it: the argument's
-# position (None for keyword only) and keyword.
 _TIMEOUT_AT: dict[str, tuple[int | None, str]] = {
     "asyncio.wait_for": (1, "timeout"),
     "anyio.fail_after": (0, "delay"),
@@ -29,17 +26,11 @@ _TIMEOUT_AT: dict[str, tuple[int | None, str]] = {
     "asyncio.wait": (None, "timeout"),
     "subprocess.run": (None, "timeout"),
 }
-# Methods that wait with a `timeout=`: a queue's `get`, a future's `result`, a lock's `acquire`.
 _TIMED_BY_KEYWORD = {"get", "result", "acquire"}
-# The modules whose clocks, sleeps and waits the check names, so a name imported from one
-# (`from asyncio import wait_for`, `import asyncio as aio`) reads as the module's own.
 _WAITING_MODULES = {"asyncio", "anyio", "trio", "time", "subprocess"}
 
 
 class _FullNames(ast.NodeTransformer):
-    """Writes each name imported from a waiting module as that module's: `wait_for` as
-    `asyncio.wait_for`, `aio.sleep` as `asyncio.sleep`."""
-
     def __init__(self, tree: ast.AST) -> None:
         self.names: dict[str, ast.expr] = {}
         for node in ast.walk(tree):
@@ -60,7 +51,6 @@ class _FullNames(ast.NodeTransformer):
 
 
 def _own_nodes(scope: ast.AST) -> Iterator[ast.AST]:
-    """The nodes of `scope` outside the functions nested in it."""
     for child in ast.iter_child_nodes(scope):
         if isinstance(child, _SCOPES):
             continue
@@ -73,7 +63,6 @@ def _is_hang_guard(budget: ast.expr) -> bool:
 
 
 def _deadline_budget(value: ast.AST) -> ast.expr | None:
-    """What `<clock>() + <budget>` (or `<budget> + <clock>()`) adds, when `value` is that."""
     if not (isinstance(value, ast.BinOp) and isinstance(value.op, ast.Add)):
         return None
     if ast.unparse(value.left) in _CLOCKS:
@@ -84,7 +73,6 @@ def _deadline_budget(value: ast.AST) -> ast.expr | None:
 
 
 def _deadlines(scope: ast.AST) -> Iterator[tuple[str, ast.expr, int]]:
-    """Each name `scope` binds to a deadline, with its budget and line."""
     for node in _own_nodes(scope):
         if not isinstance(node, ast.Assign):
             continue
@@ -102,8 +90,8 @@ def _deadlines(scope: ast.AST) -> Iterator[tuple[str, ast.expr, int]]:
 
 def _waits_for_something(scope: ast.AST, name: str) -> bool:
     """Whether the deadline `name` bounds a wait for something to happen: it is held against the
-    clock somewhere other than a quiet window, which is only ever `while <clock>() < deadline:`
-    with nothing ending it early. A time handed on (`check_at`, `taken_since`) is no wait."""
+    clock somewhere other than a quiet window, which is only ever `while <clock>() <
+    deadline:` with nothing ending it early."""
     windows = [
         node
         for node in _own_nodes(scope)
@@ -134,7 +122,6 @@ def _argument(call: ast.Call, position: int | None, keyword: str) -> ast.expr | 
 
 
 def _seconds(value: ast.expr) -> bool:
-    """Whether `value` reads as a number of seconds: a number, a constant, or sums of them."""
     if isinstance(value, ast.Constant):
         return isinstance(value.value, int | float) and not isinstance(value.value, bool)
     if isinstance(value, ast.Name):
@@ -162,8 +149,7 @@ def _timeout(call: ast.Call) -> ast.expr | None:
         # A dict's `get(key)` takes no timeout, so only `timeout=` counts.
         return _argument(call, None, "timeout")
     if call.func.attr in {"wait", "join", "communicate"}:
-        # A helper's `wait(task_id)` or a string's `join(parts)` takes something else first, so
-        # only seconds or `timeout=` is a timeout.
+        # A string's `join(parts)` or a helper's `wait(task_id)` takes no seconds first.
         budget = _argument(call, None if call.func.attr == "communicate" else 0, "timeout")
         timed = any(each.arg == "timeout" for each in call.keywords)
         if call.func.attr == "join" and not isinstance(budget, ast.Constant):
@@ -177,7 +163,6 @@ def _timeout(call: ast.Call) -> ast.expr | None:
 
 
 def _outside_loops(node: ast.AST) -> Iterator[ast.AST]:
-    """`node` and what it holds, short of the loops and functions in it."""
     if isinstance(node, (ast.For, ast.AsyncFor, ast.While, *_SCOPES)):
         return
     yield node
@@ -186,13 +171,11 @@ def _outside_loops(node: ast.AST) -> Iterator[ast.AST]:
 
 
 def _loop_nodes(loop: ast.For | ast.AsyncFor) -> Iterator[ast.AST]:
-    """The nodes of `loop`'s body outside the loops and functions nested in it."""
     for statement in loop.body:
         yield from _outside_loops(statement)
 
 
 def _sleeps(node: ast.AST) -> bool:
-    """Whether `node` sleeps for some time; `sleep(0)` only lets other work run."""
     return (
         isinstance(node, ast.Call)
         and ast.unparse(node.func) in _SLEEPS
@@ -201,9 +184,9 @@ def _sleeps(node: ast.AST) -> bool:
 
 
 def _polls(loop: ast.For | ast.AsyncFor) -> bool:
-    """Whether `loop` counts its way through a wait: `for _ in range(n)` that sleeps between tries,
-    whether it stops early once it finds what it waited for or asserts it after the last. One
-    that yields paces what a fake sends (a stream's keep-alives), and waits for nothing."""
+    """Whether `loop` counts its way through a wait: `for _ in range(n)` that sleeps between
+    tries, whether it stops early once it finds what it waited for or asserts it after the
+    last."""
     counted = isinstance(loop.iter, ast.Call) and ast.unparse(loop.iter.func) == "range"
     own = list(_loop_nodes(loop))
     paces = any(isinstance(node, ast.Yield | ast.YieldFrom) for node in own)
@@ -237,7 +220,6 @@ def short_waits(path: Path) -> list[str]:
 
 
 def test_every_wait_for_the_engine_lasts_until_a_hang() -> None:
-    # The hang guard's own module holds the one short wait, `quiet_for`.
     found = [
         each
         for path in sorted(TESTS.rglob("*.py"))
@@ -306,9 +288,6 @@ def test_the_check_sees_every_shape_of_a_short_wait() -> None:
         int(each.split(" ")[0].removeprefix("x:")) for each in short_waits_in(source, "x")
     )
 
-    # Every line of `waits` but `pass` and the loops' insides, `_until`'s counted loop, every
-    # line of `more` but its loop's inside, and `imported`'s wait and its deadline written budget
-    # first, each through a name imported from its module.
     assert lines == [3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 16, 19, 25, 31, 32, 33, 34, 35, 36, 43, 44]
 
 

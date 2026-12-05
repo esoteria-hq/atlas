@@ -95,8 +95,6 @@ def test_a_line_written_during_a_job_says_its_job_and_job_run(written: io.String
 def test_http_clients_say_only_what_went_wrong_and_atlas_still_says_what_it_did(
     written: io.StringIO,
 ) -> None:
-    """Every request the HTTP clients make was a line at INFO: ~800 MB of the server's log a week
-    (audit 2026-11-05)."""
     with httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(200))) as client:
         client.get("https://api.deepseek.com/models")
     for name in ("httpx", "httpx2", "httpcore", "httpcore2"):
@@ -161,9 +159,7 @@ def test_a_later_test_hears_uvicorns_errors_at_the_root():
 def test_a_later_test_in_the_same_process_hears_uvicorns_lines_after_one_set_uvicorn_up(
     pytester: pytest.Pytester,
 ) -> None:
-    """`uvicorn.Config` stops uvicorn's lines reaching the root for the whole process; the tests
-    after it in a process must still hear them (CI run 44954545794: the socket goodbyes test heard
-    no `uvicorn.error` once a file before it in its process had set uvicorn up)."""
+    """`uvicorn.Config` stops uvicorn's lines reaching the root for the whole process."""
     pytester.makepyfile(test_in_order=UVICORN_THEN_THE_ROOT)
 
     result = pytester.runpytest_inprocess("-p", "tests.conftest", "-p", "no:cacheprovider")
@@ -208,10 +204,6 @@ def test_a_test_in_the_next_file_hears_uvicorns_errors_at_the_root():
 def test_a_file_after_one_that_set_uvicorn_up_for_its_module_hears_uvicorns_lines(
     pytester: pytest.Pytester,
 ) -> None:
-    """A module-scoped fixture sets uvicorn up before any of its module's tests begin, so the
-    loggers as each test began already had uvicorn's lines stopped short of the root, and every
-    file after it in the process heard no `uvicorn.error` (CI run 44956026713: the gateway's
-    servers, then this file's uvicorn test)."""
     pytester.makepyfile(
         test_1_servers=UVICORN_FOR_A_MODULE_THEN_THE_ROOT,
         test_2_root=THE_ROOT_IN_THE_NEXT_FILE,
@@ -225,9 +217,6 @@ def test_a_file_after_one_that_set_uvicorn_up_for_its_module_hears_uvicorns_line
 def test_a_later_test_in_the_same_process_still_reads_httpxs_request_lines(
     pytester: pytest.Pytester,
 ) -> None:
-    """`configure` quiets the HTTP clients for the whole process; a test worker running the suite's
-    tests one after another must not carry that into the next test (CI's shard 3, 2026-11-08: the
-    ZeroBounce key test missed its getcredits line after the socket goodbyes test)."""
     pytester.makepyfile(test_in_order=EARLIER_AND_LATER_TESTS)
 
     result = pytester.runpytest_inprocess("-p", "tests.conftest", "-p", "no:cacheprovider")

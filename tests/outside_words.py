@@ -1,7 +1,5 @@
 """Words no prompt, skill or screen of Atlas says, beyond each guard's own: the lists in
-outside_words.json beside this file, by guard. Without that file each guard checks only its own
-words.
-"""
+outside_words.json beside this file, by guard."""
 
 import json
 import re
@@ -11,7 +9,6 @@ from typing import Any
 
 _LISTS = Path(__file__).with_name("outside_words.json")
 
-# A machine Atlas doesn't have: "box" only as a machine; "cursor" in lower case is the pointer.
 _MACHINE = r"/workspace|\b(?:the|your|a|this) box\b|\bbox-"
 
 

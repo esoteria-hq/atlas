@@ -35,7 +35,6 @@ async def test_browser_input_uses_a_fresh_connection_instead_of_an_idle_socket()
                 received.append((connection, path))
                 requests += 1
                 if requests > 1:
-                    # Model the server's idle close arriving after the client's reuse check.
                     break
                 body = json.dumps(
                     {"url": "https://example.com/article", "title": "Article", "snapshot": "Read"}

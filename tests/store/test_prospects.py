@@ -1,5 +1,5 @@
 """Prospect lists through the store on a real SQLite: making one, paging through it, keeping and
-dropping rows, and people the rep left out never kept."""
+dropping rows, never the people the user left out."""
 
 import sqlite3
 from collections.abc import Iterator

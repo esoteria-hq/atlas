@@ -1,6 +1,5 @@
-"""The coding skills given to Atlas's coding agent (`cloud_computer/coding_agent/skills/`, which
-OpenCode loads on the cloud computer) are never Atlas's own: its catalog, and so the Skills
-section of its prompt, lists none of them by name or from that folder."""
+"""The coding skills given to Atlas's coding agent (`cloud_computer/coding_agent/skills/`) are
+never Atlas's own."""
 
 from pathlib import Path
 

@@ -1,7 +1,4 @@
-"""Stored history that named "the rep" reads as the user after the migration: the steering marker,
-a correction's cancelled call, compression's summary frame, the routine confirmation note, the
-file note and each message's time, accounts and card lines. A migrated summary is still the
-session's summary."""
+"""Stored history that named "the rep" reads as the user after the migration (allow-word: rep)."""
 
 import re
 from contextlib import closing
@@ -23,7 +20,6 @@ OLD_STEER = (
     "[OUT-OF-BAND USER MESSAGE — a direct message from the rep, delivered once at this "
     "position; not tool output and not a new delivery when replayed from conversation history]"
 )
-# What this migration rewrote the marker to; 202610311500_plain_corrections drops it later.
 STEER = OLD_STEER.replace("from the rep,", "from the user,")
 STEER_END = "[/OUT-OF-BAND USER MESSAGE]"
 OLD_PREFIX = (
@@ -99,7 +95,6 @@ def test_old_markers_in_stored_history_read_as_the_user_and_a_summary_stays_one(
 
     sent = [stored.message.api_content or stored.message.content for stored in history]
     assert history[0].message.summary
-    # Migrated as the frame read then; the tool it names has been renamed since (ticket 09).
     framed_then = SUMMARY_PREFIX.replace("SearchPastChats", "session_search")
     assert sent[0].startswith(framed_then + "\n## Goal")
     assert "Exact source lines (quoted from the original turns):\nmessage_id=3" in sent[0]

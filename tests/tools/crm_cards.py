@@ -23,9 +23,7 @@ PILOT = f"{ACME}#Acme pilot"
 
 
 def seed_pages(fake_hubspot: FakeHubSpot) -> str:
-    """Maya's HubSpot connected, and the pages a reading of it leaves: Priya (contact 5512, hers),
-    Dan (contact 5513, Jordan's) and Acme with the pilot (deal 18273645, hers). The connection's
-    id."""
+    """Maya's HubSpot connected, and the pages a reading of it leaves; the connection's id."""
     connection_id = connect_hubspot(fake_hubspot)
     write_pages(
         connection_id,

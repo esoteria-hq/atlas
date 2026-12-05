@@ -12,7 +12,6 @@ from atlas.store import open_items, routines
 from atlas.store.db import MIGRATIONS, migrate, open_database
 
 OWNERS = "202610241200_open_item_owners.sql"
-# The check's instruction as items saved before owners were named carry it.
 OLD_CHECK = (
     "Follow up Open item mine until it's done or over: The code change ships. Read its sources "
     "for the current state first, then the item (UpdateOpenItems get) for its stage, next step and "
@@ -77,7 +76,6 @@ def test_an_item_waiting_on_me_becomes_the_user_s_and_its_check_acts_by_owner(
 def test_a_rewritten_check_says_what_a_newly_saved_one_says() -> None:
     from atlas.proactive import event_messages
 
-    # The newest rewrite of saved checks' words is what a check is told now.
     migration = (MIGRATIONS / "202611011700_checks_say_open_items_md.sql").read_text()
     migration = migration.replace("''", "'")
     source = Path(event_messages.__file__).read_text()

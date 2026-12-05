@@ -1,7 +1,5 @@
-"""A deck's slides are built each on a layout chosen from the start deck's own (its title, its
-placeholders, a table or a chart in one left empty), with the sources in its speaker notes, so a
-deck is more than titles and bullets ("Layout variety"). The deck's layouts are listed back so
-the storyboard can pick from them."""
+"""A deck's slides are built each on a layout chosen from the start deck's own, with the sources
+in its speaker notes."""
 
 import io
 from pathlib import Path
@@ -113,8 +111,6 @@ def test_a_table_takes_the_place_of_the_first_empty_placeholder() -> None:
     assert table.table.cell(2, 1).text == "Negotiation"
     assert _texts(slide) == ["Deals that moved", "Three moved forward"]
     assert table.left > deck.slide_width // 2
-    # Rows as tall as a line, not stretched to fill the placeholder (seen on a render: three
-    # rows each a third of the placeholder, mostly empty).
     assert all(row.height <= Inches(0.5) for row in table.table.rows)
 
 
@@ -152,9 +148,6 @@ def test_a_new_deck_from_a_template_deck_keeps_its_layouts_not_its_slides() -> N
 
 
 def test_the_decks_layouts_are_listed_with_each_placeholders_role_and_side() -> None:
-    # Told only the count of Comparison's placeholders, a builder put a slide's first line in
-    # the small left heading and three more lines ran over the title, the right half left
-    # empty (PR #262's run).
     listed = {layout.name: layout.placeholders for layout in deck_layouts(TEMPLATE)}
 
     assert listed["Title Slide"] == ["subtitle"]
@@ -205,8 +198,8 @@ def test_a_written_deck_reads_back_its_layouts_and_every_text_it_was_given(
 
 
 def _shapes(slide: Any) -> list[str]:
-    """Every shape's text, an empty placeholder's too (PowerPoint shows it as "Click to add
-    text"; LibreOffice's drawing hides it, so the look can't catch it)."""
+    """Every shape's text, an empty placeholder's too, which LibreOffice's drawing hides from the
+    look."""
     return [shape.text_frame.text for shape in slide.shapes if shape.has_text_frame]
 
 
@@ -241,15 +234,12 @@ def test_a_table_goes_in_a_placeholder_given_empty() -> None:
 
 
 def test_a_chart_with_no_placeholder_left_empty_is_refused() -> None:
-    # On Title and Content, body lines and a chart overlapped: the chart was drawn under the
-    # title, over the text.
     chart = SlideChart(categories=["Q2", "Q3"], series=[ChartSeries(name="n", values=[1, 2])])
     with pytest.raises(ValueError, match="no place"):
         _deck(Slide(title="Growth", body=["Doubled since Q2"], chart=chart))
 
 
 def test_a_line_under_a_table_on_a_slide_with_no_placeholders() -> None:
-    # On Title Only a builder wrote its caption as a table row, having nowhere else to put it.
     deck = _deck(
         Slide(
             layout="Title Only",
@@ -295,7 +285,6 @@ def test_a_charts_series_gives_one_finite_value_per_category() -> None:
 
 
 def test_a_deck_refuses_a_font_size_it_cant_apply() -> None:
-    # Atlas told the user a deck's body text was "a point larger": font_size did nothing.
     with pytest.raises(ValidationError, match="layouts"):
         DocumentSpec(name="Recap.pptx", font_size=12)
     assert DocumentSpec(name="Recap.docx", font_size=12).font_size == 12
@@ -307,8 +296,6 @@ def _table_of(slide: Any) -> Any:
 
 
 def test_a_table_goes_in_the_first_empty_body_never_a_heading() -> None:
-    # On Comparison with its left heading left empty, a table landed in that 0.64-inch heading
-    # (PR #262's re-review).
     deck = _deck(
         Slide(
             layout="Comparison",
@@ -338,9 +325,6 @@ def test_a_table_with_only_a_heading_left_empty_is_refused() -> None:
 
 
 def test_a_picture_placeholder_takes_no_text_and_is_kept_for_the_users_picture() -> None:
-    # On Picture with Caption the caption went into the picture's placeholder (PR #262's
-    # re-review), so it takes no text; but taken off, the slot the user asked to leave for their
-    # product photo was blank space (PR #262's third run). PowerPoint shows it as "add picture".
     listed = {layout.name: layout.placeholders for layout in deck_layouts(TEMPLATE)}
     deck = _deck(Slide(layout="Picture with Caption", title="Our team", body=["Six of us"]))
     slide = deck.slides[0]
@@ -353,8 +337,6 @@ def test_a_picture_placeholder_takes_no_text_and_is_kept_for_the_users_picture()
 
 
 def test_a_heading_takes_one_line_however_the_lines_are_given() -> None:
-    # One list item holding two lines, or one line too long for the heading, still ran over
-    # the title (PR #262's re-review).
     for heading in ("Left\nRight", "A heading far too long to sit on one line of its slot"):
         with pytest.raises(ValueError, match="left heading takes one short line"):
             _deck(
@@ -368,7 +350,6 @@ def test_a_heading_takes_one_line_however_the_lines_are_given() -> None:
 
 
 def test_a_table_row_with_only_empty_cells_is_refused() -> None:
-    # "Make slide 2 shorter" drew an empty blue header row over the figures (PR #262's run).
     with pytest.raises(ValidationError, match="at least one cell with text"):
         Slide(title="Wins", table=[["", "", ""], ["14", "$2.2M", "118%"]])
 
@@ -392,8 +373,6 @@ def test_a_deck_refuses_any_font_size_given_the_default_too() -> None:
 
 
 def test_a_storyboard_is_a_plan_of_one_line_a_placeholder() -> None:
-    # Marked a storyboard, a finished deck would be spared the checks a deck gets (PR #262's
-    # re-review): a storyboard holds only its plan.
     plan = Slide(layout="Two Content", title="Deals", body=["What moved"], table=[["Table: deals"]])
     assert DocumentSpec(name="d.pptx", storyboard=True, slides=[plan]).storyboard
 
@@ -426,8 +405,6 @@ def _pictured(*slides: Slide, pictures: dict[int, bytes], source: bytes = TEMPLA
 
 
 def test_a_slides_picture_fills_its_layouts_picture_slot_keeping_its_shape() -> None:
-    # A slide is built with "the text and pictures"; a slide's picture placeholder was kept
-    # empty for the user (PR #262).
     photo = _photo(400, 100)
     deck = _pictured(
         Slide(
@@ -505,8 +482,6 @@ def test_the_decks_layouts_say_which_hold_a_picture() -> None:
 def test_a_decks_check_reads_back_each_slides_own_text_in_order_without_its_notes(
     tmp_path: Path,
 ) -> None:
-    # A finished deck's slide text is what its placeholder check reads ("[quantities]" left on
-    # PR #276's last slide passed its look); a speaker note's "[1]" source is not slide text.
     spec = DocumentSpec(
         name="Recap.pptx",
         slides=[

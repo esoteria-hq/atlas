@@ -72,7 +72,6 @@ def test_a_click_on_send_keeps_its_card_by_the_tools_name_now_or_its_old_one(nam
 
 
 def test_every_mac_app_tool_by_any_name_it_had_reaches_the_floor() -> None:
-    """Told apart by name, never a prefix: a renamed tool no check knew would skip the floor."""
     for tool in DRIVES_THE_USERS_COMPUTER:
         for name in (tool, *old_names(tool)):
             assert works_the_users_computer(name), name

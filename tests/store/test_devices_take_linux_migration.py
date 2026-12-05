@@ -1,6 +1,5 @@
-"""A profile upgrading to 202612031800_devices_take_linux.sql keeps every computer it knew, with
-what hangs off each (a Device's watched sources), and then takes a Linux computer, which the
-table refused before."""
+"""A profile upgrading to 202612031800_devices_take_linux.sql keeps every computer it knew, and
+then takes a Linux computer."""
 
 import sqlite3
 from contextlib import closing

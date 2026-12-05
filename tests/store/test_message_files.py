@@ -1,8 +1,5 @@
-"""The kinds of file a message may carry: known by their ending first, then their media type, each
-kept as one media type with the word the rep and the model know it by; any other kept too, as a
-File Atlas can't read itself (files-and-documents issues/05-accept-any-file-with-new-limits.md);
-an audio file's transcript kept with it (working-files issues/10-audio-files-become-transcripts.md).
-"""
+"""The kinds of file a message may carry: known by their ending, then their media type; any other
+kept as a File Atlas can't read itself."""
 
 import hashlib
 import sqlite3
@@ -42,13 +39,11 @@ def database() -> Iterator[sqlite3.Connection]:
         ("engine.log", "", "text/plain", "Text"),
         ("notes.txt", "image/png", "text/plain", "Text"),
         ("terms.pdf", "", "application/pdf", "PDF"),
-        # An iPhone photo, a scan and an old Windows picture.
         ("IMG_0042.HEIC", "image/heic", "image/heic", "Picture"),
         ("IMG_0043.heif", "", "image/heif", "Picture"),
         ("scan.tif", "application/octet-stream", "image/tiff", "Picture"),
         ("scan.tiff", "image/tiff", "image/tiff", "Picture"),
         ("logo.bmp", "image/x-ms-bmp", "image/bmp", "Picture"),
-        # No ending Atlas knows: the media type says.
         ("terms", "application/pdf", "application/pdf", "PDF"),
         ("Screenshot", "image/png", "image/png", "Picture"),
         ("Photo", "image/heic", "image/heic", "Picture"),
@@ -164,7 +159,6 @@ def test_a_chunk_that_lands_twice_leaves_the_file_whole(database: sqlite3.Connec
     content = b"Acme renews in March."
     started = message_files.start(database, "s1", "notes.txt", "text/plain", len(content), now=0)
     message_files.write(database, started.id, 0, content[:8])
-    # Its answer was lost; the same chunk was sent again and the first one landed late too.
     with pytest.raises(message_files.Refused):
         message_files.write(database, started.id, 0, content[:8])
     message_files.write(database, started.id, 8, content[8:])
@@ -176,7 +170,7 @@ def test_a_chunk_that_lands_twice_leaves_the_file_whole(database: sqlite3.Connec
 def test_a_fetched_video_bigger_than_one_chunk_is_kept_whole(
     database: sqlite3.Connection,
 ) -> None:
-    video = bytes(range(256)) * 10_240  # 2.5 MB
+    video = bytes(range(256)) * 10_240
 
     kept = message_files.kept_download(database, "s1", "call.mp4", "video/mp4", video, now=0)
     again = message_files.kept_download(database, "s1", "call.mp4", "video/mp4", video, now=1)
@@ -205,7 +199,6 @@ def test_a_chunk_sent_again_after_its_bytes_landed_but_not_its_count_is_kept_onc
     content = b"Acme renews in March."
     started = message_files.start(database, "s1", "notes.txt", "", len(content), now=0)
     message_files.write(database, started.id, 0, content[:8])
-    # The engine stopped after writing the bytes and before counting them.
     database.execute("UPDATE message_files SET received=0 WHERE id=?", (started.id,))
 
     message_files.write(database, started.id, 0, content[:8])

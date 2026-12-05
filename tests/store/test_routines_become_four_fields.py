@@ -1,8 +1,4 @@
-"""Routines saved before a routine was four fields are converted when the engine migrates: their
-timing, app event or watched page becomes the trigger, a goal's deadline its end date, and what
-the removed settings carried that a run still needs goes, whole, into the instruction it runs by
-until it is next saved. Only expanding: the instruction and proposals the release before reads
-stay as they were."""
+"""Routines saved before a routine was four fields are converted when the engine migrates."""
 
 import json
 import sqlite3
@@ -22,7 +18,6 @@ TEAM = "6c8f3a54-6b6c-4b8e-9d55-2d2b1f0a7c11"
 
 @pytest.fixture
 def before(tmp_path: Path) -> Iterator[sqlite3.Connection]:
-    """A database migrated up to the change, as an engine before it left one."""
     old = tmp_path / "old-migrations"
     old.mkdir()
     for source in MIGRATIONS.iterdir():

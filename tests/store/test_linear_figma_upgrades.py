@@ -78,8 +78,6 @@ def test_provider_arrival_order_preserves_metadata_and_accepts_both(
             )
         database.commit()
         migrate(database)
-        # Later migrations may add columns (who connected it, through an admin link): the ones
-        # there before are kept as they were.
         after = database.execute("SELECT rowid,* FROM connections ORDER BY rowid").fetchall()
         assert [row[: len(expected[0])] for row in after[:11]] == expected
         assert database.execute("PRAGMA foreign_key_check").fetchall() == []

@@ -1,7 +1,5 @@
-"""What a month's work is worth: only cards that went out in the rep's month count, each deal once
-at the amount kept with its newest card that went out, each book and currency summed on its own;
-a routine's worth is the same over the cards its runs proposed; and the answers are the cards that
-went in the month with no Grow or Save figure, a chat reply none."""
+"""What a month's work is worth: only cards that went out in the user's month count, each deal
+once."""
 
 import sqlite3
 import uuid
@@ -44,8 +42,6 @@ def card(
     ends: Literal["sent", "failed", "dismissed", "pending"] = "sent",
     said: int | None = None,
 ) -> str:
-    """An email card worth `deal` at `cents` when it names one, with the rep's own figure `said`
-    when given, ended as `ends`."""
     made = create_card(
         database,
         session_id=session_id,
@@ -61,7 +57,6 @@ def card(
         worth = Worth(deal, cents, currency, book, deal.capitalize(), "how", None)
         card_worth.keep(database, made.id, worth, now=decided - 60)
     if said is not None:
-        # A figure said on a card with no deal names its currency, since none is assumed.
         named = None if deal is not None else currency
         say(database, made, said, currency=named, book=None, now=decided - 30)
     if ends == "dismissed":
@@ -163,8 +158,6 @@ def test_the_reps_figure_is_its_deals_amount_and_one_with_no_deal_counts_on_its_
 
     [grow] = went_out(database, OCTOBER)
 
-    # Acme at the rep's $30,000, Globex at its newest card's $6,400 and each answer the rep
-    # priced on its own.
     assert grow.amount_cents == 3_000_000 + 640_000 + 200_000 + 100_000
     assert grow.how.startswith("Acme $30,000, Globex $6,400, your figure $2,000 and your figure")
 
@@ -188,7 +181,6 @@ def test_a_currency_is_never_added_to_another(database: sqlite3.Connection) -> N
 
 def test_the_month_follows_the_reps_zone(database: sqlite3.Connection) -> None:
     chat = session(database)
-    # 9 pm in UTC on 31 October is 2:30 am on 1 November in Kolkata.
     card(database, chat, deal="acme", decided=on(31, 21))
     in_kolkata = month_of("2026-10", now=0, zone=KOLKATA)
 
@@ -234,8 +226,6 @@ def test_every_routines_worth_counts_a_deal_once_including_routines_switched_off
     assert amounts(went_out(database, OCTOBER, every_routine=True)) == [("grow", "USD", 5_000_000)]
 
 
-# The user, 2026-11-06: "25 answers" counted every chat turn. An answer is a card whose tag reads
-# Answer: it went, with no money to point to.
 def test_answers_are_the_cards_that_went_with_no_figure(database: sqlite3.Connection) -> None:
     chat, job = session(database), session(database, "job")
     card(database, chat, deal=None)
@@ -246,14 +236,12 @@ def test_answers_are_the_cards_that_went_with_no_figure(database: sqlite3.Connec
     card(database, chat, deal=None, ends="dismissed")
     card(database, chat, deal=None, ends="pending")
     card(database, chat, deal=None, decided=on(30, month=9))
-    # A chat reply is no answer.
     task(database, chat)
     task(database, chat, trigger="compose")
 
     assert answers(database, OCTOBER) == 2
 
 
-# verify-atlas J1 case 2: a Rolodex delete's receipt said "it counts in the month's answers".
 def test_a_card_that_changed_only_what_the_user_keeps_with_atlas_is_no_answer(
     database: sqlite3.Connection,
 ) -> None:
@@ -279,7 +267,6 @@ def test_a_card_that_changed_only_what_the_user_keeps_with_atlas_is_no_answer(
         start_sending(database, made.id, made.payload, now=on(9))
         finish(database, made.id, "sent")
 
-    # Only the Linear issue answered anyone.
     assert answers(database, OCTOBER) == 1
 
 

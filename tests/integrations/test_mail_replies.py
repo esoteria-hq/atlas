@@ -1,6 +1,5 @@
-"""Whom a reply answers, read through Gmail and Outlook: the newest message's sender, or that
-message's recipients when the user sent it, the user told apart by their exact address (jordan@
-acme.com is not dan@acme.com)."""
+"""Whom a reply answers, read through Gmail and Outlook: the newest message's sender, or its
+recipients when the user sent it."""
 
 from email.utils import getaddresses
 
@@ -18,7 +17,6 @@ PROVIDERS = ["gmail", "outlook"]
 
 
 async def reply_after(provider: str, sender: str, to: str) -> ReplyTo:
-    """How Dan answers a thread whose newest message `sender` sent to `to`."""
     if provider == "gmail":
         google = FakeGoogle()
         tokens = google.signed_in(DAN)
@@ -33,7 +31,6 @@ async def reply_after(provider: str, sender: str, to: str) -> ReplyTo:
 
 
 def addressed(reply: ReplyTo) -> list[str]:
-    """The addresses the reply goes to."""
     return [address.lower() for _, address in getaddresses([reply.to])]
 
 
@@ -48,8 +45,6 @@ async def test_a_reply_to_someone_whose_address_holds_the_users_goes_to_them(
 
 
 async def reply_after_note(provider: str, note_to: str) -> ReplyTo:
-    """How Dan answers a thread where Taylor (via Luma, its Reply-To Taylor's own address) wrote,
-    then Dan wrote a note to `note_to` ("" for nobody it names: a Bcc to himself)."""
     luma = "Taylor Kim via Luma <noreply@luma.com>"
     if provider == "gmail":
         google = FakeGoogle()
@@ -62,7 +57,6 @@ async def reply_after_note(provider: str, note_to: str) -> ReplyTo:
     microsoft = FakeMicrosoft()
     tokens = microsoft.signed_in(DAN)
     mailbox = microsoft.mailbox(DAN)
-    # Outlook's message keeps no Reply-To Atlas reads: its sender is who wrote.
     mailbox.add(
         OutlookMail("m1", "c1", TAYLOR, "Run", "Wednesday?", received="2026-10-09T13:30:00Z")
     )

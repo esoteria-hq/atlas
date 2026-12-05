@@ -1,7 +1,5 @@
-"""What a forget reaches: every line about what is forgotten, however it names them (a link to
-their page, their name across a line break or with odd spacing, a company's domain), and nothing
-else: not a word that is only how their address reads, not Atlas's own rules, not someone else
-of the same name."""
+"""What a forget reaches: every line about what is forgotten, however it names them, and nothing
+else."""
 
 import subprocess
 
@@ -174,5 +172,4 @@ def test_a_file_the_forget_finds_nothing_in_is_never_rewritten_under_a_reader() 
 
     forget(lines=[], pages=["people/tom-reed.md"], why="the user asked")
 
-    # A reader that takes no lock finds the same file all along, never a gap.
     assert file.stat().st_ino == before

@@ -6,7 +6,7 @@ page more than its page breaks), a deck a Slides file (its slides counted, its w
 page a slide); a legacy .xls, .doc or .ppt converts to its Google kind with nothing read from it.
 `losing` makes each conversion after lose something, as Google's sometimes do: "chart" (one),
 "formula" (each becomes its cached value) or "slide" (the last). `refusing` (a status, Drive's
-reason and its words) makes Drive refuse each upload after, as it does one past the rep's storage.
+reason and its words) makes Drive refuse each upload after, as it does one past the user's storage.
 Folders are made by `files.create`. Each new file gets the next `drive-N` id."""
 
 import io
@@ -55,11 +55,9 @@ class DriveWrites:
         self._ids = itertools.count(1)
         self.losing: set[Loss] = set()
         self.refusing: tuple[int, str, str] | None = None
-        # Called with the file whose content an upload replaces, as the upload begins: the rep
+        # Called with the file whose content an upload replaces, as the upload begins: the user
         # editing it after Atlas last read it and before the new content lands.
         self.replacing: Callable[[DriveFile], None] | None = None
-        # Uploads begun and not yet sent: whose Drive, the file whose content they replace (None
-        # for a new file), the metadata and the type of the bytes coming.
         self._begun: dict[str, tuple[str, str | None, Json, str]] = {}
 
     def begin(self, address: str, request: httpx.Request, file_id: str | None) -> httpx.Response:
@@ -143,8 +141,6 @@ def _put(placed: DriveFile, sent_as: str, content: bytes, losing: set[Loss]) -> 
 
 
 def _cells(content: bytes, losing: set[Loss]) -> dict[str, list[list[str]]]:
-    """Each sheet's rows as text, a formula as written (or, losing formulas, its cached value),
-    blank cells past a row's last dropped."""
     import openpyxl
 
     workbook = openpyxl.load_workbook(io.BytesIO(content), data_only="formula" in losing)

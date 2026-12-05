@@ -11,7 +11,6 @@ from atlas.store.rolodex_pages import Change, read, write
 
 
 def _person(name: str, handle: str) -> str:
-    """A person page as a forget leaves an untouched one, so only a test's own changes change it."""
     return (
         f"---\nkind: person\nname: {name}\nhandles:\n- {handle}\nupdated: 2026-10-23\n---\n\n"
         f"# {name}\n\nUncertainties: none.\n"

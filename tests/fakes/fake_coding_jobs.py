@@ -54,7 +54,6 @@ _SHA = re.compile(r"^[0-9a-f]{40}$")
 
 
 class FakeCodingJobs:
-    # The files the cloud computer holds, by path (the fake's file routes').
     _files: dict[str, bytes]
 
     def __init__(self) -> None:
@@ -62,7 +61,6 @@ class FakeCodingJobs:
         self.coding_jobs: dict[str, Json] = {}
         self.coding_replies: list[tuple[str, str]] = []
         self.coding_attachments: dict[str, list[Json]] = {}
-        # What was said in each job, as transcript lines, and the follow-ups waiting on its turn.
         self._coding_said: dict[str, list[Json]] = {}
         self._coding_pending: dict[str, list[str]] = {}
         self._coding_owners: dict[str, tuple[str, str | None]] = {}
@@ -116,8 +114,6 @@ class FakeCodingJobs:
         )
 
     def _artifacts(self, job_id: str, summary: str) -> list[Json]:
-        """The files in the checkout's `atlas-artifacts/` that `summary` names, kept among the
-        files as the service keeps them."""
         place = self._coding_places.get(job_id)
         if place is None or not (self.coding_checkout(job_id) / "atlas-artifacts").is_dir():
             return []
@@ -137,8 +133,6 @@ class FakeCodingJobs:
         return found
 
     def _job_file(self, job: Json, body: Json) -> httpx.Response:
-        """The job's Work branch bundle or one of its artifacts, as the service answers
-        `/coding/file`: only those, pinned by their digest."""
         named = cast(list[Json | None], [job.get("work"), *(job.get("artifacts") or [])])
         content = self._files.get(body["path"])
         if body["path"] not in [each["path"] for each in named if each] or content is None:
@@ -152,7 +146,6 @@ class FakeCodingJobs:
         self._coding_said[job_id].append({"role": "assistant", "text": text, "tools": tools})
 
     def _transcript(self, job_id: str) -> Json:
-        """The job's transcript as the service answers it (`CodingTranscript`)."""
         entries = [
             {"role": line["role"], "text": line["text"], "tools": line.get("tools", [])}
             for line in self._coding_said.get(job_id, [])
@@ -165,14 +158,12 @@ class FakeCodingJobs:
         )
 
     def _dumped(self, job_id: str) -> Json:
-        """The job's transcript written among the files, as the service writes it."""
         path = f"~/coding-jobs/{job_id}.transcript.jsonl"
         lines = self._coding_said.get(job_id, [])
         self._files[path] = "".join(json.dumps(line) + "\n" for line in lines).encode()
         return {"job_id": job_id, "path": path, "bytes": len(self._files[path])}
 
     def _attached(self, body: Json) -> list[Json] | httpx.Response:
-        """What the request hands over, checked as the service checks it."""
         handed: list[Json] = []
         for path, image in [(p, True) for p in body.get("images", [])] + [
             (p, False) for p in body.get("files", [])
@@ -191,8 +182,6 @@ class FakeCodingJobs:
         return handed
 
     def _coding_command(self, command: str) -> None:
-        """Run a coding job's checkout, or its new repository, for real in the throwaway home
-        folder."""
         if "git clone " not in command and "git init " not in command:
             return
         home = self._home_folder()
@@ -267,13 +256,11 @@ class FakeCodingJobs:
         return branch, commits, work
 
     def _coding_task_stopped(self, task_id: str) -> None:
-        """The task's Stop or deletion ends its working jobs, as it stops their server."""
         for job_id, (_, owner) in self._coding_owners.items():
             if owner == task_id and self.coding_jobs[job_id]["ended_at"] is None:
                 self.coding_jobs[job_id].update(state="stopped", ended_at=2_000.0)
 
     def _next_turns(self) -> None:
-        """Start the oldest waiting jobs while fewer than the limit are under way."""
         limit = self.coding_running_limit
         jobs = self.coding_jobs.values()
         for job in [each for each in jobs if each["state"] == "waiting"]:

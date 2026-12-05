@@ -1,10 +1,4 @@
-"""The example week as Maya's Pipedrive holds it (.scratch/rolodex/spec.md, Testing Decisions): her
-company account Northwind (7701), where she is user 9101 and Jordan, her teammate, user 9102. Maya
-owns the organization Acme (4401, with no web address), Priya (person 5101) and the Acme pilot
-(deal 2201, "Demo Scheduled", 20,000 USD). Dan (person 5102) is Jordan's. Jordan owns Globex, Nina
-and the Globex renewal. On the pilot: the Oct 3 kickoff, which Maya marked done; her call with
-Priya on Oct 7 and one she has planned for Oct 12; and her note of Oct 6. Plus how to connect
-Pipedrive as Maya."""
+"""The example week as Maya's Pipedrive holds it."""
 
 from contextlib import closing
 

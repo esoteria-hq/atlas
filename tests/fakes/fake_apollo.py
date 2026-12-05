@@ -8,7 +8,7 @@ is built on it (`fake.provider()`), and `fake.requests` records every request in
     priya = ApolloUser("u-priya", "priya@acme.com", name="Priya Rao", team_id="t-acme")
     code = fake.sign_in(consent_url, priya)                           # Allow on Apollo's page
 
-Apollo answers as its MCP server does (live metadata read 2026-10-10): the protected resource's
+Apollo answers as its MCP server does (its live metadata): the protected resource's
 metadata names `https://mcp.apollo.io` as its authorization server, whose metadata names the
 authorize, token, revocation and registration endpoints. A client registers itself
 (`fake.registrations`) with its return address; Apollo's page accepts only a registered client,
@@ -228,8 +228,6 @@ class _Code:
 
 @dataclass(frozen=True)
 class _Grant:
-    """One sign-in: what every token it gives, refreshed ones too, stands for."""
-
     user: ApolloUser
     client_id: str
     scopes: tuple[str, ...]
@@ -281,7 +279,7 @@ class FakeApollo(httpx.AsyncBaseTransport):
         return Provider(apollo_app(), httpx.AsyncClient(transport=self))
 
     def sign_in(self, consent_url: str, user: ApolloUser) -> str:
-        """`user` presses Allow on the page `consent_url` opens: the code Apollo sends the rep's
+        """`user` presses Allow on the page `consent_url` opens: the code Apollo sends the user's
         browser back with. Fails the test when Apollo's page wouldn't take the link."""
         parts = urlsplit(consent_url)
         assert f"{parts.scheme}://{parts.netloc}{parts.path}" == ISSUER + AUTHORIZE_PATH
@@ -332,7 +330,7 @@ class FakeApollo(httpx.AsyncBaseTransport):
             self._dead |= {t for t, a in self._tokens.items() if a.grant.user.email == email}
 
     def refuse_refreshes(self, email: str) -> None:
-        """Apollo answers `invalid_grant` to refreshing any of `email`'s tokens so far: the rep
+        """Apollo answers `invalid_grant` to refreshing any of `email`'s tokens so far: the user
         took Atlas's access away in Apollo."""
         with self._lock:
             grants = {a.grant for a in self._tokens.values() if a.grant.user.email == email}
@@ -455,7 +453,6 @@ class FakeApollo(httpx.AsyncBaseTransport):
             return httpx.Response(200, json=self._issue(grant))
 
     def _issue(self, grant: _Grant) -> Json:
-        """New tokens for `grant`, as Apollo's answer names them. Called under the lock."""
         serial = next(self._token_ids)
         access, refresh = f"apollo-access-{serial}", f"apollo-refresh-{serial}"
         self._tokens[access] = _Access(grant, self._clock() + TOKEN_LIFE)
@@ -552,7 +549,6 @@ class FakeApollo(httpx.AsyncBaseTransport):
         return True
 
     def _bulk_match(self, arguments: Json) -> Json | None:
-        """Bulk match's answer, spending credits; None when the credits left don't cover it."""
         details: list[Json] = list(arguments.get("details") or [])[:10]
         found = [self._person(detail) for detail in details]
         cost = float(sum(1 for person in found if person is not None and person.email))
@@ -646,8 +642,7 @@ def _matches(person: ApolloPerson, filters: Json) -> bool:
         return not wanted or any(all(w in value.lower() for w in want) for want in wanted)
 
     place = f"{person.city}, {person.state}, {person.country}"
-    # Apollo wants both ends of a range ("each range ... the upper and lower numbers ...
-    # separated only by a comma") and ignores what it can't read, so "200," filters nothing.
+    # Apollo wants both ends of a range and ignores what it can't read, so "200," filters nothing.
     given: list[str] = list(filters.get("organization_num_employees_ranges") or [])
     sizes = [size for size in given if re.fullmatch(r"\d+,\d+", size)]
     keywords = str(filters.get("q_keywords") or "").lower()
