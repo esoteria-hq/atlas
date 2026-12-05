@@ -1,8 +1,9 @@
-"""Routines Atlas suggests: a fixed catalogue, each with an evidence check over the user's own work
-(the Rolodex's pages and deals, the calendar Atlas read, their connections and routines) that
-returns what it found (one sentence, the Rolodex pages it names and what is at stake, the worth of
-the deals behind it), or nothing. A suggestion shows only while its evidence holds, no equivalent
-routine exists and the user hasn't dismissed it in the last 30 days. No network and no model."""
+"""Routines Atlas suggests: a fixed catalogue, each of one work area and with an evidence check over
+the user's own work (the Rolodex's pages and deals, the calendar Atlas read, their connections and
+routines, the pages their routines watch, the Open items) that returns what it found (one
+sentence, the Rolodex pages it names and what is at stake, the worth of the deals behind it), or
+nothing. A suggestion shows only while its evidence holds, no equivalent routine exists and the
+user hasn't dismissed it in the last 30 days. No network and no model."""
 
 import datetime
 import json
@@ -11,10 +12,11 @@ import sqlite3
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any, cast
+from urllib.parse import urlparse
 
 from atlas.apps_crm import CRM_APPS
 from atlas.config import FINANCE_SWITCHES, finance_switched_on, rep_timezone
-from atlas.store import rolodex_pages, routines, worth
+from atlas.store import open_items, rolodex_pages, routines, worth
 from atlas.store.connections import PROVIDER_NAMES, list_connections
 from atlas.store.db import transaction
 from atlas.store.rolodex_page_index import IndexedPage
@@ -28,6 +30,7 @@ from atlas.store.rolodex_people import (
     rep_addresses,
 )
 from atlas.store.worth import Worth
+from atlas.work_areas import WorkArea
 
 _DAY = 86_400.0
 # A dismissed suggestion stays away this long (the page's toast says so).
@@ -55,6 +58,14 @@ CLOSING_DAYS = 60
 _MONEY_APPS = frozenset(FINANCE_SWITCHES) - {"link"}
 # The most Rolodex pages a suggestion names: the tile draws two faces, the card three names.
 _MOST_SUBJECTS = 3
+# A competitor is a company whose Rolodex page carries one of these labels: the user's own word,
+# as the Rolodex keeps labels.
+_COMPETITOR_LABELS = frozenset({"competitor", "competitors"})
+# A competitor's page changed lately when a routine's run read it differently from the run before
+# within this many days.
+_CHANGED_DAYS = 7
+# Overdue Open items: fewer than this is a to-do, not work piling up.
+_OVERDUE_AT_LEAST = 3
 
 
 @dataclass(frozen=True)
@@ -83,6 +94,8 @@ type Check = Callable[[sqlite3.Connection, float], Found | None]
 @dataclass(frozen=True)
 class Template:
     id: str
+    # The area of the user's business its routine works in: its runs are placed there.
+    area: WorkArea
     name: str
     # What it does, as the card says it under its name.
     what: str
@@ -494,9 +507,179 @@ def _names(text: str, app: str) -> bool:
     return re.search(rf"(?<![\w-]){re.escape(app)}(?![\w-])", text) is not None
 
 
+def _day_of(at: float) -> datetime.date:
+    return datetime.datetime.fromtimestamp(at, rep_timezone() or datetime.UTC).date()
+
+
+def _bare(host: str) -> str:
+    return host.strip().casefold().removeprefix("www.")
+
+
+def _strings(value: object) -> list[str]:
+    return [str(each) for each in cast(list[object], value)] if isinstance(value, list) else []
+
+
+def _competitor_sites() -> dict[str, IndexedPage]:
+    """The company page of each competitor, by each host of its site: the domains and website on
+    its Rolodex page."""
+    sites: dict[str, IndexedPage] = {}
+    for page in rolodex_pages.listed("company"):
+        if not {label.casefold() for label in _strings(page.top.get("labels"))} & (
+            _COMPETITOR_LABELS
+        ):
+            continue
+        hosts = _strings(page.top.get("domains"))
+        if website := str(page.top.get("website") or ""):
+            hosts.append(urlparse(website if "//" in website else f"//{website}").hostname or "")
+        for host in filter(None, map(_bare, hosts)):
+            sites.setdefault(host, page)
+    return sites
+
+
+def _competitor_of(url: str, sites: dict[str, IndexedPage]) -> IndexedPage | None:
+    """The competitor whose site holds `url`, on its own host or one beneath it."""
+    host = _bare(urlparse(url).hostname or "")
+    while host:
+        if host in sites:
+            return sites[host]
+        host = host.partition(".")[2]
+    return None
+
+
+def _page_read(observation: str, url: str, watches: int) -> str | None:
+    """What a run read of the page at `url`: its whole snapshot when the routine watches one
+    source, else that page's part of it (`routine_monitoring.prepare`)."""
+    if watches == 1:
+        return observation
+    try:
+        parts = json.loads(observation)
+    except ValueError:
+        return None
+    part = cast(dict[str, object], parts).get(url) if isinstance(parts, dict) else None
+    return part if isinstance(part, str) else None
+
+
+# Each run of a routine still watching a page that read its sources, from the last before `since`
+# on, in order: what changed since is a run that read differently from the one before it.
+_WATCH_RUNS = (
+    "SELECT c.routine_id, c.definition_json, p.observation, c.scheduled_at"
+    " FROM execution_cards c JOIN routine_progress p ON p.task_id = c.task_id"
+    " JOIN routines r ON r.id = c.routine_id"
+    " WHERE r.deleted = 0 AND r.trigger_json LIKE '%\"page\"%' AND p.observation IS NOT NULL"
+    " AND c.scheduled_at >= COALESCE((SELECT MAX(b.scheduled_at) FROM execution_cards b"
+    " JOIN routine_progress q ON q.task_id = b.task_id WHERE b.routine_id = c.routine_id"
+    " AND q.observation IS NOT NULL AND b.scheduled_at < ?), ?)"
+    " ORDER BY c.scheduled_at, c.task_id"
+)
+
+
+def _competitor_changes(
+    database: sqlite3.Connection, since: float
+) -> list[tuple[IndexedPage, str, float]]:
+    """Each competitor's page the user's routines watch that a run read differently from the run
+    before since `since`: its company, its address and when, each page once at its latest
+    change, latest first."""
+    sites = _competitor_sites()
+    if not sites:
+        return []
+    read: dict[tuple[str, str], str] = {}
+    changed: dict[str, tuple[IndexedPage, str, float]] = {}
+    for routine_id, definition, observation, at in database.execute(_WATCH_RUNS, (since, since)):
+        trigger = cast(dict[str, Any], json.loads(definition)).get("trigger")
+        watches: object = (
+            cast(dict[str, object], trigger).get("watches") if isinstance(trigger, dict) else None
+        )
+        watched = cast(list[object], watches) if isinstance(watches, list) else []
+        for watch in watched:
+            fields = cast(dict[str, object], watch) if isinstance(watch, dict) else {}
+            if fields.get("kind") != "page":
+                continue
+            url = str(fields.get("url"))
+            company = _competitor_of(url, sites)
+            text = _page_read(observation, url, len(watched))
+            if company is None or text is None:
+                continue
+            before = read.get((routine_id, url))
+            read[routine_id, url] = text
+            if before is not None and before != text and at >= since:
+                changed[url] = (company, url, at)
+    return sorted(changed.values(), key=lambda change: -change[2])
+
+
+def _page_words(url: str) -> str:
+    """`fieldline.com/pricing`: the page's address as the user reads it."""
+    parsed = urlparse(url)
+    return _bare(parsed.hostname or "") + parsed.path.rstrip("/")
+
+
+def _ago(day: datetime.date, today: datetime.date) -> str:
+    days = (today - day).days
+    return "today" if days <= 0 else "yesterday" if days == 1 else f"{days} days ago"
+
+
+def _weekly_competitor_brief(database: sqlite3.Connection, now: float) -> Found | None:
+    """The pages of competitors (companies the user labelled so in the Rolodex) that the user's
+    routines watch and that read differently from the run before in the last `_CHANGED_DAYS`,
+    latest first."""
+    changes = _competitor_changes(database, now - _CHANGED_DAYS * _DAY)
+    if not changes:
+        return None
+    today = _today(now)
+    subjects = _subjects(company for company, _, _ in changes)
+    if len(changes) == 1:
+        company, url, at = changes[0]
+        return Found(
+            f"{company.name}'s page {_page_words(url)} changed {_ago(_day_of(at), today)}.",
+            subjects,
+        )
+    named = [
+        f"{company.name}'s {_page_words(url)} ({_ago(_day_of(at), today)})"
+        for company, url, at in changes[:2]
+    ]
+    more = len(changes) - len(named)
+    return Found(
+        f"{len(changes)} competitor pages changed in the last week: "
+        + _listed([*named, *([_counted(more, "more", "more")] if more else [])])
+        + ".",
+        subjects,
+    )
+
+
+def _late(deadline: float, today: datetime.date) -> str:
+    days = (today - _day_of(deadline)).days
+    return "due today" if days <= 0 else "a day late" if days == 1 else f"{days} days late"
+
+
+def _overdue_tasks(database: sqlite3.Connection, now: float) -> Found | None:
+    """The Open items past their deadline whose tracking the user hasn't stopped, once there are
+    `_OVERDUE_AT_LEAST`, the most overdue first."""
+    overdue = sorted(
+        (
+            item
+            for item in open_items.open_now(database)
+            if item.deadline is not None and item.deadline < now and item.monitoring != "stopped"
+        ),
+        key=lambda item: cast(float, item.deadline),
+    )
+    if len(overdue) < _OVERDUE_AT_LEAST:
+        return None
+    today = _today(now)
+    named = [
+        f"{item.text.strip().rstrip('.')} ({_late(cast(float, item.deadline), today)})"
+        for item in overdue[:2]
+    ]
+    more = len(overdue) - len(named)
+    return Found(
+        f"{len(overdue)} things Atlas is keeping track of are past their deadline: "
+        + _listed([*named, *([_counted(more, "more", "more")] if more else [])])
+        + "."
+    )
+
+
 CATALOGUE: tuple[Template, ...] = (
     Template(
         id="deals-gone-cold",
+        area="sales",
         name="Deals gone cold",
         what="finds the open deals whose people went quiet and drafts a check-in for each",
         cadence="every Monday at 9 am",
@@ -517,6 +700,7 @@ CATALOGUE: tuple[Template, ...] = (
     ),
     Template(
         id="replies-i-owe",
+        area="sales",
         name="Replies I owe",
         what="lists who is waiting on your reply and what you promised, with a draft for each",
         cadence="every weekday at 8 am",
@@ -537,6 +721,7 @@ CATALOGUE: tuple[Template, ...] = (
     ),
     Template(
         id="brief-before-meetings",
+        area="operations",
         name="Brief before every external meeting",
         what="turns pre-meeting briefs back on: who you're meeting, the deal and what to ask",
         cadence="the day before a first outside meeting, an hour before the rest",
@@ -547,6 +732,7 @@ CATALOGUE: tuple[Template, ...] = (
     ),
     Template(
         id="weekly-pipeline-read",
+        area="sales",
         name="Weekly pipeline read",
         what="reads your open deals: what moved, what stalled and what each needs next week",
         cadence="every Friday at 4 pm",
@@ -563,6 +749,7 @@ CATALOGUE: tuple[Template, ...] = (
     ),
     Template(
         id="overnight-prospecting",
+        area="sales",
         name="Overnight prospecting",
         what="finds new people to reach out to while you sleep, with a draft email for each",
         cadence="every weekday at 3 am",
@@ -584,6 +771,7 @@ CATALOGUE: tuple[Template, ...] = (
     ),
     Template(
         id="account-news",
+        area="sales",
         name="Account news",
         what="checks your key accounts for new posts by their leaders, talks and company news",
         cadence="every Monday at 7 am",
@@ -603,6 +791,7 @@ CATALOGUE: tuple[Template, ...] = (
     ),
     Template(
         id="manager-one-on-one-prep",
+        area="operations",
         name="Manager 1:1 prep",
         what="preps your 1:1 with your manager: what changed in your deals and what you promised",
         cadence="at 7 am on the day of your 1:1",
@@ -620,6 +809,7 @@ CATALOGUE: tuple[Template, ...] = (
     ),
     Template(
         id="companies-to-contact",
+        area="sales",
         name="Companies to contact this week",
         what="ranks the companies most worth contacting this week, with why for each",
         cadence="every Monday at 8 am",
@@ -637,6 +827,7 @@ CATALOGUE: tuple[Template, ...] = (
     ),
     Template(
         id="renewals-closing-soon",
+        area="finance",
         name="Renewals closing soon",
         what="watches the renewals closing in the next two months and what each still needs",
         cadence="every Monday at 10 am",
@@ -659,6 +850,7 @@ CATALOGUE: tuple[Template, ...] = (
     ),
     Template(
         id="weekly-money-read",
+        area="finance",
         name="Weekly money read",
         what="reads your money app each week: money in and out, new spend and bills coming due",
         cadence="every Friday at 3 pm",
@@ -675,6 +867,46 @@ CATALOGUE: tuple[Template, ...] = (
         ),
         turns_on=None,
         check=_weekly_money_read,
+    ),
+    Template(
+        id="weekly-competitor-brief",
+        area="marketing",
+        name="Weekly competitor brief",
+        what="reads your competitors' sites each week: what changed in their pricing, offers and"
+        " launches, and what it means for you",
+        cadence="every Monday at 8 am",
+        schedule="0 8 * * 1",
+        instruction=(
+            "Read the sites of the companies I've called competitors in the Rolodex: their home,"
+            " pricing and main product pages, and anything they launched or announced since the"
+            " last run. Say what changed (prices, plans, offers, launches, messaging), each with"
+            " its link and the date you saw it, one competitor at a time, and one or two lines on"
+            " what it means for us. Read only; draft nothing.\n"
+            "The brief comes to me as this routine's result. When nothing changed at any"
+            " competitor, finish quietly without telling me."
+        ),
+        turns_on=None,
+        check=_weekly_competitor_brief,
+    ),
+    Template(
+        id="overdue-tasks",
+        area="operations",
+        name="Overdue tasks",
+        what="goes through what's past its deadline each weekday: chases what others owe you and"
+        " drafts what you owe",
+        cadence="every weekday at 9 am",
+        schedule="0 9 * * 1-5",
+        instruction=(
+            "Go through what is past its deadline: the things you're keeping track of for me, and"
+            " the overdue tasks assigned to me in my connected project apps. For each, say what it"
+            " is, whose move it is and how late it is, most overdue first. Where someone owes me,"
+            " draft a short, friendly nudge from me; where I owe it, draft it where you can, or"
+            " name the one next step. Send nothing to anyone yourself.\n"
+            "The list comes to me as this routine's result, and each draft waits on Approvals"
+            " for my review. When nothing is overdue, finish quietly without telling me."
+        ),
+        turns_on=None,
+        check=_overdue_tasks,
     ),
 )
 
@@ -699,8 +931,11 @@ def held(database: sqlite3.Connection, suggestion: Template) -> bool:
     )
 
 
-def suggestions(database: sqlite3.Connection, *, now: float) -> list[Suggestion]:
-    """The catalogue's suggestions whose evidence holds now, in catalogue order."""
+def suggestions(
+    database: sqlite3.Connection, *, now: float, area: WorkArea | None = None
+) -> list[Suggestion]:
+    """The catalogue's suggestions whose evidence holds now, in catalogue order: `area`'s only,
+    when given."""
     dismissed = {
         row[0]
         for row in database.execute(
@@ -710,6 +945,8 @@ def suggestions(database: sqlite3.Connection, *, now: float) -> list[Suggestion]
     }
     found: list[Suggestion] = []
     for each in CATALOGUE:
+        if area is not None and each.area != area:
+            continue
         if each.id in dismissed or held(database, each):
             continue
         if what := each.check(database, now):
@@ -731,6 +968,16 @@ def restore(database: sqlite3.Connection, suggestion_id: str) -> None:
         database.execute(
             "UPDATE routine_suggestions SET dismissed_at = NULL WHERE id = ?", (suggestion_id,)
         )
+
+
+def area_of_added(database: sqlite3.Connection, routine_id: str) -> WorkArea | None:
+    """The area of the suggestion whose Add saved the routine `routine_id`; None for a routine
+    no suggestion saved."""
+    row = database.execute(
+        "SELECT id FROM routine_suggestions WHERE routine_id = ?", (routine_id,)
+    ).fetchone()
+    suggestion = template(row[0]) if row else None
+    return suggestion.area if suggestion else None
 
 
 def added(database: sqlite3.Connection, suggestion_id: str, routine_id: str) -> None:

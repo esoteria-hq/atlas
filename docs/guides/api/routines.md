@@ -92,10 +92,18 @@ stopped, expired or completed; the refusal names what to do instead.
 Routine suggestions (`routine_suggestions.py`): `routine.suggestions` reads the fixed catalogue
 in `store.routine_suggestions`, each shown only while its evidence check over the user's work
 (the Rolodex's pages: deals, prospects and clients, last touches, who waits on the user and what
-they owe; the calendar Atlas read; connections) returns its sentence, no
-equivalent routine exists and it wasn't dismissed in the last 30 days. `routine.suggestion_add`
+they owe; the calendar Atlas read; connections; the pages the user's routines watch; the Open
+items) returns its sentence, no
+equivalent routine exists and it wasn't dismissed in the last 30 days. Each template belongs to
+one work area, sent as `area`, which an area page's `Atlas noticed` shows it under; given an
+`area`, the read returns only that area's. Marketing's Weekly competitor brief holds while a page
+a routine watches, on the site (the `domains` or `website`) of a company the user labelled a
+competitor in the Rolodex, read differently from the run before in the last 7 days. Operations'
+Overdue tasks holds while 3 or more open Open items are past their `deadline` and the user hasn't
+stopped tracking them. `routine.suggestion_add`
 is the user's ask: it saves the template (`routines.save_definition`) and records the routine
-that stands for it; one whose `turns_on` names a built-in
+that stands for it, whose runs then take the suggestion's area (`work_area_rules.routine_area`);
+one whose `turns_on` names a built-in
 (`brief:pre`) switches that on through `brief.configure` instead. An equivalent routine refuses
 it. `routine.suggestion_dismiss` and `_restore` hide and bring one back.
 
