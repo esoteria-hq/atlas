@@ -122,6 +122,8 @@ def test_its_brief_says_a_checked_out_branch_holds_and_on_linux_what_git_cannot_
     assert "gc fail" not in on_a_mac["brief"]
     assert "deleting a branch or tag, git pack-refs and git gc fail" in on_linux["brief"]
     assert "rebase, gc)" not in on_linux["brief"]
+    hidden = "The user's own checkout shows only its git data here"
+    assert hidden in on_linux["brief"] and hidden not in on_a_mac["brief"]
 
 
 def test_its_brief_says_as_facts_which_branch_is_pushed_and_where_git_config_keeps_settings(

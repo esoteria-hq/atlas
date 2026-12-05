@@ -131,7 +131,9 @@ _IN_THE_PROJECT = (
 # What git can't do in a Linux box, where the project's packed-refs file can't be rewritten.
 _ON_LINUX = (
     " On this Linux computer, deleting a branch or tag, git pack-refs and git gc fail: the"
-    " project's packed refs can't be rewritten here."
+    " project's packed refs can't be rewritten here. The user's own checkout shows only its git"
+    " data here, so git status there lists its files as deleted though they're untouched: run git"
+    " in this folder, never in theirs."
 )
 
 
