@@ -173,6 +173,31 @@ describe("the desktop's own state", () => {
         expect(JSON.parse(readFileSync(path, "utf8"))).toEqual(set);
         expect(readdirSync(dirname(path))).toEqual(["desktop-state.json"]);
       });
+
+      it("a read of the keys gives none, not the defaults", async () => {
+        const path = fresh();
+        writeKeyChoices({ ...THIS_COMPUTERS_KEYS, composeMode: "tap" }, path);
+        const { done } = await hold(path, 1_000);
+
+        expect(readKeyChoices(path)).toBeNull();
+
+        await done;
+        expect(readKeyChoices(path)).toEqual({ ...THIS_COMPUTERS_KEYS, composeMode: "tap" });
+      });
+    },
+  );
+
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "a read of the keys from a file it can't read gives none, not the defaults",
+    () => {
+      const path = fresh();
+      writeKeyChoices({ ...THIS_COMPUTERS_KEYS, composeMode: "tap" }, path);
+      chmodSync(path, 0o000);
+      try {
+        expect(readKeyChoices(path)).toBeNull();
+      } finally {
+        chmodSync(path, 0o600);
+      }
     },
   );
 
@@ -270,4 +295,25 @@ describe("the presses taught", () => {
     expect(presses.taught()).toBe(2);
     expect(readPressesTaught(path)).toBe(2);
   });
+
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "a press counts on the count the file holds, never on one it couldn't read",
+    () => {
+      const path = fresh();
+      writePressesTaught(2, path);
+      chmodSync(path, 0o000);
+      const presses = pressesTaught(path);
+      try {
+        expect(presses.taught()).toBe(0);
+        expect(() => presses.count()).not.toThrow();
+      } finally {
+        chmodSync(path, 0o600);
+      }
+      expect(readPressesTaught(path)).toBe(2);
+
+      presses.count();
+      expect(presses.taught()).toBe(3);
+      expect(readPressesTaught(path)).toBe(3);
+    },
+  );
 });
