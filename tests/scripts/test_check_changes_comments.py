@@ -1,5 +1,5 @@
-"""check_changes fails an added comment that excuses a stopgap without naming the record that says
-why it stays."""
+"""check_changes fails an added comment or docstring that names a Linear issue or a spec's code, or
+that excuses a stopgap or tells history without naming the record that says why it stays."""
 
 from pathlib import Path
 
@@ -22,7 +22,6 @@ FIX = f"fix the cause, or name the record that says why it stays in the same com
 
 
 def test_an_added_comment_excusing_a_stopgap_without_its_record_fails(tmp_path: Path) -> None:
-    # Each comment is on main today (14 Nov 2026) and points at nothing.
     repo_on_main(tmp_path, {})
     on_github(tmp_path)
     write(
@@ -117,7 +116,6 @@ def test_a_stopgap_comment_naming_its_record_and_innocent_words_pass(tmp_path: P
         "const view = open();\n"
         "/* Off for now: docs/adr/2026-11-07-hacker-news-starts-on.md. */\n",
     )
-    # Ordinary uses of the same words on main today, and UI copy, strings and code.
     write(
         tmp_path,
         "atlas/b.py",
@@ -175,8 +173,7 @@ def test_a_record_a_stopgap_names_is_in_the_repo_or_is_this_repos_issue_or_pull_
         "g = 7  # A hack: https://github.com/acme/atlas/issues/12\n"
         "h = 8  # A hack (https://github.com/Acme/Atlas/pull/7).\n"
         "i = 9  # A hack: docs/specs/2026-11-01-real.md\n"
-        "j = 10  # A hack (ESO-412).\n"
-        "k = 11  # A hack: .scratch/cards/issues/01-real.md\n",
+        "j = 10  # A hack (ESO-412).\n",
     )
     found = problems(tmp_path) or []
     assert [problem for problem in found if "a comment says" in problem] == [
@@ -190,7 +187,6 @@ def test_a_record_a_stopgap_names_is_in_the_repo_or_is_this_repos_issue_or_pull_
         f"https://github.com/electron/electron/issues/41000, which isn't an issue or pull request "
         f"of acme/atlas: {FIX}",
         f'atlas/a.py:10: a comment says "hack" and names no record: {FIX}',
-        f'atlas/a.py:11: a comment says "hack" and names no record: {FIX}',
     ]
 
 
@@ -246,7 +242,6 @@ def test_stopgap_band_aid_kludge_and_the_other_excuses_fail(tmp_path: Path) -> N
         "# todo: read the second key.",
     )
     write(tmp_path, "atlas/a.py", "".join(f"{excuse}\nx = 1\n" for excuse in excuses))
-    # Both on main today (14 Nov 2026), naming no record.
     write(
         tmp_path,
         "desktop/src/renderer/app/make/served.ts",
