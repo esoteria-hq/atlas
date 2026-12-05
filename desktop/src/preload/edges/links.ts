@@ -1,5 +1,5 @@
-// window.atlas.links: a web, mail or Drive link opened in the user's own browser or mail app.
-// Main answers in main/links.ts (`answerLinks`).
+// window.atlas.links: a web, mail or Drive link opened in the user's own browser or mail app. Main
+// answers in main/links.ts.
 import { edge, send } from "../edge";
 
 declare module "../bridge" {

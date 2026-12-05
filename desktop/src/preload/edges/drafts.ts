@@ -1,5 +1,5 @@
-// window.atlas.drafts: the words and attachments typed but not sent, read once for the first
-// paint and saved as typed. Main answers in main/draft-runtime.ts (`startDrafts`).
+// window.atlas.drafts: the words and attachments typed but not sent. Main answers in
+// main/draft-runtime.ts.
 import type { DraftBridge, DraftFile, DraftSnapshot } from "../drafts";
 import { custom, edge, invoke, sync } from "../edge";
 import { isRecord } from "../../shared/narrow";
@@ -14,8 +14,6 @@ const read = sync<ReturnType<DraftBridge["read"]>>("atlas:drafts-read");
 
 const DRAFTS_UNREAD = "Saved drafts could not be read.";
 
-/** The drafts main read, none when main had no answer; any of it in another shape is none read,
- * with why. */
 function draftsFrom(said: unknown): ReturnType<DraftBridge["read"]> {
   if (said === undefined) return { drafts: {}, error: null };
   const unread = { drafts: {}, error: DRAFTS_UNREAD };

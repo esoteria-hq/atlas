@@ -6,7 +6,6 @@ import { reopen } from "./sign-in";
 
 declare module "../bridge" {
   interface AtlasBridge {
-    /** The permissions Dictate needs, read and asked through main. */
     grants: {
       /** Each permission in `keys`, every one when none are named; one not named isn't read and
        * says unknown. Calls in the browser read other apps' Automation, which takes seconds on a

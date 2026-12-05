@@ -1,5 +1,5 @@
-// window.atlas.audio: this computer's microphones, the user's order of them, and the Sounds
-// switch. Main answers in main/audio-settings.ts (`startAudioSettings`).
+// window.atlas.audio: this computer's microphones and the Sounds switch. Main answers in
+// main/audio-settings.ts.
 import type { AudioInputs, AudioPreferences } from "../../shared/audio-preferences";
 import { edge, invoke } from "../edge";
 
@@ -10,7 +10,7 @@ declare module "../bridge" {
       read(): Promise<AudioPreferences>;
       inputs(): Promise<AudioInputs>;
       choose(preferences: AudioPreferences): Promise<string | null>;
-      /** Whether a press makes its sounds (P14's Sounds switch): on by default. */
+      /** Whether a press makes its sounds: on by default. */
       sounds(): Promise<boolean>;
       /** Switches them; resolves with whether they are on now. */
       setSounds(on: boolean): Promise<boolean>;

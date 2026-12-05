@@ -1,24 +1,22 @@
-// window.atlas.verify: a verify-atlas run's alone, never on a user's Atlas. Main answers in
-// main/verify-run.ts (`serveVerifyRun`).
+// window.atlas.verify: a verify-atlas run's alone. Main answers in main/verify-run.ts.
 import type { AtlasBridge } from "../bridge";
 import type { CapsuleState, CapsuleView, PressOutcome } from "../capsule";
 import { custom, edge, invoke, sync } from "../edge";
 
 declare module "../bridge" {
   interface AtlasBridge {
-    /** On a verify-atlas run alone (main/verify-run.ts); never on a user's Atlas. */
     verify?: {
       /** A finished Compose press over Atlas, or captured over this expected front app. */
       say(words: string, expectedApp?: string): Promise<PressOutcome>;
-      /** The capsule window shows `view`, as a press would show it (FIX-SPEC-PILL P0). */
+      /** The capsule window shows `view`, as a press would show it. */
       capsuleShow(view: CapsuleView): Promise<CapsuleState>;
       /** The capsule window as it stands: read only. */
       capsuleState(): Promise<CapsuleState>;
-      /** As if the Compose key went down (true) or up (false) over Atlas's window: the same message
-       * a press sends (P12). */
+      /** As if the Compose key went down (true) or up (false) over Atlas's window: the same message a
+       * press sends. */
       capsulePressing(down: boolean): Promise<void>;
-      /** As if questions stood in the capsule (true) or left (false): the same message main sends
-       * the window while the capsule holds the words (P-R199 c). */
+      /** As if questions stood in the capsule (true) or left (false): the same message main sends the
+       * window while the capsule holds the words. */
       capsuleHolds(on: boolean): Promise<void>;
       /** Chooses the app menu's item of this id as a click on it would (Help's
        * `help-debug-report`), on any platform, the menu bar being the Mac's alone; false when the
