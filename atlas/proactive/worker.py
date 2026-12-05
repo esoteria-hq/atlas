@@ -1,6 +1,6 @@
-"""The worker (`atlas worker`): each look keeps each job's schedule as its kind says (the rep's
+"""The worker (`atlas worker`): each look keeps each job's schedule as its kind says (the user's
 config.yaml), then runs every due job of the profile, one at a time, on a lease it renews while the
-run goes on, up to the longest a run of its kind may take, and records how each run ended."""
+run goes on, and records how each run ended."""
 
 import asyncio
 import json
@@ -22,7 +22,6 @@ from atlas.store import forget_hold, jobs, runs, trace_outbox
 
 logger = logging.getLogger(__name__)
 
-# Why a run claimed just as Forget everything began never ran: its job is claimed again after.
 _CLAIMED_AS_FORGET_EVERYTHING_BEGAN = (
     "Forget everything began as it was claimed; the job runs once it has finished"
 )
@@ -30,8 +29,7 @@ _CLAIMED_AS_FORGET_EVERYTHING_BEGAN = (
 # How often the worker looks for due jobs: a job set due now (a new connection) waits at most this.
 LOOK_EVERY = timedelta(seconds=5)
 
-# What the worker does after each look, on the profile's database and clock: publishing run counts
-# (`run_metrics`).
+# What the worker does after each look, on the profile's database and clock.
 type AfterLook = Callable[[Using], Awaitable[object]]
 
 
@@ -52,19 +50,14 @@ class SystemClock:
         await asyncio.sleep(max(0.0, (moment - self()).total_seconds()))
 
 
-class _Stopped(Exception):
-    """Why a worker stopped a run still going: it ran as long as its kind may take, or its job
-    is no longer its own."""
+class _Stopped(Exception): ...
 
 
 class Worker:
-    """One profile's worker, on its database, with the providers its jobs reach the rep's
+    """One profile's worker, on its database, with the providers its jobs reach the user's
     accounts through, its clock, the OpenAI client its jobs call the model through (None: none
-    do) and the rep's cloud computer (None: none of its jobs uses one; the engine's own jobs do).
-    It runs the jobs of `kinds` (default the built-in ones) only; a job of another kind is left
-    for a release that knows it (one rolled back to can be older than the job's migration), or
-    for the engine, which runs its own (`atlas.api.engine_jobs`). A `RowJobKind`'s run is
-    handed its job's id too."""
+    do) and the user's cloud computer (None: none of its jobs uses one). It runs the jobs of
+    `kinds` only; a job of another kind is left alone."""
 
     def __init__(
         self,
@@ -95,16 +88,11 @@ class Worker:
             await self._clock.sleep_until(next_look)
 
     async def look(self) -> None:
-        """Run every job due now, one at a time, until none is, then each of `after_look`
-        (publishing run counts), a failure of one logged. A run keeps
-        its job while it goes on, its lease renewed meanwhile, up to the longest a run of its
-        kind may take, when it is stopped and recorded cut off; it is stopped too as soon as its
-        job is no longer its own (another worker took it), and then records nothing. One that
-        raises is recorded as failed and tried again later; the worker stopping (a deploy) cuts
-        its run off and lets go of the job at once
-        (docs/adr/2026-10-26-background-work-keeps-going-or-says-it-stopped.md). A database
-        another process holds past the wait is busy, not broken: the look ends and the next tries
-        again. `ran` hears of each run's end."""
+        """Run every job due now, one at a time, until none is, then each of `after_look`. A run
+        keeps its job on a renewed lease up to the longest its kind may take; one that raises is
+        recorded as failed and tried again later
+        (docs/adr/2026-10-26-background-work-keeps-going-or-says-it-stopped.md). `ran` hears of
+        each run's end."""
         database = self._using.database
         try:
             self._keep_schedules()
@@ -150,15 +138,11 @@ class Worker:
         try:
             jobs.let_go(self._using.database, claim, now=self._now())
         except sqlite3.Error:
-            # Its lease then runs out by itself, and the next claim marks the run cut off.
             logger.exception("letting go of job %s as the worker stops failed", claim.job_id)
 
     def _claim(self, leases: dict[str, float]) -> jobs.Claim | None:
         """The next due job, claimed on its lease; None when none is, the database is busy, or
-        Forget everything is running (`forget_hold`): the job stays due until it ends, and a
-        later look claims it. One claimed as Forget everything began is let go again at once,
-        its run recorded cut off and the job due again, so nothing waits on a claim
-        (docs/adr/2026-11-09-forget-everything-holds-new-work.md)."""
+        Forget everything is running (docs/adr/2026-11-09-forget-everything-holds-new-work.md)."""
         if not forget_hold.free():
             return None
         try:
@@ -175,9 +159,6 @@ class Worker:
         return claim
 
     def _keep_schedules(self) -> None:
-        """Each job runs as often as its kind says now (the rep's config.yaml, read afresh); a
-        setting that can't be read, or isn't more than nothing, leaves it as it was (the job's
-        own run fails saying why, when it reads the setting too)."""
         for name, kind in self._kinds.items():
             if not isinstance(kind, JobKind) or kind.every is None:
                 continue
@@ -191,8 +172,6 @@ class Worker:
     async def _run_held(
         self, kind: JobKind | RowJobKind, claim: jobs.Claim
     ) -> Counts | BaseException:
-        """The claimed job's run, its lease renewed every third of it while the run goes on: its
-        counts, the error it raised, or why its worker stopped it (`_Stopped`)."""
         started = (
             kind.run(self._using, claim.job_id)
             if isinstance(kind, RowJobKind)
@@ -215,10 +194,6 @@ class Worker:
     async def _hold(
         self, kind: JobKind | RowJobKind, claim: jobs.Claim, ends_at: datetime
     ) -> NoReturn:
-        """Renew the claimed job's lease every third of it until its run ends, which cancels
-        this. Raises `_Stopped` at `ends_at`, once the run has gone on as long as its kind may
-        take, or once the job is no longer its own: another worker took it, or the lease ran out
-        unrenewed."""
         held_until = datetime.fromtimestamp(claim.lease_until, UTC)
         while True:
             await self._clock.sleep_until(min(self._clock() + kind.lease / 3, ends_at))
@@ -231,8 +206,6 @@ class Worker:
                     self._using.database, claim, until=(now + kind.lease).timestamp()
                 )
             except sqlite3.Error:
-                # A database held past its wait, say: tried again at the next renewal, while the
-                # lease still holds.
                 logger.exception("renewing job %s's lease failed", claim.job_id)
                 if now >= held_until:
                     raise _Stopped(
@@ -248,8 +221,6 @@ class Worker:
 
 
 def _busy(error: sqlite3.OperationalError) -> None:
-    """A database another process holds past the wait (the engine starting, say) is waited out
-    at the next look; any other database error is raised."""
     if "locked" not in str(error) and "busy" not in str(error):
         raise error
     logger.warning("the profile's database was busy; the worker looks again next time")

@@ -1,11 +1,5 @@
 """The messages a run started by an event reads about it, each marked as Atlas's own words and
-never the user's: the wake-up's first message (what changed, when, and a first look; for one the
-hourly round started, the Open item it found, why, and what it read; for one the hourly tidy-up
-started, the item's card it found out of date and what changed; for an Open item's Next check
-come due, the item, why, its sources and live cards and whose-move steps), a routine's
-line naming the change it watches, and the fresh read of the source just before the work starts,
-each saying how much it covers (and kept as that product's last look by a Wake-up), and a calendar
-event's times each with its weekday."""
+never the user's."""
 
 import json
 import sqlite3
@@ -29,7 +23,6 @@ NOTICED = "[A change Atlas noticed. Not a message from the user.]"
 ROUND_FOUND = "[Work Atlas's hourly round found. Not a message from the user.]"
 TIDY_UP_FOUND = "[A card Atlas's hourly tidy-up found out of date. Not a message from the user.]"
 CHECK_DUE = "[An Open item's Next check came due. Not a message from the user.]"
-# A check's card heading, until its run writes one, is at most this long (as a routine's name).
 _MOST_NAME_CHARS = 80
 WATCHED = "[A change this routine watches. Noticed by Atlas, not a message from the user.]"
 # How each fresh read starts, before the time it was read.
@@ -68,7 +61,6 @@ def heading_of(observation: Observation, app: str) -> str:
 
 
 def _linear_heading(observation: Observation) -> str | None:
-    """ "ENG-42 changed in Linear: Pilot pricing", from the issue read when the change arrived."""
     current: object = observation.context.get("current_issue")
     issue: object = (
         cast(dict[str, object], current).get("issue") if isinstance(current, dict) else None
@@ -109,7 +101,7 @@ def found_by_round(observation: Observation, zone: ZoneInfo | None) -> str:
 
 def check_name(item_text: str) -> str:
     """What an item's check is called, and so its card until its run writes a heading: the item
-    in its own words, never a placeholder (.scratch/proactivity/spec.md)."""
+    in its own words, never a placeholder."""
     words = item_text.strip().rstrip(".")
     if len(words) <= _MOST_NAME_CHARS:
         return words
@@ -173,7 +165,6 @@ def round_look(context: dict[str, object]) -> str:
 
 
 def _redo(context: dict[str, object]) -> str:
-    """What a Wake-up the tidy-up started to redo a card does with it."""
     card = context.get("card")
     if not card:
         return ""
@@ -197,9 +188,7 @@ def first_look(snapshot: dict[str, object], zone: ZoneInfo | None) -> str:
 
 def checked_sender(snapshot: dict[str, object]) -> str:
     """The changed email's sender check (`mail_evidence.sender_check`), said again under the
-    first look with what it settles, where the run weighs the change; "" for a change that is no
-    email. Live, a run read the passed check inside the preview and still called DocuSign's
-    "Completed" notice a lure (run 2026-11-16-06-42-51-95365)."""
+    first look with what it settles; "" for a change that is no email."""
     header = snapshot.get("message")
     thread = snapshot.get("current_thread")
     if not isinstance(header, dict) or not isinstance(thread, dict):
@@ -214,7 +203,6 @@ def checked_sender(snapshot: dict[str, object]) -> str:
         ),
         None,
     )
-    # The user's own mail has no check to weigh.
     if not isinstance(check, str) or not check.startswith(("passed", "failed", "missing")):
         return ""
     settles = (
@@ -239,10 +227,8 @@ def preview(snapshot: dict[str, object], zone: ZoneInfo | None) -> str:
 
 
 def event_times(snapshot: dict[str, object], zone: ZoneInfo | None) -> str:
-    """A calendar event's times on the user's clock, each with its weekday, and where a move took
-    it from: the model reads a weekday and never works one out from a date (ESO-282: a question
-    named "Friday 21st" for Saturday 21 November). Google's event and Outlook's; "" for a snapshot
-    that holds no event."""
+    """A calendar event's times on the user's clock, each with its weekday (the model never works
+    one out from a date), and where a move took it from; "" for a snapshot that holds no event."""
     event = snapshot.get("current_resource") or snapshot.get("current_event")
     if not isinstance(event, dict):
         return ""
@@ -352,14 +338,10 @@ def _what_changed(observation: Observation, account: str, zone: ZoneInfo | None)
 
 
 def _quoted(resource: str) -> str:
-    """A source's name for what changed, quoted as data: a custom webhook's is any text its sender
-    chose, line breaks and all, which must not read as Atlas's words."""
     return json.dumps(resource, ensure_ascii=False)
 
 
 def _coverage(snapshot: dict[str, object], left_out: Sequence[str]) -> str:
-    """Complete, or cut short with what was left out: the flags a bounded snapshot and the source
-    readers set, then `left_out`."""
     missing: list[str] = []
     if snapshot.get("context_expired"):
         missing.append("only its reference was kept; the content itself expired")

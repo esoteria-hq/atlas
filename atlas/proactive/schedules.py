@@ -12,13 +12,12 @@ from croniter import croniter
 from atlas import config, time_zones
 from atlas.store.routines import Routine
 
-# The shorthands a schedule may be written in, as the five-field cron each one means.
 _SHORTHANDS = {"@hourly": "0 * * * *", "@daily": "0 0 * * *", "@weekly": "0 0 * * 0"}
 _EVERY = re.compile(r"@every\s+(\d+)\s*([mhd])", re.IGNORECASE)
 
 
 def clock_zone(named: str | None) -> str:
-    """The zone a routine keeps: the one the rep named, by its current name, else the rep's time
+    """The zone a routine keeps: the one the user named, by its current name, else the user's time
     zone, UTC while that is unknown. ValueError for a name of no zone."""
     if named is None:
         zone = config.rep_timezone()
@@ -56,11 +55,8 @@ def cron_of(schedule: str) -> str:
 
 def starts_at(routine: Routine) -> float | None:
     """When the run due at the routine's next time (`next_at`) starts: at that time for an exact
-    routine, else at a moment from `early_minutes` before to `late_minutes` after it, picked from
-    the routine and that time, so it is the same at every tick. A schedule's window as a whole is
-    never more than half the time to its runs either side, so two runs start at least half that
-    apart. A next time that isn't one of the schedule's (a run's `next_run` retry) never starts
-    early, so the retry waits for its time. None while no run is due."""
+    routine, else at a moment from `early_minutes` before to `late_minutes` after it, the same at
+    every tick. A retry's time never starts early. None while no run is due."""
     slot = routine.next_at
     if slot is None:
         return None
@@ -82,8 +78,6 @@ def starts_at(routine: Routine) -> float | None:
 
 
 def _previous_run(schedule: str, timezone: str, before: float) -> float:
-    """The schedule's latest local occurrence strictly before the instant; a DST change may make
-    it an hour out, which only narrows a flexible window."""
     zone = ZoneInfo(timezone)
     local = datetime.fromtimestamp(before, zone).replace(tzinfo=None)
     wall = croniter(schedule, local, max_years_between_matches=5).get_prev(datetime)

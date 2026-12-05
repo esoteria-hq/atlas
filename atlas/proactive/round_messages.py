@@ -1,10 +1,5 @@
-"""A round's first message, in Atlas's own words and never the user's: when the last round ran and
-the note it left, every connection's products (the Mac's only while it is on the line) with when
-each was last looked at, every open Open item with its live cards and its cards that went
-unanswered, Atlas's work still in progress with the item each belongs to, and what other work did
-since the last round (Wake-ups and checks with their results, Open item changes) with the cards in
-front of the user, set aside or dismissed lately, so the round builds on it rather than redoing it,
-and, for the day's last round, that it closes the day."""
+"""A round's first message, in Atlas's own words and never the user's, so the round builds on what
+came before rather than redoing it."""
 
 import sqlite3
 from dataclasses import dataclass
@@ -77,7 +72,6 @@ def opening(
 
 
 def _standing_checks() -> str:
-    """The user's standing checks from HEARTBEAT.md, each to run this round; none, nothing."""
     found = heartbeat_file.checks()
     if not found:
         return ""
@@ -89,12 +83,8 @@ def _standing_checks() -> str:
 
 
 def has_anything(database: sqlite3.Connection) -> bool:
-    """Whether a round has anything to go over: an app it goes over (`gone_over`: one that can't
-    tell Atlas of its changes and isn't a money app), a standing check, or an Open item Atlas
-    follows that no Next check will look at (one waiting for news that may never come). With none,
-    the round makes no model call. Live 2026-11-16 (run 2026-11-16-17-52-37-24655), a user with
-    Gmail and Linear alone had no round, so an item waiting on Priya past its deadline, with no
-    Next check, was never looked at again."""
+    """Whether a round has anything to go over: an app it goes over, a standing check, or an Open
+    item Atlas follows that no Next check will look at. With none, the round makes no model call."""
     return (
         bool(heartbeat_file.checks())
         or any(gone_over(each.provider) for each in list_connections(database))
@@ -116,10 +106,6 @@ def _last_round(last: rounds.Round | None, zone: ZoneInfo | None) -> str:
 def _connections(
     database: sqlite3.Connection, devices: Devices | None, zone: ZoneInfo | None
 ) -> tuple[str, list[App]]:
-    """Each connection, then each Mac on the line, with a line for each of its products saying
-    when it was last looked at; and the (connection_id, product) pairs listed."""
-    # Apps that tell Atlas of their changes, and the Mac, reach it as notices, and the user's
-    # money apps are read only at their ask or a routine's: never gone over.
     owners = [
         (_connection(each), each.id, list(looked_over(each.provider)))
         for each in list_connections(database)

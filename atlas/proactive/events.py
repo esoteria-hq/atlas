@@ -31,19 +31,8 @@ def enqueue(
     label: str | None = None,
 ) -> str | None:
     """Atomically retain context and admission; saturation leaves the verified caller retryable.
-
-    The wake-up's first message says what changed, when, and gives a first look; it is recorded
-    as no direction from the user. A job that only waits for the user (`label`: why it waits)
-    stores its label alone, with no snapshot, since no model reads it. An ordinary Wake-up starts
-    here, once the Decision model let its change through, and so does one the hourly round
-    started for an Open item (origin "round"), its first message naming the item, why and what
-    the round read, and one an Open item's Next check started when it came due (origin "check",
-    its card's `origin_kind` 'check'), its first message naming the item, why, its sources and
-    live cards and whose-move steps. Its card belongs to the Open item named, or to the open item
-    already citing the change's source; nothing waits for the Coordinator
-    (docs/adr/2026-11-05-jevs-wake-starts-a-wake-up-directly.md). An app's change on a deal whose
-    Wake-up still waits to start joins that Wake-up instead (`observations.waiting_wake_up`),
-    whose Task note names it (`task_context._arrived_with`)."""
+    The wake-up's first message says what changed, when, and gives a first look, recorded as no
+    direction from the user (docs/adr/2026-11-05-jevs-wake-starts-a-wake-up-directly.md)."""
     with transaction(database):
         receipt = observations.receive(database, observation, now)
         if receipt.admitted:
@@ -94,10 +83,6 @@ def enqueue(
 
 @dataclass(frozen=True)
 class _Start:
-    """How a Wake-up starts, built once from what started it: its first lines, the text its run
-    reads (None for a job that only waits, which no model reads) and its card's origin and Open
-    item."""
-
     heading: str
     text: str | None
     origin_kind: str
@@ -107,13 +92,6 @@ class _Start:
 def _start(
     database: sqlite3.Connection, observation: Observation, receipt: str, label: str | None
 ) -> _Start:
-    """An app's change starts with what changed and a first look. One the hourly round started
-    (origin "round") names the Open item it found, why and what it read; one the hourly tidy-up
-    started (origin "tidy_up") names the item's card it found out of date and what changed. Its
-    card is an event's, which the user sees with no second decision, and belongs to the Open item
-    named. One an item's Next check started (origin "check") names the item, why, its sources
-    and live cards and what to do by whose move it is; its card is a check's, which goes
-    straight to the user too."""
     if observation.origin == "check" and label is None:
         return _check(database, observation)
     if observation.origin in ("round", "tidy_up"):
@@ -146,7 +124,6 @@ def _start(
 
 
 def _check(database: sqlite3.Connection, observation: Observation) -> _Start:
-    """The Wake-up of an Open item's Next check come due, named for its item."""
     identifier = str(observation.context.get("item", ""))
     item = open_items.get(database, identifier)
     heading = event_messages.check_due(observation, rep_timezone())
@@ -161,19 +138,11 @@ def _check(database: sqlite3.Connection, observation: Observation) -> _Start:
 
 
 def _citing_item(database: sqlite3.Connection, observation: Observation) -> str | None:
-    """The open item already citing the change's source (its email thread, document or record),
-    which its card belongs to from the start, so a run on that item holds it at pickup
-    (`store.open_item_runs`); None while none does: its run claims one."""
     item = open_items.citing_change(database, observation)
     return item.id if item else None
 
 
 def _item_hint(database: sqlite3.Connection, receipt: str) -> str:
-    """The Decision model's guess at the Open item a change it let through is about, and its
-    verdict when the change ends that item: a hint, never the answer. Jev only routes: no Open
-    item changes until the Wake-up checks the guess, and the card telling the user how the item
-    ended is the one to close it, since publishing ends the run. Then what the user asked to hear
-    of the item, when they asked for it (`_asked_to_hear`)."""
     item = observations.decided_item(database, receipt)
     if not item:
         return ""
@@ -196,10 +165,6 @@ def _item_hint(database: sqlite3.Connection, receipt: str) -> str:
 
 
 def _asked_to_hear(database: sqlite3.Connection, item_id: str) -> str:
-    """The user's own words behind the item, when work they asked for made it or wrote onto it,
-    and that a card tells them only what those words ask to hear. The item's words are Atlas's
-    and can leave the ask out: live, told only the item's id, a Wake-up on a passed check showed
-    "CI is green now" to a user who asked to hear when CI fails (ESO-285, 2 runs in 6)."""
     item = open_items.get(database, item_id)
     words = open_item_asks.asked_words(database, item) if item else None
     if words is None:
@@ -214,8 +179,6 @@ def _asked_to_hear(database: sqlite3.Connection, item_id: str) -> str:
 
 
 def _toolset(database: sqlite3.Connection, receipt: str, observation: Observation) -> str:
-    """The kind of run a wake-up is: first discovery's batch, a Connection assessment of a new
-    account or Mac (which never asks), else an ordinary Wake-up."""
     if first_discovery.for_observation(database, receipt):
         return "first_discovery"
     whole = observation.source in observations.WHOLE_CONNECTION
