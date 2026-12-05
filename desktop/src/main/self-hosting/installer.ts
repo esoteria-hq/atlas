@@ -110,7 +110,7 @@ export function installer(ports: InstallerPorts): Installer {
   let state: SetUp = { phase: "idle" };
   let going: Promise<SetUp> | null = null;
   let child: ChildProcess | null = null;
-  /** The run Atlas stopped, which ends with no code of its own: on Windows `taskkill` leaves it
+  /** The run Atlas stopped, whose failure has no code of its own: on Windows `taskkill` leaves it
    * exit code 1, which would read as the installer's. */
   let stopped: ChildProcess | null = null;
   const listeners = new Set<(state: SetUp) => void>();
@@ -176,15 +176,11 @@ export function installer(ports: InstallerPorts): Installer {
       });
       running.on("close", (code) => {
         if (state.phase !== "running") return;
-        end(
-          stopped === running
-            ? { phase: "failed", code: null }
-            : code === 0
-              ? { phase: "done" }
-              : code === CHROME_DIDNT_START
-                ? { phase: "done", browser }
-                : { phase: "failed", code, ...(code === CANT_RUN_HERE && reason && { reason }) },
-        );
+        // A run that finished as Atlas stopped it (a quit, an update's overdue stop) is done.
+        if (code === 0) return end({ phase: "done" });
+        if (code === CHROME_DIDNT_START) return end({ phase: "done", browser });
+        if (stopped === running) return end({ phase: "failed", code: null });
+        end({ phase: "failed", code, ...(code === CANT_RUN_HERE && reason && { reason }) });
       });
     });
   };
