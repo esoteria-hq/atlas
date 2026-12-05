@@ -14,6 +14,7 @@ on:
       - "cloud_computer/tests/fake_opencode.py"
       - "atlas/devices/off_limits.json"
       - "atlas/harness/codex_program.py"
+      - "atlas/harness/plan_installs.py"
       - "atlas/api/mcp_app_cards.py"
       - "tests/**.json"
       - "cloud_computer/tests/**.json"
