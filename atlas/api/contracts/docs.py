@@ -1,4 +1,4 @@
-"""Docs as the side pane shows and saves them (.scratch/live-pages/issues/04)."""
+"""Docs as the side pane shows and saves them."""
 
 from typing import Literal
 

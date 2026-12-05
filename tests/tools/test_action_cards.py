@@ -11,7 +11,8 @@ import pytest
 from pydantic import ValidationError
 
 from atlas.api.card_views import card_view, cards_viewed
-from atlas.api.contracts.approvals import ActionLine, ApprovalCard, BrowserSend, ToolAction
+from atlas.api.contracts.approval_actions import ActionLine, BrowserSend, ToolAction
+from atlas.api.contracts.approvals import ApprovalCard
 from atlas.store import approvals, custom_mcp
 from atlas.store.approvals import Card
 from atlas.store.db import connect

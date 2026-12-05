@@ -668,7 +668,9 @@ def _wrapped(text: str, width: int) -> list[str]:
     return [
         wrapped
         for line in text.splitlines()
-        for wrapped in (textwrap.wrap(line, width, break_long_words=False) or [""])
+        for wrapped in (
+            textwrap.wrap(line, width, break_long_words=False, break_on_hyphens=False) or [""]
+        )
     ]
 
 

@@ -150,6 +150,284 @@ export interface MailDraftResult {
   account: string;
 }
 
+// atlas.api.contracts.approval_actions: What each kind of approval card proposes to do: a calendar
+// change, a raw Google or Microsoft request, a Slack message, a CRM change, a note added, a text, a
+// tool's action, a website's button, and the thing in one of the user's apps a card is about.
+
+export type CalendarAction = "create" | "update" | "cancel" | "respond";
+
+export type SlackDestinationKind = "channel" | "private_channel" | "dm" | "group_dm";
+
+export type CrmField =
+  "stage" | "amount" | "close_date" | "next_step" | "title" | "phone" | "company";
+
+export type CrmRecordKind = "deal" | "person";
+
+/** An event as it stood when Atlas proposed changing it. */
+export interface CalendarBefore {
+  title: string;
+  start: string;
+  end: string;
+  location: string;
+}
+
+/** One of the user's other events on the day an invite's meeting starts. */
+export interface CalendarDayEvent {
+  title: string;
+  /** ISO 8601 with the offset of the card's `zone`. */
+  start: string;
+  end: string;
+  all_day: boolean;
+}
+
+/** A calendar change exactly as it will be made; its guests are told. */
+export interface CalendarChange {
+  action: CalendarAction;
+  title: string;
+  /** ISO 8601 with the user's offset. */
+  start: string;
+  end: string;
+  /** Everyone on the event besides the user. */
+  attendees: string[];
+  location: string;
+  description: string;
+  /** respond: accepted, declined or tentative; null otherwise. */
+  response: string | null;
+  /** A new event gets a call link (Meet or Teams) when it is made. */
+  conference?: boolean;
+  /** A cancel of a meeting someone else organized: it declines it, telling only them. */
+  declines?: boolean;
+  /** Guests an update takes off the event, who are told. */
+  removed?: string[];
+  /** An all-day event: its days matter, not its times (midnight UTC to midnight after its last). */
+  all_day?: boolean;
+  /** The event as it stands, for an update to show what changes; null for a new one. */
+  before?: CalendarBefore | null;
+  /** Its notes are only a cut preview (Outlook's), so they can't be changed. */
+  notes_cut?: boolean;
+  /**
+   * The IANA zone the card's times are shown and named in: the user's time zone when Atlas proposed
+   * it; "" on a card proposed before cards named one (shown on the computer's clock).
+   */
+  zone?: string;
+  /**
+   * Another zone the change concerns, its times shown beside the user's: the one the time was
+   * stated in, the event's own, or the user's calendar's; null when it keeps the user's clock.
+   */
+  other_zone?: string | null;
+  /**
+   * The user's other events on the day it starts, soonest first (an invite shown with the user's
+   * day around it); empty once its start moved to another day, or where none were read.
+   */
+  day?: CalendarDayEvent[];
+}
+
+/** A provider API call exactly as it will be made, shown behind the card's summary. */
+export interface ApiRequest {
+  /** The provider it goes to, as the card's kind line names it: Google or Microsoft. */
+  app: string;
+  /** Such as tasks.tasks.insert. */
+  method_id: string;
+  http_method: string;
+  /** With its query string. */
+  url: string;
+  /** The JSON body, indented; empty when it has none. */
+  body: string;
+}
+
+/** The Slack conversation a message goes to. */
+export interface SlackDestination {
+  /**
+   * Its id; null for a DM or group DM the user doesn't have yet, which Slack opens only once the
+   * user approves.
+   */
+  channel_id: string | null;
+  /**
+   * How it reads to the user: #acme-deal, DM with Priya Rao, or a group DM's people (Priya Rao, Sam
+   * Lee).
+   */
+  label: string;
+  kind: SlackDestinationKind;
+  /** Shared with another company: people outside the user's company read it. */
+  shared: boolean;
+  /** How many people are in it, the user too; null when Slack didn't say. */
+  members: number | null;
+}
+
+/** The thread a Slack message replies in, and the message that started it. */
+export interface SlackThread {
+  thread_ts: string;
+  /** Who wrote the thread's first message, and its words, cut short, as Slack shows them. */
+  author: string;
+  preview: string;
+}
+
+/** A Slack message exactly as it will be posted, as the user, in `workspace`. */
+export interface SlackMessage {
+  workspace: string;
+  /** Its Slack address, such as acme.slack.com. */
+  workspace_address: string;
+  destination: SlackDestination;
+  /** The thread it replies in; null for a new message. */
+  thread: SlackThread | null;
+  /** The words as Slack will show them: @Name for a mention, #name for a channel. */
+  text: string;
+  /** The same words exactly as Slack is sent them, in Slack's markup (<@U…> for a mention). */
+  markup: string;
+  /** What the user should know before approving, such as "Shared with another company". */
+  warnings: string[];
+  /** Each file shared with it, with its size and where it comes from, as an email card's. */
+  attached?: CardFile[];
+}
+
+/** One field of a CRM's record as the card changes it. */
+export interface CrmFieldChange {
+  field: CrmField;
+  /** How the field reads to the user, such as "Close date". */
+  label: string;
+  /**
+   * What the CRM held when Atlas proposed the change ("" when empty), and the new value: a stage as
+   * the deal's pipeline names it, an amount as plain decimal text, a date year first.
+   */
+  old: string;
+  new: string;
+}
+
+/** A change to a deal or person in the user's CRM, exactly as its yes makes it. */
+export interface CrmChange {
+  /** The CRM, such as HubSpot. */
+  crm: string;
+  kind: CrmRecordKind;
+  /**
+   * The CRM's word for the record and its name there, such as "deal Acme pilot" (its id there when
+   * it has no name).
+   */
+  record: string;
+  /** The record's name there, such as "Acme pilot". */
+  name: string;
+  changes: CrmFieldChange[];
+  /** A note added to the record; null when none is. */
+  note: string | null;
+  /** The stages a deal's stage may be set to, in its pipeline's order; empty for a person. */
+  stages: string[];
+}
+
+/**
+ * Words added to the end of a note others can see, exactly as they will be added, through
+ * Notes on the user's Mac `mac`.
+ */
+export interface NoteAddition {
+  mac: string;
+  title: string;
+  folder: string;
+  /** The Notes account it is in, such as iCloud. */
+  account: string;
+  /** Whether others can see it; null when Notes won't say. */
+  shared: boolean | null;
+  text: string;
+}
+
+/** The newest text in the conversation a text goes into: who sent it and its words. */
+export interface TextReply {
+  /** A phone number or email, or "me". */
+  sender: string;
+  text: string;
+}
+
+/**
+ * A text exactly as it will be sent from Messages on the user's Mac `mac`.
+ *
+ * Its words go first, then each of its files as its own bubble.
+ */
+export interface TextDraft {
+  mac: string;
+  /** The conversation as it reads: a group's name or people, else the person's handle. */
+  to: string;
+  group: boolean;
+  /** Everyone it reaches besides the user, by phone number or email. */
+  people: string[];
+  /** The conversation's newest text; null for a new conversation. */
+  replying_to: TextReply | null;
+  /** Empty when only files go. */
+  text: string;
+  /** Each file it carries, with its size and where it comes from, as an email card's. */
+  attached?: CardFile[];
+}
+
+/** One labelled line of a tool's write, as its card reads it. */
+export interface ActionLine {
+  label: string;
+  /** What it sets or what the write uses, exactly as the call holds it. */
+  value: string;
+  /** What it holds now, on a line the write changes (shown before → after); null otherwise. */
+  before?: string | null;
+}
+
+/**
+ * A tool's write as its card reads it, drawn from the exact call that runs on its yes.
+ *
+ * How it reads is declared by its tool (`tools.action_cards`).
+ */
+export interface ToolAction {
+  /**
+   * Where it acts, as the card's kind line names it: Linear, Notion, Attio; the engine always names
+   * it.
+   */
+  app: string;
+  lines: ActionLine[];
+}
+
+/** A text field on a web page: the label the user sees beside it, and its words. */
+export interface PageField {
+  label: string;
+  value: string;
+  /** A field that holds one line (an input), edited as one. */
+  one_line?: boolean;
+}
+
+/**
+ * A send on a website exactly as it will happen: the page holds these words in these fields
+ * when Atlas clicks `button`, and nothing is clicked if it doesn't. Its picture comes with
+ * approval.picture.
+ */
+export interface BrowserSend {
+  url: string;
+  /**
+   * The site's name for the card's header: "LinkedIn", or its host when Atlas gave no name the page
+   * is on; never empty.
+   */
+  site: string;
+  title: string;
+  /** The button's words, such as Send. */
+  button: string;
+  /** Every text field around the button, in page order. */
+  fields: PageField[];
+}
+
+/**
+ * The thing in one of the user's apps a card is about, as the engine
+ * read it from what the app sent, never from the model: "On ENG-412 · API key for staging".
+ */
+export interface AppItem {
+  /** The app as the user knows it: "Linear", "Gmail", "HubSpot". */
+  app: string;
+  /** "ENG-412 · API key for staging", an email's subject, a deal's name. */
+  title: string;
+  /**
+   * Where it stands in its app ("In Progress", "Proposal sent"); null when the app says nothing.
+   */
+  state: string | null;
+  /** The people on it by name (else address), at most six. */
+  people: string[];
+  /** Opens it in its app or the browser; null when the app gave no way to. */
+  link: string | null;
+  /**
+   * Its short reference in its app ("ENG-412", "storefront#12", an invoice's number), which the
+   * about line shows beside the app's name; null when it has none.
+   */
+  ref?: string | null;
+}
+
 // atlas.api.contracts.approval_editing: A waiting card open in the user's editor, on the wire:
 // `approval.editing` holds it as theirs while the editor is open, so a newer reply Atlas drafts
 // never replaces what they are typing.
@@ -1011,10 +1289,6 @@ export type ApprovalKind =
   | "skill.save"
   | "lessons.offer";
 
-export type CalendarAction = "create" | "update" | "cancel" | "respond";
-
-export type SlackDestinationKind = "channel" | "private_channel" | "dm" | "group_dm";
-
 export type ApprovalStatus = "pending" | "dismissed" | "sending" | "sent" | "failed" | "unknown";
 
 export type CardPlace = "chat" | "approvals";
@@ -1036,276 +1310,6 @@ export type DecisionBy = "pressed" | "spoken";
 export type LitBy = "arrival" | "opened" | "drafted";
 
 export type CardDecidedBy = "pressed" | "spoken" | "typed";
-
-export type CrmField =
-  "stage" | "amount" | "close_date" | "next_step" | "title" | "phone" | "company";
-
-export type CrmRecordKind = "deal" | "person";
-
-/** An event as it stood when Atlas proposed changing it. */
-export interface CalendarBefore {
-  title: string;
-  start: string;
-  end: string;
-  location: string;
-}
-
-/** One of the user's other events on the day an invite's meeting starts. */
-export interface CalendarDayEvent {
-  title: string;
-  /** ISO 8601 with the offset of the card's `zone`. */
-  start: string;
-  end: string;
-  all_day: boolean;
-}
-
-/** A calendar change exactly as it will be made; its guests are told. */
-export interface CalendarChange {
-  action: CalendarAction;
-  title: string;
-  /** ISO 8601 with the user's offset. */
-  start: string;
-  end: string;
-  /** Everyone on the event besides the user. */
-  attendees: string[];
-  location: string;
-  description: string;
-  /** respond: accepted, declined or tentative; null otherwise. */
-  response: string | null;
-  /** A new event gets a call link (Meet or Teams) when it is made. */
-  conference?: boolean;
-  /** A cancel of a meeting someone else organized: it declines it, telling only them. */
-  declines?: boolean;
-  /** Guests an update takes off the event, who are told. */
-  removed?: string[];
-  /** An all-day event: its days matter, not its times (midnight UTC to midnight after its last). */
-  all_day?: boolean;
-  /** The event as it stands, for an update to show what changes; null for a new one. */
-  before?: CalendarBefore | null;
-  /** Its notes are only a cut preview (Outlook's), so they can't be changed. */
-  notes_cut?: boolean;
-  /**
-   * The IANA zone the card's times are shown and named in: the user's time zone when Atlas proposed
-   * it; "" on a card proposed before cards named one (shown on the computer's clock).
-   */
-  zone?: string;
-  /**
-   * Another zone the change concerns, its times shown beside the user's: the one the time was
-   * stated in, the event's own, or the user's calendar's; null when it keeps the user's clock.
-   */
-  other_zone?: string | null;
-  /**
-   * The user's other events on the day it starts, soonest first (an invite shown with the user's
-   * day around it); empty once its start moved to another day, or where none were read.
-   */
-  day?: CalendarDayEvent[];
-}
-
-/** A provider API call exactly as it will be made, shown behind the card's summary. */
-export interface ApiRequest {
-  /** The provider it goes to, as the card's kind line names it: Google or Microsoft. */
-  app: string;
-  /** Such as tasks.tasks.insert. */
-  method_id: string;
-  http_method: string;
-  /** With its query string. */
-  url: string;
-  /** The JSON body, indented; empty when it has none. */
-  body: string;
-}
-
-/** The Slack conversation a message goes to. */
-export interface SlackDestination {
-  /**
-   * Its id; null for a DM or group DM the user doesn't have yet, which Slack opens only once the
-   * user approves.
-   */
-  channel_id: string | null;
-  /**
-   * How it reads to the user: #acme-deal, DM with Priya Rao, or a group DM's people (Priya Rao, Sam
-   * Lee).
-   */
-  label: string;
-  kind: SlackDestinationKind;
-  /** Shared with another company: people outside the user's company read it. */
-  shared: boolean;
-  /** How many people are in it, the user too; null when Slack didn't say. */
-  members: number | null;
-}
-
-/** The thread a Slack message replies in, and the message that started it. */
-export interface SlackThread {
-  thread_ts: string;
-  /** Who wrote the thread's first message, and its words, cut short, as Slack shows them. */
-  author: string;
-  preview: string;
-}
-
-/** A Slack message exactly as it will be posted, as the rep, in `workspace`. */
-export interface SlackMessage {
-  workspace: string;
-  /** Its Slack address, such as acme.slack.com. */
-  workspace_address: string;
-  destination: SlackDestination;
-  /** The thread it replies in; null for a new message. */
-  thread: SlackThread | null;
-  /** The words as Slack will show them: @Name for a mention, #name for a channel. */
-  text: string;
-  /** The same words exactly as Slack is sent them, in Slack's markup (<@U…> for a mention). */
-  markup: string;
-  /** What the user should know before approving, such as "Shared with another company". */
-  warnings: string[];
-  /** Each file shared with it, with its size and where it comes from, as an email card's. */
-  attached?: CardFile[];
-}
-
-/** One field of a CRM's record as the card changes it. */
-export interface CrmFieldChange {
-  field: CrmField;
-  /** How the field reads to the user, such as "Close date". */
-  label: string;
-  /**
-   * What the CRM held when Atlas proposed the change ("" when empty), and the new value: a stage as
-   * the deal's pipeline names it, an amount as plain decimal text, a date year first.
-   */
-  old: string;
-  new: string;
-}
-
-/** A change to a deal or person in the rep's CRM, exactly as its yes makes it. */
-export interface CrmChange {
-  /** The CRM, such as HubSpot. */
-  crm: string;
-  kind: CrmRecordKind;
-  /**
-   * The CRM's word for the record and its name there, such as "deal Acme pilot" (its id there when
-   * it has no name).
-   */
-  record: string;
-  /** The record's name there, such as "Acme pilot". */
-  name: string;
-  changes: CrmFieldChange[];
-  /** A note added to the record; null when none is. */
-  note: string | null;
-  /** The stages a deal's stage may be set to, in its pipeline's order; empty for a person. */
-  stages: string[];
-}
-
-/**
- * Words added to the end of a note others can see, exactly as they will be added, through
- * Notes on the user's Mac `mac`.
- */
-export interface NoteAddition {
-  mac: string;
-  title: string;
-  folder: string;
-  /** The Notes account it is in, such as iCloud. */
-  account: string;
-  /** Whether others can see it; null when Notes won't say. */
-  shared: boolean | null;
-  text: string;
-}
-
-/** The newest text in the conversation a text goes into: who sent it and its words. */
-export interface TextReply {
-  /** A phone number or email, or "me". */
-  sender: string;
-  text: string;
-}
-
-/**
- * A text exactly as it will be sent from Messages on the rep's Mac `mac`.
- *
- * Its words go first, then each of its files as its own bubble.
- */
-export interface TextDraft {
-  mac: string;
-  /** The conversation as it reads: a group's name or people, else the person's handle. */
-  to: string;
-  group: boolean;
-  /** Everyone it reaches besides the user, by phone number or email. */
-  people: string[];
-  /** The conversation's newest text; null for a new conversation. */
-  replying_to: TextReply | null;
-  /** Empty when only files go. */
-  text: string;
-  /** Each file it carries, with its size and where it comes from, as an email card's. */
-  attached?: CardFile[];
-}
-
-/** One labelled line of a tool's write, as its card reads it. */
-export interface ActionLine {
-  label: string;
-  /** What it sets or what the write uses, exactly as the call holds it. */
-  value: string;
-  /** What it holds now, on a line the write changes (shown before → after); null otherwise. */
-  before?: string | null;
-}
-
-/**
- * A tool's write as its card reads it, drawn from the exact call that runs on its yes.
- *
- * How it reads is declared by its tool (`tools.action_cards`).
- */
-export interface ToolAction {
-  /**
-   * Where it acts, as the card's kind line names it: Linear, Notion, Attio; the engine always names
-   * it.
-   */
-  app: string;
-  lines: ActionLine[];
-}
-
-/** A text field on a web page: the label the rep sees beside it, and its words. */
-export interface PageField {
-  label: string;
-  value: string;
-  /** A field that holds one line (an input), edited as one. */
-  one_line?: boolean;
-}
-
-/**
- * A send on a website exactly as it will happen: the page holds these words in these fields
- * when Atlas clicks `button`, and nothing is clicked if it doesn't. Its picture comes with
- * approval.picture.
- */
-export interface BrowserSend {
-  url: string;
-  /**
-   * The site's name for the card's header: "LinkedIn", or its host when Atlas gave no name the page
-   * is on; never empty.
-   */
-  site: string;
-  title: string;
-  /** The button's words, such as Send. */
-  button: string;
-  /** Every text field around the button, in page order. */
-  fields: PageField[];
-}
-
-/**
- * The thing in one of the user's apps a card is about, as the engine
- * read it from what the app sent, never from the model: "On ENG-412 · API key for staging".
- */
-export interface AppItem {
-  /** The app as the user knows it: "Linear", "Gmail", "HubSpot". */
-  app: string;
-  /** "ENG-412 · API key for staging", an email's subject, a deal's name. */
-  title: string;
-  /**
-   * Where it stands in its app ("In Progress", "Proposal sent"); null when the app says nothing.
-   */
-  state: string | null;
-  /** The people on it by name (else address), at most six. */
-  people: string[];
-  /** Opens it in its app or the browser; null when the app gave no way to. */
-  link: string | null;
-  /**
-   * Its short reference in its app ("ENG-412", "storefront#12", an invoice's number), which the
-   * about line shows beside the app's name; null when it has none.
-   */
-  ref?: string | null;
-}
 
 /** The card's about line: where it came from, outside a chat. */
 export interface CardAbout {
@@ -2722,8 +2726,9 @@ export interface CardDecisionStatusResult {
   problem?: string | null;
 }
 
-// atlas.api.contracts.card_groups: Card groups on the wire (docs/adr/2026-11-09-one-card-for-many-
-// approvals.md): the kinds a group can hold, and `approval.decide_all`, a group's one press.
+// atlas.api.contracts.card_groups: Card groups on the wire
+// (docs/adr/2026-11-09-one-card-for-many-approvals.md): the kinds a group can hold, and
+// `approval.decide_all`, a group's one press.
 
 export type GroupKind =
   | "email.send"
@@ -4449,8 +4454,8 @@ export interface DesktopGlancesResult {
 }
 
 // atlas.api.contracts.device: WS /device: the device line's frames, a Device → the engine and back,
-// and each ask's params and result (docs/adr/2026-10-10-the-server-asks-the-reps-mac-over-a-line-
-// the-mac-opens.md).
+// and each ask's params and result
+// (docs/adr/2026-10-10-the-server-asks-the-reps-mac-over-a-line-the-mac-opens.md).
 
 export type DeviceConnector =
   | "apple_notes"
@@ -4998,8 +5003,7 @@ export interface DiscoverySeenResult {
   recorded: boolean;
 }
 
-// atlas.api.contracts.docs: Docs as the side pane shows and saves them (.scratch/live-
-// pages/issues/04).
+// atlas.api.contracts.docs: Docs as the side pane shows and saves them.
 
 export type DocBy = "atlas" | "user";
 
@@ -6237,8 +6241,8 @@ export interface MacAppGrantsRemoveParams {
 // atlas.api.contracts.mac_apps: What the userComputerUse Subagent asks of Apps on the user's
 // computer over the device line: one app driven in the background through the Helper's `app-*`
 // commands (desktop/native/contract.md, "Driving one app in the background"), each ask one command,
-// its fields as the Helper takes them but a drag's (docs/adr/2026-10-30-atlas-drives-apps-on-the-
-// users-computer-through-the-helper.md).
+// its fields as the Helper takes them but a drag's
+// (docs/adr/2026-10-30-atlas-drives-apps-on-the-users-computer-through-the-helper.md).
 
 /** The longest pause one `apps.wait` makes (the Helper's own limit). */
 export const MOST_WAIT_MS = 3000;
@@ -6920,9 +6924,9 @@ export interface MacFileReadResult {
 }
 
 // atlas.api.contracts.mac_files: What chat asks of Files on the rep's Mac over the device line,
-// anywhere on the Mac the rep asks (docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-
-// request.md); the LLM wiki's own asks, kept to the Wiki folders, are files.changed, files.present
-// and files.fetch in device.py.
+// anywhere on the Mac the rep asks
+// (docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md); the LLM wiki's own asks,
+// kept to the Wiki folders, are files.changed, files.present and files.fetch in device.py.
 
 export type MacFileKind =
   "folder" | "pdf" | "document" | "spreadsheet" | "presentation" | "image" | "text" | "other";
@@ -8307,9 +8311,8 @@ export interface PagesChangedPayload {
   pages: ChangedPage[];
 }
 
-// atlas.api.contracts.page_suggestions: What Atlas suggests the user ask on a page (.scratch/atlas-
-// suggestions/spec.md, .scratch/personal-suggestions/spec.md): the page as it asks
-// (`page.suggest`), with its subject when it is one thing, and each suggestion's icon, the few
+// atlas.api.contracts.page_suggestions: What Atlas suggests the user ask on a page: the page as it
+// asks (`page.suggest`), with its subject when it is one thing, and each suggestion's icon, the few
 // words said over the window and the whole question it asks; and what the user was shown and picked
 // of them, by the place they were shown in (`suggestion.shown`, `suggestion.picked`).
 
@@ -10296,8 +10299,7 @@ export interface SessionInterruptResult {
   status: InterruptStatus;
 }
 
-// atlas.api.contracts.shares: Shares of the user's files and Canvases (.scratch/files-and-
-// documents/issues/20 and 21).
+// atlas.api.contracts.shares: Shares of the user's files and Canvases.
 
 /**
  * The longest a link may stay open, as `atlas.store.file_shares.MOST_DAYS`, which also refuses a
@@ -13461,8 +13463,8 @@ export interface DeviceMethods {
   /** A background job's output so far, waiting up to its seconds for its pattern or its end. */
   "commands.check": { params: CommandsCheckParams; result: CommandsJobResult };
   /**
-   * Run one command on the Mac inside a sealed box: it reads anything but where passwords and sign-
-   * ins are kept, writes only its own scratch folder, and has no network, no other apps and no
+   * Run one command on the Mac inside a sealed box: it reads anything but where passwords and
+   * sign-ins are kept, writes only its own scratch folder, and has no network, no other apps and no
    * macOS services that change the Mac.
    */
   "commands.run": { params: CommandsRunParams; result: CommandsRunResult };
