@@ -44,15 +44,18 @@ export function onboardingStep(reads: OnboardingReads): OnboardingStep {
   return first ? { kind: "connect-mail", offers: [first, ...rest] } : { kind: "permissions" };
 }
 
-/** Google and Microsoft where Esoteria's built-in desktop app signs in to them: connected, or with
- * the tile Connect starts from. */
+/** Google and Microsoft where Esoteria's built-in desktop app signs in to them: connected, or not
+ * yet where the provider's own tile, the one Connect starts from, signs in at one press. */
 function mailOffers(connectors: readonly Connector[]): MailOffer[] {
   return MAIL.flatMap((provider): MailOffer[] => {
     const tiles = connectors.filter((c) => (c.connector ?? c.id) === provider);
-    if (!tiles.some(signsInAtOnePress)) return [];
     const on = tiles.find((c) => c.status === "on");
-    if (on) return [{ provider, connected: true, account: on.account ?? null }];
-    return tiles.some((c) => c.id === provider) ? [{ provider, connected: false }] : [];
+    if (on)
+      return signsInAtOnePress(on)
+        ? [{ provider, connected: true, account: on.account ?? null }]
+        : [];
+    const own = tiles.find((c) => c.id === provider);
+    return own && signsInAtOnePress(own) ? [{ provider, connected: false }] : [];
   });
 }
 
