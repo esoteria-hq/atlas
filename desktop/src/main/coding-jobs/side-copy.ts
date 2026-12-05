@@ -141,6 +141,12 @@ export function projectGit(copy: SideCopy | undefined): ProjectGit | null {
   return copy ? { checkout: copy.folder, common: copy.common, admin: copy.admin } : null;
 }
 
+/** Whether the project's origin is on GitHub, where its job's end opens a pull request. */
+export async function onGitHub(run: Run, copy: SideCopy): Promise<boolean> {
+  const origin = await run(`${GIT} config --get remote.origin.url`, copy.folder);
+  return origin.code === 0 && remoteOf(origin.output.trim()).kind === "github";
+}
+
 /** Pushes the branch the side copy ended on as every job's is pushed (`pushWorkBranch`), taken
  * from the project's own git folder, never through the side copy, to `origin` as the user's git
  * names it: on GitHub

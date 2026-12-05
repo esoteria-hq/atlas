@@ -76,7 +76,7 @@ import { clearDoneSideCopies, removeJob } from "./clear-away";
 import { endedOn } from "./ended-on";
 import { readPullRequest } from "./pull-request";
 import { makeRepository } from "./clone";
-import { chooseSideCopy, makeSideCopy, projectGit, publishSideCopy } from "./side-copy";
+import { chooseSideCopy, makeSideCopy, onGitHub, projectGit, publishSideCopy } from "./side-copy";
 import { fromRepository, newest, openCodeEntries } from "./transcript";
 import {
   type Ask,
@@ -169,6 +169,9 @@ export interface MacCodingJobs {
 
 const QUIT = `Atlas on this ${COMPUTER} quit while the job worked; what it did so far is in its folder.`;
 const BROKE = `The job stopped on this ${COMPUTER} because of a fault in Atlas; what it did so far is in its folder.`;
+const NO_GIT = `git isn't installed on this ${COMPUTER}, so the job didn't start: Atlas works in the repository with the user's own git. Once they install it, the job can start.`;
+/** A start's word, while gh is missing, for a job whose end opens a pull request. */
+const NO_GH = `GitHub's command-line tool (gh) isn't installed on this ${COMPUTER}, so unless the user installs it and signs in before the job ends, Atlas pushes its branch but opens no pull request.`;
 const ATLAS_NAME = "Atlas's coding agent";
 /** The engine's time limit for one run of a job (atlas/tools/coding_job_views.py, LONGEST_JOB). */
 const LONGEST_MS = 24 * 60 * 60 * 1000;
@@ -370,6 +373,10 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
     keep(kept);
     return null;
   };
+
+  /** Whether the user's shell finds `program`, outside the box. */
+  const installed = async (program: string) =>
+    (await run(`command -v ${program}`, ports.home)).code === 0;
 
   const binaryOf = async (agent: MacCodingAgent): Promise<string | null> => {
     if (agent === "atlas") return ports.openCode();
@@ -622,10 +629,14 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
             `${name} isn't installed on this ${COMPUTER}: Atlas runs the user's own ${name} there and never installs it.`,
           );
         }
+        if (!(await installed("git"))) throw new DeviceRefused("not_found", NO_GIT);
         const side = await chooseSideCopy(
           { home: ports.home, run, offLimits: ports.offLimits, jobs: root },
           params,
         );
+        // Without gh the job still runs: only its pull request waits on it (`push.ts`).
+        const opensPullRequest = params.repo ? true : side ? await onGitHub(run, side) : false;
+        const noGh = opensPullRequest && !(await installed("gh"));
         mkdirSync(folderOf(params.job_id), { recursive: true, mode: 0o700 });
         const kept: Kept = {
           job_id: params.job_id,
@@ -650,7 +661,8 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
         keep(kept);
         named(params.job_id, params.secrets);
         begin(kept, { prompt: params.prompt, attachments: params.attachments ?? [] });
-        return report(kept);
+        const started = await report(kept);
+        return noGh ? { ...started, not_pushed: NO_GH } : started;
       },
       "coding.reply": async ({
         job_id,
