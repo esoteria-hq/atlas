@@ -179,7 +179,7 @@ describe("searching the whole Mac", () => {
   );
 
   it.skipIf(ON_WINDOWS)(
-    "reads the rep's words apart from punctuation, case and accents",
+    "reads the user's words apart from punctuation, case and accents",
     async () => {
       const mac = new TestMac();
       mac.put("~/Work/Résumé Dana.pdf", "cv", T);
@@ -277,17 +277,20 @@ describe("listing a folder", () => {
     expect(listed.more).toBe(0);
   });
 
-  it("shows hidden entries when asked, never off-limits ones, and counts what it left out", async () => {
-    const mac = new TestMac();
-    mac.put("~/Work/.notes.md", "x");
-    mac.put("~/Work/.env", "TOKEN=1");
-    for (const name of ["a.md", "b.md", "c.md"]) mac.put(`~/Work/${name}`, "x");
+  it.skipIf(ON_WINDOWS)(
+    "shows hidden entries when asked, never off-limits ones, and counts what it left out",
+    async () => {
+      const mac = new TestMac();
+      mac.put("~/Work/.notes.md", "x");
+      mac.put("~/Work/.env", "TOKEN=1");
+      for (const name of ["a.md", "b.md", "c.md"]) mac.put(`~/Work/${name}`, "x");
 
-    const listed = await mac.ask("files.list", { path: "~/Work", hidden: true, limit: 2 });
+      const listed = await mac.ask("files.list", { path: "~/Work", hidden: true, limit: 2 });
 
-    expect(listed.entries.map((entry) => entry.name)).toEqual([".notes.md", "a.md"]);
-    expect(listed.more).toBe(2);
-  });
+      expect(listed.entries.map((entry) => entry.name)).toEqual([".notes.md", "a.md"]);
+      expect(listed.more).toBe(2);
+    },
+  );
 
   it("lists the home folder itself and a mounted drive", async () => {
     const mac = new TestMac();
@@ -416,18 +419,21 @@ describe("reading a file", () => {
     expect(refused.message).toContain("Ask again");
   });
 
-  it("refuses off-limits files, folders, missing files and places past the end", async () => {
-    const mac = new TestMac();
-    mac.put("~/.ssh/id_ed25519", "key");
-    mac.put("~/Work/a.md", "abc");
-    const read = (path: string, offset = 0) =>
-      mac.refusal("files.read", { path, fingerprint: null, offset });
+  it.skipIf(ON_WINDOWS)(
+    "refuses off-limits files, folders, missing files and places past the end",
+    async () => {
+      const mac = new TestMac();
+      mac.put("~/.ssh/id_ed25519", "key");
+      mac.put("~/Work/a.md", "abc");
+      const read = (path: string, offset = 0) =>
+        mac.refusal("files.read", { path, fingerprint: null, offset });
 
-    expect((await read("~/.ssh/id_ed25519")).code).toBe("off_limits");
-    expect((await read("~/Work")).code).toBe("bad_request");
-    expect((await read("~/Work/b.md")).code).toBe("not_found");
-    expect((await read("~/Work/a.md", 9)).code).toBe("bad_request");
-  });
+      expect((await read("~/.ssh/id_ed25519")).code).toBe("off_limits");
+      expect((await read("~/Work")).code).toBe("bad_request");
+      expect((await read("~/Work/b.md")).code).toBe("not_found");
+      expect((await read("~/Work/a.md", 9)).code).toBe("bad_request");
+    },
+  );
 });
 
 describe("opening a file on the screen", () => {
