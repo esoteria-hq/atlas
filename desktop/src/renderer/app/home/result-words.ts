@@ -1,14 +1,8 @@
-// A Result's words on Home (GLOSSARY: Result; .scratch/home-today-output/issues/02): what kind of
-// thing it was and the app it acted in ("Email · Gmail"), what happened there ("Sent"), what let
-// it go (without asking, or because the user asked for it), whether the user can ask to be asked
-// first next time, and the Ask first rule that key saves, naming the action and whom it reached.
+// A Result's words on Home: its kind and app, what happened, and what let it go.
 import type { TrailRecord } from "../../api/trail";
 import { wentThrough } from "../../../shared/yes-word";
 import { letGoBy } from "../trail";
 
-/** What a kind of work is, by the record's `origin`: what it is ("Email"), its app when its link
- * doesn't name one, the yes word whose past form says what happened when it went ("Send": Sent,
- * as a card's pill says it), and how an Ask first rule names doing it to someone ("emailing"). */
 interface WorkKind {
   origin: RegExp;
   kind: string;
@@ -39,22 +33,14 @@ const WORK: readonly WorkKind[] = [
 const kindOf = (record: TrailRecord) =>
   WORK.find((kind) => kind.origin.test(record.from ?? "")) ?? null;
 
-/** Its top line before its state: its kind, then the app it acted in as its link names it, else
- * by the kind of work ("Email · Gmail", "Message · Slack", "Email" with no app known). */
 export const resultTopLine = (record: TrailRecord): string => {
   const kind = kindOf(record);
   return [kind?.kind, record.opens?.app ?? kind?.app].filter(Boolean).join(" · ");
 };
 
-/** What happened: the yes its card said gone through where the engine's Trail names it
- * ("Accepted"), else its kind's (Sent, Booked, Updated…); Sent for anything else that reached
- * someone. */
 export const resultOutcome = (record: TrailRecord): string =>
   wentThrough(record.yes ?? kindOf(record)?.yes ?? (record.out ? "Send" : "Do"));
 
-/** What let it go, as its box says it: a box labelled "Went without asking" with what did ("your
- * rule “…”", "Auto Review", "Always allow on rowan@example.com"), or, for what the user asked for,
- * "You asked for this" alone; null with no say-so. */
 export function letGoOf(by: TrailRecord["by"]): { label: string; words?: string } | null {
   if (!by) return null;
   const went = (words: string) => ({ label: "Went without asking", words });
@@ -78,13 +64,9 @@ export function letGoOf(by: TrailRecord["by"]): { label: string; words?: string 
   }
 }
 
-/** Whether "Ask me first next time" is offered: only for what a check let go (a rule, Always
- * allow, Auto Review), which an Ask first rule would stop. */
 export const offersAskFirst = (by: TrailRecord["by"]): boolean =>
   by?.kind === "rule" || by?.kind === "always_allow" || by?.kind === "auto_review";
 
-/** The Ask first rule "Ask me first next time" saves: the action and whom it reached ("Ask me
- * before emailing Priya Shah <priya@acme.com>."), else the action as the record says it. */
 export function askFirstRuleOf(record: TrailRecord): string {
   const to = record.sent?.to?.join(" or ");
   const doing = kindOf(record)?.doing;

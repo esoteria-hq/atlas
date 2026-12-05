@@ -1,6 +1,4 @@
-// Home's "Today": the rep's meetings still to come today, a line each (time, title, who, what it
-// is worth with its book's dot, whether the brief is ready), opening the meeting. None left: the
-// section isn't drawn.
+// Home's Today: the user's meetings still to come today, a line each, opening the meeting.
 import { type Meeting, useMeetings } from "../../api/meetings";
 import { clockOf } from "../../lib/time";
 import { useNow } from "../../lib/use-now";
@@ -35,8 +33,6 @@ export function HomeToday({ today }: { today: Today }) {
   return (
     <HomeSection label="Today" more={{ label: "Calendar", go: () => navigator.go("calendar") }}>
       <HomeRows>
-        {/* The next few calls; a heavy day says how many more rather than pushing the rest of
-            Home screens down. */}
         {today.left.slice(0, TODAY_ROWS).map((m) => {
           const time = clockOf(new Date(m.start));
           const brief =
@@ -67,5 +63,4 @@ export function HomeToday({ today }: { today: Today }) {
   );
 }
 
-/** Calls Home lists before "N more today". */
 const TODAY_ROWS = 4;
