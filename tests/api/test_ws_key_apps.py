@@ -15,6 +15,7 @@ import pytest
 from tests.api.apollo_chat import run_tool
 from tests.api.rpc import Rpc
 from tests.api.slack_cards import card_of, decide, updates_until_settled
+from tests.credential_files import files_holding
 from tests.fakes.fake_mcp_vendor import VendorUser
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.fakes.fake_rest_vendor import ApiCall, FakeRestVendor
@@ -37,10 +38,6 @@ def add_key(rpc: Rpc, connector: str, key: str, **settings: str) -> Json:
 def listed(rpc: Rpc, connector: str) -> Json:
     """The connector as the Connectors list has it."""
     return next(c for c in rpc.call("connector.list")["connectors"] if c["id"] == connector)
-
-
-def files_holding(home: Path, secret: bytes) -> list[Path]:
-    return [path for path in home.rglob("*") if path.is_file() and secret in path.read_bytes()]
 
 
 def basic(login: str, key: str) -> str:

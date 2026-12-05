@@ -1,5 +1,9 @@
 # The user's profile (client.json, the Vault's key in keys.env) and the install's own settings.
 
+# Prints yes when the profile's database (its path the one argument) holds anything sealed with
+# the Vault's key, no when it doesn't or doesn't exist yet: install.sh's VAULT_SEALED_CHECK.
+$VaultSealedCheck = 'import sqlite3, sys; from pathlib import Path; from atlas.store import vault; db = Path(sys.argv[1]); print("yes" if db.exists() and vault.holds_sealed(sqlite3.connect(db.as_uri() + "?mode=ro", uri=True)) else "no")'
+
 # client.json's field $Name, or another client file's ($File), or nothing: self_hosted reads as
 # true or false.
 function Get-ClientField([string]$Name, [string]$File = $script:Client) {
@@ -74,12 +78,14 @@ function Set-UpProfile {
 }
 
 # The Vault's key, made once in the profile's key file (keys.env) and never replaced: what the
-# Vault seals opens only with it. The same rule as install.sh's.
+# Vault seals, and the sign-in files in credentials\, open only with it. The same rule as
+# install.sh's, which makes none for a profile that lost its key (Assert-NothingSealed).
 function New-VaultKey {
   $keys = "$($script:AtlasHome)\keys.env"
   $before = ""
   if (Test-Path $keys) { $before = [IO.File]::ReadAllText($keys) }
   if ($before -match '(?m)^ATLAS_VAULT_KEY=.') { return }
+  Assert-NothingSealed $keys
   $bytes = New-Object byte[] 32
   (New-Object Security.Cryptography.RNGCryptoServiceProvider).GetBytes($bytes)
   $line = "ATLAS_VAULT_KEY=" + ([Convert]::ToBase64String($bytes) -replace '\+', '-' -replace '/', '_') + "`n"
@@ -87,6 +93,24 @@ function New-VaultKey {
   try { [IO.File]::AppendAllText($keys, $line, $script:Utf8) }
   catch { Fail 1 "couldn't make your Vault's key in $keys." }
   Say-Note "Made your Vault's key in $keys. Keep a copy: what your Vault holds opens only with it."
+}
+
+# A profile whose credentials\ holds sealed sign-ins, or whose database holds what the Vault
+# seals (a saved login, the user's own model key, a subscription's token, a secret), lost the key
+# they were sealed with (restored on a new PC without it): a new key would open none of them.
+function Assert-NothingSealed([string]$Keys) {
+  $home_ = $script:AtlasHome
+  $files = $null
+  if (Test-Path -PathType Container "$home_\credentials") {
+    $files = Select-String -Path "$home_\credentials\*.json" -SimpleMatch '"sealed"' -List -ErrorAction SilentlyContinue
+  }
+  if (-not $files) {
+    $checked = Invoke-Program "$($script:Code)\.venv\Scripts\python.exe" @("-I", "-c", $VaultSealedCheck, "$home_\atlas.db")
+    $said = if ($checked.Code -eq 0) { $checked.Out.Trim() } else { "" }
+    if ($said -eq "no") { return }
+    if ($said -ne "yes") { Fail 1 "couldn't read $home_\atlas.db to check what your Vault holds, so no new Vault key was made." }
+  }
+  Fail 1 "$home_ holds sign-ins or Vault items sealed with a Vault key this computer doesn't have, so no new key was made. Put your old key back: add the line ATLAS_VAULT_KEY=<your old key> to $Keys and run this again."
 }
 
 function Read-Settings {

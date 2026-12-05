@@ -1,11 +1,10 @@
 """Protected custom callback bindings keep secrets out of routine definitions and model input."""
 
-import json
 from dataclasses import asdict, dataclass, replace
 from typing import Any, cast
 
 from atlas import paths
-from atlas.integrations.tokens import write_private
+from atlas.integrations.tokens import read_private, write_private
 from atlas.source_event_route import ROUTE
 
 
@@ -31,7 +30,7 @@ def load(route: str) -> Binding | None:
     if not ROUTE.fullmatch(route):
         return None
     try:
-        raw = cast(dict[str, Any], json.loads(_path(route).read_text()))
+        raw = cast(dict[str, Any], read_private(_path(route)))
         if not isinstance(raw["routine_id"], str) or type(raw["generation"]) is not int:
             return None
         if not isinstance(raw["secret"], str) or len(raw["secret"]) < 32:

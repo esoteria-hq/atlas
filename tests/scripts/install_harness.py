@@ -22,6 +22,7 @@ SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "install.sh"
 # The keys the installer checks a Linux feed's signature against, a copy of the key file.
 EMBEDDED_KEYS = re.compile(r"^LINUX_UPDATE_KEYS='([^']*)'$", re.M)
 MAC_LABEL = "ai.esoteria.atlas.engine"
+KEYCHAIN_SERVICE = "ai.esoteria.atlas"
 CHROME_LABEL = "ai.esoteria.atlas.chrome"
 CHROME_NAMES = ("google-chrome-stable", "google-chrome", "chromium", "chromium-browser")
 # The host's own systemd never answers a test, even one that takes the stand-in away.
@@ -40,11 +41,14 @@ CHROME_FOR_TESTING = (
 )
 
 FAKES = {
-    # `uv sync` makes the environment: an `atlas` stand-in and a Python that reads client.json,
-    # or in cloud_computer/ the service's `cloud-computer`.
+    # `uv sync` makes the environment: an `atlas` stand-in and the tests' own Python, which reads
+    # client.json and the profile's database as the installed one does, or in cloud_computer/ the
+    # service's `cloud-computer`. With KILL_INSTALL there it kills the install, as a closed
+    # terminal or a lost power cut it short.
     "uv": f"""[ -n "${{FAIL_UV:-}}" ] && exit 1
 mkdir -p .venv/bin
 if [ "${{PWD##*/}}" = cloud_computer ]; then
+  [ -n "${{KILL_INSTALL:-}}" ] && kill -KILL 0
   echo "uv $* in cloud_computer" >> "$LOG"
   cat > .venv/bin/cloud-computer <<'SERVICE'
 #!/bin/sh
@@ -57,7 +61,8 @@ SERVICE
   exit 0
 fi
 echo "uv $*" >> "$LOG"
-ln -sf {sys.executable} .venv/bin/python
+printf '#!/bin/sh\nexec "%s" "$@"\n' {sys.executable} > .venv/bin/python
+chmod +x .venv/bin/python
 cp "$FAKES/atlas-engine" .venv/bin/atlas
 """,
     # `atlas serve` runs until stopped, and writes down its process id, Vault key and arguments,
@@ -173,6 +178,55 @@ fi
 echo "${USERNS_RESTRICTED:-0}"
 """,
     "uname": '[ "$1" = -s ] && echo "$FAKE_OS" || echo "${FAKE_ARCH:-x86_64}"\n',
+    # A Mac's `security` over the login Keychain's generic passwords, one file each in the
+    # computer's keychain/ folder, found from its own path since a launch agent's shell is given no
+    # LOG or HOME. `-i` reads commands from stdin, as the installer gives it a key. With
+    # LOCKED_KEYCHAIN it refuses to add or read, as over SSH or when the user presses Deny; with
+    # READS_BACK_WRONG a read answers another value. It writes down how it was run, but never a
+    # password.
+    "security": """keychain=$(dirname "$0")/../keychain
+mkdir -p "$keychain"
+run() {
+  command=$1; shift
+  service=""; account=""; password=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -s) service=$2; shift ;;
+      -a) account=$2; shift ;;
+      -w) [ "$command" = add-generic-password ] && { password=$2; shift; } ;;
+    esac
+    shift
+  done
+  [ -n "${LOG:-}" ] && echo "security $command -s $service -a $account" >> "$LOG"
+  item="$keychain/$service.$account"
+  case "$command" in
+    add-generic-password)
+      if [ -n "${LOCKED_KEYCHAIN:-}" ]; then
+        echo "security: SecKeychainItemCreateFromContent: User interaction is not allowed." >&2
+        return 1
+      fi
+      printf '%s' "$password" > "$item" ;;
+    find-generic-password)
+      if [ -n "${LOCKED_KEYCHAIN:-}" ]; then
+        echo "security: SecKeychainSearchCopyNext: User interaction is not allowed." >&2
+        return 36
+      fi
+      if [ ! -f "$item" ]; then
+        echo "security: The specified item could not be found in the keychain." >&2
+        return 44
+      fi
+      if [ -n "${READS_BACK_WRONG:-}" ]; then echo not-the-key; else cat "$item"; echo; fi ;;
+    delete-generic-password)
+      [ -f "$item" ] || return 44
+      rm -f "$item" ;;
+  esac
+}
+if [ "$1" = -i ]; then
+  while read -r line; do run $line; done
+  exit 0
+fi
+run "$@"
+""",
 }
 
 
@@ -226,6 +280,25 @@ class Computer:
         lines = self.keys.read_text().splitlines()
         return [line.split("=", 1)[1] for line in lines if line.startswith("ATLAS_VAULT_KEY=")]
 
+    @property
+    def keychain_item(self) -> Path:
+        """Where the stand-in `security` keeps the default profile's (~/.atlas) Vault key item."""
+        return self.keychain / f"{KEYCHAIN_SERVICE}.ATLAS_VAULT_KEY"
+
+    @property
+    def keychain(self) -> Path:
+        return Path(self.env["FAKES"]).parent / "keychain"
+
+    def keychain_key(self) -> str | None:
+        """The default profile's Vault key in the login Keychain, or None."""
+        return self.keychain_item.read_text() if self.keychain_item.exists() else None
+
+    def keychain_keys(self) -> dict[str, str]:
+        """Every Vault key the login Keychain holds, by its item's account."""
+        prefix = f"{KEYCHAIN_SERVICE}."
+        found = sorted(self.keychain.glob(prefix + "*")) if self.keychain.exists() else []
+        return {item.name.removeprefix(prefix): item.read_text() for item in found}
+
     def log(self) -> list[str]:
         path = Path(self.env["LOG"])
         return path.read_text().splitlines() if path.exists() else []
@@ -278,6 +351,7 @@ class Computer:
             text=True,
             timeout=HANG_GUARD,
             cwd=self.home,
+            start_new_session=True,
         )
 
     def install_where_nothing_reaps(self, *runs: list[str]) -> subprocess.CompletedProcess[str]:

@@ -109,7 +109,10 @@ def test_a_login_form_is_checked_shown_and_filled_and_its_values_go_nowhere_else
     fake_cloud_computer: FakeCloudComputer,
     isolated_home: Path,
     caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    # A profile with no Vault key: what is typed can only be used once.
+    monkeypatch.delenv("ATLAS_VAULT_KEY")
     caplog.set_level(logging.DEBUG)
     session, asked = _asked(fake_openai, rpc)
     [opened] = [r for r in fake_cloud_computer.requests if r.path == "/browser/navigate"]

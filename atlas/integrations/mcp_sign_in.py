@@ -29,7 +29,7 @@ rep's own address (n8n's) is registered with for that address alone: two reps' i
 one rep's two, never share a client.
 """
 
-import json
+import re
 from dataclasses import dataclass, replace
 from typing import Any, cast
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
@@ -40,7 +40,7 @@ from atlas import client_description, paths
 from atlas.credential_values import remember
 from atlas.integrations.json_shapes import json_object
 from atlas.integrations.oauth import OAuthError, SignedOut, lasting
-from atlas.integrations.tokens import Tokens, write_private
+from atlas.integrations.tokens import CredentialsShut, Tokens, read_private, write_private
 
 # The refusals of a refresh that mean the rep's sign-in, or the profile's registration, is gone.
 _SIGNED_OUT = frozenset({"invalid_grant", "invalid_client", "unauthorized_client"})
@@ -378,6 +378,17 @@ def _unnamed(server: McpServer) -> str | None:
     return urlunsplit(urlsplit(server.resource)._replace(query=""))
 
 
+def forget_registrations(provider: str) -> None:
+    """Delete every registration the profile keeps with `provider` (its own and each address's,
+    `paths.sign_in_registration`), once no connection needs it: a registration this Vault key
+    can't open would refuse every later sign-in, and the next one registers again."""
+    named = re.compile(rf"{re.escape(provider)}(-[0-9a-f]{{16}})?-registration\.json")
+    folder = paths.credentials_dir()
+    for kept in folder.glob(f"{provider}-*registration.json") if folder.is_dir() else ():
+        if named.fullmatch(kept.name):
+            kept.unlink(missing_ok=True)
+
+
 def _same_issuer(named: object, issuer: str) -> bool:
     """Whether a sign-in server's metadata names `issuer`: the same address, an empty path the
     same as `/` (RFC 3986's normalisation), and a trailing `/` of no matter, as Mercury's and
@@ -425,10 +436,13 @@ def _well_known(url: str, name: str) -> str:
 
 
 def _load(server: McpServer) -> _Registration | None:
-    """The profile's registration with the server; None when it has none."""
+    """The profile's registration with the server; None when it has none. Raises
+    CredentialsShut for one this Vault key can't open, which is not none."""
     try:
         kept = paths.sign_in_registration(server.provider, server.at)
-        stored = json_object(json.loads(kept.read_text()))
+        stored = json_object(read_private(kept))
+    except CredentialsShut:
+        raise
     except (FileNotFoundError, ValueError):
         return None
     clients, secrets = json_object(stored.get("clients")), json_object(stored.get("secrets"))

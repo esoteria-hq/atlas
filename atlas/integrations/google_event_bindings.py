@@ -1,12 +1,11 @@
 """Protected Google event bindings select accounts, products and bounded resources."""
 
-import json
 from dataclasses import asdict, dataclass
 from typing import Literal, cast
 from urllib.parse import urlsplit
 
 from atlas import paths
-from atlas.integrations.tokens import write_private
+from atlas.integrations.tokens import read_private, write_private
 from atlas.source_event_route import ROUTE
 
 type Product = Literal["gmail", "calendar", "drive"]
@@ -61,7 +60,7 @@ def load(route: str) -> Binding | None:
     if not ROUTE.fullmatch(route):
         return None
     try:
-        data = json.loads(_path(route).read_text())
+        data = read_private(_path(route))
         binding = Binding(
             data["connection_id"],
             cast(Product, data["product"]),
@@ -89,12 +88,13 @@ def for_connection(connection_id: str) -> list[tuple[str, Binding]]:
 
 def remove_connection(connection_id: str) -> None:
     """Every binding of the connection, with its channels, including one `load` no longer takes:
-    a Chat or Meet binding an older Atlas saved."""
+    a Chat or Meet binding an older Atlas saved. A file that won't open here (CredentialsShut) or
+    isn't JSON names no connection, so it stays."""
     from atlas.integrations.google_channel_bindings import for_route, remove
 
     for file in paths.credentials_dir().glob("google-event-*.json"):
         try:
-            saved: object = json.loads(file.read_text())
+            saved: object = read_private(file)
         except (OSError, ValueError):
             continue
         if (

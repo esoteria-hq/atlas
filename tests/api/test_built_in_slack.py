@@ -6,7 +6,6 @@ expires, whose tools work; the user's own token taking over a workspace and Conn
 it is removed; Esoteria's hosted client winning over the built-in one; and a sign-in the app
 relays from another computer sent on to the relay's port."""
 
-import json
 import re
 from collections.abc import Generator, Iterator
 from contextlib import contextmanager
@@ -22,6 +21,7 @@ from fastapi.testclient import TestClient
 from atlas.api.app import create_app
 from atlas.integrations.providers import Providers, providers_from_config
 from atlas.integrations.slack import SLACK_SCOPES
+from atlas.integrations.tokens import read_private
 from tests.api.rep_client import browser_beside, rep_client
 from tests.api.rpc import Rpc
 from tests.api.slack_cards import ESOTERIA, ROWAN, TEAM
@@ -146,7 +146,7 @@ def test_the_bounce_back_connects_by_the_client_id_and_verifier_with_no_secret(
         "rowan@example.com",
         "Esoteria",
     )
-    stored = json.loads((isolated_home / "credentials" / f"{connection['id']}.json").read_text())
+    stored = read_private(isolated_home / "credentials" / f"{connection['id']}.json")
     assert (stored["refresh_token"], stored["expires_at"]) == ("", None)
 
 
@@ -207,7 +207,7 @@ def test_the_users_own_token_takes_over_the_workspace_and_connect_stays_once_it_
     own_token = fake_slack.install(ESOTERIA, ROWAN)
 
     own = rpc.call("connector.own_app.connect", {"provider": "slack", "token": own_token})
-    stored = json.loads((isolated_home / "credentials" / f"{built['id']}.json").read_text())
+    stored = read_private(isolated_home / "credentials" / f"{built['id']}.json")
     rpc.call("connection.remove", {"connection_id": built["id"]})
     slack = _slack(rpc)
     _, again = _consent(rpc)

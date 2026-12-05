@@ -26,6 +26,7 @@ from evals.automationbench.salesforce import Salesforce
 from evals.automationbench.slack import Slack
 from evals.automationbench.transport import BenchTransport, Call
 from evals.automationbench.world import Simulation, Task
+from evals.runner import vault_key
 from tests.api.google_accounts import connect_google
 from tests.api.rep_client import browser_beside, rep_client
 from tests.api.rpc import Rpc
@@ -105,6 +106,7 @@ def run_task(
 
     with tempfile.TemporaryDirectory(prefix="atlas-automationbench-") as home:
         os.environ["ATLAS_HOME"] = home
+        os.environ["ATLAS_VAULT_KEY"] = vault_key()
         paths.config_file().write_text("timezone: UTC\n")
         google, salesforce, slack = FakeGoogle(), FakeSalesforce(clock), FakeSlack(clock)
         user = task.user_address

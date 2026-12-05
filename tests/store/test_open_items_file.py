@@ -220,3 +220,25 @@ def test_a_check_after_a_deadline_the_user_still_owes_is_refused() -> None:
 def test_a_check_after_a_deadline_is_kept_otherwise(move: str, now: float) -> None:
     parsed = open_items_file.parse(TARTU.format(move=move, check="2026-10-27 10:20"), now=now)
     assert parsed.values["check_at"] == datetime(2026, 10, 27, 10, 20, tzinfo=UTC).timestamp()
+
+
+def test_a_write_that_starts_while_another_is_replacing_its_files_spoils_neither(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    with closing(connect()) as database, closing(connect()) as engines:
+        item = added(database)
+        replace = open_items_file.os.replace
+        interleaved: list[bool] = []
+
+        def another_write_first(staged: str, path: str) -> None:
+            if not interleaved:
+                interleaved.append(True)
+                open_items_file.write(engines)
+            replace(staged, path)
+
+        monkeypatch.setattr(open_items_file.os, "replace", another_write_first)
+        open_items_file.write(database)
+
+    assert interleaved
+    assert f"(id: {item.id})" in paths.open_items_file().read_text()
+    assert not list(paths.open_items_file().parent.glob("*.tmp"))

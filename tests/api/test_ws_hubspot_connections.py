@@ -2,13 +2,13 @@
 rep's own HubSpot user, one connection per account and user, listing it with its account, and
 removing it (Atlas signed out at HubSpot first)."""
 
-import json
 from pathlib import Path
 from urllib.parse import parse_qsl, urlsplit
 
 from fastapi.testclient import TestClient
 
 from atlas.integrations.hubspot_scopes import OPTIONAL_SALES_SCOPES
+from atlas.integrations.tokens import read_private
 from tests.api.rpc import Rpc
 from tests.fakes.fake_hubspot import CLIENT_ID, CLIENT_SECRET, FakeHubSpot, HubSpotUser
 
@@ -110,7 +110,7 @@ def test_coming_back_from_hubspot_connects_the_reps_own_hubspot_user(
         "notice": None,
         "connected_by": None,
     }
-    stored = json.loads((isolated_home / "credentials" / f"{connection['id']}.json").read_text())
+    stored = read_private(isolated_home / "credentials" / f"{connection['id']}.json")
     assert (stored["access_token"], stored["refresh_token"]) == (
         "hubspot-access-1",
         "hubspot-refresh-1",

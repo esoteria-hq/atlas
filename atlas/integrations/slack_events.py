@@ -5,14 +5,13 @@ The gateway's one app-wide route serves every workspace, so a Profile keeps one 
 and Slack account, named by its key `<route>-<connection id>`.
 """
 
-import json
 import re
 from dataclasses import asdict, dataclass, replace
 from typing import Any, cast
 
 from atlas import paths
 from atlas.integrations.slack_web import is_channel_id
-from atlas.integrations.tokens import write_private
+from atlas.integrations.tokens import read_private, write_private
 from atlas.source_event_route import ROUTE
 
 _KEY = re.compile(ROUTE.pattern + r"-[0-9a-f]{32}")
@@ -69,7 +68,7 @@ def load(bound: str) -> Binding | None:
     if not _KEY.fullmatch(bound):
         return None
     try:
-        raw: object = json.loads(_path(bound).read_text())
+        raw: object = read_private(_path(bound))
         if not isinstance(raw, dict):
             return None
         value = cast(dict[str, Any], raw)
