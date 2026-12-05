@@ -311,8 +311,9 @@ async def publish_repository(args: JsonObject, context: ToolContext) -> str:
         )
     if job.place == MAC:
         return tool_error(
-            "A new project on the user's Mac stays in its folder there; publishing it from the Mac"
-            " isn't offered. Tell the user plainly."
+            "Atlas can't publish a new project on a Mac: it stays in its folder there (its card's"
+            " Open shows it), where the user can publish it with"
+            " `gh repo create --private --source . --push`. Tell the user plainly."
         )
     if not job.ended:
         return tool_error("It is still working: publish it once its run has ended.")

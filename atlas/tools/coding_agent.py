@@ -102,7 +102,11 @@ def _launch_said(own: Own) -> str:
 
 
 # A new project on a Mac stays in its folder: publish_repository is the cloud computer's alone.
-_STAYS_ON_A_MAC = " A new_repo job on a Mac stays in its folder there, with nothing to publish."
+_STAYS_ON_A_MAC = (
+    " Atlas can't publish a new_repo job's project on a Mac: it stays in its folder there (its"
+    " card's Open shows it), where the user can publish it with"
+    " `gh repo create --private --source . --push`."
+)
 
 _LAUNCH = (
     "start a new coding job. Requires prompt and one of: repo (a GitHub Repository the user picked"
