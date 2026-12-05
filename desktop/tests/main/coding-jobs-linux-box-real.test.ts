@@ -11,6 +11,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -19,9 +20,12 @@ import {
 import { createServer, type Server } from "node:net";
 import { tmpdir, userInfo } from "node:os";
 import { basename, dirname, join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { bubblewrap, realBubblewrap } from "../../src/main/coding-jobs/bubblewrap";
-import { linuxBoxArgs, realLook } from "../../src/main/coding-jobs/linux-box";
+import type { CodingJobPorts } from "../../src/main/coding-jobs/jobs";
+import { linuxBoxArgs, linuxJobBox, realLook } from "../../src/main/coding-jobs/linux-box";
+import { JOB, mac, START, stopRunners, until } from "./coding-jobs-mac";
+import { stillRunning } from "./processes";
 
 const found = process.platform === "linux" ? bubblewrap(realBubblewrap)() : null;
 const BWRAP = found && "bwrap" in found ? found.bwrap : "";
@@ -256,5 +260,72 @@ describe.runIf(usable)("a coding job's box on this Linux computer", { timeout: 3
     }
 
     expect(running()).toBe("");
+  });
+});
+
+describe.runIf(usable)("a coding job's Stop on this Linux computer", { timeout: 30_000 }, () => {
+  afterEach(stopRunners);
+
+  /** The app's Linux box, with the test's own folder bound in writable: its pretend programs and
+   * the notes they leave are there, which the Mac's box writes as a temporary folder. */
+  const linuxBoxed = ({
+    home,
+    scratch,
+  }: {
+    home: string;
+    scratch: string;
+  }): CodingJobPorts["box"] => {
+    const box = linuxJobBox(
+      { home, accountHome: home, atlasFolders: [join(home, ".atlas")], programs: [] },
+      () => ({ bwrap: BWRAP }),
+    );
+    return {
+      ...box,
+      around: (job) => {
+        const boxed = box.around(job);
+        return "refused" in boxed
+          ? boxed
+          : { ...boxed, args: [...boxed.args.slice(0, -1), "--bind", scratch, scratch, "--"] };
+      },
+    };
+  };
+
+  /** The process on this computer whose id in the job's box is `boxed`, of the job whose notes
+   * are in `scratch`. */
+  const outsideId = (scratch: string, boxed: number): number | null => {
+    for (const name of readdirSync("/proc").filter((each) => /^\d+$/.test(each))) {
+      try {
+        const environment = readFileSync(`/proc/${name}/environ`, "utf8");
+        const ids = /^NSpid:\s+(.*)$/m.exec(readFileSync(`/proc/${name}/status`, "utf8"))?.[1];
+        const inBox = ids?.trim().split(/\s+/).map(Number);
+        if (
+          environment.includes(`FAKE_AGENT_CHILD=${join(scratch, "child.pid")}`) &&
+          inBox &&
+          inBox.length > 1 &&
+          inBox.at(-1) === boxed
+        ) {
+          return Number(name);
+        }
+      } catch {
+        // Gone, or not the user's.
+      }
+    }
+    return null;
+  };
+
+  it("ends with the job a process it started that left its group and its parent, with no strays looked for", async () => {
+    const { scratch, runner, ended } = mac("detach", { box: linuxBoxed });
+    await runner.handlers["coding.start"](START);
+    const notes = join(scratch, "child.pid");
+    await until(() => existsSync(notes) && readFileSync(notes, "utf8").trim() !== "");
+    const detached = outsideId(scratch, Number(readFileSync(notes, "utf8")));
+    expect(detached).not.toBeNull();
+    expect(await stillRunning(detached ?? 0, 100)).toBe(true);
+
+    const stopped = await runner.handlers["coding.stop"]({ job_id: JOB });
+
+    expect(stopped.state).toBe("stopped");
+    expect(await stillRunning(detached ?? 0)).toBe(false);
+    expect(ended.map((each) => each.state)).toEqual(["stopped"]);
   });
 });

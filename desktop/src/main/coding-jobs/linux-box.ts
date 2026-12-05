@@ -9,6 +9,8 @@ import { join } from "node:path/posix";
 import type { MacCodingAgent } from "../../contract/generated";
 import { offLimitsOn, offLimitsRoots, SECRETS } from "../mac-files/off-limits";
 import { type JobBoxPlaces, type ProjectGit, REPOSITORY, STATE } from "./box";
+import { type Bubblewrap, bubblewrap, realBubblewrap } from "./bubblewrap";
+import type { JobBox } from "./jobs";
 
 export interface LinuxBoxPlaces extends Omit<JobBoxPlaces, "temp"> {
   /** The PATH the job's commands get. */
@@ -21,6 +23,25 @@ export interface Look {
   found(path: string): { real: string; folder: boolean } | null;
   /** The names in a folder. */
   names(folder: string): string[];
+}
+
+/** A Linux computer's box for coding jobs: bubblewrap's, or the refusal saying why there is none.
+ * Killing bubblewrap ends every process the job started in its box, whatever left its process
+ * group, as the box's processes live in a pid namespace of its own. */
+export function linuxJobBox(
+  fixed: Pick<LinuxBoxPlaces, "home" | "accountHome" | "atlasFolders" | "programs">,
+  ready: () => Bubblewrap = bubblewrap(realBubblewrap),
+  look: Look = realLook,
+): JobBox {
+  return {
+    around: ({ folder, agent, temp, project, path }) => {
+      const found = ready();
+      if ("refused" in found) return found;
+      const places = { ...fixed, folder, agent, ownTemp: temp, project, path };
+      return { program: found.bwrap, args: linuxBoxArgs(places, look) };
+    },
+    holdsAll: true,
+  };
 }
 
 /** The computer as it is. */

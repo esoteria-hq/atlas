@@ -9,7 +9,7 @@
 // is told of (`../glances`).
 import { execFile } from "node:child_process";
 import { realpathSync } from "node:fs";
-import { homedir, tmpdir, userInfo } from "node:os";
+import { homedir, platform as hostPlatform, tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import { app, net, powerMonitor, shell } from "electron";
 import type { DeviceAsk, DeviceRefusalCode, FilesOpenParams } from "../../contract/generated";
@@ -32,6 +32,7 @@ import { watchOnline } from "./online";
 import { boxShellOf, macShell, shellOf, stopTree } from "../mac-commands/shell";
 import { hasSandboxExec } from "../mac-commands/run";
 import { jobBoxProfile } from "../coding-jobs/box";
+import { linuxJobBox } from "../coding-jobs/linux-box";
 import { CODING_JOBS_FOLDER, macCodingJobs } from "../coding-jobs/jobs";
 import { codingSkillsFolder } from "../coding-jobs/skills";
 import { installedOpenCode, thisMachine } from "../coding-jobs/opencode-install";
@@ -125,26 +126,45 @@ export async function startDeviceLine({
               fetch: async (url) => new Uint8Array(await (await net.fetch(url)).arrayBuffer()),
               untar,
             }),
-          box: (folder, agent, temp, project) =>
-            hasSandboxExec()
-              ? {
-                  program: "/usr/bin/sandbox-exec",
-                  args: [
-                    "-p",
-                    jobBoxProfile({
-                      folder: realpathSync(folder),
-                      home,
-                      accountHome,
-                      atlasFolders: [app.getPath("userData"), atlasHome()].map(realOrAsIs),
-                      programs: [realOrAsIs(openCodeFolder)],
-                      temp: realpathSync(tmpdir()),
-                      ownTemp: temp,
-                      agent,
-                      project,
-                    }),
-                  ],
-                }
-              : null,
+          box:
+            hostPlatform() === "linux"
+              ? linuxJobBox({
+                  home,
+                  accountHome,
+                  atlasFolders: [
+                    app.getPath("userData"),
+                    atlasHome(),
+                    join(home, CODING_JOBS_FOLDER),
+                  ].map(realOrAsIs),
+                  programs: [realOrAsIs(openCodeFolder)],
+                })
+              : {
+                  around: ({ folder, agent, temp, project }) =>
+                    hasSandboxExec()
+                      ? {
+                          program: "/usr/bin/sandbox-exec",
+                          args: [
+                            "-p",
+                            jobBoxProfile({
+                              // Not made yet when a job's start is checked.
+                              folder: realOrAsIs(folder),
+                              home,
+                              accountHome,
+                              atlasFolders: [app.getPath("userData"), atlasHome()].map(realOrAsIs),
+                              programs: [realOrAsIs(openCodeFolder)],
+                              temp: realpathSync(tmpdir()),
+                              ownTemp: temp,
+                              agent,
+                              project,
+                            }),
+                          ],
+                        }
+                      : {
+                          refused:
+                            "This Mac has no sandbox-exec to seal a coding job in, so the job didn't start.",
+                        },
+                  holdsAll: false,
+                },
           skills: codingSkillsFolder({
             packaged: app.isPackaged,
             resources: process.resourcesPath,

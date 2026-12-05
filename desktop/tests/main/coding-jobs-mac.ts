@@ -4,6 +4,7 @@
 // when a test asks, a Project folder of the user's (coding-jobs-project.test.ts).
 import { execFileSync } from "node:child_process";
 import {
+  existsSync,
   chmodSync,
   mkdirSync,
   mkdtempSync,
@@ -447,14 +448,13 @@ function madeProject(home: string, github: string, origin: "github" | "other" | 
 }
 
 /** The job's box as the app makes it, around the test Mac's shell. */
-export const boxed =
-  ({ home }: { home: string }): CodingJobPorts["box"] =>
-  (folder, agent, temp) => ({
+export const boxed = ({ home }: { home: string }): CodingJobPorts["box"] => ({
+  around: ({ folder, agent, temp }) => ({
     program: "/usr/bin/sandbox-exec",
     args: [
       "-p",
       jobBoxProfile({
-        folder: realpathSync(folder),
+        folder: existsSync(folder) ? realpathSync(folder) : folder,
         home,
         accountHome: home,
         atlasFolders: [join(home, ".atlas")],
@@ -464,7 +464,9 @@ export const boxed =
         agent,
       }),
     ],
-  });
+  }),
+  holdsAll: false,
+});
 
 export const START: CodingStartParams = {
   job_id: JOB,
