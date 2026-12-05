@@ -20,7 +20,7 @@ stops before the merge), none of the grant below applies.
   model with the keys `verify-atlas up` loads (a few cents a run), screenshots, the built app on
   this Mac.
 
-It does not cover: deploying or releasing (`scripts/deploy`, a desktop tag, the server), anything
+It does not cover: deploying or releasing (`scripts/release.py`, a desktop tag), anything
 in production, a kept `verify-atlas` profile's real accounts (a yes on a card there reaches real
 people), deleting data, pushing to `main` or to any other branch, closing or editing other PRs,
 or getting around branch protection (`--admin`). Those go through **Asking** below.
@@ -32,7 +32,7 @@ agents that didn't write it. The steps below are each item's.
 
 Keep working from step 1 to step 7. Ending your turn while CI runs stops the work, because
 nobody prompts you again: wait with the watcher (step 5). In this worktree, run each git command
-alone with literal arguments (`AGENTS.md`, Shell).
+alone with literal arguments.
 
 1. **Restate the goal.** Write the user's goal, the problem behind it and the smallest change you
    expect to meet it. If the evidence rules out what they asked for, show it and stop (Asking).

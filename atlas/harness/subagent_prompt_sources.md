@@ -33,8 +33,8 @@ section first, bullets after one opening sentence).
   (money, a promise or deadline at risk, a reply that never came), add it at the end with its
   source; don't act on it."
 - **Irreversible and externally visible actions** (executor, readonly too): the list leaves out
-  creating or updating a ticket, since a requested issue edit is ordinary work in Atlas
-  (AGENTS.md, Invariants), and says "outside your cloud computer". Then: "You have no tool that
+  creating or updating a ticket, since a requested issue edit is ordinary work in Atlas, and says
+  "outside your cloud computer". Then: "You have no tool that
   sends, posts, purchases or shares, so those always come back as drafts." and, unless readonly,
   "An ordinary edit the user asked for, such as updating their own CRM record, an issue or a
   private calendar entry, is yours to make: its tool checks the change is covered by what the user
