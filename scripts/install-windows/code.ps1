@@ -13,11 +13,20 @@ $Python = "cpython-3.12-windows-x86_64-none"
 $GitVersion = "2.56.1"
 $GitUrl = "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.1/MinGit-2.56.1-64-bit.zip"
 $GitSha256 = "4a92850b6e917da4fd010669b614b55dccf5b0ec333a534cc4be4700dfefdafd"
-# Microsoft's Visual C++ runtime DLLs, as the msvc-runtime wheel carries them: onnxruntime (which
-# markitdown's file-type check loads) needs msvcp140.dll, which Python doesn't bring and a PC
-# without the runtime installed lacks. Putting them beside Python needs no admin rights.
-$RuntimeUrl = "https://files.pythonhosted.org/packages/98/33/be9ef68901200813fc174a06758b4ae48ca4eb58fa783280dd879d5fd048/msvc_runtime-14.51.36231-cp312-cp312-win_amd64.whl"
-$RuntimeSha256 = "89f70d1a37bb64164cdb09d02dd82d6b1400e1310be2995b4ed5a9f23efe2222"
+# Microsoft's Visual C++ runtime, which the user's PC fetches from Microsoft as it installs: Atlas
+# carries none of it. onnxruntime (which markitdown's file-type check loads) imports msvcp140.dll
+# and msvcp140_1.dll, which Python doesn't bring and a PC without the runtime installed lacks;
+# Python brings vcruntime140.dll and vcruntime140_1.dll. The address is the x64 permalink on
+# Microsoft's "Latest supported Visual C++ Redistributable downloads" page. It always serves the
+# newest, so what it serves is checked by Microsoft's signature and a version floor, not a hash.
+$RuntimeUrl = "https://aka.ms/vc14/vc_redist.x64.exe"
+$RuntimeFiles = @("msvcp140.dll", "msvcp140_1.dll")
+# Microsoft: a program needs a runtime at least as new as the build tools that built it, and since
+# 14.40 (Visual Studio 2022 17.10) a program's std::mutex crashes on an older msvcp140. A Python
+# home whose copy is older gets Microsoft's newest; raising this refreshes every install's copy.
+$RuntimeFloor = [version]"14.40"
+# Microsoft Root Certificate Authority 2010 and 2011, the roots Microsoft's own files chain to.
+$MicrosoftRoots = @("3B1EFD3A66EA28B16697394703A72CA340A05BD5", "8F43288AD272F3103B6FB1428485EA3014C0BCFE")
 
 function Invoke-Atlas([string[]]$Arguments, [switch]$Secret) {
   return Invoke-Program $script:Atlas $Arguments -Directory $script:AtlasHome -Secret:$Secret `
@@ -136,24 +145,160 @@ function Get-Packages {
   Get-Git
 }
 
-# The runtime DLLs Python's home lacks, put there: Windows looks in the running program's own
-# folder before System32, so every package's library finds them, whether the PC has the runtime
-# installed or not. Python's own vcruntime140 files are kept.
+# The runtime files Python's home lacks, or holds older than the floor, put there from Microsoft's
+# download: Windows looks in the running program's own folder before System32, so every package's
+# library finds them, whether the PC has the runtime installed or not, and no admin rights are
+# needed. Python's own vcruntime140 files are kept.
 function Add-VcRuntime {
   $homes = @(Get-ChildItem -Directory "$($script:InstallDir)\python" -ErrorAction SilentlyContinue |
     Where-Object { -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -and (Test-Path "$($_.FullName)\python.exe") })
-  $lacking = @($homes | Where-Object { -not (Test-Path "$($_.FullName)\msvcp140.dll") })
+  $lacking = @($homes | Where-Object {
+    $dll = "$($_.FullName)\msvcp140.dll"
+    -not (Test-Path $dll) -or (Get-FileVersion $dll) -lt $RuntimeFloor
+  })
   if ($lacking.Count -eq 0) { return }
   $scratch = "$($script:InstallDir)\python\.fetching-runtime"
-  $problem = Get-PinnedZip $RuntimeUrl $RuntimeSha256 $scratch
-  if ($problem) { Fail 7 "couldn't get the Visual C++ runtime: $problem." }
-  $dlls = @(Get-ChildItem "$scratch\unpacked\*.data\data\*.dll")
+  Remove-Folder $scratch
+  New-Folder $scratch
+  $problem = Get-VcRuntime $scratch
+  if ($problem) {
+    Remove-Folder $scratch
+    Fail 7 "couldn't get the Visual C++ runtime from Microsoft: $problem."
+  }
   foreach ($pythonHome in $lacking) {
-    foreach ($dll in $dlls) {
-      if (-not (Test-Path "$($pythonHome.FullName)\$($dll.Name)")) { Copy-Item $dll.FullName $pythonHome.FullName }
-    }
+    foreach ($name in $RuntimeFiles) { Copy-Item -Force "$scratch\runtime\$name" $pythonHome.FullName }
   }
   Remove-Folder $scratch
+}
+
+# Microsoft's redistributable downloaded into $Scratch and the runtime files taken out of it into
+# $Scratch\runtime without running it, each checked as Microsoft's at the floor or newer. Returns
+# nothing once they are there, else what went wrong.
+function Get-VcRuntime([string]$Scratch) {
+  $bundle = "$Scratch\vc_redist.x64.exe"
+  if (-not (Save-Download $RuntimeUrl $bundle)) { return "it didn't download from $RuntimeUrl" }
+  if (-not (Test-Microsoft $bundle)) { return "what $RuntimeUrl served isn't signed by Microsoft, so none of it was kept" }
+  Add-Log "Microsoft's redistributable $(Get-FileVersion $bundle) from $RuntimeUrl`n"
+  $problem = Expand-Bundle $bundle "$Scratch\bundle"
+  if ($problem) { return $problem }
+  $problem = Expand-RuntimeFiles "$Scratch\bundle" "$Scratch\runtime"
+  if ($problem) { return $problem }
+  foreach ($name in $RuntimeFiles) {
+    $problem = Get-RuntimeFileProblem "$Scratch\runtime\$name" $RuntimeFloor
+    if ($problem) { return $problem }
+  }
+  return ""
+}
+
+# Why $Path isn't Microsoft's runtime file at $Floor or newer, or nothing when it is.
+function Get-RuntimeFileProblem([string]$Path, [version]$Floor) {
+  $name = Split-Path -Leaf $Path
+  if (-not (Test-Path -LiteralPath $Path)) { return "Microsoft's redistributable has no $name" }
+  if (-not (Test-Microsoft $Path)) { return "the $name in Microsoft's redistributable isn't signed by Microsoft" }
+  $version = Get-FileVersion $Path
+  if ($version -lt $Floor) { return "Microsoft's $name is $version, older than the $Floor Atlas needs" }
+  return ""
+}
+
+# A file's version from its version resource, 0.0.0.0 when it has none.
+function Get-FileVersion([string]$Path) {
+  $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($Path)
+  return New-Object Version $info.FileMajorPart, $info.FileMinorPart, $info.FileBuildPart, $info.FilePrivatePart
+}
+
+# Whether $Path carries a valid Authenticode signature that chains to one of Microsoft's roots.
+function Test-Microsoft([string]$Path) {
+  $signature = Get-AuthenticodeSignature -LiteralPath $Path
+  if ($signature.Status -ne "Valid") {
+    Add-Log "$Path is not validly signed: $($signature.Status)`n"
+    return $false
+  }
+  $chain = New-Object Security.Cryptography.X509Certificates.X509Chain
+  $chain.ChainPolicy.RevocationMode = "NoCheck"
+  [void]$chain.Build($signature.SignerCertificate)
+  $root = $chain.ChainElements[$chain.ChainElements.Count - 1].Certificate
+  if ($MicrosoftRoots -contains $root.Thumbprint) { return $true }
+  Add-Log "$Path is signed under $($root.Subject), not Microsoft's root`n"
+  return $false
+}
+
+# The redistributable is a WiX Burn bundle whose packages are cabinets inside it; its own /layout
+# copies only the bundle itself. Burn's .wixburn section gives the stub's size, the engine's
+# original signature and each container's size. The first container (Burn's manifest) follows
+# the stub; the attached ones follow that signature, as Burn itself finds them. Unpacks the
+# first into $Folder\ux and the next into $Folder\attached with Windows's expand.exe.
+function Expand-Bundle([string]$Bundle, [string]$Folder) {
+  $bytes = [IO.File]::ReadAllBytes($Bundle)
+  $pe = [BitConverter]::ToInt32($bytes, 0x3C)
+  $sections = [BitConverter]::ToUInt16($bytes, $pe + 6)
+  $table = $pe + 24 + [BitConverter]::ToUInt16($bytes, $pe + 20)
+  $burn = -1
+  for ($i = 0; $i -lt $sections; $i++) {
+    if ([Text.Encoding]::ASCII.GetString($bytes, $table + 40 * $i, 8).TrimEnd([char]0) -eq ".wixburn") {
+      $burn = [BitConverter]::ToInt32($bytes, $table + 40 * $i + 20)
+    }
+  }
+  $unknown = "Microsoft's redistributable isn't the Burn bundle Atlas knows how to unpack"
+  if ($burn -lt 0 -or [BitConverter]::ToUInt32($bytes, $burn) -ne 0x00F14300) { return $unknown }
+  $stub = [BitConverter]::ToUInt32($bytes, $burn + 24)
+  $signatureEnd = [BitConverter]::ToUInt32($bytes, $burn + 32) + [BitConverter]::ToUInt32($bytes, $burn + 36)
+  $format = [BitConverter]::ToUInt32($bytes, $burn + 40)
+  $containers = [BitConverter]::ToUInt32($bytes, $burn + 44)
+  if ($format -ne 1 -or $containers -lt 2 -or $signatureEnd -eq 0) { return $unknown }
+  $places = @(
+    @{ Name = "ux"; Offset = $stub; Size = [BitConverter]::ToUInt32($bytes, $burn + 48) },
+    @{ Name = "attached"; Offset = $signatureEnd; Size = [BitConverter]::ToUInt32($bytes, $burn + 52) })
+  foreach ($place in $places) {
+    if ($place.Offset + $place.Size -gt $bytes.Length -or
+      [Text.Encoding]::ASCII.GetString($bytes, $place.Offset, 4) -ne "MSCF") { return $unknown }
+    $cab = "$Folder\$($place.Name).cab"
+    New-Folder "$Folder\$($place.Name)"
+    $stream = [IO.File]::Create($cab)
+    try { $stream.Write($bytes, $place.Offset, $place.Size) } finally { $stream.Dispose() }
+    $result = Invoke-Program "$env:SystemRoot\System32\expand.exe" @("-F:*", $cab, "$Folder\$($place.Name)")
+    if ($result.Code -ne 0) { return "expand.exe couldn't unpack Microsoft's redistributable" }
+  }
+  return ""
+}
+
+# $RuntimeFiles from the x64 runtime package in an unpacked bundle ($Bundle\ux, $Bundle\attached)
+# into $Folder. Burn's manifest names each attached payload; the package's MSI names each file's
+# key in its cabinet, read through Windows Installer's own COM object, which installs nothing; and
+# expand.exe takes those files out of the cabinet. msiexec's administrative install would do the
+# same, but it waits on any other install and shows a dialog for an argument it can't read.
+function Expand-RuntimeFiles([string]$Bundle, [string]$Folder) {
+  $manifest = [xml](Get-Content -Raw -LiteralPath "$Bundle\ux\0")
+  $payloads = @($manifest.BurnManifest.Payload | Where-Object { $_.Packaging -eq "embedded" -and $_.Container -ne "WixUXContainer" })
+  $msi = @($payloads | Where-Object { (Split-Path -Leaf $_.FilePath) -eq "vc_runtimeMinimum_x64.msi" })
+  if ($msi.Count -ne 1) { return "Microsoft's redistributable has no x64 runtime package" }
+  $package = Split-Path $msi[0].FilePath
+  $cab = @($payloads | Where-Object { (Split-Path $_.FilePath) -eq $package -and $_.FilePath -like "*.cab" })
+  if ($cab.Count -ne 1) { return "Microsoft's x64 runtime package has no single cabinet" }
+  $keys = @{}
+  try {
+    $installer = New-Object -ComObject WindowsInstaller.Installer
+    $database = $installer.GetType().InvokeMember("OpenDatabase", "InvokeMethod", $null, $installer, @("$Bundle\attached\$($msi[0].SourcePath)", 0))
+    $view = $database.GetType().InvokeMember("OpenView", "InvokeMethod", $null, $database, @("SELECT ``File``, ``FileName`` FROM ``File``"))
+    [void]$view.GetType().InvokeMember("Execute", "InvokeMethod", $null, $view, $null)
+    while ($row = $view.GetType().InvokeMember("Fetch", "InvokeMethod", $null, $view, $null)) {
+      $name = ($row.GetType().InvokeMember("StringData", "GetProperty", $null, $row, 2) -split '\|')[-1]
+      $keys[$name] = $row.GetType().InvokeMember("StringData", "GetProperty", $null, $row, 1)
+    }
+    [void]$view.GetType().InvokeMember("Close", "InvokeMethod", $null, $view, $null)
+  } catch {
+    Add-Log "couldn't read Microsoft's runtime package: $($_.Exception.Message)`n"
+    return "Windows Installer couldn't read Microsoft's runtime package"
+  }
+  New-Folder $Folder
+  foreach ($name in $RuntimeFiles) {
+    if (-not $keys[$name]) { return "Microsoft's x64 runtime package has no $name" }
+    $result = Invoke-Program "$env:SystemRoot\System32\expand.exe" @("-F:$($keys[$name])", "$Bundle\attached\$($cab[0].SourcePath)", $Folder)
+    if ($result.Code -ne 0 -or -not (Test-Path -LiteralPath "$Folder\$($keys[$name])")) {
+      return "expand.exe couldn't take $name out of Microsoft's runtime package"
+    }
+    Move-Item -LiteralPath "$Folder\$($keys[$name])" "$Folder\$name"
+  }
+  return ""
 }
 
 # MinGit in Atlas's own folder, fetched once and checked by SHA-256. Windows finds a program the
