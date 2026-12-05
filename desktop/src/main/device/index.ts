@@ -165,6 +165,7 @@ export async function startDeviceLine({
     process.platform === "darwin" || process.platform === "linux"
       ? projectFolders({
           home,
+          platform: process.platform,
           offLimits: offLimitsToJobs,
           // Linux keeps none of the home folder's folders from Atlas, as macOS does.
           access: (folder) =>
