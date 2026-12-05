@@ -256,7 +256,7 @@ async def publish(
 ) -> JobRepository:
     """Raises NotPushed for a push the rules or GitHub refuse; ProviderError when GitHub didn't
     answer, to be tried again."""
-    line = github_work.scoped(github.connection(using, job.connection_id), job.repository_id)
+    line = github_work.scoped(github_work.connection(using, job.connection_id), job.repository_id)
     try:
         await github.repository(line, job.repository_id)
     except ProviderError as error:
