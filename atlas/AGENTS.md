@@ -1,74 +1,12 @@
 # atlas/: the engine
 
-The rules every change to the engine keeps, a checklist for a change to the profile database, then
-a map: one line per topic, naming the file that holds its detail. Read the rules before you touch
-engine code, and open the topic's file before you change that topic. The tools, the harness and
-the API have guides of their own (`atlas/tools/AGENTS.md`, `atlas/harness/AGENTS.md`,
-`atlas/api/AGENTS.md`).
-
-## Where shared work goes
-
-No check holds these; review does.
-
-- Side calls outside any run (offer replies, page suggestions, the day's starters, write-up
-  parts) reach the model through the engine's one `SideModel` (`Accounts.side_model`, built in
-  `api.app` on the transport that holds the profile's database, so a call takes the user's own
-  model key) and ask for strict JSON read back as data through `atlas.strict_json`.
-- Supported binary-file reading belongs to `integrations.file_text`, shared by every Atlas feature
-  that needs file contents (connections, chat, Compose and cloud-computer read_file). Call it
-  through `asyncio.to_thread` from async code.
-- The endings of the kinds of file Atlas reads beyond pictures, audio and Office (data, web pages,
-  code, notebooks, email files) are one table, `atlas.file_kinds`, which the message files'
-  `KINDS`, the common reader's endings and a published file's preview all read.
-- Who the user is comes from `store.own_addresses`, the one place that knows who the user is
-  (`of_the_user`). Discovery, the envelope reader and the list of people to read all ask it, so the
-  user is never a contact.
-
-## Who changes the user's memory and the Rolodex
-
-- Only runs the user's own words started (a chat, Compose, their discussion of a card, the wake
-  their press on a chat card starts) write the memory files (`USER.md`, `MEMORY.md`) with full
-  edit, and the memory upkeep from those runs' words; every other run's saves wait in Heard
-  (`docs/adr/2026-10-30-who-may-change-memory.md`,
-  `docs/adr/2026-11-16-a-press-on-a-chat-card-carries-the-users-own-run-on.md`).
-- The model writes every Rolodex file, but only in a run the user's own words started (chat,
-  Compose, their discussion of a card) or a reading: every other run leaves a Rolodex note
-  (`store.rolodex_notes`), and each reading is handed the notes waiting
-  (`docs/adr/2026-10-30-only-the-users-own-runs-and-the-reading-write-rolodex-pages.md`). A
-  reading writes into its held copy, which its check corrects before it lands
-  (`docs/adr/2026-11-25-a-rolodex-readings-changes-are-checked-before-they-land.md`).
-
-## Tests
-
-- Tests live in `tests/`, mirroring `atlas/` (`atlas/api/app.py` → `tests/api/test_app*.py`).
-  They assert behaviour through a module's public interface: inputs in, observable results out.
-- An unrouted reply scripted on the fake OpenAI (`tests/fakes/fake_openai.py`) first waits for
-  the runs already due (`tests/fakes/runs_due.py`), so never script one inside a transaction of
-  your own: the engine can't make the passes that wait needs.
-- `tests/test_waits_fail_only_on_a_hang.py` can't tell a bare `time.sleep` before an assert from a
-  quiet window, so that one is on the writer.
-
-## A change to the profile database
-
-Only review holds these; the checks hold the rest of a change to the database, each failure
-naming its fix. The database in full: `docs/guides/engine/store.md`.
-
-1. Migrations expand, then contract (`CODING_STANDARDS.md`): the release before must still run on
-   the migrated database.
-2. A rebuild keeps every column and CHECK value the migrations named before it gave the table,
-   whichever branch wrote them: no check but for `usage`, `approvals` and `connections`, whose
-   tests hold the last rebuild to the code.
-3. Writes that must land together go in `with transaction(connection):`, which nests.
-4. The migrations a start runs finish within five minutes, or ping systemd's watchdog meanwhile:
-   the Linux service `scripts/install.sh` writes counts from the start (`WatchdogSec=5min`) and
-   restarts an engine still migrating, whose migration then starts over
-   (`docs/adr/2026-11-25-an-atlas-that-cant-reach-out-restarts.md`).
+This guide is a map: one line per topic, naming the file that holds its detail.
 
 ## Map
 
 Each topic's detail, moved from this guide unchanged, so a code path there that doesn't start at
 the repo root (`store/vault.py`, `api/rounds.py`) is under `atlas/`. `rg -l '<name>'
-docs/guides/engine`, by a module's or a GLOSSARY word's name, finds its topic.
+docs/guides/engine`, by a module's name, finds its topic.
 
 - `docs/guides/engine/pyproject.md`: the import layers, the clock rule (TID251 and its
   exemptions) and dependency bounds.
@@ -156,9 +94,3 @@ docs/guides/engine`, by a module's or a GLOSSARY word's name, finds its topic.
   worth on its deal, totals and results shown.
 - `docs/guides/engine/vault.md`: the Vault's sealing and key, entries and logins, fill references,
   generated passwords, Secure Form saves, and what memory never repeats of it.
-
-## Keeping this guide
-
-A topic's detail goes in its file, never here. Why a guide holds only rules and a map:
-`docs/adr/2026-11-14-a-guide-holds-rules-and-a-map.md`. Where a guide's words go:
-`CODING_STANDARDS.md`, Definition of done, item 4.

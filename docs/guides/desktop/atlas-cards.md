@@ -96,8 +96,8 @@ own field, the user 2026-11-06), a purchase "item · amount"; no body line repea
 (a Slack card's To when the heading names the channel, a CRM card's record, a note's name, a
 memo's merchant). Approval cards, routine proposals, suggestions and promises (`components/proposal-card.tsx`)
 wear the frame too. Three are rows under the reply instead, by decision, their keys in the same
-order: a chat's Connect card, a Secure Form with a secret field and a saved login's fill (all in
-`docs/guides/desktop/needs-you.md`). Tests: `tests/renderer/card-layout.test.tsx`, `card-one-place.test.tsx` (the cards that
+order: a chat's Connect card, a Secure Form with a secret field and a saved login's fill.
+Tests: `tests/renderer/card-layout.test.tsx`, `card-one-place.test.tsx` (the cards that
 live in one place).
 
 **Home and chat.** A card reads the same in both places (the user, 2026-11-02: "not

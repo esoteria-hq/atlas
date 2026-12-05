@@ -22,7 +22,7 @@ the cleanup after it. Hand-written `useMemo` and `useCallback` fail lint (`memos
 caches values only to save work, so a live object kept for a component's life (a microphone) is
 `useState(() => new …)`, and a function a memoized child needs kept while what's around it changes
 comes from a module-level factory (`openerOf` in `app/session/ReplyWords.tsx`). How much the main
-window redraws is held to budgets (`docs/guides/desktop/tests.md`). No animation plays forever except while Atlas
+window redraws is held to budgets. No animation plays forever except while Atlas
 is doing something that moment (Compose's dots, the mic opening, the capsule at work, the Cloud
 computer entry's dot while Atlas is on the computer):
 `tests/motion.test.ts` fails any other, so what waits on the user (a lit card's dot light, the
