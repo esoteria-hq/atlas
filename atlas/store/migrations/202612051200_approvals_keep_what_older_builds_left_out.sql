@@ -1,0 +1,10 @@
+-- Cards saved by builds before 0.1.10 in the shape every reader now expects: a launch card with
+-- no `as_proposed` gets an empty one, which matches nothing Instantly shows, so it still stops as
+-- changed; an email saved to Drafts before its mailbox was kept names Gmail, as it was shown.
+UPDATE approvals SET payload = json_set(payload, '$.as_proposed', json('{}'))
+WHERE kind = 'instantly.send' AND json_type(payload, '$.as_proposed') IS NULL;
+
+UPDATE approvals SET outcome = json_set(outcome, '$.mailbox', 'Gmail')
+WHERE status = 'dismissed'
+  AND json_extract(outcome, '$.saving_to_drafts') = 1
+  AND COALESCE(json_extract(outcome, '$.mailbox'), '') = '';
