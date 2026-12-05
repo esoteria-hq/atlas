@@ -1,17 +1,13 @@
 """How a memory call finds the line it names: its text as a substring of exactly one line,
-typography a model retypes differently folded and the prompt's "(you said in chat, …)" after a
-copied line dropped, and a miss answered with the closest lines.
-Hermes's `tools/memory_tool_store.py` (commit 517b5e1, see THIRD_PARTY_NOTICES.md). Also the two
-word matches memory's searches share: a keyword search's score (`keyword_score`) and the lines
-sharing the most words with a text (`sharing_words`)."""
+typography folded, and a miss answered with the closest lines. Ported from Hermes's
+`tools/memory_tool_store.py` (commit 517b5e1, see THIRD_PARTY_NOTICES.md)."""
 
 import re
 from typing import Any
 
 from atlas.forgotten_topics import EMPTY_WORDS, stem
 
-# Typography a model retypes differently from the stored entry: every quote and backtick becomes
-# "'", every dash and minus "-"; whitespace runs become one space.
+# Typography a model retypes differently: quotes and backticks become "'", dashes "-".
 _MATCH_FOLD = str.maketrans(
     {
         **dict.fromkeys('"`‘’‚‛“”„‟', "'"),
@@ -21,12 +17,9 @@ _MATCH_FOLD = str.maketrans(
 # What a model copies from the prompt's bullets that the line's words don't hold.
 _BULLET_MARKUP = re.compile(r"^\s*-\s+")
 _WORD = re.compile(r"\w+")
-# The longest word too short to tell what a text is about (`_telling`): alone, a short identifier.
 _SHORT_ID = 2
-# What a question is asked in, never what it is about.
 _ASKED_IN = frozenset({"where", "which", "why", "whom", "whose"})
-# When and where a line was learned, as the prompt shows it after the line ("(you said in chat,
-# Oct 30, 2026)", `evidence.Evidence.words`): a model copying the line brings it along.
+# When and where a line was learned, as the prompt shows it after the line: a model copies it too.
 _LEARNED_WORDS = re.compile(
     r"\s*\((?:you said|heard|inferred from what you said)\b[^()]*, [A-Z][a-z]{2} \d{1,2}, \d{4}\)$"
 )
@@ -44,7 +37,7 @@ def substring_matches(entries: list[str], old_text: str) -> list[int]:
     if exact := [i for i, entry in enumerate(entries) if old_text in entry]:
         return exact
     needle = _normalize_for_match(old_text)
-    if not any(char.isalnum() for char in needle):  # punctuation alone would select a whole entry
+    if not any(char.isalnum() for char in needle):
         return []
     folded = [_normalize_for_match(entry) for entry in entries]
     if found := [i for i, entry in enumerate(folded) if needle in entry]:
@@ -52,7 +45,6 @@ def substring_matches(entries: list[str], old_text: str) -> list[int]:
     bare = _LEARNED_WORDS.sub("", needle)
     if bare == needle or not any(char.isalnum() for char in bare):
         return []
-    # The whole line was copied, so the line that is those words is the one meant.
     return [i for i, entry in enumerate(folded) if entry == bare] or [
         i for i, entry in enumerate(folded) if bare in entry
     ]
@@ -98,10 +90,8 @@ def no_match_error(entries: list[str], old_text: str, verb: str, **extra: Any) -
 
 
 def keywords(query: str) -> set[str]:
-    """A search's terms: the query's distinctive words (`_telling`), case aside; for a query of
-    one short identifier ("US", "$40"), that word, which only a whole word says
-    (`keyword_score`); none for any other, which a search matches as a substring instead, as it
-    does a short identifier no text holds as a word."""
+    """A search's terms: the query's distinctive words, case aside; for a query of one short
+    identifier ("US", "$40"), that word; none for any other."""
     words = _WORD.findall(query.casefold())
     short_id = {words[0]} if len(words) == 1 and len(words[0]) <= _SHORT_ID else set[str]()
     return _telling(query) or short_id
@@ -134,8 +124,6 @@ def sharing_words(entries: list[str], text: str, limit: int) -> list[int]:
 
 
 def _telling(text: str) -> set[str]:
-    """The words that say what `text` is about: not the common ones, nor those a question is asked
-    in ("where does the user …"), which every other line holds too."""
     found = {word for word in _WORD.findall(text.casefold()) if len(word) > _SHORT_ID}
     return found - EMPTY_WORDS - _ASKED_IN
 

@@ -1,10 +1,6 @@
 """The memory log: every change written to USER.md and MEMORY.md, and the user's Keep and Dismiss
-of what Atlas heard, oldest first, so What Atlas knows can say where each line came from and what
-Atlas learned lately. It keeps every change however long it grows: only the user's Forget changes
-a record, to one that says only that something was forgotten, and Forget everything deletes it.
-
-The store appends while it still holds the lock it wrote under, so the log's order is the files'.
-A torn or unreadable line is skipped; the log never decides what memory holds, the files do.
+of what Atlas heard, oldest first. A torn or unreadable line is skipped; the log never decides what
+memory holds, the files do.
 """
 
 import json
@@ -22,12 +18,7 @@ from atlas.memory.files import append_records, records
 
 logger = logging.getLogger(__name__)
 
-# A move is a line carried into sections (`atlas.memory.convert`): it wrote nothing new, so
-# where the line came from is the change that first wrote it as `was` in `moved_from`. An archive
-# is a line moved out of its file to Archived memory to make room (`atlas.memory.archive`). A
-# dismiss is the user taking a heard learning off Heard, not yet kept: it changes no file. A forget
-# is all that is left of a change whose words the user forgot, or of a line Forget took out: its
-# time and file, no words.
+# move: carried into sections; archive: moved to Archived memory; forget: what is left, no words.
 type Operation = Literal["add", "replace", "remove", "move", "archive", "dismiss", "forget"]
 OPERATIONS: tuple[Operation, ...] = (
     "add",
@@ -38,11 +29,7 @@ OPERATIONS: tuple[Operation, ...] = (
     "dismiss",
     "forget",
 )
-# The rep's own change on What Atlas knows: told (added a line or answered How you sell),
-# corrected (edited a line), forgotten (the stored name of Remove: took one out, undoable), undone
-# (Undo put back what a change took off, so readers take the line as the record that first wrote
-# it), kept (added a line Atlas heard from someone else), dismissed (took one off Heard, not yet
-# kept). None: Atlas's own.
+# The user's own change on What Atlas knows; `forgotten` is Remove's stored name. None: Atlas's own.
 type Source = Literal["told", "corrected", "forgotten", "undone", "kept", "dismissed"]
 SOURCES: tuple[Source, ...] = ("told", "corrected", "forgotten", "undone", "kept", "dismissed")
 
@@ -50,13 +37,8 @@ SOURCES: tuple[Source, ...] = ("told", "corrected", "forgotten", "undone", "kept
 @dataclass(frozen=True)
 class MemoryChange:
     """One entry added, replaced, removed or moved to Archived memory, or a heard one dismissed.
-    `text` is the entry as it reads after the change (for a remove or an archive, the entry taken
-    out; for a dismiss, the learning's words); `was` is what a replace overwrote. `session_id` is
-    the session whose run wrote it, None when no session did; `source` is the user's own change,
-    None when Atlas made it. `learning` is the id of the daily file's learning an add or replace
-    wrote (or a dismiss took off Heard), None when nothing was said to learn it from (or before
-    daily files). `level` is, for Atlas's remove of a Preference that said only how much it brings
-    (`store.how_much_moved`), the level that says it now; None for every other change."""
+    `text` is the entry after the change (the one taken out, for a remove or an archive); `was` is
+    what a replace overwrote; `source` is None when Atlas made it."""
 
     id: str
     at: float
@@ -208,8 +190,6 @@ def reads_now(
 
 
 def _forgotten(line: str, forgotten: Callable[[str], bool]) -> str | None:
-    """The record `line`, or what is left of it once its words are forgotten; None for a torn
-    line holding them, which says nothing else."""
     change = _parsed(line)
     if change is None:
         return None if forgotten(line) else line
@@ -220,8 +200,6 @@ def _forgotten(line: str, forgotten: Callable[[str], bool]) -> str | None:
 
 
 def _record(change: MemoryChange) -> str:
-    """`change` as one line of the log. A `level` only where one is named: the release before
-    reads a record by its fields alone and drops one with a field it doesn't know."""
     fields = asdict(change)
     if change.level is None:
         del fields["level"]
@@ -229,7 +207,6 @@ def _record(change: MemoryChange) -> str:
 
 
 def _parsed(line: str) -> MemoryChange | None:
-    """A record as written, or None for a torn line or one some other hand changed."""
     try:
         fields: Any = json.loads(line)
         valid = (
