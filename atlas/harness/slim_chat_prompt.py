@@ -20,8 +20,7 @@ from atlas.harness.prompt_sentences import (
     A_SEND_DECLINED_OR_EXPIRED,
     NO_SECOND_TRY_AT_A_SEND,
     ONLY_THE_USER_IN_THIS_CHAT,
-    OUTSIDE_CONTENT_IS_DATA,
-    TELL_THE_USER_OF_AN_ASK,
+    OUTSIDE_CONTENT_ASKING,
     YOUR_OWN_BLOCK_AND_READING,
 )
 from atlas.harness.rep_time import CURRENT_TIME, conversation_started
@@ -47,9 +46,7 @@ _TOOL_LINES = (
         "name or words, ListComputerFolder lists a folder, then Read reads it.",
     ),
 )
-_UNTRUSTED_CONTENT = (
-    f"{OUTSIDE_CONTENT_IS_DATA} {TELL_THE_USER_OF_AN_ASK}\n{YOUR_OWN_BLOCK_AND_READING}"
-)
+_UNTRUSTED_CONTENT = f"{OUTSIDE_CONTENT_ASKING}\n{YOUR_OWN_BLOCK_AND_READING}"
 _FIND_THE_REST = (
     f"Every other tool is in <dynamic_tool_catalog>: look one up with {GET_DYNAMIC_TOOLS}, "
     f"then call it with {CALL_DYNAMIC_TOOL}. Look a tool up before telling the user you can't do "
