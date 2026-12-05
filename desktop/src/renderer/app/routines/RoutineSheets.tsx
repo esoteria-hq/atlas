@@ -34,7 +34,6 @@ import { after, nextFrame } from "../../lib/timers";
 import { prefersReducedMotion } from "../../lib/reduced-motion";
 import { focusFree, notePress, type PressNote } from "../shell/keep-place";
 
-/** How long an open suggestion takes to close back to its row (`--animate-close`). */
 const CLOSE_MS = 150;
 import { WorthLine } from "../approvals";
 import { Facts } from "../person";
@@ -43,12 +42,8 @@ const LIMITS = [
   { term: "May", value: "Read and draft, and send what one of your rules lets go" },
   { term: "Always asks", value: "Before it pays, buys or deletes for good" },
 ];
-/** Why a change can't be made now. */
 const OFFLINE = "Atlas hasn't answered yet. Try again when it's back.";
 
-/** Manage: the built-in routines and their switches. Atlas runs them for everyone as part of
- * staying ahead of the rep's day; Off means it reads nothing, Draft means it works and drafts, each
- * draft waiting on its card unless one of the user's Auto Review rules lets it go. */
 export function BuiltInsSheet({
   rows,
   lastOf,
@@ -57,10 +52,8 @@ export function BuiltInsSheet({
   onClose,
 }: {
   rows: readonly Routine[];
-  /** A routine's last run in words, or null. */
   lastOf: (r: Routine) => string | null;
   onSet: (r: Routine, on: boolean) => void;
-  /** Connectors, on the shelf of the tool a routine waits on. */
   onConnect: (r: Routine) => void;
   onClose: () => void;
 }) {
@@ -107,19 +100,11 @@ export function BuiltInsSheet({
   );
 }
 
-/** Where Review takes the user for a run that left something waiting for them on Needs you: its
- * card (`id`, the run's execution) and, for a draft or another approval, that card (`tab`). */
 export interface RunReview {
   id: string;
   tab?: string;
 }
 
-/** A routine and its runs this week (the issue's approved panel,
- * .scratch/verification-2026-11-03/issues/73-routine-cards-in-the-users-words.md): what it does in
- * the user's words (never the instruction Atlas keeps for its runs), how often, when next and when
- * it ends, how every routine runs (folded), and each run as a row. Its keys: Run it now (or Resume,
- * when it's off), Edit, Pause and Delete (Edit and Delete for the user's own only); none while
- * Atlas hasn't answered. */
 export function RoutineRuns({
   r,
   rows,
@@ -138,9 +123,7 @@ export function RoutineRuns({
 }: {
   r: Routine;
   rows: readonly RunRow[];
-  /** Atlas couldn't read the week's runs. */
   unread: boolean;
-  /** When it runs next, in words; null when it has no clock. */
   next: string | null;
   onClose: () => void;
   onDraft: () => void;
@@ -149,11 +132,8 @@ export function RoutineRuns({
   onEdit: () => void;
   onDelete: () => void;
   onStop?: () => void;
-  /** Where a run's Review goes, for a run that left something waiting for the user. */
   reviewOf?: (taskId: string) => RunReview | undefined;
-  /** Atlas's sentence for why Run it now had nothing to run on, which stands in its place. */
   nothingToRun?: string;
-  /** What Run it now needs connected first, a Connect card in the sheet. */
   connectToRun?: ConnectFirst;
 }) {
   const navigator = useNavigator();
@@ -193,7 +173,6 @@ export function RoutineRuns({
     >
       {r.does && <p className="m-0 text-meta text-ink">{r.does}</p>}
       {connectToRun && <ConnectToRun connect={connectToRun} />}
-      {/* What its work put in play this month, with the same "How?" as a card's. */}
       {r.on &&
         r.worth?.map((worth) => (
           <WorthLine key={`${worth.book} ${worth.other?.currency ?? "USD"}`} worth={worth} />
@@ -202,17 +181,14 @@ export function RoutineRuns({
         facts={[
           { term: "How often", value: howOften(r) },
           ...(r.on && next ? [{ term: "Next", value: cap(next) }] : []),
-          // A routine that runs once ends with its run: it has no end to say.
           ...(r.builtIn || r.trigger?.kind === "once"
             ? []
             : [{ term: "Ends", value: endsSaid(r.endsAt) ?? "When you stop it" }]),
-          // Its switch already says it's on; only off is news.
           ...(r.on
             ? []
             : [{ term: "Mode", value: r.ended ? ENDED_WORDS[r.ended].line : cap(READS_NOTHING) }]),
         ]}
       />
-      {/* How every routine runs reads the same on each; folded, one press away (round 8 sweep). */}
       <details className="group text-meta">
         <summary className="cursor-pointer list-none text-ink-3 hover:text-ink [&::-webkit-details-marker]:hidden">
           <Icon name="chev" size="xs" className="mr-1 inline group-open:rotate-90" />
@@ -242,7 +218,6 @@ export function RoutineRuns({
       {r.trigger?.kind === "event" && r.trigger.source === "custom.webhook" && (
         <WebhookSetup key={r.id} routineId={r.id} enabled={r.on} />
       )}
-      {/* What its runs left to finish; what each found is its own row below. */}
       {Array.isArray(r.memory?.progress?.pending_items) &&
         r.memory.progress.pending_items.length > 0 && (
           <p className="m-0 text-meta text-ink-2">
@@ -271,15 +246,8 @@ export function RoutineRuns({
   );
 }
 
-/** A run's words longer than this many characters, or than two lines, are cut in its row. */
 const CUT_CHARS = 140;
 
-/** One run as a row: its mark (`RunMark`: the pause mark while something of it waits for the user;
- * a dot when it found something, in its book's colour when that carries money, else ink; the faint
- * dot when nothing was new), when in bold, its short outcome and two lines of what it said. A row whose
- * words are cut opens in place to show the rest, read then when Atlas listed only their start.
- * Only a run that left something for the user has a key, Review, to that card on Needs you; a
- * brief's run opens the brief it wrote. */
 function RunLine({
   routineId,
   run,
@@ -386,7 +354,6 @@ function RunsKeys({
   const why = offline ? OFFLINE : undefined;
   return (
     <>
-      {/* A finished one-off or an ended goal can't run again: switching it on says why. */}
       {!r.on && !r.ended ? (
         <Button variant="primary" disabled={offline} title={why} onClick={onDraft}>
           <Icon name="repeat" size="s" />
@@ -408,8 +375,6 @@ function RunsKeys({
           {r.running ? "Running now" : "Run it now"}
         </Button>
       ) : null}
-      {/* Atlas's own routines are switched (the Morning brief's time too, on its row), never
-          rewritten. */}
       {!r.builtIn && (
         <Button variant="quiet" disabled={offline} title={why} onClick={onEdit}>
           <Icon name="pen" size="s" />
@@ -426,7 +391,6 @@ function RunsKeys({
           Stop this goal
         </Button>
       )}
-      {/* Atlas's own routines switch off; only the rep's own are deleted. */}
       {!r.builtIn && (
         <Button variant="deny" disabled={offline} title={why} onClick={onDelete}>
           <Icon name="trash" size="s" />
@@ -437,21 +401,12 @@ function RunsKeys({
   );
 }
 
-/** How many frames focus waits for what an open or a close draws (about a second). */
 const FOCUS_FRAMES = 60;
 
-/** R146 (G8): puts focus on what `selector` names once React has drawn it, trying each frame for
- * about a second, never from one frame alone. React draws a change made in a timer (the close's
- * 150 ms) in a task of its own, which can come after the next frame: the one look then found the
- * open card still drawn and no row, focused nothing, and the card that held focus was removed
- * (focus on nothing, once in 11 at 1280x800), as D-b1 was on Needs you. Once it has focused it, it
- * keeps it there for the rest of that second only while focus stays on it or drops to nothing (it
- * was drawn again); it stops once the user put focus somewhere else that is still on the page, and
- * never takes focus they moved before it was drawn (`focusFree`). */
+/** Focuses what `selector` names once React has drawn it, each frame for about a second: React can
+ * draw a change made in a timer after the next frame. */
 function focusWhenDrawn(selector: string, press: PressNote): void {
   let placed = false;
-  // The user's own move after it was placed, heard as it happens: a move and a drop inside one
-  // frame (the place moved to removed by a read) is still their move, not a drop.
   let moved = false;
   const onFocus = (event: FocusEvent) => {
     if (placed && event.target !== document.querySelector(selector)) moved = true;
@@ -463,9 +418,6 @@ function focusWhenDrawn(selector: string, press: PressNote): void {
       const active = document.activeElement;
       const lost =
         !active || active === document.body || active.tagName === "MAIN" || !active.isConnected;
-      // The first time it shows it takes focus by the rule for a wait the user's press began
-      // (`focusFree`); after that only when focus was dropped, and never once the user has put it
-      // somewhere else (it stops there, whatever happens to that place later).
       const over =
         (!placed && !focusFree(document.querySelector("main"), press)) ||
         (placed && (moved || (!lost && active !== here)));
@@ -479,10 +431,6 @@ function focusWhenDrawn(selector: string, press: PressNote): void {
   look(FOCUS_FRAMES);
 }
 
-/** Suggested by Atlas, as rows (REDESIGN-R5 09): each its mark, its name and its cadence at the
- * right end. Return or a click opens one in place as its suggestion card, lit, with what Atlas saw,
- * Dismiss and Add routine; one open at a time; Escape closes it back to its row. On arrival none
- * is open and none is lit. */
 export function Suggestions({
   list,
   busy,
@@ -490,14 +438,12 @@ export function Suggestions({
   onDismiss,
 }: {
   list: readonly RoutineSuggestion[];
-  /** The suggestion a press is on its way for. */
   busy: string | null;
   onAdd: (s: RoutineSuggestion) => void;
   onDismiss: (s: RoutineSuggestion) => void;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const [closing, setClosing] = useState<string | null>(null);
-  // What held focus at the press that began a close, noted there, before the close plays out.
   const closedBy = useRef<PressNote | null>(null);
   const opening = (s: RoutineSuggestion) => {
     setClosing(null);
@@ -510,12 +456,10 @@ export function Suggestions({
     focusWhenDrawn(`[data-suggestion-row="${CSS.escape(id)}"]`, closedBy.current ?? notePress());
     closedBy.current = null;
   };
-  // The close plays out (`animate-close`, 150 ms), then the card is its row.
   useEffect(() => {
     if (!closing) return;
     return after(CLOSE_MS, () => closed(closing));
   }, [closing]);
-  // Escape closes it wherever focus is (Rule B, `OpenLayer`).
   const close = (id: string) => () => {
     closedBy.current = notePress();
     if (prefersReducedMotion()) closed(id);
@@ -529,7 +473,6 @@ export function Suggestions({
             <OpenLayer onClose={close(s.id)}>
               <div
                 data-suggestion={s.id}
-                // Lit, 20 px clear above and below for the dot light (R26).
                 className={cn(
                   "motion-reduce:animate-none has-[.dotlight]:my-5",
                   closing === s.id ? "animate-close" : "animate-open",
@@ -537,8 +480,6 @@ export function Suggestions({
               >
                 <RovingCards value>
                   <CardCloses value={close(s.id)}>
-                    {/* Atlas is offering: the card every proactive thing wears, lit as the user opens
-                    it, so "add it" means it (components/proposal-card.tsx). */}
                     <ProposalCard
                       id={`routine-suggestion-${s.id}`}
                       icon="repeat"
@@ -549,9 +490,6 @@ export function Suggestions({
                       waiting
                       aimOnShow
                       doing="Adding the routine"
-                      // Its yes word: "Add it" (or "add", "add it now") said is its Add routine,
-                      // read without the model; with none, "Add it" read as nothing and went into
-                      // a new chat. "Add", not "Add it": the engine's guard takes each word of it.
                       yesWord="Add"
                       onVerb={(verb) =>
                         verb === "dismiss" || verb === "not_now"
@@ -575,8 +513,6 @@ export function Suggestions({
                           >
                             Dismiss
                           </Button>
-                          {/* Waits out the same Undo as every pressed yes; Dismiss's own toast has
-                          Undo. */}
                           <CardMainKey
                             disabled={busy === s.id}
                             aria-busy={busy === s.id || undefined}

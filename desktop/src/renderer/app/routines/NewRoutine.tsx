@@ -1,6 +1,4 @@
-// Routine setup and edits: the user's sentence, Atlas's reading of it by the writing-routines skill,
-// and Save, which saves it at once (`routine.save`; no proposal, no yes after the click). The words
-// are kept until it saves.
+// Routine setup and edits: the user's sentence, Atlas's reading of it, and Save, which saves it at once.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { clearSetupDraft, useSetupDraft } from "../../store/routine-setup-drafts";
@@ -30,10 +28,8 @@ import { Facts } from "../person";
 type Start = "say" | "templates";
 
 type RoutineFormProps = {
-  /** The routine Edit changes; none for a new one. */
   edit?: Routine;
   start?: Start;
-  /** The save; null once Atlas has it, else the words it answered with. */
   onSave: (routine: RoutineToSave) => Promise<string | null>;
   onClose: () => void;
 };
@@ -49,7 +45,6 @@ export function NewRoutine(props: RoutineFormProps) {
         {profile.isError && <Button onClick={() => void profile.refetch()}>Try again</Button>}
       </Drawer>
     );
-  // A new form for each Profile and routine, so each starts from its own kept setup.
   const form = `${profile.data}:${props.edit?.id ?? "new"}`;
   return <RoutineForm key={form} {...props} profile={profile.data} />;
 }
@@ -112,8 +107,6 @@ function RoutineForm({
           onPick={setTab}
           tabs={[
             { key: "say", label: "Describe it" },
-            // One way to templates (R49): a link to the app map's "templates" anchor opens this
-            // tab from the page's say box.
             { key: "templates", label: "Templates" },
           ]}
         />
@@ -132,7 +125,6 @@ function RoutineForm({
   );
 }
 
-/** The sentence, Atlas's reading of it, the name, and the save. */
 function useRoutineSheet(
   edit: Routine | undefined,
   onSave: (routine: RoutineToSave) => Promise<string | null>,
@@ -144,7 +136,6 @@ function useRoutineSheet(
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const typed = text.trim();
-  // An edit is read as the change to the saved routine, against the instruction Atlas keeps.
   const read = useRoutineReading(typed, edit?.id);
   const reading = read.reading;
   const shownName = name ?? reading?.name ?? "";
@@ -162,17 +153,13 @@ function useRoutineSheet(
     name: shownName,
     setName,
     busy,
-    /** What Atlas answered when it didn't save. */
     refusal,
     ready: ready && !offline,
-    /** New words: Atlas reads them afresh, and names them again. */
     say: (words: string) => {
       setText(words);
       setName(null);
       setRefusal(null);
     },
-    /** A template keeps its own name (the user's to change), the one Atlas's matching
-     * suggestion goes by, so saving it hides that suggestion. */
     pick: (template: RoutineTemplate) => {
       setText(template.sentence);
       setName(template.name);
@@ -194,7 +181,6 @@ function useRoutineSheet(
   };
 }
 
-/** Describe it: one sentence, and what Atlas read it as. */
 function Describe({
   sheet,
   editing,
@@ -236,9 +222,6 @@ function Describe({
   );
 }
 
-/** What Atlas read the sentence as: its name (the user's to change), when it runs (with the pages
- * it watches), what it does in the user's words and its end date, and what stands in Create's way.
- * The instruction Atlas writes for its runs is never shown. */
 function Reading({
   read,
   name,
@@ -310,8 +293,6 @@ function Reading({
   );
 }
 
-/** The templates, each by its short description, or by what Atlas saw while it suggests the
- * routine of that name; picking one fills its whole sentence for Atlas to read. */
 function Templates({ onPick }: { onPick: (template: RoutineTemplate) => void }) {
   const seen = new Map(useRoutineSuggestions().data?.map((s) => [s.name, s.evidence]));
   return (
@@ -334,7 +315,6 @@ function Templates({ onPick }: { onPick: (template: RoutineTemplate) => void }) 
   );
 }
 
-/** What Save sends: the routine as Atlas read it, under the name shown. */
 function toSave(
   edit: Routine | undefined,
   name: string,

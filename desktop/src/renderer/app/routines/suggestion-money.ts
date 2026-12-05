@@ -1,11 +1,8 @@
-// A routine suggestion's money as every row draws money (CategoryTag), on an area page's tile and
-// on the Routines page's opened suggestion alike.
+// A routine suggestion's money as every row draws money (CategoryTag).
 import type { FinancialView } from "../../../contract/generated";
 import { isRecord } from "../../../shared/narrow";
 
-/** A routine suggestion's money (the engine's `figure`: the largest open deal behind its
- * evidence), read defensively, as the researched figure every row's money is drawn from
- * (CategoryTag): none when the engine sends none or one the desktop cannot read. */
+/** A routine suggestion's money, read defensively; null when the engine sends none the desktop can read. */
 export function suggestionMoney(opening: object): FinancialView | null {
   const figure: unknown = Reflect.get(opening, "figure");
   if (!isRecord(figure)) return null;

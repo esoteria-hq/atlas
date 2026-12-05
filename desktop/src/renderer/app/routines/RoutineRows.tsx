@@ -1,6 +1,4 @@
-// The pieces routine lists share (a paper list, a named row, the on/off switch) and a routine's
-// direct controls: its ⋯ menu and Delete's question. The page draws routines as cards
-// (RoutineCards.tsx).
+// The pieces routine lists share (a paper list, a named row, the on/off switch) and a routine's ⋯ and Delete.
 import type React from "react";
 import type { Routine } from "../../api/routines";
 import { Icon } from "../../components/icon";
@@ -21,14 +19,11 @@ import {
 import { Switch } from "../../components/ui/switch";
 import { cn } from "../../lib/utils";
 
-/** A paper list: its rows ruled apart, its corners clipping them. */
 const FRAME =
   "m-0 flex-none list-none overflow-hidden rounded-paper-2 bg-paper-2 p-0 shadow-[inset_0_0_0_1px_var(--color-hair-2)] [&>*+*]:border-t [&>*+*]:border-hair-2";
 export const LIST = cn(FRAME, "flex flex-col");
-/** A row: its mark, its words, and what it offers at its end. */
 export const ROW = "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3.5 px-4 py-3.5";
 
-/** A row's name over its words. */
 export function Named({
   name,
   quiet = false,
@@ -36,9 +31,7 @@ export function Named({
   children,
 }: {
   name: string;
-  /** Off: the name in a quieter ink. */
   quiet?: boolean;
-  /** The words keep to one line, cut with "…". */
   oneLine?: boolean;
   children: React.ReactNode;
 }) {
@@ -50,13 +43,10 @@ export function Named({
   );
 }
 
-/** On or off (brand v5): a plain switch. Every routine only ever drafts, so "Draft" meant on;
- * the words under the page's title say so once for all of them. */
 export function ModeSwitch({ r, onSet }: { r: Routine; onSet: (on: boolean) => void }) {
   return <Switch on={r.on} onFlip={() => onSet(!r.on)} label={r.name} />;
 }
 
-/** A routine's ⋯: Edit, Run now (only while it is on: off, it reads nothing), then Delete. */
 export function RoutineMenu({
   r,
   onEdit,
@@ -97,7 +87,6 @@ export function RoutineMenu({
   );
 }
 
-/** Deleting is asked once, in the words of what goes; the safe answer takes focus. */
 export function ConfirmDelete({
   r,
   onKeep,

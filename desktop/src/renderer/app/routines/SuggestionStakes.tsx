@@ -1,12 +1,9 @@
-// What a routine suggestion opened on the Routines page rests on: the faces and names of the people
-// or companies its evidence names, and its money as every row draws it. Nothing when the engine
-// sends neither (a pipeline read, a money app).
+// What a routine suggestion opened on the Routines page rests on: the people or companies, and its money.
 import type { RoutineSuggestion } from "../../api/routines";
 import { CategoryTag } from "../approvals";
 import { andList, initials } from "../rolodex";
 import { suggestionMoney } from "./suggestion-money";
 
-/** The most faces drawn before the names, as an area page's tile draws them. */
 const MOST_FACES = 2;
 
 export function SuggestionStakes({ suggestion }: { suggestion: RoutineSuggestion }) {
