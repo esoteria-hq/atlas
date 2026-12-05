@@ -117,7 +117,7 @@ def _email_card(database: sqlite3.Connection, call: str) -> str:
         session_id="one",
         tool_call_id=call,
         connection_id=None,
-        account="rep@acme.com",
+        account="user@acme.com",
         kind="email.send",
         payload={"to": ["priya@acme.com"], "subject": "Hi", "body": "Hi"},
         summary="Email to priya@acme.com: Hi",

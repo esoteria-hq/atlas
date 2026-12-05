@@ -222,7 +222,11 @@ def test_who_the_old_rolodex_left_out_is_kept_when_the_carry_overs_log_wont_take
     database: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     a_users_work.fill(database)
-    monkeypatch.setattr(rolodex_carry_over, "_mark", lambda today, written: False)
+
+    def refused(today: datetime.date, written: int) -> bool:
+        return False
+
+    monkeypatch.setattr(rolodex_carry_over, "_mark", refused)
 
     forgot = forget(database)
 
