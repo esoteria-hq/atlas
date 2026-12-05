@@ -635,7 +635,8 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
           params,
         );
         // Without gh the job still runs: only its pull request waits on it (`push.ts`).
-        const opensPullRequest = params.repo ? true : side ? await onGitHub(run, side) : false;
+        const opensPullRequest =
+          Boolean(params.repo) || (side !== null && (await onGitHub(run, side)));
         const noGh = opensPullRequest && !(await installed("gh"));
         mkdirSync(folderOf(params.job_id), { recursive: true, mode: 0o700 });
         const kept: Kept = {
