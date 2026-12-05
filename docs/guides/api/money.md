@@ -7,7 +7,8 @@ Finance's money picture (`finance.picture`). Moved from `atlas/api/AGENTS.md`.
   runs each connected money app's catalogue reads at once (Stripe's balance and open invoices,
   QuickBooks' unpaid invoices and this month's profit and loss, Xero's unpaid invoices; the app
   table `READS`) and answers `{cash, owed_to_you, overdue, spent_this_month, read_at, failed}`.
-  Each figure is `{amounts, apps}`: one amount per currency, summed across apps and never across
+  Each figure is `{amounts, apps}`: one amount per currency (`{currency, amount_minor, apps}`,
+  its `apps` those whose answers hold that currency), summed across apps and never across
   currencies, and the apps that answered for it, so `apps` with no `amounts` means none (nothing
   overdue). Owed and overdue are the books' alone while QuickBooks or Xero is connected, so a
   Stripe invoice synced into them counts once; Stripe's open invoices count only with no books

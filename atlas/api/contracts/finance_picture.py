@@ -10,10 +10,13 @@ class FinancePictureParams(BaseModel):
 
 
 class PictureAmount(BaseModel):
+    """A figure's amount in one currency, and the apps whose answers hold it."""
+
     model_config = ConfigDict(extra="forbid")
 
     currency: str
     amount_minor: int
+    apps: list[str]
 
 
 class PictureFigure(BaseModel):

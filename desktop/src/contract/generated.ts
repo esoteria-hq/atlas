@@ -3858,9 +3858,11 @@ export interface FeedRemoveParams {
 
 export type FinancePictureParams = Record<string, never>;
 
+/** A figure's amount in one currency, and the apps whose answers hold it. */
 export interface PictureAmount {
   currency: string;
   amount_minor: number;
+  apps: string[];
 }
 
 /** One figure: an amount per currency, never added across currencies, and the apps it was read */

@@ -206,14 +206,20 @@ def _figure(
     figure: Figure, answered: list[tuple[Reach, Found]], connected: frozenset[str]
 ) -> PictureFigure:
     totals: dict[str, int] = {}
+    givers: dict[str, dict[str, None]] = {}
     apps: dict[str, None] = {}
     for reach, found in answered:
+        name = PROVIDER_NAMES[reach.connection.provider]
         if figure in _gives(reach.connection.provider, connected):
-            apps[PROVIDER_NAMES[reach.connection.provider]] = None
+            apps[name] = None
         for currency, minor in found.get(figure, []):
             totals[currency] = totals.get(currency, 0) + minor
+            givers.setdefault(currency, {})[name] = None
     return PictureFigure(
-        amounts=[PictureAmount(currency=c, amount_minor=m) for c, m in totals.items()],
+        amounts=[
+            PictureAmount(currency=c, amount_minor=m, apps=list(givers[c]))
+            for c, m in totals.items()
+        ],
         apps=list(apps),
     )
 
