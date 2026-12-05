@@ -1,11 +1,12 @@
 // `Start something` (FIX-SPEC-AREAS 4.3, 5 item 7, A-R9 to A-R12; the Work redesign): the area's
-// starters as one list, a card at the head of the page's right column, the page's one offer of its
-// starts. R24's segmented control above them (`All`, then the area's kinds that have a listed
-// starter; none with one kind). Order: pinned, new, used, table; one that needs an app comes last.
-// Then up to three connect keys. Over 24 listed starters, the `Find` field over the tabs, the first
-// 12 and `All N` at the label's right end. The page orders the starters (starter-order.ts). Until
-// `skill.list` answers, one row of breathing cells. A whole starter that only reads starts on the
-// press; an unfinished one, or one that acts in another app, goes into the box (S-6).
+// starters as one list, a card at the head of the page's right column (on day one, across the page
+// as a grid), the page's one offer of its starts. R24's segmented control above them (`All`, then
+// the area's kinds that have a listed starter; none with one kind). Order: pinned, new, used,
+// table; one that needs an app comes last. Then up to three connect keys. Over 24 listed starters,
+// the `Find` field over the tabs, the first 12 and `All N` at the label's right end. The page
+// orders the starters (starter-order.ts). Until `skill.list` answers, one row of breathing cells. A
+// whole starter that only reads starts on the press; an unfinished one, or one that acts in another
+// app, goes into the box (S-6).
 import { type ReactNode, useState } from "react";
 import type { ArtifactView, SessionListEntry } from "../../../contract/generated";
 import type { Connector } from "../../api/connectors";
@@ -38,6 +39,8 @@ export const MANY_STARTERS = 24;
 export const CUT_STARTS = 12;
 /** The list of starts. */
 const LIST = "m-0 flex list-none flex-col p-0";
+/** The starts across the page on day one: rows in as many 280 px columns as fit. */
+const WIDE_LIST = "m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-x-3 p-0";
 /** No app the board invites: one set for every render, so React's compiler can memoize. */
 const NONE_INVITED: ReadonlySet<string> = new Set();
 
@@ -54,6 +57,7 @@ export function StartGallery({
   isNew,
   loading,
   waits,
+  wide = false,
   onPin,
   onStart,
   onChoose,
@@ -76,6 +80,8 @@ export function StartGallery({
   loading: boolean;
   /** Atlas can't be reached, or its model is off. */
   waits: boolean;
+  /** Across the page in the left column's place (day one), its starts a grid. */
+  wide?: boolean;
   onPin: (starter: ListedStarter) => void;
   /** A whole starter that only reads: start it. */
   onStart: (starter: ListedStarter) => void;
@@ -136,12 +142,14 @@ export function StartGallery({
           onPick={setKind}
           label={TABS_NAME}
           moreLabel={MORE_KINDS}
-          // Every kind an area has, four at most, so nothing hides behind `More`.
+          // Every kind an area has, four at most, so nothing hides behind `More`; snug, so `All`
+          // and four kinds fit one line of the right column.
           fold={false}
+          snug
         />
       )}
       {/* All N by the pointer leaves focus here, never on a key (S-72 ruling 1). */}
-      <ul className={LIST} aria-label={GALLERY_NAME} tabIndex={-1}>
+      <ul className={wide ? WIDE_LIST : LIST} aria-label={GALLERY_NAME} tabIndex={-1}>
         {cut.map((one) => (
           <StarterTile
             key={one.id}

@@ -10,6 +10,7 @@ import { atlasWork } from "./fake-atlas-work";
 import type { FakeEngine } from "./fake-engine";
 import { accountSentences } from "../../src/renderer/app/work/work-words";
 import { engineWith, open, quiet } from "./work-fixtures";
+import { wireRecord } from "./fake-trail-engine";
 import { railTo } from "./open-main-window";
 import { must } from "./board-fixtures";
 
@@ -230,6 +231,21 @@ it("draws the work on the left and Start something at the head of the right colu
   expect(within(main()).queryByRole("button", { name: /^All \d+$/ })).toBeNull();
 });
 
+it("on day one draws Start something across the page in the left column's place, as a grid the arrows walk", async () => {
+  const { user } = await open(engineWith(), "Sales");
+  await waitFor(() => expect(document.activeElement).toBe(box()));
+  const gallery = must(main().querySelector<HTMLElement>("[data-start-gallery]"));
+  // No right column: the starts stand where the work would be, the page's whole width.
+  expect(main().querySelector("[data-area-side]")).toBeNull();
+  expect(must(main().querySelector("[data-area-work]")).contains(gallery)).toBe(true);
+  const list = within(gallery).getByRole("list", { name: "What Atlas does here" });
+  expect(list).toHaveClass("grid");
+  const [first, second] = within(list).getAllByRole("button");
+  must(first).focus();
+  await user.keyboard("{ArrowRight}");
+  expect(document.activeElement).toBe(second);
+});
+
 it("draws no dot light on the page, and a need opened in place carries Work's own marker", async () => {
   const engine = engineWith();
   stuck(engine, ["a"]);
@@ -238,6 +254,41 @@ it("draws no dot light on the page, and a need opened in place carries Work's ow
   await user.click(row);
   await waitFor(() => expect(main().querySelector("[data-work-lit]")).not.toBeNull());
   expect(main().querySelector(".dotlight, .dotlight-held, .dotlight-working")).toBeNull();
+});
+
+it("never says there is nothing here above what Atlas noticed", async () => {
+  const engine = engineWith();
+  engine.work.suggestions = [quiet("deals-gone-cold", "Acme pilot has gone quiet.")];
+  await open(engine, "Sales");
+  await within(main()).findByRole("button", { name: "Acme pilot has gone quiet." });
+  expect(within(main()).queryByText("Atlas has nothing to show here yet.")).toBeNull();
+  // No sentence and no money: the whole account line is not drawn.
+  expect(main().querySelector("[data-area-account]")).toBeNull();
+});
+
+it("never says there is nothing here above Done", async () => {
+  const engine = engineWith();
+  // Done a month ago: nothing this week for the account to say.
+  engine.trail.records = [
+    wireRecord({
+      id: "a1",
+      kind: "did",
+      at: Date.now() / 1000 - 30 * 86_400,
+      text: "Sent the recap",
+      area: "sales",
+    }),
+  ];
+  await open(engine, "Sales");
+  await waitFor(() => expect(labels()).toContain("Done"));
+  expect(within(main()).queryByText("Atlas has nothing to show here yet.")).toBeNull();
+  expect(main().querySelector("[data-area-account]")).toBeNull();
+});
+
+it("draws the account's words with no orb beside them: Work's pages wear no dots", async () => {
+  await open(engineWith(), "Sales");
+  const account = await within(main()).findByText("Atlas has nothing to show here yet.");
+  expect(account.closest("[data-area-account]")).not.toBeNull();
+  expect(main().querySelector("canvas")).toBeNull();
 });
 
 it("says nothing is here once, beside an empty board", async () => {

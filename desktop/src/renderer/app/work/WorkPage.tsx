@@ -9,8 +9,10 @@
 // `Done` keep their row roving; one roving grid walks `Atlas noticed`, `Under way` and the board;
 // the right column is one list the arrows walk. No dot light: a card lit here carries Work's own
 // marker (components/lit-card.ts). Day one (nothing needed, noticed, on the board or done) arrives
-// with focus in the box (A-R4). States: first run, loading, a failed read of what needs the user,
-// out of reach (the box and the start keys wait; every row stays readable).
+// with focus in the box (A-R4), and its right column, which holds only `Start something` then,
+// stands in the left column's place across the page, its starts a grid the arrows walk. States:
+// first run, loading, a failed read of what needs the user, out of reach (the box and the start
+// keys wait; every row stays readable).
 import { useStore } from "@nanostores/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -100,6 +102,11 @@ function AreaPage({ area }: { area: Area }) {
   } = useRovingList<HTMLDivElement>({ columns: true });
   const { ref: doneRef, onKeyDown: doneKeys, onFocus: doneFocus } = useRovingList<HTMLDivElement>();
   const { ref: sideRef, onKeyDown: sideKeys, onFocus: sideFocus } = useRovingList<HTMLDivElement>();
+  const {
+    ref: wideRef,
+    onKeyDown: wideKeys,
+    onFocus: wideFocus,
+  } = useRovingList<HTMLDivElement>({ columns: true });
   const measure = useRef<HTMLUListElement>(null);
   const columns = useGridColumns(measure);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -162,7 +169,7 @@ function AreaPage({ area }: { area: Area }) {
   const disabled = offline || modelOff;
   // A-R4, A-R23: day one is a page with no need, nothing noticed, nothing on the board and nothing
   // done, judged only once the needs and acts are read (`counted`). The account says it has
-  // nothing to show only when the board is empty too.
+  // nothing to show only then, when nothing at all is drawn below the box.
   const dayOne =
     view.counted &&
     view.needs.length === 0 &&
@@ -220,13 +227,33 @@ function AreaPage({ area }: { area: Area }) {
       </Page>
     );
   const needs = view.needs.slice(0, MOST_NEEDS);
+  const gallery = (wide: boolean) => (
+    <StartGallery
+      area={area}
+      starters={ordered}
+      connectors={connectors}
+      invitedOnBoard={invitedOnBoard}
+      documents={documents}
+      chats={chats}
+      files={boardReads.files}
+      subjectOf={(id) => subjectOf(id, boardReads)}
+      pinned={starts.pinned}
+      isNew={starts.isNew}
+      loading={skillsRead.isPending}
+      waits={disabled || keysWait}
+      wide={wide}
+      onPin={(starter) => starts.togglePin(starter.id)}
+      onStart={start}
+      onChoose={choose}
+    />
+  );
   return (
     <Page title={area.label} measure="wide">
       <WorkLine
         area={area}
         sentences={sentences}
         money={moneyOnBoard ? null : view.money}
-        quiet={boardHolds || needsDrawn}
+        quiet={!dayOne}
       />
       <AreaBox
         area={area}
@@ -309,48 +336,39 @@ function AreaPage({ area }: { area: Area }) {
               </HomeSection>
             </div>
           )}
+          {dayOne && (
+            <div ref={wideRef} onKeyDown={wideKeys} onFocus={wideFocus}>
+              {gallery(true)}
+            </div>
+          )}
         </div>
-        <div
-          ref={sideRef}
-          onKeyDown={sideKeys}
-          onFocus={sideFocus}
-          data-area-side=""
-          className="flex min-w-0 flex-[1_1_300px] flex-col gap-5"
-        >
-          <StartGallery
-            area={area}
-            starters={ordered}
-            connectors={connectors}
-            invitedOnBoard={invitedOnBoard}
-            documents={documents}
-            chats={chats}
-            files={boardReads.files}
-            subjectOf={(id) => subjectOf(id, boardReads)}
-            pinned={starts.pinned}
-            isNew={starts.isNew}
-            loading={skillsRead.isPending}
-            waits={disabled || keysWait}
-            onPin={(starter) => starts.togglePin(starter.id)}
-            onStart={start}
-            onChoose={choose}
-          />
-          <TodaySide meetings={shelves.today} now={boardReads.now} />
-          <AppsSide
-            id="channels"
-            label={SHELF.channels}
-            apps={shelves.channels}
-            offline={offline}
-            now={boardReads.now}
-          />
-          <AppsSide
-            id="moneyApps"
-            label={SHELF.moneyApps}
-            apps={shelves.moneyApps}
-            offline={offline}
-            now={boardReads.now}
-          />
-          <RoutinesSide routines={shelves.routines} now={boardReads.now} />
-        </div>
+        {dayOne ? null : (
+          <div
+            ref={sideRef}
+            onKeyDown={sideKeys}
+            onFocus={sideFocus}
+            data-area-side=""
+            className="flex min-w-0 flex-[1_1_300px] flex-col gap-5"
+          >
+            {gallery(false)}
+            <TodaySide meetings={shelves.today} now={boardReads.now} />
+            <AppsSide
+              id="channels"
+              label={SHELF.channels}
+              apps={shelves.channels}
+              offline={offline}
+              now={boardReads.now}
+            />
+            <AppsSide
+              id="moneyApps"
+              label={SHELF.moneyApps}
+              apps={shelves.moneyApps}
+              offline={offline}
+              now={boardReads.now}
+            />
+            <RoutinesSide routines={shelves.routines} now={boardReads.now} />
+          </div>
+        )}
       </div>
     </Page>
   );
