@@ -15,8 +15,8 @@ from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.store.connections import save_connection
 from atlas.store.db import connect
 from atlas.store.rolodex_pages import write
+from tests.api.atlas_card_results import settled
 from tests.api.rpc import Rpc, RpcError
-from tests.api.test_routine_memory import completed
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.fake_tavily import KEY, FakeTavily
@@ -265,7 +265,7 @@ class PageWatch:
             self.fake_openai.reply("The page changed.")
         self.read = text
         run = self.rpc.call("routine.run", {"routine_id": self.routine_id})
-        assert completed(self.rpc, run["task_id"])["status"] == "completed"
+        assert settled(self.rpc, run["task_id"])["task"]["status"] == "completed"
 
 
 def called_a_competitor(name: str, domain: str) -> None:
