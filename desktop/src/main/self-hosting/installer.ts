@@ -110,6 +110,9 @@ export function installer(ports: InstallerPorts): Installer {
   let state: SetUp = { phase: "idle" };
   let going: Promise<SetUp> | null = null;
   let child: ChildProcess | null = null;
+  /** The run Atlas stopped, which ends with no code of its own: on Windows `taskkill` leaves it
+   * exit code 1, which would read as the installer's. */
+  let stopped: ChildProcess | null = null;
   const listeners = new Set<(state: SetUp) => void>();
   const move = (next: SetUp) => {
     state = next;
@@ -174,11 +177,13 @@ export function installer(ports: InstallerPorts): Installer {
       running.on("close", (code) => {
         if (state.phase !== "running") return;
         end(
-          code === 0
-            ? { phase: "done" }
-            : code === CHROME_DIDNT_START
-              ? { phase: "done", browser }
-              : { phase: "failed", code, ...(code === CANT_RUN_HERE && reason && { reason }) },
+          stopped === running
+            ? { phase: "failed", code: null }
+            : code === 0
+              ? { phase: "done" }
+              : code === CHROME_DIDNT_START
+                ? { phase: "done", browser }
+                : { phase: "failed", code, ...(code === CANT_RUN_HERE && reason && { reason }) },
         );
       });
     });
@@ -200,6 +205,7 @@ export function installer(ports: InstallerPorts): Installer {
     stopAll: () => {
       const pid = child?.pid;
       if (pid === undefined) return;
+      stopped = child;
       if (platform === "win32") {
         killTreeNow(platform)(pid);
         return;
