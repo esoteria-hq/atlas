@@ -17,10 +17,12 @@ _URL = "json_extract(j.outcome,'$.pr_url')"
 
 @dataclass(frozen=True)
 class Due:
-    """A pull request to read now: its job, and the pull request's address."""
+    """A pull request to read now: its job, the pull request's address, and when the engine kept
+    the job's last end (None for an end kept before that was recorded)."""
 
     job_id: str
     url: str
+    ended_at: float | None
 
 
 def due(database: sqlite3.Connection, *, now: float, every: float) -> list[Due]:
@@ -29,7 +31,7 @@ def due(database: sqlite3.Connection, *, now: float, every: float) -> list[Due]:
     asked about, or asked `every` seconds ago or more while it stays open and the Mac has the
     job."""
     rows = database.execute(
-        f"SELECT j.job_id,{_URL} FROM coding_jobs j "
+        f"SELECT j.job_id,{_URL},j.ended_at FROM coding_jobs j "
         "LEFT JOIN mac_pull_request_reads r ON r.job_id=j.job_id "
         f"WHERE j.place='mac' AND j.dropped=0 AND j.deleted_at IS NULL AND {_URL} IS NOT NULL "
         f"AND j.pr_checked={_URL} AND NOT EXISTS (SELECT 1 FROM coding_job_repositories c "
@@ -38,7 +40,7 @@ def due(database: sqlite3.Connection, *, now: float, every: float) -> list[Due]:
         "AND COALESCE(r.pr_state,'open') NOT IN (?,?) AND r.asked_at<=?)) ORDER BY j.started_at",
         (*_SETTLED, now - every),
     ).fetchall()
-    return [Due(job_id, url) for job_id, url in rows]
+    return [Due(job_id, url, ended_at) for job_id, url, ended_at in rows]
 
 
 def asked(database: sqlite3.Connection, job_id: str, url: str, *, now: float) -> bool:

@@ -49,3 +49,7 @@ CREATE TABLE mac_pull_request_reads (
     pr_state TEXT,
     gone INTEGER NOT NULL DEFAULT 0
 );
+
+-- When the engine kept a coding job's last end (NULL for one kept before this, or still working):
+-- a first read of a Mac job's pull request takes what is dated before it as already seen.
+ALTER TABLE coding_jobs ADD COLUMN ended_at REAL;

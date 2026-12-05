@@ -4668,6 +4668,8 @@ export type FailedCheckConclusion = "failure" | "timed_out" | "startup_failure";
 
 export type PullRequestItemId = string;
 
+export type PullRequestItemAt = string | null;
+
 /** A comment on the pull request's conversation. */
 export interface PullRequestComment {
   kind: "comment";
@@ -4675,6 +4677,7 @@ export interface PullRequestComment {
   login: string;
   body: string;
   url?: string | null;
+  at?: PullRequestItemAt;
 }
 
 /** A review submitted on the pull request, with its words (none for a review that only */
@@ -4685,6 +4688,7 @@ export interface PullRequestReview {
   state: PullRequestReviewState;
   body: string;
   url?: string | null;
+  at?: PullRequestItemAt;
 }
 
 /** A comment on a line of the pull request's changes. */
@@ -4696,6 +4700,7 @@ export interface PullRequestReviewComment {
   line?: number | null;
   body: string;
   url?: string | null;
+  at?: PullRequestItemAt;
 }
 
 /** A check that failed on the pull request's head commit (`head_sha`). */
@@ -4706,6 +4711,7 @@ export interface PullRequestFailedCheck {
   conclusion: FailedCheckConclusion;
   head_sha: string;
   url?: string | null;
+  at?: PullRequestItemAt;
 }
 
 export type PullRequestItem =

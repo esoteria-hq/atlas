@@ -11,7 +11,7 @@ is on its pull request, through the user's own `gh`, with `coding.pull_request`.
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from atlas.api.contracts.project_folders import LONGEST_BRANCH, LONGEST_PATH
 
@@ -322,6 +322,9 @@ type FailedCheckConclusion = Literal["failure", "timed_out", "startup_failure"]
 # What GitHub calls each thing on a pull request, stable across reads: a comment's or review's
 # own id, a check's name and the commit it ran on.
 type PullRequestItemId = Annotated[str, Field(min_length=1, max_length=300)]
+# When GitHub says it happened, as GitHub gives it (ISO 8601): a comment written, a review
+# submitted, a check completed (a commit status, when it was set); None when GitHub gave none.
+type PullRequestItemAt = AwareDatetime | None
 
 
 class PullRequestComment(BaseModel):
@@ -334,6 +337,7 @@ class PullRequestComment(BaseModel):
     login: str
     body: str
     url: str | None = None
+    at: PullRequestItemAt = None
 
 
 class PullRequestReview(BaseModel):
@@ -348,6 +352,7 @@ class PullRequestReview(BaseModel):
     state: PullRequestReviewState
     body: str
     url: str | None = None
+    at: PullRequestItemAt = None
 
 
 class PullRequestReviewComment(BaseModel):
@@ -362,6 +367,7 @@ class PullRequestReviewComment(BaseModel):
     line: int | None = None
     body: str
     url: str | None = None
+    at: PullRequestItemAt = None
 
 
 class PullRequestFailedCheck(BaseModel):
@@ -375,6 +381,7 @@ class PullRequestFailedCheck(BaseModel):
     conclusion: FailedCheckConclusion
     head_sha: str
     url: str | None = None
+    at: PullRequestItemAt = None
 
 
 type PullRequestItem = Annotated[

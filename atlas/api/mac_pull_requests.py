@@ -6,7 +6,9 @@ upkeep pass (`mac_coding_jobs.follow`) asks the job's Mac, while it is on the li
 review, comment on a line and failed check is kept once as a receipt like a webhook's delivery
 (`store.github_events`, with no connection), in the webhook's words (`github_events.news`), and
 `github_event_wakes` tells it to the job's run as it tells the webhook's. The first read of a pull
-request keeps what is already there with no news, so only what happens after it wakes anything. A
+request keeps what is already there from before the job's end (by GitHub's time, less
+`SKEW_S`), or with no time, with no news, so only what happens after the end wakes anything: CI
+failing in the minutes before that read is told. A
 merged or closed pull request, or a job the Mac no longer has, is asked no more, and the job's card
 shows how it stands; a Mac that doesn't answer, or can't read it now, is asked next time."""
 
@@ -42,6 +44,9 @@ logger = logging.getLogger(__name__)
 READ_EVERY_S = 180.0
 # How long the Mac has to answer: gh's two requests to GitHub.
 READ_S = 30.0
+# How far GitHub's clock and the engine's may disagree: an item dated up to this long before the
+# job's end, as the engine kept it, is still told on the first read.
+SKEW_S = 120.0
 _PULL_REQUEST = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)/?")
 
 type Delivered = tuple[str, str, delivered.Json, str | None]
@@ -55,20 +60,20 @@ async def read(database: sqlite3.Connection, devices: Devices, now: float) -> No
         found = _PULL_REQUEST.fullmatch(due.url.strip())
         if job is None or job.device_id not in on_line or found is None:
             continue
-        await _read(database, devices, job, due.url, (found[1], int(found[2])), now)
+        await _read(database, devices, job, due, (found[1], int(found[2])), now)
 
 
 async def _read(
     database: sqlite3.Connection,
     devices: Devices,
     job: Job,
-    url: str,
+    due: mac_pull_request_reads.Due,
     pull_request: tuple[str, int],
     now: float,
 ) -> None:
-    """Ask the job's Mac to read its pull request at `url` (owner/name and number), and keep each
-    thing on it once."""
-    first = mac_pull_request_reads.asked(database, job.job_id, url, now=now)
+    """Ask the job's Mac to read its pull request (owner/name and number), and keep each thing on
+    it once."""
+    first = mac_pull_request_reads.asked(database, job.job_id, due.url, now=now)
     try:
         answered = await devices.ask(
             COMMANDS,
@@ -92,9 +97,10 @@ async def _read(
     with transaction(database):
         for item in said.items:
             event, action, body, head = _as_delivered(item)
+            seen = first and _before(item, due.ended_at)
             told = (
                 None
-                if first
+                if seen
                 else delivered.news(database, job.job_id, where, event, action, body, head)
             )
             receipt = github_events.Receipt(
@@ -106,7 +112,7 @@ async def _read(
                 full_name,
                 number,
                 head,
-                json.dumps(item.model_dump()),
+                json.dumps(item.model_dump(mode="json")),
                 job.job_id if told else None,
                 told,
             )
@@ -114,6 +120,14 @@ async def _read(
         moved = mac_pull_request_reads.read(database, job.job_id, said.state, now=now)
     if moved:
         coding_jobs.show_again(database, job.job_id)
+
+
+def _before(item: PullRequestItem, ended_at: float | None) -> bool:
+    """Whether the item was already there when the job ended, as a first read takes it: dated
+    before its end, less `SKEW_S`; one with no time, or a job with no end time, counts as there."""
+    if item.at is None or ended_at is None:
+        return True
+    return item.at.timestamp() < ended_at - SKEW_S
 
 
 def _as_delivered(item: PullRequestItem) -> Delivered:
