@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import cast
 
 from atlas import config, model_relay_route
-from atlas.coding_agent_kinds import ATLAS, KINDS, MAC, CodingAgentName, NoModel
+from atlas.coding_agent_kinds import ATLAS, KINDS, LONGEST_JOB, MAC, CodingAgentName, NoModel
 from atlas.coding_job_results import ASK_THE_USER, ENDED, SHOW_IT_AND_SUM_UP, from_the_mac
 from atlas.connections import coding_job_github
 from atlas.connections.coding_job_github import NotPicked
@@ -23,7 +23,6 @@ from atlas.tools import coding_attachments
 from atlas.tools.arguments import flag, text
 from atlas.tools.cloud_computer_asks import saved_secrets
 from atlas.tools.coding_job_views import (
-    LONGEST_JOB,
     READ_ALLOWANCE,
     SHOW_ITS_CARD,
     follow,

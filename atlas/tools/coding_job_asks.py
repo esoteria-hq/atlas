@@ -3,7 +3,7 @@
 import contextlib
 import json
 
-from atlas.coding_agent_kinds import KINDS, MAC, CodingAgentName, NoModel
+from atlas.coding_agent_kinds import KINDS, LONGEST_JOB, MAC, CodingAgentName, NoModel
 from atlas.coding_job_results import ENDED, Result
 from atlas.connections import coding_job_github
 from atlas.connections.coding_job_github import REPOSITORY_NAME, NotMade, NotPushed
@@ -36,7 +36,6 @@ from atlas.tools.cloud_computer_asks import (
 )
 from atlas.tools.coding_agent_choice import secrets_for, switched_off
 from atlas.tools.coding_job_views import (
-    LONGEST_JOB,
     READ_ALLOWANCE,
     reply_mode,
     shown,

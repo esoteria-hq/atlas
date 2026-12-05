@@ -2,7 +2,8 @@
 word on their own coding agents and the wire keep, and what each coding agent is (`KINDS`): what
 the user reads it as, whether its model calls go through Atlas's model relay, the command secrets
 the user's own is given, and whether it signs in on the cloud computer; and why no model can
-serve a job (`NoModel`). A leaf: it imports nothing of Atlas."""
+serve a job (`NoModel`); and the limits a job runs under wherever it runs. A leaf: it imports
+nothing of Atlas."""
 
 from dataclasses import dataclass
 from typing import Literal
@@ -17,6 +18,11 @@ USERS: tuple[UsersAgent, ...] = ("claude_code", "codex")
 CLOUD_COMPUTER: Place = "cloud_computer"
 MAC: Place = "mac"
 PLACES: tuple[Place, ...] = (CLOUD_COMPUTER, MAC)
+# The longest one run of a job works, in seconds, wherever it runs: then its coding agent is
+# stopped.
+LONGEST_JOB = 24 * 60 * 60
+# The jobs one coding agent runs at once on one machine; a run past them waits its turn.
+MOST_RUNNING = 2
 
 
 @dataclass(frozen=True)

@@ -16,13 +16,14 @@ import {
 } from "node:fs";
 import { basename, extname, join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
-import type {
-  CodingCommit,
-  CodingJobOnTheMac,
-  CodingRelay,
-  CodingStartParams,
-  CodingTranscriptEntry,
-  MacCodingAgent,
+import {
+  CODING_JOBS,
+  type CodingCommit,
+  type CodingJobOnTheMac,
+  type CodingRelay,
+  type CodingStartParams,
+  type CodingTranscriptEntry,
+  type MacCodingAgent,
 } from "../../contract/generated";
 import { isRecord, readJson } from "../../shared/narrow";
 import type { DeviceHandlers } from "../device/asks";
@@ -133,11 +134,6 @@ const QUIT = "Atlas on this Mac quit while the job worked; what it did so far is
 const BROKE =
   "The job stopped on this Mac because of a fault in Atlas; what it did so far is in its folder.";
 const ATLAS_NAME = "Atlas's coding agent";
-/** The engine's time limit for one run of a job (atlas/tools/coding_job_views.py, LONGEST_JOB). */
-const LONGEST_MS = 24 * 60 * 60 * 1000;
-/** The jobs one coding agent runs at once, as on the cloud computer
- * (cloud_computer/cloud_computer/coding_receipts.py, MOST_RUNNING). */
-const MOST_RUNNING = 2;
 const HALTS: Record<Halt, Pick<CodingJobOnTheMac, "state" | "error">> = {
   stopped: { state: "stopped", error: null },
   quit: { state: "failed", error: QUIT },
@@ -156,7 +152,7 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
     [...live.values()].filter((each) => each.kept.agent === agent && !each.waiting).length;
   const letIn = () => {
     for (const each of [...queue]) {
-      if (runningOf(each.state.kept.agent) >= MOST_RUNNING) continue;
+      if (runningOf(each.state.kept.agent) >= CODING_JOBS.mostRunning) continue;
       queue.splice(queue.indexOf(each), 1);
       each.state.waiting = false;
       each.go();
@@ -473,7 +469,7 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
 
   const begin = (kept: Kept, first: Ask) => {
     const waiting =
-      runningOf(kept.agent) >= MOST_RUNNING ||
+      runningOf(kept.agent) >= CODING_JOBS.mostRunning ||
       queue.some((each) => each.state.kept.agent === kept.agent);
     const state: Live = {
       kept,
@@ -490,7 +486,7 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
     };
     live.set(kept.job_id, state);
     const turn = waiting ? new Promise<void>((go) => queue.push({ state, go })) : Promise.resolve();
-    const limit = setTimeout(() => void halt(state, "overtime"), LONGEST_MS);
+    const limit = setTimeout(() => void halt(state, "overtime"), CODING_JOBS.longestSeconds * 1000);
     state.done = turn
       .then(() =>
         state.halted === null

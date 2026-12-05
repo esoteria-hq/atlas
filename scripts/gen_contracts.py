@@ -66,6 +66,7 @@ from atlas.approvals.approvals import ALREADY_APPROVED, ALREADY_DISMISSED
 from atlas.bearer import BEARER_SUBPROTOCOL
 from atlas.browser_state import shows_screen
 from atlas.card_kinds import KINDS, Family, facts, in_family
+from atlas.coding_agent_kinds import LONGEST_JOB, MOST_RUNNING
 from atlas.compose.blocklist import BLOCKED_APPS, BLOCKED_HOSTS
 from atlas.computer_lifecycle import ComputerActivity
 from atlas.harness import app_act_reading
@@ -340,6 +341,14 @@ def _engine_values() -> list[str]:
             "The most bytes of a text's file Atlas reads from the Mac (atlas.tools.imessage_files)."
         ),
         f"export const TEXT_FILE_MOST_BYTES = {imessage_files.MOST_BYTES};\n",
+        *_doc(
+            "A coding job's limits wherever it runs (atlas.coding_agent_kinds): the longest one run"
+            " works, in seconds, and the jobs one coding agent runs at once on one machine."
+        ),
+        "export const CODING_JOBS = {",
+        f"  longestSeconds: {LONGEST_JOB},",
+        f"  mostRunning: {MOST_RUNNING},",
+        "} as const;\n",
         *_doc(
             "A send to more people than this keeps its card whatever the user's level"
             " (atlas.tools.action_decision.floor)."

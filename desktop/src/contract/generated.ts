@@ -14310,6 +14310,15 @@ export const ROLODEX_FILE_MOST_BYTES = 5242880;
 export const TEXT_FILE_MOST_BYTES = 104857600;
 
 /**
+ * A coding job's limits wherever it runs (atlas.coding_agent_kinds): the longest one run works, in
+ * seconds, and the jobs one coding agent runs at once on one machine.
+ */
+export const CODING_JOBS = {
+  longestSeconds: 86400,
+  mostRunning: 2,
+} as const;
+
+/**
  * A send to more people than this keeps its card whatever the user's level
  * (atlas.tools.action_decision.floor).
  */
