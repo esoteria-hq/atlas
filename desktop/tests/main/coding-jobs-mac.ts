@@ -228,9 +228,11 @@ export const SKILL_NAMES = [
 /** A pretend gh: signed in unless told otherwise, opening pull request 7, whose state (OPEN,
  * MERGED or CLOSED) is what the test wrote to `FAKE_GH_PR_STATE` (asked with --jq) and whose whole
  * view is what it wrote to `FAKE_GH_PR_VIEW`; none fails. Its comments on lines, read through
- * `gh api`, are the lines the test wrote to `FAKE_GH_REVIEW_COMMENTS`, none when there is none. */
+ * `gh api`, are the lines the test wrote to `FAKE_GH_REVIEW_COMMENTS`, none when there is none.
+ * Each folder it runs in is noted in `FAKE_GH_WHERE`. */
 const GH = `#!/bin/sh
 echo "$@" >> "$FAKE_GH_LOG"
+pwd -P >> "$FAKE_GH_WHERE"
 while [ -n "$FAKE_GH_GATE" ] && [ -e "$FAKE_GH_GATE" ]; do sleep 0.05; done
 case "$1 $2" in
   "auth status") [ -n "$FAKE_GH_SIGNED_OUT" ] && exit 1; exit 0;;
@@ -333,6 +335,7 @@ export function mac(
     FAKE_GH_PR_STATE: join(scratch, "pr-state"),
     FAKE_GH_PR_VIEW: join(scratch, "pr-view.json"),
     FAKE_GH_REVIEW_COMMENTS: join(scratch, "review-comments.jsonl"),
+    FAKE_GH_WHERE: join(scratch, "gh-where.log"),
     FAKE_OPENCODE_CONFIG: join(scratch, "opencode.json"),
     FAKE_OPENCODE_PID: join(scratch, "opencode.pid"),
     FAKE_SKILLS_SEEN: join(scratch, "skills.seen"),

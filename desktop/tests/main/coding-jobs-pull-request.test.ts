@@ -1,8 +1,10 @@
 // What is on a coding job's pull request, read with the user's own gh outside the job's box
 // (`coding.pull_request`), for the engine to tell the job's run of news no webhook brings: the pull
 // request's state, its comments, submitted reviews, comments on lines and failed checks, each with
-// GitHub's own id, oldest first, as plain words with no sign-in in them.
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+// GitHub's own id and the time GitHub gives it, oldest first, as plain words with no sign-in in
+// them; gh runs in a fresh folder of the app's own, never in the job's, which its coding agent
+// writes.
+import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { DeviceRefused } from "../../src/main/device/asks";
@@ -105,6 +107,7 @@ describe("a coding job's pull request read on this Mac", { timeout: 30_000 }, ()
           state: "approved",
           body: "Looks right.",
           url: null,
+          at: "2026-12-05T10:01:00Z",
         },
         {
           kind: "review_comment",
@@ -114,6 +117,7 @@ describe("a coding job's pull request read on this Mac", { timeout: 30_000 }, ()
           line: 3,
           body: "Off by one here.",
           url: `${PR}#discussion_r101`,
+          at: "2026-12-05T10:02:00Z",
         },
         {
           kind: "failed_check",
@@ -122,6 +126,7 @@ describe("a coding job's pull request read on this Mac", { timeout: 30_000 }, ()
           conclusion: "failure",
           head_sha: HEAD,
           url: "https://github.com/acme/site/actions/runs/7",
+          at: "2026-12-05T10:03:00Z",
         },
         {
           kind: "failed_check",
@@ -130,6 +135,7 @@ describe("a coding job's pull request read on this Mac", { timeout: 30_000 }, ()
           conclusion: "failure",
           head_sha: HEAD,
           url: "https://circleci.com/7",
+          at: "2026-12-05T10:04:00Z",
         },
         {
           kind: "comment",
@@ -137,6 +143,7 @@ describe("a coding job's pull request read on this Mac", { timeout: 30_000 }, ()
           login: "dana",
           body: "Pushed from https://github.com/acme/site.git, please add a test.",
           url: `${PR}#issuecomment-2`,
+          at: "2026-12-05T10:05:00Z",
         },
       ],
     });
@@ -144,6 +151,21 @@ describe("a coding job's pull request read on this Mac", { timeout: 30_000 }, ()
     const asked = readFileSync(join(scratch, "gh.log"), "utf8");
     expect(asked).toContain(`pr view ${PR} --json`);
     expect(asked).toContain("api --paginate repos/acme/site/pulls/7/comments");
+  });
+
+  it("runs gh in a fresh folder of the app's own, gone after, never in the job's folder", async () => {
+    const { runner, scratch, home } = await doneWith(viewed("OPEN"));
+    writeFileSync(join(scratch, "gh-where.log"), "");
+
+    await runner.handlers["coding.pull_request"]({ job_id: JOB });
+
+    const where = readFileSync(join(scratch, "gh-where.log"), "utf8").trim().split("\n");
+    const job = realpathSync(join(home, "Atlas", "coding-jobs", JOB));
+    expect(where).toHaveLength(2);
+    for (const folder of where) {
+      expect(folder.startsWith(job)).toBe(false);
+      expect(existsSync(folder)).toBe(false);
+    }
   });
 
   it.each([
