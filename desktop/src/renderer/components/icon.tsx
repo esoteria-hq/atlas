@@ -114,6 +114,8 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS;
 
+export const isIconName = (name: string): name is IconName => Object.hasOwn(PATHS, name);
+
 const SIZES = { xs: 13, s: 16, m: 18, l: 22, xl: 28 } as const;
 
 export type IconSize = keyof typeof SIZES;

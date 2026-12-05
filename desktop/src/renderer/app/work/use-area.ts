@@ -11,7 +11,15 @@ import { type TrailRecord, useTrail } from "../../api/trail";
 import { useSkills } from "../../api/skills";
 import { areaOfAct, areaOfConnector, areaOfSuggestion, needsIn } from "./area-of";
 import { type AreaMoney, areaMoney } from "./area-money";
-import { type AreaId, areaById, type ListedStarter, startersFor } from "./areas";
+import { useEveryAreaStarts } from "./area-starts";
+import {
+  AREAS,
+  type AreaId,
+  areaById,
+  type ListedStarter,
+  type Starter,
+  startersFor,
+} from "./areas";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -37,6 +45,8 @@ export interface AreaReads {
   suggestions: readonly RoutineSuggestion[];
   connectors: readonly Connector[];
   skills: readonly Pick<SkillView, "id" | "name" | "enabled" | "problem">[];
+  /** An area's starts, the engine's once it answers; the table's when absent. */
+  startsOf?: (id: AreaId) => readonly Starter[];
   /** The area's own money (`financial.summary { area }`). */
   summary: FinancialSummary | null | undefined;
   now?: number;
@@ -57,7 +67,9 @@ export function areaView(id: AreaId, reads: AreaReads): AreaView {
     suggestions: reads.suggestions.filter((s) => areaOfSuggestion(s.id) === id),
     connected: mine.filter((c) => c.status === "on" || c.status === "need"),
     notConnected: mine.filter((c) => c.status === "off"),
-    starters: area ? startersFor(area, reads.skills, reads.connectors) : [],
+    starters: area
+      ? startersFor(reads.startsOf?.(id) ?? area.starters, reads.skills, reads.connectors)
+      : [],
     money: areaMoney(reads.summary),
   };
 }
@@ -71,8 +83,13 @@ function useAreaReads(): { reads: Omit<AreaReads, "summary">; counted: boolean }
   const trail = useTrail();
   const suggestions = useRoutineSuggestions().data ?? [];
   const skills = useSkills().data ?? [];
+  const startsOf = useEveryAreaStarts(AREAS);
   return {
     reads: {
+      startsOf: (id) => {
+        const area = areaById(id);
+        return area ? startsOf(area).starters : [];
+      },
       needs: items,
       connectors,
       acts: trail.data?.pages[0]?.records ?? [],

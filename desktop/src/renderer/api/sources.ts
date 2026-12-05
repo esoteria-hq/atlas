@@ -238,6 +238,17 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
   /** Atlas won't suggest it again for 30 days; `restoreSuggestion` is its Undo. */
   dismissSuggestion(id: string): Promise<void>;
   restoreSuggestion(id: string): Promise<void>;
+  /** A work area's starts (`can.list`), with what is pinned and when each came and was used. */
+  starts(
+    area: import("./financial").WorkArea,
+  ): Promise<import("../../contract/generated").CanListResult>;
+  /** Pins a start on its area's page, or unpins it; the area's starts as they now read. A fifth
+   * pin is refused. */
+  pinStart(
+    area: import("./financial").WorkArea,
+    id: string,
+    pinned: boolean,
+  ): Promise<import("../../contract/generated").CanListResult>;
   /** What Atlas keeps in mind: About you, and what it remembers. */
   memoryOverview(): Promise<MemoryOverview>;
   /** Changes a memory wherever Atlas keeps it; a refusal rejects with a `MemoryRefusal`. */

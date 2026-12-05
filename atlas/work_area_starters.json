@@ -9,7 +9,8 @@
       "say": "Find me ",
       "whole": false,
       "acts": false,
-      "mark": "target"
+      "mark": "target",
+      "added_at": "2026-11-13"
     },
     {
       "area": "sales",
@@ -20,7 +21,8 @@
       "say": "Sort my ",
       "whole": false,
       "acts": false,
-      "mark": "scale"
+      "mark": "scale",
+      "added_at": "2026-11-13"
     },
     {
       "area": "sales",
@@ -31,7 +33,8 @@
       "say": "Who's involved in ",
       "whole": false,
       "acts": false,
-      "mark": "people"
+      "mark": "people",
+      "added_at": "2026-11-13"
     },
     {
       "area": "sales",
@@ -43,7 +46,8 @@
       "whole": false,
       "acts": false,
       "app": "apollo",
-      "mark": "crm"
+      "mark": "crm",
+      "added_at": "2026-11-13"
     },
     {
       "area": "sales",
@@ -55,7 +59,8 @@
       "whole": false,
       "acts": false,
       "app": "apollo",
-      "mark": "target"
+      "mark": "target",
+      "added_at": "2026-11-13"
     },
     {
       "area": "sales",
@@ -69,7 +74,8 @@
         "Anything from buyers in my inbox today"
       ],
       "acts": false,
-      "mark": "inbox"
+      "mark": "inbox",
+      "added_at": "2026-11-13"
     },
     {
       "area": "sales",
@@ -80,7 +86,8 @@
       "say": "Write a first email to ",
       "whole": false,
       "acts": false,
-      "mark": "mail"
+      "mark": "mail",
+      "added_at": "2026-11-13"
     },
     {
       "area": "sales",
@@ -91,7 +98,8 @@
       "say": "Reconnect with ",
       "whole": false,
       "acts": false,
-      "mark": "link"
+      "mark": "link",
+      "added_at": "2026-11-13"
     },
     {
       "area": "sales",
@@ -103,7 +111,8 @@
       "whole": false,
       "acts": false,
       "app": "instantly",
-      "mark": "sales"
+      "mark": "sales",
+      "added_at": "2026-11-13"
     },
     {
       "area": "sales",
@@ -114,7 +123,8 @@
       "say": "Are we going to hit the quarter? Look at my pipeline and tell me how much is at risk of slipping.",
       "whole": true,
       "acts": false,
-      "mark": "trend"
+      "mark": "trend",
+      "added_at": "2026-11-13"
     },
     {
       "area": "sales",
@@ -125,7 +135,8 @@
       "say": "Make me a battlecard for when we go up against ",
       "whole": false,
       "acts": false,
-      "mark": "legal"
+      "mark": "legal",
+      "added_at": "2026-11-13"
     },
     {
       "area": "sales",
@@ -141,7 +152,8 @@
       ],
       "acts": true,
       "app": "hubspot",
-      "mark": "flag"
+      "mark": "flag",
+      "added_at": "2026-11-13"
     },
     {
       "area": "sales",
@@ -158,7 +170,8 @@
       ],
       "acts": false,
       "app": "salesforce",
-      "mark": "grid"
+      "mark": "grid",
+      "added_at": "2026-11-13"
     },
     {
       "area": "sales",
@@ -169,7 +182,8 @@
       "say": "I have a discovery call with ",
       "whole": false,
       "acts": false,
-      "mark": "phone"
+      "mark": "phone",
+      "added_at": "2026-11-13"
     },
     {
       "area": "sales",
@@ -180,7 +194,8 @@
       "say": "Write up my call with ",
       "whole": false,
       "acts": false,
-      "mark": "wave"
+      "mark": "wave",
+      "added_at": "2026-11-13"
     },
     {
       "area": "marketing",
@@ -191,7 +206,8 @@
       "say": "Put together a marketing plan for ",
       "whole": false,
       "acts": false,
-      "mark": "flag"
+      "mark": "flag",
+      "added_at": "2026-11-13"
     },
     {
       "area": "marketing",
@@ -202,7 +218,8 @@
       "say": "Should we move from per-seat pricing to usage-based? Work from what we know about our customers.",
       "whole": true,
       "acts": false,
-      "mark": "legal"
+      "mark": "legal",
+      "added_at": "2026-11-13"
     },
     {
       "area": "marketing",
@@ -216,7 +233,8 @@
         "I want to start a referral program"
       ],
       "acts": false,
-      "mark": "people"
+      "mark": "people",
+      "added_at": "2026-11-13"
     },
     {
       "area": "marketing",
@@ -227,7 +245,8 @@
       "say": "Write me a LinkedIn ad for ",
       "whole": false,
       "acts": false,
-      "mark": "target"
+      "mark": "target",
+      "added_at": "2026-11-13"
     },
     {
       "area": "marketing",
@@ -239,7 +258,8 @@
       "whole": false,
       "acts": false,
       "needs": "marketing",
-      "mark": "mail"
+      "mark": "mail",
+      "added_at": "2026-11-13"
     },
     {
       "area": "marketing",
@@ -255,7 +275,8 @@
       ],
       "acts": true,
       "app": "canva",
-      "mark": "dashboard"
+      "mark": "dashboard",
+      "added_at": "2026-11-13"
     },
     {
       "area": "marketing",
@@ -266,7 +287,8 @@
       "say": "Put this into ",
       "whole": false,
       "acts": false,
-      "mark": "globe"
+      "mark": "globe",
+      "added_at": "2026-11-13"
     },
     {
       "area": "marketing",
@@ -282,7 +304,8 @@
       ],
       "acts": true,
       "app": "twilio",
-      "mark": "bell"
+      "mark": "bell",
+      "added_at": "2026-11-13"
     },
     {
       "area": "marketing",
@@ -296,7 +319,8 @@
         "What have our competitors changed"
       ],
       "acts": false,
-      "mark": "eye"
+      "mark": "eye",
+      "added_at": "2026-11-13"
     },
     {
       "area": "marketing",
@@ -311,7 +335,8 @@
         "Which of my LinkedIn posts last month"
       ],
       "acts": false,
-      "mark": "scale"
+      "mark": "scale",
+      "added_at": "2026-11-13"
     },
     {
       "area": "marketing",
@@ -326,7 +351,8 @@
         "Go through our last 20 call transcripts"
       ],
       "acts": false,
-      "mark": "wave"
+      "mark": "wave",
+      "added_at": "2026-11-13"
     },
     {
       "area": "finance",
@@ -337,7 +363,8 @@
       "say": "Project our cash for the next 13 weeks. ",
       "whole": false,
       "acts": false,
-      "mark": "trend"
+      "mark": "trend",
+      "added_at": "2026-11-13"
     },
     {
       "area": "finance",
@@ -354,7 +381,8 @@
       ],
       "acts": false,
       "app": "mercury",
-      "mark": "scale"
+      "mark": "scale",
+      "added_at": "2026-11-13"
     },
     {
       "area": "finance",
@@ -365,7 +393,8 @@
       "say": "I'm thinking about buying ",
       "whole": false,
       "acts": false,
-      "mark": "legal"
+      "mark": "legal",
+      "added_at": "2026-11-13"
     },
     {
       "area": "finance",
@@ -376,7 +405,8 @@
       "say": "Why was ",
       "whole": false,
       "acts": false,
-      "mark": "hash"
+      "mark": "hash",
+      "added_at": "2026-11-13"
     },
     {
       "area": "finance",
@@ -391,7 +421,8 @@
       ],
       "acts": false,
       "needs": "finance",
-      "mark": "link"
+      "mark": "link",
+      "added_at": "2026-11-13"
     },
     {
       "area": "finance",
@@ -407,7 +438,8 @@
       ],
       "acts": true,
       "app": "quickbooks",
-      "mark": "bell"
+      "mark": "bell",
+      "added_at": "2026-11-13"
     },
     {
       "area": "finance",
@@ -424,7 +456,8 @@
       ],
       "acts": false,
       "app": "stripe",
-      "mark": "card"
+      "mark": "card",
+      "added_at": "2026-11-13"
     },
     {
       "area": "finance",
@@ -440,7 +473,8 @@
       ],
       "acts": true,
       "app": "ramp",
-      "mark": "list"
+      "mark": "list",
+      "added_at": "2026-11-13"
     },
     {
       "area": "finance",
@@ -452,7 +486,8 @@
       "whole": true,
       "acts": true,
       "app": "ramp",
-      "mark": "doc"
+      "mark": "doc",
+      "added_at": "2026-11-13"
     },
     {
       "area": "operations",
@@ -463,7 +498,8 @@
       "say": "Find a time next week for ",
       "whole": false,
       "acts": false,
-      "mark": "cal"
+      "mark": "cal",
+      "added_at": "2026-11-13"
     },
     {
       "area": "operations",
@@ -475,7 +511,8 @@
       "whole": false,
       "acts": false,
       "app": "glean",
-      "mark": "doc"
+      "mark": "doc",
+      "added_at": "2026-11-13"
     },
     {
       "area": "operations",
@@ -486,7 +523,8 @@
       "say": "Book me a flight to ",
       "whole": false,
       "acts": false,
-      "mark": "globe"
+      "mark": "globe",
+      "added_at": "2026-11-13"
     },
     {
       "area": "operations",
@@ -497,7 +535,8 @@
       "say": "Get me a table for ",
       "whole": false,
       "acts": false,
-      "mark": "bell"
+      "mark": "bell",
+      "added_at": "2026-11-13"
     },
     {
       "area": "operations",
@@ -508,7 +547,8 @@
       "say": "Every Monday at 8am, send me a summary of ",
       "whole": false,
       "acts": false,
-      "mark": "repeat"
+      "mark": "repeat",
+      "added_at": "2026-11-13"
     },
     {
       "area": "operations",
@@ -523,7 +563,8 @@
         "Go through my email from this week"
       ],
       "acts": false,
-      "mark": "inbox"
+      "mark": "inbox",
+      "added_at": "2026-11-13"
     },
     {
       "area": "operations",
@@ -534,7 +575,8 @@
       "say": "We're choosing between ",
       "whole": false,
       "acts": false,
-      "mark": "legal"
+      "mark": "legal",
+      "added_at": "2026-11-13"
     },
     {
       "area": "operations",
@@ -546,7 +588,8 @@
       "whole": false,
       "acts": false,
       "app": "glean",
-      "mark": "people"
+      "mark": "people",
+      "added_at": "2026-11-13"
     },
     {
       "area": "operations",
@@ -557,7 +600,8 @@
       "say": "Find my notes from ",
       "whole": false,
       "acts": false,
-      "mark": "doc"
+      "mark": "doc",
+      "added_at": "2026-11-13"
     },
     {
       "area": "operations",
@@ -569,7 +613,8 @@
       "whole": false,
       "acts": false,
       "app": "atlassian",
-      "mark": "list"
+      "mark": "list",
+      "added_at": "2026-11-13"
     },
     {
       "area": "operations",
@@ -585,7 +630,8 @@
       ],
       "acts": true,
       "app": "clickup",
-      "mark": "people"
+      "mark": "people",
+      "added_at": "2026-11-13"
     },
     {
       "area": "operations",
@@ -597,7 +643,8 @@
       "whole": false,
       "acts": false,
       "app": "linear",
-      "mark": "flag"
+      "mark": "flag",
+      "added_at": "2026-11-13"
     },
     {
       "area": "operations",
@@ -609,7 +656,8 @@
       "whole": false,
       "acts": false,
       "app": "asana",
-      "mark": "cal"
+      "mark": "cal",
+      "added_at": "2026-11-13"
     },
     {
       "area": "operations",
@@ -621,7 +669,8 @@
       "whole": false,
       "acts": false,
       "app": "notion",
-      "mark": "folder"
+      "mark": "folder",
+      "added_at": "2026-11-13"
     },
     {
       "area": "operations",
@@ -632,7 +681,8 @@
       "say": "Build me a little tool where ",
       "whole": false,
       "acts": false,
-      "mark": "browser"
+      "mark": "browser",
+      "added_at": "2026-11-13"
     }
   ]
 }

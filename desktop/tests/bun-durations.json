@@ -648,7 +648,6 @@
     "tests/renderer/work-rail.test.tsx": 1245,
     "tests/renderer/work-start-marks.test.ts": 53,
     "tests/renderer/work-start-stop.test.tsx": 392,
-    "tests/renderer/work-started-here.test.ts": 53,
     "tests/renderer/work-starter-visual.test.tsx": 208,
     "tests/renderer/work-starters-proven.test.ts": 80,
     "tests/renderer/work-used-start.test.ts": 210,

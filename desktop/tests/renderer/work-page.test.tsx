@@ -284,7 +284,6 @@ it("asks the engine for none of the methods it does not offer yet (S24)", async 
   await open(engine, "Sales");
   await within(main()).findByText("Atlas has nothing to show here yet.");
   for (const method of [
-    "can.list",
     "can.suggestions",
     "area.list",
     "area.brief.get",

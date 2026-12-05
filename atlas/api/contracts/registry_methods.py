@@ -10,6 +10,7 @@ from atlas.api.contracts.registry_balance import BALANCE_METHODS
 from atlas.api.contracts.registry_briefs import BRIEF_METHODS
 from atlas.api.contracts.registry_bringing import BRINGING_METHODS
 from atlas.api.contracts.registry_campaigns import CAMPAIGN_METHODS
+from atlas.api.contracts.registry_can import CAN_METHODS
 from atlas.api.contracts.registry_chat import CHAT_METHODS
 from atlas.api.contracts.registry_cloud_secrets import CLOUD_SECRET_METHODS
 from atlas.api.contracts.registry_compose import COMPOSE_METHODS
@@ -58,6 +59,7 @@ METHODS = by_name(
     *BRIEF_METHODS,
     *BRINGING_METHODS,
     *CAMPAIGN_METHODS,
+    *CAN_METHODS,
     *CHAT_METHODS,
     *CLOUD_SECRET_METHODS,
     *MODEL_KEY_METHODS,

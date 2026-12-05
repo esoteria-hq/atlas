@@ -1714,6 +1714,58 @@ export interface CampaignListResult {
   campaigns: CampaignView[];
 }
 
+// atlas.api.contracts.can: What Atlas can start in a work area: the area page's starts, words the skill-picking eval proves
+
+export interface CanListParams {
+  area: "make" | "sales" | "marketing" | "finance" | "operations";
+}
+
+/** The start `id` on `area`'s page. */
+export interface CanPinParams {
+  request_key?: string | null;
+  area: "make" | "sales" | "marketing" | "finance" | "operations";
+  id: string;
+}
+
+/** Words that start a kind of work, resting on one skill (by its name). */
+export interface CanStart {
+  id: string;
+  skill: string;
+  title: string;
+  say: string;
+  whole: boolean;
+  ends: string[] | null;
+  kind: string;
+  acts: boolean;
+  needs:
+    | (
+        | "communication"
+        | "sales"
+        | "marketing"
+        | "finance"
+        | "productivity"
+        | "support"
+        | "operations"
+        | "hr"
+        | "research"
+        | "data"
+        | "design"
+        | "engineering"
+        | "automation"
+      )
+    | null;
+  app: string | null;
+  mark: string | null;
+  added_at: number;
+  last_used_at: number | null;
+  pinned: boolean;
+}
+
+/** The area's starts: the pinned first, in the order pinned, then the table's order. */
+export interface CanListResult {
+  starts: CanStart[];
+}
+
 // atlas.api.contracts.canvases: Canvases as the side pane shows them (.scratch/files-and-documents/issues/16), with the values
 
 export type CanvasSourceKind = "connector" | "routine";
@@ -7686,6 +7738,7 @@ export interface SessionListEntry {
   last_activity_at: number;
   last_reply_at: number | null;
   area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
+  starter?: string | null;
 }
 
 /** The rep's chat sessions, most recently active first. */
@@ -8881,6 +8934,12 @@ export interface RpcMethods {
   "campaign.get": { params: CampaignGetParams; result: CampaignGetResult };
   /** Read the latest 100 campaigns, optionally selected by source chat or linked task. */
   "campaign.list": { params: CampaignListParams; result: CampaignListResult };
+  /** The area's starts, each with when it came to Atlas, when a chat was last started with it and whether the user pinned it; the pinned first, in the order pinned, then the table's order. */
+  "can.list": { params: CanListParams; result: CanListResult };
+  /** Pin a start on its area's page; one already pinned stays where it is. A fifth pin on an area, or a start the area doesn't offer, is refused (invalid params) and nothing changes. */
+  "can.pin": { params: CanPinParams; result: CanListResult };
+  /** Unpin a start from its area's page; one not pinned changes nothing. */
+  "can.unpin": { params: CanPinParams; result: CanListResult };
   /** The Canvas a file card names, at its newest version, with its live sources' values. */
   "canvas.get": { params: CanvasParams; result: CanvasGetResult };
   /** One picture the Canvas holds, as base64. */
