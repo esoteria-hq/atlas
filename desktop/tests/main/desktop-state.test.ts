@@ -212,15 +212,21 @@ describe("the desktop's own state", () => {
         expect(await reads).toEqual(KEPT_READ);
       });
 
-      it("a read of the keys gives none, not the defaults", async () => {
+      it("a read of the keys gives none while held since launch, then what this launch read", async () => {
+        const saved = fresh();
+        writeKeyChoices({ ...THIS_COMPUTERS_KEYS, composeMode: "tap" }, saved);
         const path = fresh();
-        writeKeyChoices({ ...THIS_COMPUTERS_KEYS, composeMode: "tap" }, path);
-        const { done } = await hold(path, 1_000);
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, readFileSync(saved));
+        const first = await hold(path, 1_000);
 
         expect(readKeyChoices(path)).toBeNull();
 
-        await done;
+        await first.done;
         expect(readKeyChoices(path)).toEqual({ ...THIS_COMPUTERS_KEYS, composeMode: "tap" });
+        const again = await hold(path, 1_000);
+        expect(readKeyChoices(path)).toEqual({ ...THIS_COMPUTERS_KEYS, composeMode: "tap" });
+        await again.done;
       });
     },
   );
