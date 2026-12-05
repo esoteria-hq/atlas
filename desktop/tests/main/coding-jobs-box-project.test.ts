@@ -27,6 +27,8 @@ describe.runIf(process.platform === "darwin")(
   "a Project folder job's box on this Mac",
   { timeout: 30_000 },
   () => {
+    // bun runs a skipped block's body too, and this one's setup needs a /tmp, which Windows lacks.
+    if (process.platform === "win32") return;
     const home = realpathSync(mkdtempSync(join(tmpdir(), "atlas-side-copy-home-")));
     const jobId = "job-0123456789abcdef01234567";
     const branch = `atlas/${jobId}`;

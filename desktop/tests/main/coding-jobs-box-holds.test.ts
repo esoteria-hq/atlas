@@ -18,12 +18,22 @@ import { jobTemp } from "../../src/main/coding-jobs/box";
 import { readText } from "../../src/main/coding-jobs/turn";
 import { answerer } from "../../src/main/device/asks";
 import { isRecord } from "../../src/shared/narrow";
-import { BRANCH, boxed, JOB, mac, outside, START, stopRunners, until } from "./coding-jobs-mac";
+import {
+  boxed,
+  BRANCH,
+  JOB,
+  mac,
+  outside,
+  STANDS_IN_FOR_A_MAC,
+  START,
+  stopRunners,
+  until,
+} from "./coding-jobs-mac";
 import { stillRunning } from "./processes";
 
 afterEach(stopRunners);
 
-describe("a coding job on this Mac", { timeout: 30_000 }, () => {
+describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job on this Mac", { timeout: 30_000 }, () => {
   it("gives every command a short environment: none of the user's exported keys but its own agent's", async () => {
     const { scratch, runner, ended } = mac("environment", {
       env: {
@@ -238,35 +248,39 @@ describe("a coding job on this Mac", { timeout: 30_000 }, () => {
   });
 });
 
-describe("what a coding job on this Mac says", { timeout: 30_000 }, () => {
-  it("says a failure of Atlas's coding agent in plain words, naming no program, route or id", async () => {
-    const { runner, ended } = mac("commit", { openCode: "/usr/bin/false" });
+describe.runIf(STANDS_IN_FOR_A_MAC)(
+  "what a coding job on this Mac says",
+  { timeout: 30_000 },
+  () => {
+    it("says a failure of Atlas's coding agent in plain words, naming no program, route or id", async () => {
+      const { runner, ended } = mac("commit", { openCode: "/usr/bin/false" });
 
-    await runner.handlers["coding.start"]({
-      ...START,
-      agent: "atlas",
-      relay: { base_url: "https://atlas.example.com/v1", token: "t" },
+      await runner.handlers["coding.start"]({
+        ...START,
+        agent: "atlas",
+        relay: { base_url: "https://atlas.example.com/v1", token: "t" },
+      });
+      await until(() => ended.length === 1);
+
+      expect(ended[0]?.state).toBe("failed");
+      expect(ended[0]?.error).toMatch(/^Atlas's coding agent /);
+      expect(ended[0]?.error).not.toMatch(/OpenCode|\/api|job-|It wrote/);
     });
-    await until(() => ended.length === 1);
 
-    expect(ended[0]?.state).toBe("failed");
-    expect(ended[0]?.error).toMatch(/^Atlas's coding agent /);
-    expect(ended[0]?.error).not.toMatch(/OpenCode|\/api|job-|It wrote/);
-  });
+    it("names no job id in the pull request it opens", async () => {
+      const { scratch, runner, ended } = mac();
 
-  it("names no job id in the pull request it opens", async () => {
-    const { scratch, runner, ended } = mac();
+      await runner.handlers["coding.start"](START);
+      await until(() => ended.length === 1);
 
-    await runner.handlers["coding.start"](START);
-    await until(() => ended.length === 1);
+      const gh = readText(join(scratch, "gh.log"));
+      expect(gh).toContain("Made by a coding job Atlas ran on the user's Mac.");
+      expect(gh).not.toContain(`(${JOB})`);
+    });
+  },
+);
 
-    const gh = readText(join(scratch, "gh.log"));
-    expect(gh).toContain("Made by a coding job Atlas ran on the user's Mac.");
-    expect(gh).not.toContain(`(${JOB})`);
-  });
-});
-
-describe("a coding job's Stop on this Mac", { timeout: 30_000 }, () => {
+describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job's Stop on this Mac", { timeout: 30_000 }, () => {
   // A process that left the job's group is found by macOS's lsof with launchd as its parent
   // (`strays.ts`), which CI's Linux hasn't.
   it.runIf(process.platform === "darwin")(

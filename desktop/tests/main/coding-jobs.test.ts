@@ -12,12 +12,22 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { CodingRelay, CodingStartParams } from "../../src/contract/generated";
 import { PROGRAMS } from "../../src/main/coding-jobs/programs";
-import { BRANCH, files, git, JOB, mac, START, stopRunners, until } from "./coding-jobs-mac";
+import {
+  BRANCH,
+  files,
+  git,
+  JOB,
+  mac,
+  STANDS_IN_FOR_A_MAC,
+  START,
+  stopRunners,
+  until,
+} from "./coding-jobs-mac";
 import { stillRunning } from "./processes";
 
 afterEach(stopRunners);
 
-describe("coding jobs on this Mac", { timeout: 30_000 }, () => {
+describe.runIf(STANDS_IN_FOR_A_MAC)("coding jobs on this Mac", { timeout: 30_000 }, () => {
   it("clones into its own Atlas folder, pushes its Work branch, opens its pull request and tells the engine", async () => {
     const { home, scratch, github, runner, ended } = mac();
 
@@ -231,120 +241,129 @@ describe("Atlas's coding agent's job on this Mac", { timeout: 30_000 }, () => {
       .split("\n")
       .map((line) => (JSON.parse(line) as { type: string }).type);
 
-  it("takes a steer at its next step, so its one turn changes course, and its end carries its change counts and artifacts", async () => {
-    const { home, scratch, github, runner, ended } = mac();
+  it.runIf(STANDS_IN_FOR_A_MAC)(
+    "takes a steer at its next step, so its one turn changes course, and its end carries its change counts and artifacts",
+    async () => {
+      const { home, scratch, github, runner, ended } = mac();
 
-    const started = await runner.handlers["coding.start"]({ ...ATLAS, prompt: "Work SLOW" });
-    await until(() => existsSync(join(scratch, "opencode.pid")));
-    const steered = await runner.handlers["coding.reply"]({
-      job_id: JOB,
-      prompt: "Fix the footer instead\nSHOT footer.png",
-      mode: "steer",
-    });
-    await until(() => ended.length === 1);
+      const started = await runner.handlers["coding.start"]({ ...ATLAS, prompt: "Work SLOW" });
+      await until(() => existsSync(join(scratch, "opencode.pid")));
+      const steered = await runner.handlers["coding.reply"]({
+        job_id: JOB,
+        prompt: "Fix the footer instead\nSHOT footer.png",
+        mode: "steer",
+      });
+      await until(() => ended.length === 1);
 
-    expect([started.state, steered.state]).toEqual(["working", "working"]);
-    const [end] = ended;
-    expect(end?.state).toBe("done");
-    expect(end?.commits?.map((each) => each.subject)).toEqual(["Fix the footer instead"]);
-    expect(end?.changes).toEqual({ added: 1, removed: 0, files: 1 });
-    expect(end?.artifacts).toEqual([
-      {
-        path: `~/Atlas/coding-jobs/${JOB}/repo/atlas-artifacts/footer.png`,
-        kind: "image",
-        bytes: 12,
-      },
-    ]);
-    expect(end?.summary).toContain("agent atlas;");
-    expect(end?.summary).toContain(
-      'told "You are Atlas\'s coding agent.\\n\\nWork only in this folder."',
-    );
-    expect(kinds(home)).toEqual(["user", "user", "assistant", "idle"]);
-    expect(git(github, "rev-parse", `refs/heads/${BRANCH}`)).toBe(end?.commits?.[0]?.sha);
-  });
-
-  it("says how far it got while it works: its change counts and every artifact saved so far", async () => {
-    const { home, scratch, runner, ended } = mac();
-
-    await runner.handlers["coding.start"]({ ...ATLAS, prompt: "Work SLOW" });
-    await until(() => existsSync(join(scratch, "opencode.pid")));
-    const repository = join(folder(home), "repo");
-    mkdirSync(join(repository, "atlas-artifacts"));
-    writeFileSync(join(repository, "atlas-artifacts", "before.png"), "png");
-    writeFileSync(join(repository, "atlas-artifacts", "notes.txt"), "not an artifact");
-    writeFileSync(join(repository, "login.py"), "redirect_once()\nlog()\n");
-    const asked = await runner.handlers["coding.status"]({ job_id: JOB });
-    const working = await runner.handlers["coding.reply"]({
-      job_id: JOB,
-      prompt: "Carry on SLOW",
-      mode: "queue",
-    });
-    await runner.handlers["coding.stop"]({ job_id: JOB });
-
-    expect(asked).toEqual(working);
-    expect(await runner.handlers["coding.status"]({ job_id: JOB })).toMatchObject({
-      state: "stopped",
-    });
-    expect(working).toMatchObject({
-      state: "working",
-      changes: { added: 2, removed: 1, files: 1 },
-      artifacts: [
+      expect([started.state, steered.state]).toEqual(["working", "working"]);
+      const [end] = ended;
+      expect(end?.state).toBe("done");
+      expect(end?.commits?.map((each) => each.subject)).toEqual(["Fix the footer instead"]);
+      expect(end?.changes).toEqual({ added: 1, removed: 0, files: 1 });
+      expect(end?.artifacts).toEqual([
         {
-          path: `~/Atlas/coding-jobs/${JOB}/repo/atlas-artifacts/before.png`,
+          path: `~/Atlas/coding-jobs/${JOB}/repo/atlas-artifacts/footer.png`,
           kind: "image",
-          bytes: 3,
+          bytes: 12,
         },
-      ],
-    });
-    expect(ended.map((each) => each.state)).toEqual(["stopped"]);
-  });
+      ]);
+      expect(end?.summary).toContain("agent atlas;");
+      expect(end?.summary).toContain(
+        'told "You are Atlas\'s coding agent.\\n\\nWork only in this folder."',
+      );
+      expect(kinds(home)).toEqual(["user", "user", "assistant", "idle"]);
+      expect(git(github, "rev-parse", `refs/heads/${BRANCH}`)).toBe(end?.commits?.[0]?.sha);
+    },
+  );
 
-  it("answers its messages and steps for its Open view, read live from OpenCode while it works and as kept after", async () => {
-    const { scratch, runner, ended } = mac();
-    const read = () => runner.handlers["coding.transcript"]({ job_id: JOB });
+  it.runIf(STANDS_IN_FOR_A_MAC)(
+    "says how far it got while it works: its change counts and every artifact saved so far",
+    async () => {
+      const { home, scratch, runner, ended } = mac();
 
-    await runner.handlers["coding.start"]({ ...ATLAS, prompt: "Work SLOW" });
-    await until(() => existsSync(join(scratch, "opencode.pid")));
-    let working = await read();
-    const deadline = Date.now() + 15_000;
-    while (working.entries.length === 0) {
-      if (Date.now() > deadline) throw new Error("it never read the job's first message");
-      await new Promise((resolve) => setTimeout(resolve, 50));
-      working = await read();
-    }
-    await runner.handlers["coding.reply"]({
-      job_id: JOB,
-      prompt: "Fix the footer instead",
-      mode: "steer",
-    });
-    await until(() => ended.length === 1);
-    const done = await read();
+      await runner.handlers["coding.start"]({ ...ATLAS, prompt: "Work SLOW" });
+      await until(() => existsSync(join(scratch, "opencode.pid")));
+      const repository = join(folder(home), "repo");
+      mkdirSync(join(repository, "atlas-artifacts"));
+      writeFileSync(join(repository, "atlas-artifacts", "before.png"), "png");
+      writeFileSync(join(repository, "atlas-artifacts", "notes.txt"), "not an artifact");
+      writeFileSync(join(repository, "login.py"), "redirect_once()\nlog()\n");
+      const asked = await runner.handlers["coding.status"]({ job_id: JOB });
+      const working = await runner.handlers["coding.reply"]({
+        job_id: JOB,
+        prompt: "Carry on SLOW",
+        mode: "queue",
+      });
+      await runner.handlers["coding.stop"]({ job_id: JOB });
 
-    expect(working).toEqual({
-      job_id: JOB,
-      entries: [{ role: "user", text: "Work SLOW", tools: [] }],
-      cut: false,
-    });
-    expect(done.entries).toMatchObject([
-      { role: "user", text: "Work SLOW", tools: [] },
-      { role: "user", text: "Fix the footer instead", tools: [] },
-      {
-        role: "assistant",
-        text: expect.stringMatching(/^Committed change-\d+\.txt\./),
-        // A step says what it acted on, from its own input: its command, the job's repository
-        // written from the repository, so no job folder or id shows.
-        tools: [
+      expect(asked).toEqual(working);
+      expect(await runner.handlers["coding.status"]({ job_id: JOB })).toMatchObject({
+        state: "stopped",
+      });
+      expect(working).toMatchObject({
+        state: "working",
+        changes: { added: 2, removed: 1, files: 1 },
+        artifacts: [
           {
-            tool: "shell",
-            status: "completed",
-            title: expect.stringMatching(
-              /^cd \. && echo done > change-\d+\.txt && git add change-\d+\.txt && git commit -qm 'Fix the footer instead'$/,
-            ),
+            path: `~/Atlas/coding-jobs/${JOB}/repo/atlas-artifacts/before.png`,
+            kind: "image",
+            bytes: 3,
           },
         ],
-      },
-    ]);
-  });
+      });
+      expect(ended.map((each) => each.state)).toEqual(["stopped"]);
+    },
+  );
+
+  it.runIf(STANDS_IN_FOR_A_MAC)(
+    "answers its messages and steps for its Open view, read live from OpenCode while it works and as kept after",
+    async () => {
+      const { scratch, runner, ended } = mac();
+      const read = () => runner.handlers["coding.transcript"]({ job_id: JOB });
+
+      await runner.handlers["coding.start"]({ ...ATLAS, prompt: "Work SLOW" });
+      await until(() => existsSync(join(scratch, "opencode.pid")));
+      let working = await read();
+      const deadline = Date.now() + 15_000;
+      while (working.entries.length === 0) {
+        if (Date.now() > deadline) throw new Error("it never read the job's first message");
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        working = await read();
+      }
+      await runner.handlers["coding.reply"]({
+        job_id: JOB,
+        prompt: "Fix the footer instead",
+        mode: "steer",
+      });
+      await until(() => ended.length === 1);
+      const done = await read();
+
+      expect(working).toEqual({
+        job_id: JOB,
+        entries: [{ role: "user", text: "Work SLOW", tools: [] }],
+        cut: false,
+      });
+      expect(done.entries).toMatchObject([
+        { role: "user", text: "Work SLOW", tools: [] },
+        { role: "user", text: "Fix the footer instead", tools: [] },
+        {
+          role: "assistant",
+          text: expect.stringMatching(/^Committed change-\d+\.txt\./),
+          // A step says what it acted on, from its own input: its command, the job's repository
+          // written from the repository, so no job folder or id shows.
+          tools: [
+            {
+              tool: "shell",
+              status: "completed",
+              title: expect.stringMatching(
+                /^cd \. && echo done > change-\d+\.txt && git add change-\d+\.txt && git commit -qm 'Fix the footer instead'$/,
+              ),
+            },
+          ],
+        },
+      ]);
+    },
+  );
 
   it("titles the user's own coding agents' steps by what they acted on: Claude Code's command and file, not its description", () => {
     const lines = [
@@ -420,7 +439,7 @@ describe("Atlas's coding agent's job on this Mac", { timeout: 30_000 }, () => {
     }
   };
 
-  it.each([
+  it.runIf(STANDS_IN_FOR_A_MAC).each([
     ["a path, read against the engine's address the app reaches", "/model-relay/dana/v1"],
     ["an address, used as it is", "ENGINE/model-relay/dana/v1"],
   ])(
@@ -448,64 +467,74 @@ describe("Atlas's coding agent's job on this Mac", { timeout: 30_000 }, () => {
     },
   );
 
-  it("speaks the Messages API to the relay on the user's Anthropic or OpenRouter key, keyed as that API keys a call", async () => {
-    const relayed = await throughTheRelay(
-      () => ({ base_url: "/model-relay/dana/v1", token: "the-jobs-token", wire: "messages" }),
-      (baseURL, key) =>
-        fetch(`${baseURL}/messages`, {
-          method: "POST",
-          headers: { "x-api-key": key, "content-type": "application/json" },
+  it.runIf(STANDS_IN_FOR_A_MAC)(
+    "speaks the Messages API to the relay on the user's Anthropic or OpenRouter key, keyed as that API keys a call",
+    async () => {
+      const relayed = await throughTheRelay(
+        () => ({ base_url: "/model-relay/dana/v1", token: "the-jobs-token", wire: "messages" }),
+        (baseURL, key) =>
+          fetch(`${baseURL}/messages`, {
+            method: "POST",
+            headers: { "x-api-key": key, "content-type": "application/json" },
+            body: '{"messages":[],"stream":true}',
+          }),
+      );
+
+      expect(relayed.status).toBe(200);
+      expect(relayed.provider).toBe("aisdk:@ai-sdk/anthropic");
+      // The forwarder's own key stays in the app: the engine gets the job's token alone.
+      expect(relayed.calls).toEqual([
+        {
+          path: "/model-relay/dana/v1/messages",
+          key: "Bearer the-jobs-token",
           body: '{"messages":[],"stream":true}',
-        }),
-    );
+        },
+      ]);
+    },
+  );
 
-    expect(relayed.status).toBe(200);
-    expect(relayed.provider).toBe("aisdk:@ai-sdk/anthropic");
-    // The forwarder's own key stays in the app: the engine gets the job's token alone.
-    expect(relayed.calls).toEqual([
-      {
-        path: "/model-relay/dana/v1/messages",
-        key: "Bearer the-jobs-token",
-        body: '{"messages":[],"stream":true}',
-      },
-    ]);
-  });
+  it.runIf(STANDS_IN_FOR_A_MAC)(
+    "is interrupted by a follow-up that takes the stopped turn's place",
+    async () => {
+      const { home, scratch, runner, ended } = mac();
 
-  it("is interrupted by a follow-up that takes the stopped turn's place", async () => {
-    const { home, scratch, runner, ended } = mac();
+      await runner.handlers["coding.start"]({ ...ATLAS, prompt: "Work SLOW" });
+      await until(() => existsSync(join(scratch, "opencode.pid")));
+      await runner.handlers["coding.reply"]({
+        job_id: JOB,
+        prompt: "Do this instead",
+        mode: "interrupt",
+      });
+      await until(() => ended.length === 1);
 
-    await runner.handlers["coding.start"]({ ...ATLAS, prompt: "Work SLOW" });
-    await until(() => existsSync(join(scratch, "opencode.pid")));
-    await runner.handlers["coding.reply"]({
-      job_id: JOB,
-      prompt: "Do this instead",
-      mode: "interrupt",
-    });
-    await until(() => ended.length === 1);
+      expect(ended[0]?.state).toBe("done");
+      expect(ended[0]?.commits?.map((each) => each.subject)).toEqual(["Do this instead"]);
+      expect(kinds(home).filter((kind) => kind === "idle")).toHaveLength(2);
+    },
+  );
 
-    expect(ended[0]?.state).toBe("done");
-    expect(ended[0]?.commits?.map((each) => each.subject)).toEqual(["Do this instead"]);
-    expect(kinds(home).filter((kind) => kind === "idle")).toHaveLength(2);
-  });
+  it.runIf(STANDS_IN_FOR_A_MAC)(
+    "is stopped with its server, its turn interrupted first so its messages are kept",
+    async () => {
+      const { home, scratch, runner, ended } = mac();
 
-  it("is stopped with its server, its turn interrupted first so its messages are kept", async () => {
-    const { home, scratch, runner, ended } = mac();
+      await runner.handlers["coding.start"]({ ...ATLAS, prompt: "Work SLOW" });
+      await until(() => existsSync(join(scratch, "opencode.pid")));
+      const server = Number(readFileSync(join(scratch, "opencode.pid"), "utf8"));
+      // Stopped once its first message shows in its Open view, as the user would see it: read live
+      // through the app, so the app holds the turn it stops.
+      await until(
+        async () =>
+          (await runner.handlers["coding.transcript"]({ job_id: JOB })).entries.length > 0,
+      );
 
-    await runner.handlers["coding.start"]({ ...ATLAS, prompt: "Work SLOW" });
-    await until(() => existsSync(join(scratch, "opencode.pid")));
-    const server = Number(readFileSync(join(scratch, "opencode.pid"), "utf8"));
-    // Stopped once its first message shows in its Open view, as the user would see it: read live
-    // through the app, so the app holds the turn it stops.
-    await until(
-      async () => (await runner.handlers["coding.transcript"]({ job_id: JOB })).entries.length > 0,
-    );
+      const stopped = await runner.handlers["coding.stop"]({ job_id: JOB });
 
-    const stopped = await runner.handlers["coding.stop"]({ job_id: JOB });
-
-    expect(stopped.state).toBe("stopped");
-    expect(await stillRunning(server)).toBe(false);
-    expect(ended.map((each) => each.state)).toEqual(["stopped"]);
-    expect(kinds(home)).toEqual(["user", "idle"]);
-    expect(runner.busy()).toBe(false);
-  });
+      expect(stopped.state).toBe("stopped");
+      expect(await stillRunning(server)).toBe(false);
+      expect(ended.map((each) => each.state)).toEqual(["stopped"]);
+      expect(kinds(home)).toEqual(["user", "idle"]);
+      expect(runner.busy()).toBe(false);
+    },
+  );
 });
