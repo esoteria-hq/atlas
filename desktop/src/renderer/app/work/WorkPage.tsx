@@ -164,7 +164,7 @@ function AreaPage({ area }: { area: Area }) {
   const disabled = offline || modelOff;
   // A-R4, A-R23: day one is a page with no need, nothing noticed, nothing on the board and nothing
   // done, judged only once the needs and acts are read (`counted`). The account says it has
-  // nothing to show only when the board is empty too.
+  // nothing to show only then, when nothing at all is drawn below the box.
   const dayOne =
     view.counted &&
     view.needs.length === 0 &&
@@ -228,7 +228,7 @@ function AreaPage({ area }: { area: Area }) {
         area={area}
         sentences={sentences}
         money={moneyOnBoard ? null : view.money}
-        quiet={boardHolds || needsDrawn}
+        quiet={!dayOne}
       />
       <AreaBox
         area={area}

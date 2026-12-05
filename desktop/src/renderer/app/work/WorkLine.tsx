@@ -3,7 +3,7 @@
 // draws them, then the basis words Home uses, lower case. With a sentence of the area's own, R19's
 // cue follows (`Hold ⌥ Space and ask “…”`): hidden while a card is lit, and moved whole to a line
 // of its own when it does not fit beside the words (R48's wrap), never cut short. FIX-SPEC-AREAS
-// A-R23: beside a board that holds a tile, the line that says there is nothing here is not drawn;
+// A-R23: with anything drawn below the box, the line that says there is nothing here is not drawn;
 // the money stands alone, or with no money the whole line is not drawn.
 import { Fragment } from "react";
 import { financialWords } from "../../api/financial";
