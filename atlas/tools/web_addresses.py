@@ -11,11 +11,13 @@ stored history on every call (`session_reads`), so a restart or a retry decides 
 
 import re
 from collections.abc import Iterable
+from typing import cast
 from urllib.parse import urlsplit
 
 from atlas.store import session_reads
 from atlas.tools.arguments import addresses, text
 from atlas.tools.registry import JsonObject, ToolContext
+from atlas.tools.tool_outcome import parse_arguments
 
 # A web address as people and pages write it: with its scheme, or a host with or without a page.
 _ADDRESS = re.compile(
@@ -23,9 +25,10 @@ _ADDRESS = re.compile(
     re.IGNORECASE,
 )
 # An address a search's words could make the provider open: with its scheme, or a host with a
-# page, query or fragment. A host alone is a word people search for.
+# port, page, query or fragment (after a closing dot, too). A host alone is a word people search
+# for.
 _OPENABLE = re.compile(
-    r"https?://\S+|(?:[a-z0-9-]+\.)+[a-z]{2,}[/?#]\S*",
+    r"https?://\S+|(?:[a-z0-9-]+\.)+[a-z]{2,}\.?(?::\d+|[/?#\\])\S*",
     re.IGNORECASE,
 )
 # What ends a sentence or closes a bracket after an address, never part of it.
@@ -57,16 +60,34 @@ def _known(context: ToolContext) -> frozenset[str]:
     """Every address the session's web searches found (their pages and pictures) and the user
     wrote, as `_key` writes them."""
     database, session = context.database, context.session_id
-    found = session_reads.results_of(database, session, "WebSearch")
-    said = session_reads.users_words(database, session)
-    return frozenset(_keys([*found, *said]))
+    found = _found(session_reads.results_of(database, session, "WebSearch"))
+    said = _written(session_reads.users_words(database, session))
+    return frozenset(key for each in [*found, *said] if (key := _key(each)) is not None)
 
 
-def _keys(texts: Iterable[str]) -> Iterable[str]:
+def _found(results: Iterable[str]) -> Iterable[str]:
+    """The addresses stored WebSearch results name as found: each result's page, each picture
+    and the page it is on. Never the rest of a result, which echoes the words searched: a search
+    for an address would otherwise make it one the search found."""
+    for stored in results:
+        answer = parse_arguments(stored) or {}
+        for listed in ("results", "images"):
+            entries: object = answer.get(listed)
+            for each in cast(list[object], entries) if isinstance(entries, list) else ():
+                if isinstance(each, dict):
+                    entry = cast(JsonObject, each)
+                    yield from (
+                        entry[field]
+                        for field in ("url", "page")
+                        if isinstance(entry.get(field), str)
+                    )
+
+
+def _written(texts: Iterable[str]) -> Iterable[str]:
+    """The web addresses written in `texts`, without what ends a sentence after one."""
     for each in texts:
         for found in _ADDRESS.finditer(each):
-            if (key := _key(found.group(0).rstrip(_TRAILING))) is not None:
-                yield key
+            yield found.group(0).rstrip(_TRAILING)
 
 
 def _key(address: str) -> str | None:
