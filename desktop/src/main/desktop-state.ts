@@ -5,10 +5,10 @@
 // was (`window-bounds.ts`), and whether Atlas already set itself to open at login once
 // (`open-at-login.ts`). Kept in
 // ~/.atlas/desktop-state.json; a missing file is a computer that hasn't onboarded, and a key it
-// can't read is the default key. A file that is there but can't be read (another program holding
-// it, on Windows) is none of these: a read answers what this launch last read or saved, or waits
-// for the file. Each write keeps what it doesn't own and swaps a whole new file in, and never
-// replaces a file it can't read.
+// can't read is the default key. A file that is there but can't be read answers what this launch
+// last read or saved; before that, a read waits up to 5 s for another program holding it on
+// Windows to let go, and otherwise reads each setting as its default. Each write keeps what it
+// doesn't own and swaps a whole new file in, and never replaces a file it can't read.
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { GRANT_KEYS, type GrantKey, MAC_FOLDERS, type MacFolder } from "../preload/bridge";
@@ -52,34 +52,51 @@ function fieldsToKeep(path: string): Record<string, unknown> {
 /** Each file's fields as this launch last read or saved them. */
 const lastKnown = new Map<string, Record<string, unknown>>();
 
-/** The file's fields: read now, else as this launch last read or saved them, else null while it
- * has been there but unreadable since launch (another program holding it, on Windows). What a
- * caller keeps for the whole launch is read again later, never taken from the defaults it would
- * read as. */
-function knownFields(path: string): Record<string, unknown> | null {
+/** The file's fields: read now, else as this launch last read or saved them, else the code of
+ * the error that kept the file from being read. */
+function known(path: string): Record<string, unknown> | { unreadable: string } {
   try {
     const fields = fieldsToKeep(path);
     lastKnown.set(path, fields);
     return fields;
-  } catch {
-    return lastKnown.get(path) ?? null;
+  } catch (error) {
+    return lastKnown.get(path) ?? { unreadable: String(errorCode(error)) };
   }
 }
 
-/** How often a read waiting for the file tries it again. */
+/** The file's fields, or null while it has been there but unreadable since launch. What a caller
+ * keeps for the whole launch is read again later, never taken from the defaults it would read as. */
+function knownFields(path: string): Record<string, unknown> | null {
+  const fields = known(path);
+  return "unreadable" in fields ? null : fields;
+}
+
+/** The code Windows gives a read while another program holds the file (opened with no sharing,
+ * or its bytes locked), measured on the Windows dev VM. Any other error is no hold, and waiting
+ * for it would leave a blank window for good. */
+const HELD = "EBUSY";
+/** How long a read waits for another program to let go, and how often it tries again. */
+const HOLD_GIVE_UP_MS = 5_000;
 const UNREAD_TRY_MS = 250;
 
 /** The file's fields once known: at once, or when another program lets go of a file this launch
- * hasn't read yet. A setting is never answered from its default meanwhile. */
+ * hasn't read yet. A file that can't be read for any other reason, or is held past 5 s, gives no
+ * fields, so each setting reads as its default. */
 async function savedFields(path: string): Promise<Record<string, unknown>> {
-  let fields = knownFields(path);
-  if (fields) return fields;
-  console.warn(`[desktop-state] waiting for ${path}, which can't be read now`);
-  while (!fields) {
+  const giveUp = Date.now() + HOLD_GIVE_UP_MS;
+  for (let tries = 0; ; tries++) {
+    const fields = known(path);
+    if (!("unreadable" in fields)) return fields;
+    const held = process.platform === "win32" && fields.unreadable === HELD;
+    if (!held || Date.now() >= giveUp) {
+      console.warn(
+        `[desktop-state] can't read ${path} (${fields.unreadable}); its settings read as their defaults`,
+      );
+      return {};
+    }
+    if (tries === 0) console.warn(`[desktop-state] waiting for ${path}, which can't be read now`);
     await new Promise((resolve) => setTimeout(resolve, UNREAD_TRY_MS));
-    fields = knownFields(path);
   }
-  return fields;
 }
 
 /** Saves by swapping a whole new file in, never rewriting it in place: a reader meanwhile (a
