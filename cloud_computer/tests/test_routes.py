@@ -21,7 +21,6 @@ def _registered(data_dir: Path) -> dict[str, APIRoute]:
 
 
 def _models(annotation: Any) -> tuple[type[BaseModel], ...]:
-    """The models an endpoint's annotation names (`X`, `X | None`, `X | Y`); none for others."""
     if get_origin(annotation) in (Union, types.UnionType):
         return tuple(model for each in get_args(annotation) for model in _models(each))
     if isinstance(annotation, type) and issubclass(annotation, BaseModel):
@@ -44,10 +43,10 @@ def test_each_route_declares_its_endpoints_request_and_answers(data_dir: Path) -
         bodies = [
             model for each in signature.parameters.values() for model in _models(each.annotation)
         ]
-        if bodies:  # an endpoint reading its body by hand declares the model it reads with
+        if bodies:
             assert bodies == [declared.request], path
         answers = _models(signature.return_annotation)
-        if answers:  # one answering a raw response declares the models it answers with
+        if answers:
             assert answers == declared.answers, path
 
 
@@ -107,9 +106,7 @@ def test_every_websocket_refuses_a_caller_without_the_key(data_dir: Path) -> Non
 def test_a_route_nobody_declared_reaches_no_guard(data_dir: Path) -> None:
     client = service_on(data_dir)
 
-    # An unreadable body would be refused before its lease, on a declared browser route.
     unknown = client.post("/browser/not-a-route", content=b"not json")
-    # A wrong method would otherwise select (and start) the task's browser first.
     wrong_method = client.get("/browser/click", params=ASKER)
 
     assert unknown.status_code == 404

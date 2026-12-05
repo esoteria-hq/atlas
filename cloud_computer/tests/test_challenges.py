@@ -43,7 +43,6 @@ def test_an_ordinary_page_has_no_challenge(service: TestClient, pages: str) -> N
 
 
 def test_a_captcha_nobody_sees_is_no_challenge(service: TestClient, pages: str) -> None:
-    # bbc.com carries reCAPTCHA's ad frame; Atlas asked the user to take over a news page.
     assert open_page(service, f"{pages}/invisible-captcha.html")["challenge"] is None
 
 
@@ -63,11 +62,11 @@ def test_challenges_are_counted_per_site_per_day(service: TestClient, pages: str
     open_page(service, f"{pages}/pricing.html")
     open_page(service, f"{pages}/cloudflare.html")
     open_page(service, f"{pages}/refuses-403")
-    service.post("/browser/snapshot", json=ASKER)  # the same page read again isn't counted again
+    service.post("/browser/snapshot", json=ASKER)
 
     counts = service.get("/challenges").json()
 
-    [day] = counts["days"]  # the service's day, even past midnight UTC
+    [day] = counts["days"]
     met = {day: {"127.0.0.1": {"cloudflare": 2, "refused": 1}}}
     assert counts == {"days": met, "routes": {"cloud": met}, "outcomes": {}}
 

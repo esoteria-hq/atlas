@@ -1,6 +1,6 @@
-"""browser_run_code: one Playwright function does a page's work in one call and
-returns what it found, through an allow-list; a press that would send is refused for its card,
-and sign-in fields stay out of reach (.scratch/browser-run-code/issues/02-run-code-runtime.md)."""
+"""browser_run_code: one Playwright function does a page's work in one call and returns what it
+found, through an allow-list; a press that would send is refused for its card, and sign-in fields
+stay out of reach."""
 
 import re
 import shutil
@@ -107,9 +107,6 @@ def test_a_scripts_clicks_come_after_the_pointer_glides_there(
         assert int(moves[1]) >= 8
 
 
-# Re-review of PR #261: the script's typing checked the field only before its first key, a Tab
-# moved the focus, a click at a point pressed whatever the glide opened over it, and Take over
-# waited for a script's typing to end.
 def test_a_scripts_click_at_a_point_a_menu_covered_on_the_way_is_refused(
     service: TestClient, pages: str
 ) -> None:
@@ -189,7 +186,6 @@ def test_take_over_stops_a_scripts_typing_and_says_how_far_it_got(
 def test_take_over_stops_a_scripts_key_presses_at_the_next_one(
     service: TestClient, pages: str, key: str
 ) -> None:
-    # Third review of PR #261: these went on pressing until the worker was ended.
     service.post("/browser/navigate", json={"url": f"{pages}/a-person-at-the-keys.html", **ASKER})
     code = (
         "async (page) => { await page.locator('#message').focus(); "
@@ -292,8 +288,7 @@ def test_a_sign_in_field_stays_out_of_reach(service: TestClient, pages: str) -> 
 
 
 def test_a_password_atlas_filled_is_out_of_a_scripts_reach(service: TestClient, pages: str) -> None:
-    # A script reads what it likes (ariaSnapshot prints input values), so a page holding any
-    # filled protected field refuses it, the Vault's own fill too, as it refuses a picture.
+    # ariaSnapshot prints input values: a page with a filled protected field refuses a script.
     owner = {"session_id": "signer", "task_id": "sign-in-to-acme", "trigger": "chat"}
     service.post("/browser/navigate", json={**owner, "url": f"{pages}/private-login.html"})
     filled = service.post(
@@ -328,8 +323,6 @@ def test_a_password_atlas_filled_is_out_of_a_scripts_reach(service: TestClient, 
 
 
 def test_a_script_has_its_own_seconds_past_a_pages_usual_budget(data_dir: Path, pages: str) -> None:
-    # A step's page budget (3 s here, 25 s on the machine) bounds the work around the script;
-    # the script itself gets its own 30 seconds.
     with service_on(data_dir, give_up_after=3) as service:
         service.post("/browser/navigate", json={"url": f"{pages}/form.html", **ASKER})
 

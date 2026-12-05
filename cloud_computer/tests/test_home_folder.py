@@ -203,9 +203,7 @@ def test_a_deleted_file_goes_to_the_trash_and_is_gone_from_the_home_folder(
 def test_a_folder_on_another_disk_than_the_trash_is_deleted_by_a_copy(
     service: TestClient, data_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """An old task's work folder is on the size-capped disk (`infra/cloud-computer/
-    project_storage.py`), so a rename from it into the trash fails and it is copied, then
-    removed."""
+    """Renaming across file systems fails, so the old work folder is copied to the trash."""
     old = data_dir / "tasks" / hashlib.sha256(b"monday-task").hexdigest() / "work" / "q3"
     (old / "notes").mkdir(parents=True)
     (old / "leads.csv").write_text("Acme")
@@ -233,8 +231,6 @@ def test_a_folder_on_another_disk_than_the_trash_is_deleted_by_a_copy(
 def test_a_folder_holding_a_pipe_on_another_disk_than_the_trash_is_refused_whole(
     service: TestClient, data_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A pipe can't be copied, so the delete is refused before anything is copied or removed,
-    rather than stopping halfway with part of the folder in the trash."""
     old = data_dir / "tasks" / hashlib.sha256(b"monday-task").hexdigest() / "work" / "q3"
     (old / "notes").mkdir(parents=True)
     (old / "a.csv").write_text("Acme")
@@ -259,8 +255,6 @@ def test_a_folder_holding_a_pipe_on_another_disk_than_the_trash_is_refused_whole
 def test_an_original_that_cant_all_be_removed_after_its_copy_reached_the_trash_is_named(
     service: TestClient, data_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The whole copy is in the trash, so the user is told it was moved there and which part of
-    the original stayed, not that the delete failed."""
     old = data_dir / "tasks" / hashlib.sha256(b"monday-task").hexdigest() / "work" / "q3"
     (old / "notes").mkdir(parents=True)
     (old / "leads.csv").write_text("Acme")
@@ -334,7 +328,6 @@ def test_there_is_no_project_route(service: TestClient) -> None:
     assert deleted.status_code == 404
 
 
-# The disk's historical name (`storage.py`) and the move list's old Projects (`/home/move-in`).
 NOT_A_PROJECT = {"StoragePolicyRequest.project_bytes", "MoveList.projects"}
 
 
@@ -353,7 +346,7 @@ def _fields(model: type[BaseModel], seen: set[type[BaseModel]]) -> Iterator[str]
     seen.add(model)
     for name, field in model.model_fields.items():
         if (named := f"{model.__name__}.{name}") in NOT_A_PROJECT:
-            continue  # the move list's Projects are the old ones it moves
+            continue
         yield named
         for inner in _models_in(field.annotation):
             yield from _fields(inner, seen)
@@ -368,7 +361,7 @@ def test_no_route_or_request_field_names_a_project() -> None:
         for field in _fields(route.request, seen)
     }
 
-    assert "FileWriteRequest.path" in fields  # nested and inherited fields are walked
+    assert "FileWriteRequest.path" in fields
     assert sorted(name for name in fields | set(ROUTES) if "project" in name.lower()) == [], (
         "There are no Projects: a request names a task's folder (`folder`, a home-folder path)"
         " instead; an old Project's folder is a folder in the home folder"

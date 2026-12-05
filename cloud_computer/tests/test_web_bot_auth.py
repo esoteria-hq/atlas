@@ -1,8 +1,7 @@
 """Chrome's own requests carry a Web Bot Auth signature (RFC 9421 HTTP message signatures, as
 Cloudflare's signed-agents programme reads them) when the machine has Atlas's signing key, and
 none when it hasn't. Expected values come from Cloudflare's reference implementation's published
-test vectors (github.com/cloudflare/web-bot-auth, Apache-2.0) and are checked again with an
-independent RFC 9421 verifier."""
+test vectors (github.com/cloudflare/web-bot-auth, Apache-2.0)."""
 
 import asyncio
 import base64
@@ -32,8 +31,7 @@ def _seed(text: str) -> bytes:
 
 
 def test_a_request_is_signed_as_cloudflares_reference_signs_it() -> None:
-    # packages/web-bot-auth/test/test_data/web_bot_auth_architecture_v1.json, its Ed25519
-    # vector with a Signature-Agent (the plain-string form Cloudflare verifies).
+    # Its test_data/web_bot_auth_architecture_v1.json: the Ed25519 vector with a Signature-Agent.
     nonce = (
         "e8N7S2MFd/qrd6T2R3tdfAuuANngKI7LFtKYI/vowzk4lAZYadIX6wW25MwG7DCT9RUKAJ0qVkU0mEeLElW1qg=="
     )
@@ -55,10 +53,7 @@ def test_a_request_is_signed_as_cloudflares_reference_signs_it() -> None:
 
 
 class _Recorded(BaseHTTPRequestHandler):
-    """A local site that records every request's path and headers."""
-
     seen: ClassVar[list[tuple[str, dict[str, str]]]] = []
-    # Set once the page, its picture and its API call have all been asked for.
     all_seen: ClassVar[threading.Event] = threading.Event()
 
     def log_message(self, format: str, *args: object) -> None:
@@ -92,7 +87,6 @@ class _Request:
 
 
 def _verified(signer: Signer, request: _Request) -> list[object]:
-    """What an RFC 9421 verifier that knows Atlas's public key accepts of `request`."""
     public = Ed25519PrivateKey.from_private_bytes(_seed(RFC_9421_SEED)).public_key()
     verifier = HTTPMessageVerifier(
         signature_algorithm=algorithms.ED25519,  # pyright: ignore[reportPrivateImportUsage] - cryptography exports the name only through this module
@@ -110,8 +104,6 @@ def _verified(signer: Signer, request: _Request) -> list[object]:
 def _browse(
     tmp_path: Path, signer: Signer | None, *, host: str = "signed.example"
 ) -> dict[str, dict[str, str]]:
-    """Chrome opens the local site's page, by a public name Chrome takes to it unless `host`
-    names it otherwise; the headers of each request the site saw by path."""
     _Recorded.seen = []
     _Recorded.all_seen = threading.Event()
     site = ThreadingHTTPServer(("127.0.0.1", 0), _Recorded)
@@ -150,9 +142,7 @@ def test_chrome_signs_its_page_loads_and_api_calls(tmp_path: Path) -> None:
     for path in ("/", "/api"):
         request = _Request("GET", f"http://{seen[path]['Host']}{path}", seen[path])
         assert _verified(signer, request), path
-        # The page's own Signature-Agent is replaced, not sent beside Atlas's.
         assert seen[path]["Signature-Agent"] == '"https://atlas.example"'
-    # Pictures, scripts and styles go unsigned: a page loads hundreds of them.
     assert "Signature" not in seen["/picture.png"]
 
 
@@ -173,7 +163,7 @@ def test_without_a_key_chrome_signs_nothing(tmp_path: Path) -> None:
 
 def test_the_machines_key_file_turns_signing_on(tmp_path: Path) -> None:
     key_file = tmp_path / "web-bot-auth.json"
-    assert Signer.from_file(key_file) is None  # no file: signing is off
+    assert Signer.from_file(key_file) is None
 
     key_file.write_text("not the server's answer")
     assert Signer.from_file(key_file) is None

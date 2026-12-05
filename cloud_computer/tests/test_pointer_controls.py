@@ -130,8 +130,6 @@ def test_a_control_made_transparent_after_observation_refuses_pointer_input(
 def test_a_click_whose_target_a_menu_covered_on_the_way_is_refused_not_scripted(
     service: TestClient, pages: str
 ) -> None:
-    # Re-review of PR #261, seen live: a hover menu the glide opened covered "Download report",
-    # and the click went as a script's click (isTrusted false) on the covered button.
     page = open_page(service, f"{pages}/hover-menu.html")
 
     result = service.post(
@@ -147,8 +145,6 @@ def test_a_click_whose_target_a_menu_covered_on_the_way_is_refused_not_scripted(
 def test_a_click_on_a_target_covered_before_the_pointer_moves_is_refused_not_scripted(
     service: TestClient, pages: str
 ) -> None:
-    # Third review of PR #261: a badge over the middle of the button sent the click as a
-    # script's click (isTrusted false).
     page = open_page(service, f"{pages}/partly-covered.html")
 
     result = service.post(
@@ -176,8 +172,6 @@ def test_a_menu_the_pointer_passes_over_on_its_way_does_not_stop_the_click(
     modifiers: list[str],
     expected: str,
 ) -> None:
-    # The glide starts on the Accounts button, whose hover opens a menu above the target and
-    # pushes it down: a person sees the row move and points at where it went.
     def on_the_menu(_page: str, _target: tuple[float, float], _rand: object = None) -> Point:
         return (30.0, 18.0)
 

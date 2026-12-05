@@ -75,7 +75,6 @@ def test_a_page_slow_to_take_each_key_still_gets_the_whole_text_within_the_budge
     received: list[str] = []
 
     async def slow_page(method: str, params: dict[str, Any]) -> object:
-        # A page whose key handlers take 10 ms: each key's two calls wait on them.
         await asyncio.sleep(0.01)
         if method == "Input.insertText" or params.get("type") == "keyDown":
             received.append(str(params["text"]))
@@ -131,7 +130,6 @@ def test_typing_stops_where_its_check_says_so() -> None:
 
 def test_a_long_note_arrives_whole_within_its_action(data_dir: Path, pages: str) -> None:
     note = ("Thanks for the time today, Dana. Here is what we agreed on the renewal. " * 36)[:2500]
-    # The action's whole deadline is 25 s: an answer at all says the typing ended inside it.
     with service_on(data_dir, give_up_after=25) as service:
         page = open_page(service, f"{pages}/a-person-at-the-keys.html")
         typed = act(service, "type", ref=ref_of(page, "textbox", "Message"), text=note)
@@ -174,12 +172,9 @@ def test_take_over_stops_a_long_typing_run_within_a_few_keys(
     assert took.status_code == 200, took.text
     assert typed.status_code == 409, typed.text
     assert waited < 3, f"Take over waited {waited:.1f} s for the typing to end"
-    # Seen live in the re-review: told only that the user took over, Atlas said the box was empty
-    # when it held 434 characters. It is told how far the typing got, as when the focus leaves.
     told = re.search(r"(\d+) of (\d+) characters typed", typed.json()["error"])
     assert told, typed.text
     assert 0 < int(told[1]) < len(note) == int(told[2])
-    # Third review: Atlas then said only "interrupted partway"; the step asks it for the count.
     assert f"Tell the user {told[1]} of {told[2]} characters went in" in typed.json()["error"]
 
 
@@ -200,8 +195,7 @@ def test_the_pointer_glides_and_ends_exactly_on_its_target() -> None:
 
 
 def test_a_first_glide_onto_a_target_near_the_pages_edge_stays_on_the_page() -> None:
-    # A parked Send 40 px from the top: a site saw 4 of 8 moves when the glide's start or its
-    # curve went above the page, where Chrome sends the page no pointer event (PR #283's CI).
+    # Chrome sends a page no pointer event above its top, where a glide may start or curve.
     width, height = seen = (1920.0, 1200.0)
     for target, seed in itertools.product(
         [(518.5, 39.5), (12.0, 600.0), (1900.0, 1180.0), (1910.0, 8.0)], range(1000)
@@ -273,7 +267,6 @@ def test_while_nobody_can_say_where_the_cloud_browses_from_the_users_clock_stays
 async def stand_in(
     answer: Callable[[web.BaseRequest], Awaitable[web.StreamResponse]],
 ) -> AsyncGenerator[str]:
-    """A local stand-in for a lookup service, answering every request by `answer`; its address."""
     server = web.Server(answer)
     runner = web.ServerRunner(server)
     await runner.setup()
@@ -287,7 +280,6 @@ async def stand_in(
 
 
 async def in_two_pieces(request: web.BaseRequest) -> web.StreamResponse:
-    # A body the network delivers in two pieces, as any answer may arrive.
     response = web.StreamResponse()
     await response.prepare(request)
     await response.write(b'{"timezone": "Asia/To')
@@ -344,7 +336,6 @@ def test_a_lookup_under_way_holds_up_only_the_browser_starting_on_it(
     asked = 0
 
     async def look() -> Place | None:
-        # The lookup as the service starts finds nothing; the next one waits until released.
         nonlocal asked
         asked += 1
         if asked == 1:
@@ -362,7 +353,7 @@ def test_a_lookup_under_way_holds_up_only_the_browser_starting_on_it(
         url = f"{pages}/where-from.html"
         opened = service.post("/browser/navigate", json={**first, "url": url})
         assert opened.status_code == 200, opened.text
-        now[0] = 1000.0  # past the retry time: the second task's new browser looks again
+        now[0] = 1000.0
         with ThreadPoolExecutor() as pool:
             starting = pool.submit(service.post, "/browser/navigate", json={**second, "url": url})
             while asked < 2:
@@ -389,7 +380,6 @@ def test_after_the_route_changes_a_browser_takes_its_clock_once_its_run_is_over(
         on_the_cloud = where_from(service, pages, "Europe/London")
         portal = cast(Any, service).portal
         portal.call(proxy.use, Recorded("mac"))
-        # The run that was browsing carries on in the Chrome it has, on its page as it left it.
         mid_run = service.post("/browser/snapshot", json=ASKER, headers={ZONE: "Europe/London"})
         assert service.post("/browser/release", json=ASKER).status_code == 200
         next_run = service.post(
@@ -406,16 +396,13 @@ def test_after_the_route_changes_a_browser_takes_its_clock_once_its_run_is_over(
 def test_a_run_quiet_for_minutes_keeps_its_browser_after_the_route_changes(
     data_dir: Path, pages: str
 ) -> None:
-    # Re-review of PR #261: a run that spent over two minutes on model calls lost its turn by
-    # going quiet, and its next request after a route change restarted Chrome on its last page,
-    # losing an unsaved form, its other tabs and its downloads.
     proxy = local_proxy(Recorded("cloud"))
     with service_on(
         data_dir, give_up_after=25, proxy=proxy, cloud_exit=CloudExit(tokyo), holder_quiet_after=1
     ) as service:
         where_from(service, pages, "Europe/London")
         cast(Any, service).portal.call(proxy.use, Recorded("mac"))
-        time.sleep(1.5)  # the run thinks for longer than an unasked turn lasts
+        time.sleep(1.5)
         same_run = service.post("/browser/snapshot", json=ASKER, headers={ZONE: "Europe/London"})
 
     assert same_run.status_code == 200, same_run.text
@@ -425,15 +412,13 @@ def test_a_run_quiet_for_minutes_keeps_its_browser_after_the_route_changes(
 def test_an_approval_meanwhile_leaves_the_run_its_browser_after_the_route_changes(
     data_dir: Path, pages: str
 ) -> None:
-    # Third review of PR #261: the user's yes to a parked send took a turn of its own, which
-    # made the run's next request count as a new run, so Chrome restarted mid-run.
     proxy = local_proxy(Recorded("cloud"))
     with service_on(
         data_dir, give_up_after=25, proxy=proxy, cloud_exit=CloudExit(tokyo), holder_quiet_after=1
     ) as service:
         where_from(service, pages, "Europe/London")
         cast(Any, service).portal.call(proxy.use, Recorded("mac"))
-        time.sleep(1.5)  # the run waits on the user's yes for longer than an unasked turn lasts
+        time.sleep(1.5)
         approved = service.post("/parked/send", json={"parked_id": "gone", "edits": {}})
         same_run = service.post("/browser/snapshot", json=ASKER, headers={ZONE: "Europe/London"})
 

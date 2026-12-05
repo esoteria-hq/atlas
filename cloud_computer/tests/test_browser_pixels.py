@@ -23,7 +23,6 @@ def test_click_a_canvas_control_from_a_browser_observation(service: TestClient, 
     target = {**OWNER, "observation_id": picture["observation_id"], "x": 80, "y": 70}
     evidence = service.post("/browser/pixel-evidence", json=target)
     assert evidence.status_code == 200, evidence.text
-    # A canvas says nothing but its own label: no words there read as a send, so it is clicked.
     assert evidence.json()["context"]["sends"] is False
     clicked = service.post(
         "/browser/click-pixel", json={**target, "expected_evidence": evidence.json()["digest"]}
@@ -40,7 +39,6 @@ def test_a_visual_click_on_a_send_button_is_refused_and_its_button_can_be_parked
     service.post("/browser/navigate", json={**OWNER, "url": pages + "/send-form.html"})
     observed = service.post("/browser/observe", json=OWNER)
     assert observed.status_code == 200, observed.text
-    # The point is on the words inside the Send button.
     target = {**OWNER, "observation_id": observed.json()["observation_id"], "x": 80, "y": 70}
     evidence = service.post("/browser/pixel-evidence", json=target)
     assert evidence.status_code == 200, evidence.text
@@ -128,7 +126,6 @@ def test_protected_browser_pages_never_produce_a_pixel_observation(
 def test_a_page_with_an_ordinary_frame_is_observed_and_clicks_stay_out_of_the_frame(
     service: TestClient, pages: str
 ) -> None:
-    # Most real pages embed a chat or ad frame; Google Flights' was refused as a "framed surface".
     assert service.post("/tasks/claim", json=OWNER).status_code == 200
     service.post("/browser/navigate", json={**OWNER, "url": f"{pages}/framed-public.html"})
     observed = service.post("/browser/observe", json=OWNER)

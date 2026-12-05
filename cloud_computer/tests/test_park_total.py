@@ -20,7 +20,6 @@ def _parked(service: TestClient, page: str, button: str) -> dict[str, object]:
 
 
 def _sent(service: TestClient, parked: dict[str, object]) -> dict[str, object]:
-    """The user approves: the run that parked the page has let go of the browser, then it sends."""
     service.post("/browser/release", json=ASKER)
     response = service.post("/parked/send", json={"parked_id": parked["parked_id"], "edits": {}})
     assert response.status_code == 200, response.json()

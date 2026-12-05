@@ -1,6 +1,5 @@
 """A background command's saved outcome carries the line holding the text it was started watching
-for, so the engine can tell the run from the receipt alone, even after a restart. A watch is
-plain text in any case, never a pattern, so no output makes watching it slow."""
+for, so the engine can tell the run from the receipt alone, even after a restart."""
 
 import time
 from pathlib import Path
@@ -99,8 +98,6 @@ def test_a_watch_with_no_text_or_a_line_break_is_refused_before_anything_runs(
 def test_long_output_lines_keep_the_service_answering_and_only_their_start_is_watched(
     service: TestClient,
 ) -> None:
-    """A watch once ran a regular expression over each growing line: `.*ready` on 80,000
-    characters stalled the service for over a minute."""
     started = service.post(
         "/terminal/start",
         json={

@@ -1,7 +1,5 @@
 """The user's secrets for commands: each command gets the secrets its request carries as
-environment variables, with `ATLAS_SECRET_NAMES` naming them;
-the machine keeps none (a background command's receipt holds no value), and a name the
-runtime sets itself is refused
+environment variables, and the machine keeps none
 (docs/adr/2026-11-02-the-cloud-computers-commands-get-the-users-secrets.md)."""
 
 import time
@@ -102,7 +100,6 @@ def test_a_secret_a_background_command_prints_is_kept_out_of_its_private_receipt
         started = service.post(
             "/terminal/start",
             json={
-                # Still running while it is polled, so the receipt is saved mid-way too.
                 "command": 'printf "Bearer %s" "$STRIPE_API_KEY"; sleep 1',
                 "timeout": 30,
                 "command_id": "prints-the-key",

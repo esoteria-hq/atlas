@@ -89,8 +89,6 @@ def test_a_task_naming_no_folder_still_downloads_into_its_own_folder(
 def test_a_task_that_named_its_folder_before_a_restart_still_downloads_into_the_home_folder(
     data_dir: Path, pages: str
 ) -> None:
-    """A screen ticket or the dock names no folder; the task's folder is remembered across a
-    restart of the service."""
     with service_on(data_dir) as service:
         claim = {key: value for key, value in MONDAY.items() if key != "folder"}
         assert service.post("/tasks/claim", json=claim).status_code == 200

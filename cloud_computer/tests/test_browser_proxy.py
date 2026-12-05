@@ -32,7 +32,6 @@ from tests.conftest import (
 
 
 def test_chrome_loads_pages_through_the_proxys_route(tmp_path: Path, pages: str) -> None:
-    # A page loading through the route is the subject, not how fast: the service's own budget.
     route = Recorded()
     with service_on(tmp_path, proxy=local_proxy(route), give_up_after=PRODUCTION_BUDGET) as service:
         opened = service.post("/browser/navigate", json={"url": f"{pages}/pricing.html", **ASKER})
@@ -55,8 +54,6 @@ def test_a_webrtc_page_is_offered_no_address(service: TestClient, pages: str) ->
 
 
 def _recording_chrome(tmp_path: Path) -> tuple[Path, Path]:
-    """The installed Chrome behind a script that writes the arguments it starts with: the
-    script, and the file it writes them to, one per line."""
     arguments = tmp_path / "chrome-arguments.txt"
     executable = tmp_path / "chrome-wrapper"
     executable.write_text(
@@ -111,9 +108,6 @@ def test_chrome_shows_no_unsupported_flag_bar(tmp_path: Path, pages: str) -> Non
 
 
 class _PlainHttpSite:
-    """The Cloud route, with `plain-http.example` a site serving the local pages on port 80 and
-    nothing on 443, as a site that never set up HTTPS."""
-
     name: BrowsingRoute = "cloud"
 
     def __init__(self, pages_port: int) -> None:
@@ -129,7 +123,7 @@ class _PlainHttpSite:
 
 
 def test_a_site_serving_only_plain_http_opens_through_the_proxy(tmp_path: Path, pages: str) -> None:
-    # Chrome 157 tried HTTPS first and failed the page (conformance's Mac route, 2026-11-05).
+    # Chrome tries HTTPS first, which fails a site that never set it up.
     route = _PlainHttpSite(urlsplit(pages).port or 80)
     with service_on(tmp_path, proxy=local_proxy(route), give_up_after=PRODUCTION_BUDGET) as service:
         url = "http://plain-http.example/pricing.html"
@@ -152,8 +146,6 @@ def test_chrome_on_the_mac_route_cant_reach_a_port_other_than_80_or_443(
 
 def test_chrome_cant_reach_a_private_address(tmp_path: Path, pages: str) -> None:
     url = f"{pages}/pricing.html"
-    # The Cloud route as it runs on the cloud computer: loopback is as private as the rest, and
-    # refused as the firewall refuses a private address.
     with service_on(tmp_path, proxy=local_proxy(CloudRoute())) as service:
         opened = service.post("/browser/navigate", json={"url": url, **ASKER})
 
@@ -180,8 +172,7 @@ def test_a_page_the_proxy_cant_open_names_the_reason_chrome_would(
 def test_a_second_try_at_a_site_still_opening_leaves_the_first_ones_reason(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # Chrome may open a second tunnel to the site while its page fails on the first: the second
-    # wiped the first one's reason, and Chrome's own masked one was reported (CI, 2026-10-30).
+    # Chrome may open a second tunnel to the site while its page fails on the first.
     tries: list[str] = []
     second_opening = asyncio.Event()
 
@@ -212,7 +203,6 @@ def test_a_second_try_at_a_site_still_opening_leaves_the_first_ones_reason(
 
 
 async def _asked(proxy: BrowserProxy, request: bytes) -> bytes:
-    """Everything the proxy answers `request` with, until it closes the connection."""
     reader, writer = await asyncio.open_connection("127.0.0.1", proxy.port)
     writer.write(request)
     try:
@@ -430,7 +420,7 @@ def test_a_route_change_closes_every_open_connection(pages: str) -> None:
 
     async def scenario() -> None:
         reader, writer = await tunnel()
-        with pytest.raises(TimeoutError):  # open, waiting on Chrome's first bytes
+        with pytest.raises(TimeoutError):
             async with asyncio.timeout(0.5):
                 await reader.read(1)
 

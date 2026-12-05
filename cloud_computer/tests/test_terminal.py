@@ -82,7 +82,6 @@ def test_several_sessions_run_commands_at_once(service: TestClient) -> None:
     for thread in threads:
         thread.join(timeout=10)
 
-    # One after another would take 6 s.
     assert time.monotonic() - started < 4.5
 
 
@@ -100,8 +99,6 @@ def test_a_timeout_longer_than_one_hour_is_refused(service: TestClient) -> None:
 
 
 def _stops(pid: int, within: float = 2.0) -> bool:
-    """Whether `pid` stops running within `within` seconds; a SIGKILL lands when the CPU gets to
-    it."""
     deadline = time.monotonic() + within
     while _running(pid):
         if time.monotonic() > deadline:
@@ -111,9 +108,7 @@ def _stops(pid: int, within: float = 2.0) -> bool:
 
 
 def _running(pid: int) -> bool:
-    """Whether `pid` still runs. A killed process whose parent is gone stays a zombie until the
-    machine's first process reaps it, which can take seconds, and a zombie still answers signal 0:
-    on Linux its state says so."""
+    """Whether `pid` still runs; a zombie answers signal 0, so on Linux its state is read."""
     stat = Path(f"/proc/{pid}/stat")
     if Path("/proc/self").exists():
         try:
