@@ -15,7 +15,7 @@ export async function upFirstLaunch({ id, dir, flags, run }) {
   if (flags.fixture || flags.website || flags.keep !== undefined || flags["cloud-binding"])
     run.fail("--first-launch sets Atlas up with the installer: no fixture, --website, --keep or binding");
   const home = join(dir, "home");
-  run.runFolders(dir);
+  run.runFolders(dir, process.env.ATLAS_VERIFY_SHARED);
   mkdirSync(home, { recursive: true });
   const building = run.build().catch(() => run.fail("the desktop build failed"));
   const state = { id, home, firstLaunch: true, developerOff: flags["as-rep"] }; // allow-word: rep - the flag's name

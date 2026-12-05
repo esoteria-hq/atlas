@@ -288,7 +288,7 @@ async function up() {
   if (flags.installed !== undefined) {
     if (flags.fixture || flags.website || flags.keep !== undefined || flags["cloud-binding"])
       fail("--installed drives the installer's own engine: no fixture, --website, --keep or binding");
-    runFolders(dir);
+    runFolders(dir, process.env.ATLAS_VERIFY_SHARED);
     const building = buildDesktop(DESKTOP, join(dir, "logs", "build.log"), flags["no-build"]).catch(() => fail("the desktop build failed"));
     const run = { fail, health, writeState, startDesktop, building, latest: join(RUNS, "latest") };
     return upInstalled({ folder: flags.installed, id, dir, developerOff: flags["as-rep"], run: { ...run, useKey: (k) => (key = k) } }); // allow-word: rep - the flag's name
