@@ -7,9 +7,9 @@
 // server and never shown again, and switching back to a key; and their ChatGPT subscription the
 // same way through Codex, choosing one leaving the other; and the user's own model server, by its
 // address and model with a key only if it asks for one, checked before it is kept, what Atlas can't
-// do on it said beside it. The model is chosen from those the provider serves the user's key, newest
-// first, Atlas's recommended one marked, or typed under Another model…; Atlas's suggestions until
-// there is a key.
+// do on it said beside it. The model is chosen from those the provider serves the user's key,
+// newest first, Atlas's recommended one marked, or typed under Another model…; Atlas's suggestions
+// until there is a key.
 import { screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import type { RpcMethods } from "../../src/contract/generated";
