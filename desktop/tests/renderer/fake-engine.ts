@@ -26,6 +26,7 @@ import {
   type ShareView,
   type MacExecutionEntry,
   type StartersTodayResult,
+  type OpenItemView,
 } from "../../src/contract/generated";
 import type { Exchange, Handler } from "./fake-approval-cards-engine";
 import { FakeStacklessEngine } from "./fake-stackless-engine";
@@ -451,6 +452,11 @@ export class FakeEngine extends FakeStacklessEngine {
   voiceMemos: { [callId: string]: { segments: string[]; truncated: boolean } } = {};
   voiceMemoRefusal: string | null = null;
 
+  /** The open items `open_item.list` answers, in its order, paged and by area as it pages them;
+   * a refusal it answers instead. */
+  openItems: OpenItemView[] = [];
+  openItemsRefusal: string | null = null;
+
   /** Every method of the contract, answered as the engine answers it. */
   readonly handlers: { [M in RpcMethod]: Handler<M> } = {
     "mcp.update": (_, { refuse }) => refuse({ code: -32602, message: "No MCP scripted" }),
@@ -479,6 +485,16 @@ export class FakeEngine extends FakeStacklessEngine {
     ...this.draftModes.handlers,
     ...this.reader.handlers,
     "campaign.list": (_, { answer }) => answer({ campaigns: [] }),
+    "open_item.list": ({ area, offset = 0, limit = 25 }, { answer, refuse }) => {
+      if (this.openItemsRefusal) return refuse({ code: -32000, message: this.openItemsRefusal });
+      const all = this.openItems.filter((item) => !area || item.area === area);
+      const end = offset + limit;
+      answer({
+        items: all.slice(offset, end),
+        total: all.length,
+        next_offset: end < all.length ? end : null,
+      });
+    },
     "campaign.get": (_, { refuse }) => refuse({ code: -32602, message: "No scripted campaign" }),
     "brief.settings": (_, { answer }) =>
       answer({

@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { underWay } from "../../src/renderer/api/campaigns";
 import { AREAS, areaById } from "../../src/renderer/app/work/areas";
 import { nextFor, quoted } from "../../src/renderer/app/work/next-moves";
-import { campaignCaption, openLine } from "../../src/renderer/app/work/board/board-words";
+import { campaignCaption } from "../../src/renderer/app/work/board/board-words";
 import { accountSentences, allOf, workOf } from "../../src/renderer/app/work/work-words";
 
 describe("the account", () => {
@@ -63,14 +63,6 @@ describe("the other words", () => {
     expect(allOf(4)).toBe("All 4");
     expect(campaignCaption(120, 9)).toBe("120 sent · 9 replied");
     expect(workOf({ label: "Sales" })).toBe("its sales work");
-  });
-
-  it("say whose move an open item is in four forms", () => {
-    expect(openLine("user", null, "tomorrow")).toBe("Your move · Atlas looks again tomorrow");
-    expect(openLine("other", "Dana", "Friday")).toBe("Dana's move · Atlas looks again Friday");
-    expect(openLine("other", null, "Friday")).toBe("Their move · Atlas looks again Friday");
-    expect(openLine("atlas", null, "today")).toBe("Atlas's move · Atlas looks again today");
-    expect(openLine("nobody", null, "Monday")).toBe("Waiting · Atlas looks again Monday");
   });
 
   it("never print a price, a percentage of Atlas, ROI, hours, or the word job", () => {

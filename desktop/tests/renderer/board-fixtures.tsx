@@ -8,6 +8,7 @@ import type {
   ArtifactView,
   CampaignView,
   OpenDeal,
+  OpenItemView,
   RolodexPageEntry,
 } from "../../src/contract/generated";
 import type { DocSummary } from "../../src/renderer/api/documents";
@@ -122,6 +123,24 @@ export function openDeal(amount: number, extra: Partial<OpenDeal> = {}): OpenDea
     last_touch: null,
     ...extra,
   };
+}
+
+/** An open item as `open_item.list` sends it: Operations', someone else's move, opened two days
+ * ago, due on no day, looked at again tomorrow, started in the chat `chat-<id>`. */
+export function openItem(id: string, heading: string, extra: Partial<OpenItemView> = {}) {
+  const item: OpenItemView = {
+    id,
+    heading,
+    whose_move: "them",
+    people: [],
+    since: SECONDS - 2 * 86_400,
+    deadline: null,
+    next_check: SECONDS + 86_400,
+    area: "operations",
+    session_id: `chat-${id}`,
+    ...extra,
+  };
+  return item;
 }
 
 export function meeting(id: string, startHour: number, extra: Partial<Meeting> = {}): Meeting {
