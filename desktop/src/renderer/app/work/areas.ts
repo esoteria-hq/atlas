@@ -189,13 +189,6 @@ export const DRAWN: readonly Area[] = AREAS.filter((area) => area.rail);
  * drawn area but Make, which has a page and pieces of its own. */
 export const BUSINESS: readonly Area[] = DRAWN.filter((area) => area.id !== "make");
 
-/** The rail's row to the page of every area, drawn only once a sixth area is drawn (S2). It is
- * not a sidebar row in the app map until then; the day it is drawn, it needs one. */
-export const MORE_ROW = { label: "More", icon: "more" } as const satisfies {
-  label: string;
-  icon: IconName;
-};
-
 export function areaById(id: string): Area | null {
   return AREAS.find((area) => area.id === id) ?? null;
 }

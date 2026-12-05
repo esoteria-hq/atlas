@@ -9,7 +9,6 @@ export {
   DRAWN,
   isAreaId,
   type ListedStarter,
-  MORE_ROW,
   type Starter,
   startersFor,
 } from "./areas";

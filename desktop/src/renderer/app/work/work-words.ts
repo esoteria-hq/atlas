@@ -101,8 +101,6 @@ export const needsApp = (name: string) => `Needs ${name}`;
 export const FIRST_RUN = "Connect your email and Atlas starts looking.";
 /** What a failed read of an area's work says: "its sales work". */
 export const workOf = (area: Pick<Area, "label">) => `its ${area.label.toLowerCase()} work`;
-/** The More page's. */
-export const ALL_WORK = "its work";
 
 /** The Work page: every business area on one page, reached by the rail's Work row. */
 export const WORK = {
