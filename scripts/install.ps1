@@ -26,45 +26,73 @@
 #   failed <code> <words> [<a command that fixes it, for the user to run> [<reason>]]
 #
 # Its steps are in install-windows\ beside it, a file per topic. Run from a file (the app's copy
-# in its resources, a checkout) it reads them there. Pasted (irm | iex) it has no folder, so it
-# fetches them from GitHub at the commit main is on, all of one version while GitHub's copies of
-# main's files catch up after a change; ATLAS_INSTALL_PARTS names another folder or address for
-# them (docs/adr/2026-12-05-the-windows-installer-is-split-by-topic-and-a-pasted-one-fetches-its-steps.md).
+# in its resources, a checkout) it reads them there. Pasted (irm | iex) it has no folder: it looks
+# up the commit main is on once and runs install.ps1 from that commit, which reads its steps and
+# the code at it, while GitHub's copy of main's install.ps1 may be minutes older.
+# ATLAS_INSTALL_PARTS names another folder or https:// address for the steps
+# (docs/adr/2026-12-05-the-windows-installer-is-split-by-topic-and-a-pasted-one-fetches-its-steps.md).
 
 $ErrorActionPreference = "Stop"
 
 $atlasInstallFile = {}.File
 $atlasInstallParts = @("common", "system", "code", "profile", "tasks", "chrome", "main")
+$atlasInstallRepository = "https://github.com/esoteria-hq/atlas"
+$atlasInstallFiles = "https://raw.githubusercontent.com/esoteria-hq/atlas"
+$atlasInstallMachine = @($args | Where-Object { "$_" -match '^--?machine$' }).Count -gt 0
+# The commit this copy was fetched at, set by the pasted copy that fetched it (below).
+$atlasInstallPinned = $atlasInstallCommit
 $atlasInstallEnd = 6
-$atlasInstallAt = "GitHub"
-$atlasInstallPart = $atlasInstallParts[0]
+$atlasInstallDoing = ""
+$atlasInstallRun = $null
 try {
-  if ($env:ATLAS_INSTALL_PARTS) { $atlasInstallAt = $env:ATLAS_INSTALL_PARTS }
-  elseif ($atlasInstallFile) { $atlasInstallAt = Join-Path (Split-Path $atlasInstallFile) "install-windows" }
-  else {
+  if ($env:ATLAS_INSTALL_PARTS) {
+    $atlasInstallAt = $env:ATLAS_INSTALL_PARTS
+    if ($atlasInstallAt -match '://' -and $atlasInstallAt -notmatch '^https://') {
+      $atlasInstallDoing = "won't read its own steps from $atlasInstallAt"
+      throw "ATLAS_INSTALL_PARTS takes an https:// address or a folder"
+    }
+  } elseif ($atlasInstallFile) {
+    $atlasInstallAt = Join-Path (Split-Path $atlasInstallFile) "install-windows"
+  } elseif ($atlasInstallPinned) {
+    $atlasInstallAt = "$atlasInstallFiles/$atlasInstallPinned/scripts/install-windows"
+  } else {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-    $atlasInstallCommit = "main"
-    $atlasInstallRefs = (New-Object Net.WebClient).DownloadString("https://github.com/esoteria-hq/atlas.git/info/refs?service=git-upload-pack")
-    if ($atlasInstallRefs -match '([0-9a-f]{40}) HEAD') { $atlasInstallCommit = $Matches[1] }
-    $atlasInstallAt = "https://raw.githubusercontent.com/esoteria-hq/atlas/$atlasInstallCommit/scripts/install-windows"
+    $atlasInstallAt = "$atlasInstallRepository.git/info/refs?service=git-upload-pack"
+    $atlasInstallDoing = "couldn't find the commit Atlas's main branch is on at $atlasInstallAt"
+    $atlasInstallRefs = (New-Object Net.WebClient).DownloadString($atlasInstallAt)
+    if ($atlasInstallRefs -notmatch '([0-9a-f]{40}) refs/heads/main\n') { throw "GitHub's reply doesn't name it" }
+    $atlasInstallCommit = $Matches[1]
+    $atlasInstallAt = "$atlasInstallFiles/$atlasInstallCommit/scripts/install.ps1"
+    $atlasInstallDoing = "couldn't fetch install.ps1 from $atlasInstallAt"
+    $atlasInstallRun = [scriptblock]::Create((New-Object Net.WebClient).DownloadString($atlasInstallAt))
   }
-  # Each part is dot-sourced here, at the top, so what it defines is this script's own.
-  foreach ($atlasInstallPart in $atlasInstallParts) {
-    if ($atlasInstallAt -match '^https?://') {
-      . ([scriptblock]::Create((New-Object Net.WebClient).DownloadString("$atlasInstallAt/$atlasInstallPart.ps1")))
-    } else {
-      . (Join-Path $atlasInstallAt "$atlasInstallPart.ps1")
+  if (-not $atlasInstallRun) {
+    # Each part is dot-sourced here, at the top, so what it defines is this script's own.
+    foreach ($atlasInstallPart in $atlasInstallParts) {
+      $atlasInstallDoing = "couldn't read its own steps from $atlasInstallAt ($atlasInstallPart.ps1)"
+      if ($atlasInstallAt -match '://') {
+        . ([scriptblock]::Create((New-Object Net.WebClient).DownloadString("$atlasInstallAt/$atlasInstallPart.ps1")))
+      } else {
+        . (Join-Path $atlasInstallAt "$atlasInstallPart.ps1")
+      }
     }
   }
   $atlasInstallEnd = $null
 } catch {
   $atlasInstallWhy = $_.Exception
   while ($atlasInstallWhy.InnerException) { $atlasInstallWhy = $atlasInstallWhy.InnerException }
-  [Console]::Error.WriteLine("Atlas install: couldn't read its own steps from $atlasInstallAt ($atlasInstallPart.ps1): $($atlasInstallWhy.Message)")
+  $atlasInstallSays = "$($atlasInstallDoing): $($atlasInstallWhy.Message.TrimEnd('.'))."
+  if ($atlasInstallMachine) { [Console]::Out.Write("failed`t6`t$atlasInstallSays`n") }
+  else { [Console]::Error.WriteLine("Atlas install: $atlasInstallSays") }
 }
 
-# Run from a file, it exits with its code; pasted through iex into a PowerShell, it leaves that
-# PowerShell open and says its code in LASTEXITCODE.
-if ($null -eq $atlasInstallEnd) { $atlasInstallEnd = Invoke-Main $args }
-if ($atlasInstallFile) { exit $atlasInstallEnd }
-$global:LASTEXITCODE = $atlasInstallEnd
+if ($atlasInstallRun) {
+  # The copy at main's commit runs as a block of its own, which says its code in LASTEXITCODE.
+  try { & $atlasInstallRun @args } finally { $atlasInstallCommit = $null }
+} else {
+  # Run from a file, it exits with its code; pasted through iex into a PowerShell, it leaves that
+  # PowerShell open and says its code in LASTEXITCODE.
+  if ($null -eq $atlasInstallEnd) { $atlasInstallEnd = Invoke-Main $args $atlasInstallPinned }
+  if ($atlasInstallFile) { exit $atlasInstallEnd }
+  $global:LASTEXITCODE = $atlasInstallEnd
+}

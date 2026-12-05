@@ -99,9 +99,9 @@ Paste the code it prints in the app's **Settings → Where Atlas runs**.
 
 ### Windows
 
-On Windows 10 or 11, paste this in PowerShell (not run as administrator). It installs Atlas's
-engine and its own Chrome for you alone, with no administrator rights, and starts them when you
-sign in:
+On Windows 10 or 11 on an Intel or AMD PC, or Windows 11 on an ARM PC, paste this in PowerShell
+(not run as administrator). It installs Atlas's engine and its own Chrome for you alone, with no
+administrator rights, and starts them when you sign in:
 
 ```powershell
 irm https://raw.githubusercontent.com/esoteria-hq/atlas/main/scripts/install.ps1 | iex

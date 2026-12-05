@@ -74,7 +74,8 @@ function Copy-Tree([string]$From, [string]$To) {
 
 # The code at the source's ref, fetched first beside the code, so a fetch that fails leaves the
 # running Atlas as it was. A GitHub address is fetched as GitHub's zip of that ref, since a PC
-# has no git; a folder is copied as it is.
+# has no git; a folder is copied as it is. Pasted with no ref, Atlas's own repository is fetched
+# at the commit its installer was, so the code and the installer are one version.
 function Get-Code {
   $code = $script:Code
   $source = $script:Source
@@ -85,12 +86,14 @@ function Get-Code {
   New-Folder $next
   $commit = ""
   $fetched = "$next\tree"
+  $ref = $script:Ref
+  if (-not $ref -and $source -eq $DefaultSource) { $ref = $script:Pasted }
   $at = ""
-  if ($script:Ref) { $at = " at $($script:Ref)" }
+  if ($ref) { $at = " at $ref" }
   if (Test-Path -PathType Container -LiteralPath $source) {
     if (-not (Copy-Tree $source $fetched)) { Fail 6 "couldn't copy Atlas's code from $source." }
   } else {
-    $url = Get-ArchiveUrl $source $script:Ref
+    $url = Get-ArchiveUrl $source $ref
     if (-not $url) {
       Fail 6 "on Windows Atlas gets its code from a GitHub address or a folder on this PC; $source is neither."
     }

@@ -16,13 +16,18 @@ installer was one file of about 1,060 lines, past `CODING_STANDARDS.md`'s 800.
 - **Run from a file, it reads its steps beside it.** The app carries `install-windows/` next to
   `install.ps1` in its resources (`scripts/package-desktop.mjs`), so a first launch, an update
   and the uninstaller run the same commit's steps, and a checkout's `-File` run reads its own.
-- **Pasted (`irm … | iex`), it fetches its steps from GitHub at the commit main is on.** It
-  reads main's commit from GitHub's git endpoint (`info/refs`, which needs no API token and has
-  no rate limit), then each step from `raw.githubusercontent.com` at that commit. GitHub caches
-  each raw file for up to five minutes, so steps fetched from `main` by name could mix two
-  versions right after a change; a commit's files never change. A pasted install with no network
-  to GitHub fails with exit 6, as fetching the code would. `ATLAS_INSTALL_PARTS` names another
-  folder or address for them, for the tests and a branch's own proof.
+- **Pasted (`irm … | iex`), it runs main's installer, steps and code at one commit.** What GitHub
+  serves for the pasted address is `main`'s `install.ps1` by name, which GitHub caches for up to
+  five minutes, so right after a change it can be older than `main`. It reads main's commit
+  from GitHub's git endpoint (`info/refs`, which needs no API token and has no rate limit), once,
+  then fetches `install.ps1` itself at that commit and runs it. That copy holds the list of steps,
+  fetches each step at the same commit, and fetches the code at it when no `-Ref` names another
+  (the commit isn't remembered as the ref, so the next paste takes main's newest). A commit's
+  files never change, so the installer, its steps and the code are one version. A reply that
+  names no commit for `main`, or no network to GitHub, fails with exit 6 and says which; it never
+  falls back to fetching by name. `ATLAS_INSTALL_PARTS` names another folder or `https://`
+  address for the steps, for the tests and a branch's own proof; the app removes it from the
+  installer's environment, so a packaged app always runs the steps it carries.
 
 ## Considered options
 
@@ -33,13 +38,17 @@ installer was one file of about 1,060 lines, past `CODING_STANDARDS.md`'s 800.
   every run, but the archive is about 29 MB and the install fetches it again for the code.
 - **Fetch the steps from `main` by name.** One request fewer, and a few minutes after each
   installer change a paste could load steps of two versions.
+- **Fetch the steps at main's commit, but run the pasted `install.ps1`.** One request fewer, but
+  the pasted copy, which holds the list of steps, could be minutes older than the steps, and the
+  code fetched as `HEAD` could be newer than both.
 
 ## Consequences
 
-- A pasted install makes eight more small requests to GitHub before it starts.
-- GitHub may serve the entry from main as it was up to five minutes before. A change that
-  renames or removes a step file breaks a paste for those minutes, so add the new file in one
-  change and remove the old one in a later one.
-- A fork's pasted `install.ps1` still fetches esoteria-hq/atlas's steps unless
-  `ATLAS_INSTALL_PARTS` says otherwise; a fork run from a file reads its own.
+- A pasted install makes nine more small requests to GitHub before it starts.
+- GitHub may serve the pasted `install.ps1` as it was up to five minutes before. Only its
+  commit lookup and the fetch of `install.ps1` at that commit run from it, so that part must keep
+  working for older and newer copies alike: it hands the commit to the copy it runs in
+  `$atlasInstallCommit`.
+- A fork's pasted `install.ps1` still runs esoteria-hq/atlas's installer and steps unless
+  `ATLAS_INSTALL_PARTS` names the fork's steps; a fork run from a file reads its own.
 - `scripts/check_changes.py` now measures `.ps1` files, so no step grows past 800 lines.

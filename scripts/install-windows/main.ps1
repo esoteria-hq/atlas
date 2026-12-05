@@ -24,8 +24,8 @@ Installs Atlas's engine on this PC and keeps it running.
 
 install.sh's spellings (--no-browser) work too. ATLAS_HOME names the data's folder (default:
 ~\.atlas), ATLAS_INSTALL_DIR the code's (default: %LOCALAPPDATA%\atlas), ATLAS_INSTALL_UV a uv to
-use instead of downloading one, ATLAS_INSTALL_PARTS where this installer's own steps are (default:
-install-windows beside it, or pasted, GitHub's at main's commit).
+use instead of downloading one, ATLAS_INSTALL_PARTS the folder or https:// address of this
+installer's own steps (default: install-windows beside it, or pasted, GitHub's at main's commit).
 "@
 }
 
@@ -199,7 +199,10 @@ function Read-Flags([object[]]$Arguments) {
   }
 }
 
-function Invoke-Main([object[]]$Arguments) {
+# $Pasted is the commit main was on when the install was pasted, which its code is fetched at
+# when no -Ref names another; it isn't remembered as the ref.
+function Invoke-Main([object[]]$Arguments, [string]$Pasted = "") {
+  $script:Pasted = $Pasted
   $script:EndCode = $null
   $script:Log = $null
   $script:LockDir = $null
