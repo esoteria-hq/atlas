@@ -1,6 +1,4 @@
-// An opened piece's versions (FIX-SPEC-R6 S13; REDESIGN-R6 5.4): 64 px tiles, newest first, each
-// numbered at its corner (the oldest is 1) in 11 px grey; ↑ and ↓ walk them and the one selected
-// shows large at the left. While a change is made, a skeleton tile leads the column.
+// An opened piece's versions: 64 px tiles, newest first; ↑ and ↓ walk them.
 import type { ArtifactView } from "../../../contract/generated";
 import { useSources } from "../../api/sources";
 import { Icon } from "../../components/icon";
@@ -19,12 +17,10 @@ export function Versions({
   onSelect,
   changing,
 }: {
-  /** Newest first. */
   versions: readonly ArtifactView[];
   kind: PieceKind;
   selected: string;
   onSelect: (id: string) => void;
-  /** A change asked of the piece is being made: its tile leads, raised. */
   changing: boolean;
 }) {
   const { ref, onKeyDown, onFocus } = useRovingList<HTMLUListElement>();
@@ -55,7 +51,6 @@ export function Versions({
                 {...ROVING_ROW}
                 aria-label={`Version ${number}, ${version.name}`}
                 aria-pressed={on}
-                // Moving to a version shows it, as the arrows walk them.
                 onFocus={() => onSelect(version.id)}
                 onClick={() => onSelect(version.id)}
                 className={cn(
