@@ -12,7 +12,7 @@ import {
   symlinkSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { DeviceRefused } from "../../src/main/device/asks";
 import { atlasAttachments, safeName, textStager } from "../../src/main/imessage/stage";
@@ -76,7 +76,7 @@ describe("staging a text's file", () => {
   it("names a file inside its card's folder whatever name it is given", async () => {
     for (const name of ["../../evil.sh", "/etc/passwd", ".hidden", "..", "a\\b:c.pdf"]) {
       const { path } = await stage()({ card: CARD, name, offset: 0, data: b64("x"), end: true });
-      expect(path.startsWith(join(folder, CARD) + "/")).toBe(true);
+      expect(path.startsWith(join(folder, CARD) + sep)).toBe(true);
     }
     expect(readdirSync(join(folder, CARD)).sort()).toEqual(
       ["_._evil.sh", "_etc_passwd", "hidden", "file", "a_b_c.pdf"].sort(),
@@ -113,24 +113,28 @@ describe("staging a text's file", () => {
     expect(readFileSync(join(folder, CARD, "a.txt"), "utf8")).toBe("x");
   });
 
-  it("a Messages folder macOS keeps Atlas out of is no permission", async () => {
-    const attachments = join(home, "Library", "Messages", "Attachments");
-    mkdirSync(attachments, { recursive: true });
-    chmodSync(attachments, 0o500);
-    try {
-      await expect(
-        stage()({ card: CARD, name: "a.txt", offset: 0, data: b64("x"), end: true }),
-      ).rejects.toEqual(
-        new DeviceRefused(
-          "no_permission",
-          "Atlas can't put files in Messages' attachments on this Mac yet. Turn on Atlas in" +
-            " System Settings, Privacy & Security, Full Disk Access, then reopen Atlas.",
-        ),
-      );
-    } finally {
-      chmodSync(attachments, 0o700);
-    }
-  });
+  // Windows keeps no one out of a folder by its mode.
+  it.skipIf(process.platform === "win32")(
+    "a Messages folder macOS keeps Atlas out of is no permission",
+    async () => {
+      const attachments = join(home, "Library", "Messages", "Attachments");
+      mkdirSync(attachments, { recursive: true });
+      chmodSync(attachments, 0o500);
+      try {
+        await expect(
+          stage()({ card: CARD, name: "a.txt", offset: 0, data: b64("x"), end: true }),
+        ).rejects.toEqual(
+          new DeviceRefused(
+            "no_permission",
+            "Atlas can't put files in Messages' attachments on this Mac yet. Turn on Atlas in" +
+              " System Settings, Privacy & Security, Full Disk Access, then reopen Atlas.",
+          ),
+        );
+      } finally {
+        chmodSync(attachments, 0o700);
+      }
+    },
+  );
 });
 
 describe("a safe name", () => {

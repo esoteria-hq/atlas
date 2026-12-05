@@ -7,7 +7,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
 import { answerer, DeviceRefused } from "../../src/main/device/asks";
@@ -18,6 +18,8 @@ import { addAttachment, addRows, chatDbFixture, NOW, PRIYA } from "./chat-db-fix
 
 let path: string;
 let home: string;
+/** A file's path as Messages writes it in chat.db: from the home folder, as `~/Library/…`. */
+const fromHome = (path: string) => join("~", relative(home, path));
 let folder: string;
 let staged: string;
 
@@ -83,7 +85,7 @@ function sender({
       ]);
     }
     if (answer.code === 0 && file && writesRows) {
-      const filename = `~/${args[4]?.slice(home.length + 1)}`;
+      const filename = fromHome(args[4] ?? "");
       addAttachment(path, {
         id: (row += 1),
         chat: 42,
@@ -302,7 +304,7 @@ describe("sending a text's files", () => {
     addAttachment(path, {
       id: 99,
       chat: 42,
-      filename: `~/${staged.slice(home.length + 1)}`,
+      filename: fromHome(staged),
       at: NOW.toISOString(),
       fromMe: false,
     });

@@ -1,7 +1,7 @@
 // Show the capsule in recordings (main/capsule-recordings.ts): off on a computer that
 // never chose, kept across a relaunch with this computer's own settings, and told to the capsule
 // window at start and on each change.
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -43,7 +43,12 @@ describe("show the capsule in recordings", () => {
 
   it("a choice it can't save leaves the capsule as it was and answers what is kept", () => {
     const { told, capsule } = capsuleTold();
-    const recordings = capsuleRecordings({ capsule, path: "/dev/null/no-such-folder/state.json" });
+    const aFile = join(mkdtempSync(join(tmpdir(), "atlas-recordings-")), "a-file");
+    writeFileSync(aFile, "");
+    const recordings = capsuleRecordings({
+      capsule,
+      path: join(aFile, "no-such-folder", "state.json"),
+    });
     expect(recordings.set(true)).toBe(false);
     expect(told).toEqual([false]);
   });
