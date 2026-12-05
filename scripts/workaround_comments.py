@@ -2,7 +2,8 @@
 that says why it stays: an ADR or spec (`docs/adr/…`, `docs/specs/…`) that is in the repo, or a
 link to this repo's own GitHub issue or pull request, the repo read from its `origin` remote; with
 no GitHub remote only the two folders count. A local note in `.scratch/` never does (git ignores
-it), nor a Linear id.
+it), nor a Linear id. A comment naming a Linear issue or a spec's code (`SPEC_CODE`) fails on its
+own, record or not: neither is a file the repo holds.
 Without one the next agent copies the excuse, so `check_changes` fails an added comment line
 saying one when its comment names no such record, saying which named record isn't one. A comment
 is a run of comment lines that each start their line; one after code stands alone. Only comments
@@ -44,6 +45,20 @@ EXCUSE = re.compile(
 # "For now" opening the comment or a sentence, past the comment's own marks (#, //, /*, *).
 OPENING = re.compile(r"(?:\A|[.!?])[\s#/*]*\b(for now)\b", re.IGNORECASE)
 _RECORD_FILE = re.compile(r"docs/(?:adr|specs)/[\w.-]*\w")
+_LINEAR = re.compile(r"\bESO-\d+\b")
+SPEC_CODE = re.compile(
+    r"\b(?:FIX-SPEC(?:-[A-Z0-9]+)*"
+    r"|RULINGS(?:-[A-Z0-9]+)+"
+    r"|(?:REDESIGN|DESIGN-ROUND)(?:-[A-Z0-9]+)+"
+    r"|A-(?:KEYS|HELD)-\d+"
+    r"|[PVQ]-R\d+|C\d+-R\d+|CP\d+-\d+"
+    r"|REVIEW-(?:\d+-\d+|FINAL)"
+    r"|VERIFY(?:-[A-Za-z0-9]+)+"
+    r"|SAFETY-READ-[A-Z]\d+|WALK-[A-Z]\d+(?:-\d+)?"
+    r"|FABLE-CRITERIA"
+    r"|ADR-\d+)(?![\w-])"
+    r"|(?i:\b(?:engine|views|areas|pill) asks? \d+\b)"
+)
 _LINK = re.compile(r"https?://[^\s()<>\"'`]+?/(?:issues|pull)/\d+")
 _GITHUB = re.compile(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?/?$")
 _STRING = re.compile(r"""'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`""")
@@ -54,15 +69,15 @@ class Comment(NamedTuple):
     own_line: bool
 
 
+def records(repo: str | None) -> str:
+    tracked = "an ADR or spec in docs/adr/ or docs/specs/"
+    return f"{tracked}, or a link to an issue or pull request of {repo}" if repo else tracked
+
+
 def fix(repo: str | None) -> str:
-    records = (
-        f"an ADR or spec in docs/adr/ or docs/specs/, or a link to an issue or pull request of "
-        f"{repo}"
-        if repo
-        else "an ADR or spec in docs/adr/ or docs/specs/"
-    )
     return (
-        f"fix the cause, or name the record that says why it stays in the same comment ({records})"
+        "fix the cause, or name the record that says why it stays in the same comment "
+        f"({records(repo)})"
     )
 
 
@@ -77,6 +92,12 @@ def problems(root: Path, added: dict[str, list[tuple[int, str]]]) -> list[str]:
         new = {number for number, _ in lines}
         for block in _blocks(comments):
             text = "\n".join(comments[number].text for number in block)
+            found += [
+                f"{path}:{number}: a comment names {name}, {why}: delete the reference, or name "
+                f"{records(repo)}"
+                for start, name, why in _dead(text)
+                if (number := block[text.count("\n", 0, start)]) in new
+            ]
             unmet = _unmet(root, repo, text)
             if unmet is None:
                 continue
@@ -121,6 +142,16 @@ def _unmet(root: Path, repo: str | None, text: str) -> str | None:
         else:
             named.append(f"names {link}, which isn't an issue or pull request of {repo}")
     return named[0] if named else "names no record"
+
+
+def _dead(text: str) -> list[tuple[int, str, str]]:
+    """Where each reference to what the repo holds no file for starts, its words and what it is."""
+    found = [(issue.start(), issue.group(0), "a Linear issue") for issue in _LINEAR.finditer(text)]
+    found += [
+        (code.start(), code.group(0), "a spec's code the repo holds no file for")
+        for code in SPEC_CODE.finditer(text)
+    ]
+    return sorted(found)
 
 
 def _excuses(text: str) -> list[tuple[int, str]]:

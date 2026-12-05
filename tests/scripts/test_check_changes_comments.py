@@ -17,6 +17,7 @@ RECORDS = (
     "an ADR or spec in docs/adr/ or docs/specs/, or a link to an issue or pull request of "
     "acme/atlas"
 )
+SPEC_CODE = "a spec's code the repo holds no file for"
 FIX = f"fix the cause, or name the record that says why it stays in the same comment ({RECORDS})"
 
 
@@ -68,6 +69,8 @@ def test_an_added_comment_excusing_a_stopgap_without_its_record_fails(tmp_path: 
     assert (
         f'desktop/src/main/capsule.ts:1: a comment says "TODO" and names no record: {FIX}' in found
     )
+    assert f"desktop/src/main/capsule.ts:1: {dead('engine ask 5', SPEC_CODE)}" in found
+    found = [problem for problem in found if "a comment says" in problem]
     assert [problem.split(": a comment says ")[1].split(" and")[0] for problem in found] == [
         '"FIXME"',
         '"hack"',
@@ -107,7 +110,7 @@ def test_a_stopgap_comment_naming_its_record_and_innocent_words_pass(tmp_path: P
     write(
         tmp_path,
         "desktop/src/main/capsule.ts",
-        "// TODO(engine ask 5): the display under the pointer until the helper can say which\n"
+        "// TODO: the display under the pointer until the helper can say which\n"
         "// display the front window is on (docs/adr/2026-11-06-capsule-at-pointer.md).\n"
         "const at = point();\n"
         "// A workaround for Electron's lost focus (https://github.com/acme/atlas/issues/41).\n"
@@ -290,4 +293,69 @@ def test_a_trailing_comment_stands_alone_so_its_record_covers_no_other_line(
 def test_a_scripts_strings_are_not_read_as_comments(tmp_path: Path) -> None:
     repo_on_main(tmp_path, {})
     write(tmp_path, "desktop/src/a.ts", "const u = 'a://b'; const t = \"for now.\";\n")
+    assert problems(tmp_path) == []
+
+
+def dead(reference: str, why: str) -> str:
+    return f"a comment names {reference}, {why}: delete the reference, or name {RECORDS}"
+
+
+def test_an_added_comment_naming_a_linear_issue_or_a_spec_code_fails(tmp_path: Path) -> None:
+    repo_on_main(tmp_path, {})
+    on_github(tmp_path)
+    write(
+        tmp_path,
+        "desktop/src/renderer/app/shell/palette-rows.ts",
+        "/** A routine that runs once ends with its run (ESO-396). */\n"
+        "/** What choosing it does (a starter starts its chat, FIX-SPEC-R6 S18). */\n"
+        "// Fable's early look (RULINGS-AREAS S-5), one row (REDESIGN-R5 15), live (A-KEYS-7 3a).\n"
+        "// Out of reach is said one way (P-R202), its lockup (V-R10), its clock (Q-R5).\n"
+        "// A refusal with no key to fix it (REVIEW-1-3, CP1-4), whether kept is engine ask 41.\n"
+        "// Chords macOS takes first (ADR-352), its silhouette (DESIGN-ROUND-START-TILES 2.4).\n"
+        "// A site view (FIX-SPEC-CODING-1 C1-R6), as a heard notice goes (VERIFY-FIX-R205).\n"
+        "// Where focus goes (FABLE-CRITERIA item 3; SAFETY-READ-B1; WALK-B1; A-HELD-3).\n"
+        "// Shared words go with the next message (views ask 32).\n",
+    )
+    found = problems(tmp_path) or []
+    assert found[:2] == [
+        f"desktop/src/renderer/app/shell/palette-rows.ts:1: {dead('ESO-396', 'a Linear issue')}",
+        f"desktop/src/renderer/app/shell/palette-rows.ts:2: {dead('FIX-SPEC-R6', SPEC_CODE)}",
+    ]
+    assert [problem.split("a comment names ")[1].split(",")[0] for problem in found[2:]] == [
+        "RULINGS-AREAS",
+        "REDESIGN-R5",
+        "A-KEYS-7",
+        "P-R202",
+        "V-R10",
+        "Q-R5",
+        "REVIEW-1-3",
+        "CP1-4",
+        "engine ask 41",
+        "ADR-352",
+        "DESIGN-ROUND-START-TILES",
+        "FIX-SPEC-CODING-1",
+        "C1-R6",
+        "VERIFY-FIX-R205",
+        "FABLE-CRITERIA",
+        "SAFETY-READ-B1",
+        "WALK-B1",
+        "A-HELD-3",
+        "views ask 32",
+    ]
+
+
+def test_codes_that_are_no_spec_old_lines_and_strings_pass(tmp_path: Path) -> None:
+    repo_on_main(tmp_path, {"atlas/old.py": "# Read once (ESO-308, FIX-SPEC-PILL P8).\n"})
+    on_github(tmp_path)
+    write(tmp_path, "atlas/old.py", "# Read once (ESO-308, FIX-SPEC-PILL P8).\nx = 1\n")
+    write(
+        tmp_path,
+        "atlas/b.py",
+        '# Its short reference in its app ("ENG-412", "atlas#12", "1042").\n'
+        "# The spec's variable names, in its order (SEP-1865 draft as kept on 2026-11-10).\n"
+        "# A domain search asks 10 at most, Tomba's own default.\n"
+        "# Files go to R2 (R31, P8, V7, N4, S24).\n"
+        'NOTE = "see ESO-12"\n'
+        'SAID = """A string: ESO-12, FIX-SPEC-R6."""\n',
+    )
     assert problems(tmp_path) == []
