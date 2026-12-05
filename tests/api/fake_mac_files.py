@@ -1,31 +1,4 @@
-"""The rep's folders on the pretend Mac, as Files (mac_files) serves them over the device line:
-files.changed, files.present and files.fetch answered from files a test puts there, with Filter 1
-applied as the real Mac applies it (desktop/src/main/mac-files/), and files.read and files.list,
-which read any file or list any folder there by its `~/` path or its path under the Mac's real
-home folder (`home`), answering with its `~/` path as the real Mac does.
-
-    folders = MacFolders()
-    folders.add("~/Documents/Acme_orgchart.pdf", pdf_bytes, changed=T, pages=3)
-    folders.add("~/Library/Mobile Documents/com~apple~CloudDocs/deck.pptx", b"…", changed=T,
-                downloaded=False)                    # in iCloud only: never listed or sent
-    folders.change("~/Documents/Acme_orgchart.pdf", new_bytes, changed=T + 60)
-    folders.add("~/Downloads/MSA.pdf", msa, changed=T - 86_400, arrived=T)  # copied in at T
-    folders.move("~/Documents/Acme_orgchart.pdf", "~/Desktop/Org chart.pdf")
-    folders.delete("~/Desktop/Org chart.pdf")
-    folders.switch_off("downloads")                  # and switch_on
-
-    with mac_on_the_line(client, "mac_files") as mac, mac.serving(folders):
-        ...                                          # every ask is answered from the folders
-
-A folder holds `.git` when a file under it is in its `.git` folder
-(`folders.add("~/Documents/atlas/.git/HEAD", b"ref", changed=T)`). `MacFolders(page_size=2)`
-makes files.changed's pages small. `folders.asked` records each ask's method and params in order;
-`folders.fingerprint(path)` is a file's fingerprint now. files.changed lists only files within
-the ask's `most_bytes` and `most_pages`, changed in its window or arrived at `since` or later
-(ordered by when their contents changed either way). files.fetch refuses as the Mac does:
-`not_found`, `switched_off`, `not_downloaded`, `bad_request` (not a file Filter 1 lets through,
-or past its end) and `changed` (the fingerprint no longer matches).
-"""
+"""The user's folders on the pretend Mac, as Files (mac_files) serves them over the device line."""
 
 import base64
 import hashlib
@@ -36,7 +9,6 @@ from typing import Any
 
 type Json = dict[str, Any]
 
-# Each folder Files reads, by its name on the line, from the rep's home folder.
 FOLDERS = {
     "desktop": "~/Desktop",
     "documents": "~/Documents",
@@ -44,7 +16,6 @@ FOLDERS = {
     "icloud_drive": "~/Library/Mobile Documents/com~apple~CloudDocs",
 }
 KINDS = {".pdf", ".docx", ".pptx", ".xlsx", ".xls", ".csv", ".txt", ".md"}
-# A folder by one of these names is skipped whole, as is a folder holding .git.
 CODE_FOLDERS = {"node_modules", ".venv", "venv", "__pycache__", "dist", "build", "target"}
 CHUNK = 1024 * 1024
 
@@ -52,12 +23,11 @@ CHUNK = 1024 * 1024
 @dataclass
 class FileOnTheMac:
     data: bytes
-    # Unix seconds.
     changed: float
     pages: int | None
     # False: macOS keeps it only in iCloud, and reading it would download it.
     downloaded: bool
-    # When it arrived in its folder (Spotlight's kMDItemDateAdded), Unix seconds.
+    # Spotlight's kMDItemDateAdded, in Unix seconds.
     arrived: float
 
 
@@ -209,7 +179,6 @@ class MacFolders:
         }
 
     def _shown(self, asked: str) -> str:
-        """`asked` as the Mac spells it: from `~` under its home folder."""
         return "~" + asked.removeprefix(self.home) if asked.startswith(f"{self.home}/") else asked
 
     def _list(self, params: Json) -> Json:
@@ -261,7 +230,6 @@ class MacFolders:
         }
 
     def _listed(self, path: str) -> bool:
-        """Whether Filter 1 lets the file through."""
         file = self.files[path]
         name = PurePosixPath(path).name
         return (
@@ -273,7 +241,6 @@ class MacFolders:
         )
 
     def _in_reach(self, path: str) -> bool:
-        """In a folder switched on, and neither hidden nor in a hidden, app or code folder."""
         folder = _folder(path)
         if folder is None or folder in self.folders_off:
             return False
@@ -293,10 +260,8 @@ class MacFolders:
 
 
 def _within(file: FileOnTheMac, most_bytes: int, most_pages: int) -> bool:
-    """Within the size, and the pages when Spotlight counts them, that the engine reads."""
     return len(file.data) <= most_bytes and (file.pages is None or file.pages <= most_pages)
 
 
 def _folder(path: str) -> str | None:
-    """Which of the folders the path is in, switched on or not."""
     return next((f for f, root in FOLDERS.items() if path.startswith(root + "/")), None)

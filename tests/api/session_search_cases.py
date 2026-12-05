@@ -1,7 +1,4 @@
-"""What the past chat tool tests share (tests/api/test_ws_session_search_tool_*.py): past chat
-sessions run through the engine or written with the store (Compose, job and event sessions have no
-way in through the API yet), the tool called, and the result the next request carried back to the
-model."""
+"""What the past chat tool tests share (tests/api/test_ws_session_search_tool_*.py)."""
 
 import json
 from contextlib import closing

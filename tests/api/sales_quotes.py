@@ -1,7 +1,4 @@
-"""Helpers for Sales quote tests at the engine's socket: the server's price list and the Profile's
-Blitz share, the rep's business address and the footer it makes, a chat run that proposes a quote
-(and one the user pays, that goes on to look things up), what a tool call gave the model, the
-charges on the Atlas balance, and the card's receipt once its task ends."""
+"""Helpers for Sales quote tests at the engine's socket."""
 
 import json
 from typing import Any
@@ -13,12 +10,10 @@ from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
 
 type Json = dict[str, Any]
 
-# The engine's clock: 2026-10-09 15:00 UTC.
 NOW = 1_791_558_000.0
 GRANT = 1_000_000_000
 
 
-# A Blitz share so large no test reaches it unless it means to: requests a second, records a month.
 SHARE = (100, 100_000)
 
 
@@ -49,8 +44,6 @@ def _priced(unit: str, price: str, dated: str = "2026-10-01") -> str:
     )
 
 
-# The rep's business address as they type it, and the footer every email of a campaign Atlas runs
-# ends with once it is saved.
 ADDRESS: Json = {"company": "Acme Inc", "address": "1 Main St\nSpringfield, IL 62701"}
 FOOTER = (
     "Acme Inc · 1 Main St, Springfield, IL 62701\n"
@@ -73,7 +66,7 @@ def blitz_share(requests_a_second: float, records_a_month: int) -> str:
 
 
 def propose(fake_openai: FakeOpenAI, rpc: Rpc, quote: Json, ask: str) -> tuple[str, Json]:
-    """A chat run in which the model asks for `quote` after the rep's `ask`; the session and the
+    """A chat run in which the model asks for `quote` after the user's `ask`; the session and the
     Quote card."""
     rpc.settle_review_turns()
     fake_openai.reply(ToolCall("ProposeSalesQuote", quote, call_id="call-quote"))
@@ -125,7 +118,7 @@ def paid_and_found(
     ask: str = "Find the work emails of these people",
     reply: str = "Done.",
 ) -> tuple[str, Json]:
-    """The rep asks, Atlas quotes `plan`, the rep presses Pay and start and the task carries on
+    """The user asks, Atlas quotes `plan`, the user presses Pay and start and the task carries on
     making `calls`; the session and the Quote card once the task has replied."""
     session_id, card = propose(fake_openai, rpc, plan, ask)
     for call in calls:

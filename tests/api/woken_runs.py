@@ -1,6 +1,4 @@
-"""What a scripted chat run a helper's report woke answers with: a SendToUser that ends the turn,
-since its plain words reach the user only by a send
-(docs/adr/2026-11-16-a-woken-runs-words-reach-the-user-only-through-send-to-user.md)."""
+"""What a scripted chat run a helper's report woke answers with."""
 
 from tests.fakes.fake_openai import ToolCall
 

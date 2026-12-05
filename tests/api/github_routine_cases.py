@@ -36,7 +36,6 @@ route = test_github_events.route
 
 INSTRUCTION = "Look over what changed on the pull request and tell Dana what needs her."
 PR = 12
-# The "babysit this PR" pack: merged and closed among them, so it ends itself.
 BABYSIT = [
     "review-requested",
     "review-approved",
@@ -189,7 +188,6 @@ def event_rows(events: list[tuple[str, str, Json]]) -> list[Any]:
     return [pytest.param(kind, event, body, id=kind) for kind, event, body in events]
 
 
-# The pull request's own events, then its reviews, comments and CI.
 PULL_REQUEST_EVENTS = [
     ("pr-opened", "pull_request", pull_request("opened")),
     ("pr-pushed", "pull_request", pull_request("synchronize")),

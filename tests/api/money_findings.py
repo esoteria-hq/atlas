@@ -1,9 +1,4 @@
-"""Shown money findings shaped like a busy user's (ESO-185's jordanatlas had 379): each a card of a
-routine's run or of Atlas's own work, its benefit's assessment about 5 KB of the model's words
-(said of "the user", money in cents and in currency, six cited passages, four of them research
-steps that opened a Rolodex page), a third with money already in the ledger, and as many old
-benefits no card shows any more. Written straight to the tables `financial.submit` writes, in one
-transaction, so 400 seed in seconds."""
+"""Shown money findings shaped like a busy user's."""
 
 import json
 import sqlite3
@@ -100,8 +95,6 @@ def money_findings(
 
 
 def _assessed(database: sqlite3.Connection, card_key: str, number: int, at: float) -> str:
-    """The card's research done: its benefit, the four Rolodex pages its steps read, and for a
-    third of them the money secured this month."""
     found = assessment(number)
     amount = found.amount
     assert amount is not None

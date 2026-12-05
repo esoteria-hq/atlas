@@ -5,7 +5,6 @@ import hashlib
 
 from tests.api.rpc import Rpc
 
-# The smallest PNG there is: one transparent pixel.
 PIXEL = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="
 )

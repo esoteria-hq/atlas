@@ -1,9 +1,4 @@
-"""The proactivity proof suite's runner (.scratch/one-inbox/issues/04-proactivity-proof-suite.md):
-a case is data (what is there before, what reaches Atlas, what the Decision model answers, what the
-run's model does, how the clock moves) and its expected outcome, read only where a caller reads it:
-the Wake-up inbox's rows (`proactive_observations`), Open items, cards (`execution.list`), tasks
-and what each run was told. Every case runs through the whole engine (`client`, `fake_openai`,
-`FakeTypeSafe`, `MovableClock`); its shape follows `evals/proactivity/cases.json`."""
+"""The proactivity proof suite's runner."""
 
 import json
 import time
@@ -35,9 +30,7 @@ from tests.waits import until
 type Json = dict[str, Any]
 
 ME = "sam@acme.com"
-FAR = 4102444800  # 2100-01-01: a Next check that never comes due in a case
-
-# What Atlas holds before the case's change arrives.
+FAR = 4102444800
 
 
 @dataclass(frozen=True)
@@ -86,8 +79,6 @@ class Lesson:
 
 type Given = Item | StandingCheck | Preference | Rule | Lesson
 
-# What reaches Atlas.
-
 
 @dataclass(frozen=True)
 class Email:
@@ -99,8 +90,6 @@ class Email:
 
 
 type Arrival = Email
-
-# What the run's model does: one reply each, in order, across every Wake-up the case starts.
 
 
 @dataclass(frozen=True)
@@ -118,8 +107,6 @@ def calls(name: str, arguments: Json | Callable[["World", Json], Json]) -> Turn:
     request it answers, so a call can name an item the run added."""
     return Turn(("__call__", name, arguments))
 
-
-# What the case expects.
 
 type Stage = Literal["woke", "asleep", "held", "waiting", "pending"]
 
@@ -153,10 +140,8 @@ class CardIs:
     item: str | None = None
     dismissed: bool = False
     origin: str | None = None
-    # The kinds of the drafts and approvals waiting on it ("email.send"), and its task's wait.
     reviews: tuple[str, ...] | None = None
     waits: str | None = None
-    # Words of why Atlas withdrew it, and how many follow-ups its work carried on in.
     withdrawn: str = ""
     followups: int | None = None
 
@@ -164,33 +149,21 @@ class CardIs:
 @dataclass(frozen=True)
 class Expect:
     stages: Stages | None = None
-    # How many Wake-ups ran a model call.
     wake_ups: int | None = None
-    # Words the first Wake-up's first message holds, and words it must not.
     told: tuple[str, ...] = ()
     not_told: tuple[str, ...] = ()
-    # Open items after the case: how many are open and what some hold.
     open_items: int | None = None
     items: tuple[ItemIs, ...] = ()
     cards: tuple[CardIs, ...] | None = None
-    # Words a tool's answer in the run held, for a refusal, and words none held.
     answered: tuple[str, ...] = ()
     not_answered: tuple[str, ...] = ()
-    # Words the first Wake-up's prompt (its instructions and session context) holds, and not.
     prompt: tuple[str, ...] = ()
     not_prompt: tuple[str, ...] = ()
-    # How many emails left the user's Gmail, to whom.
     sent: tuple[str, ...] | None = None
-    # How many cards Atlas brought unasked have a notice to ring, and how many it brought quietly.
     notices: int | None = None
     quiet: int | None = None
-    # How many Results (actions that went with no card) the Trail holds; Home's Today's output
-    # lists each until the user has seen it, which a case's moved clock may count as done.
     results: int | None = None
-    # Words every Auto Review request holds.
     reviewer_told: tuple[str, ...] = ()
-    # Each arrival's row's end by its label, as words its end says ("done, asked"), read
-    # through `wake_up_ends`.
     ends: Mapping[str, str] = field(default_factory=dict[str, str])
 
 
@@ -200,7 +173,6 @@ class Case:
     arrive: tuple[Arrival, ...]
     expect: Expect
     given: tuple[Given, ...] = ()
-    # The Decision model: scores for every change, or for the first words its state holds.
     scores: Mapping[str, float] = field(default_factory=dict[str, float])
     by_words: Mapping[str, Mapping[str, float]] = field(
         default_factory=dict[str, Mapping[str, float]]
@@ -208,15 +180,10 @@ class Case:
     picks: str = "none"
     decider_fails: bool = False
     turns: tuple[Turn, ...] = ()
-    # A second wave, arriving once the first has settled, with the turns of its runs.
     later: tuple[Arrival, ...] = ()
     later_turns: tuple[Turn, ...] = ()
-    # Auto Review's verdicts, in order (tests/fakes/reviewer.py); unscripted, it allows.
     reviews: tuple[ToolCall, ...] = ()
     xfail: str = ""
-
-
-# The world a case runs in.
 
 
 @dataclass
@@ -438,7 +405,6 @@ def run(world: World, case: Case) -> None:
     world.decider.by_words = {words: dict(s) for words, s in case.by_words.items()}
     world.decider.item = world.items.get(case.picks, case.picks)
     world.decider.fails = case.decider_fails
-    # A spare reply left over would answer the later wave's first request before its own turns.
     script(world, case.turns, spare=0 if case.later else len(case.arrive))
     before = len(world.fake_openai.requests)
     _arrive(world, case.arrive)
@@ -549,7 +515,6 @@ def check(world: World, case: Case, requests: list[Json]) -> None:
 
 
 def _check_arrivals(world: World, expect: Expect) -> None:
-    """How the case's cards arrived: rang, came quietly, or went as Results."""
     if expect.notices is not None or expect.quiet is not None:
         with closing(connect()) as database:
             [notices] = database.execute(

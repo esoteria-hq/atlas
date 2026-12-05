@@ -1,7 +1,5 @@
-"""What a tool call gave back to the model, where the model read it: the run's last request,
-else the newest result Atlas stored for it. A chat card that spends ends its turn at the
-card (`.scratch/chat-cards/issues/09-money-cards-end-the-turn.md`), so no request carries that
-call's result until the next turn."""
+"""What a tool call gave back to the model, where the model read it: the run's last request, else
+the newest result Atlas stored for it."""
 
 import json
 from contextlib import closing

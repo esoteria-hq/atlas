@@ -1,6 +1,6 @@
-"""Connecting a pretend finance app the way the rep does (Connect on its tile, then the sign-in's
-return), switching finance providers in the profile's config, and a chat run in which the model
-calls one tool."""
+"""Connecting a pretend finance app the way the user does (Connect on its tile, then the
+sign-in's return), switching finance providers in the profile's config, and a chat run in which
+the model calls one tool."""
 
 import json
 from typing import Any
@@ -20,7 +20,7 @@ type Json = dict[str, Any]
 
 
 def start(rpc: Rpc) -> str:
-    """Press Connect on the Brex tile: the page the rep's browser opens."""
+    """Press Connect on the Brex tile: the page the user's browser opens."""
     return rpc.call("connection.start", {"provider": "brex"})["url"]
 
 

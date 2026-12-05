@@ -1,7 +1,4 @@
-"""Sending a message while a scripted model call is held. The run takes it only once the call it
-waits for has finished, so the submit is answered only after the hold is released
-(docs/adr/2026-11-04-a-message-sent-while-atlas-works-waits-for-the-step.md). Use with the
-`handed` fixture (tests/api/conftest.py)."""
+"""Sending a message while a scripted model call is held."""
 
 import threading
 

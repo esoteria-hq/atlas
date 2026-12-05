@@ -1,4 +1,4 @@
-"""Connecting the pretend Apollo the way the rep does (Connect on the Apollo tile, then the
+"""Connecting the pretend Apollo the way the user does (Connect on the Apollo tile, then the
 sign-in's return), and a chat run in which the model calls one tool."""
 
 from typing import Any
@@ -16,7 +16,7 @@ type Json = dict[str, Any]
 
 
 def start(rpc: Rpc) -> str:
-    """Press Connect on the Apollo tile: the page the rep's browser opens."""
+    """Press Connect on the Apollo tile: the page the user's browser opens."""
     return rpc.call("connection.start", {"provider": "apollo"})["url"]
 
 

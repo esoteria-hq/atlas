@@ -1,7 +1,6 @@
 """What the Google and GitHub source proof suites share
 (tests/api/test_proactive_cases_sources_github.py, _gmail_push.py, _gmail_polled.py,
-_google_calendar.py): each source's rows, how a delivery is signed and sent, and the rows and
-Wake-ups it leaves (docs/specs/2026-10-15-atlas-event-workflows.md)."""
+_google_calendar.py)."""
 
 from dataclasses import dataclass, field
 from typing import Any
@@ -21,10 +20,6 @@ type Json = dict[str, Any]
 def app_options() -> dict[str, Any]:
     return {"observe_sources": True}
 
-
-# GitHub: the GitHub App's one webhook, routed to the profile's own route
-# (atlas/api/github_events.py): signed by the App's secret, kept as a receipt for the picked
-# Repositories only; with no coding job of Atlas's on the pull request, nothing wakes.
 
 GITHUB_SECRET = "github-app-webhook-secret-0123"
 GITHUB_APP = "Iv1.atlas-app"
@@ -139,11 +134,6 @@ GITHUB: list[Any] = [
 ]
 
 
-# Google push: Gmail's Pub/Sub door, authenticated by Google's signed token for the push's
-# service account and audience, for the bound mailbox only (atlas/api/google_events.py). The
-# notice wakes a read of the mailbox's history; the mail it finds is the change.
-
-
 @dataclass(frozen=True)
 class Push:
     message_id: str = "notice-1"
@@ -212,11 +202,6 @@ GMAIL_PUSH: list[Any] = [
     ),
 ]
 
-
-# Polled mail: Gmail read on a notice of its own (`source_wakes`), as a poll or a push hands it
-# on: each new message is a change; a read with nothing new adds nothing; mail already there when
-# the account was connected is covered, not new; a message Atlas sent never wakes it; an expired
-# history catches up once.
 
 PO = Mail(
     "po",
@@ -291,11 +276,6 @@ POLLED: list[Any] = [
         Outcome((), 1, None, 1, ("Please prepare the invoice",)),
     ),
 ]
-
-
-# Google Calendar's push channel: a notice is real only with its channel's id, token and
-# resource id, a message number and a state; it wakes a read of the calendar, and the moved
-# meeting is the change (atlas/api/google_events.py).
 
 
 @dataclass(frozen=True)

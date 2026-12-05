@@ -1,9 +1,4 @@
-"""The waking proof suite's rows and driver (tests/api/test_proactive_cases_waking_*.py):
-which email wakes Atlas and which it leaves asleep, by the Decision model's answers
-(docs/adr/2026-11-01-jev-decides-which-ambient-events-wake-atlas.md,
-docs/adr/2026-11-11-automated-mail-wakes-atlas-only-when-asked.md). Each row is one email
-through Gmail's notice, the Decision model's scores, and the row it leaves in the Wake-up
-inbox."""
+"""The waking proof suite's rows and driver (tests/api/test_proactive_cases_waking_*.py)."""
 
 from typing import Any
 
@@ -88,7 +83,6 @@ OUT_OF_OFFICE = Mail(
 ASLEEP = "The Decision model found nothing to wake for"
 NO_PERSON = "no person wrote it to the user"
 
-# Every yes question, and every stop, of the rubric for mail (atlas/api/ambient_decision.py).
 YES = (
     "open_item",
     "ask_or_promise",
@@ -100,8 +94,6 @@ YES = (
     "ends_item",
 )
 STOPS = ("users_rule", "automated", "nothing_to_act_on", "nothing_new", "scam", "automatic_reply")
-# The yes questions that lift each stop, and the score each needs: 0.3 counts, 0.5 is likely, 0.7
-# is sure; "open item" lifts "nothing to act on" only for a change a person wrote.
 LIFTS = {
     "users_rule": {},
     "automated": {"asked_to_watch": 0.3, "ends_item": 0.3, "buyer": 0.7, "money": 0.7},
@@ -110,10 +102,7 @@ LIFTS = {
     "scam": {"asked_to_watch": 0.3},
     "automatic_reply": {"problem": 0.7, "asked_to_watch": 0.3},
 }
-# The email each stop is tried on: one that says only its sender is away counts only on mail whose
-# header says it is an automatic reply.
 STOPPED_MAIL = {"automatic_reply": OUT_OF_OFFICE}
-# The yes questions about an Open item, which count only once the Decision model picked one.
 ABOUT_AN_ITEM = ("open_item", "ends_item")
 
 
@@ -219,8 +208,6 @@ def lift_cases() -> list[Case]:
             "open-item-does-not-lift-nothing-to-act-on-for-machine-mail",
             CI_RUN,
             "asleep",
-            # A passed check on a watched PR, live 2026-11-16 (evals/noise): asked-to-hear 0.45
-            # lifts "automated" but isn't likely enough to lift "nothing to act on".
             scores={
                 "open_item": 0.9,
                 "nothing_to_act_on": 0.9,
