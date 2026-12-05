@@ -15,7 +15,6 @@ pytestmark = pytest.mark.skipif(file_text.office_program() is None, reason="need
 
 @pytest.fixture
 def temporary(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """This test's own temporary folder, where the started profile is kept."""
     folder = tmp_path / "tmp"
     folder.mkdir()
     monkeypatch.setattr(tempfile, "gettempdir", lambda: str(folder))
@@ -83,8 +82,6 @@ def _open_to_us(folder: Path) -> None:
 def test_a_kept_profile_this_user_cant_read_is_passed_over_and_the_file_still_converts(
     tmp_path: Path, temporary: Path
 ) -> None:
-    # As one an administrator's PowerShell made in the same user's temporary folder is to the
-    # user's normal rights under UAC.
     _converted(tmp_path, "first")
     (kept,) = temporary.glob("atlas-office-profile-*")
     _closed_to_us(kept)

@@ -1,8 +1,5 @@
 """An httpx client in the engine keeps handing out connections however many of its requests were
-cut off mid-flight (ESO-419): a deadline or a Stop that lands just as a new connection opens, just
-as a response closes, while a request waits for the connection the pool opened for it, or while it
-closes an expired one. A request that changes something and is cut off before it is sent is never
-sent."""
+cut off mid-flight."""
 
 import asyncio
 from collections.abc import Awaitable, Callable
@@ -26,8 +23,6 @@ POOL = 100
 
 @dataclass
 class _Heard:
-    """What the server was asked, each request by its method."""
-
     methods: list[str] = field(default_factory=list[str])
 
     async def answer(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
@@ -47,8 +42,6 @@ async def _after_cut_offs(
     heard: _Heard | None = None,
     times: int = POOL,
 ) -> str:
-    """What a fresh Google call reads after `cut_off` ran `times` times, by default more than the
-    pool holds."""
     hold_clients(monkeypatch, "google")
     server = await asyncio.start_server((heard or _Heard()).answer, "127.0.0.1", 0)
     url = f"http://127.0.0.1:{server.sockets[0].getsockname()[1]}/"
@@ -73,7 +66,6 @@ def _cut_off_as_it_connects(method: str) -> Callable[[Provider, str], Awaitable[
 
         async def traced(event: str, _: dict[str, Any]) -> None:
             if event == "connection.connect_tcp.complete":
-                # The connection is open and nothing is sent yet, so the cut-off lands there.
                 task.cancel()
 
         await google.http.request(method, url, content=b"{}", extensions={"trace": traced})
@@ -89,7 +81,6 @@ async def test_a_google_call_goes_through_after_more_cut_offs_as_responses_close
         assert task is not None
         async with google.http.stream("GET", url) as response:
             async for _ in response.aiter_raw():
-                # The body's last bytes are in, so the cut-off lands as the response closes.
                 task.cancel()
 
     assert await _after_cut_offs(monkeypatch, cut_off_as_it_closes) == "ok", (
@@ -111,7 +102,6 @@ async def test_a_write_cut_off_before_it_is_sent_never_reaches_the_server(
 ) -> None:
     heard = _Heard()
 
-    # Few enough that the pool never fills, whatever the cut-offs leave behind.
     await _after_cut_offs(monkeypatch, _cut_off_as_it_connects("POST"), heard, times=5)
 
     assert heard.methods == ["GET"], "only the fresh call reached the server, no cut-off write"
@@ -129,8 +119,6 @@ async def _answer_slowly_then_close(
 
 
 async def _fresh_call(client: httpx.AsyncClient, url: str) -> str:
-    """What a fresh call reads, or PoolTimeout once the pool has no connection to give (after
-    httpx's default wait for one)."""
     try:
         return (await client.get(url)).text
     except httpx.PoolTimeout:
@@ -138,9 +126,6 @@ async def _fresh_call(client: httpx.AsyncClient, url: str) -> str:
 
 
 async def test_a_call_goes_through_after_a_queued_call_is_cut_off_as_its_connection_opens() -> None:
-    """Two calls on a pool of one, cut off together (one deadline, or a Stop over a run's parallel
-    calls): the pool opens a connection for the queued one as the first one ends, and the cut-off
-    lands before the queued one runs."""
     server = await asyncio.start_server(_answer_slowly_then_close, "127.0.0.1", 0)
     url = f"http://127.0.0.1:{server.sockets[0].getsockname()[1]}/"
     client = httpx.AsyncClient(limits=httpx.Limits(max_connections=1))
@@ -158,7 +143,6 @@ async def test_a_call_goes_through_after_a_queued_call_is_cut_off_as_its_connect
 
     try:
         running = asyncio.ensure_future(first())
-        # The first call holds the pool's one connection, so the second one queues behind it.
         await first_sent.wait()
         queued = asyncio.ensure_future(client.post(url, content=b"{}"))
         await asyncio.gather(running, queued, return_exceptions=True)
@@ -171,7 +155,6 @@ async def test_a_call_goes_through_after_a_queued_call_is_cut_off_as_its_connect
 
 
 async def _answer_and_keep_open(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
-    """Answers each request and keeps the connection open, as a server that allows keep-alive."""
     while True:
         first = await reader.readline()
         if not first:
@@ -189,9 +172,6 @@ async def _answer_and_keep_open(reader: asyncio.StreamReader, writer: asyncio.St
 async def test_a_call_goes_through_after_cut_offs_as_expired_connections_close(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A call that finds an expired connection in the pool opens a new one for itself, then closes
-    the expired one before it goes on; a cut-off that lands while it closes still gives the new one
-    back, and the write it was to make is never sent."""
     server = await asyncio.start_server(_answer_and_keep_open, "127.0.0.1", 0)
     url = f"http://127.0.0.1:{server.sockets[0].getsockname()[1]}/"
     client = httpx.AsyncClient(limits=httpx.Limits(max_connections=3, keepalive_expiry=1))
@@ -221,7 +201,6 @@ async def test_a_call_goes_through_after_cut_offs_as_expired_connections_close(
 
     try:
         for _ in range(3):
-            # A call that leaves its connection idle in the pool, until it expires.
             assert (await client.get(url)).text == "ok"
             now[0] += 2
             cutting = asyncio.ensure_future(cut_off_as_the_expired_one_closes())

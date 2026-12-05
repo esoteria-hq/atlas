@@ -1,6 +1,5 @@
-"""What the machine broker hands each booting cloud computer for Web Bot Auth: Atlas's signing
-key and the address of its key directory, only while signing is switched on and the server has
-both a key and a public https address."""
+"""What the machine broker hands each booting cloud computer for Web Bot Auth, only while signing
+is on and the server has a key and a public https address."""
 
 from pathlib import Path
 
@@ -22,10 +21,10 @@ def test_machines_sign_nothing_until_everything_is_there(tmp_path: Path) -> None
     server_url = tmp_path / "server-url"
     keys = {"WEB_BOT_AUTH_KEY": KEY}
 
-    assert for_machines(True, keys, server_url) is None  # no public address yet
+    assert for_machines(True, keys, server_url) is None
     server_url.write_text("https://atlas.esoteria.ai\n")
-    assert for_machines(False, keys, server_url) is None  # switched off (before registering)
+    assert for_machines(False, keys, server_url) is None
     assert for_machines(True, {}, server_url) is None
     assert for_machines(True, {"WEB_BOT_AUTH_KEY": "not-a-key"}, server_url) is None
     server_url.write_text("http://10.0.0.5\n")
-    assert for_machines(True, keys, server_url) is None  # a directory is read over https only
+    assert for_machines(True, keys, server_url) is None

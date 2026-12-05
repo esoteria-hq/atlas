@@ -1,7 +1,4 @@
-"""The app map (`atlas/ui_map.json`) stays true to the desktop it describes: each row's words are on
-the screen its source file draws, each link opens a page or Settings section that exists, every
-Settings section and sidebar page has its place in the map, and the `atlas-app-map` skill names
-exactly the map's surfaces."""
+"""The app map (`atlas/ui_map.json`) stays true to the desktop it describes."""
 
 import json
 import re
@@ -19,18 +16,14 @@ def _source(name: str) -> str:
     return (RENDERER / name).read_text()
 
 
-# A comment's line (`//`, `/*`, a block's ` *`, JSX's `{/*`): a word there is no word on screen.
 _COMMENT = re.compile(r"^\s*(//|/\*|\*|\{/\*)")
 
 
 def _drawn(name: str) -> str:
-    """The file's code without its comment lines: what it can draw."""
     return "\n".join(line for line in _source(name).splitlines() if not _COMMENT.match(line))
 
 
 def _sections() -> set[str]:
-    """The main window's pages: what each folder's `page.ts` adds to `Places` (shell/nav.ts). tsc
-    holds each place to a page; this holds it to its own page, which tsc can't."""
     sections: set[str] = set()
     for page in RENDERER.glob("**/page.ts"):
         places = re.search(r"interface Places \{(.*?)\}", page.read_text(), re.S)
@@ -44,7 +37,6 @@ def _sections() -> set[str]:
 
 
 def _settings_tabs() -> dict[str, str]:
-    """Each Settings section's key and label (`TABS` in settings/settings-parts.tsx)."""
     tabs = re.search(
         r"export const TABS[^=]*=\s*\[(.*?)\];", _source("settings/settings-parts.tsx"), re.S
     )
@@ -63,8 +55,6 @@ def test_every_rows_words_are_in_the_file_that_draws_them() -> None:
 
 
 def _place(link: str) -> tuple[str, str | None, str | None] | None:
-    """A link's page, Settings section and row anchor, as the renderer reads it
-    (`place-links.ts`): `#atlas/<page>[/<anchor>]`, `#atlas/settings[/<section>[/<anchor>]]`."""
     parts = link.removeprefix("#atlas/").split("/") if link.startswith("#atlas/") else []
     page, rest = (parts[0], parts[1:]) if parts else ("", [])
     if page == "settings" and len(rest) <= 2:
@@ -92,18 +82,12 @@ def test_every_link_opens_a_page_or_settings_section_that_exists() -> None:
 
 
 def _marked(row: dict[str, str]) -> bool:
-    """Whether the file that draws the row's anchor (`anchor_source`, else its `source`) marks an
-    element with it: `data-ui-anchor="…"`, an `anchor="…"` prop, or a line naming anchors, never
-    a comment saying where it went."""
     quoted = f'"{row["anchor"]}"'
     drawn = _drawn(row.get("anchor_source", row["source"]))
     return any(quoted in line and "anchor" in line.lower() for line in drawn.splitlines())
 
 
 def test_a_row_inside_a_page_links_to_itself_and_is_marked_where_it_is_drawn() -> None:
-    """A row on a page or in a Settings section opens at that row, by its anchor.
-    Only the sidebar's own rows, a row leading to another page, a row that is the whole
-    page, and one drawn inside a single item (a connector's sheet, one routine) link to a page."""
     wrong: list[tuple[str, str, str | None]] = []
     for surface in MAP["surfaces"]:
         own = surface.get("link")

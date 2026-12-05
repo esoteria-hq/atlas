@@ -1,6 +1,5 @@
 """A document worker stopped at its time limit leaves nothing it started running: not the office
-program it converts with, nor what that program started. A stand-in worker starts a stand-in
-office program, which starts one more process; each writes its pid, and none ever answers."""
+program it converts with, nor what that program started."""
 
 import asyncio
 import json
@@ -15,7 +14,6 @@ from atlas.document_models import Block, DocumentSpec
 from atlas.integrations import document_runtime
 from tests.waits import until
 
-# Started as the worker is (`-m ...`), it starts two processes below it, one under the other.
 _STAND_IN = """import os, subprocess, sys, time
 with open(%s, "a") as pids:
     pids.write(f"{os.getpid()}\\n")
@@ -66,7 +64,6 @@ def test_a_worker_stopped_at_its_time_limit_leaves_no_grandchild(
     pids = tmp_path / "pids"
     monkeypatch.setattr(sys, "executable", _stand_in_worker(tmp_path, pids))
     monkeypatch.setattr(document_runtime, "LEAST_SECONDS", 0)
-    # Long enough for the three to start; none ever answers.
     paths.config_file().write_text("file_reading:\n  timeout_seconds: 10\n")
 
     def started() -> list[int]:

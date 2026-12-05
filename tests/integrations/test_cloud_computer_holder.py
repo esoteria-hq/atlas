@@ -1,7 +1,4 @@
-"""Who holds the cloud computer, as each `computer.update` says it: the cloud computer keeps one
-holder per task, so the user's Take over of one task never says they hold another, a refusal
-because the user holds the task says so, and opening the Screen hands its ticket back without
-waiting to learn the holder (.scratch/state-machines/issues/08-who-holds-the-screen.md)."""
+"""Who holds the cloud computer, as each `computer.update` says it: one holder per task."""
 
 import asyncio
 
@@ -16,7 +13,6 @@ from tests.waits import HANG_GUARD
 pytestmark = pytest.mark.anyio
 
 OPEN_EDITOR = {"app": "editor", "path": "work/check.txt"}
-# The cloud computer's own word for the user, in its control state and refusals.
 USER_HOLDS = "rep"  # allow-word: rep - the cloud computer's word
 
 
@@ -82,7 +78,6 @@ async def test_opening_the_screen_answers_at_once_and_the_holder_follows() -> No
     told = asyncio.Event()
     computer.listen(lambda session, update: told.set())
     try:
-        # The holder's read waits on `answer_control`, so a ticket that waited for it would hang.
         ticket = await asyncio.wait_for(
             computer.screen_ticket(wake=False, task_id="task-a", session_id="chat"), HANG_GUARD
         )
@@ -97,7 +92,6 @@ async def test_opening_the_screen_answers_at_once_and_the_holder_follows() -> No
 
 
 def on_task(computer: CloudComputer, session: str, task: str) -> None:
-    """`session` is on `task`, as an update naming it says."""
     computer.updates.tell(session, ComputerUpdate("ready", task_id=task))
 
 
@@ -115,8 +109,6 @@ def following(
 
 
 async def test_a_recording_that_pauses_tells_every_session_on_its_task_the_user_holds_it() -> None:
-    # A frame the cloud computer couldn't take safely pauses the recording and gives the task to
-    # the user; its answer says so (`CaptureResult.control`).
     def respond(request: httpx.Request) -> httpx.Response:
         assert request.url.path == "/computer/record/status"
         return httpx.Response(
@@ -160,7 +152,6 @@ async def test_a_demonstration_starting_tells_its_chat_the_user_holds_the_task()
 
 
 async def test_a_deleted_task_is_no_longer_held_by_the_user() -> None:
-    # Deleting a task on the cloud computer removes what it kept of it, its holder among it.
     def respond(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/screen/take-over":
             return httpx.Response(200, json={"holder": USER_HOLDS, "epoch": 3})

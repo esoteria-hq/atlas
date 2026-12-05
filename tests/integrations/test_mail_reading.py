@@ -1,6 +1,4 @@
-"""Mail as real senders make it, read through Gmail and Outlook the way a reply card shows it: each
-message's preview a clean line of what it newly says, the earlier mail it quotes found and folded
-(a forward kept whole), the pictures it carries inside itself told apart from its files."""
+"""Mail as real senders make it, read through Gmail and Outlook the way a reply card shows it."""
 
 import httpx
 import pytest
@@ -19,7 +17,6 @@ PROVIDERS = ["gmail", "outlook"]
 
 
 async def read(provider: str, name: str) -> MailMessage:
-    """The sample `name` as the engine reads it from `provider`."""
     raw = email_corpus.raw(name)
     if provider == "gmail":
         google = FakeGoogle()
@@ -35,7 +32,6 @@ async def read(provider: str, name: str) -> MailMessage:
 
 
 def newly(message: MailMessage) -> str:
-    """What the message newly says, as words."""
     return html_to_text(new_html(message.html)[0]) if message.html else new_text(message.text)[0]
 
 
@@ -49,7 +45,6 @@ async def test_every_preview_is_a_clean_line_of_words(provider: str, name: str) 
     assert "\n" not in line
     for left_out in ("http", "www.", "mailto:", "‌", "͏", "*|", "View this email"):
         assert left_out not in line, (name, line)
-    # Not the mail it quotes, nor the signature under "-- ", nor a phone's sign-off.
     for left_out in (" wrote:", "VP Operations", "Sent from my iPhone"):
         assert left_out not in line, (name, line)
 
@@ -73,7 +68,6 @@ async def test_each_reply_in_a_back_and_forth_is_only_what_it_newly_says(provide
         message = await read(provider, f"gmail-thread-{n}")
         folded = new_html(message.html)[1] if message.html else new_text(message.text)[1]
         assert folded, n
-        # The first message's words are only in its own, not quoted under each answer.
         assert "Our security team would like" not in newly(message), n
     assert "Our security team would like" in first
 
@@ -124,7 +118,6 @@ async def test_a_signature_logo_is_a_picture_inside_not_a_file(provider: str) ->
 
     assert [a.name for a in reply.attachments] == ["Acme Vendor Onboarding Form 2026.pdf"]
     assert [p.content_id for p in reply.inside] == ["image001.png@01DB3D2A.5E8F1C40"]
-    # A photo attached inline but never shown by the HTML is a file the rep should see.
     assert [a.name for a in photo.attachments] == ["IMG_0412.jpeg"]
     assert photo.inside == []
 
@@ -134,7 +127,6 @@ async def test_an_outlook_message_reads_as_its_sender_made_it_with_its_links() -
     newsletter = await read("outlook", "newsletter-links")
 
     assert newsletter.html
-    # The words the model reads keep each link's address.
     assert "https://" in newsletter.text
 
 

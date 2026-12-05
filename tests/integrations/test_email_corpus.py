@@ -1,6 +1,5 @@
 """The sample emails (`tests.fakes.email_corpus`) parse, and each reads through Gmail and Outlook
-as the engine reads mail: from its sender, with its words or its HTML, its files downloadable,
-and as the model reads it (`mail_evidence.whole`), plain JSON however it looks."""
+as the engine reads mail."""
 
 import email
 import email.policy
@@ -18,7 +17,6 @@ from tests.fakes.fake_microsoft import FakeMicrosoft, OutlookMail
 from tests.fakes.google_data import Mail
 
 USER = "rowan@example.com"
-# Who sent each sample.
 SENDERS = {
     "apple-mail-inline-photo": "lena.fischer@acme.com",
     "calendar-invite": "priya@acme.com",

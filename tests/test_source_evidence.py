@@ -1,6 +1,5 @@
-"""A tool's result as the model reads it: scrubbed of secrets and wrapped with where it came from.
-Every request sends the whole history again, so a result unchanged since, with no secret learned
-since, is scrubbed once."""
+"""A tool's result as the model reads it: scrubbed of secrets and wrapped with where it came
+from."""
 
 import pytest
 

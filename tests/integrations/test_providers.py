@@ -1,8 +1,5 @@
 """The providers a server offers: each one whose OAuth client the key file holds, in the
-Connectors page's order (.scratch/small-decisions/spec.md, One order for the sign-ins), and every
-built-in provider the wire names but an app switched off can be one of them.
-A finance provider switched off is not. An app at the rep's own address reaches only public
-https hosts; the client for public addresses is made only when first wanted."""
+Connectors page's order."""
 
 import asyncio
 from typing import Any, get_args
@@ -24,8 +21,6 @@ from tests.fakes.key_file import hold_clients
 
 
 def offered(fake_openai: FakeOpenAI) -> set[str]:
-    """The sign-ins Settings and onboarding are offered, checked to be in the Connectors page's
-    order."""
     with (
         rep_client(create_app(openai=fake_openai.client())) as client,
         client.websocket_connect("/ws") as socket,
@@ -93,8 +88,6 @@ def test_a_server_whose_key_file_holds_every_client_offers_every_builtin_provide
         "quickbooks",
         "xero",
     }
-    # Day.ai, Affinity, ActiveCampaign, Lusha, LeadMagic, Dropcontact, Bouncer and Explorium are
-    # on the wire, built, and switched off until each permits apps like Atlas.
     wire = tuple(p for p in get_args(Provider.__value__) if p != "custom_mcp")
     assert providers == {provider for provider in wire if apps.switched_off(provider) is None}
     switched_off = {"dayai", "affinity", "activecampaign", "lusha", "leadmagic", "dropcontact"}
@@ -109,10 +102,6 @@ def test_a_provider_whose_client_secret_is_missing_is_not_offered(
     monkeypatch.setenv("ATLAS_STRIPE_CLIENT_ID", "ca_esoteria")
     switch_finance(stripe=True)
 
-    # Apollo, the apps that sign in through their MCP servers, Tomba and the finance MCP servers
-    # need no client in the key file: each profile registers itself there. Copper's sign-in is
-    # Esoteria's app there. Ramp is switched off until it allowlists Atlas. Stripe, switched on,
-    # takes a key without Esoteria's app, but no sign-in.
     assert offered(fake_openai) == {
         "microsoft",
         "apollo",
@@ -129,8 +118,6 @@ def test_a_provider_whose_client_secret_is_missing_is_not_offered(
         "theirstack",
         "storeleads",
         "n8n",
-        # Asana, Dropbox and Canva sign in only as the app Esoteria registers with each, whose
-        # client they lack.
         *("calendly", "gamma", "miro", "atlassian", "monday", "clickup", "todoist", "airtable"),
         "brex",
         "mercury",
@@ -143,8 +130,6 @@ def test_a_provider_whose_client_secret_is_missing_is_not_offered(
 @pytest.mark.parametrize(
     "url",
     [
-        # The server's own loopback, the cloud's metadata address, a private network, and plain
-        # http to a public name.
         "https://127.0.0.1:8443/mcp-server/http",
         "https://169.254.169.254/latest/meta-data/",
         "https://10.0.0.7/mcp-oauth/token",
@@ -188,9 +173,7 @@ def test_providers_make_their_public_client_only_when_it_is_first_wanted(
 
 
 def test_a_provider_the_rep_signs_in_to_is_connectable_only_once_set_up_here() -> None:
-    # Live 2026-10-20 a chat's Connect card asked for HubSpot where it couldn't be signed in to.
     nothing_set_up = Providers()
     assert not nothing_set_up.connectable("hubspot")
-    # One connected by a key always is, Stripe (a key where it can't sign in) included.
     assert nothing_set_up.connectable("instantly")
     assert nothing_set_up.connectable("stripe")

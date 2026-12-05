@@ -1,7 +1,5 @@
-"""Pictures as the model takes them: any kind Atlas reads, at most 2048 pixels on its long side,
-upright, JPEG or, with transparency, PNG; one the model already takes, within size and upright,
-goes as it is
-(.scratch/working-files/issues/08-pictures-of-any-common-kind-sized-for-the-model.md)."""
+"""Pictures as the model takes them: at most 2048 pixels on its long side, upright, JPEG or, with
+transparency, PNG."""
 
 import base64
 import io
@@ -19,7 +17,6 @@ RED = (200, 30, 30)
 
 
 def saved(kind: str, size: tuple[int, int], mode: str = "RGB", **options: object) -> bytes:
-    """A picture of `size` in one colour, saved as `kind` (a Pillow format name)."""
     colour = {"RGBA": (*RED, 128), "L": 90, "I;16": 30_000, "1": 1}.get(mode, RED)
     out = io.BytesIO()
     Image.new(mode, size, colour).save(out, kind, **options)
@@ -28,8 +25,6 @@ def saved(kind: str, size: tuple[int, int], mode: str = "RGB", **options: object
 
 @cache
 def iphone_photo() -> bytes:
-    """A portrait photo as an iPhone saves it: HEIC, 1536 by 2560. Encoding HEIC is slow, so
-    once."""
     out = io.BytesIO()
     photo = pillow_heif.from_pillow(Image.new("RGB", (1536, 2560), RED))
     photo.save(out, quality=10)  # pyright: ignore[reportUnknownMemberType] - Pillow leaves save's options untyped
@@ -83,7 +78,6 @@ def test_a_tiff_or_a_bmp_becomes_a_jpeg_even_when_small(kind: str, mode: str) ->
 def test_a_sixteen_bit_grey_scan_keeps_its_greys() -> None:
     shown = opened(pictures.for_model(saved("TIFF", (300, 200), "I;16")))
 
-    # 30,000 of 65,535 is about 117 of 255, not clipped to white.
     grey = shown.convert("L").getpixel((10, 10))
     assert isinstance(grey, int) and 110 <= grey <= 124
 
@@ -150,7 +144,6 @@ def _chunk(kind: bytes, data: bytes) -> bytes:
 
 
 def test_a_picture_with_too_many_pixels_is_unreadable_before_it_is_decoded() -> None:
-    # A PNG that says it is 20,000 by 10,000 pixels, more than Atlas opens, and holds none.
     png = b"\x89PNG\r\n\x1a\n" + b"".join(
         (
             _chunk(b"IHDR", struct.pack(">IIBBBBB", 20_000, 10_000, 8, 2, 0, 0, 0)),

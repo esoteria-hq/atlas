@@ -1,6 +1,5 @@
-"""The helper conformance (desktop/native/conformance/run.py, asking through helper_replies.py)
-reports a helper that answers too slowly as a failure, with the replies it did get, instead of
-crashing on the time limit."""
+"""The helper conformance reports a helper that answers too slowly as a failure, with the replies
+it did get."""
 
 import importlib.util
 import stat

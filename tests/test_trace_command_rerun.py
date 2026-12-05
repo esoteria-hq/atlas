@@ -1,6 +1,4 @@
-"""`atlas rerun`, which sends a recorded call, a whole run or a set of runs again: refused without
-the configured model's key, what it sent and both answers, where a run parted from the first; and an
-Admin's command reading the server's keys unless already set."""
+"""`atlas rerun`, which sends a recorded call, a whole run or a set of runs again."""
 
 import os
 import subprocess
@@ -17,7 +15,6 @@ from tests.trace_command_cases import dana as dana
 def test_rerun_refuses_without_the_configured_models_key(
     isolated_home: Path, shipped_models: Path
 ) -> None:
-    # The command runs in its own process, so on the shipped models.yaml's model.
     shipped = yaml.safe_load(shipped_models.read_text())["llm"]
     api = MODEL_APIS[shipped["apis"][shipped["model"]]]
     keys = {api.key_name for api in MODEL_APIS.values()}
