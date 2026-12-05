@@ -1,20 +1,21 @@
 """Which web lookups could carry what a run read out to a site, and so meet Auto Review before they
 run (`AsItRuns.could_carry_out`,
 docs/adr/2026-12-04-web-lookups-that-could-carry-data-out-are-reviewed.md). An address carries
-nothing the run read when it was written, exactly, in a web search's results or in the user's own
-words in this session: a site an injected email names can't learn from such a fetch what the run
-read. Any other address (a query string, a fragment, a page or host the run
-put together) could, so the reviewer reads it beside the user's words first. A search's words go
-to Atlas's search provider, never to a site the run picks; only a search whose words hold a web
-address the run put together is checked, in case the provider opens it. Read from the session's
-stored history on every call (`session_reads`), so a restart or a retry decides the same."""
+nothing the run read when it is exactly one a web search returned as a result or picture, or one
+the user wrote in this session (for a Subagent, in the chat whose work assigned it too): a site an
+injected email names can't learn from such a fetch what the run read. Any other address (a query
+string, a fragment, a page or host the run put together, a user name before the host) could, so
+the reviewer reads it beside the user's words first. A search's words go to Atlas's search
+provider, never to a site the run picks; only a search whose words hold a web address the run put
+together is checked, in case the provider opens it. Read from the session's stored history on
+every call (`session_reads`), so a restart or a retry decides the same."""
 
 import re
 from collections.abc import Iterable
 from typing import cast
 from urllib.parse import urlsplit
 
-from atlas.store import session_reads
+from atlas.store import session_reads, tasks
 from atlas.tools.arguments import addresses, text
 from atlas.tools.registry import JsonObject, ToolContext
 from atlas.tools.tool_outcome import parse_arguments
@@ -62,10 +63,15 @@ def search_could_carry_out(args: JsonObject, context: ToolContext) -> bool:
 
 def _known(context: ToolContext) -> frozenset[str]:
     """Every address the session's web searches found (their pages and pictures) and the user
-    wrote, as `_key` writes them."""
+    wrote, as `_key` writes them. A Subagent's session holds no words of the user's, so it also
+    reads theirs in the chat whose work assigned it (its root task's session): an address the
+    user typed carries nothing the run read, whichever run opens it."""
     database, session = context.database, context.session_id
     found = _found(session_reads.results_of(database, session, "WebSearch"))
-    said = _written(session_reads.users_words(database, session))
+    theirs = {session}
+    if context.task is not None:
+        theirs.add(tasks.root(database, context.task).session_id)
+    said = _written(words for each in theirs for words in session_reads.users_words(database, each))
     return frozenset(key for each in [*found, *said] if (key := _key(each)) is not None)
 
 
