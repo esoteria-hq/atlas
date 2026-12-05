@@ -101,13 +101,19 @@ def _refusal(chosen: Provider, model: str, status: int, said: str) -> ModelUnfit
         return ModelUnfit(
             f"{model} can't call tools, and Atlas needs them to work for you. Choose another model."
         )
-    if status == 404 or (status == 400 and "model" in lowered):
+    if status == 404 or (status == 400 and any(each in lowered for each in _NO_SUCH)):
         return ModelUnfit(
             f"{chosen.shown} has no model named {model} for your key. Choose one from the list,"
             " or check the name."
         )
     words = f" It said: {said[:_MOST_SAID]}" if said else ""
-    return ModelUnfit(f"{chosen.shown} wouldn't run {model} for your key.{words}")
+    return ModelUnfit(f"{chosen.shown} won't run {model} for Atlas.{words}")
+
+
+# How a 400 says the model doesn't exist: DeepSeek's "Model Not Exist", OpenRouter's "is not a
+# valid model ID". OpenAI's 400 for a model it has that the Responses API doesn't serve ("is not
+# supported with the Responses API", live 2026-12-05) names the model too, so it isn't one.
+_NO_SUCH = ("not exist", "not a valid model", "not found")
 
 
 def _said(answer: httpx2.Response) -> str:

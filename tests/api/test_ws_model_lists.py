@@ -11,6 +11,7 @@ import json
 from collections.abc import Iterator
 from typing import Any
 
+import httpx2
 import pytest
 
 from atlas import config_profile
@@ -239,3 +240,32 @@ def test_a_changed_model_on_the_saved_key_is_tried_before_it_is_kept(
         rpc.call("model_key.save", {"provider": "openai", "model": "gpt-6-lunar", "key": None})
 
     assert rpc.call("model_key.get", {})["model"] == "gpt-6-luna"
+
+
+def test_a_model_the_provider_wont_run_for_another_reason_is_refused_in_its_words(
+    rpc: Rpc, providers: FakeProviders
+) -> None:
+    providers.refusals["gpt-4o-search-preview"] = httpx2.Response(
+        400,
+        json={
+            "error": {
+                "message": "The requested model 'gpt-4o-search-preview' is not supported with the"
+                " Responses API.",
+                "type": "invalid_request_error",
+                "param": "model",
+                "code": None,
+            }
+        },
+    )
+
+    with pytest.raises(RpcError) as refused:
+        rpc.call(
+            "model_key.save",
+            {"provider": "openai", "model": "gpt-4o-search-preview", "key": KEYS["openai"]},
+        )
+
+    assert refused.value.code == RpcErrorCode.INVALID_PARAMS
+    assert str(refused.value.message).startswith(
+        "OpenAI won't run gpt-4o-search-preview for Atlas. It said: The requested model"
+    )
+    assert rpc.call("model_key.get", {})["provider"] is None

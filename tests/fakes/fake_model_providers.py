@@ -161,6 +161,8 @@ class FakeProviders(httpx2.AsyncBaseTransport):
     # Models no provider has, and models that take no tools.
     missing: set[str] = field(default_factory=set[str])
     toolless: set[str] = field(default_factory=set[str])
+    # What the provider answers a try of a model for another reason, by the model.
+    refusals: dict[str, httpx2.Response] = field(default_factory=dict[str, httpx2.Response])
     tries: list[str] = field(default_factory=list[str])
     _script: list[tuple[Any, ...] | int | Refusal] = field(
         default_factory=list[tuple[Any, ...] | int | Refusal]
@@ -234,6 +236,8 @@ class FakeProviders(httpx2.AsyncBaseTransport):
             return no_such_model(host, model)
         if model in self.toolless:
             return takes_no_tools(host, model)
+        if model in self.refusals:
+            return self.refusals[model]
         call = {"word": "ready"}
         if host == GOOGLE:
             said = {"functionCall": {"name": TRY_TOOL, "args": call}}
