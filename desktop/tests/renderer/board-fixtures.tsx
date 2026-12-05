@@ -4,7 +4,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import type { ReactNode } from "react";
-import type { ArtifactView, CampaignView, RolodexPageEntry } from "../../src/contract/generated";
+import type {
+  ArtifactView,
+  CampaignView,
+  OpenDeal,
+  RolodexPageEntry,
+} from "../../src/contract/generated";
 import type { DocSummary } from "../../src/renderer/api/documents";
 import type { Meeting } from "../../src/renderer/api/meetings";
 import { type AtlasSources, SourcesContext } from "../../src/renderer/api/sources";
@@ -104,6 +109,19 @@ export function page(path: string, extra: Partial<RolodexPageEntry> = {}): Rolod
     open_deal: null,
     ...extra,
   } as RolodexPageEntry;
+}
+
+/** An open deal as `rolodex.pages` sends it, in USD, with no close date and no one in touch. */
+export function openDeal(amount: number, extra: Partial<OpenDeal> = {}): OpenDeal {
+  return {
+    name: "Pilot",
+    amount,
+    currency: "USD",
+    stage: "meeting",
+    close: null,
+    last_touch: null,
+    ...extra,
+  };
 }
 
 export function meeting(id: string, startHour: number, extra: Partial<Meeting> = {}): Meeting {

@@ -30,6 +30,7 @@ import {
   file,
   meeting,
   NOW,
+  openDeal,
   page,
   started,
 } from "../tests/renderer/board-fixtures";
@@ -39,7 +40,8 @@ import { card, cardNeed, connector } from "../tests/renderer/work-fixtures";
 
 const hoursAgo = (n: number) => NOW / 1000 - n * 3600;
 const read = new Date(NOW).toISOString();
-const usd = (amount: number) => ({ amount, currency: "USD" });
+const usd = (amount: number, extra: Parameters<typeof openDeal>[1] = {}) =>
+  openDeal(amount, { last_touch: "2026-11-10", ...extra });
 
 const SHEETS: Record<string, string[][]> = {
   "sheet-ny": [
@@ -295,8 +297,8 @@ const OPERATIONS = emptyReads("operations", {
   ],
 });
 
-const negotiating = { ...usd(42_000), stage: "Negotiating", close: "2026-12-15" };
-const proposal = { ...usd(18_000), stage: "Proposal", close: "2026-12-30" };
+const negotiating = usd(42_000, { name: "Renewal", stage: "negotiating", close: "2026-12-15" });
+const proposal = usd(18_000, { stage: "replied", close: "2026-12-30", last_touch: "2026-10-20" });
 
 /** What only a coming read feeds (S-5), from typed fixtures: shown here, never in the product. */
 /** A card the engine files under marketing, once areas ask 1 (V29) sends `area` on cards. */
@@ -338,12 +340,12 @@ const LATER = {
   deals: emptyReads("sales", {
     pages: [
       page("people/priya-shah.md", {
-        tab: "partners",
+        tab: "clients",
         company_name: "Fabrikam",
         open_deal: negotiating,
       }),
       page("people/dana-ortiz.md", {
-        tab: "partners",
+        tab: "clients",
         company_name: "Contoso",
         open_deal: proposal,
       }),

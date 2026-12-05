@@ -80,6 +80,20 @@ export const PERSON = {
   owe: (n: number) => `You owe ${n === 1 ? "1 thing" : `${n} things`}`,
 } as const;
 
+/** Sales' Deals table: its columns, a deal gone quiet, its close date and its last touch. A stage
+ * is the Rolodex's own word (`stageWord`). */
+export const DEALS = {
+  deal: "Deal",
+  stage: "Stage",
+  value: "Value",
+  lastTouch: "Last touch",
+  quiet: "Gone quiet",
+  closes: (day: string) => `Closes ${day}`,
+  closed: (day: string) => `Was due to close ${day}`,
+  daysAgo: (days: number) => `${days} days ago`,
+  never: "Never",
+} as const;
+
 /** Operations' `Open` (round 6's rows, kept): whose move it is and when Atlas looks again. */
 export type Whose = "user" | "other" | "atlas" | "nobody";
 export function whoseMove(whose: Whose, who?: string | null): string {

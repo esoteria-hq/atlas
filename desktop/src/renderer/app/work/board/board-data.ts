@@ -1,8 +1,13 @@
 // What the board shows, from what the window reads (FIX-SPEC-AREAS 6 and 9): pure, so the tests can
 // feed it. Each shelf's things, in its order; a shelf with nothing is drawn nowhere. What only a
-// coming read feeds (`Going out`, `Open`, `Deals`, the balances, RULINGS-AREAS S-5) arrives here as
+// coming read feeds (`Going out`, `Open`, the balances, RULINGS-AREAS S-5) arrives here as
 // null and draws nothing until its read answers.
-import type { ArtifactView, CampaignView, RolodexPageEntry } from "../../../../contract/generated";
+import type {
+  ArtifactView,
+  CampaignView,
+  OpenDeal,
+  RolodexPageEntry,
+} from "../../../../contract/generated";
 import type { Connector } from "../../../api/connectors";
 import type { DocSummary } from "../../../api/documents";
 import { chatOf } from "../../../api/published-files";
@@ -11,6 +16,7 @@ import type { Need } from "../../../api/needs";
 import type { Routine } from "../../../api/routines";
 import { connectorCategory } from "../../connectors";
 import { type Piece, pieceKindOf, piecesFrom } from "../../make";
+import { daysGoneQuiet } from "../../rolodex";
 import type { AddedHere } from "../added-here";
 import type { AreaMoney } from "../area-money";
 import type { Area, AreaId } from "../areas";
@@ -40,7 +46,7 @@ export type ShelfKey =
   | "routines";
 
 /** Each area's shelves, in order (RULINGS-AREAS S-9 as S-23 restates it: Sales ends with `Reads`;
- * `Deals` after `People` once V67 lands; A-R25: Sales leads with `Today`; A-R29: `Routines` after
+ * `Deals` after `People`; A-R25: Sales leads with `Today`; A-R29: `Routines` after
  * `Under way` on every area). */
 export const SHELF_ORDER: Readonly<Record<Exclude<AreaId, "make">, readonly ShelfKey[]>> = {
   sales: [
@@ -107,10 +113,16 @@ export interface BoardReads {
   picture: FinancePicture | null;
 }
 
-/** A person's open deal with its stage, as areas ask 8 (V67) asks the Rolodex list to send it. */
-export type StagedEntry = RolodexPageEntry & {
-  open_deal: NonNullable<RolodexPageEntry["open_deal"]> & { stage: string; close?: string | null };
-};
+/** One open deal on Sales' Deals table: the deal as `rolodex.pages` sends it, the row of the
+ * person on it the user was last in touch with, and how many days it has gone quiet (null while
+ * it has not). */
+export interface DealRow {
+  /** Its company and name: a deal several people carry is one row. */
+  key: string;
+  deal: OpenDeal;
+  entry: RolodexPageEntry;
+  quiet: number | null;
+}
 
 /** The board's things, shelf by shelf. */
 export interface BoardShelves {
@@ -118,7 +130,7 @@ export interface BoardShelves {
   campaigns: CampaignView[];
   lists: Piece[];
   people: RolodexPageEntry[];
-  deals: StagedEntry[];
+  deals: DealRow[];
   made: Piece[];
   goingOut: Need[];
   reads: DocSummary[];
@@ -220,14 +232,22 @@ export function vendorsOf(pages: readonly RolodexPageEntry[]): RolodexPageEntry[
     .sort((a, b) => Number(b.user_owes > 0) - Number(a.user_owes > 0) || newer(a, b));
 }
 
-/** The deals whose stage the Rolodex list sends (areas ask 8, V67), read defensively: none today. */
-export function dealsOf(pages: readonly RolodexPageEntry[]): StagedEntry[] {
-  return pages
-    .filter((p): p is StagedEntry => {
-      const stage: unknown = p.open_deal ? Reflect.get(p.open_deal, "stage") : undefined;
-      return typeof stage === "string" && stage.trim() !== "";
-    })
-    .sort((a, b) => a.open_deal.stage.localeCompare(b.open_deal.stage) || dealOf(b) - dealOf(a));
+/** Sales' deals: each prospect's or client's open deal once, named by whoever on it was in touch
+ * last; the deals gone quiet first, longest quiet first, then the larger. */
+export function dealsOf(pages: readonly RolodexPageEntry[], now: number): DealRow[] {
+  const rows = new Map<string, DealRow>();
+  for (const entry of pages) {
+    const deal = entry.open_deal;
+    if (!deal || entry.kind !== "person" || !PIPELINE_TABS.has(entry.tab ?? "")) continue;
+    const key = `${entry.company ?? entry.path}#${deal.name}`;
+    const lastOnIt = (one: RolodexPageEntry) => one.last_touch === deal.last_touch;
+    const held = rows.get(key);
+    if (!held || (lastOnIt(entry) && !lastOnIt(held.entry)))
+      rows.set(key, { key, deal, entry, quiet: daysGoneQuiet(deal.last_touch, now) });
+  }
+  return [...rows.values()].sort(
+    (a, b) => (b.quiet ?? -1) - (a.quiet ?? -1) || b.deal.amount - a.deal.amount,
+  );
 }
 
 /** Operations' reads also hold today's meeting briefs, and lead with them (A-R23): what Atlas
@@ -313,7 +333,7 @@ export function boardShelves(reads: BoardReads): BoardShelves {
     campaigns: holds("campaigns") ? campaignsUnderWay(reads.campaigns) : [],
     lists: holds("lists") ? lists : [],
     people: holds("people") ? peopleOf(reads.pages) : [],
-    deals: holds("deals") ? dealsOf(reads.pages) : [],
+    deals: holds("deals") ? dealsOf(reads.pages, reads.now) : [],
     made: holds("made") ? made : [],
     goingOut: holds("goingOut") ? [...reads.going].sort((a, b) => a.at - b.at) : [],
     // A deck or a sheet the engine also lists as a document is shown once, as its piece.

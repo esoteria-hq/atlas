@@ -23,6 +23,7 @@ export function Shelf<T>({
   total,
   keyOf,
   all = "here",
+  table,
   children,
 }: {
   /** The shelf's key, for tests, the captures and its fold (`campaigns`). */
@@ -35,6 +36,8 @@ export function Shelf<T>({
   total?: number;
   keyOf: (item: T) => string;
   all?: ShelfAll;
+  /** A table in place of the grid of tiles: its head row, then at most `rows` of its rows. */
+  table?: { head: ReactNode; rows: number };
   children: (item: T, index: number) => ReactNode;
 }) {
   const [grid, columns] = useColumns();
@@ -43,8 +46,9 @@ export function Shelf<T>({
   const heading = useId();
   if (items.length === 0) return null;
   const held = Math.max(total ?? 0, items.length);
-  const more = !folded && held > columns;
-  const shown = open ? items : items.slice(0, columns);
+  const room = table ? table.rows : columns;
+  const more = !folded && held > room;
+  const shown = open ? items : items.slice(0, room);
   return (
     <section data-shelf={id} aria-labelledby={heading} className="flex flex-col gap-3">
       <div className="flex items-baseline gap-3">
@@ -74,7 +78,17 @@ export function Shelf<T>({
           </span>
         )}
       </div>
-      {!folded && (
+      {!folded && table && (
+        <div data-shelf-table="" className={TABLE}>
+          {table.head}
+          <ul className="m-0 list-none p-0">
+            {shown.map((item, i) => (
+              <Keyed key={keyOf(item)}>{children(item, i)}</Keyed>
+            ))}
+          </ul>
+        </div>
+      )}
+      {!folded && !table && (
         <ul ref={grid} className={BOARD_GRID}>
           {shown.map((item, i) => (
             <Keyed key={keyOf(item)}>{children(item, i)}</Keyed>
@@ -87,6 +101,9 @@ export function Shelf<T>({
 
 /** Home's quiet link at a label's right end (`All 17`). */
 const LINK = "inline-flex items-center gap-1 text-meta text-ink-3 transition-colors hover:text-ink";
+
+/** A table's sheet: a tile's paper and edge, its rows ruled by hairlines. */
+const TABLE = "overflow-hidden rounded-[10px] bg-paper-2 shadow-(--shadow-card)";
 
 const Keyed = ({ children }: { children: ReactNode }) => children;
 

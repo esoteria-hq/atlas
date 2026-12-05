@@ -110,12 +110,18 @@ export const tabOf = (entry: RolodexPageEntry): RolodexTab | null =>
 /** A day from a top block (YYYY-MM-DD), read at its noon so no time zone moves it a day. */
 export const noonOf = (day: string | null | undefined) => (day ? `${day}T12:00:00` : null);
 
+/** How many days quiet since `lastTouch` (YYYY-MM-DD), when that is twelve or more; null while
+ * not quiet, and for no touch. */
+export function daysGoneQuiet(lastTouch: string | null | undefined, now: number): number | null {
+  const days = daysSince(noonOf(lastTouch), now);
+  return days !== null && days >= QUIET_DAYS ? days : null;
+}
+
 /** Quiet twelve days or more with someone whose relationship goes cold, and not left out. */
 export function isCold(entry: RolodexPageEntry, now: number): boolean {
   const tab = tabOf(entry);
   if (entry.kind !== "person" || entry.left_out || !tab || !GOES_COLD.has(tab)) return false;
-  const days = daysSince(noonOf(entry.last_touch), now);
-  return days !== null && days >= QUIET_DAYS;
+  return daysGoneQuiet(entry.last_touch, now) !== null;
 }
 
 /** Whether a page the engine answered shows on a tab. */
