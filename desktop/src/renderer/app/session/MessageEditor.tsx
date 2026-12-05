@@ -1,5 +1,4 @@
-// One of the rep's messages turned into an editor, in the composer's paper frame: Enter sends it
-// again, Shift+Enter starts a new line, Escape puts it back as it was.
+// One of the user's messages turned into an editor: Enter sends it again, Escape puts it back.
 import { type FormEvent, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { PromptField } from "../../components/ui/prompt-field";
@@ -12,14 +11,12 @@ export function MessageEditor({
 }: {
   text: string;
   canSend: boolean;
-  /** False when the edit couldn't go; the editor then stays open. */
   onSend: (text: string) => boolean;
   onCancel: () => void;
 }) {
   const [draft, setDraft] = useState(text);
   const field = useRef<HTMLTextAreaElement | null>(null);
 
-  // The rep asked to edit: the caret goes to the end of what they wrote.
   useLayoutEffect(() => {
     const element = field.current;
     element?.focus();

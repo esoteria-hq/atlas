@@ -1,6 +1,4 @@
-// The shelves more than one area holds (FIX-SPEC-AREAS 6): `Under way` (every area first), `Made`
-// (Make's own tile, read only, RULINGS-AREAS S-3) and `Reads`. Each opens what it shows: a running
-// start its chat, a piece as Make opens it, a read the document.
+// The shelves several areas hold: `Under way`, `Made` and `Reads`, each opening what it shows.
 import type { DocSummary } from "../../../api/documents";
 import type { Meeting } from "../../../api/meetings";
 import { usePeople } from "../../../api/people";
@@ -19,9 +17,7 @@ import { RoutineTile } from "./RoutineTile";
 import { RunningTile, runningTitle } from "./RunningTile";
 import { Shelf } from "./Shelf";
 
-/** Opens a piece as Make's gallery does: Make, on that piece. A file Make's gallery leaves out (a
- * CSV, a markdown or text file) opens as the file opens today (S-27 (3)): its document in the
- * reader when Atlas wrote one for it, else the chat it was published in. */
+/** Opens a piece as Make's gallery does; a file Make leaves out opens its document or its chat. */
 export function useOpenPiece(documents: readonly Pick<DocSummary, "id" | "file">[] = []) {
   const navigator = useNavigator();
   return (piece: Pick<Piece, "id" | "versions">) => {
@@ -40,7 +36,6 @@ export function UnderWayShelf({
 }: {
   area: Area;
   running: readonly StartedHere[];
-  /** How far each chat has got, when its task says (A-R34). */
   progress?: ReadonlyMap<string, RunProgress> | undefined;
 }) {
   const navigator = useNavigator();
@@ -58,8 +53,6 @@ export function UnderWayShelf({
   );
 }
 
-/** One piece in `Made`: a sheet as its first rows (S-23); anything else as Make's own tile, which
- * draws a picture whose bytes cannot be read as its cover (E-3, the live run's F3). */
 function MadePiece({
   piece,
   now,
@@ -81,7 +74,6 @@ export function MadeShelf({
 }: {
   made: readonly Piece[];
   now: number;
-  /** The documents read, so a file Make leaves out opens as the file does. */
   documents?: readonly DocSummary[];
 }) {
   const open = useOpenPiece(documents);
@@ -99,7 +91,6 @@ export function ReadsShelf({
 }: {
   reads: readonly DocSummary[];
   now: number;
-  /** Documents whose work ended a moment ago: they open into their place. */
   arrived: ReadonlySet<string>;
 }) {
   const navigator = useNavigator();
@@ -124,9 +115,6 @@ export function ReadsShelf({
   );
 }
 
-/** Today's meetings (Operations' `Today`; on Sales, those with a prospect or client, A-R25): in time
- * order, the next one carrying the Calendar's `Join` when it is under way or within 15 minutes
- * (A-R57). `All N` goes to the Calendar. */
 export function TodayShelf({ meetings, now }: { meetings: readonly Meeting[]; now: number }) {
   const navigator = useNavigator();
   const people = usePeople(meetings.flatMap((m) => m.attendees)).data?.people ?? [];
@@ -158,7 +146,6 @@ export function TodayShelf({ meetings, now }: { meetings: readonly Meeting[]; no
   );
 }
 
-/** The routines added from this area (A-R29), after `Under way`; each opens the Routines page. */
 export function RoutinesShelf({ routines, now }: { routines: readonly Routine[]; now: number }) {
   const navigator = useNavigator();
   return (

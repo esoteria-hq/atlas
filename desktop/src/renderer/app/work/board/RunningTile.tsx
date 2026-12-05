@@ -1,8 +1,4 @@
-// The running tile (FIX-SPEC-AREAS 4.2, A-R17 as amended at the early look): a start made from this
-// page, in its place at once while Atlas works on it. The starter's title, or the first 60
-// characters said; the working orb and `Atlas is on it.`, which is the sign, with no light. It opens
-// its chat. A record is drawn only while its chat's work goes on (`jobWorks`); when the work ends the
-// tile is gone. With areas ask 1 (V29) work not started from the page runs here too.
+// The running tile: a start made from this page, in its place while Atlas works on it.
 import { useQueries } from "@tanstack/react-query";
 import type { TaskListResult } from "../../../../contract/generated";
 import { useEngine } from "../../../api/engine-context";
@@ -15,17 +11,14 @@ import type { RunProgress } from "./board-data";
 import { doneOf, RUNNING, SAID_MOST } from "./board-words";
 import { BoardTile } from "./Tile";
 
-/** The newest records whose chats are asked whether they still work: a shelf shows one row. */
 export const MOST_WATCHED = 12;
 const LIVE_EVERY_MS = 1_000;
 const QUIET_EVERY_MS = 15_000;
 
-/** The records worth asking about: the newest with a chat. */
 export const watchedOf = (records: readonly StartedHere[]) =>
   records.filter((one) => one.session).slice(0, MOST_WATCHED);
 
-/** The chats among `records` whose work goes on now, read as the chat's own task panel reads them
- * (the same query, so a chat open elsewhere shares it). */
+/** The chats among `records` whose work goes on now, by the query the chat's task panel uses. */
 export function useWorking(records: readonly StartedHere[]): {
   working: ReadonlySet<string>;
   progress: ReadonlyMap<string, RunProgress>;
@@ -56,8 +49,7 @@ export function useWorking(records: readonly StartedHere[]): {
 const count = (value: unknown): number | null =>
   typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.floor(value) : null;
 
-/** A task's done-of-total and current step, read defensively (A-R34): the engine does not send
- * them yet (V66, V29); a field it sends with another shape is left out. Null when it says nothing. */
+/** A task's progress, read defensively: a field of another shape is left out; null when none. */
 export function progressOf(task: object): RunProgress | null {
   const shape: unknown = Reflect.get(task, "progress");
   const said = typeof shape === "object" && shape !== null ? shape : {};
@@ -70,7 +62,6 @@ export function progressOf(task: object): RunProgress | null {
   return { done: pair ? done : null, total: pair ? total : null, step };
 }
 
-/** What a running tile is called: its starter's title, else the start of what was said. */
 export function runningTitle(area: Pick<Area, "starters">, record: StartedHere): string {
   const starter = record.starterId
     ? area.starters.find((one) => one.id === record.starterId)
@@ -88,7 +79,6 @@ export function RunningTile({
 }: {
   title: string;
   record: StartedHere;
-  /** How far it has got, when the engine says (A-R34); nothing is drawn for it otherwise. */
   progress?: RunProgress | null;
   onOpen: () => void;
 }) {

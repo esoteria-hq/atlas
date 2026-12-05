@@ -1,7 +1,4 @@
-// Operations' board (FIX-SPEC-AREAS 6; RULINGS-AREAS S-9): vendors and time. `Under way`, then the
-// rest of today's meetings with their times and briefs, the open items (rows, once `open_item.list`
-// answers, areas ask 5, V33), the vendors as faces, what was made, and the reads Operations' skills
-// wrote with today's meeting briefs. Round 6's open items became `Open` here.
+// Operations' board: vendors and time.
 import { useNavigator } from "../../../store/nav";
 import { useOpenPage } from "../../rolodex";
 import type { BoardProps } from "./board-data";

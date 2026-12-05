@@ -1,8 +1,4 @@
-// An area's board (FIX-SPEC-AREAS 4.2, 5 item 6, 6): the area's own shelves of tiles, each tile a
-// small live picture of the user's own work, between `Atlas noticed` and `Start something`. The
-// page wraps the board in its one roving grid (`useRovingList({ columns: true })`), so every tile
-// is one `button` that carries no keys (A-R6), and arrows walk across shelves. A shelf with nothing
-// is not drawn; an area with nothing on its board draws nothing at all.
+// An area's board: its own shelves of tiles, each a small live picture of the user's own work.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useCampaigns } from "../../../api/campaigns";
@@ -36,22 +32,18 @@ import { SalesBoard } from "./SalesBoard";
 
 export interface AreaBoardProps {
   area: Area;
-  /** The area's share of what the window reads (`useArea`). */
   view: AreaView;
 }
 
 const NONE: readonly StartedHere[] = [];
-/** How many of each Rolodex list a board reads: a shelf shows a row of them and counts the rest. */
 const BOARD_ROWS = 24;
 
-/** The day from `now` to midnight, the window `Today` reads (ms). */
 function restOfDay(now: number): [number, number] {
   const day = new Date(now);
   const start = new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime();
   return [start, new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime()];
 }
 
-/** What the board reads, from the queries the window already has (each kept by the page copy). */
 export function useBoardReads({ area, view }: AreaBoardProps): BoardReads {
   const engine = useEngine();
   const now = useNow(60_000);
@@ -68,11 +60,8 @@ export function useBoardReads({ area, view }: AreaBoardProps): BoardReads {
   const campaigns = useCampaigns().data ?? [];
   const files = useQuery(allPublishedQuery(engine)).data?.files ?? [];
   const documentsRead = useDocuments().data;
-  // `Today` is Operations' and Sales' (A-R25): the calendar is read only there.
   const [from, to] = restOfDay(now);
   const meetingsRead = useMeetings(from, to, area.id === "operations" || area.id === "sales").data;
-  // The Rolodex's rows the board draws: the pipeline, the vendors, whoever waits on the user (a
-  // start's faces) and the people today's meetings are, each list's first rows and its count.
   const pipeline = useListRows("pipeline", BOARD_ROWS).data;
   const vendors = useListRows("vendors", BOARD_ROWS).data;
   const waiting = useListRows("waiting", BOARD_ROWS).data;
@@ -104,25 +93,20 @@ export function useBoardReads({ area, view }: AreaBoardProps): BoardReads {
     money: view.money,
     meetings: meetingsRead && meetingsRead.calendar === "connected" ? meetingsRead.meetings : null,
     going: goingOutOf(view.needs, area.id),
-    // Each waits on its engine ask (RULINGS-AREAS S-5): built from typed fixtures, fed nothing.
     open: null,
     picture: null,
   };
 }
 
-/** How many tiles `area`'s board draws now; 0 when it draws nothing. The page reads it for day one
- * (A-R4: no need, nothing noticed, nothing on the board and nothing done). */
+/** How many tiles `area`'s board draws now; 0 when it draws nothing. */
 export function useBoardTiles(props: AreaBoardProps): number {
   return boardCount(boardShelves(useBoardReads(props)));
 }
 
-/** Whether `area`'s board holds any tile now (A-R23): the page then never says it has nothing to
- * show, and day one (A-R4) is only a page whose board is empty too. */
 export function useBoardHolds(area: Area): boolean {
   return boardHolds(useBoardReads({ area, view: useArea(area.id) }));
 }
 
-/** The reads whose work ended since the last draw: they open into their place (4.2, 7). */
 function useArrived(shelves: BoardShelves, reads: BoardReads): ReadonlySet<string> {
   const runningNow = shelves.underWay
     .flatMap((one) => (one.session ? [one.session] : []))
@@ -148,7 +132,6 @@ export function AreaBoard(props: AreaBoardProps) {
   return <BoardView reads={reads} shelves={shelves} offline={offline} arrived={arrived} />;
 }
 
-/** The area's shelves, in its order (RULINGS-AREAS S-9). */
 export function BoardView(props: BoardProps) {
   const id = props.reads.area.id;
   return (

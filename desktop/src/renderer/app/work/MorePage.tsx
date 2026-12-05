@@ -1,5 +1,4 @@
-// The page of every drawn area (FIX-SPEC-R6 S2, REDESIGN-R6 3.4): reached by the rail's `More`
-// row, which is drawn only once a sixth area is drawn. Offered by no door today (R158).
+// The page of every drawn area, reached by the rail's `More` row once a sixth area is drawn.
 import { Icon } from "../../components/icon";
 import { Page } from "../../components/page";
 import { useNavigator } from "../../store/nav";

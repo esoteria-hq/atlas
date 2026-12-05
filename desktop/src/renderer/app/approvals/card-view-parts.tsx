@@ -16,7 +16,6 @@ import type { ApprovalCard, ApprovalKind } from "../../../contract/generated";
 import { ToolActionShown } from "./card-parts";
 import { kindsWhere } from "./kind-facts";
 
-/** Each kind's icon, as the card's head and Home's line for it show it. */
 export const ICON: Record<ApprovalCard["kind"], IconName> = {
   "email.send": "mail",
   "calendar.change": "cal",
@@ -41,11 +40,6 @@ export const ICON: Record<ApprovalCard["kind"], IconName> = {
   "lessons.offer": "spark",
 };
 
-/** Each kind's top line after its icon: the app or site it acts in alone ("Salesforce", "Ramp",
- * "Your Mac"), never its kind after it (the user, 2026-11-06: "HubSpot", not "HubSpot · CRM
- * change"); a kind with no app of its own says the one it goes through:
- * "Mail", "Calendar", "Slack", "Messages", else what Atlas itself does there (`named`). A tool's
- * write, a website send, a raw request and an app permission card are named by their source alone. */
 const TOP_LINE: {
   [Kind in ApprovalKind]: { named: string; source?: (card: ApprovalCard) => string | undefined };
 } = {
@@ -59,7 +53,6 @@ const TOP_LINE: {
   "crm.change": { named: "CRM", source: (card) => card.crm?.crm },
   "browser.send": { named: "", source: (card) => card.browser?.site },
   "credits.spend": { named: "Credits", source: (card) => card.spend?.app ?? card.app_action?.app },
-  // A campaign from the user's Atlas mailboxes never names its supplier.
   "instantly.send": {
     named: "Campaign",
     source: (card) => (card.campaign && !card.campaign.atlas_mailboxes ? "Instantly" : undefined),
@@ -76,17 +69,12 @@ const TOP_LINE: {
   "lessons.offer": { named: "Atlas" },
 };
 
-/** The card's top line: the app or site it acts in, else the name its kind goes by. */
 export function sourceOf(card: ApprovalCard): { source?: string; kind: string } {
   const line = TOP_LINE[card.kind];
   const source = line.source?.(card);
   return source ? { source, kind: "" } : { kind: line.named };
 }
 
-/** What kind of card it is, where it came from (its own about line, else its work's), its pill
- * (its Grow/Save/Answer tag while it waits, else its state) and when Atlas proposed it; then its
- * heading, why it failed (`state`) on one line under it, and the account it acts in when that isn't
- * the obvious one (an email's is on its From line). */
 export function ApprovalHead({
   card,
   from,
@@ -99,14 +87,9 @@ export function ApprovalHead({
   from?: CardFrom | null;
   tag: ReactNode;
   state: CardState | null;
-  /** A card returned after its yes failed (FIX-SPEC-QUEUE Q3): one line under its title, plain
-   * ink, no icon and no alert colour. A reminder on a ready card, not a failure. */
   reminder?: string | null;
-  /** A card group's open letter (R175): its line is its head, so it draws no kind label, title
-   * or chip of its own; its chip is on the line. */
   letter?: boolean;
 }) {
-  // Stuck too, it names its app and kind as it did while it waited: its reason says what went wrong.
   const { source, kind } = sourceOf(card);
   return (
     <header className="flex flex-col gap-0.5 empty:hidden">
@@ -135,22 +118,16 @@ export function ApprovalHead({
   );
 }
 
-/** The card's title: Atlas's heading, what the card is about ("Email Priya Shah"); an email's
- * subject is its own field, never the title (the user, 2026-11-06). Its summary is never said
- * again under it: the body shows what it changes. */
 export const titleOf = (card: ApprovalCard) =>
   card.purchase
     ? `${card.purchase.item} · ${card.purchase.amount.display}`
     : card.heading || card.summary;
 
-/** The settled line's source: the app or site it acted in, else its kind ("Email"). */
 export function lineSource(card: ApprovalCard): string {
   const { source, kind } = sourceOf(card);
   return source || kind || card.account;
 }
 
-/** The kinds that go out under the user's name: their content is the card, so their summary is
- * never said again under the title, and they are put away with Discard. */
 export const DRAFTS = kindsWhere((facts) => facts.family === "draft");
 
 /** A tool's write, line by line as the engine drew it from its call (before → after where it
@@ -159,7 +136,6 @@ export const DRAFTS = kindsWhere((facts) => facts.family === "draft");
 export function RequestShown({ card }: { card: ApprovalCard }) {
   return (
     <div className="flex flex-col gap-2">
-      {/* The head says the account when the user has more than one it could act in. */}
       {!card.acts_from && <p className="m-0 text-meta text-ink-3">In {card.account}</p>}
       {(card.tool_action || card.request) && (
         <CardDetails>
@@ -180,7 +156,4 @@ export function RequestShown({ card }: { card: ApprovalCard }) {
   );
 }
 
-/** What the user should know before saying yes: its risk, one grey line above its keys
- * ("This shares your data outside this chat"); nothing when it has none. Why a card
- * always asks is never said (the user, 2026-11-06: no words repeated). */
 export const risksOf = (card: ApprovalCard): string[] => (card.risk ? [card.risk] : []);

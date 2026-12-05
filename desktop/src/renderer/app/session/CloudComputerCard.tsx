@@ -1,14 +1,4 @@
-// The cloud computer's one card in a chat, its hand-over card: when Atlas asks
-// the user for a step there (`browser_ask_user`: a sign-in, a code, a step only they can do), the
-// newest reply carries a full card (`AskCard`): its title by purpose, Atlas's instruction, a live
-// preview that takes over on click, and Skip · I'm done · Take over from the start.
-// Handed back, it settles to "Cloud computer · Done | Skipped | Closed ·
-// {instruction}" with Open computer. A helper job's sign-in wears the same card (`SignInCard`), on
-// that job's computer. Nothing else of the computer is a card in the reply: the chat's Cloud
-// computer entry (`CloudComputerEntry.tsx`) says its stage and opens the Screen.
-// With a self-hosted Atlas browsing in its own Chrome on the user's computer, the card names Atlas's
-// browser, draws no preview (it has no screen) but a line saying where it is, and its Take over is
-// Show Atlas's browser, which opens it as a window of its own; the press is the same.
+// The cloud computer's hand-over card in a chat, when Atlas asks the user for a step there.
 import type {
   BrowserPlace,
   HumanControlPurpose,
@@ -44,7 +34,6 @@ export function CloudComputerCard({ reply, newest }: { reply: Reply; newest: boo
   const ask = askIn(reply);
   const ended = ask ? endings[ask.callId] : undefined;
   const inControl = state.holder === "user" && (state.asked || state.ask === ask?.callId);
-  // A stored ask is history until the computer's state is known: it never comes back on its own.
   const waiting = live && waitsForRep(state, reply);
   if (ask && (ended || (newest && (inControl || waiting)))) {
     const step: AskedStep = { key: ask.callId };
@@ -66,10 +55,7 @@ export function CloudComputerCard({ reply, newest }: { reply: Reply; newest: boo
   return null;
 }
 
-/** A helper job (`taskId`, on `sessionId`'s computer) waiting for the user to sign in: the same
- * card, whose Take over shows that job's computer in this chat's pane. It names only the step the
- * job asked for (`request`), never the job itself, settled too. Its endings are kept by the job, so
- * while it is `waiting` it asked again: an earlier ask's ending doesn't settle it. */
+/** A helper job's sign-in card; while `waiting`, an earlier ask's ending doesn't settle it. */
 export function SignInCard({
   sessionId,
   taskId,
@@ -110,8 +96,6 @@ const ENDED: Record<HandBackEnding, Pick<SettledLine, "outcome" | "tone">> = {
   closed: { outcome: "Closed", tone: "quiet" },
 };
 
-/** The step Atlas asked the user for on a cloud computer, as a card: waiting for them, then theirs
- * once they take over, and settled to one line once handed back (`ended`). */
 function AskCard({
   purpose,
   instruction,
@@ -126,19 +110,15 @@ function AskCard({
   onOpen,
 }: {
   purpose: HumanControlPurpose;
-  /** What Atlas asked the user to do there, in its words. */
   instruction: string;
   ended?: HandBackEnding;
   inControl: boolean;
-  /** Where Atlas browses: Atlas's Chrome has no screen to preview. */
   browser: BrowserPlace;
   problem: string | null;
-  /** Whose computer the preview shows. */
   sessionId: string | null;
   taskId?: string | null;
   onTakeOver: () => void;
   onHandBack: (ending: HandBackEnding) => void;
-  /** Shows the computer in the side pane, once settled. */
   onOpen: () => void;
 }) {
   const title = controlWords(purpose).title;
@@ -159,7 +139,6 @@ function AskCard({
           source: words.name,
           ...ENDED[ended],
           detail: instruction || undefined,
-          // Atlas's Chrome has no screen to open beside the chat.
           keys:
             browser === "cloud_computer" ? (
               <Button variant="quiet" size="sm" onClick={onOpen}>
@@ -171,8 +150,6 @@ function AskCard({
         {head}
       </CardFrame>
     );
-  // The hand-over card's width is capped: its 16:10 preview at the chat's full
-  // width stood taller than most windows have room for.
   return (
     <div className="max-w-[min(80%,560px,100%_-_82px)]">
       <CardFrame label={title}>

@@ -1,14 +1,9 @@
-// The "Waiting for permission on <Mac>" card, under the step of a Mac tool macOS keeps Atlas
-// out of: what to allow, and on the Mac in question Open settings (and, for Full Disk Access, which
-// takes hold only when Atlas opens again, Reopen Atlas); for Files' folders, Allow, which brings up
-// macOS's own prompt for each folder. The step carries on by itself once the
-// Mac lets Atlas in (`atlas/tools/on_the_mac.py`); the card goes with its wait.
+// The "Waiting for permission on <Mac>" card under a Mac tool's step that macOS keeps out.
 import { useThisDevice } from "../../lib/this-device";
 import type { MacPermissionWait } from "../../../contract/generated";
 import { CardFrame, CardHead, CardHeading } from "../../components/card-frame";
 import { Button } from "../../components/ui/button";
 
-/** What macOS has to allow, as the card names it; Automation for the app the tool controls. */
 function needed({ permission, connector }: MacPermissionWait): string {
   switch (permission) {
     case "full_disk_access":

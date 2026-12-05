@@ -1,7 +1,4 @@
-// Marketing's board (FIX-SPEC-AREAS 6; RULINGS-AREAS S-9): pieces and channels. `Under way`, then
-// what was made (pictures and decks, as Make draws them), what is going out (rows: each a card
-// waiting on a yes), the reads Marketing's skills wrote, and the marketing apps connected. Round
-// 6's Marketing rows became `Going out` here and `Reads` placed by skill.
+// Marketing's board: pieces and channels.
 import { useNavigator } from "../../../store/nav";
 import type { BoardProps } from "./board-data";
 import { AppTile } from "./AppTile";

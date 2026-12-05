@@ -1,11 +1,4 @@
-// Which starters are new (FIX-SPEC-R6 S6, Builder B's part): the set of starter ids this profile
-// has seen listed, kept with the page copy (one sign-in's, api/page-copy.ts). A starter that was not
-// in the set when it was first listed, on a profile whose set was first written more than a minute
-// before, is new: it sorts first among starters, wears the raise wherever it is listed and ends in
-// `New` where `Start` sits at rest. It stops being new once opened, or 14 days after it was first
-// listed. On a first ever read every starter is recorded and none is new. With engine ask 2
-// (`can.list`'s `added_at`; V30) the engine's date replaces the first listing here.
-// Area pages take `isNew` from `useStarterNew` (Builder A wires it into `Next` and `AllStarters`).
+// Which starters are new, from the ids this profile has seen listed, kept with the page copy.
 import { type QueryClient, queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { kept } from "../../api/page-copy";
@@ -20,9 +13,7 @@ export interface SeenStarters {
   firstAt: number;
   /** Every starter id ever listed, with when it was first listed. */
   seen: Readonly<Record<string, number>>;
-  /** The ones that arrived new, with when. */
   fresh: Readonly<Record<string, number>>;
-  /** New ones the user opened. */
   opened: readonly string[];
 }
 
@@ -50,8 +41,7 @@ export function noteListed(
   };
 }
 
-/** Whether `id` is new at `now`. `addedAt`, the engine's date when it serves one (ms), replaces
- * the first listing. */
+/** `addedAt`, the engine's date when it serves one (ms), replaces the first listing. */
 export function isNewStarter(
   set: SeenStarters | null,
   id: string,
@@ -78,7 +68,6 @@ export function newFirst<T extends { id: string }>(
 
 export const SEEN_STARTERS_KEY = ["starters-seen"] as const;
 
-/** The set, read from the window's own copy: nothing is asked of the engine. */
 export const seenStartersQuery = () =>
   queryOptions({
     queryKey: SEEN_STARTERS_KEY,
@@ -94,8 +83,7 @@ const write = (queries: QueryClient, edit: (set: SeenStarters | null) => SeenSta
   if (next !== was) queries.setQueryData(SEEN_STARTERS_KEY, next);
 };
 
-/** For a list of starters as listed now: which are new, and that one was opened. Listing them
- * records them. */
+/** Which of the starters listed now are new; listing them records them. */
 export function useStarterNew(
   ids: readonly string[],
   now: number,
@@ -104,7 +92,6 @@ export function useStarterNew(
   const read = useQuery(seenStartersQuery());
   const set = read.data ?? null;
   const listed = ids.join("\n");
-  // The set is the page copy's, outside React: listing writes to it once the copy is read.
   useEffect(() => {
     if (!read.isFetched) return;
     write(queries, (was) => noteListed(was, listed ? listed.split("\n") : [], Date.now()));

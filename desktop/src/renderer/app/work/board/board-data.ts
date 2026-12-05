@@ -1,7 +1,4 @@
-// What the board shows, from what the window reads (FIX-SPEC-AREAS 6 and 9): pure, so the tests can
-// feed it. Each shelf's things, in its order; a shelf with nothing is drawn nowhere. What only a
-// coming read feeds (`Going out`, `Open`, `Deals`, the balances, RULINGS-AREAS S-5) arrives here as
-// null and draws nothing until its read answers.
+// What the board shows, from what the window reads: pure, so tests can feed it.
 import type { ArtifactView, CampaignView, RolodexPageEntry } from "../../../../contract/generated";
 import type { Connector } from "../../../api/connectors";
 import type { DocSummary } from "../../../api/documents";
@@ -21,7 +18,6 @@ import { meetingsToday } from "./MeetingTile";
 import { type OpenItem, openOrder } from "./OpenRows";
 import { newestUnreadFirst, readsOf } from "./reads-of";
 
-/** Every shelf a board can hold. */
 export type ShelfKey =
   | "underWay"
   | "campaigns"
@@ -39,9 +35,6 @@ export type ShelfKey =
   | "vendors"
   | "routines";
 
-/** Each area's shelves, in order (RULINGS-AREAS S-9 as S-23 restates it: Sales ends with `Reads`;
- * `Deals` after `People` once V67 lands; A-R25: Sales leads with `Today`; A-R29: `Routines` after
- * `Under way` on every area). */
 export const SHELF_ORDER: Readonly<Record<Exclude<AreaId, "make">, readonly ShelfKey[]>> = {
   sales: [
     "today",
@@ -59,37 +52,32 @@ export const SHELF_ORDER: Readonly<Record<Exclude<AreaId, "make">, readonly Shel
   operations: ["underWay", "routines", "today", "open", "vendors", "made", "reads"],
 };
 
-/** How far a running start has got, when the engine sends it (A-R34; V66, V29): read defensively. */
 export interface RunProgress {
   done: number | null;
   total: number | null;
   step: string | null;
 }
 
-/** What the board reads, from the window's queries. */
 export interface BoardReads {
   area: Area;
   now: number;
   /** The starts made on this area's page, newest first. */
   started: readonly StartedHere[];
-  /** The chats started on every other area's page: what they made is theirs alone (S-10). */
+  /** The chats started on every other area's page: what they made is theirs alone. */
   startedElsewhere: ReadonlySet<string>;
-  /** The chats whose work goes on now. */
   working: ReadonlySet<string>;
-  /** How far each working chat has got, when its task says (A-R34); absent for most. */
+  /** How far each working chat has got, when its task says; absent for most. */
   progress?: ReadonlyMap<string, RunProgress>;
-  /** The routines added from this area's page (A-R29), newest first. */
+  /** The routines added from this area's page, newest first. */
   added?: readonly AddedHere[];
   /** The user's routines (`routine.list`); empty until read. */
   routines?: readonly Routine[];
   campaigns: readonly CampaignView[];
-  /** Every published file. */
   files: readonly ArtifactView[];
   documents: readonly DocSummary[];
   /** The user's today as Documents says it, YYYY-MM-DD. */
   today: string;
-  /** The Rolodex's rows the board draws: its lists' first rows (`BOARD_ROWS` each) and the people
-   * today's meetings are. */
+  /** The Rolodex's rows: its lists' first `BOARD_ROWS` and the people today's meetings are. */
   pages: readonly RolodexPageEntry[];
   /** How many the pipeline and the vendors hold in all, past the rows read. */
   listed?: { pipeline: number; vendors: number };
@@ -99,20 +87,17 @@ export interface BoardReads {
   money: AreaMoney | null;
   /** The day's meetings; null with the calendar off. */
   meetings: readonly Meeting[] | null;
-  /** Cards waiting on a yes that publish or send, filed under this area by the engine. */
   going: readonly Need[];
-  /** Open items (areas ask 5, V33); null until `open_item.list` answers. */
+  /** Open items; null until `open_item.list` answers. */
   open: readonly OpenItem[] | null;
-  /** The money picture (areas ask 6, V34); null until `finance.picture` answers. */
+  /** The money picture; null until `finance.picture` answers. */
   picture: FinancePicture | null;
 }
 
-/** A person's open deal with its stage, as areas ask 8 (V67) asks the Rolodex list to send it. */
 export type StagedEntry = RolodexPageEntry & {
   open_deal: NonNullable<RolodexPageEntry["open_deal"]> & { stage: string; close?: string | null };
 };
 
-/** The board's things, shelf by shelf. */
 export interface BoardShelves {
   underWay: StartedHere[];
   campaigns: CampaignView[];
@@ -131,20 +116,15 @@ export interface BoardShelves {
   routines: Routine[];
 }
 
-/** The chats whose files are this area's: its campaigns' on Sales, and those started on its page
- * (S-3, S-4). Areas ask 1 (V29) replaces this with the engine's `area` on a file. */
+/** Chats whose files are this area's: its campaigns' on Sales, and those started on its page. */
 export function chatsOf(reads: Pick<BoardReads, "area" | "campaigns" | "started">): Set<string> {
   const chats = new Set(startedChats(reads.started));
   if (reads.area.id === "sales") for (const c of reads.campaigns) chats.add(c.session_id);
   return chats;
 }
 
-/** A file Atlas wrote to be read: a `.doc.md`, a text document, a PDF (RULINGS-AREAS S-22). */
 const WRITTEN: ReadonlySet<string> = new Set(["doc", "markdown", "text", "pdf"]);
 
-/** A spreadsheet, by its name (live run F1, RULINGS-AREAS S-27 (3)): a workbook, or a CSV or TSV,
- * which the engine keeps as a text file and Make's gallery leaves out. Always a List tile (S-23),
- * never a read; Make's own `pieceKindOf` is not touched. */
 const SHEET_NAME = /\.(xlsx?|xlsm|ods|numbers|csv|tsv)$/i;
 export const isSheetFile = (file: Pick<ArtifactView, "name">): boolean =>
   SHEET_NAME.test(file.name);
@@ -152,7 +132,6 @@ export const isSheetFile = (file: Pick<ArtifactView, "name">): boolean =>
 export const isWritten = (file: Pick<ArtifactView, "kind" | "name">): boolean =>
   WRITTEN.has(file.kind) && !isSheetFile(file);
 
-/** One file as a piece of its own, for a kind Make's gallery leaves out. */
 const pieceOf = (file: ArtifactView, kind: Piece["kind"]): Piece => ({
   id: file.id,
   kind,
@@ -161,11 +140,8 @@ const pieceOf = (file: ArtifactView, kind: Piece["kind"]): Piece => ({
   at: file.created_at * 1000,
 });
 
-/** The files placed on this area, as pieces (RULINGS-AREAS S-22): a sheet goes to `Lists`; a written
- * document whose document row this area reads (`readFiles`, by `file_id`) goes to neither, since it
- * is a `Reads` tile; a written document with no such row goes to `Made` once, as Make's cover; every
- * other kind (picture, deck, canvas, video, other) goes to `Made`, even when `document.list` returns
- * it. Nothing is on the page twice: `boardShelves` drops a read whose file is a piece. */
+/** The files placed on this area as pieces: a sheet to `Lists`, the rest to `Made`, but a written
+ * document this area reads, which is a `Reads` tile. */
 export function piecesOf(
   reads: Pick<BoardReads, "area" | "campaigns" | "started" | "files">,
   readFiles: ReadonlySet<string> = new Set(),
@@ -174,12 +150,9 @@ export function piecesOf(
   const mine = reads.files.filter(
     (file) => chats.has(chatOf(file)) && !(isWritten(file) && readFiles.has(file.id)),
   );
-  // A sheet is a sheet whatever kind the engine gives it (a CSV comes as text).
   const sheets = mine.filter(isSheetFile).map((file) => pieceOf(file, "sheet"));
   const rest = mine.filter((file) => !isSheetFile(file));
   const pieces = piecesFrom(rest, []);
-  // Make's gallery leaves markdown and text out; a written one with no read is still drawn, once,
-  // as a document's cover.
   const unshown = rest
     .filter((file) => isWritten(file) && !pieceKindOf(file))
     .map((file) => pieceOf(file, "document"));
@@ -194,8 +167,7 @@ const PIPELINE_TABS: ReadonlySet<string> = new Set(["prospects", "clients"]);
 const dealOf = (entry: RolodexPageEntry) => entry.open_deal?.amount ?? 0;
 const newer = (a: RolodexPageEntry, b: RolodexPageEntry) => b.updated.localeCompare(a.updated);
 
-/** Sales' people: prospects and clients who wait on the user, are owed something or have an open
- * deal; waiting first, then the larger deal, then the newer page. */
+/** Sales' people who wait, are owed or have a deal: waiting first, then larger deal, then newer. */
 export function peopleOf(pages: readonly RolodexPageEntry[]): RolodexPageEntry[] {
   return pages
     .filter(
@@ -220,7 +192,6 @@ export function vendorsOf(pages: readonly RolodexPageEntry[]): RolodexPageEntry[
     .sort((a, b) => Number(b.user_owes > 0) - Number(a.user_owes > 0) || newer(a, b));
 }
 
-/** The deals whose stage the Rolodex list sends (areas ask 8, V67), read defensively: none today. */
 export function dealsOf(pages: readonly RolodexPageEntry[]): StagedEntry[] {
   return pages
     .filter((p): p is StagedEntry => {
@@ -230,12 +201,9 @@ export function dealsOf(pages: readonly RolodexPageEntry[]): StagedEntry[] {
     .sort((a, b) => a.open_deal.stage.localeCompare(b.open_deal.stage) || dealOf(b) - dealOf(a));
 }
 
-/** Operations' reads also hold today's meeting briefs, and lead with them (A-R23): what Atlas
- * wrote unasked for the day comes first, then the rest newest first. */
 function readsFor(reads: BoardReads): DocSummary[] {
   const here = chatsOf(reads);
   const elsewhere = new Set(reads.startedElsewhere);
-  // A campaign's chat is Sales' (S-10): its documents are never another area's.
   if (reads.area.id !== "sales") for (const c of reads.campaigns) elsewhere.add(c.session_id);
   for (const chat of here) elsewhere.delete(chat);
   const placed = readsOf(reads.area, reads.documents, { here, elsewhere });
@@ -245,7 +213,7 @@ function readsFor(reads: BoardReads): DocSummary[] {
   return [...briefs, ...placed.filter((doc) => !isBrief(doc))];
 }
 
-/** Whether one on the meeting is a prospect or client on the Rolodex, by name or address (A-R25). */
+/** Whether one on the meeting is a prospect or client on the Rolodex, by name or address. */
 export function withPipeline(m: Pick<Meeting, "attendees">, pages: readonly RolodexPageEntry[]) {
   const fold = (words: string) => words.trim().toLowerCase();
   const known = new Set(
@@ -256,11 +224,9 @@ export function withPipeline(m: Pick<Meeting, "attendees">, pages: readonly Rolo
   return m.attendees.some((one) => known.has(fold(one)));
 }
 
-/** A name folded for matching: case and spaces. */
 const folded = (name: string) => name.trim().toLowerCase().replace(/\s+/g, " ");
 
-/** The routines added from this area (A-R29): matched by the built-in they turn on, else by name;
- * newest added first; a record with no routine draws nothing. */
+/** Matched by the built-in they turn on, else by name; newest first; unmatched draw nothing. */
 export function routinesOf(added: readonly AddedHere[], routines: readonly Routine[]): Routine[] {
   const placed: Routine[] = [];
   for (const record of added) {
@@ -275,11 +241,9 @@ export function routinesOf(added: readonly AddedHere[], routines: readonly Routi
 const ofCategory = (apps: readonly Connector[], category: string) =>
   apps.filter((app) => connectorCategory(app) === category);
 
-/** Apps offered to connect, those the engine says why to connect first, else in their order. */
 const whyFirst = (apps: readonly Connector[]) =>
   [...apps].sort((a, b) => Number(!!b.why) - Number(!!a.why));
 
-/** Marketing's channels: the connected marketing apps, else the offered ones as connect tiles. */
 function channelsOf(reads: Pick<BoardReads, "connected" | "notConnected">): Connector[] {
   const on = ofCategory(reads.connected, "marketing");
   return on.length > 0 ? on : whyFirst(ofCategory(reads.notConnected, "marketing"));
@@ -289,14 +253,10 @@ function channelsOf(reads: Pick<BoardReads, "connected" | "notConnected">): Conn
 export function boardShelves(reads: BoardReads): BoardShelves {
   const order: readonly ShelfKey[] = reads.area.id === "make" ? [] : SHELF_ORDER[reads.area.id];
   const holds = (key: ShelfKey) => order.includes(key);
-  // The reads this area draws, before pieces: a written document with a row is read, not made.
   const placedReads = holds("reads") ? readsFor(reads) : [];
   const readFiles = new Set(placedReads.flatMap((doc) => (doc.file ? [doc.file] : [])));
   const pieces = piecesOf(reads, readFiles);
-  // A sheet is always drawn as a List tile (S-23): in `Lists` where the area draws it, else among
-  // `Made`'s pieces. It is never a read and never left off the page.
   const lists = holds("lists") ? pieces.lists : [];
-  // Pictures first, then newest (A-R37).
   const made = (holds("lists") ? pieces.made : [...pieces.made, ...pieces.lists]).sort(
     (a, b) => Number(b.kind === "picture") - Number(a.kind === "picture") || b.at - a.at,
   );
@@ -316,12 +276,9 @@ export function boardShelves(reads: BoardReads): BoardShelves {
     deals: holds("deals") ? dealsOf(reads.pages) : [],
     made: holds("made") ? made : [],
     goingOut: holds("goingOut") ? [...reads.going].sort((a, b) => a.at - b.at) : [],
-    // A deck or a sheet the engine also lists as a document is shown once, as its piece.
     reads: placedReads.filter((doc) => !doc.file || !shown.has(doc.file)),
-    // With no channel connected, the marketing apps offered lead it as connect tiles (A-R38).
     channels: holds("channels") ? channelsOf(reads) : [],
     money: holds("money") ? [...figuresOf(reads.money), ...balancesOf(reads.picture)] : [],
-    // With no money app connected, the not-connected ones lead the shelf as connect tiles (7).
     moneyApps: holds("moneyApps")
       ? moneyApps.length > 0
         ? moneyApps
@@ -339,20 +296,16 @@ export function boardShelves(reads: BoardReads): BoardShelves {
   };
 }
 
-/** How many things the board draws: what the page counts for day one (A-R4). */
 export function boardCount(shelves: BoardShelves): number {
   const all: readonly (readonly unknown[])[] = Object.values(shelves);
   return all.reduce((sum, things) => sum + things.length, 0);
 }
 
-/** Whether the board holds any tile (A-R23). */
 export const boardHolds = (reads: BoardReads): boolean => boardCount(boardShelves(reads)) > 0;
 
-/** What each area's board is drawn from. */
 export interface BoardProps {
   reads: BoardReads;
   shelves: BoardShelves;
   offline: boolean;
-  /** Reads whose work ended a moment ago: they open into their place. */
   arrived: ReadonlySet<string>;
 }

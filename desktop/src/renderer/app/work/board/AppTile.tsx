@@ -1,9 +1,4 @@
-// An app shown as itself (FIX-SPEC-AREAS 4.2): its own mark at 28 px, its name, and what Atlas found
-// there (else what it reads), with its state in the Connectors page's own words at the foot and the
-// pause mark when it needs the user. Raised: `Atlas reads this`. It opens Connectors on that app.
-// Not connected (Finance with no money app, 7): the same face with why to connect it when the engine
-// counted one (`why`), else the app's own line of what it is for, inviting the user to connect it with `Connect` at its foot (ESO-170); its press opens that app's connect steps. The tile is the one key
-// (A-R6): `Connect` says what the press does.
+// An app shown as itself: its mark, its name and what Atlas found there; it opens Connectors on it.
 import type { Connector } from "../../../api/connectors";
 import { Icon } from "../../../components/icon";
 import { statusOf } from "../../connectors";
@@ -32,7 +27,6 @@ export function AppTile({
         face
         id={app.id}
         label={app.name}
-        // Nothing hover-only (V-R3): the raised caption is said in the description too.
         description={[CONNECT, invite].filter(Boolean).join(". ")}
         caption={invite}
         onOpen={onOpen}

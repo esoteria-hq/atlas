@@ -1,8 +1,4 @@
-// One shelf of the board (FIX-SPEC-AREAS 5 item 6, A-R15): its label (an `h2`, with a quiet count
-// when the spec gives it one), then as many tiles as one row of the grid holds, never a half tile
-// and never a sideways scroll. With more than a row: `All N` at the right end of the label, where
-// Home's `All 17` sits. `All N` either opens the rest in place (then `Fewer` folds them) or goes
-// to the page that lists them all. A shelf with nothing is not drawn: no label, no empty line.
+// One shelf of the board: its label, then as many tiles as one row of the grid holds.
 import { type ReactNode, useId, useState } from "react";
 import { Icon } from "../../../components/icon";
 import { SectionLabel } from "../../../components/page";
@@ -25,13 +21,10 @@ export function Shelf<T>({
   all = "here",
   children,
 }: {
-  /** The shelf's key, for tests, the captures and its fold (`campaigns`). */
   id: string;
   label: string;
-  /** Print the count after the label (8.1: `Campaigns · N`; `Money` and `Under way` have none). */
   count?: boolean;
   items: readonly T[];
-  /** How many there are in all when `items` holds only the first of them. */
   total?: number;
   keyOf: (item: T) => string;
   all?: ShelfAll;
@@ -49,7 +42,6 @@ export function Shelf<T>({
     <section data-shelf={id} aria-labelledby={heading} className="flex flex-col gap-3">
       <div className="flex items-baseline gap-3">
         <SectionLabel id={heading} count={count ? held : undefined}>
-          {/* The label folds the shelf to itself and its count (A-R64). */}
           <button
             type="button"
             aria-expanded={!folded}
@@ -85,13 +77,10 @@ export function Shelf<T>({
   );
 }
 
-/** Home's quiet link at a label's right end (`All 17`). */
 const LINK = "inline-flex items-center gap-1 text-meta text-ink-3 transition-colors hover:text-ink";
 
 const Keyed = ({ children }: { children: ReactNode }) => children;
 
-/** A shelf of rows, as round 6 built them (`Going out`, `Open`): each row is a card waiting or an
- * item with its own move, so it stays a row, held to 760 px from the page's left edge. */
 export function RowShelf({
   id,
   label,

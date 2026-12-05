@@ -1,30 +1,18 @@
-// An area's money, from the engine's outcomes only (FIX-SPEC-R6 S23). Home's line says what was
-// realized this month once anything was, else what is in play (`moneyBasis`); its outcomes are
-// `financial.summary`'s per-book entries, whose amounts add up to the book's figure. An entry
-// belongs to an area when one of its `card_keys` is the key of a card or a Trail record that S4
-// places there; placed in two areas, it goes to the first in `AREAS`' order; placed in none, it is
-// left out of every area. Amounts are added per book and per currency, never across currencies,
-// never from rows' own figures, never estimated. So an area's figure can be under the truth and is
-// never over it. With engine ask 9 (`financial.summary { area }`) the engine's own figure replaces
-// this.
+// An area's money, from the engine's outcomes only: under the truth at worst, never over it.
 import type { FinancialFigure, FinancialSummary } from "../../../contract/generated";
 import { moneyBasis } from "../../api/financial";
 import type { Need } from "../../api/needs";
 import type { TrailRecord } from "../../api/trail";
 import { AREAS, type AreaId } from "./areas";
 
-/** The financial key of a card waiting on the user, as the engine keys its money research
- * (`financial_cards.card_key`): an approval card by its id, Atlas's own work by its task. A card
- * group's cards are each their own. */
+/** A waiting card's money keys, as the engine keys them (`financial_cards.card_key`). */
 export function needKeys(need: Need): string[] {
   if (need.from === "work") return [`execution:${need.work.task.id}`];
   const parts = need.group ?? [need.part];
   return parts.map((part) => `approval:${part.card.id}`);
 }
 
-/** The financial key of a Trail record, as the engine reads it for the record's own figure
- * (`atlas/api/trail_handlers.py` `_financial_key`): a card's record is its approval, a result, run
- * or answer is its task's work; anything else has none. */
+/** A Trail record's money key, as trail_handlers.py's `_financial_key` reads it; else null. */
 export function actKey(record: Pick<TrailRecord, "id">): string | null {
   const at = record.id.indexOf(":");
   if (at < 0) return null;
@@ -35,10 +23,8 @@ export function actKey(record: Pick<TrailRecord, "id">): string | null {
   return null;
 }
 
-/** One figure an area holds: a book's amount in one currency. */
 export type AreaFigure = FinancialFigure;
 
-/** What `areaMoney` says for one area: the basis Home uses and the area's figures on it. */
 export interface AreaMoney {
   realized: boolean;
   figures: AreaFigure[];
@@ -46,8 +32,6 @@ export interface AreaMoney {
 
 const ORDER: readonly AreaId[] = AREAS.map((area) => area.id);
 
-/** The one area an entry goes to: of the areas its keys are placed in, the first in table order;
- * null when no key is placed. */
 function entryArea(keys: readonly string[], placed: ReadonlyMap<string, AreaId>): AreaId | null {
   let best: AreaId | null = null;
   for (const key of keys) {
@@ -57,8 +41,7 @@ function entryArea(keys: readonly string[], placed: ReadonlyMap<string, AreaId>)
   return best;
 }
 
-/** The figures of `area` on Home's basis, per book and per currency, from the entries placed
- * there; null when the summary has no basis or nothing is placed in the area. */
+/** Per book and currency, on Home's basis; null with no basis or nothing placed in the area. */
 export function areaMoney(
   area: AreaId,
   summary: FinancialSummary | null | undefined,

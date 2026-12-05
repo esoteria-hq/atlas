@@ -1,9 +1,4 @@
-// Sales' board (FIX-SPEC-AREAS 6; RULINGS-AREAS S-9, S-23, A-R25, A-R29): pipeline and people.
-// Today's meetings with a prospect or client lead it, then `Under way`, the routines added here,
-// then the campaigns as funnels, the lists as their first rows, the people as faces with their
-// deals, what was made for a deal, and last what Atlas wrote (`Reads`, drawn only when it holds
-// something). `Deals` by stage sits after `People` once the Rolodex list sends a deal's stage
-// (areas ask 8, V67). Round 6's campaign rows became the campaign tiles.
+// Sales' board: pipeline and people.
 import { useNavigator } from "../../../store/nav";
 import { dayOf, useOpenPage } from "../../rolodex";
 import type { BoardProps } from "./board-data";

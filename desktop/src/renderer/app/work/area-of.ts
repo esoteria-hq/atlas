@@ -1,9 +1,4 @@
-// Which area a thing belongs to (FIX-SPEC-R6 S4): pure rules over what the desktop already has.
-// An `area` the engine puts on a thing wins (engine ask 3); until then a campaign's work is Sales,
-// a Finance card is Finance, a Save card with no app is Finance, and anything else takes the area
-// whose apps hold its app's business category. Mail, calendar and Slack are `communication`,
-// which no area lists, so their work has no area unless a rule above caught it. Money is never
-// summed here and an area is never read from a thing's words.
+// Which area a thing belongs to: pure rules over what the desktop already has.
 import { type ApprovalCard, type ExecutionCard, KIND_FACTS } from "../../../contract/generated";
 import type { Connector } from "../../api/connectors";
 import type { TrailRecord } from "../../api/trail";
@@ -12,15 +7,11 @@ import { appOf } from "../approvals";
 import { type Category, connectorCategory } from "../connectors";
 import { AREAS, type AreaId, isAreaId } from "./areas";
 
-/** What the rules read beside the thing: the connectors the profile lists, and the chats of the
- * user's campaigns (`campaign.list`'s `session_id`), whose cards are a campaign's. */
 export interface AreaInputs {
   connectors: readonly Connector[];
   campaignSessions?: ReadonlySet<string>;
 }
 
-/** The engine's own area on a thing, read defensively: absent is undefined; one the desktop does
- * not know is null, so the thing has no area and shows where it shows today (S24). */
 function engineArea(thing: object): AreaId | null | undefined {
   const area = (thing as { area?: unknown }).area;
   if (area === undefined || area === null) return undefined;
@@ -35,7 +26,6 @@ export function areaOfCategory(category: Category | null): AreaId | null {
   return AREAS.find((area) => area.apps.includes(category))?.id ?? null;
 }
 
-/** The area of a connector, by its business category. */
 export function areaOfConnector(connector: Connector): AreaId | null {
   return areaOfCategory(connectorCategory(connector));
 }
@@ -46,14 +36,10 @@ const byName = (connectors: readonly Connector[], name: string | null | undefine
 const byId = (connectors: readonly Connector[], id: string | null | undefined) =>
   id ? connectors.find((c) => (c.connector ?? c.id) === id || c.id === id) : undefined;
 
-/** The business category of the app a card acts in: its account's provider for a kind that acts
- * as the user's own account, else the app it names, matched to a listed connector. Null when the
- * card names no app or the app is not listed. */
 function cardCategory(card: ApprovalCard, connectors: readonly Connector[]): Category | null {
   const providers = KIND_FACTS[card.kind].accountProviders;
   if (providers.length > 0) {
     const listed = connectors.find((c) => providers.includes(c.connector ?? c.id));
-    // Mail, calendar and Slack: the providers' own category, listed or not.
     return listed ? connectorCategory(listed) : "communication";
   }
   const app = byName(connectors, appOf(card));
@@ -63,8 +49,6 @@ function cardCategory(card: ApprovalCard, connectors: readonly Connector[]): Cat
 const hasApp = (card: ApprovalCard) =>
   KIND_FACTS[card.kind].accountProviders.length > 0 || !!appOf(card);
 
-/** The book a card's money is in, from what the engine researched, the deal it reaches, or its
- * category. */
 const bookOfCard = (card: ApprovalCard) =>
   card.financial?.category ?? card.value?.book ?? card.category ?? null;
 
@@ -78,8 +62,7 @@ export function areaOfCard(card: ApprovalCard, inputs: AreaInputs): AreaId | nul
   return areaOfCategory(cardCategory(card, inputs.connectors));
 }
 
-/** The area of Atlas's own work that waits on the user: its engine area, else the app it is
- * stuck on. */
+/** Its engine area, else the area of the app it is stuck on. */
 export function areaOfWork(work: ExecutionCard, inputs: AreaInputs): AreaId | null {
   const own = engineArea(work);
   if (own !== undefined) return own;
@@ -88,7 +71,6 @@ export function areaOfWork(work: ExecutionCard, inputs: AreaInputs): AreaId | nu
   return app ? areaOfConnector(app) : null;
 }
 
-/** The area of something on Needs you. */
 export function areaOfNeed(need: Need, inputs: AreaInputs): AreaId | null {
   return need.from === "approval"
     ? areaOfCard(need.part.card, inputs)
@@ -103,12 +85,10 @@ export function areaOfAct(record: TrailRecord, inputs: AreaInputs): AreaId | nul
   return app ? areaOfConnector(app) : null;
 }
 
-/** The area a routine suggestion belongs to, by its id. */
 export function areaOfSuggestion(id: string): AreaId | null {
   return AREAS.find((area) => area.suggestions.includes(id))?.id ?? null;
 }
 
-/** The kinds of published file Make shows. */
 const MADE_KINDS: ReadonlySet<string> = new Set([
   "image",
   "office",
@@ -118,16 +98,14 @@ const MADE_KINDS: ReadonlySet<string> = new Set([
   "doc",
 ]);
 
-/** A published file's area: Make for a picture, an office file, a Canvas, a video, a PDF or a
- * Doc; else its engine area, else none. */
+/** Make for a picture, an office file, a Canvas, a video, a PDF or a Doc; else its engine area. */
 export function areaOfFile(file: { kind: string }): AreaId | null {
   const own = engineArea(file);
   if (own !== undefined) return own;
   return MADE_KINDS.has(file.kind) ? "make" : null;
 }
 
-/** How many things Atlas is stopped on in `area`, from the needs list alone: the rail's pause
- * mark (S3). A held card is part of its blocker and is not counted, as everywhere (R70). */
+/** Things Atlas is stopped on in `area`, from the needs; a held card is part of its blocker. */
 export function stoppedIn(area: AreaId, needs: readonly Need[], inputs: AreaInputs): number {
   return needs.filter(
     (need) => !need.heldBy && need.when === "now" && areaOfNeed(need, inputs) === area,

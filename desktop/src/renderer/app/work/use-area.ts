@@ -1,7 +1,4 @@
-// One area's share of what the window already reads (FIX-SPEC-R6 S4): its needs, its acts, its
-// routine suggestions, its apps, its starters and its money. `areaView` is the pure part, for the
-// tests; `useArea` feeds it the queries the app already has. `useStoppedIn` reads only the needs
-// (and the connectors that name their apps), for the rail's pause mark.
+// One area's share of what the window already reads: needs, acts, apps, starters, money.
 import type { FinancialSummary, SkillView } from "../../../contract/generated";
 import { type Connector, useConnectors } from "../../api/connectors";
 import { useFinancial } from "../../api/financial";
@@ -27,7 +24,6 @@ export interface AreaView {
   needs: Need[];
   /** What Atlas is stopped on here (Now, not held). */
   stopped: Need[];
-  /** What is here ready for the user's yes. */
   ready: Need[];
   /** This area's acts on the Trail's first page, newest first. */
   acts: TrailRecord[];
@@ -48,7 +44,6 @@ export interface AreaReads extends AreaInputs {
   now?: number;
 }
 
-/** Which area each card and Trail record's money key is placed in (S23's `placed`). */
 export function placedKeys(reads: AreaReads): Map<string, AreaId> {
   const placed = new Map<string, AreaId>();
   for (const need of reads.needs) {
@@ -83,9 +78,7 @@ export function areaView(id: AreaId, reads: AreaReads): AreaView {
   };
 }
 
-/** One area from the window's reads: the needs, the Trail's first page, the routine suggestions,
- * the connectors, the skills (`skill.list`, S6), the money and the campaigns' chats. `counted`
- * once the needs and the Trail's first page are read, so a count drawn from them is true. */
+/** `counted` once the needs and the Trail's first page are read, so counts drawn are true. */
 export function useArea(id: AreaId): AreaView & { counted: boolean } {
   const { items, loaded } = useNeeds();
   const connectors = useConnectors().data?.connectors ?? [];
@@ -106,7 +99,6 @@ export function useArea(id: AreaId): AreaView & { counted: boolean } {
   return { ...view, counted: loaded && !trail.isPending };
 }
 
-/** How many things Atlas is stopped on in each area, from the needs alone (the rail). */
 export function useStoppedIn(): (id: AreaId) => number {
   const { items, loaded } = useNeeds();
   const connectors = useConnectors().data?.connectors ?? [];
