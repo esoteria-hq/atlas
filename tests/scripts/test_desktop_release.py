@@ -283,7 +283,7 @@ def test_a_windows_release_is_its_installer_with_its_feed_and_newest_download(
 
     plan = plan_release(tmp_path, COMMIT, (TARGETS["win32-x64"],))
 
-    name = f"Atlas-0.5.0-{COMMIT[:12]}-win32-x64.exe"
+    name = "Atlas-0.5.0-win32-x64.exe"
     assert [upload.key for upload in plan.payloads] == [
         f"stable/win32/x64/{name}",
         f"stable/win32/x64/{name}.blockmap",
@@ -305,8 +305,8 @@ def test_each_windows_chip_is_its_own_installer_with_its_own_feed_and_newest_dow
         "stable/win32/arm64/latest.yml",
     ]
     assert [(upload.key, upload.path.name) for upload in plan.latest] == [
-        ("stable/win32/x64/Atlas-latest.exe", f"Atlas-0.5.0-{COMMIT[:12]}-win32-x64.exe"),
-        ("stable/win32/arm64/Atlas-latest.exe", f"Atlas-0.5.0-{COMMIT[:12]}-win32-arm64.exe"),
+        ("stable/win32/x64/Atlas-latest.exe", "Atlas-0.5.0-win32-x64.exe"),
+        ("stable/win32/arm64/Atlas-latest.exe", "Atlas-0.5.0-win32-arm64.exe"),
     ]
 
 
@@ -535,7 +535,7 @@ def test_a_release_published_to_a_folder_is_laid_out_as_the_bucket_is(tmp_path: 
 
     feed = tmp_path / "feed" / "atlas"
     published = sorted(str(path.relative_to(feed)) for path in feed.rglob("*") if path.is_file())
-    name = f"Atlas-0.5.0-{COMMIT[:12]}-win32-x64.exe"
+    name = "Atlas-0.5.0-win32-x64.exe"
     assert published == [
         f"stable/win32/x64/{name}",
         f"stable/win32/x64/{name}.blockmap",
@@ -554,7 +554,7 @@ def test_a_folder_keeps_the_rules_of_the_bucket(tmp_path: Path) -> None:
     targets = (TARGETS["win32-x64"],)
     publish_to_folder(plan_release(tmp_path / "staged", COMMIT, targets), tmp_path / "feed", "")
     feed = tmp_path / "feed" / "stable" / "win32" / "x64"
-    payload = feed / f"Atlas-0.5.0-{COMMIT[:12]}-win32-x64.exe"
+    payload = feed / "Atlas-0.5.0-win32-x64.exe"
 
     payload.write_bytes(b"other bytes")
     with pytest.raises(ValueError, match="different bytes"):
