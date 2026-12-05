@@ -90,6 +90,8 @@ const MEANING = {
     ["renderer/app/meeting/BriefTab.tsx", 1],
     // A list column Atlas is filling in: its line and its words.
     ["renderer/app/work/board/ListView.tsx", 2],
+    // The same column's words on its list's tile.
+    ["renderer/app/work/board/FilledListTile.tsx", 1],
     // A run Atlas is on, on an area's page and its card on the Work page: its pill and its bar.
     ["renderer/app/work/board/RunningBar.tsx", 4],
     // A piece Atlas is making.

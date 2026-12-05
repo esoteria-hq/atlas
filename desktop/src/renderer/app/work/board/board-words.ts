@@ -55,21 +55,23 @@ export const FIGURE = {
 /** A meeting's brief, once it is a document. */
 export const BRIEF_READY = "Brief ready";
 
-/** The list view (6, 8.1), built from a fixture until areas ask 4 (V66). */
+/** The list view (6, 8.1) and a list's tile: its columns by the engine's ids, how full one Atlas
+ * fills is, and the one it fills now. */
 export const LIST_VIEW = {
   waiting: "Waiting on your yes",
   filled: (filled: number, total: number) => `${filled} of ${total} filled`,
   filling: "Filling in",
-  signal: "Signal",
-  say: "Say what to change",
+  what: "this list's rows",
+  columns: {
+    name: "Name",
+    title: "Title",
+    company: "Company",
+    place: "Place",
+    email: "Work email",
+    phone: "Phone",
+    signal: "Signal",
+  },
 } as const;
-
-/** `Tried Apollo`, `Tried Apollo, then Hunter`, and on with `then` for each source after. */
-export function triedWords(names: readonly string[]): string | null {
-  const [first, ...rest] = names;
-  if (!first) return null;
-  return [`Tried ${first}`, ...rest.map((name) => `then ${name}`)].join(", ");
-}
 
 /** A person tile's foot, in the Rolodex's words: its `You owe` tab, and who wrote last. */
 export const PERSON = {

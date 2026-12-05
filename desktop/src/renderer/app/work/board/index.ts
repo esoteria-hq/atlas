@@ -8,6 +8,6 @@ export {
   useBoardTiles,
 } from "./AreaBoard";
 export { boardHolds, type BoardReads, boardShelves, SHELF_ORDER } from "./board-data";
-export { ListView } from "./ListView";
+export { ListOpened } from "./ListView";
 export { AppMark } from "./AppMark";
 export { AppsSide, RoutinesSide, SIDE_CARD, TodaySide, UnderWay } from "./side";

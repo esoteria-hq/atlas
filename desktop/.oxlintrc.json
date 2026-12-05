@@ -666,6 +666,7 @@
         "src/renderer/app/meeting/MeetingTaskProgress.tsx",
         "src/renderer/app/connectors/SourceMonitoring.tsx",
         "src/renderer/app/work/board/RunningBar.tsx",
+        "src/renderer/api/prospect-lists.ts",
         "src/renderer/app/approvals/SetAsideCards.tsx",
         "src/renderer/app/trail/Watching.tsx",
         "src/renderer/app/files/DocPane.tsx",
