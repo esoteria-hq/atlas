@@ -6,6 +6,8 @@ from atlas.api.contracts.model_key import (
     ModelKeyGetParams,
     ModelKeyLeaveSubscriptionParams,
     ModelKeyModelsParams,
+    ModelKeyProgramsParams,
+    ModelKeyProgramsView,
     ModelKeyRemoveParams,
     ModelKeySaveParams,
     ModelKeyUseSubscriptionParams,
@@ -70,6 +72,16 @@ MODEL_KEY_LEAVE_SUBSCRIPTION = MethodContract(
     " saved key again, or Atlas's.",
 )
 
+MODEL_KEY_PROGRAMS = MethodContract(
+    "model_key.programs",
+    ModelKeyProgramsParams,
+    ModelKeyProgramsView,
+    "Whether the user's own Claude Code and Codex are installed and signed in to their plan on the"
+    " engine's computer, as each program says, with no turn spent; and the commands that install"
+    " and sign in each there. For an app on another computer, whose own programs the engine"
+    " never runs.",
+)
+
 MODEL_KEY_METHODS = (
     MODEL_KEY_GET,
     MODEL_KEY_MODELS,
@@ -77,4 +89,5 @@ MODEL_KEY_METHODS = (
     MODEL_KEY_REMOVE,
     MODEL_KEY_USE_SUBSCRIPTION,
     MODEL_KEY_LEAVE_SUBSCRIPTION,
+    MODEL_KEY_PROGRAMS,
 )

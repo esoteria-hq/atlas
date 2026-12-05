@@ -16,27 +16,42 @@ import { Commands } from "../settings";
 /** Where setting a plan up stands. */
 export type Stage = "installing" | "install-failed" | "signing-in" | "sign-in-failed" | "ready";
 
-/** Each plan in the user's words: the plan, the letter on its tile, its program, and how Atlas
- * reaches the one through the other. */
+/** Each plan in the user's words: the plan, the letter on its tile, its program, how Atlas
+ * reaches the one through the other, and how its sign-in with no browser goes on another computer
+ * (`PlanSetUpThere`): what the user does once it runs, and, for a sign-in that prints a token to
+ * paste here, its box's placeholder. */
 export const PLAN_WORDS: Record<
   PlanName,
-  { plan: string; letter: string; program: string; reaches: string }
+  {
+    plan: string;
+    letter: string;
+    program: string;
+    reaches: string;
+    signInThere: { then: string; token?: string };
+  }
 > = {
   claude: {
     plan: "Claude",
     letter: "C",
     program: "Claude Code",
     reaches: "Atlas reaches your Claude plan through Claude Code, Claude's own app.",
+    signInThere: {
+      then: "Then sign in with your Claude plan, and paste the token it prints here.",
+      token: "Paste the token from claude setup-token",
+    },
   },
   chatgpt: {
     plan: "ChatGPT",
     letter: "G",
     program: "Codex",
     reaches: "Atlas reaches your ChatGPT plan through Codex, ChatGPT's own app.",
+    signInThere: {
+      then: "Then open the page it shows, here or on any computer, and enter its code.",
+    },
   },
 };
 
-type RowAt = "done" | "now" | "later" | "failed";
+export type RowAt = "done" | "now" | "later" | "failed";
 
 export function PlanSetUp({
   name,
@@ -143,7 +158,8 @@ export function PlanSetUp({
   );
 }
 
-function Step({
+/** One step of setting a plan up, named by its title. */
+export function Step({
   at,
   title,
   says,
@@ -151,11 +167,12 @@ function Step({
 }: {
   at: RowAt;
   title: string;
-  says?: string;
+  says?: ReactNode;
   children?: ReactNode;
 }) {
   return (
     <li
+      aria-label={title}
       aria-current={at === "now" ? "step" : undefined}
       className="flex items-center gap-3 border-b border-hair-2 px-[18px] py-4 last:border-b-0"
     >

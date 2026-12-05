@@ -30,7 +30,8 @@ type Method =
   | "model_key.save"
   | "model_key.remove"
   | "model_key.use_subscription"
-  | "model_key.leave_subscription";
+  | "model_key.leave_subscription"
+  | "model_key.programs";
 
 /** What the check finds of the user's own Claude Code. */
 type ClaudeCode = "signed-in" | "signed-out" | "missing";
@@ -47,7 +48,7 @@ const CODEX_WORDS: Record<Exclude<Codex, "signed-in">, string> = {
   missing:
     "Atlas can't find Codex on this computer. Install Codex (`curl -fsSL https://chatgpt.com/codex/install.sh | sh -s -- --release 0.172.0`), run `codex login` once to sign in with ChatGPT, then try again.",
   "signed-out":
-    "Codex isn't signed in. Run `codex login` once on this computer and sign in with ChatGPT, then try again.",
+    "Codex isn't signed in. Run `codex login` once on this computer and sign in with ChatGPT, then try again. On a server, run `codex login --device-auth`.",
   "api-key":
     "Codex here is signed in with an API key, not a ChatGPT plan. Run `codex logout`, then `codex login` and sign in with ChatGPT, then try again.",
 };
@@ -269,6 +270,19 @@ export class FakeModelKey {
       this.view = { ...this.view, ...this.onSubscription(name) };
       answer(structuredClone(this.view));
     },
+    "model_key.programs": (_params, { answer }) =>
+      answer({
+        claude: {
+          state: this.claude,
+          install: "curl -fsSL https://claude.ai/install.sh | bash",
+          sign_in: "claude setup-token",
+        },
+        chatgpt: {
+          state: this.codex === "api-key" ? "signed-out" : this.codex,
+          install: "curl -fsSL https://chatgpt.com/codex/install.sh | sh -s -- --release 0.172.0",
+          sign_in: "codex login --device-auth",
+        },
+      }),
     "model_key.leave_subscription": (_params, { answer }) => {
       this.token = null;
       this.view =

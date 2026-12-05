@@ -3,6 +3,8 @@
 // provider serves to the user's key that Atlas can run (`model_key.models`). Neither answer holds
 // the key, which stays on the server: one the user types goes to the engine for that read alone,
 // and never into a query's key.
+// And whether the user's own Claude Code and Codex are on the engine's computer
+// (`model_key.programs`), for Which AI when that is another computer.
 import { queryOptions } from "@tanstack/react-query";
 import type { ModelProviderName } from "../../contract/generated";
 import type { EngineClient } from "../../shared/engine-client";
@@ -43,4 +45,10 @@ export const modelListQuery = ({
     staleTime: Infinity,
     gcTime: 0,
     refetchOnWindowFocus: false,
+  });
+
+export const programsQuery = (engine: EngineClient) =>
+  queryOptions({
+    queryKey: ["model_key.programs"],
+    queryFn: () => engine.request("model_key.programs", {}),
   });

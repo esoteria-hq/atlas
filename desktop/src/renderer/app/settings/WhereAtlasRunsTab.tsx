@@ -6,6 +6,7 @@
 // either computer. Not on the website (`shownTabs`).
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { atlasPlaceQuery } from "../../api/self-hosted";
 import { selfHosting } from "../../api/self-hosting";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
@@ -15,8 +16,6 @@ import type { AtlasPlace } from "../../../shared/where-atlas-runs";
 import { ConnectByCode } from "../where-atlas-runs";
 import { SettingsFrame } from "./SettingsPage";
 import { CARD, Group, NOTE, NotReady, Row, ROWS } from "./settings-parts";
-
-const PLACE = ["where-atlas-runs"] as const;
 
 /** The computer Atlas runs on, as its row names it. */
 function runsOn(place: Exclude<AtlasPlace, { on: "nowhere" }>): string {
@@ -35,8 +34,7 @@ function runsOn(place: Exclude<AtlasPlace, { on: "nowhere" }>): string {
 }
 
 export function WhereAtlasRunsTab() {
-  const bridge = window.atlas.whereAtlasRuns;
-  const read = useQuery({ queryKey: PLACE, queryFn: () => bridge?.place() ?? null });
+  const read = useQuery(atlasPlaceQuery());
   const place = read.data;
   const computer = computerWord();
   return (

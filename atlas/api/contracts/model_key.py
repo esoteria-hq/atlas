@@ -1,8 +1,9 @@
 """The user's own model key on the wire: Settings › Model's methods (model_key.get, .models,
 .save, .remove), and the user's choice to run their chats on their own Claude or ChatGPT
-subscription instead (.use_subscription, .leave_subscription). The key, and a sign-in token from
-`claude setup-token`, cross the wire only into the engine, on the user's own save; no answer ever
-holds either
+subscription instead (.use_subscription, .leave_subscription), and whether the program each
+subscription runs through is on the engine's computer (.programs). The key, and a sign-in token
+from `claude setup-token`, cross the wire only into the engine, on the user's own save; no answer
+ever holds either
 (docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md,
 docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md)."""
 
@@ -28,6 +29,9 @@ type ModelUse = Literal[
 # The user's own subscriptions a chat can run on: Claude through Claude Code, ChatGPT through Codex.
 type SubscriptionName = Literal["claude", "chatgpt"]
 type ModelPlan = Literal["atlas-key", "own-key"]
+# The program a subscription runs through on the engine's computer: not installed, installed but
+# not signed in to the plan (a key's sign-in counts as not), or signed in to it.
+type ProgramState = Literal["missing", "signed-out", "signed-in"]
 
 
 class ModelProviderView(BaseModel):
@@ -158,3 +162,28 @@ class ModelKeyUseSubscriptionParams(Keyed):
 
 class ModelKeyLeaveSubscriptionParams(Keyed):
     model_config = ConfigDict(extra="forbid")
+
+
+class ModelKeyProgramsParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class SubscriptionProgramView(BaseModel):
+    """A subscription's program on the engine's computer, as the program itself says, and the
+    commands the user runs there: the one that installs it, and the one that signs it in with no
+    browser on that computer."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    state: ProgramState
+    install: str
+    sign_in: str
+
+
+class ModelKeyProgramsView(BaseModel):
+    """Claude Code, for the Claude subscription, and Codex, for ChatGPT's."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    claude: SubscriptionProgramView
+    chatgpt: SubscriptionProgramView
