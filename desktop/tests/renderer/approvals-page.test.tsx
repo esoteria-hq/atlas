@@ -511,6 +511,26 @@ describe("a card with the user's edits in it", () => {
   });
 });
 
+describe("an email's words being written", () => {
+  it("stay as written until a key pressed meanwhile has taken its click, then show as they'll arrive", async () => {
+    const { user } = await openApprovals();
+    const email = await openCard(user, EMAIL.summary);
+    await user.click(within(email).getByRole("textbox", { name: "Body" }));
+    const writing = () => email.querySelector("textarea[aria-label='Body']") !== null;
+    expect(writing()).toBe(true);
+    const key = within(email).getByRole("button", { name: "Add Cc" });
+    let writingAtClick: boolean | null = null;
+    key.addEventListener("click", () => {
+      writingAtClick = writing();
+    });
+
+    await user.click(key);
+
+    expect(writingAtClick).toBe(true);
+    await waitFor(() => expect(writing()).toBe(false));
+  });
+});
+
 describe("a spoken yes while the rep edits", () => {
   it("waits for their edits rather than sending the card as it was", async () => {
     const { user, engine } = await openApprovals();
