@@ -165,8 +165,17 @@ environments and secrets, and Stripe.
 
 The base maps to `stable/darwin/universal`, `stable/linux/x64`, `stable/linux/arm64`,
 `stable/win32/x64` and `stable/win32/arm64`. Each gets `latest-mac.yml`, `latest-linux.yml`, `latest-linux-arm64.yml`
-or `latest.yml`; payload names include version, commit and architecture, and each
-update has its `.blockmap`, so an update downloads only what changed. Macs update from the zip, so
+or `latest.yml`. An update payload is named by version, platform and architecture alone
+(`Atlas-X.Y.Z-win32-x64.exe`, `scripts/release-artifacts.mjs`), and the Mac zip and the Windows
+installer each have a `.blockmap` beside them, so an update downloads only the blocks that changed.
+For the running version's blocks electron-updater reads the blockmap it saved when it last tried a
+partial download, and only when it saved none fetches it by the new payload's name with the
+running version in place of the new one. With a commit in the name that file would exist in no
+release, so the first update after a Windows install, and a Mac's first two, would download
+whole. The commit stays in the manifest (`releaseName`), the package and the Mac DMG's name. An
+AppImage carries its blockmap inside it, so its name doesn't matter here. A Mac's first update
+after the DMG downloads whole whatever the names, as electron-updater keeps no zip until it has
+updated once; Windows keeps its installer from the start. Macs update from the zip, so
 `latest-mac.yml` lists the zip alone: the DMG is signed, then notarized by Apple and its ticket
 stapled in after the build, which changes its bytes, and `release.json` names it with its digest
 for the publisher to check. The publisher
@@ -177,7 +186,9 @@ next, and last copies the Mac DMG to `stable/darwin/universal/Atlas-latest.dmg` 
 `Atlas.AppImage`) and each Windows installer to `stable/win32/<arch>/Atlas-latest.exe` (saved
 as `Atlas.exe`). The DMG's is the fixed address esoteria.ai's Download for Mac button and the server's download
 page (`/download`, `atlas.gateway.downloads`) link, always the newest. Existing payloads
-cannot change bytes; existing versions cannot change commit; stable cannot go backwards.
+cannot change bytes; existing versions cannot change commit; stable cannot go backwards. As a
+payload's name holds no commit, a version once uploaded, even by a promotion that failed before
+its manifest, is built again only from the same files: another build takes a new version.
 CloudFront must respect `no-cache,max-age=0` for manifests (minimum TTL zero); payloads may cache
 for a year. Public artifacts contain desktop code only, never profile data or engine secrets.
 

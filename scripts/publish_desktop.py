@@ -218,7 +218,9 @@ def plan_release(root: Path, commit: str, targets: tuple[Target, ...] = MACS) ->
         metadata = yaml.safe_load(manifest.read_text())
         if (metadata["version"], metadata["releaseName"]) != (release_version, commit):
             raise ValueError("manifest identity differs from the signed package identity")
-        prefix = f"Atlas-{release_version}-{commit[:12]}-{platform}-{arch}."
+        # Named as scripts/release-artifacts.mjs says: electron-updater finds the running version's
+        # blockmap by this name with its version in place of this one.
+        prefix = f"Atlas-{release_version}-{platform}-{arch}."
         listed: list[Path] = []
         for item in metadata["files"]:
             name = item["url"]
@@ -233,7 +235,8 @@ def plan_release(root: Path, commit: str, targets: tuple[Target, ...] = MACS) ->
         # Each payload's blockmap: `.zip.blockmap`, `.exe.blockmap`, `.AppImage.blockmap`.
         listed += sorted(directory.glob(prefix + "*.blockmap"))
         if platform == "darwin":
-            listed.append(_notarized_dmg(directory, stamp, prefix))
+            dmg = f"Atlas-{release_version}-{commit[:12]}-{platform}-{arch}.dmg"
+            listed.append(_notarized_dmg(directory, stamp, dmg))
         key = f"stable/{platform}/{arch}"
         payloads.extend(Upload(path, f"{key}/{path.name}", digest(path)) for path in listed)
         signature = None
@@ -251,7 +254,7 @@ def plan_release(root: Path, commit: str, targets: tuple[Target, ...] = MACS) ->
     return ReleasePlan(release_version, commit, payloads, manifests, latest)
 
 
-def _notarized_dmg(directory: Path, stamp: dict[str, Any], prefix: str) -> Path:
+def _notarized_dmg(directory: Path, stamp: dict[str, Any], expected: str) -> Path:
     """The Mac's DMG as Apple notarized it: stapled after the build, so it is no update payload
     and the manifest doesn't list it; release.json names it with its digest instead."""
     installer = stamp.get("installer")
@@ -259,7 +262,7 @@ def _notarized_dmg(directory: Path, stamp: dict[str, Any], prefix: str) -> Path:
         raise ValueError("missing the notarized installer in release.json")
     named = cast(dict[str, Any], installer)
     name = str(named.get("name", ""))
-    if Path(name).name != name or not name.startswith(prefix) or not name.endswith(".dmg"):
+    if name != expected:
         raise ValueError("the installer must use its immutable artifact name")
     path = directory / name
     if not path.exists():
