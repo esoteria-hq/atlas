@@ -3,6 +3,8 @@ a change, and a Drive file must be one Drive tells Atlas of."""
 
 import sqlite3
 
+import httpx
+
 from atlas.api.contracts.routines import EventTrigger, RoutineTrigger
 from atlas.connections import files
 from atlas.connections.reach import Using, reach_by_id
@@ -26,6 +28,10 @@ async def drive_file_heard(using: Using, trigger: RoutineTrigger) -> None:
         return
     try:
         await files.item(reach, trigger.resource)
+    except httpx.HTTPError as error:
+        raise ValueError(
+            f"Atlas couldn't look at the file in Google Drive just now: {error}"
+        ) from None
     except ProviderError as error:
         if error.kind != "not_found":
             raise ValueError(
