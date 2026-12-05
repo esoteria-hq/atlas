@@ -18,6 +18,7 @@ import {
   screen,
   session,
   shell,
+  webContents,
 } from "electron";
 import { microphoneStatus } from "./mic-ask";
 import { bindCapsule } from "./capsule-actions";
@@ -27,6 +28,7 @@ import { atlasHome } from "./atlas-home";
 import { answerClipboard } from "./clipboard-text";
 import { clearLogFile, logWindow, startLogFile } from "./log-file";
 import { keepMainAlive } from "./main-faults";
+import { reloadOnNetworkRestart } from "./network-restart";
 import { announcer } from "./announcer";
 import { CapsuleWindow } from "./capsule";
 import { answerCapsuleRecordings, capsuleRecordings } from "./capsule-recordings";
@@ -152,6 +154,11 @@ function startAtlas(): void {
     if (reason !== "clean-exit")
       console.warn(`[main] ${type} process died (${reason}, ${exitCode})`);
   });
+  reloadOnNetworkRestart(
+    app,
+    () => webContents.getAllWebContents(),
+    (line) => console.warn(line),
+  );
 
   // A start that fails (main throws below, the main window's page won't load, never mounts or
   // keeps dying as it opens) shows the could-not-start window instead of nothing.
