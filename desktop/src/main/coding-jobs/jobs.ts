@@ -322,8 +322,6 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
     };
     kept.told = false;
     keep(kept);
-    // Nothing of the job runs now: its process and what it left working ended with its last turn.
-    removeTemp(tempOf(kept.job_id));
     live.delete(kept.job_id);
     tokens.delete(kept.job_id);
     secrets.delete(kept.job_id);
@@ -747,11 +745,13 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
           : events;
         return read(openCodeEntries(messages));
       },
-      // Deleted: a job still working stopped first.
+      // Deleted, its temporary folder with it: a job still working stopped first.
       "coding.remove": async ({ job_id }) => {
         const state = live.get(job_id);
         if (state) await halt(state, "stopped");
-        return { job_id, removed: await removeJob(run, root, job_id, read(job_id)?.project) };
+        const removed = await removeJob(run, root, job_id, read(job_id)?.project);
+        removeTemp(tempOf(job_id));
+        return { job_id, removed };
       },
     },
     tellAgain: () => {
@@ -778,14 +778,15 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
           }
         }
         stopStraysNow(placesOf(state.kept.job_id));
-        removeTemp(tempOf(state.kept.job_id));
       }
     },
     clearAway: () => {
       const working = (jobId: string) => live.has(jobId);
-      clearing ??= clearDoneSideCopies({ jobs: root, read, working, run }).finally(() => {
-        clearing = null;
-      });
+      clearing ??= clearDoneSideCopies({ jobs: root, read, working, run, temp: tempOf }).finally(
+        () => {
+          clearing = null;
+        },
+      );
       return clearing;
     },
   };

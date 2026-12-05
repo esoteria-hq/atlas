@@ -7,12 +7,14 @@ from typing import Any
 
 import pytest
 
+from atlas import files_computer
 from atlas.api.auto_review_views import auto_review_block, auto_review_title
 from atlas.api.card_views import cards_viewed
 from atlas.store import approvals, routines
 from atlas.store.approvals import Card
 from atlas.store.db import connect
 from atlas.store.sessions import create_session
+from tests.api.rpc import Rpc
 
 
 def _card(tool: str, arguments: dict[str, Any], **more: Any) -> Card:
@@ -125,6 +127,87 @@ def test_the_newly_checked_tools_say_what_they_do_and_where(
 
     assert auto_review_title(card) == title
     assert block is not None and block.app == app
+
+
+@pytest.mark.parametrize(
+    ("platform", "tool", "arguments", "title"),
+    [
+        (
+            None,
+            "RunComputerCommand",
+            {"command": "echo hi > ~/Documents/hi.txt", "cwd": "~", "device_id": "mac-1"},
+            "Allow Atlas to run a command on your Mac?",
+        ),
+        (
+            "windows",
+            "RunComputerCommand",
+            {"command": "echo hi > hi.txt", "device_id": "pc-1"},
+            "Allow Atlas to run a command on your PC?",
+        ),
+        (
+            None,
+            "CodingAgent",
+            {
+                "action": "launch",
+                "where": "mac",
+                "device_id": "mac-1",
+                "prompt": "Add a CSV export",
+            },
+            "Allow Atlas to start a coding job on your Mac?",
+        ),
+        (
+            None,
+            "CodingAgent",
+            {"action": "launch", "repo": "acme/billing", "prompt": "Add a CSV export"},
+            "Allow Atlas to start a coding job on your cloud computer?",
+        ),
+    ],
+)
+def test_work_on_the_users_computer_says_what_it_does_there(
+    rpc: Rpc, platform: str | None, tool: str, arguments: dict[str, Any], title: str
+) -> None:
+    files_computer.engine_reads_on(platform)
+    with closing(connect()) as database:
+        create_session(database, "session-1", source="chat", model="gpt-6-luna", now=0)
+        approvals.create_card(
+            database,
+            session_id="session-1",
+            tool_call_id="call-1",
+            connection_id=None,
+            account="the user's computer",
+            kind="auto_review.action",
+            payload={
+                "tool": tool,
+                "arguments": arguments,
+                "reason": "Your Ask first rule asks before this.",
+                "rule": None,
+                "review_failed": False,
+                "holds": None,
+                "evidence": None,
+                "context": None,
+                "device_id": None,
+            },
+            summary="",
+            now=0,
+        )
+
+    [card] = rpc.call("approval.list")["cards"]
+
+    assert card["heading"] == title
+
+
+def test_a_command_on_the_users_computer_shows_the_command_and_its_folder_never_an_id() -> None:
+    # Its card once listed "Device id cc2a6055-…" and "Cwd ~" under the command.
+    arguments = {"command": "echo hi > hi.txt", "cwd": "~/code/billing", "timeout": 60}
+    card = _card("RunComputerCommand", {**arguments, "device_id": "cc2a6055-f7cd"})
+
+    block = auto_review_block(card)
+
+    assert block is not None
+    assert [(line.label, line.value) for line in block.lines] == [
+        ("Command", "echo hi > hi.txt"),
+        ("Folder", "~/code/billing"),
+    ]
 
 
 @pytest.mark.parametrize(

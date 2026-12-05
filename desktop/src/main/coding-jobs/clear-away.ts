@@ -1,16 +1,17 @@
 // A coding job's folder on this Mac cleared away: all of it when the job is deleted
-// (`coding.remove`), and only a Project folder job's side copy once the job finished and the
-// branch it ended on is done, so side copies don't pile up and the user can delete the branch
-// (git refuses to delete a branch a worktree has checked out). The branch itself is never deleted, and a working
-// job's side copy never goes. Removal never follows a link the job planted. git runs on the
-// project out of the box with no hook and no file system monitor (`GIT`), from the project's own
-// git folder as the job's record keeps it, never through the side copy's `.git` file, which the
-// job may have rewritten; the project's git is told the side copy is gone with `git worktree
-// prune` (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
+// (`coding.remove`), and only a Project folder job's side copy and temporary folder once the job
+// finished and the branch it ended on is done, so they don't pile up and the user can delete the
+// branch (git refuses to delete a branch a worktree has checked out). The branch itself is never
+// deleted, and a working job's side copy never goes. Removal never follows a link the job planted.
+// git runs on the project out of the box with no hook and no file system monitor (`GIT`), from the
+// project's own git folder as the job's record keeps it, never through the side copy's `.git`
+// file, which the job may have rewritten; the project's git is told the side copy is gone with
+// `git worktree prune`
+// (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
 import { existsSync, lstatSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { DeviceRefused } from "../device/asks";
-import { REPOSITORY } from "./box";
+import { REPOSITORY, removeTemp } from "./box";
 import { quoted } from "./programs";
 import type { Run } from "./push";
 import { GIT, type SideCopy } from "./side-copy";
@@ -65,10 +66,13 @@ export interface ClearAwayPorts {
   working(jobId: string): boolean;
   /** The user's own shell, outside the box. */
   run: Run;
+  /** The job's own temporary folder (`jobTemp`). */
+  temp(jobId: string): string;
 }
 
-/** Clears away the side copy of each finished Project folder job whose branch is done,
- * keeping its record and transcript; one that fails is logged and tried again the next time. */
+/** Clears away the side copy and temporary folder of each finished Project folder job whose
+ * branch is done, keeping its record and transcript; one that fails is logged and tried again the
+ * next time. */
 export async function clearDoneSideCopies(ports: ClearAwayPorts): Promise<void> {
   if (!existsSync(ports.jobs)) return;
   for (const name of readdirSync(ports.jobs)) {
@@ -89,6 +93,7 @@ async function clearIfDone(ports: ClearAwayPorts, kept: Kept, project: SideCopy)
     // Checked again with nothing awaited before the removal: a follow-up may have started it.
     if (done === null || ports.working(kept.job_id)) return;
     rmSync(side, { recursive: true, force: true });
+    removeTemp(ports.temp(kept.job_id));
     console.info(`[coding-jobs] ${kept.job_id}: cleared away its side copy (${done})`);
   } else if (project.admin === null || lstatOrNull(project.admin) === null) {
     return;

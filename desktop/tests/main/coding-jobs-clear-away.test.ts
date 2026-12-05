@@ -47,12 +47,13 @@ function worktrees(project: string): string[] {
 
 describe("a finished Project folder job's side copy when Atlas starts", { timeout: 30_000 }, () => {
   it("goes once its Work branch is merged into the project, the branch and the job's record staying", async () => {
-    const { project, folder, side, restarted } = await finished("commit", "none");
+    const { project, folder, side, temps, restarted } = await finished("commit", "none");
     git(project, "merge", "--quiet", "--ff-only", BRANCH);
 
     await restarted();
 
     expect(existsSync(side)).toBe(false);
+    expect(existsSync(join(temps, "atlas-0123456789ab"))).toBe(false);
     expect(worktrees(project)).toHaveLength(1);
     expect(git(project, "rev-parse", "--verify", BRANCH)).toBe(git(project, "rev-parse", "main"));
     expect(existsSync(join(folder, "job.json"))).toBe(true);
@@ -209,13 +210,15 @@ describe("a finished Project folder job's side copy when Atlas starts", { timeou
 });
 
 describe("a coding job deleted on this Mac (coding.remove)", { timeout: 30_000 }, () => {
-  it("removes its folder and its side copy, the project's git told so, its Work branch staying", async () => {
-    const { project, folder, runner, ended } = await finished("commit", "none");
+  it("removes its folder, its temporary folder and its side copy, the project's git told so, its Work branch staying", async () => {
+    const { project, folder, temps, runner, ended } = await finished("commit", "none");
+    expect(existsSync(join(temps, "atlas-0123456789ab"))).toBe(true);
 
     const removed = await runner.handlers["coding.remove"]({ job_id: JOB });
 
     expect(removed).toEqual({ job_id: JOB, removed: true });
     expect(existsSync(folder)).toBe(false);
+    expect(existsSync(join(temps, "atlas-0123456789ab"))).toBe(false);
     expect(worktrees(project)).toHaveLength(1);
     expect(git(project, "rev-parse", "--verify", BRANCH)).toBe(ended[0]?.commits?.[0]?.sha);
     git(project, "branch", "--quiet", "-D", BRANCH);
@@ -230,14 +233,15 @@ describe("a coding job deleted on this Mac (coding.remove)", { timeout: 30_000 }
     expect(again).toEqual({ job_id: JOB, removed: false });
   });
 
-  it("removes a cloned Repository's job folder", async () => {
-    const { home, runner, ended } = mac();
+  it("removes a cloned Repository's job folder and its temporary folder", async () => {
+    const { home, temps, runner, ended } = mac();
     await runner.handlers["coding.start"](START);
     await until(() => ended.length === 1);
 
     await runner.handlers["coding.remove"]({ job_id: JOB });
 
     expect(existsSync(join(home, "Atlas", "coding-jobs", JOB))).toBe(false);
+    expect(existsSync(join(temps, "atlas-0123456789ab"))).toBe(false);
   });
 
   it("stops a job still working first", async () => {
