@@ -235,7 +235,7 @@ class Teaching:
     def status(self, request: TeachingRequest) -> TeachingCapture:
         """Retained status never allocates a display or restarts observation."""
         record = self._read(request.id, request.task_id)
-        if record["status"] == "recording" and request.id not in self._jobs:
+        if self._recorder_died(request.id, record):
             record.update(
                 status="captured",
                 partial=True,
@@ -314,15 +314,23 @@ class Teaching:
             if json.loads(path.read_text())["status"] == "recording":
                 await self._discard(path.parent, STOPPED, give_back=True)
 
-    async def _stop_recorder(self, folder: Path) -> None:
+    def _recorder_died(self, identity: str, record: dict[str, Any]) -> bool:
+        """Still marked recording with no recorder: one that ended without saving how
+        (`_wrap_up` failed). Settled as it is read, since that happens while the service runs."""
+        return record["status"] == "recording" and identity not in self._jobs
+
+    async def _stop_recorder(self, folder: Path) -> bool:
+        """Whether it was still recording, read before the recorder's own wrap-up saves it as
+        captured."""
+        recording = json.loads((folder / "state.json").read_text())["status"] == "recording"
         if identity := next((i for i in self._jobs if self._folder(i) == folder), None):
             job = self._jobs[identity]
             job.cancel()
             await asyncio.gather(job, return_exceptions=True)
+        return recording
 
     async def _discard(self, folder: Path, detail: str | None = None, *, give_back: bool) -> None:
-        unfinished = json.loads((folder / "state.json").read_text())["status"] == "recording"
-        await self._stop_recorder(folder)
+        unfinished = await self._stop_recorder(folder)
         self._discarded(folder, detail, give_back=give_back and unfinished)
 
     def _discarded(self, folder: Path, detail: str | None, *, give_back: bool) -> None:
@@ -340,13 +348,8 @@ class Teaching:
             record.update(partial=True, detail=detail)
         _write(path, record)
         if give_back:
-            self._give_back(record)
-
-    def _give_back(self, record: dict[str, Any]) -> None:
-        control = self._browsers.control(record["task_id"])
-        held_since_start = control.epoch == record.get("control_epoch")
-        if control.holder == "rep" and held_since_start:  # allow-word: rep - the service's word
-            control.hand_back()
+            control = self._browsers.control(record["task_id"])
+            control.hand_back_if_unchanged(record.get("control_epoch"))
 
 
 def how_it_ended(deadline: float, now: float) -> dict[str, Any]:

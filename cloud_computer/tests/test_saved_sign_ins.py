@@ -390,7 +390,7 @@ def test_a_take_over_on_a_page_with_no_site_holds_the_first_site_its_page_shows(
             return True
 
     async def check() -> tuple[bool, bool, bool, bool]:
-        await holds.take_over("signing-in", "", held=lambda: None)
+        await holds.take_over("signing-in", "", once_held=lambda: None)
         before = await held_on("https://portal.example/account")
         shown["signing-in"] = "https://portal.example/login"
         after = await held_on("https://portal.example/account")
@@ -416,7 +416,7 @@ def test_take_over_also_holds_sites_the_user_navigates_to(tmp_path: Path, starte
 
     async def check() -> None:
         nonlocal holds
-        await holds.take_over("signing-in", started_on, held=lambda: None)
+        await holds.take_over("signing-in", started_on, once_held=lambda: None)
         assert await held_on("https://portal.example/account")
         shown["signing-in"] = "https://identity.example/login"
         assert await held_on("https://identity.example/account")
@@ -473,7 +473,9 @@ def test_a_hold_covers_the_site_however_its_address_writes_the_port(tmp_path: Pa
             return True
 
     async def check() -> tuple[bool, bool, bool]:
-        await holds.take_over("signing-in", "https://portal.example:443/login", held=lambda: None)
+        await holds.take_over(
+            "signing-in", "https://portal.example:443/login", once_held=lambda: None
+        )
         return (
             await held_on("https://portal.example/account"),
             await held_on("https://portal.example:8443/account"),
@@ -488,16 +490,20 @@ def test_a_take_over_interrupts_input_only_once_its_hold_is_placed(tmp_path: Pat
     interrupted: list[str] = []
 
     async def check() -> None:
-        await holds.take_over("signing-in", "https://portal.example/login", held=lambda: None)
+        await holds.take_over("signing-in", "https://portal.example/login", once_held=lambda: None)
         with pytest.raises(DisplayBusy):
             await holds.take_over(
-                "working", "https://portal.example/account", held=lambda: interrupted.append("w")
+                "working",
+                "https://portal.example/account",
+                once_held=lambda: interrupted.append("w"),
             )
         assert interrupted == []
         async with holds.writer("https://crm.example/notes"):
             waiting = asyncio.create_task(
                 holds.take_over(
-                    "working", "https://crm.example/notes", held=lambda: interrupted.append("w")
+                    "working",
+                    "https://crm.example/notes",
+                    once_held=lambda: interrupted.append("w"),
                 )
             )
             await asyncio.sleep(0.1)

@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from cloud_computer import keys
 from cloud_computer.activity import Activity
 from cloud_computer.browser import BrowserRefusal
-from cloud_computer.browsers import Browsers
+from cloud_computer.browsers import Browsers, OwnedBrowser
 from cloud_computer.computer import Computer
 from cloud_computer.contracts import (
     ControlState,
@@ -111,7 +111,7 @@ def add_screen_routes(app: FastAPI, service: ScreenService, key_hash: str) -> No
         if service.this_computer:
             service.this_computer.check_screen()
         hold = await service.site_holds.take_over(
-            task_id, service.browsers.page_url(task_id), held=control.interrupt
+            task_id, service.browsers.page_url(task_id), once_held=control.interrupt
         )
         try:
             await service.teaching.stop_task(task_id, "Private Take over stopped teaching.")
@@ -151,11 +151,22 @@ async def _kept_from_the_user(
     service: ScreenService, task_id: str | None, *, checked: bool
 ) -> None:
     async with service.browsers.select(task_id) as owner, owner.mutex:
-        if service.this_computer and not owner.browser.running:
+        if _window_closed_by_the_user(service, owner):
             return
         if checked:
-            await owner.browser.check_capture()
-            if owner.display is not None:
-                await service.computer.verify_surface(owner.display)
+            await _holds_no_private_field(service, owner)
         await owner.browser.save_sign_ins()
         await owner.browser.managers.save(theirs=True)
+
+
+def _window_closed_by_the_user(service: ScreenService, owner: OwnedBrowser) -> bool:
+    """On the user's own computer, a window the user closed left no page to check or read: its
+    sign-ins were written back as they changed (`Browsers.keep_saving_sign_ins`)."""
+    return service.this_computer is not None and not owner.browser.running
+
+
+async def _holds_no_private_field(service: ScreenService, owner: OwnedBrowser) -> None:
+    """A declined Hand back (the user's Skip) leaves this check to every later read."""
+    await owner.browser.check_capture()
+    if owner.display is not None:
+        await service.computer.verify_surface(owner.display)
