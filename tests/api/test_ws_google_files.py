@@ -153,6 +153,18 @@ def test_an_existing_private_doc_is_edited_without_an_approval_card(
     assert edited.body == GUARDED_EDIT
 
 
+def test_a_requested_edit_of_the_users_own_doc_drive_hides_runs_as_any_requested_edit(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
+) -> None:
+    fake_google.drive(REP).add(DriveFile(DOC, "Plan", GOOGLE_DOC, given_to_atlas=False))
+
+    _, events = run_calls(fake_openai, rpc, edit_doc("call-1"))
+
+    assert cards(events) == []
+    assert [c.url.path for c in fake_google.calls(DOCS)] == [EDIT]
+    assert [c.url.path for c in fake_google.calls("www.googleapis.com")] == []
+
+
 def test_a_completed_document_edit_cannot_repeat_with_a_new_call_id(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
 ) -> None:
