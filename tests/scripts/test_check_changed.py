@@ -1,5 +1,5 @@
 """A push runs what CI's pull request run would check of its change, the part that fits a push
-(ci_changes.push_plan), and stops when one fails."""
+(ci_jobs.push_plan), and stops when one fails."""
 
 import os
 import shutil
@@ -17,7 +17,7 @@ COPIED = (
     ".githooks/pre-commit",
     ".githooks/pre-push",
     "hk.pkl",
-    "scripts/ci_changes.py",
+    "scripts/ci_jobs.py",
     "scripts/check",
     "scripts/check_changed.py",
     "scripts/check_changes.py",

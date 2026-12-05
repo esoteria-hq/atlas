@@ -6,7 +6,8 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from ci_changes import JOBS, SUITES, jobs_for, main, suites_for
+from ci_changes import SUITES, main, suites_for
+from ci_jobs import JOBS, jobs_for
 
 EVERY_JOB = dict.fromkeys(JOBS, True)
 EVERY_TEST_JOB = EVERY_JOB | {"formal": False}

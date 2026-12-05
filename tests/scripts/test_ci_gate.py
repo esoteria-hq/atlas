@@ -7,7 +7,8 @@ from typing import Any
 
 import pytest
 import yaml
-from ci_changes import JOBS, SUITES
+from ci_changes import SUITES
+from ci_jobs import JOBS
 from release import ROOT
 
 
