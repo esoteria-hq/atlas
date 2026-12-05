@@ -1,22 +1,22 @@
 {
-  "sync": "96fd3b2ad3c68cf7b21e17e151323207c85b2e64",
+  "sync": "a74e01c37bc43be7df37baf6c1e57f1f250d09d8",
   "covers": {
     "atlas/store/lifecycles.py": {
-      "*": "facc0a18d4607b92"
+      "*": "33a0ab36097260f2"
     },
     "atlas/store/lifecycle.py": {
-      "Lifecycle.sources": "400fdaaf602c5e7d",
-      "Lifecycle.move": "dc1f9449c4846da9"
+      "Lifecycle.sources": "9d75b7ea7626c184",
+      "Lifecycle.move": "e92567c9983fa42b"
     },
     "atlas/store/tasks.py": {
-      "claim": "bb7ef48d2ba4eb00",
+      "claim": "a13b60a296125bfa",
       "owned": "7e010f6940255754",
       "same_execution": "3ae3ab5bf1c13c45",
       "heartbeat": "5cbbd3cfda5f63de",
-      "finish": "9db6f3e2f3e250b9",
+      "finish": "f4c5fc8bf8f28b14",
       "fail": "52d29832ae83030c",
-      "stop": "6add3b282e0ba3d7",
-      "continue_task": "5f54725e1c5b0bd6",
+      "stop": "fd18467ddcca2a19",
+      "continue_task": "c32158f4505f0e6b",
       "requeue": "fa401a146beb2eac"
     },
     "atlas/store/task_suspension.py": {
@@ -24,12 +24,12 @@
       "stops_at_its_turn": "306dcb0a37b3ce19"
     },
     "atlas/store/runs.py": {
-      "begin": "594ed4a3c43d6d70",
-      "end": "ee7c6be751143407",
+      "begin": "f1d47c7073f68f31",
+      "end": "449e09d216b6af6d",
       "left_going": "d7f39e8f2701b35a"
     },
     "atlas/store/action_reviews.py": {
-      "settle": "9c019bfafc65f000"
+      "settle": "43f463ba56d8dc75"
     },
     "atlas/harness/run_record.py": {
       "ended": "b71fd8116e843eb4",

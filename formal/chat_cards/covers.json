@@ -1,5 +1,5 @@
 {
-  "sync": "96fd3b2ad3c68cf7b21e17e151323207c85b2e64",
+  "sync": "a74e01c37bc43be7df37baf6c1e57f1f250d09d8",
   "covers": {
     "atlas/api/approval_cards.py": {
       "ApprovalDesk.decide": "648843b317df916c",
@@ -26,36 +26,36 @@
       "take_in_message": "9e8bc841a9f9fd4d"
     },
     "atlas/store/approvals.py": {
-      "start_sending": "a320e07c99c13ea3",
-      "dismiss": "3be6628e33a07f02",
-      "undismiss": "2368549c110a0306",
-      "finish": "2151231c4df96890",
-      "wait_again": "e6b3954600369343",
-      "settle_unknown": "7076e266be825838",
-      "settle_interrupted": "2ece07976c194da3",
-      "take_outcomes": "e6393277f2c4bd83",
-      "heard": "a5b2d5fa46dbc7c0",
-      "unheard": "3b0e31fb2dbb1bca"
+      "start_sending": "61c53c4c67f50080",
+      "dismiss": "5de99a93e3382e49",
+      "undismiss": "b41a6ccdec22c03a",
+      "finish": "5415a691b961e341",
+      "wait_again": "b59c4e82873abc5f",
+      "settle_unknown": "efd72ffe0c169f95",
+      "settle_interrupted": "6c1a43f39ce9dc16",
+      "take_outcomes": "cd7cdfe3af9c8ae2",
+      "heard": "77ddb05518196e76",
+      "unheard": "8a2d08d9c4d50051"
     },
     "atlas/store/failed_cards.py": {
-      "*": "84ea0195d1605c57"
+      "*": "d65e519aabe60294"
     },
     "atlas/store/action_reviews.py": {
-      "resolve": "3ca0fdb7649fcbe8"
+      "resolve": "b5688dba1ebab987"
     },
     "atlas/approvals/approvals.py": {
-      "approve": "fb5ce18d303cdb78",
-      "dismiss": "da83481bb91a69ab",
-      "settle_interrupted": "93a2b20eca762ad2",
-      "interrupted": "435346d559637593"
+      "approve": "eadaacc75e75cddd",
+      "dismiss": "ddc051ba26beb37c",
+      "settle_interrupted": "d40b29f3d15dea3f",
+      "interrupted": "0eabb4f647a4ed44"
     },
     "atlas/approvals/carrying.py": {
-      "finish": "81c90072f9283c49"
+      "finish": "7fc05f505ecdc182"
     },
     "atlas/approvals/checked_sends.py": {
-      "before_trying": "0d71d2f62ff3633b",
-      "settle_by_looking": "1f07f903f219c6dd",
-      "lookable": "bba806c7830e22cd"
+      "before_trying": "a302c9c324f6630f",
+      "settle_by_looking": "a15260207178adc5",
+      "lookable": "88b04b090b2949ce"
     },
     "atlas/harness/conversation_notes.py": {
       "write": "740125897ec0e727"

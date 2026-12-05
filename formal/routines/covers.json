@@ -1,11 +1,11 @@
 {
-  "sync": "96fd3b2ad3c68cf7b21e17e151323207c85b2e64",
+  "sync": "a74e01c37bc43be7df37baf6c1e57f1f250d09d8",
   "covers": {
     "atlas/store/routine_states.py": {
-      "*": "3b8589e8298d7911"
+      "*": "a2903d5ba73b9986"
     },
     "atlas/store/routines.py": {
-      "blocked": "47cb2a7cdf205648",
+      "blocked": "70f5756a7467825a",
       "active": "cbcdd0c32fe72596",
       "unfinished": "552864f56f527b54",
       "attachable": "7b3ba83f3c440a62"
@@ -26,9 +26,9 @@
     "atlas/store/routine_automation.py": {
       "stop_tree": "f715aa00f0d8f61a",
       "stop_routine": "1299b3676ed967bd",
-      "stop_occurrences": "e7f64d4e19054a2b",
+      "stop_occurrences": "e65d2e36d61e79b0",
       "pause_tree": "c7def4fe043d8657",
-      "resume_tree": "01790bab46c42096"
+      "resume_tree": "43170d89d513880a"
     },
     "atlas/api/task_recovery.py": {
       "_take_up": "471673aae222c364",
@@ -39,9 +39,9 @@
       "current": "27bacdeeb0916cfb"
     },
     "atlas/store/tasks.py": {
-      "claim": "bb7ef48d2ba4eb00",
-      "stop": "6add3b282e0ba3d7",
-      "continue_task": "5f54725e1c5b0bd6"
+      "claim": "a13b60a296125bfa",
+      "stop": "fd18467ddcca2a19",
+      "continue_task": "c32158f4505f0e6b"
     },
     "atlas/api/task_methods.py": {
       "continue_task": "13f9a3d3c79fedc2"
@@ -50,7 +50,7 @@
       "wake": "20516cd92e3a4a5b"
     },
     "atlas/store/open_item_routines.py": {
-      "stop_for": "ab6d1f53353f3872"
+      "stop_for": "63563091425e037c"
     },
     "atlas/api/routine_edits.py": {
       "synchronize": "2d67487dcdc4ca39"
