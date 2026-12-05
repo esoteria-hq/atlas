@@ -1,4 +1,4 @@
-// An area's account (FIX-SPEC-R6 S5, R162, R182): R23's Atlas line, orb still, with up to two
+// An area's account (FIX-SPEC-R6 S5, R162, R182): R23's Atlas line, with no orb, with up to two
 // sentences, then the money S23 places here: each book's dot, word and figure as Home's money line
 // draws them, then the basis words Home uses, lower case. With a sentence of the area's own, R19's
 // cue follows (`Hold ⌥ Space and ask “…”`): hidden while a card is lit, and moved whole to a line

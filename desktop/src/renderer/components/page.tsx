@@ -9,6 +9,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
   type Ref,
+  use,
   useEffect,
   useId,
   useRef,
@@ -19,6 +20,7 @@ import { useSomethingLit } from "../store/lit-card";
 import { useKeysWait } from "../store/reach";
 import type { SaidAs } from "../store/say";
 import { Icon, type IconName } from "./icon";
+import { WithoutLight } from "./lit-card";
 import { Orb } from "./orb/Orb";
 import { ComposeKeycaps, SayingBars, useSaid } from "./say";
 import { Button } from "./ui/button";
@@ -168,7 +170,7 @@ export interface LineExample {
 
 /** What Atlas noticed here, in one sentence beside its orb, with at most two moves. With `ask`,
  * the orb and the sentence are a key to the page's ask. With `example`, the line's right end
- * offers that sentence in the cue's place. */
+ * offers that sentence in the cue's place. On a Work page (`WithoutLight`) the line has no orb. */
 export function AtlasLine({
   text,
   acts = [],
@@ -204,13 +206,16 @@ export function AtlasLine({
     <div className="min-w-0 grow basis-auto text-body text-ink [&_span]:text-ink-3">{text}</div>
   );
   const cue = example && <LineExampleCue example={example} />;
+  const plain = use(WithoutLight);
   if (!ask) {
     return (
       <div className="@container flex min-h-12 items-start gap-3">
         {/* The orb stays beside the sentence's first line, its centre on that line's centre. */}
-        <span className="flex-none self-start pt-3">
-          <Orb size={24} />
-        </span>
+        {!plain && (
+          <span className="flex-none self-start pt-3">
+            <Orb size={24} />
+          </span>
+        )}
         <div className={WORDS_BOX}>
           {said}
           {cue}
