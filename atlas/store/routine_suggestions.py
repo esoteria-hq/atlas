@@ -18,7 +18,15 @@ from atlas.store import rolodex_pages, routines, worth
 from atlas.store.connections import PROVIDER_NAMES, list_connections
 from atlas.store.db import transaction
 from atlas.store.rolodex_page_index import IndexedPage
-from atlas.store.rolodex_people import Deal, deals, outside, page_for_address, rep_addresses
+from atlas.store.rolodex_people import (
+    Deal,
+    deals,
+    last_in_touch,
+    outside,
+    page_for_address,
+    people_on,
+    rep_addresses,
+)
 from atlas.store.worth import Worth
 
 _DAY = 86_400.0
@@ -150,30 +158,17 @@ def _working_with(page: IndexedPage) -> bool:
     )
 
 
-def _people_on(deal: Deal, people: list[IndexedPage]) -> list[IndexedPage]:
-    """The deal's people, or everyone at its company when it names no one."""
-    named = [p for p in people if p.path in deal.people]
-    if named or deal.people:
-        return named
-    return [p for p in people if f"{p.top.get('company')}.md" == deal.company]
-
-
 def _deals_gone_cold(database: sqlite3.Connection, now: float) -> Found | None:
     """Open deals no one on them has been in touch about for `_QUIET_DAYS`, longest quiet first,
     each named with whoever on it was in touch last; the largest of them is what is at stake."""
     people = rolodex_pages.listed("person")
     quiet: list[tuple[Deal, IndexedPage, int]] = []
     for deal in deals():
-        if not deal.open:
+        touched = last_in_touch(deal, people) if deal.open else None
+        if touched is None:
             continue
-        touched = [
-            (days, page)
-            for page in _people_on(deal, people)
-            if (days := _days_since(page, now)) is not None
-        ]
-        if not touched:
-            continue
-        days, last = min(touched, key=lambda pair: pair[0])
+        last, day = touched
+        days = (_today(now) - day).days
         if days >= _QUIET_DAYS:
             quiet.append((deal, last, days))
     if not quiet:
@@ -439,7 +434,7 @@ def _renewals_closing_soon(database: sqlite3.Connection, now: float) -> Found | 
     )
     if not closing:
         return None
-    subjects = _subjects(p for _, deal in closing for p in _people_on(deal, people))
+    subjects = _subjects(p for _, deal in closing for p in people_on(deal, people))
     figure = _largest(worth.worth_of_deal(deal.key) for _, deal in closing)
     if len(closing) == 1:
         days, deal = closing[0]
