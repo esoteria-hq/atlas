@@ -1,6 +1,6 @@
 """`CodingAgent` action `sign_in`: the user's Codex signs in on the cloud computer once, by the
-device sign-in its command line offers (`codex login --device-auth`, ticket 01), which needs no
-browser on the machine."""
+device sign-in its command line offers (`codex login --device-auth`), which needs no browser on the
+machine."""
 
 import hashlib
 import json

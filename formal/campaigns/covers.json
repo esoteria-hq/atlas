@@ -1,5 +1,5 @@
 {
-  "sync": "96fd3b2ad3c68cf7b21e17e151323207c85b2e64",
+  "sync": "905c0693b896ea59cd27c2ba833f924b2879b752",
   "covers": {
     "atlas/store/campaign_lifecycles.py": {
       "*": "41b6da328c4f671b"
@@ -33,11 +33,11 @@
       "*": "84ea0195d1605c57"
     },
     "atlas/tools/campaign_execution.py": {
-      "run": "c3bf912adf6f7d00"
+      "run": "3799104f98753e4e"
     },
     "atlas/tools/campaign_send.py": {
       "send": "ba2e1999b6887e12",
-      "_deliver": "ff8904cd31e16146"
+      "_deliver": "120d922d78b2b449"
     },
     "atlas/tools/campaign_launch.py": {
       "_launch": "f4fe144cd4a0451b"

@@ -1,5 +1,5 @@
 {
-  "sync": "96fd3b2ad3c68cf7b21e17e151323207c85b2e64",
+  "sync": "905c0693b896ea59cd27c2ba833f924b2879b752",
   "covers": {
     "atlas/store/lifecycles.py": {
       "*": "facc0a18d4607b92"
@@ -33,20 +33,20 @@
     },
     "atlas/harness/run_record.py": {
       "ended": "b71fd8116e843eb4",
-      "_ended": "f9992dad893841fc",
-      "_ending": "ef6209e7baece006",
+      "_ended": "6bfd7eea8081d77f",
+      "_ending": "6d0f8437bff9fa08",
       "settle_interrupted": "1e40bdb5d44cfcc8"
     },
     "atlas/harness/task_endings.py": {
-      "lost": "f8406c0e9eb076ab",
-      "yielded": "25ab2a641087ac41",
-      "finished": "f57224ecd9e288b1"
+      "lost": "b5ccea6f7726506a",
+      "yielded": "5fabbd50466d780b",
+      "finished": "98b92458d8d3f263"
     },
     "atlas/harness/loop.py": {
-      "_turns": "9ee94f6aa81f7965"
+      "_turns": "b1815390643eb0a3"
     },
     "atlas/harness/agent.py": {
-      "Agent._task_events": "5c0b582df1f6e304"
+      "Agent._task_events": "74483b96a0d83d62"
     },
     "atlas/api/task_recovery.py": {
       "TaskRecovery.take_up_ready": "a4178af52d175754",

@@ -1,5 +1,5 @@
 {
-  "sync": "96fd3b2ad3c68cf7b21e17e151323207c85b2e64",
+  "sync": "905c0693b896ea59cd27c2ba833f924b2879b752",
   "covers": {
     "atlas/api/approval_cards.py": {
       "ApprovalDesk.decide": "648843b317df916c",
@@ -61,10 +61,10 @@
       "write": "740125897ec0e727"
     },
     "atlas/harness/loop.py": {
-      "_turns": "9ee94f6aa81f7965"
+      "_turns": "b1815390643eb0a3"
     },
     "atlas/harness/agent.py": {
-      "Agent._task_events": "5c0b582df1f6e304"
+      "Agent._task_events": "74483b96a0d83d62"
     }
   }
 }
