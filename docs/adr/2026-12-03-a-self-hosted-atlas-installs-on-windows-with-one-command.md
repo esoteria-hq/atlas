@@ -36,10 +36,12 @@ powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/eso
   installer downloads Microsoft's `vc_redist.x64.exe` from Microsoft
   (`https://aka.ms/vc14/vc_redist.x64.exe`) and doesn't run it. It takes `msvcp140.dll` and
   `msvcp140_1.dll` out of the bundle's x64 package and puts them in the install's Python folder,
-  where Windows looks before System32. The link always serves Microsoft's newest, so the bundle and
-  both files are checked for a signature that chains to Microsoft's root, and the files for version
-  14.40 or newer, instead of a pinned hash. A Python folder whose copy is older than that floor
-  gets a fresh one, so raising the floor updates every install.
+  where Windows looks before System32. The link always serves Microsoft's newest, so instead of a
+  pinned hash the bundle and both files are checked for a signature of their own that chains to
+  Microsoft's root. A Windows catalog chains there too, but it also vouches for third parties'
+  drivers. Each file is checked for its own name, Microsoft Corporation as its maker, and version
+  14.40 or newer. A Python folder missing either file, or holding one that fails the check, gets
+  fresh ones, so raising the floor updates every install.
 - **The code is GitHub's zip of the ref, not a git checkout.** GitHub serves any branch, tag or
   commit as a zip, and writes its commit into the zip. A folder (`-From`) is copied as it is.
   Fetching with the install's own git would take any git address, but it comes in with the

@@ -145,30 +145,30 @@ function Get-Packages {
   Get-Git
 }
 
-# The runtime files Python's home lacks, or holds older than the floor, put there from Microsoft's
-# download: Windows looks in the running program's own folder before System32, so every package's
-# library finds them, whether the PC has the runtime installed or not, and no admin rights are
-# needed. Python's own vcruntime140 files are kept.
+# The runtime files put from Microsoft's download into each Python home where either is missing,
+# isn't Microsoft's or is older than the floor: Windows looks in the running program's own folder
+# before System32, so every package's library finds them, whether the PC has the runtime installed
+# or not, and no admin rights are needed. Python's own vcruntime140 files are kept.
 function Add-VcRuntime {
   $homes = @(Get-ChildItem -Directory "$($script:InstallDir)\python" -ErrorAction SilentlyContinue |
     Where-Object { -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -and (Test-Path "$($_.FullName)\python.exe") })
   $lacking = @($homes | Where-Object {
-    $dll = "$($_.FullName)\msvcp140.dll"
-    -not (Test-Path $dll) -or (Get-FileVersion $dll) -lt $RuntimeFloor
+    $pythonHome = $_.FullName
+    @($RuntimeFiles | Where-Object { Get-RuntimeFileProblem "$pythonHome\$_" $RuntimeFloor }).Count -gt 0
   })
   if ($lacking.Count -eq 0) { return }
   $scratch = "$($script:InstallDir)\python\.fetching-runtime"
   Remove-Folder $scratch
   New-Folder $scratch
-  $problem = Get-VcRuntime $scratch
-  if ($problem) {
+  try {
+    $problem = Get-VcRuntime $scratch
+    if ($problem) { Fail 7 "couldn't get the Visual C++ runtime from Microsoft: $problem." }
+    foreach ($pythonHome in $lacking) {
+      foreach ($name in $RuntimeFiles) { Copy-Item -Force "$scratch\runtime\$name" $pythonHome.FullName }
+    }
+  } finally {
     Remove-Folder $scratch
-    Fail 7 "couldn't get the Visual C++ runtime from Microsoft: $problem."
   }
-  foreach ($pythonHome in $lacking) {
-    foreach ($name in $RuntimeFiles) { Copy-Item -Force "$scratch\runtime\$name" $pythonHome.FullName }
-  }
-  Remove-Folder $scratch
 }
 
 # Microsoft's redistributable downloaded into $Scratch and the runtime files taken out of it into
@@ -176,8 +176,9 @@ function Add-VcRuntime {
 # nothing once they are there, else what went wrong.
 function Get-VcRuntime([string]$Scratch) {
   $bundle = "$Scratch\vc_redist.x64.exe"
-  if (-not (Save-Download $RuntimeUrl $bundle)) { return "it didn't download from $RuntimeUrl" }
-  if (-not (Test-Microsoft $bundle)) { return "what $RuntimeUrl served isn't signed by Microsoft, so none of it was kept" }
+  $problem = Save-Runtime $bundle
+  if ($problem) { return $problem }
+  if (-not (Test-Microsoft $bundle)) { return "what $RuntimeUrl served doesn't carry Microsoft's signature, so none of it was kept" }
   Add-Log "Microsoft's redistributable $(Get-FileVersion $bundle) from $RuntimeUrl`n"
   $problem = Expand-Bundle $bundle "$Scratch\bundle"
   if ($problem) { return $problem }
@@ -190,11 +191,37 @@ function Get-VcRuntime([string]$Scratch) {
   return ""
 }
 
-# Why $Path isn't Microsoft's runtime file at $Floor or newer, or nothing when it is.
+# Microsoft's redistributable saved at $Path, or why not. Microsoft's address is https, so a
+# download that ends at plain http is refused before its signature is even read.
+function Save-Runtime([string]$Path) {
+  for ($try = 1; $try -le 3; $try++) {
+    try {
+      $response = [Net.WebRequest]::Create($RuntimeUrl).GetResponse()
+      try {
+        if ($response.ResponseUri.Scheme -eq "http") {
+          return "the download came from $($response.ResponseUri.AbsoluteUri), which isn't https, so none of it was kept"
+        }
+        $file = [IO.File]::Create($Path)
+        try { $response.GetResponseStream().CopyTo($file) } finally { $file.Dispose() }
+        return ""
+      } finally { $response.Close() }
+    } catch {
+      Add-Log "download of $RuntimeUrl, try $($try): $($_.Exception.Message)`n"
+    }
+  }
+  return "it didn't download from $RuntimeUrl"
+}
+
+# Why $Path isn't Microsoft's runtime file of its name at $Floor or newer, or nothing when it is.
+# The name and maker come from the file's version resource, which its signature covers.
 function Get-RuntimeFileProblem([string]$Path, [version]$Floor) {
   $name = Split-Path -Leaf $Path
   if (-not (Test-Path -LiteralPath $Path)) { return "Microsoft's redistributable has no $name" }
-  if (-not (Test-Microsoft $Path)) { return "the $name in Microsoft's redistributable isn't signed by Microsoft" }
+  if (-not (Test-Microsoft $Path)) { return "the $name in Microsoft's redistributable doesn't carry Microsoft's signature" }
+  $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($Path)
+  if ($info.OriginalFilename -ne $name -or $info.CompanyName -ne "Microsoft Corporation") {
+    return "the $name in Microsoft's redistributable is $($info.CompanyName)'s $($info.OriginalFilename)"
+  }
   $version = Get-FileVersion $Path
   if ($version -lt $Floor) { return "Microsoft's $name is $version, older than the $Floor Atlas needs" }
   return ""
@@ -206,11 +233,12 @@ function Get-FileVersion([string]$Path) {
   return New-Object Version $info.FileMajorPart, $info.FileMinorPart, $info.FileBuildPart, $info.FilePrivatePart
 }
 
-# Whether $Path carries a valid Authenticode signature that chains to one of Microsoft's roots.
+# Whether $Path carries in itself a valid Authenticode signature that chains to one of Microsoft's
+# roots. A Windows catalog chains there too, and vouches for third parties' drivers Windows ships.
 function Test-Microsoft([string]$Path) {
   $signature = Get-AuthenticodeSignature -LiteralPath $Path
-  if ($signature.Status -ne "Valid") {
-    Add-Log "$Path is not validly signed: $($signature.Status)`n"
+  if ($signature.Status -ne "Valid" -or $signature.SignatureType -ne "Authenticode") {
+    Add-Log "$Path has no valid signature of its own: $($signature.Status), $($signature.SignatureType)`n"
     return $false
   }
   $chain = New-Object Security.Cryptography.X509Certificates.X509Chain
@@ -267,7 +295,12 @@ function Expand-Bundle([string]$Bundle, [string]$Folder) {
 # expand.exe takes those files out of the cabinet. msiexec's administrative install would do the
 # same, but it waits on any other install and shows a dialog for an argument it can't read.
 function Expand-RuntimeFiles([string]$Bundle, [string]$Folder) {
-  $manifest = [xml](Get-Content -Raw -LiteralPath "$Bundle\ux\0")
+  try {
+    $manifest = [xml][IO.File]::ReadAllText("$Bundle\ux\0")
+  } catch {
+    Add-Log "couldn't read Burn's manifest: $($_.Exception.Message)`n"
+    return "Microsoft's redistributable has no manifest Atlas can read"
+  }
   $payloads = @($manifest.BurnManifest.Payload | Where-Object { $_.Packaging -eq "embedded" -and $_.Container -ne "WixUXContainer" })
   $msi = @($payloads | Where-Object { (Split-Path -Leaf $_.FilePath) -eq "vc_runtimeMinimum_x64.msi" })
   if ($msi.Count -ne 1) { return "Microsoft's redistributable has no x64 runtime package" }
