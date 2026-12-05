@@ -461,27 +461,6 @@ def _opens_check(key: bytes, check: bytes) -> bool:
         return False
 
 
-def opens(key_text: str, database: sqlite3.Connection) -> bool:
-    """Whether `key_text` as ATLAS_VAULT_KEY leaves this profile's Vault readable. Only reads."""
-    tables = {row[0] for row in database.execute("SELECT name FROM sqlite_master")}
-    if not any(
-        database.execute(f"SELECT 1 FROM {table} WHERE {sealed} LIMIT 1").fetchone()
-        for table, sealed in _SEALED_IN
-        if table in tables
-    ):
-        return True
-    row = database.execute("SELECT vault_id, key_check FROM vault_key").fetchone()
-    try:
-        server_key = base64.urlsafe_b64decode(key_text.strip())
-    except (binascii.Error, ValueError):
-        return False
-    return (
-        row is not None
-        and len(server_key) == 32
-        and _opens_check(_derived(server_key, str(row[0])), cast(bytes, row[1]))
-    )
-
-
 _SEALED_IN = (
     ("vault_entries", "1"),
     ("cloud_secrets", "1"),

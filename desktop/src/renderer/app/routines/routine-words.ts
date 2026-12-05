@@ -144,7 +144,6 @@ export interface RunRow {
   text: string;
   cut?: boolean;
   found: boolean;
-  book?: "grow" | "save" | null;
 }
 
 export function runRows(r: Routine, now: Date): RunRow[] {
@@ -172,7 +171,6 @@ export function runRows(r: Routine, now: Date): RunRow[] {
       text: runText(first),
       cut: first.status === "failed" ? undefined : first.cut,
       found: first.status === "ran" && !first.quiet && !!(first.heading || first.said),
-      ...(first.book && { book: first.book }),
     };
   });
   const rest = groups.slice(RUN_ROWS);

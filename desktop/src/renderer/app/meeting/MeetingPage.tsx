@@ -84,30 +84,17 @@ export function MeetingPage() {
   const back = { label: "Back to Calendar", run: () => navigator.go("calendar") };
   if (read.isPending) {
     return (
-      <Page
-        title="Meeting"
-        icon="cal"
-        measure="read"
-        line={<AtlasLine text="Reading your calendar." />}
-      />
+      <Page title="Meeting" measure="read" line={<AtlasLine text="Reading your calendar." />} />
     );
   }
   if (read.isError && !view) {
     const text = "Atlas can't reach your calendar right now, so it can't show this meeting.";
-    return (
-      <Page
-        title="Meeting"
-        icon="cal"
-        measure="read"
-        line={<AtlasLine text={text} acts={[back]} />}
-      />
-    );
+    return <Page title="Meeting" measure="read" line={<AtlasLine text={text} acts={[back]} />} />;
   }
   if (!view) {
     return (
       <Page
         title="Not on your calendar"
-        icon="cal"
         measure="read"
         line={<AtlasLine text="Atlas can't find this meeting on the calendars it reads." />}
       >

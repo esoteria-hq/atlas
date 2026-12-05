@@ -52,8 +52,6 @@ export interface Run {
   tool?: string | null;
   /** The Connectors shelf that tool is on ("crm"). */
   shelf?: string | null;
-  /** The book of the money what it found carries, when it carries any. */
-  book?: "grow" | "save" | null;
 }
 
 export interface Routine {
