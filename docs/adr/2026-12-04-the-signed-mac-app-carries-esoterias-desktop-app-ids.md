@@ -22,7 +22,8 @@ terms say developer credentials may not be embedded in open-source projects
 - **The app hands them to the installer it runs, and to nothing else.** Main reads the resource
   and adds each ID present to the installer's environment, not the plans' programs', and never
   logs one (`desktop/src/main/self-hosting/esoteria-apps.ts`). An unpackaged run reads the file
-  where packaging writes it, `desktop/dist/identity/`, if a developer's build made one.
+  where packaging writes it, `desktop/dist/identity/`, if a developer's build made one. Since
+  2026-12-05 main also offers them to the Self-hosted Atlas it connects to (`docs/adr/2026-12-05-the-app-hands-a-sign-ins-return-on-to-atlas-on-another-computer.md`).
 - **The installer keeps them in the profile's `keys.env`, where the engine reads its secrets.**
   Each name given replaces its earlier line; every other line, the Vault key above all, stays
   byte for byte, and a name not given keeps its line. The file stays 0600 and is replaced whole.

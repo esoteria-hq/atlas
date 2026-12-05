@@ -73,7 +73,7 @@ SSH, Cloud) and never asks at first launch.
   (`docs/adr/2026-12-04-a-self-hosted-atlas-connects-google-and-microsoft-through-esoterias-built-in-app.md`).
   An Atlas on another computer connects apps through the user's own app
   (`docs/adr/2026-11-30-a-self-hosted-atlas-connects-apps-through-the-users-own-app.md`). Not
-  built here.
+  built here; since built by the app's sign-in relay (`docs/adr/2026-12-05-the-app-hands-a-sign-ins-return-on-to-atlas-on-another-computer.md`).
 - **The Claude and ChatGPT plans need their program on the engine's computer.** Claude Code or
   Codex runs where the engine runs, so a plan used from the app on a laptop is signed in on the
   Mac mini, not the laptop.
