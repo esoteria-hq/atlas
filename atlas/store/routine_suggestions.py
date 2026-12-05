@@ -507,10 +507,6 @@ def _names(text: str, app: str) -> bool:
     return re.search(rf"(?<![\w-]){re.escape(app)}(?![\w-])", text) is not None
 
 
-def _day_of(at: float) -> datetime.date:
-    return datetime.datetime.fromtimestamp(at, rep_timezone() or datetime.UTC).date()
-
-
 def _bare(host: str) -> str:
     return host.strip().casefold().removeprefix("www.")
 
@@ -629,11 +625,11 @@ def _weekly_competitor_brief(database: sqlite3.Connection, now: float) -> Found 
     if len(changes) == 1:
         company, url, at = changes[0]
         return Found(
-            f"{company.name}'s page {_page_words(url)} changed {_ago(_day_of(at), today)}.",
+            f"{company.name}'s page {_page_words(url)} changed {_ago(_today(at), today)}.",
             subjects,
         )
     named = [
-        f"{company.name}'s {_page_words(url)} ({_ago(_day_of(at), today)})"
+        f"{company.name}'s {_page_words(url)} ({_ago(_today(at), today)})"
         for company, url, at in changes[:2]
     ]
     more = len(changes) - len(named)
@@ -646,7 +642,7 @@ def _weekly_competitor_brief(database: sqlite3.Connection, now: float) -> Found 
 
 
 def _late(deadline: float, today: datetime.date) -> str:
-    days = (today - _day_of(deadline)).days
+    days = (today - _today(deadline)).days
     return "due today" if days <= 0 else "a day late" if days == 1 else f"{days} days late"
 
 
