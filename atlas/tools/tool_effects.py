@@ -69,8 +69,8 @@ class AsItRuns:
 
 @dataclass(frozen=True)
 class Effects:
-    """The gates a call of a tool goes through, declared where it registers. The default is a
-    tool that only reads: it goes through none of them."""
+    """The gates a call of a tool goes through, declared where it registers. The default is a tool
+    that only reads: it goes through none of them."""
 
     scope_checked: bool = False
     """Checked against the user's scope before it acts (`action_decision.scope.within_scope`),
@@ -180,11 +180,7 @@ def private_work(name: str, args: JsonObject) -> bool:
 
 
 def on_users_computer(name: str, args: JsonObject) -> bool:
-    """Whether the call acts on one of the user's computers rather than the cloud computer. There
-    it goes the way the Mac's own tools always have: a command, read-only in its sealed box,
-    waits on the user's Allow on their computer (`mac_commands`), and a read only reads; neither
-    is checked against the cloud computer's scope or by Auto Review. The handlers' own test: a
-    blank `machineId`, or one that isn't text, runs on the cloud computer and is checked there."""
+    """Whether the call acts on one of the user's computers rather than the cloud computer."""
     return registry.effects(name).may_run_on_users_computer and text(args, "machineId") is not None
 
 
@@ -243,8 +239,8 @@ def held_for_review(name: str, args: JsonObject, context: ToolContext) -> bool:
     write the user reviews on a card (`Effects.review` "card"), a call that deletes for good (the
     floor's), one held in work Atlas started itself (`Effects.held_in_atlas_own_work`), or a tool
     whose effect depends on what it does ("mixed") once this call must be reviewed
-    (`review_required`: Needs approval, or a card the scope check keeps). The caller asks only
-    when no card of the user's carries the call already."""
+    (`review_required`: Needs approval, or a card the scope check keeps). The caller asks only when
+    no card of the user's carries the call already."""
     effects = registry.effects(name)
     return (
         effects.review == "card"

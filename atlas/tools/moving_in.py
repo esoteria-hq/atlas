@@ -31,12 +31,12 @@ async def move_in_once(
     *,
     now: float,
 ) -> None:
-    """Send `computer` the move list unless it acknowledged one, then keep the skills found in
-    the moved Project folders as the user's own and give a routine with one Project that
-    Project's moved folder. Returns once the move is done, however many ask at once (each waits
-    for the one move); a caller stopped while it waits leaves it going. Never raises: a cloud
-    computer that didn't answer is sent it again on the next ask, one on the older release only
-    once the machine broker next started it."""
+    """Send `computer` the move list unless it acknowledged one, then keep the skills found in the
+    moved Project folders as the user's own and give a routine with one Project that Project's moved
+    folder. Never raises: a cloud computer that didn't answer is sent it again on the next ask, one
+    on the older release only once the machine broker next started it. Returns once the move is
+    done, however many ask at once (each waits for the one move); a caller stopped while it waits
+    leaves it going."""
     address = computer.address
     if address in _older_releases and not _started_since_refusing(computer):
         return
@@ -51,8 +51,6 @@ async def move_in_once(
 
 
 def _started_since_refusing(computer: CloudComputer) -> bool:
-    """Whether a wake since the refusal saw the machine broker start the cloud computer: the
-    asks' own wakes count it, the ask that starts it included, which then sends the list."""
     if computer.wake_recovery.starts == _older_releases.get(computer.address):
         return False
     _older_releases.pop(computer.address, None)

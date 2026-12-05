@@ -1,8 +1,6 @@
 """`SaveBusinessAddress` (chat and a routine's run): keeps the company name and business postal
 address the user gave when Atlas asked for them, on the first quote for a campaign Atlas runs
-(`atlas.business_address`), or gave later to change them; chat is the only place they are set.
-Every email of such a campaign ends with them and the reply-stop line. Offered where Atlas's own
-lookups are switched on, as `ProposeSalesQuote` is."""
+(`atlas.business_address`), or gave later to change them; chat is the only place they are set."""
 
 import json
 

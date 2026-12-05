@@ -149,9 +149,6 @@ def _replies(
 def _excluded_still_queued(
     campaign_id: str, leads: list[dict[str, Any]], expected: set[str], context: ToolContext
 ) -> bool:
-    """Whether the queue still holds someone the rep has since left out, or whose address bounced
-    elsewhere. The provider no longer emails a lead it marks bounced, unsubscribed or skipped (a
-    negative status), nor, with stop-on-reply, one who replied."""
     queued = [
         lead
         for lead in leads

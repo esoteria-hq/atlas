@@ -49,9 +49,6 @@ def still_said(before: Mapping[str, str], after: Mapping[str, str | None]) -> li
 
 
 def _deal_figures_changed(old: str, new: str) -> set[str]:
-    """The values of a deal's figures (its amount, its close date) the change replaced in the
-    top block, by deal name: a corrected amount is replaced even where the page's words keep
-    the old one as history."""
     before, after = _deals(old), _deals(new)
     gone: set[str] = set()
     for name, deal in before.items():

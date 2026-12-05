@@ -1,6 +1,5 @@
 """Public research's fences that hold in every run: each provider dispatch rechecks its source is
-still enabled and its connection still there. Every run may use every research tool under the
-same provider gates, LinkedIn's public reads included
+still enabled and its connection still there
 (docs/adr/2026-10-11-public-linkedin-routines-select-exact-api-targets.md)."""
 
 from collections.abc import Callable

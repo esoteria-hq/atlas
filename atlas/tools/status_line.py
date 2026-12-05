@@ -1,8 +1,7 @@
 """The Status line's words: what a SetStatus call sets it to, and the phrase a step fills it with
-when Atlas set none: every tool is one kind of work (its namespace's, unless it
-declares its own where it registers), each kind has a few phrases ("is digging around" for a web
-search), and none is ever a tool's name. Plain thinking, with no step, shows the moving orb alone.
-A leaf the tool and the harness (through the registry) share (GLOSSARY: Status line)."""
+when Atlas set none: every tool is one kind of work (its namespace's, unless it declares its own
+where it registers), each kind has a few phrases ("is digging around" for a web search), and none is
+ever a tool's name."""
 
 from __future__ import annotations
 
@@ -87,8 +86,8 @@ def on_your(computer: str) -> StatusKind:
 
 def kind_of_namespace(namespace: Namespace) -> StatusKind:
     """The kind of a tool's steps in `namespace`, for a tool that declares none of its own where it
-    registers (`register(status=...)`, read by `registry.status_kind`). Every namespace has one:
-    a namespace this leaves out fails type checking."""
+    registers (`register(status=...)`, read by `registry.status_kind`). Every namespace has one: a
+    namespace this leaves out fails type checking."""
     match namespace:
         case "slack":
             return "slack"

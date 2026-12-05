@@ -1,9 +1,7 @@
 """SetWritingFirst: the user's word on Atlas writing to them first (GLOSSARY: Writing first), saved
 as config.yaml's `writing_first:` (`config.WritingFirst`) and held by the notices Atlas raises
 without the user in the turn (`store.notifications`), and their level, how much Atlas brings them
-from its own work (config.yaml's `bringing:`). What to raise or skip stays a Preference in
-MEMORY.md. Settings' What Atlas brings you saves through `write` too. Only work the user's own
-words started changes it, as only it changes memory; any run offered it may read it
+from its own work (config.yaml's `bringing:`)
 (docs/adr/2026-11-09-the-users-word-on-writing-first-is-a-setting.md)."""
 
 import json
@@ -170,8 +168,7 @@ _THE_LEVEL_NOT_A_NUMBER = (
 
 def write(changes: JsonObject) -> config.WritingFirst:
     """Save `changes` (hours, notifications_a_day) over what is saved, hours given one end keeping
-    the other, a field left out kept and null cleared, and return what holds now. The user's word
-    in chat and on Settings' What Atlas brings you both save through here. Raises ValueError,
+    the other, a field left out kept and null cleared, and return what holds now. Raises ValueError,
     saving nothing, naming what isn't valid."""
     saved = config.writing_first().saved()
     hours = changes.get("hours")
@@ -227,15 +224,12 @@ def set_writing_first(args: JsonObject, context: ToolContext) -> str:
 
 
 def _general(context: ToolContext) -> bool:
-    """Whether the user's last words ask for less or more in general, which is the level, while
-    the level isn't already quiet: at quiet, a further general ask lowers the number."""
     words = latest(context) or ""
     general = only_how_much(words) and not about_the_notifications(words)
     return general and bringing.level() != "quiet"
 
 
 def _step(arguments: JsonObject) -> Words | None:
-    """A call that changes nothing only reads."""
     if any(name in arguments for name in (*_CHANGES, "level")):
         return None
     return ("check", "when Atlas writes to you first")

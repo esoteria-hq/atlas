@@ -2,8 +2,7 @@
 the action decision applies it before the call runs (`action_decision.levels`): Off refuses, Needs
 approval keeps the call on its card, Always allow lets a card's change run with no review where the
 floor allows (`action_decision.floor`), and Auto-review leaves the call to Auto Review
-(`auto_review_gate`), which checks it where it would run with no card. The floor applies on top of
-every level; a call of no account's action, or of one that only reads, keeps only its toggle."""
+(`auto_review_gate`), which checks it where it would run with no card."""
 
 from dataclasses import replace
 
@@ -26,9 +25,9 @@ async def apply_level(
     name: str, parsed: JsonObject, context: ToolContext
 ) -> ToolContext | ToolOutcome | str:
     """`context` carrying the level the call runs at (`permission_level`), with Needs approval
-    asking for its card (`review_required`); or, for an action the user switched off, why not,
-    for the model. Selection failures keep their ordinary tool result; only Off returns a
-    permission refusal. A call carrying the user's own card decision is only refused when off."""
+    asking for its card (`review_required`); or, for an action the user switched off, why not, for
+    the model. Selection failures keep their ordinary tool result; only Off returns a permission
+    refusal."""
     found_actions = await call_actions(name, parsed, context)
     if isinstance(found_actions, str):
         return ToolOutcome(tool_error(found_actions), ok=False, summary=found_actions)
@@ -69,8 +68,6 @@ def payment_permission(connection_id: str, context: ToolContext) -> ToolContext 
 
 
 def _reading(actions: list[CallAction], context: ToolContext) -> ToolContext | str:
-    """Filter Off accounts from a read spanning accounts, keeping the other reachable products
-    available. When every candidate is Off, return the account's explicit refusal."""
     disabled = {
         action.connection_id
         for action in actions

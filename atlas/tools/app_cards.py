@@ -1,14 +1,4 @@
-"""Exact app-action receipts for connected-tool credit use and outbound launches.
-
-An action that spends the rep's credits prepares a cost receipt (`credits.spend`, its work an
-app action); scoped requested lookup, enrichment and research may execute through that receipt.
-An action that starts a campaign or sequence, or adds people to one that is sending, prepares a
-launch card (`app.launch`) that always waits for the rep's exact review click. A cost card
-holds the exact call, its estimate from the app's sheet (`app_rules.cost`), or what it costs in the
-app's words where no one figure says it, and the rep's balance from the app's free balance read; a
-launch card the exact call, the campaign it names and how many people it adds
-(`app_rules.launched`). `atlas.approvals` runs that call once on Approve. And what an action that
-spends credits costs, in words for the model."""
+"""Exact app-action receipts for connected-tool credit use and outbound launches."""
 
 import json
 
@@ -28,9 +18,8 @@ async def propose_spend(
     context: ToolContext, reach: Reach, app: App, action: str, arguments: JsonObject
 ) -> str:
     """A cost card for calling `action` of `app` with `arguments` through `reach`, as the tool's
-    answer; or, when the app says the rep has fewer credits left than it surely costs, no card
-    and why, in words. An "up to" estimate over the balance still proposes the card, with a
-    warning: the app may charge less, or nothing."""
+    answer; or, when the app says the rep has fewer credits left than it surely costs, no card and
+    why, in words."""
     estimate = cost(app, action, arguments)
     balance = await credits_left(reach, app, action)
     in_words = _in_words(app, action)
@@ -101,8 +90,8 @@ def propose_launch(
     *,
     looked_up: str = "",
 ) -> str:
-    """A launch card for calling `launch` of `app` with `arguments` through `reach`, as the
-    tool's answer. `looked_up` is the campaign's name its app's read gave, "" for none."""
+    """A launch card for calling `launch` of `app` with `arguments` through `reach`, as the tool's
+    answer."""
     starts = launched(launch, arguments)
     # The campaign by its name, as the work read it, else as its app's read gave it; its id
     # stays in the exact call.
@@ -192,7 +181,6 @@ def costs(app: App, action: str) -> str:
 
 
 def _in_words(app: App, action: str) -> str | None:
-    """What `action` costs in the app's words, where its sheet says it so."""
     return next((s.in_words for s in app.credits if s.action == action), None)
 
 

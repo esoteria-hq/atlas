@@ -1,12 +1,8 @@
 """`SearchComputerFiles` and `ListComputerFolder`, and `Read` with a Mac's `machineId`
 (`read_on_mac`): files anywhere on the user's Mac, found with its own Spotlight and read at the
 moment Atlas asks (`atlas.devices`), never copied ahead of time
-(docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md); a PDF's scanned pages
-and a picture are read by looking at them (`file_words`). Times come from the Mac in Unix seconds
-and go to the model on the user's clock. Where the engine's own Device reads the files instead (a
-Self-hosted Atlas off a Mac), the tools say what that computer is called (`files_computer`) and
-what that Device reaches: the folders Files reads, searched by a walk, never Spotlight. Beside a
-Mac with Files on, they say both, and each step names the computer its machineId goes to."""
+(docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md); a PDF's scanned pages and a
+picture are read by looking at them (`file_words`)."""
 
 import json
 import mimetypes
@@ -166,11 +162,8 @@ async def mac_folder_list(args: JsonObject, context: ToolContext) -> str:
 
 
 async def read_on_mac(args: JsonObject, context: ToolContext) -> str:
-    """`Read` with a Mac's `machineId`: a file's words on that Mac, its lines numbered and paged
-    by `offset` and `limit` (a PDF's by `pages` too), or what a look at a picture sees. A file
-    whose ending names no kind is read as plain text when it is, as the cloud computer's Read
-    reads any (`file_text.plain_text`): a coding job's `transcript.jsonl`, which `dump` hands
-    over, was refused (live run 2026-11-12-23-39-36-5395)."""
+    """`Read` with a Mac's `machineId`: a file's words on that Mac, its lines numbered and paged by
+    `offset` and `limit` (a PDF's by `pages` too), or what a look at a picture sees."""
     path = text(args, "path")
     if path is None:
         return tool_error(
@@ -228,8 +221,6 @@ def _answer(answered: Answered, result: dict[str, Any]) -> str:
 
 
 def _as_found(found: JsonObject, answered: Answered) -> JsonObject:
-    """A file as the model reads it: from the computer Atlas runs on, which has no iCloud, without
-    whether it is only in iCloud."""
     if answered.device_id != ENGINE_DEVICE_ID:
         return found
     return {key: value for key, value in found.items() if key != "only_in_icloud"}
@@ -258,7 +249,6 @@ def machine_id() -> JsonObject:
 
 
 def _atlas_runs_on() -> str:
-    """The computer Atlas runs on, whose files its own Device reads beside a Mac's."""
     return f"the {files_computer.engine_word()} Atlas runs on"
 
 

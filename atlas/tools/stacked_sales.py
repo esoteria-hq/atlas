@@ -1,8 +1,7 @@
 """Stacked execution, asked by the action decision when a call's card is made
 (`action_decision.when_a_card_is_made`): scoped sales preparation and exact paid campaigns go now
 through receipts, which its executor carries out (`action_decision.carry_out`); other outbound
-effects retain their action-specific review. A Subagent's sends, launches and spends never run
-here: their exact drafts go back to the Subagent for its report, and Atlas puts them on cards."""
+effects retain their action-specific review."""
 
 from typing import cast
 
@@ -45,10 +44,9 @@ def eligible(card: Card, run: Run) -> bool:
 
 async def decide(card: Card, context: ToolContext) -> Stacked | None:
     """Stacked execution's answer once authenticated scope (`context.authorize`) permits it: the
-    card goes now through Stacked's receipt, or is refused and dismissed (a repeat of an effect
-    that has a receipt, a refused scope, someone the user left out, an authority that changed).
-    None leaves the existing review policy in place. The model never supplies receipt payloads
-    or an execution flag through a tool argument; scope reads the server-created exact effect."""
+    card goes now through Stacked's receipt, or is refused and dismissed (a repeat of an effect that
+    has a receipt, a refused scope, someone the user left out, an authority that changed). None
+    leaves the existing review policy in place."""
     task = context.task
     if task is None or context.authorize is None or not eligible(card, context.run):
         return None

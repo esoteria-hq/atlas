@@ -116,8 +116,6 @@ async def image_generate(args: JsonObject, context: ToolContext) -> str:
 
 
 async def _references(ids: object, context: ToolContext) -> list[Reference] | str:
-    """The pictures `ids` name, each one the user sent in this chat or one Atlas published; else
-    why not, naming the first that isn't."""
     if ids is None:
         return []
     if not isinstance(ids, list):
@@ -135,8 +133,6 @@ async def _references(ids: object, context: ToolContext) -> list[Reference] | st
 
 
 async def _reference(file_id: str, context: ToolContext) -> Reference | str:
-    """The picture `file_id` names: one the user sent in this chat (or with the card this task
-    works on), else one Atlas published, read whole."""
     found = reached(file_id, context)
     if found is None:
         return (
@@ -153,7 +149,6 @@ async def _reference(file_id: str, context: ToolContext) -> Reference | str:
 
 
 def _file_name(asked: str | None, context: ToolContext) -> str:
-    """The model's name for the file without any folder, as a PNG; else the time it was made."""
     stem = Path(Path(asked or "").name).stem.strip(" .")
     if not stem:
         stem = "picture-" + context.clock().astimezone(UTC).strftime("%Y%m%d-%H%M%S")

@@ -1,10 +1,5 @@
-"""Canvases: reports, memos and dashboards Atlas writes as one module of its kit and the user
-reads beside the chat (.scratch/files-and-documents/issues/16). A write type-checks and compiles
-the module on the server (`canvas_compiler`); one that compiles becomes the Canvas's newest
-version, published to the chat as its card, and one that doesn't comes back with its errors by
-line and column, kept as the draft the next edit patches while the last version that compiled
-keeps showing. A write or edit made from a version another replaced meanwhile (a routine's
-refresh beside a chat's edit) is refused, not stacked on it."""
+"""Canvases: reports, memos and dashboards Atlas writes as one module of its kit and the user reads
+beside the chat."""
 
 import hashlib
 import json
@@ -27,7 +22,6 @@ def _file_name(title: str) -> str:
 
 
 def _with_lines(source: str, error: dict[str, Any]) -> dict[str, Any]:
-    """`error` with the source around its line, that line marked `>`, as its `near`."""
     line = error.get("line")
     if not isinstance(line, int):
         return error
@@ -40,8 +34,6 @@ def _with_lines(source: str, error: dict[str, Any]) -> dict[str, Any]:
 async def _written(
     context: ToolContext, canvas_id: str, title: str, source: str, after: int
 ) -> str:
-    """`source`, made from version `after` (0 for none), compiled as `canvas_id`'s newest version,
-    or kept as its draft with the errors."""
     try:
         compiled = _sources_refused(source) or await compile_canvas(source)
     except CompilerMissing as error:
@@ -105,8 +97,6 @@ async def _written(
 
 
 def _sources_refused(source: str) -> Compiled | None:
-    """The sources block's broken rule as a compile error on its first line; None when it keeps
-    every rule (or there is none)."""
     try:
         canvas_sources.declared(source)
     except canvas_sources.Refused as refused:
@@ -142,7 +132,6 @@ async def write(args: JsonObject, context: ToolContext) -> str:
 
 
 def _edited(source: str, edits: list[JsonObject]) -> tuple[str, list[str]]:
-    """`source` with each exact edit applied in order, and what failed; all or none."""
     failed: list[str] = []
     for index, edit in enumerate(edits, 1):
         old, new = edit.get("old_string"), edit.get("new_string")

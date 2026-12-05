@@ -1,9 +1,7 @@
 """A saved login filled where the user sees it (GLOSSARY: Saved-login row): the row a chat shows
-while `browser_fill` types a Vault login or `password_manager` has a manager fill one, Filling…
-then Filled or Failed, and what the model is told of a Vault login's ask before it fills a website
-it isn't saved for. The rows reach the chat through the one publisher the engine installs
-(`show_rows_with`), as they change, mid-call too; a run without one only stores them. The model
-reads only the outcome, never a value or the username."""
+while `browser_fill` types a Vault login or `password_manager` has a manager fill one, Filling… then
+Filled or Failed, and what the model is told of a Vault login's ask before it fills a website it
+isn't saved for."""
 
 import asyncio
 import sqlite3
@@ -64,8 +62,8 @@ async def fill_showing(
     now: Callable[[], float],
 ) -> PrivateFillReceipt:
     """Type `fills` into the page on the row's origin while the filling row shows, then settle it:
-    filled when every field was, else failed with the first miss's words. Raises
-    CloudComputerError (the row failed with its words); a cancel leaves it failed too."""
+    filled when every field was, else failed with the first miss's words. Raises CloudComputerError
+    (the row failed with its words); a cancel leaves it failed too."""
     show(row)
     try:
         receipt = await computer.private.fill(fills, origin=row.origin, asker=asker)

@@ -1,7 +1,6 @@
 """AskUserQuestion: a question outside a chat (Compose's conversation, a wake-up's or Open item
-check's card), which ends the run, one card of options at a time. In a chat a question is a
-SendToUser widget (docs/adr/2026-11-02-a-question-goes-last-and-ends-the-turn.md); both are read
-by `store.question_steps`."""
+check's card), which ends the run, one card of options at a time
+(docs/adr/2026-11-02-a-question-goes-last-and-ends-the-turn.md)."""
 
 import json
 from dataclasses import dataclass
@@ -130,7 +129,6 @@ SCHEMA: JsonObject = {
 
 
 def _offers_choices(questions: list[Question]) -> bool:
-    """Whether every question is a card of options: none asks for typed text or a file."""
     return all(question.answer_kind == "choice" for question in questions)
 
 
@@ -228,8 +226,6 @@ NEEDS_A_HEADING = (
 
 
 def _card_heading(args: JsonObject, questions: list[Question], source: str) -> str | None:
-    """The heading a question gives the card it shows on: the one written for it, else the first
-    question; None when neither passes the heading check."""
     asked = questions[0].question
     if (written := card_headings.checked(args.get("heading"), source)) is not None:
         return written + ("?" if str(args.get("heading", "")).rstrip().endswith("?") else "")
@@ -246,10 +242,6 @@ class Refusal:
 def _item_of(
     args: JsonObject, context: ToolContext, card: execution_cards.Card
 ) -> str | Refusal | None:
-    """The Open item a question on Atlas's own card is about: the card's, else the one named, else
-    the one item this work added or changed; every question of Atlas's own belongs to one, so it
-    is kept under the item's Decisions asked (.scratch/proactivity/spec.md). A saved routine's
-    card and the user's own work need none."""
     named = args.get("open_item")
     if card.open_item_id and named is None:
         named = card.open_item_id

@@ -1,6 +1,5 @@
 """Subagent types and each type's manifest: the tools it gets and, for every tool it lacks, the
-reason (docs/specs/2026-11-01-subagents.md). Every tool of the catalog is in exactly one group of
-every manifest."""
+reason (docs/specs/2026-11-01-subagents.md)."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -46,15 +45,11 @@ ON_THE_CLOUD_COMPUTER: frozenset[SubagentType] = frozenset({"computerUse"})
 
 
 def _work_tools(cloud_computer: bool) -> str:
-    """The work tools an executor or knowledgeWork has on this profile."""
     shell = "the cloud computer's shell and files, " if cloud_computer else ""
     return f"{shell}web search, the user's connected apps and Atlas's research sources"
 
 
 def _executor(cloud_computer: bool, browser: bool) -> str:
-    """The executor, saying only what it has on this profile, and where the work it lacks
-    the tools for goes: browser work to computerUse wherever Atlas browses, desktop work too on a
-    cloud computer."""
     browser_work = (
         ", and browser and desktop work to computerUse"
         if cloud_computer
@@ -79,8 +74,6 @@ def _executor(cloud_computer: bool, browser: bool) -> str:
 
 
 def _knowledge_work(cloud_computer: bool) -> str:
-    """knowledgeWork, the one type with skills and the document tools, with what it has on this
-    profile."""
     return (
         "A background Subagent for office deliverables: decks, spreadsheets, documents, Notion "
         "pages, emails, Slack messages and reports. It makes PowerPoint, Word, Excel, PDF, CSV and "
@@ -172,9 +165,8 @@ ONLY_IN_CHAT: frozenset[SubagentType] = frozenset({"userComputerUse"})
 
 def offered_in(toolset: str) -> dict[SubagentType, str]:
     """The types a run of `toolset` may start, with what each is for: those `ONLY_IN_CHAT` in the
-    user's chat alone, the video types only once their model has its key, and computerUse only
-    while the profile has a browser for it to drive (its cloud computer's, or Atlas's Chrome).
-    The executor and knowledgeWork say only what they have on this profile."""
+    user's chat alone, the video types only once their model has its key, and computerUse only while
+    the profile has a browser for it to drive (its cloud computer's, or Atlas's Chrome)."""
     videos, computer, browser = watches_videos(), has_cloud_computer(), has_browser()
     said: dict[SubagentType, str] = {
         **OFFERED_TYPES,
@@ -456,10 +448,6 @@ _NO_TOOLS = (
 
 
 def _common() -> tuple[tuple[str, frozenset[str]], ...]:
-    """The groups the working types (executor, knowledgeWork, computerUse, userComputerUse) all
-    withhold, in order: the first that names a tool gives its reason. The recordings are the
-    tools' own declarations (`browser_state.on_the_screen`), asked once the tools have
-    registered."""
     return (
         (_ONLY_THE_PARENT_TALKS, _TALKS_TO_THE_USER),
         (
@@ -483,9 +471,6 @@ def _common() -> tuple[tuple[str, frozenset[str]], ...]:
 
 
 def _browser() -> frozenset[str]:
-    """The browser and the screen a computerUse Subagent drives: every tool that works the cloud
-    computer's screen (`browser_state.on_the_screen`) but its recordings, the user's sign-ins and
-    handing the user the screen."""
     on_it = on_the_screen("page input", "browser", "desktop", "screenshot")
     return on_it - USERS_SIGN_INS - _TALKS_TO_THE_USER
 
@@ -580,7 +565,6 @@ def readonly_manifest(manifest: Manifest, changes: Callable[[str], bool]) -> Man
 def _manifest(
     catalog: frozenset[str], gives: frozenset[str], *groups: tuple[str, frozenset[str]]
 ) -> Manifest:
-    """`gives` of `catalog`, and the rest withheld by the first group that names it."""
     gives, placed, withheld = gives & catalog, gives & catalog, list[Withheld]()
     for reason, tools in groups:
         if lacked := (tools & catalog) - placed:

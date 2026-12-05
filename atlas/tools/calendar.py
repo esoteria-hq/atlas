@@ -334,9 +334,6 @@ class _Change:
 
 
 async def _day_around(context: ToolContext, payload: JsonObject, zone: tzinfo) -> JsonObject:
-    """An invite "with the user's day around it": the user's other events on the day the
-    meeting starts (in `zone`), across their calendars, soonest first; none where they can't be
-    read, as the card stands without them."""
     starts = _parsed(payload["start"]).astimezone(zone)
     day = starts.date()
     try:
@@ -378,8 +375,6 @@ def _midnight(day: date, zone: tzinfo) -> datetime:
 
 
 def _calendars(context: ToolContext, account: str | None) -> list[Reach]:
-    """The connections whose calendars to use: the one named, else every one that allows
-    Calendar. Raises _Refused."""
     try:
         if account is not None:
             reaches = [reach_from(context, account, _PRODUCT)]
@@ -396,8 +391,6 @@ def _calendars(context: ToolContext, account: str | None) -> list[Reach]:
 
 
 def _one_calendar(context: ToolContext, account: str | None, *, default_first: bool) -> Reach:
-    """One connection's calendar: the one named, the only one, or (`default_first`) the rep's
-    first. Raises _Refused when an event's account must be named."""
     allowed = _calendars(context, account)
     if len(allowed) > 1 and not default_first:
         accounts = ", ".join(reach.account for reach in allowed)
@@ -417,8 +410,6 @@ async def _events_of(
 
 
 def _listed(reach: Reach, event: CalendarEvent, zone: tzinfo) -> JsonObject:
-    """An event as the model reads it: times in `zone`, and in the event's own zone beside them
-    (`in_its_zone`) when that keeps another clock, so no time needs converting."""
     listed: JsonObject = {
         "account": reach.account,
         "calendar_id": event.calendar_id,
@@ -448,8 +439,6 @@ def _listed(reach: Reach, event: CalendarEvent, zone: tzinfo) -> JsonObject:
 
 
 def _cut(description: str) -> str:
-    """An event's description as the model reads it: secrets hidden, and cut to
-    `_DESCRIPTION_CHARS`, saying how much more there was."""
     text = redact(description)
     if len(text) <= _DESCRIPTION_CHARS:
         return text
@@ -457,7 +446,6 @@ def _cut(description: str) -> str:
 
 
 def _other_zone(name: str, zone: tzinfo, moment: datetime) -> ZoneInfo | None:
-    """The zone named, when it keeps another clock than `zone`; None otherwise."""
     if not name:
         return None
     other = ZoneInfo(name)
@@ -465,9 +453,6 @@ def _other_zone(name: str, zone: tzinfo, moment: datetime) -> ZoneInfo | None:
 
 
 def _keep_calendar_zone(context: ToolContext, read: list[tuple[Reach, str]]) -> None:
-    """Keep the zone of the user's primary calendar (the account chosen for the Calendar page,
-    else the first connected) as a read found it, for the [Now: …] line to name beside the
-    user's own; it never becomes the user's clock."""
     every = reachable_from(context, _PRODUCT)
     chosen = config.calendar_connection()
     primary = next((r for r in every if r.connection.id == chosen), every[0] if every else None)
@@ -477,7 +462,6 @@ def _keep_calendar_zone(context: ToolContext, read: list[tuple[Reach, str]]) -> 
 
 
 def _range(args: JsonObject, zone: tzinfo, context: ToolContext) -> tuple[datetime, datetime]:
-    """The range asked for; by default from now to the end of the rep's day."""
     now = context.clock().astimezone(zone)
     start = _moment(text(args, "start"), zone) or now
     end = _moment(text(args, "end"), zone) or datetime.combine(
@@ -491,8 +475,6 @@ def _range(args: JsonObject, zone: tzinfo, context: ToolContext) -> tuple[dateti
 def _windows(
     start: datetime, end: datetime, hours: WorkingHours | None
 ) -> list[tuple[datetime, datetime]]:
-    """The parts of the window to look for free time in: within the working hours given, on
-    their own clock, else the whole window."""
     if hours is None:
         return [(start, end)]
     zone = ZoneInfo(hours.zone)
@@ -530,8 +512,6 @@ def _zone() -> tzinfo:
 
 
 def _stated(args: JsonObject, zone: tzinfo) -> tzinfo:
-    """The zone the times asked for are stated in: the IANA zone named in `timezone`, else the
-    user's. Raises _Refused for a name of no zone."""
     named = text(args, "timezone")
     if named is None:
         return zone
@@ -542,12 +522,10 @@ def _stated(args: JsonObject, zone: tzinfo) -> tzinfo:
 
 
 def _key(zone: tzinfo) -> str:
-    """A zone's IANA name, "UTC" for UTC itself."""
     return getattr(zone, "key", None) or str(zone)
 
 
 def _moment(value: str | None, zone: tzinfo) -> datetime | None:
-    """A date (its midnight) or a datetime, in `zone` unless it names an offset itself."""
     if value is None:
         return None
     try:
@@ -575,15 +553,11 @@ def _shown(moment: datetime, zone: tzinfo) -> str:
 
 
 def _weekdays(starts: Iterable[str]) -> dict[str, str]:
-    """Each day a listing's times start on, with its weekday: the model reads a weekday and never
-    works one out from a date (ESO-282)."""
     days = sorted({date.fromisoformat(start[:10]) for start in starts})
     return {day.isoformat(): f"{day:%A}" for day in days}
 
 
 def _beside(stated: tzinfo, zone: tzinfo, event_zone: str, moment: datetime) -> str | None:
-    """The zone a change's times are shown in beside the user's: the one they were stated in,
-    else the event's own, else the user's calendar's; None when that keeps the user's clock."""
     calendar = config.calendar_timezone()
     candidates = (
         stated if stated is not zone else None,

@@ -1,8 +1,5 @@
-"""`FetchConnectedActivity`: a read of how the user already works, for its local sources,
-the user's Claude Code and Codex on their Mac (the Coding tool setup). Asked in chat only, it holds
-on its own card first, as Shell on the Mac does: the user's Allow there is the one permission, and
-nothing is read before it. Then it asks the Mac with Files on (`coding_tools.read`), which sends at
-most 40 names and shortened prompts, never a secret, link, path, email or the assistant's replies
+"""`FetchConnectedActivity`: a read of how the user already works, for its local sources, the user's
+Claude Code and Codex on their Mac (the Coding tool setup)
 (docs/adr/2026-11-12-atlas-reads-the-users-coding-tool-setup-after-its-card.md)."""
 
 import json
@@ -77,8 +74,6 @@ async def fetch_connected_activity(args: JsonObject, context: ToolContext) -> st
 
 
 def _said(source: str, mac: str, found: JsonObject) -> JsonObject:
-    """What the Mac found, for the model: each item's kind, title, excerpt and time, the tool's
-    use, and a note saying why there is nothing."""
     label = SOURCES[source]
     items = [_item(each) for each in found["items"]]
     said: dict[str, Any] = {

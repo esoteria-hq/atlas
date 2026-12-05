@@ -1,9 +1,6 @@
-"""CRM edits, from chat, a routine or Atlas's own work, use each provider's validation and
-read-back through the action executor, with no card
-(docs/adr/2026-10-15-atlas-edits-crm-records-without-a-card.md). Legacy callers outside a task
-retain approval-card proposals; teammates' records, unsupported fields and unknown stages are
-refused before any write. The record changed is the one a Rolodex page links: a person page's
-`crm`, or a deal's on its company's page."""
+"""CRM edits, from chat, a routine or Atlas's own work, use each provider's validation and read-back
+through the action executor, with no card
+(docs/adr/2026-10-15-atlas-edits-crm-records-without-a-card.md)."""
 
 import json
 from typing import Literal, cast
@@ -86,9 +83,8 @@ async def crm_change(args: JsonObject, context: ToolContext) -> str:
 def linked_record(
     args: JsonObject, context: ToolContext
 ) -> tuple[_Subject, str, str, CrmLink, Reach]:
-    """The Rolodex subject and its selected CRM link and account, which a change's target finds
-    once (`RECORD`). Raises Refused before provider access when the record or account is
-    ambiguous."""
+    """The Rolodex subject and its selected CRM link and account, which a change's target finds once
+    (`RECORD`). Raises Refused before provider access when the record or account is ambiguous."""
     named = text(args, "record")
     if named is None:
         raise Refused(f"record is required: {_RECORD}.")
@@ -100,7 +96,6 @@ def linked_record(
 async def _found_record(
     args: JsonObject, context: ToolContext
 ) -> Found[tuple[_Subject, str, str, CrmLink]] | None:
-    """The CRM account the record's link is in, with the record (`linked_record`)."""
     subject, subject_id, name, link, reach = linked_record(args, context)
     return Found([reach], (subject, subject_id, name, link))
 
@@ -111,8 +106,6 @@ RECORD = Target(_found_record, lambda error: str(error) if isinstance(error, Ref
 
 
 def _the_record(named: str) -> tuple[_Subject, str, str]:
-    """The deal (by its key) or person (by page, address or name) the words name on the Rolodex's
-    pages: its kind, its key or page path, and its name. Raises Refused."""
     path, hash_, deal_name = named.strip().partition("#")
     path = path if path.endswith(".md") else path + ".md"
     if hash_:
@@ -155,9 +148,6 @@ def _names(page: IndexedPage) -> set[str]:
 def _linked(
     context: ToolContext, subject_id: str, name: str, crm: str | None
 ) -> tuple[CrmLink, Reach]:
-    """The record's CRM link on its page and the connection to the CRM account it is in (the one
-    `crm` names, `_called`, when it is in several). Raises Refused, listing the accounts when
-    `crm` names none of them."""
     crms = [r for r in acting(context, reachable_from(context, None)) if crm_changes.changeable(r)]
     if not crms:
         raise Refused(_NO_CRM)
@@ -192,10 +182,6 @@ def _linked(
 
 
 def _called(reach: Reach, crm: str) -> bool:
-    """Whether `crm` names this CRM account in any form the model reads it in: as the run's
-    connections list it (its address), as a refusal lists it (`listed`), by its connection id, the
-    CRM's name ("HubSpot"), the CRM account's name, or as a page's CRM link names it
-    (`hubspot:4412`)."""
     account = reach.connection.crm
     return named_by(
         reach,

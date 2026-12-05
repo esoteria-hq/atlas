@@ -1,7 +1,5 @@
-"""What the Slack tools share: which connected workspace a message link or a conversation is in,
-a message's thread, text cut to fit, and a call's answer or why not in words. Which workspaces a
-call means (`in_workspace`) and the file a Slack id or link names (`posted`) the tools take from
-`connections.slack_files` directly."""
+"""What the Slack tools share: which connected workspace a message link or a conversation is in, a
+message's thread, text cut to fit, and a call's answer or why not in words."""
 
 import asyncio
 from collections.abc import Awaitable
@@ -53,8 +51,8 @@ def why_not(error: Exception, *refusals: type[Exception]) -> str | None:
 
 
 def in_link(reaches: list[Reach], link: str) -> tuple[Asked, list[Reach]]:
-    """The thread a message's link points at, and the connected workspace it is in. Raises
-    Refused for anything but a Slack message link in a connected workspace."""
+    """The thread a message's link points at, and the connected workspace it is in. Raises Refused
+    for anything but a Slack message link in a connected workspace."""
     found = message_link(link)
     if found is None:
         raise Refused(
@@ -70,8 +68,8 @@ def in_link(reaches: list[Reach], link: str) -> tuple[Asked, list[Reach]]:
 
 
 async def located(reaches: list[Reach], asked: Asked) -> tuple[Reach, Place]:
-    """The one workspace of `reaches` the conversation is in, and where. Raises Refused saying
-    why when it is in none, or in several."""
+    """The one workspace of `reaches` the conversation is in, and where. Raises Refused saying why
+    when it is in none, or in several."""
     looked = await asyncio.gather(*(_locate(reach, asked) for reach in reaches))
     found = [(reach, place) for reach, place in looked if isinstance(place, Place)]
     if len(found) == 1:
@@ -102,8 +100,6 @@ def nobody(person: str, reaches: list[Reach]) -> str:
 
 
 async def _locate(reach: Reach, asked: Asked) -> tuple[Reach, Place | str | None]:
-    """Where the conversation is in one workspace; None when it isn't there, or why Atlas
-    couldn't look."""
     return reach, await answer_or_why(
         slack_conversations.locate(reach, asked), Unclear, NoDm, CutShort
     )

@@ -1,12 +1,7 @@
 """The rest of Instantly, in chat and a routine's run: `SearchInstantlyMethods` finds a method in
 Instantly's shipped catalogue (`integrations/catalogues/instantly.json`), `RunInstantlyMethod` runs
 one in one workspace: reads run directly; requested scoped edits, pauses and lead additions to
-paused campaigns can execute through exact receipts after scope verification. Other changes retain
-review. Sending always waits for the user's exact review decision on the `instantly.send` card it
-asks for (launching one, adding leads to one that is sending) through `LaunchInstantlyCampaign`.
-Atlas never deletes anything, touches Instantly's API keys, or changes sending accounts or their
-warm-up: those are never in search results and are refused by name. An answer too long to send whole
-comes back as its start and end, saved whole in `saved/`."""
+paused campaigns can execute through exact receipts after scope verification."""
 
 import json
 
@@ -195,7 +190,6 @@ register(
 
 
 def _change_card(call: Call) -> ActionCard:
-    """An Instantly change as its card reads it: the shared card of a catalogue's action."""
     return catalogue_card(
         "Instantly",
         str(call.arguments.get("method") or ""),

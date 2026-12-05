@@ -1,26 +1,4 @@
-"""What an app action may do, by its app's sheet in the apps table and the words of its name
-(`.scratch/more-apps/spec.md`, "What runs, what waits, what never happens"). Never an MCP server's
-annotations, nor its description: old Atlas found paid reveals annotated read-only.
-
-Sales apps use the shared sales policy, which permits owner directories and relationship
-removal while refusing administration, purchases, credentials, schema writes and deletion.
-Other apps retain their existing sheets and conservative name rules.
-
-What an action that spends credits may cost is its sheet's figure (a costlier one when the call
-sets an argument the sheet names: true, or a list or object with something in it) times the items
-the call runs on, or, where each item costs what it asks for (FullEnrich's contacts, by their
-`enrich_fields`), what each asks for summed; one the sheet doesn't list, or lists with its cost
-only in words, has no estimate. A search's results are held to its sheet's caps before it runs or
-is estimated. What an action that launches starts, and how many people it adds, are the arguments
-its sheet names.
-
-An argument the app's entry says Atlas never sends (Gamma's `sharingOptions`) is never offered,
-and a call giving one is refused.
-
-An app whose actions that spend credits take an argument saying the rep agreed to spend
-(SignalHire's `spend_credits_confirmed`) never has it from a call Atlas makes, nor offers it: only
-the call a cost card's Approve runs carries it (`atlas.approvals.app_spends`).
-"""
+"""What an app action may do, by its app's sheet in the apps table and the words of its name."""
 
 import math
 import re
@@ -114,9 +92,6 @@ def cost(app: App, action: str, arguments: Mapping[str, object]) -> Cost:
 
 
 def _asked_for(listed: CreditAction, each: float, arguments: Mapping[str, object]) -> float:
-    """What the items of a call cost by what each asks for (`CreditAction.asked_for`), summed: an
-    item asking for none the sheet prices costs `each`, and a call naming no list of items is one
-    such item."""
     asked = cast(AskedFor, listed.asked_for)
     given = _at(arguments, listed.items) if listed.items else None
     items = cast(list[object], given) if isinstance(given, list) else [None]
@@ -175,8 +150,6 @@ def offered_schema(app: App, schema: Mapping[str, object]) -> dict[str, object]:
 
 
 def _at(arguments: Mapping[str, object], path: str) -> object:
-    """The argument at `path`, a name or a dot path into an object argument; None when there is
-    none."""
     value: object = arguments
     for name in path.split("."):
         value = cast(Mapping[str, object], value).get(name) if isinstance(value, dict) else None
@@ -184,8 +157,6 @@ def _at(arguments: Mapping[str, object], path: str) -> object:
 
 
 def _with(arguments: Mapping[str, object], path: str, value: object) -> dict[str, object]:
-    """`arguments` with `value` at `path`, a name or a dot path into an object argument, making
-    the object where there is none (or something else is there)."""
     name, _, rest = path.partition(".")
     if not rest:
         return {**arguments, name: value}
@@ -226,8 +197,6 @@ def _people(given: object) -> int:
 
 
 def _items(given: object) -> int:
-    """How many items an argument holds: a list's length, or a whole number's value (written as
-    words too); one when the call leaves it out or gives something else."""
     if isinstance(given, list):
         return len(given)  # pyright: ignore[reportUnknownArgumentType] - only the count is read, never the items
     whole = _whole(given)
@@ -235,7 +204,6 @@ def _items(given: object) -> int:
 
 
 def _whole(given: object) -> int | None:
-    """The whole number an argument holds, written as words too; None when it holds none."""
     if isinstance(given, str) and given.strip().isdigit():
         return int(given)
     if isinstance(given, int) and not isinstance(given, bool) and given >= 0:
@@ -244,8 +212,6 @@ def _whole(given: object) -> int | None:
 
 
 def _set(given: object) -> bool:
-    """Whether an argument is set: true, words saying so, or a list or object with something in
-    it (a filter given values)."""
     if isinstance(given, str):
         return given.strip().casefold() in {"true", "yes", "1"}
     if isinstance(given, list | dict):

@@ -1,10 +1,5 @@
 """`ShowInfoCards`: a product Atlas recommends or a shipment's tracking page, shown as cards under
-its reply in a chat (GLOSSARY: Info card). Nothing to approve; each card opens the web page it came
-from. The call records nothing of its own: a call that worked is its cards, read back from its
-arguments for the step's `tool.complete` and the stored reply (`api/history.py`), as `ask_user`'s
-questions are. A headline is no longer one of them: the tool that found the story gives its card
-an id, which SendToUser lists (`info_card_ids`; docs/adr/2026-11-07-info-cards-show-by-id.md); an
-older chat's headlines are still read back (`cards_shown`)."""
+its reply in a chat (GLOSSARY: Info card) (docs/adr/2026-11-07-info-cards-show-by-id.md)."""
 
 import json
 from typing import Annotated, Literal, cast
@@ -142,8 +137,6 @@ def show_info_cards(args: JsonObject, _context: ToolContext) -> str:
 
 
 def _schema() -> JsonObject:
-    """The arguments' JSON schema, without Pydantic's `discriminator`, which a tool's parameters
-    don't use: each card's `kind` already says which it is."""
     schema = _Shown.model_json_schema()
     schema["properties"]["cards"]["items"].pop("discriminator", None)
     return schema

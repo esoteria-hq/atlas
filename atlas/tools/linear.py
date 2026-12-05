@@ -109,7 +109,6 @@ FIND_KINDS = ("issues", "projects", "teams", "members", "states", "labels")
 
 
 def _plural(kind: str) -> str:
-    """The kind as `find` names it: the model asking for one "issue" means the issues kind."""
     return kind + "s" if kind + "s" in FIND_KINDS else kind
 
 
@@ -323,8 +322,7 @@ def register_change(
     tells_people: bool = False,
 ) -> None:
     """A Linear change: `fields` says which fields it sets, `id` what its id names (none for one
-    that makes something new). Each is scope checked, reviewed on its card and checked by Auto
-    Review when it runs; one that `tells_people` (a comment) goes once Auto Review lets it."""
+    that makes something new)."""
 
     async def handler(args: JsonObject, context: ToolContext) -> str:
         return await change(args, context, operation)

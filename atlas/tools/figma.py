@@ -192,7 +192,6 @@ _FIGMA = AppCards("Figma", ("connection", "request_id", "x", "y"))
 
 
 def _comment_card(call: Call) -> ActionCard:
-    """A comment, or a reply to one when the call names its parent."""
     reply = bool(call.arguments.get("parent"))
     return _FIGMA.card(
         ("Reply on" if reply else "Comment on") + " {file|a Figma file}",

@@ -1,12 +1,6 @@
 """Putting a file Atlas reaches onto the cloud computer, where Shell, the file tools and
 AttachFileToElement take it: into the home folder's `~/uploads/` for a chat, which every chat
-reaches, and into the task's old work folder for a run with no task folder. `copy_reachable_file`
-copies one named in the file shape, for DownloadFile (a file in a connected drive, email or
-Slack) and CopyToCloudComputer's `from` (a file the user sent, one Atlas made or one already on
-the cloud computer); `upload_to_cloud_computer` is the upload both share with
-CopyToCloudComputer's file from the user's computer. A copy of a file Atlas reaches is private
-preparation inside Atlas, in chat or a routine's run, with no card. The server's own copy of a
-file the user sent stays the master."""
+reaches, and into the task's old work folder for a run with no task folder."""
 
 import hashlib
 import json
@@ -65,10 +59,10 @@ async def copy_reachable_file(
 async def upload_to_cloud_computer(
     context: ToolContext, name: str, content: bytes, *, at: str | None = None
 ) -> str:
-    """`content` onto the cloud computer as `name` in `~/uploads/`, never over a file there
-    (`name (1)`, … when that is taken), or exactly at the path `at` (`~/…`, or in the task's
-    folder) when given: the path, or a legacy work path while the computer runs the older
-    release. Raises CloudComputerError and Stopped."""
+    """`content` onto the cloud computer as `name` in `~/uploads/`, never over a file there (`name
+    (1)`, … when that is taken), or exactly at the path `at` (`~/…`, or in the task's folder) when
+    given: the path, or a legacy work path while the computer runs the older release. Raises
+    CloudComputerError and Stopped."""
     name = _one_name(name)
     stem, dot, extension = name.rpartition(".") if "." in name[1:] else (name, "", "")
 
@@ -99,7 +93,6 @@ async def upload_to_cloud_computer(
 
 
 def _one_name(name: str) -> str:
-    """`name` as one file's name in a folder: a Drive file's name may hold a slash."""
     named = name.replace("/", "-").replace("\\", "-").strip()
     return named if named.strip(".") else "file"
 

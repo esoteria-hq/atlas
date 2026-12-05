@@ -1,11 +1,5 @@
 """A tool's target: how a call finds which of the user's accounts it acts through, from its
-arguments, declared where the tool registers (`register(target=...)`). The permission gate finds
-it once, before the call runs (`connector_actions.call_actions`); a call it binds to one account
-keeps what was found (`ToolContext.target`), and the handler takes that (`Target.of`) instead of
-searching again, so the level that applies, the account its card names (Auto Review's account
-line) and the account acted through are one. What is kept is the account's id and the search's
-other findings, never its `Reach`: the handler makes the `Reach` for that id from its own context,
-whose guards a `Reach` carries."""
+arguments, declared where the tool registers (`register(target=...)`)."""
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass

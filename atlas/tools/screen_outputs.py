@@ -232,7 +232,6 @@ async def recover(args: JsonObject, context: ToolContext) -> str:
 
 
 def _paused(call: FinishedCall) -> bool:
-    """A recording paused for a sign-in or Take over waits on the user: the run ends there."""
     return call.ok and call.result.get("status") == "paused"
 
 

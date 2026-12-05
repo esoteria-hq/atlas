@@ -1,9 +1,6 @@
 """`Shell` with a Mac's `machineId`: one read-only command on the user's Mac, run at the moment
 Atlas asks (`atlas.devices`) inside a sealed box the Mac sets up, which lets it read but never
-change the Mac (docs/adr/2026-10-23-atlas-runs-read-only-commands-on-the-mac-inside-a-box.md). The
-box, not this tool, is what keeps it read-only. It asks first all the same, an "Allow this
-on your computer?" card, raised once a Mac has commands switched on (else it says why it can't
-run), which expires after 10 minutes in a chat (`api/chat_approvals.py`)."""
+change the Mac (docs/adr/2026-10-23-atlas-runs-read-only-commands-on-the-mac-inside-a-box.md)."""
 
 import json
 import math

@@ -1,8 +1,7 @@
-"""The one gate the action decision applies the user's permission levels through before a call
-runs (`permission_gate.apply_level`, which installs itself as the tools register, so nothing the
-registry imports reaches the user's connections), and what the level it found means for the call
-(`needs_approval`, `waits_on_its_card`), which every step and tool reads here. With no gate
-installed, every call is refused rather than run as though the user had set no levels."""
+"""The one gate the action decision applies the user's permission levels through before a call runs
+(`permission_gate.apply_level`, which installs itself as the tools register, so nothing the registry
+imports reaches the user's connections), and what the level it found means for the call
+(`needs_approval`, `waits_on_its_card`), which every step and tool reads here."""
 
 from __future__ import annotations
 

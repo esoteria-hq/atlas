@@ -1,8 +1,5 @@
-"""RunBrowserCode, a computerUse tool: one async Playwright function does a web task in
-one call on the cloud computer and returns what it found or did. The cloud computer runs it through
-an allow-list: no JavaScript in the page, each click, Enter or Space checked for a send (refused,
-for browser_click and its card), credential fields out of reach; Auto Review checks the whole
-script as it runs (`AsItRuns`)
+"""RunBrowserCode, a computerUse tool: one async Playwright function does a web task in one call on
+the cloud computer and returns what it found or did
 (docs/adr/2026-11-02-browser-scripts-run-through-an-allow-list.md)."""
 
 import json

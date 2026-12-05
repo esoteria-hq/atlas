@@ -1,6 +1,6 @@
 """What is out of shape in a PublishResultCard call before anything is read: a card of this work's
 own (`refusal`), news for another card (`join_refusal`), an estimate's worth (`estimate`) and the
-files it links (`ids`). `atlas.tools.proactive_result` checks the rest against the card's work."""
+files it links (`ids`)."""
 
 import json
 import math
@@ -39,8 +39,7 @@ def join_refusal(args: JsonObject) -> str | None:
 
 
 def refusal(args: JsonObject, accounts: Sequence[Connection] = ()) -> str | None:
-    """What is out of shape in the call, before anything is read: None when nothing is. A stuck
-    card's Connect for a lost custom connection may name it as `accounts`, the user's, do."""
+    """What is out of shape in the call, before anything is read: None when nothing is."""
     if args.get("category") not in {"grow", "save", "answer"}:
         return "Choose grow, save or answer by the long-term outcome."
     for key, limit in [("title", card_headings.MOST_CHARS), ("text", 12000), ("reason", 1000)]:

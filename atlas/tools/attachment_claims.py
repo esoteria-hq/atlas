@@ -1,10 +1,4 @@
-"""A message Atlas writes never says a file goes with it unless one does. Every tool that writes
-an email, Slack message or text takes the message's words (`body`) beside its files
-(`attachments`), so dispatch checks each call of such a tool (`applies`) before any card or draft:
-words that say something is attached, with no file to attach, are refused, saying how to fix it.
-Live, Dana's reply said "the executed copy is attached" with nothing attached (run
-2026-11-16-08-01-58-31479). Words about a file someone else sent ("the contract you attached"), a
-file to come, or a quoted line ("> I've attached") say nothing goes with this message."""
+"""A message Atlas writes never says a file goes with it unless one does."""
 
 import re
 from typing import cast
@@ -41,8 +35,8 @@ def applies(tool: Declaration) -> bool:
 
 
 def refusal(args: JsonObject) -> str | None:
-    """Why the message `args` describe is refused: its words say a file goes with it and it has
-    none to attach. None when it has files, or its words claim none."""
+    """Why the message `args` describe is refused: its words say a file goes with it and it has none
+    to attach. None when it has files, or its words claim none."""
     if args.get("attachments"):
         return None
     words = "\n".join(
@@ -62,7 +56,6 @@ def refusal(args: JsonObject) -> str | None:
 
 
 def _claim(words: str) -> str | None:
-    """The words in `words` that say a file goes with the message; None when none do."""
     if said := _SAYS_ATTACHED.search(words):
         return said[0]
     return next(

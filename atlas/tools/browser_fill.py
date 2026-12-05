@@ -1,19 +1,6 @@
 """`FillVaultLogin`: type a saved login into the page in front by its fill references, the model
-never seeing a value. The engine finds each value in the Vault (`store.vault.login`), checks the
-page in front is on one of that login's sites, and hands the values to the cloud computer's private
-fill (`CloudComputer.private.fill`), in memory only; what comes back, and all the model reads, is a
-receipt per field. Nothing is clicked: the model then submits with the page's own button, under
-the usual rules (docs/specs/2026-10-29-cloud-computer.md, The Vault). Only a run the user is there
-for fills one (`users_chat.user_is_there`): their own chat, or a login card's sign-in work their
-Continue started; any other run is refused before a value leaves the Vault, whatever its toolset
-offers (Routines and logins).
-
-The chat shows the fill as a saved-login row (`saved_login_fills`, GLOSSARY: Saved-login row).
-On a page whose origin isn't one the login is saved for, nothing is typed. In a login card's
-sign-in work the model is told to ask with the Secure Form; in a chat the row asks the user
-"Also use your … login on …?" and the run ends; their Allow adds the site to the login and fills
-it, their Don't allow fills and saves nothing, and either carries the work on
-(`api/saved_logins.py`; docs/adr/2026-11-02-cards-take-one-layout-in-atlas-look.md)."""
+never seeing a value (docs/specs/2026-10-29-cloud-computer.md;
+docs/adr/2026-11-02-cards-take-one-layout-in-atlas-look.md)."""
 
 import json
 import sqlite3
@@ -204,7 +191,6 @@ def _asked(
     login: LoginDetails,
     origin: str,
 ) -> SavedLoginRow:
-    """Ask the user before the login fills `origin`, a website it isn't saved for."""
     row = saved_login_rows.ask(
         context.database,
         session_id=context.session_id,
@@ -249,8 +235,6 @@ def told_of_fill(
 def _fill_of(
     database: sqlite3.Connection, field: FillField, before: Sequence[FillField]
 ) -> tuple[str, LoginDetails, PrivateFieldFill]:
-    """The login `field` names, by its Vault id, and its fill, asked for after `before`.
-    LookupError for a reference the Vault doesn't hold."""
     named = read_fill_reference(field.reference)
     if named is None:
         raise LookupError(field.reference)
@@ -272,9 +256,6 @@ def _fill_of(
 
 
 def _fill_id(field: FillField, before: Sequence[FillField]) -> str:
-    """The field's id on the fill: its reference, numbered when it came before (a sign-up's
-    confirm-password field), since the cloud computer takes one id per field, in letters, digits
-    and `_.-` only (`PrivateField.id`)."""
     reference = field.reference.strip()
     repeats = sum(each.reference.strip() == reference for each in before)
     return f"{reference}-{repeats + 1}" if repeats else reference

@@ -1,11 +1,6 @@
-"""What a launch or a follow-up of a coding job hands its coding agent (`CodingAgent`'s `images`
-and `files`): a file on the cloud computer by its path; and a file the user sent in the chat, one
-Atlas made or any other the file shape names, copied into the cloud computer's `~/uploads/` first.
-The cloud computer checks each against the attachment
-limits and puts it in the job's repository (its `coding_files.py`). For a job on the user's Mac
-each is read here and checked against the same limits (`for_the_mac`), and its bytes go with the
-start or follow-up over the device line, which carries at most 16 MiB in one ask; the desktop puts
-it in the job's repository there as the cloud computer does."""
+"""What a launch or a follow-up of a coding job hands its coding agent (`CodingAgent`'s `images` and
+`files`): a file on the cloud computer by its path; and a file the user sent in the chat, one Atlas
+made or any other the file shape names, copied into the cloud computer's `~/uploads/` first."""
 
 import base64
 from pathlib import PurePosixPath
@@ -114,7 +109,6 @@ async def for_the_mac(
 
 
 def _refused(name: str, content: bytes, *, image: bool) -> str | None:
-    """Why the cloud computer would refuse this attachment (coding_files.py), or None."""
     if name == ".env" or name.startswith(".env.") or name.endswith(".env") or name == ".envrc":
         return (
             f"{name} is a .env-style file, which usually holds secrets, so it isn't handed to a"
@@ -144,8 +138,6 @@ def _text(content: bytes) -> bool:
 
 
 def _one(given: object) -> Named | None:
-    """A path named as text, a {"url": "file:///…"}, or the file shape's {"path"}; any
-    other way the file shape names a file, as it is; None for none of these."""
     if isinstance(given, dict):
         shape = cast(JsonObject, given)
         url = shape.get("url")

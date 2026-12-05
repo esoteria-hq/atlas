@@ -1,6 +1,4 @@
-"""Asking the run's cloud computer from a tool: what the browser, terminal and file tools share.
-A wait on it ends at once when the rep presses Stop (`Stopped`), and its refusals come back as
-`CloudComputerError` in words for the model."""
+"""Asking the run's cloud computer from a tool: what the browser, terminal and file tools share."""
 
 import asyncio
 from collections.abc import Awaitable, Callable
@@ -34,8 +32,8 @@ def saved_secrets(context: ToolContext) -> dict[str, str]:
 
 
 async def ask_cloud_computer[T](context: ToolContext, ask: Ask[T]) -> T:
-    """`ask` of the run's cloud computer, given up on when the rep presses Stop (`Stopped`).
-    Raises CloudComputerError with its reason in words for the model."""
+    """`ask` of the run's cloud computer, given up on when the rep presses Stop (`Stopped`). Raises
+    CloudComputerError with its reason in words for the model."""
     computer = cast(CloudComputer | None, context.cloud_computer)
     if computer is None:
         raise CloudComputerError(NO_CLOUD_COMPUTER)

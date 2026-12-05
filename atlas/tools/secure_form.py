@@ -1,16 +1,6 @@
-"""`RequestUserForm` and `RemapSecureFormFields`: the Secure Form (GLOSSARY: Secure Form), where
-the user types a password, code, card detail or other private value that goes straight into a field
-on the cloud computer's page; Atlas never sees it.
-
-Before the card shows, the cloud computer checks every target on the live page
-(`CloudComputer.private.preflight`); a field it refuses for a structural reason is final for that
-page, and the run is told the reason word for word and hands the user the Screen
-(`RequestTakeOver`). Otherwise the form is made and the run ends: in a chat the card shows under
-the reply, and a background run's form is a card on Approvals (`api/secure_forms.py`). The user's
-Submit fills the page in the engine (`approvals.secure_form_fills`) and carries the work on with a
-receipt per field; a missed field whose value is still held is pointed at its new target with
-`RemapSecureFormFields`, never asked for again (docs/specs/2026-10-29-cloud-computer.md, The Secure
-Form). Filling never counts as approval to submit."""
+"""`RequestUserForm` and `RemapSecureFormFields`: the Secure Form (GLOSSARY: Secure Form), where the
+user types a password, code, card detail or other private value that goes straight into a field on
+the cloud computer's page; Atlas never sees it (docs/specs/2026-10-29-cloud-computer.md)."""
 
 import json
 from typing import Annotated
@@ -185,9 +175,8 @@ def receipt_for_the_run(
     receipt: PrivateFillReceipt,
     held: list[str],
 ) -> JsonObject:
-    """What the run is told of a fill: each field's status and the service's words, whether
-    Enter was pressed, and what to do next. Never a value. A login's saving is told by
-    `approvals.secure_form_saves`."""
+    """What the run is told of a fill: each field's status and the service's words, whether Enter
+    was pressed, and what to do next. Never a value."""
     fields: list[JsonObject] = [
         {"id": each.id, "status": each.status}
         | ({"reason": each.reason, "detail": each.detail} if each.status != "filled" else {})

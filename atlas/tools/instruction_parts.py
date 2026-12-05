@@ -1,8 +1,6 @@
 """What tools give the main instructions and the Task note: the Skills section and its lines (an
 over-budget list's descriptions cut by `description_cut`, and a line under it saying so), the
-capability line, and the skills a run may load. The tool package supplies the last
-(`register_skill_context`); the harness reaches all of them through the registry's re-exports,
-since it may import tools only through the registry."""
+capability line, and the skills a run may load."""
 
 import json
 from collections.abc import Awaitable, Callable, Collection
@@ -16,8 +14,7 @@ if TYPE_CHECKING:
 
 def capability_line(tool_names: Collection[str], context: "ToolContext | None" = None) -> str:
     """What the run can do, for the prompt (no context: kinds of work from the tools alone) or a
-    request's task note (the run's context: named by what is connected now). The contract is
-    `atlas.tools.capabilities.capability_line`'s."""
+    request's task note (the run's context: named by what is connected now)."""
     from atlas.tools.capabilities import capability_line as line
 
     return line(tool_names, context)
@@ -171,13 +168,9 @@ def skill_catalog_prompt(
     subagent: bool = False,
     connected: Collection[str] = (),
 ) -> str:
-    """The Skills section: when to load a skill, the rules naming a skill to load first, the
-    opening line, then one line per listed skill (`skill_line`; a name two skills share, by
-    id), held to `LIST_SHARE` of `model`'s context window (`skill_list`). A Subagent-only skill
-    is listed only for a `subagent`, a connector guide only while its connector is `connected`
-    (`connected_connectors`). A load-first rule is said only while its skill is listed and the run
-    has its tools. "" without Skill or a usable skill. Full instructions are loaded with
-    Skill."""
+    """The Skills section: when to load a skill, the rules naming a skill to load first, the opening
+    line, then one line per listed skill (`skill_line`; a name two skills share, by id), held to
+    `LIST_SHARE` of `model`'s context window (`skill_list`)."""
     if "Skill" not in tool_names:
         return ""
     found = _listed_skills(tool_names, model=model, subagent=subagent, connected=connected)
@@ -195,11 +188,8 @@ def agent_skills_block(
     connected: Collection[str] = (),
     with_rules: bool = True,
 ) -> str:
-    """v2's <agent_skills>: the opening line, then the skill list exactly as the Skills
-    section lists it (`skill_catalog_prompt`), one skill a line. `with_rules` (a Compose press)
-    puts the connector-guide rule and the chat's load-first rules between them; a chat says
-    each in its own section instead (`chat_load_first`), so its block is
-    the two lines and the list. "" without Skill or a usable skill."""
+    """v2's <agent_skills>: the opening line, then the skill list exactly as the Skills section
+    lists it (`skill_catalog_prompt`), one skill a line."""
     if "Skill" not in tool_names:
         return ""
     lines = _listed_skills(tool_names, model=model, subagent=False, connected=connected)
@@ -234,8 +224,6 @@ CONNECTOR_GUIDES = f"{_COMPLEX_WORKFLOWS_LOAD_A_GUIDE} {_REUSE_LOADED_GUIDES}"
 def _listed_skills(
     tool_names: Collection[str], *, model: str, subagent: bool, connected: Collection[str]
 ) -> tuple[list[dict[str, Any]], list[str]] | None:
-    """The skills a run lists and their lines, held to `LIST_SHARE` of `model`'s window; None
-    when none is listed."""
     from atlas.config import model_input_budget
     from atlas.skills.catalog import catalog, metadata
     from atlas.tools.skill_guides import cut_first, listed
@@ -272,13 +260,7 @@ def skill_list(
     room: int,
     cut_first_names: Collection[str] = (),
 ) -> list[str]:
-    """`skills`' lines in at most `room` characters. Over it, the descriptions of the built-in
-    skills named in `cut_first_names` (`skill_guides.cut_first`) are shortened
-    (`description_cut.cut`), then dropped, before any other is touched; then every other
-    description is shortened alike, then dropped, and `SHORTENED` follows the last line; then
-    personal and project skills are left out from the last, and `OMITTED` follows it instead.
-    Either line counts against `room`. No count limits the list. Built-in (bundled) skills are
-    never left out, even when they alone pass `room`."""
+    """`skills`' lines in at most `room` characters."""
     shared = _shared_names(skills)
     built_in = [skill for skill in skills if skill.get("origin") == "bundled"]
     others = [skill for skill in skills if skill.get("origin") != "bundled"]
@@ -350,9 +332,6 @@ _NAMES_ONLY = 0
 
 
 def _fitted(entries: list[_Entry], room: int) -> list[str] | None:
-    """The entries' lines in `room` characters: whole; else the cut-first descriptions shortened
-    to the longest length that fits, the others whole; else those dropped and the others
-    shortened alike; else names alone; None when even those don't fit."""
 
     def lines(first: int | None, rest: int | None) -> list[str]:
         return [_line(entry, first if entry.cut_first else rest) for entry in entries]
@@ -381,7 +360,6 @@ def _fitted(entries: list[_Entry], room: int) -> list[str] | None:
 def _longest_fitting(
     shape: Callable[[int | None], list[str]], fits: Callable[[list[str]], bool], longest: int
 ) -> list[str] | None:
-    """`shape`'s lines at the longest description limit, no shorter than `_SHORTEST`, that fit."""
     low, high = _SHORTEST, longest - 1
     best: list[str] | None = None
     while low <= high:
@@ -433,10 +411,8 @@ def frozen_skill_lines(prompt: str) -> dict[str, str]:
 def skill_list_changes(
     live: list[dict[str, Any]], frozen_prompt: str
 ) -> tuple[list[str], list[str]]:
-    """The live skills' lines that the frozen prompt's Skills section doesn't list, as it would
-    list them, and the names it lists that are gone. A line `skill_list` shortened or cut to its
-    name still lists its skill, and a skill it left out (a Subagent-only skill, or a personal or
-    project skill after `OMITTED`) isn't new."""
+    """The live skills' lines that the frozen prompt's Skills section doesn't list, as it would list
+    them, and the names it lists that are gone."""
     frozen = frozen_skill_lines(frozen_prompt)
     left_out = OMITTED in frozen_prompt
     added: list[str] = []

@@ -1,9 +1,5 @@
 """Each connected account's actions, the rows its Connectors page lists with their permission level
-(GLOSSARY: Permission level), and which of them a tool call is. An action is an operation Atlas's
-code already sorts by effect, not a tool: the tools that work through a connection's kind of work
-(each declares its row where it registers, `register(row=...)`), an app's own actions
-(`AppActions`, sorted by `how_it_runs`), and a custom or hosted MCP server's tools. Which account
-and action a call is, its tool's target finds (`register(target=...)`, `call_targets`)."""
+(GLOSSARY: Permission level), and which of them a tool call is."""
 
 import re
 
@@ -145,8 +141,8 @@ _PAGE_ORDER = (
 
 async def actions_of(using: Using, connection_id: str) -> list[ConnectorAction]:
     """The account's actions in the order its page lists them: Atlas's own tools for each kind of
-    work it does, then its app's actions or its MCP server's tools. Empty for a connection gone
-    or one whose provider this server lacks; an app that doesn't answer lists only Atlas's."""
+    work it does, then its app's actions or its MCP server's tools. Empty for a connection gone or
+    one whose provider this server lacks; an app that doesn't answer lists only Atlas's."""
     try:
         mcp = saved_mcp.get(using.database, connection_id)
     except ValueError:
@@ -170,16 +166,15 @@ async def actions_of(using: Using, connection_id: str) -> list[ConnectorAction]:
 async def call_actions(
     name: str, parsed: JsonObject, context: ToolContext
 ) -> list[CallAction] | str:
-    """The accounts whose action this call uses, as its tool's target finds them (`target_of`;
-    the account its arguments name for a tool with a row that declares none): a read every
-    candidate, so Off can exclude each independently; a call that acts, its one account. A
-    failed search returns its own refusal before a handler can retry it."""
+    """The accounts whose action this call uses, as its tool's target finds them (`target_of`; the
+    account its arguments name for a tool with a row that declares none): a read every candidate, so
+    Off can exclude each independently; a call that acts, its one account. A failed search returns
+    its own refusal before a handler can retry it."""
     target = target_of(name) or (NAMED_ACCOUNT if row_of(name) is not None else None)
     return await target.calls(name, parsed, context) if target else []
 
 
 def _rows() -> list[str]:
-    """Every tool with a row on its account's page, in the page's order (`_PAGE_ORDER`)."""
     ranked = {name: rank for rank, name in enumerate(_PAGE_ORDER)}
     return sorted(
         tools_where(lambda tool: tool.row is not None),
@@ -212,16 +207,12 @@ def app_action(app: App, action: str, about: str) -> ConnectorAction | None:
 
 
 def _mcp_action(tool: JsonObject) -> ConnectorAction:
-    """An MCP tool's effect is read from each call's own arguments, so every row has its level."""
     name = str(tool["name"])
     about = str(tool.get("description", ""))
     return ConnectorAction(name, _said(name, ""), "changes", about=about)
 
 
 def _said(action: str, about: str) -> str:
-    """An action's row label: the vendor's first words for it, else its id as words
-    ("create_person" and "createPerson" read "Create person"); a catalogue method's family first
-    ("Crm products: List"), since its words alone repeat across families."""
     family, _, method = action.rpartition("__")
     first = re.split(r"(?<=[.!?])\s", about.strip(), maxsplit=1)[0].rstrip(".")
     said = first if 0 < len(first) <= _LABEL_CHARS else _as_words(method)

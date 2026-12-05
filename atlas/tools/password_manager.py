@@ -1,19 +1,5 @@
-"""`UsePasswordManager`: the user's 1Password or Bitwarden in the cloud computer's browser. `status`
-says of each manager whether it is installed, connected (signed in), unlocked in the task's
-browser, and set to stay unlocked for later tasks' browsers (Bitwarden's vault timeout Never;
-1Password always locks as its browser closes); `connect` loads one into the task's browser and
-every later one, for the user to sign in to with Take over, and for Bitwarden asks them to choose
-whether it stays unlocked; `fill` has a manager fill the sign-in form on the page in front. The
-model reads which fields then hold a value, never a value or anything the manager holds
-(`CloudComputer.password_managers`; docs/specs/2026-10-29-cloud-computer.md, Password managers).
-The chat sees a fill as a saved-login row naming the manager (`saved_login_fills`), which never
-says the username either.
-Only the user's own current chat connects or fills; unattended continuations leave a login card.
-
-Its description carries the sign-in rule for password managers:
-at a username-and-password sign-in no Vault login fits, check the managers; follow a connected
-one; offer to connect one only when the user has said they use it, and otherwise never mention
-them."""
+"""`UsePasswordManager`: the user's 1Password or Bitwarden in the cloud computer's browser
+(docs/specs/2026-10-29-cloud-computer.md)."""
 
 import asyncio
 import json
@@ -156,8 +142,6 @@ async def _filled_showing(
     manager: ManagerName,
     ref: int,
 ) -> str:
-    """The manager's fill, which the chat sees as a saved-login row: Filled once it filled a
-    password, else Failed."""
     database, now = context.database, lambda: context.clock().timestamp()
     row = saved_login_rows.start(
         database,
@@ -233,7 +217,6 @@ _DESCRIPTION = (
 
 
 def _status(arguments: JsonObject) -> bool:
-    """Whether the call only asks each manager's status, which Auto Review leaves alone."""
     return arguments.get("action") == "status"
 
 

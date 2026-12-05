@@ -1,17 +1,5 @@
 """The fence on the user's money apps in work nobody asked for: a call that reaches one is refused
-in the hourly Round's work, before the app hears of it. A call reaches a money app when its tool
-declares it works through a finance account (`Account("finance")`: a read, a change or a
-purchase, and any such tool added later, whatever its handler does), or when `OpenUrl` opens a
-money app's site in the cloud computer's browser (`app_sites`). Whether work is the Round's is
-kept on the work as it is admitted (`round_started.by_the_round`): the Round, the tidy-up, the
-settle and the one-time items cleanup, their Subagents, and the work they started that the user
-hasn't made theirs (a Wake-up started for an Open item that isn't the user's, a Next check's
-Wake-up on an item such work first wrote, a routine such work set up, work carrying on such a
-card, the research on what such a card is worth). Every other call reaches money apps as before:
-the user's own work, a card they decided, a routine they saved, edited or ran, work they answered,
-wrote into or pressed Try again on, an item they pressed Try again, Resume or Bring back on, and
-Atlas's own work outside the Round (a Wake-up an app's change woke, its Next checks and the
-routines either set up, which count as the user's ask)
+in the hourly Round's work, before the app hears of it
 (docs/adr/2026-11-18-the-round-never-reads-money-apps.md)."""
 
 from atlas import app_sites

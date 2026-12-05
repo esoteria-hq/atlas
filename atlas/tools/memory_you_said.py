@@ -1,16 +1,5 @@
-"""`SubmitUserFact`, the Rolodex reading's alone: a lasting fact about the user or their business
-that the user wrote themselves, in an email they sent or a Slack message, handed to the memory
-upkeep as a "you said" line of the day's daily file with that message as its evidence: an email
-with whom it went to and its subject, a Slack message with its channel or whom its DM is with
-(`atlas.memory.handover`; .scratch/atlas-memory/spec.md, The Rolodex: the hand-over). The reading
-never writes USER.md or MEMORY.md; the upkeep's next pass moves the fact in.
-
-Code checks that the user wrote it and that the words are in the part they wrote, whatever the
-model says: an email it reads again, never what it quotes or forwards; a Slack message it finds in
-what the reading already read (`atlas.tools.slack_read_by_the_run`), never reading Slack's history
-again, and never what it quotes or the message it shares, which Atlas doesn't read. A Glance is
-never handed over: the upkeep reads Glances itself, and the reading takes from them only what
-they show about other people (docs/adr/2026-11-05-both-hourly-jobs-read-glances.md)."""
+"""`SubmitUserFact`, the Rolodex reading's alone: a lasting fact the user wrote about themselves,
+handed to the memory upkeep (docs/adr/2026-11-05-both-hourly-jobs-read-glances.md)."""
 
 import json
 from datetime import UTC, datetime
@@ -104,7 +93,6 @@ async def memory_you_said(args: JsonObject, context: ToolContext) -> str:
 
 
 async def _in_email(args: JsonObject, context: ToolContext, words: str) -> Said | str:
-    """What the words were learned from: the email the user sent, read again; else why not."""
     account, thread_id, message_id = (
         text(args, key) for key in ("account", "thread_id", "message_id")
     )
@@ -137,8 +125,6 @@ async def _in_email(args: JsonObject, context: ToolContext, words: str) -> Said 
 
 
 def _in_slack(context: ToolContext, link: str, words: str) -> Said | str:
-    """What the words were learned from: the Slack message the user wrote, as this reading read
-    it; else why not. Slack is never read here."""
     read = read_by_the_run(context.database, context.session_id, link)
     if read is None:
         return _NOT_READ
@@ -152,8 +138,6 @@ def _in_slack(context: ToolContext, link: str, words: str) -> Said | str:
 
 
 def _where_in_slack(read: SlackRead) -> tuple[str | None, str | None]:
-    """Whom a Slack message's DM is with, or its channel (`#deals`), as What Atlas knows names
-    them; neither for a group DM Atlas couldn't name."""
     for prefix in (DM_WITH, GROUP_DM_WITH):
         if read.place.startswith(prefix):
             return read.place.removeprefix(prefix) or None, None
@@ -161,7 +145,6 @@ def _where_in_slack(read: SlackRead) -> tuple[str | None, str | None]:
 
 
 def _sent_at(message: MailMessage, context: ToolContext) -> datetime:
-    """When the user sent the email, in their time zone; now when its date can't be read."""
     zone = rep_timezone() or UTC
     try:
         return parsedate_to_datetime(message.date).astimezone(zone)
@@ -170,7 +153,6 @@ def _sent_at(message: MailMessage, context: ToolContext) -> datetime:
 
 
 def _whom(to: str) -> str | None:
-    """Whom an email went to, as What Atlas knows names them: "Priya Shah, Raj"."""
     named = [name.strip() or address for name, address in getaddresses([to]) if "@" in address]
     return ", ".join(named) or None
 

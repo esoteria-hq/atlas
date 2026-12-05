@@ -1,19 +1,5 @@
-"""`RequestCardPurchase`, chat and a routine's run: buying something with the user's Ramp Agent Card
-or a card in their Link wallet, once Atlas has filled a checkout on its cloud computer up to the
-payment step (`.scratch/finance-connections/spec.md`, Buying). Pay with lists the cards the user
-could pay with: the Ramp Agent Card first (one for each fund it pays from) when Ramp is connected,
-then Link's cards, the default first; `pay_with` picks one, else the first pays.
-
-It records the checkout (the page, the pay button's number and the cloud computer's evidence
-digest of it, the task whose browser holds it) and refuses a purchase over the card's limits (the
-Ramp fund's, Link's) before anyone is asked. With Link it then makes Link's spend request at once
-(keyed by the new purchase card's id) and proposes the purchase card (`finance.buy`,
-`approvals.purchases`): "Waiting for you in Link"; nothing is paid until the rep taps Allow in Link,
-after which the engine pays without the model (`approvals.link_purchases`). Ramp asks nobody, so
-a Ramp purchase card waits for the rep's Pay, which pays (`approvals.ramp_purchases`). It
-returns at once. The model never sees a card number: it is told a Link card's brand and last four
-digits, or the Ramp fund paying.
-"""
+"""`RequestCardPurchase`: buying something with the user's Ramp Agent Card or a card in their Link
+wallet, once Atlas has filled a checkout up to the payment step."""
 
 import json
 import uuid
@@ -134,7 +120,6 @@ async def finance_buy(args: JsonObject, context: ToolContext) -> str:
 
 
 def _waits(card: _Card) -> str:
-    """What the model is told the purchase waits for, and that it never presses pay itself."""
     yourself = (
         " checkout and presses the pay button itself: don't click it, and don't say it's bought."
     )
@@ -159,8 +144,6 @@ def _others(cards: list[_Card], card: _Card) -> str:
 
 
 def _payers(context: ToolContext, account: str | None) -> dict[str, Reach]:
-    """The rep's Ramp and Link accounts Atlas could pay through (the one `account` names, where
-    it names one). Raises Refused when there is none, or several at one app and none named."""
     found: dict[str, Reach] = {}
     refusals: list[str] = []
     for provider in (RAMP, LINK):
@@ -187,8 +170,6 @@ def _payers(context: ToolContext, account: str | None) -> dict[str, Reach]:
 
 
 async def _pay_with(payers: dict[str, Reach]) -> tuple[list[_Card], JsonObject]:
-    """Every card the rep could pay with, the Ramp Agent Card first, and Link's limits (`me`,
-    empty without Link). Raises Refused when an app can't be read."""
     cards: list[_Card] = []
     me: JsonObject = {}
     if (reach := payers.get(RAMP)) is not None:
@@ -227,7 +208,6 @@ async def _read(reach: Reach, action: str) -> JsonObject:
 
 
 def _chosen(cards: list[_Card], pay_with: str | None) -> _Card | None:
-    """The card `pay_with` names, else the first; None when none is, or there is none."""
     if not pay_with:
         return cards[0] if cards else None
     wanted = " ".join(pay_with.lower().replace("ending", " ").split())
@@ -249,9 +229,6 @@ def _no_card(cards: list[_Card], pay_with: str | None, payers: dict[str, Reach])
 
 
 def _asked(args: JsonObject) -> JsonObject:
-    """The purchase as the model asked it, checked: item, merchant, its site and country, the
-    amount as money, the lines and the pay button's number. Raises Refused saying what is
-    wrong."""
     item, merchant, site = text(args, "item"), text(args, "merchant"), text(args, "merchant_url")
     if not item or not merchant:
         raise Refused("Say what is bought (`item`) and from whom (`merchant`).")
@@ -289,9 +266,6 @@ def _asked(args: JsonObject) -> JsonObject:
 
 
 async def _checkout(context: ToolContext, pay_button: int) -> JsonObject:
-    """The checkout as Atlas records it: the page, the pay button's number and the cloud
-    computer's evidence digest of it, checked again before it is pressed, and the task whose
-    browser holds the page. Raises CloudComputerError, Stopped."""
     evidence = await ask_cloud_computer(
         context, lambda computer, asker: computer.action_evidence(asker, pay_button)
     )
@@ -312,8 +286,6 @@ async def _checkout(context: ToolContext, pay_button: int) -> JsonObject:
 async def _spend_request(
     reach: Reach, payload: JsonObject, card_id: str
 ) -> link_spend.SpendRequest:
-    """Link's spend request for the purchase, keyed by the card's id, so asking again after Link
-    didn't answer makes none twice."""
     asked = purchases.spend_ask(payload, test=bool(payload["test"]))
     try:
         return await link_spend.create(reach, asked, once=card_id)

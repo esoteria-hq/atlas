@@ -1,7 +1,5 @@
-"""The one-line hints a chat's <dynamic_tool_catalog> gives the tools that need one:
-what the tool is for and the mistake to
-avoid, so the model can pick among names it hasn't looked up. Each tool's description stays the
-whole story; a hint never adds a rule the description lacks."""
+"""The one-line hints a chat's <dynamic_tool_catalog> gives the tools that need one: what the tool
+is for and the mistake to avoid, so the model can pick among names it hasn't looked up."""
 
 # The line on Atlas's own namespace.
 ATLAS_TOOLS_FIRST = (

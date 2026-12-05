@@ -1,17 +1,6 @@
 """Any Google or Microsoft product for chat: `SearchGoogleMethods` / `SearchMicrosoftMethods` find a
 method in that provider's shipped catalogue, with tips for its app; `RunGoogleMethod` /
-`RunMicrosoftMethod` call it. Reads and scoped ordinary file edits/creation run directly;
-explicit review requests, outbound and protected effects retain their action cards or refusal; a
-OneDrive edit runs directly only on a Drive file Atlas made that only the user sees, and an Excel
-workbook edit only while the workbook still has the eTag it was worked out from. A batch that
-deletes a sheet's tab, rows or range, a doc's tab, or a slide or shape is a destructive delete and
-keeps its card whatever the permission level. Deleting or trashing, and changes to who can act
-for the account, are never offered; an edit of a Drive file Atlas made that the user removed from
-their drive is refused, pointing to a new one (`drive_follow_ups.gone_before_call`), and a method
-the provider allows only on a file Atlas made (`Method.made_only`: a Drive comment or reply) is
-refused on any other file before any card, as Google would refuse it after. An answer too
-long to send whole comes back as its start and end, saved whole in `saved/` for `Read` and
-`SearchFiles`."""
+`RunMicrosoftMethod` call it."""
 
 import json
 
@@ -144,9 +133,6 @@ def _call_tool(provider: str) -> Handler:
 async def _unchanged_since_read(
     reach: Reach, method: Method, file_id: str, parameters: JsonObject
 ) -> None:
-    """Raises _Refused for a workbook edit worked out from an eTag the workbook no longer has (the
-    rep changed it since), and ProviderError when that can't be checked: Graph documents no
-    If-Match on workbook calls, so Atlas compares it itself, just before the edit."""
     if microsoft_catalogue.WORKBOOK_ETAG not in method.parameters or method.reads:
         return
     read = str(parameters.get(microsoft_catalogue.WORKBOOK_ETAG, ""))
@@ -161,11 +147,6 @@ async def _at_once(
     file_id: str,
     body: JsonObject | None,
 ) -> bool:
-    """Whether a read or requested ordinary edit runs directly, respecting requested review; a
-    OneDrive edit only on a Drive file Atlas made that only the user sees. An edit that deletes what
-    a file holds (`provider_catalogues.destroys`) never does: it keeps its card. Raises _Refused
-    for mail moved to Deleted Items, which is deleting, and ProviderError when that can't be
-    checked."""
     if method.id == microsoft_catalogue.MOVES_MAIL:
         deleted_items = await microsoft.deleted_items(reach)
         if str((body or {}).get("destinationId", "")) == deleted_items:
@@ -274,8 +255,6 @@ def _propose(
 
 
 def _reach(context: ToolContext, provider: str, account: str | None) -> Reach:
-    """The account named at this provider (one address can be connected at several), else the
-    rep's first there. Raises NotConnected."""
     name = PROVIDER_NAMES[provider]
     reaches = [
         r

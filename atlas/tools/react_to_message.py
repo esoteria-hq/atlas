@@ -1,6 +1,5 @@
-"""ReactToMessage: a tapback, one emoji on one of the user's messages in their chat, shown
-as a pill on it (`store.reactions`). With end_turn a reaction added is the whole reply and ends
-the turn; one taken off ends nothing, and its result says so."""
+"""ReactToMessage: a tapback, one emoji on one of the user's messages in their chat, shown as a pill
+on it (`store.reactions`)."""
 
 import json
 
@@ -82,14 +81,12 @@ def react_to_message(args: JsonObject, context: ToolContext) -> str:
 
 
 def _one_emoji(text: str) -> bool:
-    """Something short with no letters, digits or spaces: an emoji, never words."""
     return 0 < len(text) <= _MOST_EMOJI_CHARS and not any(
         char.isalnum() or char.isspace() for char in text
     )
 
 
 def _ends_turn(call: FinishedCall) -> bool:
-    """A reaction added with end_turn, as its result says."""
     return call.ok and call.result.get("turn") == "ended"
 
 

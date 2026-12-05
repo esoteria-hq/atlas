@@ -1,28 +1,5 @@
-"""How a card arrives: `urgent`, a specific unresolved reason it may ring past the day's limit
-(PublishResultCard alone), or `quiet`, Atlas's reason to bring it with no ring, counting nothing
-against that limit (a lesson says the user rarely acts on this kind, or the user set Atlas to
-Quiet; .scratch/proactivity-lessons/spec.md). PublishResultCard and AskUserQuestion take them in
-their own fields; every other card tool takes `quiet` beside its heading in work Atlas started
-itself (`added_fields`), kept once its card waits for the user (`keep_for_call`), so a draft or
-an approval card can arrive quietly too. A run of any other work is offered no `quiet`
-(`added_fields.without_quiet`). Quiet is for a card of work Atlas started itself; naming
-both is refused, and so is quiet with no line in LESSONS.md's Bring less or quietly that runs
-still read (`lessons.live`: a lapsed one is none) and no Quiet level behind it (`NO_REASON`), and
-quiet for work no lesson may apply to, whatever lesson the run cites: a buyer's, about money, on
-an Open item with a deadline or one the user asked Atlas to watch, read from the same facts the
-Lessons review reads (`lesson_bounds.of_work`; `NEVER_QUIET`). The reason is kept with the Atlas
-card the work belongs to (`notifications.urgent`, `notifications.quiet`), which
-`notifications.may_ring` reads.
-
-A card the floor keeps (`floor.keeps_its_card`) always notifies under the usual rules. A tool whose
-every card the floor keeps for what it declares (an access change, a delete, a list put into a
-campaign: `floor.kept_effect`) isn't offered `quiet` (`quiet_offered`), and a call of one naming it
-is refused (`refused_for`). A card the floor keeps for what it shows (a purchase, credits, a
-campaign's launch, a send to many) is known once made: while one waits anywhere in the work (a
-Subagent's waits in its parent's or root's chat), no quiet reason is kept for the work and the one
-kept before is dropped (`keep`), whichever call said quiet, in which run and in which order.
-Quiet stays the work's, not each card's: a notice is the Atlas card's, which says what its work
-needs now (`notifications.open_need`)."""
+"""How a card arrives: `urgent`, with a reason it may ring past the day's limit, or `quiet`, with a
+reason to bring it with no ring."""
 
 import json
 import sqlite3
@@ -102,15 +79,10 @@ def read(args: JsonObject, context: ToolContext) -> Arrival | str | None:
 
 
 def _reason_to_be_quiet(today: date) -> bool:
-    """Whether the design gives Atlas's own work a reason to bring a card quietly: a lesson to
-    bring a kind less or quietly that runs still read (`lessons.live`), or the user's Quiet level.
-    Atlas's judgment of past behaviour alone is none."""
     return bringing.level() == "quiet" or bool(lessons.live(today).in_section("bring_less"))
 
 
 def _never_quiet(context: ToolContext) -> Never | None:
-    """Why the card's work is one no lesson and no level quietens (`lesson_bounds.of_work`): a
-    buyer, money, a deadline or something the user asked Atlas to watch."""
     task = context.task
     owner = execution_cards.owning_card(context.database, task.id) if task else None
     if owner is None:
@@ -143,9 +115,7 @@ def refused_for(name: str, arguments: JsonObject) -> str | None:
 
 
 def keep(database: sqlite3.Connection, card_id: str, arrival: Arrival | None, now: float) -> Kept:
-    """Keep how the Atlas card `card_id` arrives, in the caller's transaction ("kept"). While a
-    card the floor keeps waits anywhere in its work, wherever that card waits, its quiet reason is
-    dropped instead and none is kept ("floor"); an urgent one is still kept."""
+    """Keep how the Atlas card `card_id` arrives, in the caller's transaction ("kept")."""
     if _floor_card_waits(database, card_id):
         notifications.not_quiet(database, card_id)
         if arrival is None or arrival.how == "quiet":
@@ -158,9 +128,9 @@ def keep(database: sqlite3.Connection, card_id: str, arrival: Arrival | None, no
 
 
 def keep_for_call(context: ToolContext, arrival: Arrival | None) -> Kept:
-    """Keep how a card tool's call said its card arrives on the Atlas card its work belongs to,
-    once a card the call made waits for the user (`keep`). A card that went now, was refused or
-    went back to a Subagent waits on nobody, so nothing is kept for it ("nothing")."""
+    """Keep how a card tool's call said its card arrives on the Atlas card its work belongs to, once
+    a card the call made waits for the user (`keep`). A card that went now, was refused or went back
+    to a Subagent waits on nobody, so nothing is kept for it ("nothing")."""
     task = context.task
     if task is None:
         return "nothing"

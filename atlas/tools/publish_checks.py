@@ -23,8 +23,8 @@ _WORKBOOKS = frozenset({".xlsx", ".xls"})
 async def check_published(
     context: ToolContext, file: PublishedFile, content: bytes
 ) -> Verification | None:
-    """`file`'s checks, kept with it and its drawn preview: None for a kind with none to run. A
-    check that can't run is `unavailable`, never passed. Raises Stopped."""
+    """`file`'s checks, kept with it and its drawn preview: None for a kind with none to run. Raises
+    Stopped. A check that can't run is `unavailable`, never passed."""
     suffix = PurePosixPath(file.name).suffix.lower()
     if suffix not in CHECKED:
         return None

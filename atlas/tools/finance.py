@@ -1,18 +1,8 @@
 """The user's money apps: `ListFinanceActions` lists the actions of Atlas's catalogue for each
 finance app the user connected (and the profile hasn't switched off), with their arguments, and
 `RunFinanceRead` runs one of an app's reads at once, on every account the user connected there or
-the one named; both in chat, Compose, proactive and child runs. Each account's answer names it,
-carries its amounts as `{amount_minor, currency, display}` and is cut to size (saved whole); an
-account that fails is named under `problems` while the others answer. `ProposeFinanceChange`, in
-chat and routines only, proposes one of an app's changes on a Finance card (`finance.write`,
-`approvals.finance_cards`) in one account and returns at once: nothing changes before the rep's
-Approve, whatever ran it. An action off the catalogue, one of the other kind, or arguments that
-don't fit its schema are refused before the provider hears of it
-(docs/adr/2026-10-12-every-finance-change-waits-for-a-finance-card.md); so is any change in an app
-Atlas only reads (Mercury, Expensify, Navan for now), and any ask to move money, which Atlas never
-does. The action decision refuses every one of these tools, before it runs, in the Round's work:
-the Round, the tidy-up, the settle and the one-time items cleanup, their Subagents, and the work
-they started that the user hasn't made theirs (`unasked_money`,
+the one named; both in chat, Compose, proactive and child runs
+(docs/adr/2026-10-12-every-finance-change-waits-for-a-finance-card.md;
 docs/adr/2026-11-18-the-round-never-reads-money-apps.md)."""
 
 import json
@@ -47,7 +37,6 @@ class Refused(Exception):
 
 
 def _provider(app: str | None) -> str:
-    """The finance provider `app` names, by its id or its name ("Brex"). Raises Refused."""
     wanted = (app or "").strip().lower()
     for provider in FINANCE_SWITCHES:
         if wanted in (provider, PROVIDER_NAMES[provider].lower()):
@@ -75,14 +64,12 @@ def connected(context: ToolContext, provider: str) -> list[Reach]:
 
 
 def action_accounts(args: JsonObject, context: ToolContext) -> list[Reach]:
-    """The requested finance app's accounts, with its own account aliases applied, which a
-    call's target finds once (`ACCOUNTS`). Raises Refused when the app or named account is
-    unavailable."""
+    """The requested finance app's accounts, with its own account aliases applied, which a call's
+    target finds once (`ACCOUNTS`). Raises Refused when the app or named account is unavailable."""
     return named(connected(context, _provider(text(args, "app"))), text(args, "account"))
 
 
 async def _found_accounts(args: JsonObject, context: ToolContext) -> Found[None]:
-    """The finance app's accounts the call names (`action_accounts`)."""
     return Found(action_accounts(args, context), None)
 
 
@@ -103,8 +90,6 @@ class _Listed:
 
 
 async def _accounts(args: JsonObject, context: ToolContext) -> list[Reach]:
-    """The accounts the call works in (`ACCOUNTS`), as the permission gate found them. Raises
-    Refused."""
     found = await ACCOUNTS.of(args, context)
     return found.reaches if found else []
 
@@ -153,7 +138,6 @@ async def _actions(args: JsonObject, context: ToolContext) -> str:
 
 
 def _action(reach: Reach, args: JsonObject) -> FinanceAction:
-    """The catalogue's action `args` names. Raises Refused."""
     name = PROVIDER_NAMES[reach.connection.provider]
     action_name = text(args, "action") or ""
     action = _catalogue(reach).action(action_name)
@@ -256,8 +240,6 @@ async def _change(args: JsonObject, context: ToolContext) -> str:
 
 
 def _never_made(catalogue: Catalogue, name: str, action_name: str) -> None:
-    """Refuses a change Atlas never makes in the app `name`: one off its catalogue that moves
-    money, or any where its catalogue holds no change. Raises Refused."""
     if catalogue.action(action_name) is None and finance_catalogue.moves_money(action_name):
         raise Refused(
             f"Atlas never moves money between bank accounts, whatever the ask: do it in {name}."

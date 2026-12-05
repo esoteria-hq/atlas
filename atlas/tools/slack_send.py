@@ -3,10 +3,7 @@
 people (a group DM), with any files in the file shape, pinned through file sources before any card,
 proposed as a `slack.send` card in the workspace the conversation is in, naming the message a
 top-level one in a DM answers (`replying_to`); a DM or group DM to anyone Left out on their Rolodex
-page is refused before the card. Nothing is posted until the user approves it, unless
-SendSlackMessage (or the account's drafts off) sends it now (`action_decision.sends`); sent now
-exactly as a draft card in this chat waits, that card goes, on the user's typed yes
-(`tools.typed_yes`)."""
+page is refused before the card."""
 
 import json
 from typing import Any, cast
@@ -88,12 +85,6 @@ async def propose_slack_message(args: JsonObject, context: ToolContext) -> str:
 
 
 def _answered_in_dm(context: ToolContext, reach: Reach, payload: JsonObject) -> JsonObject | None:
-    """The message a top-level message in a DM (or group DM) answers: the newest Atlas was told of
-    there that someone else wrote (`observations.newest_slack_message`), as a text answers the
-    newest text from someone else, so a second send of the same words answering it is a repeat
-    (`send_repeats`) and one answering a newer message is not. None in a thread, which names what
-    it answers; in a channel, where a post answers no one message; in a DM not opened yet; and
-    where Atlas was told of no message."""
     destination = cast(JsonObject, payload["destination"])
     channel = destination.get("channel_id")
     if (
@@ -109,8 +100,6 @@ def _answered_in_dm(context: ToolContext, reach: Reach, payload: JsonObject) -> 
 async def _proposed(
     args: JsonObject, context: ToolContext, words: str
 ) -> tuple[Reach, slack_sends.Proposed, list[JsonObject]]:
-    """The workspace the message goes from, its `slack.send` payload with who it reaches, and the
-    files it shares. Raises Refused, CantPost, NotConnected, Unclear and ProviderError."""
     found = await DESTINATION.of(args, context)
     if found is None:
         raise NotConnected(NO_SLACK)
@@ -123,9 +112,6 @@ async def _proposed(
 
 
 def _written_to(reach: Reach, place: Place | Unopened, made: slack_sends.Proposed) -> list[str]:
-    """Whom a DM or group DM writes to, for Left out: the addresses Slack gives them, and a new
-    DM's people and a DM's other person by their Slack handle (`slack:<workspace>/<member>`).
-    None for a channel, where a post is no message to anyone in it."""
     workspace = reach.connection.workspace.id if reach.connection.workspace else ""
     if isinstance(place, Unopened):
         members = [(person.team or workspace, person.member_id) for person in place.people]
@@ -137,8 +123,6 @@ def _written_to(reach: Reach, place: Place | Unopened, made: slack_sends.Propose
 
 
 async def _destination(args: JsonObject, context: ToolContext) -> Found[Place | Unopened] | None:
-    """The workspace the message goes from and where in it (`destination`), among the user's
-    workspaces; None when none is connected."""
     reaches = acting(context, reachable_from(context, "slack"))
     if not reaches:
         return None
@@ -162,10 +146,10 @@ DESTINATION = Target(
 
 
 async def destination(args: JsonObject, reaches: list[Reach]) -> tuple[Reach, Place | Unopened]:
-    """The workspace the message goes from and where in it: a link's thread in the link's
-    workspace; a channel in the one workspace it is in; people in the workspace named, else the
-    rep's first, in the DM or group DM they have or one to open after Approve. Raises Refused,
-    CantPost, NotConnected, Unclear and ProviderError."""
+    """The workspace the message goes from and where in it: a link's thread in the link's workspace;
+    a channel in the one workspace it is in; people in the workspace named, else the rep's first, in
+    the DM or group DM they have or one to open after Approve. Raises Refused, CantPost,
+    NotConnected, Unclear and ProviderError."""
     channel, link = text(args, "channel"), text(args, "link")
     people = addresses(args, "people")
     given = [
@@ -195,10 +179,6 @@ async def destination(args: JsonObject, reaches: list[Reach]) -> tuple[Reach, Pl
 
 
 async def _files(context: ToolContext, reach: Reach, given: object) -> list[JsonObject]:
-    """Each file the arguments name, pinned by file sources as the card will name it: a Slack
-    file is looked for in the message's workspace first. Raises Refused, before any card, for a
-    file that can't be named, and for files over what one message shares, as far as their sizes
-    are known (a Doc's PDF is weighed when it is made, at Send)."""
     if not isinstance(given, list) or not given:
         return []
     if len(cast(list[object], given)) > slack_shares.MOST_FILES:

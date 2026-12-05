@@ -1,16 +1,5 @@
 """The send policy of the action decision when a call's card is made: whether a card whose action
-reaches people goes now, through Auto Review, or waits for the user
-(.scratch/approvals-auto-review/spec.md, "How a send goes out", Q13, Q14, Q21). An email or Slack
-message goes now only when Atlas called its direct send (`direct_sends`: SendEmail,
-SendSlackMessage), the user turned that account's drafts off, or, in work Atlas started itself,
-the user's Allow automatically rules cover every recipient (`send_rules.covered`: the rule a draft
-card's menu or a Lessons offer saves); DraftExternalMessage otherwise leaves its draft card
-waiting. In a chat a draft the rules cover still waits: the model sends it directly when it
-means to. A text goes without a card only when the user
-allowed its recipient or turned on Text anyone without asking. An invitation, a comment or a
-website send goes now whenever Auto Review lets it. Needs approval, the floor, and a Subagent's
-or a round's work keep the card; Always allow skips the review. With no reviewer in the run the
-review fails, so the card waits for the user (`tool_context.AutoReviewer`)."""
+reaches people goes now, through Auto Review, or waits for the user."""
 
 from atlas.store import action_reviews, permission_levels, task_directions, tasks, text_allowances
 from atlas.store import approvals as cards
@@ -143,11 +132,8 @@ def later_user_direction(card: Card, context: ToolContext) -> bool:
 
 
 def changed_draft_needs_review(card: Card, context: ToolContext, allowed: Allowed) -> bool:
-    """An ordinary direct send cannot turn a different waiting draft into permission.
-
-    The user's explicit send policy and a decided action retain their existing precedence.
-    Call only after the ordinary action decision's authorization, never instead of its floor.
-    """
+    """An ordinary direct send cannot turn a different waiting draft into permission. Call only
+    after the ordinary action decision's authorization, never instead of its floor."""
     if not sent_directly(card.kind, context) or context.run.decided_card:
         return False
     if allowed.by in {"rule", "always_allow", "allowed_once"} or _drafts_off(card, context):
@@ -167,8 +153,8 @@ def changed_draft_needs_review(card: Card, context: ToolContext, allowed: Allowe
 
 def reaches_people(card: Card) -> bool:
     """Whether `card` is one whose action reaches people: a draft card (an email, Slack message or
-    text), a website send, an invitation telling guests, or a comment on a shared issue or file.
-    A block or a retry brings the user that card itself, never an Auto Review card."""
+    text), a website send, an invitation telling guests, or a comment on a shared issue or file. A
+    block or a retry brings the user that card itself, never an Auto Review card."""
     return (
         card.kind in direct_sends()
         or card.kind == "browser.send"
@@ -177,7 +163,6 @@ def reaches_people(card: Card) -> bool:
 
 
 def _text_allowed(payload: JsonObject, context: ToolContext) -> bool:
-    """Whether the user's text settings let a floor-cleared text go without a card."""
     to = payload.get("to")
     return text_allowances.without_asking(context.database) or (
         isinstance(to, str) and text_allowances.allowed(context.database, to)

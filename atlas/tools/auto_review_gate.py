@@ -1,14 +1,6 @@
 """Auto Review at dispatch (GLOSSARY: Auto Review;
 docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md): a call `auto_review_calls`
-names, about to run with no card on Auto-review, goes to the run's reviewer first. ALLOW runs it; a
-block goes back to Atlas with a reminder, and only its retry asking for approval makes the Auto
-Review card, unreviewed; a failed review, or a block by the user's own Ask first rule, makes that
-card at once (docs/adr/2026-11-29-an-ask-first-rules-block-makes-its-card-at-once.md). An action
-reaching people waits on its own card instead (`action_decision.sends`). Allow once on an Auto
-Review card lasts the turn: the task's later calls of the same tool, account and effect (and, for a
-cloud computer input, site) go unreviewed until the user's next message (the floor, before this,
-still holds for each). A denied call is refused until the user's next message; every block is kept
-(`store.auto_review_blocks`)."""
+names, about to run with no card on Auto-review, goes to the run's reviewer first."""
 
 import json
 from typing import Literal, cast
@@ -187,8 +179,8 @@ _SUBAGENT_CARRIES_ON = (
 
 def locked(name: str, parsed: JsonObject, context: ToolContext) -> str | None:
     """`LOCKED` for a call that changes something while an approval or money card this chat turn
-    raised waits; None otherwise, and for reads, Atlas's own private work and the card's own
-    Allow. A card an earlier turn left is no lock: the user's new message moved on from it."""
+    raised waits; None otherwise, and for reads, Atlas's own private work and the card's own Allow.
+    A card an earlier turn left is no lock: the user's new message moved on from it."""
     if context.run.decided_card or private_work(name, parsed):
         return None
     if not effects(name).scope_checked and not reviewed(name):
@@ -267,7 +259,6 @@ async def as_it_runs(name: str, parsed: JsonObject, context: ToolContext) -> Rev
 
 
 def _app_floor(name: str, parsed: JsonObject, context: ToolContext) -> str | None:
-    """Why the floor keeps an input in one of the user's apps on its card; None when it doesn't."""
     if not works_the_users_computer(name):
         return None
     return None if app_input_clear(name, parsed, aimed_element(parsed, context)) else APP_FLOOR
@@ -277,13 +268,7 @@ async def as_its_card_runs(card: Card, context: ToolContext) -> Review | Allowed
     """For an action Atlas is about to carry out at once through `card` (`action_decision`'s
     `when_a_card_is_made`): what lets it go (`Allowed`: a rule of the user's the reviewer applied,
     Auto Review, the action's Always allow, or the user's request with nothing checking it), else
-    what the check says in its place. On a block the card is withdrawn unseen; the Auto Review card
-    a retry makes holds it, and Allow once carries it out. A card reaching people
-    (`sends.reaches_people`) is itself what the user gets, with the reviewer's reason: an email's,
-    Slack message's or text's draft card through the retry, any other at the block. A draft card
-    going now is reviewed as its direct send (SendEmail for an email), whichever tool made it. The
-    send policy in `sends.goes_now` decides whether it can skip the card. The reviewer reads the
-    people a draft card reaches beside the call's words (`recipients`)."""
+    what the check says in its place."""
     call = context.dispatched
     if call is None:
         return _unreviewed(context)
@@ -326,8 +311,6 @@ async def as_its_card_runs(card: Card, context: ToolContext) -> Review | Allowed
 
 
 def _app_effect(card: Card) -> str:
-    """What a change in one of the user's apps does, as the reviewer is told: a custom MCP
-    tool's effect as Atlas inspected it, else that it changes something in the app."""
     evidence: object = card.payload.get("context")
     effect: object = (
         cast(JsonObject, evidence).get("effect") if isinstance(evidence, dict) else None
@@ -337,9 +320,6 @@ def _app_effect(card: Card) -> str:
 
 
 def _app_tool(card: Card) -> JsonObject | None:
-    """The app's own tool an app call's card runs, as the reviewer reads it: the vendor's (its
-    server, name, description and MCP annotations, `APP_TOOL`), or a custom MCP server's as its
-    contract lists it; None when the card names neither."""
     evidence: object = card.payload.get("context")
     if not isinstance(evidence, dict):
         return None
@@ -360,11 +340,6 @@ def _app_tool(card: Card) -> JsonObject | None:
 
 
 def _command(name: str, arguments: JsonObject, context: ToolContext) -> JsonObject | None:
-    """A command on the cloud computer as the reviewer reads a Shell call: the command, the
-    folder it starts in (the task folder), its surface (`isolated_box`, the cloud computer,
-    never the user's own computer) and how it runs; for a skill's helper, the skill, its entry
-    point and arguments, and the script itself as one bounded executable definition. None for
-    any other call."""
     if name == RUN_COMPUTER_COMMAND:
         return {
             "command": arguments.get("command"),
@@ -404,20 +379,15 @@ def _command(name: str, arguments: JsonObject, context: ToolContext) -> JsonObje
 
 
 def _unreviewed(context: ToolContext) -> Allowed:
-    """What lets an action go that no review checked: the user's Always allow on it, else their
-    request, within its checked scope."""
     return Allowed("always_allow") if context.permission_level == "always_allow" else ASKED
 
 
 def _allowed(answer: ReviewAnswer, context: ToolContext) -> Allowed:
-    """What the reviewer's ALLOW rests on: the first of the user's Allow automatically rules it
-    applied, else Auto Review itself."""
     rule = _rule_applied(answer, context)
     return Allowed("rule", rule) if rule else Allowed("auto_review")
 
 
 def _rule_applied(answer: ReviewAnswer, context: ToolContext) -> str | None:
-    """The first of the user's Allow automatically rules, as saved, the reviewer applied."""
     allow = {rule.text for rule in auto_review_rules(context.database).allow_automatically}
     return next((each for each in answer.applied_rules if each in allow), None)
 
@@ -434,12 +404,6 @@ async def _checked(
     command: JsonObject | None = None,
     kept: str | None = None,
 ) -> Review | ReviewAnswer | Allowance | None:
-    """What the check says in the call's place (the block, its card); else the reviewer's ALLOW, the
-    user's earlier Allow that lets it go unreviewed (`Allowance`), or None when nothing checked it:
-    outside a run, on a decided card, or for an action set to Always allow or Needs approval. With
-    no reviewer every review fails into the user's card (`tool_context.AutoReviewer`). A call the
-    floor `kept` (its reason) is blocked with no review, whatever the level, the rules or the
-    reviewer, and only the user's Allow on its card lets it go."""
     task = context.task
     if task is None or context.run.decided_card:
         return None
@@ -563,11 +527,6 @@ def _card(
     *,
     said: str = _WAITS,
 ) -> Review:
-    """The Auto Review card for the blocked call, bound to its task, with `said` told to the
-    model. A Subagent's waits in the user's chat, its root's, and
-    holds no card of its own: Allow wakes the Subagent to make the exact call again
-    (`in_run`), which then passes review once. A Subagent's send, which Atlas makes, and a
-    round's work (its Subagents' included) make none and are told why."""
     task, run = context.task, context.run
     assert task is not None
     subagent = run.subagent
@@ -631,11 +590,7 @@ def _asked_in_the_chat(
     name: str,
     arguments: JsonObject,
 ) -> bool:
-    """Whether a blocked email, Slack message or text goes back to the user as a question instead
-    of its draft card: in the user's own chat turn, when the reviewer said the message itself is
-    the problem (what it contains or exposes, or who gets it), the first time this exact message
-    was blocked in the chat. A background run's, a Subagent's, a card the user has seen, or one
-    asked about already keeps its card, which reaches the user wherever they are
+    """A send blocked for its message asks the user in their own chat turn
     (docs/adr/2026-11-03-a-chat-send-blocked-for-its-message-asks-the-user.md)."""
     run = context.run
     return (
@@ -650,9 +605,6 @@ def _asked_in_the_chat(
 
 
 def _kept(block: auto_review_blocks.Block, card: Card, context: ToolContext) -> WaitsOnCard:
-    """The card Atlas proposed for an action reaching people, left waiting for the user as it is
-    (a draft card, an invitation's, a comment's, a website send's), with the reviewer's reason
-    shown beside it (`auto_review_blocks.of_card`)."""
     auto_review_blocks.carded(context.database, block.id, card.id)
     if card.kind in direct_sends():
         said = f"{block.reason}\n\n{DRAFT_WAITS}"

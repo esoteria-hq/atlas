@@ -149,8 +149,6 @@ def publish_connection(args: JsonObject, context: ToolContext) -> tuple[dict[str
 
 
 def _checkout(args: JsonObject, context: ToolContext) -> tuple[dict[str, object], Reach]:
-    """The checkout the call names and the account it was cloned through. Raises ValueError,
-    KeyError or NotConnected."""
     receipt = _record(context, text(args, "checkout_id") or "")
     if context.action_connection_id not in (None, str(receipt["connection_id"])):
         raise ValueError("The checkout's selected account changed. Prepare the action again.")
@@ -317,7 +315,6 @@ UNLISTED = "unlisted"
 
 
 def _files(files: object) -> str | None:
-    """Each file the push changes, by path, and how."""
     if files == UNLISTED:
         return "GitHub didn't list every file, so Atlas can't say which change."
     if not isinstance(files, list):
@@ -327,8 +324,6 @@ def _files(files: object) -> str | None:
 
 
 def _publish_card(call: Call) -> ActionCard:
-    """A push to the task's own branch, opening or updating its pull request when it has a title;
-    what it changes, never the files' content."""
     pulls = bool(call.arguments.get("title"))
     return ActionCard(
         "GitHub",

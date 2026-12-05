@@ -1,11 +1,8 @@
-"""`OpenMacFile`, `EditMacFiles`, `CopyFromCloudComputer` and
-`CopyToCloudComputer`: what Atlas does with files on the user's
-Mac, named by `machineId`: scoped ordinary edits/saves (a file on the cloud computer, any file in
-the file shape or a saved result, its digest pinned) execute on the pinned Mac; trash,
-replacement and requested review wait for their action card,
-while opening and copying into Atlas are preparation, in chat or a routine's run (never Compose).
-CopyToCloudComputer also copies, by its `from`, a file the user sent or one Atlas made.
-Anything deleted or replaced goes to the Trash, so the rep can put it back
+"""`OpenMacFile`, `EditMacFiles`, `CopyFromCloudComputer` and `CopyToCloudComputer`: what Atlas does
+with files on the user's Mac, named by `machineId`: scoped ordinary edits/saves (a file on the cloud
+computer, any file in the file shape or a saved result, its digest pinned) execute on the pinned
+Mac; trash, replacement and requested review wait for their action card, while opening and copying
+into Atlas are preparation, in chat or a routine's run (never Compose)
 (docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md)."""
 
 import base64
@@ -140,7 +137,6 @@ async def mac_file_change(args: JsonObject, context: ToolContext) -> str:
 
 
 def _paths(args: JsonObject) -> list[str]:
-    """`paths` as given (a list, or one path, whose name may hold commas), else `path`."""
     given = args.get("paths")
     if isinstance(given, str):
         given = [given]
@@ -191,15 +187,11 @@ _MOST_SAVED = 100 * 1024 * 1024
 
 
 def _source(args: JsonObject) -> JsonObject | None:
-    """The file a save takes: `cloud_path` on the cloud computer, else `from` in the file shape."""
     cloud_path = text(args, "cloud_path")
     return {"path": cloud_path} if cloud_path else named(args.get("from"))
 
 
 def _destination(args: JsonObject, name: str | None) -> str | None:
-    """Where on the Mac a save goes: `computer_path` (a folder when it ends in /, relative to
-    ~/Downloads unless it starts at / or ~), or a card's earlier `folder` and `name`; by default
-    ~/Downloads, under the file's own `name`. None when no name can be had."""
     to = text(args, "computer_path")
     if to is not None and not to.endswith("/"):
         return to if to.startswith(("/", "~")) else f"~/Downloads/{to}"
@@ -350,8 +342,6 @@ async def copy_to_cloud_computer(args: JsonObject, context: ToolContext) -> str:
 
 
 async def _content_of(given: JsonObject, context: ToolContext) -> tuple[str, bytes] | str:
-    """The name and bytes of the file `given` names, or a saved result's words (its path in
-    saved/); a tool error when it can't be had."""
     path = given.get("path")
     if isinstance(path, str) and (saved := saved_name(path.strip())) is not None:
         lines = saved_results.lines(context.session_id, saved)
@@ -614,8 +604,6 @@ register(
 
 
 def _a_file_atlas_reaches(args: JsonObject) -> bool:
-    """Whether the call copies a file Atlas reaches onto the cloud computer (by its `from`, never
-    a file on the user's computer), Atlas's own private work."""
     return isinstance(args.get("from"), dict) and not args.get("computer_path")
 
 

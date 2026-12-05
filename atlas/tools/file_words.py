@@ -1,9 +1,7 @@
 """A file's words as the tools that read one give them (`ReadMessageFile`, `Read`,
 `ReadConnectedFile`): the common reader's text, and for a PDF the pages asked for in page order,
-each scanned page (no text of its own: a signed contract, a faxed order) rendered and read by a
-look asking for its text, its words marked as read from a picture. At most 20 scanned pages a
-read; the read stops before the next, and says how many remain and how to read on. A picture
-`Read` opens is looked at (`picture_words`)."""
+each scanned page (no text of its own: a signed contract, a faxed order) rendered and read by a look
+asking for its text, its words marked as read from a picture."""
 
 import asyncio
 import base64
@@ -49,8 +47,8 @@ def is_picture(path: str) -> bool:
 async def picture_words(
     content: bytes, context: ToolContext, *, question: str | None = None
 ) -> str:
-    """What a look at the picture `content` sees, every word in it quoted. Raises LookFailed,
-    and LookFailed too when this run can't look."""
+    """What a look at the picture `content` sees, every word in it quoted. Raises LookFailed, and
+    LookFailed too when this run can't look."""
     if context.look_at is None:
         raise LookFailed("Atlas can't look at pictures here.")
     picture = Picture("application/octet-stream", base64.b64encode(content).decode())
@@ -74,11 +72,10 @@ class BadPages(ValueError):
 async def file_words(
     content: bytes, kind: str, context: ToolContext, *, pages: str | None, tool: str
 ) -> FileWords:
-    """The words of `content`, a file the reader reads as `kind`; `pages` (a PDF's: "7",
-    "21-40", "21-") as the model gave it, `tool` the tool that reads on. Scanned pages are read
-    through `context.look_at`; with no look, or no poppler, here, each is marked unread. Raises
-    ValueError, saying why, when the file can't be read, and BadPages when `pages` names none of
-    its pages."""
+    """The words of `content`, a file the reader reads as `kind`; `pages` (a PDF's: "7", "21-40",
+    "21-") as the model gave it, `tool` the tool that reads on. Raises ValueError, saying why, when
+    the file can't be read, and BadPages when `pages` names none of its pages. Scanned pages are
+    read through `context.look_at`; with no look, or no poppler, here, each is marked unread."""
     read = await asyncio.to_thread(file_text.extract, content, kind)
     if kind != file_text.PDF or read.status == "failed" or (not read.scanned and pages is None):
         return FileWords(file_text.interactive_text(read))
@@ -123,8 +120,6 @@ def _wanted(pages: str | None, total: int) -> range:
 async def _read_by_looking(
     content: bytes, pages: list[int], look: Look | None
 ) -> dict[int, tuple[str, bool]]:
-    """Each page's words as a look reads them, and whether it could; at most _LOOKS_AT_ONCE
-    rendered and looked at at once."""
 
     async def read(page: int, look: Look) -> tuple[str, bool]:
         async with at_once:

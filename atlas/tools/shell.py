@@ -1,12 +1,6 @@
 """`Shell` and `AwaitShell`: a command on the cloud computer (Atlas's own machine,
 `atlas.integrations.cloud_computer`), or with a `machineId` on one of the user's computers
-(`mac_commands`). On the cloud computer a command blocks the call for `block_until_ms`, then
-carries on in the background, followed until its run is told how it ended
-(`store.background_commands`); `AwaitShell` waits on it, reads it or stops it. Its long output
-comes back as its start and end, saved whole in `saved/` for `Read`.
-
-Shell stays listed with no cloud computer: without a `machineId` it then answers with what to do
-instead."""
+(`mac_commands`)."""
 
 import asyncio
 import hashlib
@@ -72,8 +66,6 @@ _LOOK_AGAIN_S = 1.0
 
 
 def _block_ms(args: JsonObject, most: int) -> int:
-    """`block_until_ms` as a whole number of milliseconds within 0..`most`; the default when
-    missing or not a number."""
     value = args.get("block_until_ms")
     if isinstance(value, bool) or not isinstance(value, int | float):
         return min(DEFAULT_BLOCK_MS, most)
@@ -81,7 +73,6 @@ def _block_ms(args: JsonObject, most: int) -> int:
 
 
 def _in_folder(command: str, args: JsonObject) -> str:
-    """`command` run in its `working_directory`, when it names one."""
     folder = text(args, "working_directory")
     return f"cd {shlex.quote(folder)} && {command}" if folder else command
 
@@ -156,7 +147,6 @@ async def _on_the_cloud_computer(command: str, args: JsonObject, context: ToolCo
 async def _start(
     command: str, time_limit: int, identity: str, watch: str | None, context: ToolContext
 ) -> JsonObject:
-    """Start the command under its identity: its receipt so far."""
     return await ask_cloud_computer(
         context,
         lambda computer, asker: computer.start_command(
@@ -196,8 +186,6 @@ async def _stopped(context: ToolContext) -> str:
 def _follow(
     command: str, time_limit: int, identity: str, watch: str | None, context: ToolContext
 ) -> None:
-    """Follow the command from now on, so its run is told when it ends or prints a line
-    matching its `watch`."""
     if context.task:
         now = context.clock().timestamp()
         background_commands.started(
@@ -219,8 +207,6 @@ async def _moved_to_background(
     block_ms: int,
     context: ToolContext,
 ) -> str:
-    """A command still running once its block ran out: followed from now on, answered with its
-    shell_id and output so far."""
     _follow(command, time_limit, identity, watch, context)
     try:
         status = await ask_cloud_computer(
@@ -246,9 +232,6 @@ async def _moved_to_background(
 async def _start_background(
     command: str, time_limit: int, identity: str, watch: str | None, context: ToolContext
 ) -> str:
-    """Start a command straight into the background (`block_until_ms` 0), as an agent's shell runs
-    a dev server: answer its shell_id and first output. One whose start went unanswered, which
-    may have started, is followed all the same."""
     try:
         await ask_cloud_computer(
             context,
@@ -560,14 +543,10 @@ _AWAIT_SHELL: JsonObject = {
 
 
 def _on_the_users_computer(arguments: JsonObject) -> bool:
-    """Whether the command runs on one of the user's computers, read-only in its sealed box
-    behind the user's own Allow there (`on_users_computer`), which Auto Review leaves alone."""
     return on_users_computer("Shell", arguments)
 
 
 def _card(call: Call) -> ActionCard:
-    """A command's card names the computer it runs on: the user's Mac its `machineId` names, or
-    the cloud computer."""
     on_the_mac = text(call.arguments, "machineId") is not None
     return ActionCard(
         "Mac" if on_the_mac else APP,
@@ -578,14 +557,10 @@ def _card(call: Call) -> ActionCard:
 
 
 def _offered(_toolset: str) -> JsonObject:
-    """Shell's schema, with its machineId and what a command on a Mac does only while a Mac app
-    runs Shell's commands (`files_computer.commands_on_a_mac`)."""
     return _SHELL if files_computer.commands_on_a_mac() else _SHELL_ON_THE_CLOUD_COMPUTER
 
 
 def _ran_on(arguments: JsonObject) -> Words | None:
-    """A command on one of the user's computers: the Mac while a Mac app runs commands, else the
-    computer Files reads, a PC where a Windows app runs them."""
     if text(arguments, "machineId") is None:
         return None
     computer = "Mac" if files_computer.commands_on_a_mac() else files_computer.word()

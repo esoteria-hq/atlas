@@ -1,12 +1,4 @@
-"""Asking first to use an app on the user's computer (GLOSSARY: App permission card;
-.scratch/card-parity/issues/13-mac-app-permission.md): a request's
-first `mac_app_*` call that sees into an app or acts in it, for an app the user doesn't always
-allow, raises "Let Atlas use Notes on your Mac?" ("on your PC" on Windows) in the request's chat
-and waits on it, the run
-ending there. Allow lets the request use that app, Always allow every request
-(`store.mac_app_grants`); the run then makes the exact call again, and Auto Review still checks
-each change. Don't allow refuses the request's calls to that app. Checked at dispatch before
-Auto Review (`action_decision.before_a_call`)."""
+"""Asking first to use an app on the user's computer (GLOSSARY: App permission card)."""
 
 import json
 from typing import cast
@@ -71,9 +63,9 @@ def summary(app: str) -> str:
 
 def asked(name: str, parsed: JsonObject, context: ToolContext) -> WaitsOnCard | Refused | None:
     """What is said in the call's place while its app isn't allowed for this request: the card
-    asking for it, or the wait on that card, either of which ends the run and names the app, not
-    the call; or the refusal of a pid not known yet, or of the user's Don't allow. None when it
-    may go on."""
+    asking for it, or the wait on that card, either of which ends the run and names the app, not the
+    call; or the refusal of a pid not known yet, or of the user's Don't allow. None when it may go
+    on."""
     pid = parsed.get("pid")
     task = context.task
     if name not in USES_AN_APP or task is None or not isinstance(pid, int):

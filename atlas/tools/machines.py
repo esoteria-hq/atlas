@@ -1,8 +1,6 @@
-"""`ListMachines`: the user's computers Atlas runs on (`atlas.devices`), each with
-the `machineId` that Shell, Read and the copy tools take to act there instead of on the cloud
-computer, whether it is on the device line now, and what is switched on there. Where the
-engine's own Device reads a computer's files beside the app on it, the app says so: one computer,
-its files read through that Device (`ENGINE_DEVICE_ID`)."""
+"""`ListMachines`: the user's computers Atlas runs on (`atlas.devices`), each with the `machineId`
+that Shell, Read and the copy tools take to act there instead of on the cloud computer, whether it
+is on the device line now, and what is switched on there."""
 
 import json
 import socket

@@ -159,7 +159,6 @@ register(
 
 
 def _scrolls_or_looks(arguments: JsonObject) -> bool:
-    """Whether the call only scrolls or takes a screenshot, which Auto Review leaves alone."""
     return arguments.get("action") in {"scroll", "screenshot"}
 
 

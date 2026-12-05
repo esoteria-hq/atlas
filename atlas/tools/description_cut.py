@@ -102,10 +102,7 @@ _SENTENCE, _CLAUSE, _WORD = 3, 2, 1
 # its list more than once.
 @lru_cache(maxsize=16_384)
 def cut(description: str, longest: int) -> str:
-    """`description` in at most `longest` characters, unchanged when it fits. Over it: when a later
-    sentence says when to use the skill (`_TRIGGER`) and fits, that sentence and then whole
-    sentences from the start while they fit, "… " where sentences between were skipped and "…"
-    where the end was; else the description up to a sentence, clause or word end and "…"."""
+    """`description` in at most `longest` characters, unchanged when it fits."""
     if len(description) <= longest:
         return description
     if _TRIGGER.match(description) or not _TRIGGER.search(description):
@@ -142,8 +139,6 @@ def is_cut_of(listed: str, description: str) -> bool:
 
 
 def _sentences(text: str) -> list[str]:
-    """`text`'s sentences: split after a full stop, "!" or "?" before a space, outside brackets,
-    quotes and backticks, and not after an abbreviation such as "e.g."."""
     sentences: list[str] = []
     start = 0
     for end in _SENTENCE_END.finditer(text):
@@ -157,7 +152,6 @@ def _sentences(text: str) -> list[str]:
 
 
 def _inside(text: str, end: int) -> bool:
-    """Whether `text` up to `end` ends inside brackets, quotes or a code span."""
 
     def count(mark: str) -> int:
         return text.count(mark, 0, end)
@@ -182,9 +176,6 @@ def _laid_out(sentences: list[str], kept: set[int]) -> str:
 
 
 def _at_a_break(text: str, budget: int) -> str:
-    """`text` cut at the last sentence end at most 40 characters before `budget`, else the last
-    clause end at most 25 before it (each at most a quarter of `budget` back), else
-    the last word end before it; outside a code span, its dangling end dropped, then "…"."""
     back = budget // 4
     sentence_floor, clause_floor = budget - min(40, back), budget - min(25, back)
     clause = word = None
@@ -205,8 +196,6 @@ def _at_a_break(text: str, budget: int) -> str:
 
 
 def _strength(text: str, space: int) -> int:
-    """How strong a break the space at `space` is: after a sentence, after a clause (`, ; :`, or
-    before a dash or bracket), or between words."""
     end = space - 1
     while end > 0 and text[end] in "\"')]”’":
         end -= 1
@@ -219,12 +208,10 @@ def _strength(text: str, space: int) -> int:
 
 
 def _abbreviation(ending: str) -> bool:
-    """Whether `ending`, the last characters up to a full stop, ends an abbreviation ("e.g.")."""
     return bool(_ABBREVIATION.search(ending))
 
 
 def _tidied(kept: str) -> str:
-    """`kept` without trailing punctuation or dangling words ("the", "of"), then "…"."""
     tidy = kept.rstrip(_LOOSE_END)
     head, _, last = tidy.rpartition(" ")
     while head and last.lower() in _DANGLING:

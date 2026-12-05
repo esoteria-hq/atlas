@@ -1,8 +1,6 @@
 """What a tool declares where it registers (`register`): its `Declaration`, kept by its name, and
 the readers' lookups of it, `declared_now` by the name a tool has now and `declaration` by an old
-name too (`atlas.tool_names`). Each fact's reader says which it reads. The harness reaches all of
-it through the registry, which re-exports it (`pyproject.toml`, import-linter).
-"""
+name too (`atlas.tool_names`)."""
 
 import inspect
 from collections.abc import Awaitable, Callable
@@ -171,8 +169,6 @@ _REPOSITORY = Path(__file__).resolve().parents[2]
 
 
 def _keep(name: str, declared: Declaration, registering: FrameType | None) -> None:
-    """Keep a tool under a name no other tool registered; a second one raises, naming both files
-    (`registering` is `register`'s frame, whose caller is the file registering)."""
     caller = registering.f_back if registering else None
     path = Path(caller.f_code.co_filename).resolve() if caller else Path("?")
     here = (
@@ -218,54 +214,7 @@ def register(
     for_others: JsonObject | None = None,
     hands_on: tuple[str, ...] = (),
 ) -> None:
-    """Make a tool callable. `schema` has its description and JSON-schema parameters;
-    `in_toolset` gives the schema a toolset offers instead, for a tool that differs by toolset;
-    `for_others` the one work the user's own words didn't start is offered, for a tool that
-    always refuses that work some of what it does.
-    `namespace` is the group GetDynamicTools lists it in and CallDynamicTool names it by.
-
-    `check_fn` answers "is this configured?"; a tool whose check fails is left out of every
-    toolset. A handler returns a JSON string, and a JSON object with "error" when it failed.
-    `ends_run` says whether a call ends the run: True for every call of it that works
-    (`AskUserQuestion`: the user answers next), or read from the call and its result.
-    `waits_on` is what the task then waits on, for a tool whose call ends the run on the user:
-    their answer or a sign-in (`run_counts.WaitsOn`), or a function of the call's arguments.
-    `needs` is the connection or Mac it can't work without, None when it needs neither:
-    discovery checks it, and the handler still refuses for itself when nothing serves it.
-    `card` is how a write the user reviews on a `tool.action` card reads there
-    (`action_cards`); every such write declares one.
-    `device` identifies a tool that always executes on the cloud computer, for scope checks.
-    `spends_credits` marks a tool a call of which can cost money or credits: a paid research read,
-    Atlas's own paid lookups, a Clay or Apollo spend, Tavily's web reads. `makes_file` marks one
-    a call of which publishes a file for download. Both are checked against the code that
-    charges and publishes (`tests/tools/test_tool_costs.py`).
-    `step` is what the step line says of a call (`Step`; its words alone for most tools).
-    `status` is the kind of work its steps are on the Status line, for a tool whose kind isn't
-    its namespace's (`status_line.kind_of_namespace`): a web search, a read, Atlas speaking;
-    or a function of a call's arguments, for a tool whose kind depends on them (a `Task` to a
-    helper on the cloud computer).
-    `effects` are the gates a call goes through (`tool_effects.Effects`); a tool that declares
-    none only reads. A write reviewed on a card must say how its card reads (`card`).
-    `in_a_run` is how the run a call is in counts it (`run_counts.InARun`): progress or honest
-    waiting for the loop guards, Atlas speaking or keeping its own records.
-    `row` is its row on its account's Connectors page (`connector_action_words.Row`: the row's
-    label and what the action does), required of a tool that works through one of the user's
-    accounts (`needs=Account(...)`), None for one that is no action of its own there (the generic
-    app tools, whose rows are the app's own actions, and the campaign machinery, whose launches
-    carry their own cards). `drafts` is the draft card a send's call makes first, which the
-    account's Drafts off skips (`connector_action_words.Drafts`).
-    `screen` is where on the cloud computer's screen it works (`browser_state.OnTheScreen`): its
-    browser, by an input to the page or otherwise, its desktop and apps, a look at it or a
-    recording of it; None for a tool that works no screen there.
-    `hands_on` names the arguments that are files the call sends or uploads as they are (an
-    attachment, an upload's file), which it hands on without looking inside: an argument named
-    `attachments` or `file_attachments` must be among them.
-    `target` is how a call finds which of the user's accounts it acts through
-    (`account_actions.AccountTarget`; the kinds are `call_targets`'), for a tool whose search
-    isn't the account its arguments name; None for one that names it
-    (`call_targets.NAMED_ACCOUNT`, read only for a tool with a row). The permission gate finds it
-    once; a `call_targets.Target`'s handler takes what it found.
-    """
+    """Make a tool callable."""
     declared = Declaration(
         step if isinstance(step, Step) else Step(step),
         schema,
@@ -295,7 +244,6 @@ def register(
 
 
 def _check(name: str, tool: Declaration, *, row_declared: bool) -> None:
-    """Refuse a tool whose declared facts disagree, before it is registered."""
     if tool.effects.review == "card" and tool.card is None:
         raise DeclarationRefused(f"{name} is reviewed on a tool.action card but declares no card=")
     if tool.waits_on is not None and tool.ends_run is False:
@@ -320,15 +268,8 @@ def _check(name: str, tool: Declaration, *, row_declared: bool) -> None:
 
 
 def declared_now(name: str) -> Declaration | None:
-    """What the tool called `name` now declared where it registered; None for any other name, an
-    old one (`atlas.tool_names`) included.
-
-    The registry's two lookups: this one, by the name a tool has now, and `declaration`, which
-    also resolves an old name. The gates' facts (`effects`, `in_a_run`, `waits_on`, `row_of`,
-    `target_of`, `drafts_of`) and dispatch read this one: their callers pass names that are not
-    always Atlas's tools' (an app's own action id that shares an old tool name, as GitHub's
-    `delete_file` does; a held card's stored tool) and resolve an old name themselves where they
-    mean a tool, as each gate's table always did. Every other fact reads `declaration`."""
+    """What the tool called `name` now declared where it registered; None for any other name, an old
+    one (`atlas.tool_names`) included."""
     return _TOOLS.get(name)
 
 
@@ -370,7 +311,6 @@ connector_action_words.rows_from(row_of)
 
 
 def _on_the_screen() -> dict[str, OnTheScreen]:
-    """Where each registered tool that works the cloud computer's screen works on it."""
     return {name: tool.screen for name, tool in _TOOLS.items() if tool.screen is not None}
 
 
@@ -451,8 +391,7 @@ def status_kind(name: str, args: JsonObject | None = None) -> StatusKind | None:
 
 def on_the_cloud_computer(name: str, args: JsonObject | None = None) -> bool:
     """Whether a step of the tool `name` called with `args` is Atlas on its cloud computer: its
-    screen's tools, or a `Task` handing work there to a helper. The one rule the Status line's
-    phrase and the chat's Cloud computer entry follow."""
+    screen's tools, or a `Task` handing work there to a helper."""
     return status_kind(name, args) == "on_its_cloud_computer"
 
 

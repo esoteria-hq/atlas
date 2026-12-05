@@ -1,7 +1,7 @@
 """`CodingAgent`'s `launch`: a new coding job on the cloud computer, or on the user's Mac
-(`coding_on_the_mac`), with the coding agent and place `coding_agent_choice` settles, the
-Repository `coding_repositories` sets up, the user's named secrets and the images and files it
-hands over (`coding_attachments`). It answers at once; the run is woken when the job ends."""
+(`coding_on_the_mac`), with the coding agent and place `coding_agent_choice` settles, the Repository
+`coding_repositories` sets up, the user's named secrets and the images and files it hands over
+(`coding_attachments`)."""
 
 import hashlib
 import json
@@ -170,8 +170,6 @@ async def launch(args: JsonObject, context: ToolContext) -> str:
 
 
 async def _started(launched: Launch, job: Job, note: str, context: ToolContext) -> str:
-    """Start the job on the cloud computer and follow it; else why it didn't, its token ended
-    when it surely didn't start."""
     now = job.started_at
     try:
         receipt = await _start(launched, job.agent, context)
@@ -226,9 +224,6 @@ async def _start(
 def _named_secrets(
     args: JsonObject, agent: CodingAgentName, context: ToolContext
 ) -> dict[str, str] | str:
-    """The user's saved secrets `secret_names` names, by name, for the job's commands (names
-    only, never values); else why not. A GitHub token never goes: a job's
-    pushes go through the server's rules."""
     given: object = args.get("secret_names") or []
     listed = cast(list[object], given) if isinstance(given, list) else None
     if listed is None or not all(isinstance(each, str) for each in listed):

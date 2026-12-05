@@ -1,14 +1,6 @@
-"""Atlas's file tools, Hermes's four: `Read`, `SearchFiles`, `WriteFile` and `EditFile`, over
-one set of folders. `saved/` is this session's saved results, on the server and read only
-(`atlas.tools.saved`); `notepad/` is the session's Notepad, on the server and written without a
-cloud computer (`atlas.tools.notepad_files`); `work/` and `downloads/` are the cloud computer's own
-folders, where files are also written and edited (`atlas.integrations.cloud_computer_files`). A
-chat also reaches the cloud computer's home folder by `~/…`, and its task folder by any other
-relative path (docs/adr/2026-10-31-one-home-folder-on-the-cloud-computer.md). Any other path,
-`..` included, is refused before anything is asked
-(docs/adr/2026-10-10-atlas-files-are-saved-results-and-the-cloud-computers-folders.md,
-docs/adr/2026-10-14-the-notepad-lives-on-the-server.md).
-"""
+"""Atlas's file tools, Hermes's four: `Read`, `SearchFiles`, `WriteFile` and `EditFile`, over one
+set of folders (docs/adr/2026-10-31-one-home-folder-on-the-cloud-computer.md;
+docs/adr/2026-10-10-atlas-files-are-saved-results-and-the-cloud-computers-folders.md)."""
 
 import asyncio
 import fnmatch
@@ -152,8 +144,6 @@ async def read(args: JsonObject, context: ToolContext) -> str:
 
 
 async def _computer_lines(path: str, offset: int, wanted: int, context: ToolContext) -> str:
-    """Lines of a file on the cloud computer; an offset back from the end asks its length
-    first."""
     if offset < 0:
 
         def length(computer: CloudComputer, asker: Asker) -> Awaitable[FileLines]:
@@ -174,7 +164,6 @@ async def _computer_lines(path: str, offset: int, wanted: int, context: ToolCont
 
 
 async def _looked_at(path: str, context: ToolContext) -> str:
-    """What a look at a picture on the cloud computer sees."""
 
     def asked(computer: CloudComputer, asker: Asker) -> Awaitable[bytes]:
         return computer.read_file(path, asker=asker)
@@ -190,8 +179,6 @@ async def _looked_at(path: str, context: ToolContext) -> str:
 
 
 def _holder(context: ToolContext, name: str) -> str:
-    """The session whose saved results hold `name`: this one, else another session of its task's
-    tree, so a parent reads what its Subagent's report points to and the other way round."""
     if context.task is None or name in saved_results.names(context.session_id):
         return context.session_id
     for session_id in tasks.family_sessions(context.database, context.task):
@@ -201,7 +188,6 @@ def _holder(context: ToolContext, name: str) -> str:
 
 
 def _retained(context: ToolContext, name: str) -> tuple[str, ...] | None:
-    """A retained source from before saved results, by its id, when the task may read it."""
     if context.task is None or not _SOURCE_ID.fullmatch(name):
         return None
     return task_sources.source_lines(context.database, context.task, name)
@@ -296,7 +282,6 @@ async def delete_file(args: JsonObject, context: ToolContext) -> str:
 async def _on_computer[T](
     context: ToolContext, asked: Callable[[CloudComputer, Asker], Awaitable[T]]
 ) -> T | str:
-    """The cloud computer's answer, or why there is none, in words for the model."""
     if not cloud_computer_configured():
         return _NO_COMPUTER
     try:
@@ -406,8 +391,6 @@ async def _search_notepad(context: ToolContext, search: _Search) -> str:
 
 
 def _writable(path: str | None, task: tasks.Task | None) -> _Where | str:
-    """Where a write to `path` goes, or why there is none, in words for the model: without a
-    cloud computer, the Notepad is the only folder Atlas writes in."""
     where = _where(path, task)
     if isinstance(where, _Where) and where.folder == "notepad":
         return where
@@ -419,9 +402,6 @@ def _writable(path: str | None, task: tasks.Task | None) -> _Where | str:
 
 
 def _where(path: str | None, task: tasks.Task | None) -> _Where | str:
-    """Which folder `path` is in; why not, in words for the model, when it is in none. Any
-    other relative path, `~/…` or the cloud computer's full path (`/data/…`) is on the cloud
-    computer: in the task folder or the home folder."""
     computer = cloud_computer_configured()
     told = _FOLDERS if computer else _NO_COMPUTER
     if path is None:
@@ -449,19 +429,16 @@ def _money_check(context: ToolContext) -> bool:
 
 
 def _within_reach(where: _Where | str, context: ToolContext) -> _Where | str:
-    """`where`, or why the run can't open it: a money check opens only saved/."""
     if isinstance(where, _Where) and where.folder != "saved" and _money_check(context):
         return _SAVED_ONLY
     return where
 
 
 def _named_like(path: str, glob: str) -> bool:
-    """Whether the file at `path` is named like `glob` (case ignored)."""
     return fnmatch.fnmatch(path.rsplit("/", 1)[-1].lower(), glob.lower())
 
 
 def _named(search: _Search, files: list[str], total: int) -> JsonObject:
-    """The files whose name matches the search's glob: the ones asked for, and where to read on."""
     message = f"Found {counted(total, 'file')} named {search.pattern} in {search.path}."
     result: JsonObject = {"pattern": search.pattern, "files": files, "total": total}
     if search.skip + len(files) < total:
@@ -470,7 +447,6 @@ def _named(search: _Search, files: list[str], total: int) -> JsonObject:
 
 
 def _tallied(search: _Search, counts: dict[str, int], *, capped: bool = False) -> JsonObject:
-    """A search's files (`files_only`) or its matches counted per file (`count`)."""
     files = counted(len(counts), "file")
     if search.mode == "files_only":
         message = f"Found {search.pattern!r} in {files}." + (_CAPPED if capped else "")
@@ -486,7 +462,6 @@ def _matches(
     lines_of: Callable[[str], tuple[str, ...]],
     path_of: Callable[[str], str],
 ) -> list[JsonObject]:
-    """Each hit with the lines around it, within `SEARCH_CHARS`; each text read once."""
     matches: list[JsonObject] = []
     used = 0
     read: dict[str, tuple[str, ...]] = {}
@@ -509,7 +484,6 @@ def _matches(
 def _found(
     search: _Search, matches: list[JsonObject], total: int, *, capped: bool = False
 ) -> JsonObject:
-    """A content search's result: its matches, how many in all, and where to read on."""
     result: dict[str, Any] = {"pattern": search.pattern, "total": total, "matches": matches}
     if not total:
         result["message"] = f"Found nothing in {search.path}."
@@ -525,8 +499,6 @@ def _found(
 
 
 def _answer(result: JsonObject, *, label: str | None = FROM_OTHERS) -> str:
-    """A file tool's result, a read's or search's labelled as words others wrote or as the
-    Notepad's (`label`; None for a result holding no one's words)."""
     if label and "error" not in result:
         result = {**result, "untrusted": label}
     return json.dumps(result, ensure_ascii=False)
@@ -731,7 +703,6 @@ _PATCH_SCHEMA: JsonObject = {
 
 
 def _outside_the_notepad(args: JsonObject) -> bool:
-    """A write acts for the user (`Effects.acts`) unless it writes Atlas's own Notepad."""
     return not folders.in_notepad(args.get("path"))
 
 

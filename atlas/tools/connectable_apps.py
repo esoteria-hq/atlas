@@ -1,7 +1,6 @@
 """AskToConnect's search: the apps Atlas can connect (its connectors and the hosted MCP catalog)
 that best match some words, each connected or not for the user and available in this build or
-not. An app is found by its name, its products' ("gmail") or what it does ("email", "crm"); among
-equal matches the ones this server offers come first."""
+not."""
 
 from dataclasses import dataclass
 
@@ -130,8 +129,6 @@ def _apps(context: ToolContext) -> list[_App]:
 
 
 def _what_it_is(provider: str) -> str:
-    """The words besides its name that find one of Atlas's own apps: its tile's name ("Microsoft
-    365"), its products ("Outlook") and the words for the kinds of work it does ("email")."""
     connector = native_connector(provider)
     tile_name = connector.tile.name if connector and connector.tile else None
     products = products_of(provider)
@@ -148,7 +145,6 @@ def _what_it_is(provider: str) -> str:
 
 
 def _shelf(provider: str) -> str:
-    """The Connectors page's shelf the app sits on ("mail_and_calendar"); "" for one with none."""
     connector = native_connector(provider)
     if connector is not None:
         return connector.tile.shelf if connector.tile else ""

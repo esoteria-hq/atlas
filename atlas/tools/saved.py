@@ -2,8 +2,7 @@
 `SearchFiles` open (`atlas.tools.file_tools`): `kept` for a text too long to send (the model gets
 its start and end, and the whole of it is saved), `answered` for an API's JSON answer (laid out a
 field a line when it is cut), `saved_whole` for a result whose parts were each cut to fit (email,
-Slack), `saved_file` for a result the model asked to have as a file. Saved results live on the
-server, in `atlas.store.saved_results`."""
+Slack), `saved_file` for a result the model asked to have as a file."""
 
 import json
 import logging
@@ -48,9 +47,9 @@ def saved_name(path: str) -> str | None:
 
 
 def kept(context: ToolContext, title: str, text: str, chars: int) -> Kept:
-    """`text` whole when it fits in `chars`; otherwise its start and end, the whole of it saved
-    in the session under `title` (the same title and text name the same saved result). In a
-    session that can't open saved results, or when the disk refuses, only its start."""
+    """`text` whole when it fits in `chars`; otherwise its start and end, the whole of it saved in
+    the session under `title` (the same title and text name the same saved result). In a session
+    that can't open saved results, or when the disk refuses, only its start."""
     text = redact(text)
     if len(text) <= chars:
         return Kept(text, {})
@@ -97,8 +96,8 @@ def answered(context: ToolContext, title: str, answer: JsonObject, chars: int) -
 
 def saved_whole(context: ToolContext, title: str, text: str) -> JsonObject:
     """Save `text`, the whole of a result whose parts were cut to fit, under `title`; what the
-    result says of it (`saved_as` and a `note`). Nothing is saved in a session that can't open
-    saved results, and nothing said when the disk refuses."""
+    result says of it (`saved_as` and a `note`). Nothing is saved in a session that can't open saved
+    results, and nothing said when the disk refuses."""
     if not _can_read_saved(context):
         return {"note": f"Some of this was cut to fit. {_CANT_READ}"}
     try:
@@ -122,9 +121,8 @@ def saved_whole(context: ToolContext, title: str, text: str) -> JsonObject:
 
 def saved_file(context: ToolContext, title: str, text: str) -> JsonObject:
     """Save `text`, a result asked for as a file (CallDynamicTool's `write_to_file`), whole under
-    `title`: its path, size and line count, for read_file and SearchFiles. In a session that
-    can't open saved results, or when the disk refuses, the result itself and why it wasn't
-    saved."""
+    `title`: its path, size and line count, for read_file and SearchFiles. In a session that can't
+    open saved results, or when the disk refuses, the result itself and why it wasn't saved."""
     if not _can_read_saved(context):
         return {"result": text, "note": f"Not written to a file. {_CANT_READ}"}
     try:
@@ -146,19 +144,14 @@ def _start_only(text: str, chars: int, why: str) -> Kept:
 
 
 def _can_read_saved(context: ToolContext) -> bool:
-    """Whether the session has the tools that open saved results: one begun before they existed
-    keeps the tools it began with."""
     return "Read" in context.offered
 
 
 def _searched(context: ToolContext) -> str:
-    """What a note adds of finding words in a saved result: only for a run that has SearchFiles
-    (a Rolodex reading has Read alone)."""
     return ", and SearchFiles finds words in it" if "SearchFiles" in context.offered else ""
 
 
 def _ends(lines: tuple[str, ...], chars: int) -> tuple[int, int]:
-    """How many lines the start shows, and the line the end starts at (from 1)."""
     start, used = 0, 0
     for line in lines:
         if used + len(line) + 1 > chars * _START_SHARE:

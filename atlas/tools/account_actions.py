@@ -37,9 +37,8 @@ class ConnectorAction:
 
     @property
     def offers_level(self) -> bool:
-        """Whether its row offers a level: not one whose level never applies (`leveled`), nor
-        one that always asks, whose card the floor keeps at every level. The permission gate reads
-        `leveled`; the Connectors page and `permission_levels.set` read this."""
+        """Whether its row offers a level: not one whose level never applies (`leveled`), nor one
+        that always asks, whose card the floor keeps at every level."""
         return self.leveled and not self.always_asks
 
 
@@ -54,10 +53,9 @@ class CallAction:
 
 
 class AccountTarget(Protocol):
-    """How a call of a tool finds the accounts it acts through (`register(target=...)`): each
-    with the account's action the call is (every candidate of a read), or why the call can't run,
-    in the tool's own words. Empty for a call that is no account's action, or one whose handler
-    says itself why it can't run."""
+    """How a call of a tool finds the accounts it acts through (`register(target=...)`): each with
+    the account's action the call is (every candidate of a read), or why the call can't run, in the
+    tool's own words."""
 
     def calls(
         self, name: str, args: JsonObject, context: ToolContext

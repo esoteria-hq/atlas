@@ -1,14 +1,6 @@
 """Resolve exact email payloads for Send review cards and private provider drafts (`SendEmail`,
-`SaveEmailDraft`, and DraftExternalMessage's email, `tools.external_messages`), their
-attachments any files in the file shape, pinned through file sources before any card.
-
-The action wrapper checks scope, records execution identity and reconciles uncertain sends. An email
-a campaign Atlas runs sends (the campaign operation this call is, `store.stackless_campaigns`)
-carries the footer from the rep's business address, which no argument can write or remove.
-SendEmail's card (or any, with the account's drafts off) goes now, through Auto Review
-(`action_decision.sends`), instead of waiting for the user's Send; sent now exactly as a draft card
-in this chat waits, that card goes, on the user's typed yes (`tools.typed_yes`).
-"""
+`SaveEmailDraft`, and DraftExternalMessage's email, `tools.external_messages`), their attachments
+any files in the file shape, pinned through file sources before any card."""
 
 import json
 from dataclasses import dataclass, replace
@@ -167,8 +159,6 @@ async def propose_email(args: JsonObject, context: ToolContext) -> str:
 
 
 def _card_for(context: ToolContext, email: _Email) -> cards.Card | None:
-    """The email card already waiting with this email: the same new email, or a reply waiting on
-    the same thread from the same account."""
     if not email.thread_id:
         return _same_email_waiting(context, email)
     return next(
@@ -184,11 +174,6 @@ def _card_for(context: ToolContext, email: _Email) -> cards.Card | None:
 
 
 def _same_email_waiting(context: ToolContext, email: _Email) -> cards.Card | None:
-    """The card already waiting with this new email from the same account: to the same people
-    under the same subject (Re: and case aside). A second run or wake writing it again, worded a
-    little differently, is still the same email. A reply on a thread is never one: a newer reply
-    there replaces the one waiting unless it is the user's (`api/one_reply.py`), as it has read
-    the thread since."""
     if email.thread_id:
         return None
     return next(
@@ -259,8 +244,6 @@ async def email_save_draft(args: JsonObject, context: ToolContext) -> str:
 
 
 async def _written(args: JsonObject, context: ToolContext) -> _Email:
-    """The email the arguments describe, a reply when they name a thread, with a campaign's
-    footer when a campaign Atlas runs sends it. Raises _Refused."""
     email = await _described(args, context)
     if stackless_campaigns.funded_send(context.database, context.tool_call_id) is None:
         return email
@@ -271,7 +254,6 @@ async def _written(args: JsonObject, context: ToolContext) -> _Email:
 
 
 async def _described(args: JsonObject, context: ToolContext) -> _Email:
-    """The email the arguments describe, a reply when they name a thread. Raises _Refused."""
     thread_id, body = text(args, "thread_id"), text(args, "body")
     reach = _sender(context, text(args, "account"), replying=thread_id is not None)
     if not reach.allows("mail"):
@@ -322,9 +304,6 @@ async def _described(args: JsonObject, context: ToolContext) -> _Email:
 
 
 async def _signature(reach: Reach) -> str:
-    """The rep's signature for the account, which goes under every email Atlas writes from it as
-    their mail app would add it; "" when they have none or it can't be read, which never stops
-    the email."""
     try:
         return await mail.signature(reach)
     except (ProviderError, httpx.HTTPError):
@@ -336,8 +315,6 @@ _PREVIEW_CHARS = 280
 
 
 async def _answered(reach: Reach, thread_id: str) -> JsonObject | None:
-    """The email in the thread a reply answers (the newest the rep didn't send), as its card
-    shows it; None when the thread can't be read, which never stops the reply."""
     try:
         thread = await mail.read_thread(reach, thread_id)
     except (ProviderError, httpx.HTTPError):
@@ -356,19 +333,12 @@ async def _answered(reach: Reach, thread_id: str) -> JsonObject | None:
 
 
 def _to_whom_atlas_writes(context: ToolContext, email: _Email) -> _Email:
-    """The email, when nobody on it is Left out on their Rolodex page. Raises _Refused naming
-    the first who is, who left them out and why."""
     for address, held in left_out_among([*email.to, *email.cc, *email.bcc]):
         raise _Refused(refusal(address, held))
     return email
 
 
 async def _attachments(context: ToolContext, reach: Reach, given: object) -> tuple[JsonObject, ...]:
-    """Each file the arguments name, pinned by file sources as the card will name it, a file Atlas
-    made in the rep's Drive as it is there now (`drive_attachments`): a file in one of several
-    accounts is looked for in the email's own. Raises _Refused, before any card,
-    for a file that can't be named and for files over what one email carries, as far as their
-    sizes are known (a Doc's PDF is weighed when it is made, at Send)."""
     if not isinstance(given, list):
         return ()
     try:
@@ -388,8 +358,6 @@ async def _attachments(context: ToolContext, reach: Reach, given: object) -> tup
 
 
 def _as_atlas_made(email: _Email) -> str:
-    """What the model tells the rep of each attached file whose Drive couldn't be read: it goes
-    as the version Atlas made, which the card says too; "" when every one is as it is now."""
     why = {
         "stale": "their drive couldn't be read just now",
         "removed": "they removed it from their drive",
@@ -402,8 +370,6 @@ def _as_atlas_made(email: _Email) -> str:
 
 
 def _sender(context: ToolContext, account: str | None, *, replying: bool) -> Reach:
-    """The account the email goes from: the one named; a reply's thread is in one account, so
-    with several connected it must be named; a new email defaults to the rep's first."""
     try:
         if account is not None or replying:
             return reach_from(context, account, "mail")

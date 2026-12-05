@@ -91,13 +91,8 @@ async def campaign_plan(args: JsonObject, context: ToolContext) -> str:
 
 
 def _atlas_run(plan: Plan, given: object, funded: Funding | None) -> Plan:
-    """A campaign Atlas runs (its task's paid Sales quote, `funded`, sends it and funds no other
-    campaign yet) checks addresses only when the rep asks: its plan's own requirements, else the
-    defaults less verification
-    (docs/adr/2026-10-15-atlas-run-campaigns-follow-the-reps-words-not-fixed-sending-rules.md).
-    One its quote's Atlas mailboxes send, planned naming no sender, sends from every one of them
-    still the rep's (bought on it, or the rep's own it names) in the Atlas-supplied workspace they
-    were bought in; refused while there are none."""
+    """A campaign Atlas runs checks addresses only when the user asks
+    (docs/adr/2026-10-15-atlas-run-campaigns-follow-the-reps-words-not-fixed-sending-rules.md)."""
     if funded is None:
         return plan
     if not isinstance(given, dict) or "requirements" not in given:

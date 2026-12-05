@@ -1,5 +1,4 @@
-"""Owning routine execution progress; staged updates never claim completion before the task ends.
-A run also reads what its routine delivered over the past 7 days (`routine_deliveries`)."""
+"""Owning routine execution progress; staged updates never claim completion before the task ends."""
 
 import json
 from datetime import UTC, datetime

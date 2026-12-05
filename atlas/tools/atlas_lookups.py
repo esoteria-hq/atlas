@@ -1,11 +1,7 @@
 """`FindProspectEmails` and `FindProspectPhones` (chat and its Subagents): Atlas finds people's work
 emails, and US people's phones, itself, from their LinkedIn profiles, on Esoteria's Blitz key
-(`integrations.blitz`), inside an accepted Sales quote (`atlas_lookup_gate`), never looking up
-more than the quote's line allows: those past it are counted, for a new quote. Emails go on a
-prospect list (a new one from the people given, its source Blitz, or a list the rep has); phones
-on a list the rep has, for its people in the US only. Anyone the rep left out is dropped first,
-each find is written onto its row as it comes back, charged the records Blitz counted, and a
-miss is free. Atlas's supplier is never named to the rep."""
+(`integrations.blitz`), inside an accepted Sales quote (`atlas_lookup_gate`), never looking up more
+than the quote's line allows: those past it are counted, for a new quote."""
 
 import json
 import sqlite3
@@ -122,7 +118,6 @@ async def atlas_find_phones(args: JsonObject, context: ToolContext) -> str:
 
 
 def _in_the_us(place: str) -> bool:
-    """Whether the person's place ("Austin, TX, US", "United States") ends in the US."""
     return place.rpartition(",")[2].strip().casefold() in _THE_US
 
 
@@ -147,9 +142,6 @@ async def _look_up_each(
     context: ToolContext,
     tally: _Tally,
 ) -> None:
-    """Look up each row in turn, as far as the quote's line has room: each charged and written
-    onto the list as it comes back, until Blitz refuses, the rep presses Stop or the quote is
-    used (the rows left counted as past it)."""
     for index, row in enumerate(rows):
         try:
             passed = await asked(context, quote, 1, _asking(finding, lookups, listed, row, context))
@@ -196,8 +188,6 @@ def _asking(
 
 
 def _people(args: JsonObject, context: ToolContext) -> tuple[ProspectList, int] | str:
-    """The list to look up, and how many on it the rep left out (dropped first): a new list of
-    the people given, or the rep's list named."""
     named = text(args, "list")
     if named is not None:
         listed = find_list(context.database, named)

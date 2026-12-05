@@ -250,8 +250,6 @@ def list_artifacts(args: JsonObject, context: ToolContext) -> str:
 
 
 def _started(job: Job, context: ToolContext) -> JsonObject:
-    """Who started the job, as a chat of the user's, a routine, or Atlas's own work, and whether
-    this chat launched it."""
     task = tasks.find(context.database, job.task_id)
     if task is None:
         return {}

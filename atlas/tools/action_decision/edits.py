@@ -1,8 +1,5 @@
 """The edit policy of the action decision when a call's card is made: whether a card that reaches
-nobody waits for the user's yes (`waits`) or runs at once within the request's checked scope. Only
-known reversible edits are ordinary (`ordinary`); an action the user set to Always allow runs clear
-of the floor, and an app change on Auto-review runs once Auto Review checks it
-(`auto_review_gate.as_its_card_runs`). A card reaching people is the send policy's (`sends`)."""
+nobody waits for the user's yes (`waits`) or runs at once within the request's checked scope."""
 
 from atlas.integrations import provider_catalogues
 from atlas.tool_names import current_name
@@ -82,11 +79,8 @@ def waits(kind: str, payload: JsonObject, context: ToolContext) -> bool:
 
 
 def _auto_reviewed_app_write(kind: str, payload: JsonObject, context: ToolContext) -> bool:
-    """Whether the card is a change in one of the user's apps or MCP servers (`RunAppAction`)
-    on Auto-review, clear of the floor, that Auto Review checks before it runs at once
-    (`auto_review_gate.as_its_card_runs`), told when Atlas started the work itself
-    (`docs/adr/2026-11-01-atlas-own-actions-go-through-auto-review.md`). Compose only reads apps.
-    With no reviewer in the run the review fails, and the change waits on its Auto Review card."""
+    """Atlas's own app changes go through Auto Review
+    (docs/adr/2026-11-01-atlas-own-actions-go-through-auto-review.md)."""
     if (
         context.task is None
         or kind != "tool.action"

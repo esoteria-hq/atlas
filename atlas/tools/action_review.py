@@ -43,12 +43,7 @@ def propose(
     summary: str = "",
     connection_id: str | None = None,
 ) -> str:
-    """Create a card showing the entire exact call; no write occurs here. `names` are the ids'
-    names already worked out, else those the work read (`read_names`); `about` is what the write
-    is about when its arguments name it only by ids (the Rolodex pages a delete names by path);
-    `summary` is the write in the user's words where its tool's own can't say it (an app's action,
-    "Create a contact in HubSpot"), in place of those words; `connection_id` the connection the
-    call goes through, so that connection's loss holds the card (`returned_cards.held_by`)."""
+    """Create a card showing the entire exact call; no write occurs here."""
     checked = {key: value for key, value in args.items() if key not in _NAMES_NOT_VALUES}
     encoded = json.dumps([checked, context.action_evidence], ensure_ascii=False, sort_keys=True)
     if redact(encoded) != encoded:
@@ -98,10 +93,6 @@ _WHAT = ("title", "name", "path", "file_name")
 
 
 def _said(name: str, args: JsonObject, atlas_mailboxes: bool, about: str = "") -> str:
-    """The write in the rep's words: what it does, and what it's about when the call names it
-    ("Make a Linear issue: Fix the login page"), read from its arguments or, as Linear's are, the
-    fields it sets; a step of a campaign Atlas runs from Atlas mailboxes (`atlas_mailboxes`) in
-    Atlas's words, never its supplier's name."""
     # A raw Google or Microsoft request names what it does in its own summary ("Create the new
     # Google Doc titled …"); its method alone read "Ask Google" (live 2026-10-20).
     said = args.get("summary")
@@ -120,7 +111,6 @@ def _said(name: str, args: JsonObject, atlas_mailboxes: bool, about: str = "") -
 
 
 def _mac_named(args: JsonObject, context: ToolContext) -> str:
-    """The name of the Mac a write goes to, when it names one by id."""
     device_id = args.get("machineId")
     if not isinstance(device_id, str) or not isinstance(context.devices, Devices):
         return ""
@@ -198,7 +188,6 @@ async def execute(card: Card, base: ToolContext) -> Card:
 
 
 def _reaches_atlas_supplied(context: ToolContext) -> bool:
-    """The step may reach only connections, one of them the rep's Atlas-supplied workspace."""
     return any(
         (connection := find_connection(context.database, connection_id)) is not None
         and connection.atlas_supplied
@@ -215,10 +204,7 @@ _OBSIDIAN_WRITES = {
 
 
 async def prepare(name: str, args: JsonObject, context: ToolContext) -> str:
-    """Prepare a live browser form or pin a connector account before publishing its review. A
-    website click parks its page by the element clicked; a pixel click, key press or typing whose
-    evidence says it presses a send (`action_context`) by the button it presses, typed words put
-    in first."""
+    """Prepare a live browser form or pin a connector account before publishing its review."""
     if name == "ClickElement":
         from atlas.tools.cloud_computer import browser_propose
 
@@ -340,16 +326,12 @@ async def _prepare_note(args: JsonObject, context: ToolContext) -> str:
 
 
 def _read(args: JsonObject, context: ToolContext) -> dict[str, str]:
-    """The names the work read the ids `args` holds by."""
     if context.task is None:
         return {}
     return read_names.names_read(context.database, context.task.id, read_names.ids_in(args))
 
 
 def _prepare_command(name: str, args: JsonObject, context: ToolContext) -> str:
-    """A command for the user's computer on its card, held for the computer it was chosen for, so
-    the user's Allow runs it there and their Always allow or Never sets that computer; a coding
-    job on the user's Mac is held the same way, the whole job on one card."""
     from atlas.tools.computer_commands import chosen_computer
 
     command = args.get("command")

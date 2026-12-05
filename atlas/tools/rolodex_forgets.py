@@ -37,13 +37,10 @@ def marks_of(lines: Sequence[str], paths: Sequence[str]) -> tuple[list[Forgotten
 def keep_out(
     database: sqlite3.Connection, marks: Sequence[Forgotten], paths: Sequence[str], *, now: float
 ) -> None:
-    """After the forget: keep `marks`, and forget every Rolodex note and every suggestion shown
-    or picked about a page at `paths` or naming anything the user said to forget, as memory's
-    entries are checked (`rolodex_forgotten.named_in`, a kept page's name aside), with the
-    starters and page suggestions kept (`suggestion_events.forget_holding`). A suggestion naming
-    a forgotten person by their first name alone goes too ("List roadmap questions for Victor"),
-    even when it meant someone else of that name: a suggestion is a hint, written again on its
-    next read."""
+    """After the forget: keep `marks`, and forget every Rolodex note and every suggestion shown or
+    picked about a page at `paths` or naming anything the user said to forget, as memory's entries
+    are checked (`rolodex_forgotten.named_in`, a kept page's name aside), with the starters and page
+    suggestions kept (`suggestion_events.forget_holding`)."""
     rolodex_forgotten.mark(database, marks, now=now)
     gone = {path.removesuffix(".md") for path in paths}
     kept = [page.name for page in pages.listed()]
@@ -76,9 +73,8 @@ def files() -> dict[str, str]:
 
 
 def takes(lines: Sequence[str]) -> str:
-    """What a forget of `lines` would take, as its card says it: each line of a page holding one
-    of them, by the page's name, and how many source notes hold them. RULES.md aside, whose
-    shipped lines no forget takes."""
+    """What a forget of `lines` would take, as its card says it: each line of a page holding one of
+    them, by the page's name, and how many source notes hold them."""
     patterns = [whole_words(line) for line in lines if line.strip()]
     found = files()
     taken = {
@@ -115,9 +111,6 @@ def went(before: Mapping[str, str], after: Mapping[str, str]) -> str:
 
 
 def _taken_from(path: str, before: str, after: str) -> list[str]:
-    """The lines a forget took from the file at `path`: each line of its words that went, and of
-    a page's top block, which a forget writes again whole, each field it took or took from
-    (`title: Tom Reed's deputy`), never a field it only wrote again in another form."""
     raw, words = split_page(before) if is_page_path(path) else (None, before)
     raw_after, words_after = split_page(after) if is_page_path(path) else (None, after)
     taken = list((Counter(words.splitlines()) - Counter(words_after.splitlines())).elements())
@@ -144,15 +137,12 @@ def _taken_from(path: str, before: str, after: str) -> list[str]:
 
 
 def _said(value: object) -> str:
-    """A top block's value as one line of words."""
     if isinstance(value, str):
         return value
     return json.dumps(value, ensure_ascii=False, default=str)
 
 
 def _listed(taken: Mapping[str, list[str]], notes: int) -> str:
-    """Each line, by its page's name, and how many source notes: what a forget's card lists as
-    it waits and its answer says it took."""
     lines = [
         f"{_name(path)}: “{line.strip()}”"
         for path, each in taken.items()
@@ -168,8 +158,6 @@ def _listed(taken: Mapping[str, list[str]], notes: int) -> str:
 
 
 def _name(path: str) -> str:
-    """A page by its name, as the user knows it, and the index as theirs; any other file by its
-    path."""
     if path == pages.INDEX:
         return "your Rolodex's index"
     page = (

@@ -1,9 +1,6 @@
 """`ProposeRuleChange` (chat and Compose only, since a rule comes only from the user's own words):
 reads the user's Auto Review rules, or offers one change to them on an "Add rule?", "Update rule?"
-or "Remove rule?" card (`rule.change`) with the exact sentence and its
-list. It never writes the rules: the user's click on the card does (`approvals.rule_changes`).
-The card is the whole ask: a call that made one ends the turn with nothing said
-of it, and the user's press wakes Atlas in the chat to confirm in a line (`api/chat_wakes`)."""
+or "Remove rule?" card (`rule.change`) with the exact sentence and its list."""
 
 import json
 import re
@@ -152,8 +149,6 @@ _SCHEMA: JsonObject = {
 
 
 def _made_a_card(call: FinishedCall) -> bool:
-    """A call that put a card in the chat ends the turn; a read, or a change that made no card,
-    carries it on."""
     return call.ok and "approval_id" in call.result
 
 

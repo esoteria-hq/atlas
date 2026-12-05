@@ -189,9 +189,6 @@ def ask_to_connect(args: JsonObject, context: ToolContext) -> str:
 
 
 def _by_address(context: ToolContext, args: JsonObject) -> tuple[str, str, str] | str:
-    """The connector, server address and name a card asked for by `server_url` waits for (catalog
-    first: `connect_by_address`); or the tool's answer when there is
-    no card to make: a refusal, the catalog's entry switched off here, or one already connected."""
     typed = args.get("server_url")
     if args.get("connector") is not None:
         return tool_error("Pass connector or server_url, not both.")
@@ -223,7 +220,6 @@ def _cleaned(value: object) -> str:
 def _already_reached(
     context: ToolContext, connector: str, account: str, workspace: str
 ) -> str | None:
-    """Why no card is needed: a connection of `connector` already reaches the target."""
     for each in connections.list_connections(context.database):
         if each.provider == connector and connect_cards.reaches(
             each, account=account, workspace=workspace
@@ -237,8 +233,6 @@ def _already_reached(
 
 
 def _connectable_here(context: ToolContext) -> str:
-    """The apps the user could connect from a Connect card now, by provider id, for the model:
-    the sentence names the tool, so the user's step never shows it (`shown_summary`)."""
     ids = [
         each
         for each in connections.PROVIDER_NAMES
@@ -251,8 +245,6 @@ def _connectable_here(context: ToolContext) -> str:
 
 
 def _ends_run(call: FinishedCall) -> bool:
-    """A call that made a Connect card ends the run; a search carries it on, and so does an app
-    that can't be connected here, which Atlas tells the user about itself."""
     return (
         call.ok
         and not connect_search.is_search(call.args)

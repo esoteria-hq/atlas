@@ -1,24 +1,5 @@
 """The cloud computer's browser tools: Atlas reads and works web pages in its cloud computer's
-Chrome (its commands are `Shell`'s, `shell.py`).
-
-The cloud computer (`atlas.integrations.cloud_computer`) is Atlas's own machine, separate from the
-user's, and keeps the sign-ins the user made there. Its tools are offered once the profile has a
-browser to drive (`browser_configured`): a cloud computer, or on a self-hosted Atlas Atlas's
-Chrome on the user's own computer, which the same tools drive; config.yaml names it and its key
-is in the profile's credentials. Attaching a file needs a whole cloud computer. A page comes back
-as text, with each element Atlas can act on numbered `[N]`; a page too long to send whole comes
-back as its
-start and end, saved whole in `saved/` for `Read` and `SearchFiles` (`file_tools.py`, which also
-reads and edits the cloud computer's files). Every action
-answers the page as it stands once it has settled. A wait on the cloud computer ends at once when
-the rep presses Stop.
-
-Requested reversible website edits proceed within checked scope. Outbound and protected effects,
-and edits the user asked to review first, use ProposeElementClick to park the exact form for review;
-a click, pixel click or key press that would press a button reading as a send is parked that way
-too (`park_for_review`) instead of being made.
-Protected sign-in pauses capture and input until explicit Take over and Hand back.
-"""
+Chrome (its commands are `Shell`'s, `shell.py`)."""
 
 import asyncio
 import json
@@ -562,7 +543,6 @@ def _open(count: int, one: str, many: str) -> str:
 
 
 def _ref(args: JsonObject) -> int | None:
-    """The element number the model gave, as 21, "21" or "[21]"; None when it gave none."""
     ref = args.get("ref")
     if isinstance(ref, bool):
         return None
@@ -576,8 +556,7 @@ def _ref(args: JsonObject) -> int | None:
 @dataclass(frozen=True)
 class _Tool:
     """One of the browser's tools here, declared once: what its `register` call says of it beside
-    what every one of them shares (the cloud computer, its check, its namespace). Asking the user
-    to take over ends the run waiting on them (`waits_on`)."""
+    what every one of them shares (the cloud computer, its check, its namespace)."""
 
     schema: JsonObject
     handler: Handler

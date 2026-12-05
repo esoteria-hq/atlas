@@ -1,11 +1,7 @@
 """Which changes `RunInstantlyMethod` makes in Instantly, enforced here and never left to the
-prompt: editing and pausing a campaign Atlas made (`store.made_campaigns`), and adding leads to
-one that isn't sending, prepare approval cards; launching one, and adding leads to one that is
-sending (or may be), go to the rep as an `instantly.send` card (`Sends`). Any change to a campaign
-Atlas didn't make, and every other change, are refused. An edit keeps what makes a campaign Atlas's
-(its name, its sending accounts the workspace's own, stop-on-reply as the rep set it, no status);
-leads added always skip anyone already in the workspace, never include someone the rep left
-out, and never spend Instantly's credits on verifying them."""
+prompt: editing and pausing a campaign Atlas made (`store.made_campaigns`), and adding leads to one
+that isn't sending, prepare approval cards; launching one, and adding leads to one that is sending
+(or may be), go to the rep as an `instantly.send` card (`Sends`)."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -127,7 +123,6 @@ def _campaign_id(method: Method, parameters: JsonObject, body: JsonObject) -> st
 
 
 def _takes_only(method: Method, body: JsonObject) -> None:
-    """Raises Refused when `body` holds a field the method's body doesn't list."""
     unknown = sorted(set(body) - set(method.body or {}))
     if unknown:
         raise Refused(f"{method.id} doesn't take {', '.join(unknown)}.")
@@ -149,8 +144,6 @@ def _check_edit(method: Method, body: JsonObject) -> None:
 
 
 def _anywhere(value: object, wanted: Callable[[str, object], bool]) -> bool:
-    """Whether any key with its value anywhere in `value`, in objects and lists within, is
-    `wanted`."""
     if isinstance(value, dict):
         given = cast(dict[str, Any], value)
         return any(wanted(k, v) or _anywhere(v, wanted) for k, v in given.items())
@@ -172,7 +165,6 @@ async def _check_accounts(reach: Reach, body: JsonObject) -> None:
 
 
 async def _not_sending(reach: Reach, campaign_id: str, why: str) -> None:
-    """Raises Refused, saying `why`, when the campaign is sending (or might be)."""
     name, status = await campaign_status(reach, campaign_id)
     if status not in NOT_SENDING:
         raise Refused(f"{name} is {status_words(status)}: {why}")
@@ -181,7 +173,6 @@ async def _not_sending(reach: Reach, campaign_id: str, why: str) -> None:
 def _leads(
     context: ToolContext, method: Method, body: JsonObject
 ) -> tuple[list[JsonObject], list[str]]:
-    """The leads to add, without anyone the rep left out, and those left out's emails."""
     _takes_only(method, body)
     # Any value Instantly might read as yes ("true", 1), wherever it is put.
     if _anywhere(body, lambda key, value: key == "verify_leads_on_import" and bool(value)):

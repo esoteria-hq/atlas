@@ -1,10 +1,8 @@
 """The toolsets as a run is offered them (`OfferedToolsets`, which `toolsets.TOOLSETS` is): each
 listed toolset less, as it is read, the tools that drive the cloud computer's screen and, for the
 runs that never ask, the tools that may wait on the user, both as the tools declare where they
-register and as the toolset's run kind says (`run_kind.RunKind`), and from every run but the
-user's own conversation, saving a skill and, unless the run drives the screen, Take over. Read
-at call time, once
-registration has finished, never at import."""
+register and as the toolset's run kind says (`run_kind.RunKind`), and from every run but the user's
+own conversation, saving a skill and, unless the run drives the screen, Take over."""
 
 from collections.abc import Iterator, MutableMapping
 
@@ -58,13 +56,9 @@ class OfferedToolsets(MutableMapping[str, tuple[str, ...]]):
     screen (a Subagent's, whose type's manifest gives the screen to computerUse alone, and a login
     card's sign-in do), Compose and the runs that never start a Subagent included, only looks, so
     the tools that drive the screen (`drives_the_screen`) are left out as its toolset is read; so
-    are the tools that may wait on the user, from a kind that never asks (`never_asks`), and
-    saving a skill (`toolsets.SAVES_SKILLS`), from any kind but the user's own conversation.
-    Take over (`toolsets.BROWSER_ASK_USER`) is kept only by the user's own conversation (the chat,
-    a card's or a brief's discussion), and by the kinds that drive the screen: a login card's
-    sign-in, which the user's Continue started, and the Subagents' toolset, whose types' manifests
-    all withhold it. Compose answers within one press and work nobody watches leaves a login
-    card, so neither has it
+    are the tools that may wait on the user, from a kind that never asks (`never_asks`), and saving
+    a skill (`toolsets.SAVES_SKILLS`), from any kind but the user's own conversation. Take over
+    stays with the user's own conversation and the kinds that drive the screen
     (docs/adr/2026-11-19-the-chat-hands-the-user-the-screen.md)."""
 
     def __init__(self, listed: dict[str, tuple[str, ...]]) -> None:

@@ -1,14 +1,5 @@
 """What the action decision answers about one call (`Decision`), before it runs and when its card is
-made. Before: it runs now, and what let it go (`RunsNow`); it waits on the card its review prepares
-(`Held`). When its card is made: the card's action goes now through its receipt, and what let it go
-(`GoesNow`); a blocked send asks the user in the chat instead (`AsksInChat`); a computerUse
-Subagent's website send waits in its parent's chat (`WaitsInParentChat`); a Subagent's card goes
-back to it as its draft (`Withheld`); Stacked execution answers for it (`Stacked`). Either: it
-waits on a card, its own or one the decision made (`WaitsOnCard`); it repeats a card already made
-(`Repeats`); it is refused, and why (`Refused`); or a Round's is left to its Open item's check
-(`LeftToCheck`). Every answer that doesn't run says what the model is told (`output`), exactly as
-the step that decided it wrote it, and names the card it takes back unseen (`withdraws`), which the
-executor withdraws."""
+made."""
 
 import json
 from collections.abc import Callable
@@ -60,7 +51,7 @@ class RunsNow:
 class Held:
     """The call waits on its card, which its review prepares (`ToolContext.prepare_review`): the
     tool is held for review, or the action is on Needs approval and the tool makes no card of its
-    own. `context` is the one its card is prepared in."""
+    own."""
 
     context: ToolContext
 
@@ -98,8 +89,7 @@ class Repeats:
     """The effect already has a card, in its `status`, and the call makes no other: before the call,
     the task's card for this exact call (`action_reviews.repeat`); when its card is made, a send
     Atlas already made, waiting or gone in the last day (`send_repeats`, `of`), whose card the new
-    one is, taken back unseen (`withdraws`). The run is told which send it repeats and whether it
-    went, in words its step keeps."""
+    one is, taken back unseen (`withdraws`)."""
 
     status: str
     withdraws: Withdraws | None = None
@@ -191,9 +181,8 @@ class Withheld:
 
 @dataclass(frozen=True)
 class Stacked:
-    """Stacked execution's answer for the card (scoped sales preparation, an exact paid
-    campaign): it goes now through Stacked's receipt, or it is refused and dismissed. The model
-    reads it together with what the tool said proposing the card."""
+    """Stacked execution's answer for the card (scoped sales preparation, an exact paid campaign):
+    it goes now through Stacked's receipt, or it is refused and dismissed."""
 
     answer: GoesNow | Refused
 

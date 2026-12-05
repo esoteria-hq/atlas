@@ -1,11 +1,6 @@
 """How a tool's write reads on its approval card (`tool.action`), declared beside the tool
-(`registry.register(..., card=...)`): the app it acts in, a plain heading, labelled lines (before
-→ after where it changes something) and its yes word. `drawn` reads them from the exact call
-stored on the card, so the card shows exactly the action that runs on its yes; a line whose value
-the call doesn't hold is left out. A raw Google or Microsoft request keeps the raw request card
-(`RAW_REQUESTS`). Apps whose actions come from a catalogue (the apps table, Instantly) share one
-description (`catalogue_card`): the action's own name as words, its arguments' names as labels,
-and its verb as the yes."""
+(`registry.register(..., card=...)`): the app it acts in, a plain heading, labelled lines (before →
+after where it changes something) and its yes word."""
 
 import json
 import re
@@ -26,11 +21,9 @@ APPLY = "Apply"
 
 @dataclass(frozen=True)
 class Call:
-    """A write exactly as stored on its card: its arguments, what the engine saw of its target
-    (a page's element, a campaign's resolved draft), {} when nothing, and the names the work read
-    the ids it names by (`store.read_names`), which its lines and heading say in their place.
-    `apps` is each of the user's connections' app as the user knows it, by the connection's id
-    (`Connection.app_name`), for a call that names its connection only by id."""
+    """A write exactly as stored on its card: its arguments, what the engine saw of its target (a
+    page's element, a campaign's resolved draft), {} when nothing, and the names the work read the
+    ids it names by (`store.read_names`), which its lines and heading say in their place."""
 
     arguments: JsonObject
     target: JsonObject
@@ -40,10 +33,7 @@ class Call:
 
 @dataclass(frozen=True)
 class Line:
-    """One labelled line. Its value is `at` a dotted path in the call's arguments ("fields.title"),
-    or in its target when the path starts "target."; a tuple of keys for a key holding a dot.
-    `was` is where the value it replaces is, on a line that changes something (before → after);
-    `shown` reads a value that isn't words, None leaving the line out."""
+    """One labelled line."""
 
     label: str
     at: str | tuple[str, ...]
@@ -53,12 +43,7 @@ class Line:
 
 @dataclass(frozen=True)
 class ActionCard:
-    """How one write's card reads. `heading` names values as {path}, or {path|words} for the words
-    said when the call holds none, or only an id the rep can't read ("Comment on
-    {fields.issueId|a Linear issue}"). `quiet` are the arguments that only say how the call is
-    made (a connection's id, a retry's request id); any other argument no line shows still gets
-    its own line, so nothing the call does is left off its card. `no` is the word on its no:
-    Dismiss, or Deny where the card only allows or refuses this one call."""
+    """How one write's card reads."""
 
     app: str
     heading: str
@@ -114,7 +99,6 @@ def drawn(declared: Declared | None, call: Call) -> Drawn:
 
 
 def _unshown(card: ActionCard, call: Call) -> tuple[Line, ...]:
-    """A line for each argument of the call that none of the card's lines shows."""
     shown = {
         _keys(at)
         for at in (*(line.at for line in card.lines), *(line.was for line in card.lines))
@@ -210,11 +194,9 @@ def catalogue_card(
     quiet: tuple[str, ...] = (),
     described: str = "",
 ) -> ActionCard:
-    """The shared card of an action from an app's catalogue: "Update record in Attio" with
-    Update record as its yes, and each of `arguments` (found `at` that path of the call) labelled
-    by its name as words; `quiet` as `ActionCard`'s. An action whose name has no verb runs: "Run
-    lookup in Hunter". An action named by its API path reads as the app's own description of it
-    says, `described` (`_by_description`)."""
+    """The shared card of an action from an app's catalogue: "Update record in Attio" with Update
+    record as its yes, and each of `arguments` (found `at` that path of the call) labelled by its
+    name as words; `quiet` as `ActionCard`'s."""
     lines = _lines(arguments, _keys(at) if at else ())
     if _API_PATH.search(action):
         heading, yes = _by_description(app, action, described)
@@ -248,10 +230,6 @@ _ANY_RECORD = frozenset({"crm", "associations", "objects", "object", "schema", "
 
 
 def _by_description(app: str, action: str, described: str) -> tuple[str, str]:
-    """The heading and yes of an action named by its API path, from what its app says it does:
-    "Create a contact in HubSpot" with Create as its yes. A description of its verb alone names
-    the kind of record the action's name starts with ("Create" on HubSpot's crm_deals reads
-    "Create a deal"); with no description that reads, it makes changes."""
     said = _CLAUSE_END.split(" ".join(described.split()), maxsplit=1)[0].strip()
     if not said or _A_PATH_IN_WORDS.search(said):
         return f"Make changes in {app}", "Allow"
@@ -275,8 +253,6 @@ def _by_description(app: str, action: str, described: str) -> tuple[str, str]:
 
 
 def _record_of(action: str) -> str:
-    """The kind of record an action's name starts with, singular: "crm_deals__post-/…" is a
-    deal; one that names none, a record."""
     start = re.split(r"__|[-/]", action, maxsplit=1)[0]
     named = [word for word in action_words(start).split() if word not in _ANY_RECORD]
     if not named or not named[-1].isalpha():
@@ -299,9 +275,6 @@ _WRAPPERS = frozenset(
 
 
 def _lines(arguments: JsonObject, root: tuple[str, ...] = ()) -> tuple[Line, ...]:
-    """A line for each of `arguments` (found at `root` in the call), labelled by its name as
-    words, an object's fields one by one, named with the object they are in unless it only
-    wraps them; an argument the engine set itself (named with a leading _) is never one."""
     return tuple(
         Line(action_words(label).capitalize(), (*root, *keys)) for label, keys in _paths(arguments)
     )

@@ -1,7 +1,4 @@
-"""Campaign actions preserve guarded provider receipts and show confirmed outcomes.
-
-An operation in the rep's Atlas-supplied workspace answers in Atlas's words, never its supplier's
-name (`atlas.supplier_words`)."""
+"""Campaign actions preserve guarded provider receipts and show confirmed outcomes."""
 
 import json
 from collections.abc import Callable

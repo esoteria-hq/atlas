@@ -1,10 +1,5 @@
-"""A card's own moment, as PublishResultCard and AskUserQuestion take it (.scratch/card-lifecycle/
-spec.md, "A card's end time"): the run that makes a card of Atlas's own work may say it is useful
-only until a moment, with why, and the card then ends then (`store.card_expiry`). A moment past
-the end of the user's working day or its Open item's deadline is cut back to it there, never
-refused here, so the model can only make a card leave sooner. A moment already past is refused:
-the card would be of no use, and the run decides whether it still matters without one. A card
-the user asked for, a saved routine's run and a chat's cards take none."""
+"""A card's own moment, as PublishResultCard and AskUserQuestion take it: the card ends once it is
+no longer useful."""
 
 import sqlite3
 from dataclasses import dataclass

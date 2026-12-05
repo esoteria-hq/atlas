@@ -1,9 +1,7 @@
 """An MCP App card for a chat's custom or hosted MCP step: when the tool names a `ui://` app
-(`_meta.ui.resourceUri`), its page is read from the same server,
-and kept with the tool's arguments and answer for the chat to show under
-the reply, sealed
-(docs/adr/2026-11-02-mcp-app-cards-run-sealed-and-call-back-through-the-engine.md). A page Atlas
-can't read or can't show safely leaves the step as it is: the answer stands alone."""
+(`_meta.ui.resourceUri`), its page is read from the same server, and kept with the tool's arguments
+and answer for the chat to show under the reply, sealed
+(docs/adr/2026-11-02-mcp-app-cards-run-sealed-and-call-back-through-the-engine.md)."""
 
 import base64
 import logging
@@ -79,7 +77,6 @@ async def capture(
 
 
 def _page(content: dict[str, Any]) -> str:
-    """The app's HTML. Raises ValueError for content that isn't an HTML page, or is too large."""
     kind = content.get("mimeType")
     if not isinstance(kind, str) or not kind.lower().startswith("text/html"):
         raise ValueError(f"the app isn't an HTML page ({kind!r})")

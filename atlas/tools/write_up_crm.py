@@ -1,11 +1,8 @@
 """The fence on what a write-up changes in the user's CRM
 (docs/adr/2026-11-09-a-write-up-updates-the-deal-in-the-crm.md): a write-up run admitted while the
 user's switch is off, or as a rewrite, is given no EditCrmRecord (`WITHHELD`), and this refuses its
-other ways into the CRM, the CRM's own change actions through RunAppAction, before any card is made.
-The run's pinned tools are the record of that choice, so a held card carried out later, a resumed
-run and the run's Subagents read the same answer. Any write-up run is also refused a CRM change
-for someone whose change already waits on the user's card (`waiting_people`), so a second call
-with them doesn't propose adding them again."""
+other ways into the CRM, the CRM's own change actions through RunAppAction, before any card is
+made."""
 
 import json
 import re
@@ -71,7 +68,6 @@ def waiting_people(database: sqlite3.Connection) -> frozenset[str]:
 
 
 def _addresses(arguments: JsonObject) -> frozenset[str]:
-    """The email addresses in what an app call sends."""
     sent = json.dumps(arguments.get("arguments") or {}, ensure_ascii=False)
     return frozenset(found.lower() for found in _ADDRESS.findall(sent))
 

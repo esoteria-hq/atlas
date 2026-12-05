@@ -1,7 +1,5 @@
-"""Attach live target facts to consequential actions before their scope decision. A website click,
-pixel click, key press or typing whose live target presses a button reading as a send (the cloud
-computer's own word check, `sends` in its evidence) waits on the website send card instead of
-being made (docs/adr/2026-10-10-a-browser-send-is-parked-until-the-rep-approves.md)."""
+"""Attach live target facts to consequential actions before their scope decision
+(docs/adr/2026-10-10-a-browser-send-is-parked-until-the-rep-approves.md)."""
 
 from dataclasses import replace
 
@@ -15,8 +13,8 @@ PRESSES_A_BUTTON = frozenset({"ClickElement", "ClickPoint", "PressKey", "TypeInt
 
 
 class Refused(Exception):
-    """The inspector won't look at the call's target: the call names no target the task has
-    seen, or the cloud computer refuses the look. Its message is the call's refusal."""
+    """The inspector won't look at the call's target: the call names no target the task has seen, or
+    the cloud computer refuses the look. Its message is the call's refusal."""
 
 
 async def with_live_evidence(

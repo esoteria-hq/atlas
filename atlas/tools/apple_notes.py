@@ -1,6 +1,6 @@
 """`MacReadNotes` (search or read) and `MacWriteNotes` (create or append): the user's Apple Notes,
 read and written on their Mac at the moment Atlas asks (`atlas.devices`), never copied ahead of
-time. Requested additions execute within scope; an explicit review request keeps its note card."""
+time."""
 
 import json
 from typing import Any
@@ -242,7 +242,6 @@ _WRITE_NOTES: JsonObject = {
 
 
 def _write_card(call: Call) -> ActionCard:
-    """A new note, or words added to the end of one."""
     if writing(call.arguments) == "append":
         return ActionCard(
             "Notes",

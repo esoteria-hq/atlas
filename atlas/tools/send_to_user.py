@@ -1,16 +1,6 @@
-"""SendToUser: the one way Atlas's words reach the user in a chat. Each call is a message; anything
-else the model writes stays private (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
-A cloud computer file it attaches is published as it is sent, so the message's card opens it; a
-file on the user's Mac is looked for there as it is sent, and goes as the Mac spells its path
-(`sent_mac_files`). A file Atlas made attaches by its id: one a helper of this chat's work made
-is handed to the chat as it is sent (issue
-57). A widget is a question with options, sent last: it ends the turn, and the user's pick or
-own words come as their next message
-(docs/adr/2026-11-02-a-question-goes-last-and-ends-the-turn.md). Words that point at a
-card no tool made are refused (`card_claims`). A file sent whose checks failed or couldn't run
-goes out marked Unfinished, and the turn goes on until Atlas tells the user what is left. A text
-message shows info cards by the ids tools gave in this chat's recent turns (`cards`,
-`info_card_ids`; docs/adr/2026-11-07-info-cards-show-by-id.md)."""
+"""SendToUser: the one way Atlas's words reach the user in a chat
+(docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md;
+docs/adr/2026-11-02-a-question-goes-last-and-ends-the-turn.md)."""
 
 import json
 import re
@@ -374,8 +364,6 @@ async def send_to_user(args: JsonObject, context: ToolContext) -> str:
 
 
 def _storyboards(context: ToolContext, sent: list[str]) -> list[str]:
-    """What each deck storyboard among the files just sent is: the plan of the deck, not the
-    deck (`DocumentSpec.storyboard`, kept with the file's source)."""
     said: list[str] = []
     for file_id in sent:
         source = document_sources.of(context.database, file_id)
@@ -392,9 +380,6 @@ def _storyboards(context: ToolContext, sent: list[str]) -> list[str]:
 
 
 def _checks_left(context: ToolContext, sent: list[str]) -> list[str]:
-    """What the user still has to hear of the files just sent whose checks failed or couldn't run,
-    whose card says only "Unfinished": a deck went out with an empty header band and not a word
-    on it (PR #262's run). Empty when every one passed."""
     said: list[str] = []
     for file_id in sent:
         stored = document_checks.read(context.database, file_id)
@@ -418,7 +403,6 @@ def voice_memo_sent(context: ToolContext) -> bool:
 
 
 def _sent_this_turn(context: ToolContext) -> list[tuple[str, str]]:
-    """Each SendToUser that worked since the user's last message, as its name and arguments."""
     messages = active_messages(context.database, context.session_id)
     users = [index for index, message in enumerate(messages) if message.role == "user"]
     turn = messages[users[-1] + 1 :] if users else messages
@@ -443,9 +427,6 @@ REPEATED = (
 
 
 def _repeats_this_turn(context: ToolContext, content: str) -> bool:
-    """Whether `content` repeats a message sent this turn: the same words at any length (a short
-    update went twice in one deck run, 2026-11-10), or nearly the same words at `_REPEAT_WORDS`
-    or more."""
     words = content.split()
     same = _words_alone(content)
     for name, arguments in _sent_this_turn(context):
@@ -464,7 +445,6 @@ def _repeats_this_turn(context: ToolContext, content: str) -> bool:
 
 
 def _words_alone(text: str) -> list[str]:
-    """`text`'s words, in lower case, without punctuation or dashes."""
     return re.findall(r"[\w']+", text.lower())
 
 
@@ -474,10 +454,6 @@ def _is_memo(name: str, arguments: str) -> bool:
 
 
 def _jobs_shown(context: ToolContext, listed: tuple[str, ...]) -> tuple[str, ...]:
-    """The coding jobs whose cards the send shows: those it `listed`, then each a CodingAgent call
-    of its own model step names by `job_id`, then each its turn worked on
-    (`coding_job_mentions.jobs_worked_on`), decided by the calls and never by the words. A launch
-    beside it names no job until it returns, so an "On it" sent beside one shows none."""
     beside = [
         job_id
         for job_id in _named_beside(context)
@@ -488,7 +464,6 @@ def _jobs_shown(context: ToolContext, listed: tuple[str, ...]) -> tuple[str, ...
 
 
 def _named_beside(context: ToolContext) -> list[str]:
-    """The job each CodingAgent call in the same model step as this call names by `job_id`."""
     step = next(
         (
             message
@@ -507,8 +482,6 @@ def _named_beside(context: ToolContext) -> list[str]:
 
 
 def _not_this_chats_job(context: ToolContext, job_ids: tuple[str, ...]) -> str | None:
-    """The first of `job_ids` whose card this chat can't show: no job of the user's, deleted, or
-    one this chat neither launched (nor its routine) nor watches."""
     for job_id in job_ids:
         if coding_jobs.launched_here(context.database, job_id, context.session_id) is not None:
             continue
@@ -520,17 +493,12 @@ def _not_this_chats_job(context: ToolContext, job_ids: tuple[str, ...]) -> str |
 
 
 def _on_the_mac(path: str, moved: frozenset[str]) -> bool:
-    """A path on the user's Mac as Atlas's Mac tools spell it, as `media_lines.is_mac_path` and the
-    desktop's file cards decide: a `~/` path outside the home folder's own folders, or a volume."""
     return (path.startswith("~/") and not in_home_folder(path, moved)) or path.startswith(
         ("/Volumes/", "/Users/")
     )
 
 
 def _handed_over(file: published_files.PublishedFile, context: ToolContext) -> str | None:
-    """Hand a file Atlas made in this chat's work to the chat: a helper's file becomes the chat's,
-    shown in this reply; why it can't be, else None. A file already the chat's, such as one sent
-    in an earlier turn, goes again as it is."""
     task = context.task
     if task is None:
         return "there is no task here to attach it for."
@@ -547,10 +515,6 @@ def _handed_over(file: published_files.PublishedFile, context: ToolContext) -> s
 
 
 async def _published(path: str, context: ToolContext) -> published_files.PublishedFile | str:
-    """Publish the cloud computer file `path` for this task as it is now: the version sent, or
-    why it couldn't be. A version this task published that is still the file goes again; a file
-    changed since is published anew: a file rewritten and sent again in one turn went out as its
-    first version."""
     task = context.task
     if task is None:
         return "there is no task here to publish it for."
@@ -574,8 +538,6 @@ async def _published(path: str, context: ToolContext) -> published_files.Publish
 async def _still_the_file(
     earlier: published_files.PublishedFile, path: str, context: ToolContext
 ) -> bool:
-    """Whether the cloud computer file `path` is still what `earlier` published; False when it
-    can't be read, so publishing it says why."""
     task = context.task
     if task is None:
         return False
@@ -593,7 +555,6 @@ async def _still_the_file(
 
 
 def _published_here(path: str, context: ToolContext) -> published_files.PublishedFile | None:
-    """The file this task published from the cloud computer path `path`, if it has."""
     task = context.task
     if task is None:
         return None

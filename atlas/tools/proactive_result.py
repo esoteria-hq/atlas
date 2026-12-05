@@ -1,16 +1,5 @@
-"""Explicit useful communication from proactive work; normal model text stays private. Atlas writes
-the card (heading, what happened, the rep's next move on its own line, Grow/Save/Answer with its
-reason, an estimated worth with what it is for, its arithmetic and its sources, a stuck reason with
-its fix, the Open item it belongs to) and the engine checks it: a heading the heading check refuses,
-a figure nothing in the work writes, a fix it can't carry out, a result saying nothing waits while
-this work's approval or question waits (or words pointing at one when none does, `card_claims`), or
-a card of Atlas's own work that names no open Open item, or a card of work nobody asked for that
-hands the user something to do by hand (`hand_backs`), is refused for the model to write again
-(docs/adr/2026-10-15-atlas-cards-are-written-by-atlas-and-checked-by-the-engine.md). An Open item
-check's card is already its item's; a saved routine's run and the user's own work name none. News
-about what a live card of the same item already asks joins that card instead (`join_card`,
-`atlas.api.item_cards.join`), and this run brings no card of its own. A Wake-up the tidy-up started
-to redo an item's card replaces that card, unless the user is working on it (`card_redos`)."""
+"""Explicit useful communication from proactive work; normal model text stays private
+(docs/adr/2026-10-15-atlas-cards-are-written-by-atlas-and-checked-by-the-engine.md)."""
 
 import json
 import sqlite3
@@ -78,10 +67,6 @@ _CLOSING_EVIDENCE_CHARS = 2000
 
 
 async def _close_first(args: JsonObject, context: ToolContext) -> str | None:
-    """Close the Open item the card names when the card says it is over (`closes_item`), before
-    the card is published, since publishing ends the run and no close can follow it; the card
-    then belongs to the item this work closed. None when the card closes nothing or the item
-    closed; the refusal otherwise, the item left as it was."""
     if "closes_item" not in args:
         return None
     if args["closes_item"] not in _CLOSES:
@@ -122,7 +107,6 @@ def publish(args: JsonObject, context: ToolContext) -> str:
 
 
 def _owned(context: ToolContext) -> tuple[tasks.Task, execution_cards.Card] | str:
-    """The running task and the card its work owns, or why there are none."""
     task = context.task
     if task is None or not tasks.owned(context.database, task, now=context.clock().timestamp()):
         return "Only the owning proactive task can publish its communication."
@@ -138,9 +122,6 @@ def _owned(context: ToolContext) -> tuple[tasks.Task, execution_cards.Card] | st
 async def _join(
     args: JsonObject, context: ToolContext, card: execution_cards.Card, root_id: str
 ) -> str:
-    """Hand this work's news to a live card of the same Open item instead of making a card of its
-    own: checked here as far as this work goes, then by the engine against that card, which gives
-    its work the news (`atlas.api.item_cards.join`)."""
     if refused := card_shapes.join_refusal(args):
         return tool_error(refused)
     item = cast(str | None, args.get("open_item")) or card.open_item_id
@@ -264,7 +245,6 @@ def _publish(
 def _report_stuck(
     args: JsonObject, context: ToolContext, task: tasks.Task, stuck_reason: str, now: float
 ) -> None:
-    """Tell the Coordinator a routine's run is stuck; raise anything else's stuck card."""
     root = tasks.root(context.database, task)
     blocker = routine_stuck.Stuck(
         stuck_reason.strip(),
@@ -299,8 +279,6 @@ def _one_card_refusal(
     reconnect: bool,
     now: float,
 ) -> str | None:
-    """Why this card would be a second one, read inside the publishing transaction: a missing
-    connection is one Connect card, and an Open item has one card. None when it is the only one."""
     connector = args.get("connector")
     if (
         isinstance(args.get("stuck_reason"), str)
@@ -321,7 +299,6 @@ def _one_card_refusal(
 
 
 def _held(database: sqlite3.Connection, task_id: str, *, show: bool, now: float) -> str | None:
-    """Why the card won't reach the user now, in the model's terms; None when it will."""
     if not show:
         return (
             "The card is held: the user dismissed this opportunity before, on the same"
@@ -342,11 +319,6 @@ def _item_refusal(
     *,
     reports: bool = False,
 ) -> str | None:
-    """Why the card can't belong to the Open item named (None for keeping the one it has): a card
-    of Atlas's own work belongs to an open item, or one this work closed, or, when it only
-    `reports`, the closed item it already belonged to, so news that reached its work as the item
-    closed is told without reopening it; a check's card is its item's. A saved routine's run and
-    the user's own work need none."""
     if item is None:
         if (
             card.open_item_id is None
@@ -386,7 +358,6 @@ def _card_refusal(
     evidence: list[str],
     estimate: card_estimates.Estimate | None,
 ) -> str | None:
-    """What the engine won't put on the card, read against the card's work: None when nothing."""
     stuck_reason = args.get("stuck_reason")
     if isinstance(stuck_reason, str) and args.get("stuck_fix") == "answer":
         root = tasks.root(context.database, context.task) if context.task else None

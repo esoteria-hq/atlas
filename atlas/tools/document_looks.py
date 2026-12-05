@@ -93,12 +93,7 @@ async def inspect_images(
     storyboard: bool = False,
 ) -> None:
     """Look at the rendered pages of the file `name` as the kind of page it is (`_LOOKS`, else a
-    document's printed page; a deck's `storyboard` as one), asking `question` or that kind's
-    own. A failed page fails the layout check and is named with what was seen on it: every one
-    of a deck's, a document's first. A look that can't run leaves the check unavailable, unless
-    a page already failed it. A deck's slide text holding placeholder words in square brackets
-    fails its content check, each slide named, whatever the look says; never a storyboard's,
-    whose plan lines may name what goes there that way."""
+    document's printed page; a deck's `storyboard` as one), asking `question` or that kind's own."""
     if not storyboard:
         _placeholder_text(result)
     if not result.images:
@@ -145,8 +140,6 @@ async def inspect_images(
 
 
 def _placeholder_text(result: Generated) -> None:
-    """Fail the content check of a deck whose slides still hold placeholder words in square
-    brackets (`_PLACEHOLDER`), naming each slide and its placeholders."""
     for number, text in enumerate(result.slide_text, 1):
         left = list(dict.fromkeys(_PLACEHOLDER.findall(text)))
         if left:
@@ -161,10 +154,6 @@ _NUMBERS = r"(\d+(?:\s*(?:-|–|to|and|,|&)\s*\d+)*)"
 
 
 def _named(word: str, question: str, pages: int) -> frozenset[int]:
-    """The pages (slides, for `word` slide) the caller's `question` names by number, such as
-    "slide 3", "slides 2-3" or "slides 2 and 5": the look asks it of those alone. Told to pass a
-    slide it wasn't about, the look still failed slide 1 of a question about slide 3 (PR #262's
-    third round). Empty when it names none, or none the file has."""
     named: set[int] = set()
     for listed in re.finditer(rf"\b{word}s?\s+{_NUMBERS}", question, re.IGNORECASE):
         for start, end in re.findall(r"(\d+)(?:\s*(?:-|–|to)\s*(\d+))?", listed[1]):
@@ -173,9 +162,6 @@ def _named(word: str, question: str, pages: int) -> frozenset[int]:
 
 
 def _asked_of(word: str, page: int, pages: int, question: str) -> str:
-    """The caller's `question` as page `page` of `pages` is asked it, `word` naming a page (slide
-    or page): a question about slide 2 failed slides 1 and 3, which it wasn't about (PR #262's
-    third run)."""
     return (
         f"This is {word} {page} of {pages}. If the question is about other {word}s than this one,"
         " pass it. " + question
@@ -183,11 +169,7 @@ def _asked_of(word: str, page: int, pages: int, question: str) -> str:
 
 
 def checks_said(checks: Verification | None) -> str:
-    """What a result tells the model of a file's checks. A finished file whose pages were drawn
-    and looked at says so, so Atlas doesn't draw and look at them again with CheckDocument
-    (.scratch/verification-2026-11-03/issues/49-document-check-twice.md). One whose checks failed
-    or couldn't run is not finished: what went wrong, and what to do. Empty for a kind with no
-    pages to look at or no checks."""
+    """What a result tells the model of a file's checks."""
     if checks is None:
         return ""
     if checks.outcome == "passed":

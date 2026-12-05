@@ -1,6 +1,6 @@
 """`ReadSlackConversation` for chat: one Slack conversation a page at a time (a channel by name or
 id, the user's DM with a person, or a thread by its link), in whichever connected workspace it is
-in. Reading only."""
+in."""
 
 import json
 from datetime import UTC, datetime, tzinfo
@@ -77,8 +77,6 @@ async def slack_read(args: JsonObject, context: ToolContext) -> str:
 
 
 def _asked(args: JsonObject, reaches: list[Reach]) -> tuple[Asked, list[Reach]]:
-    """The conversation to read, and the workspaces it may be in: the one `workspace` names or
-    the link is in, else every one. Raises Refused and NotConnected."""
     channel, person, link = text(args, "channel"), text(args, "person"), text(args, "link")
     given = [
         name for name, value in (("channel", channel), ("person", person), ("link", link)) if value
@@ -104,7 +102,6 @@ def _moment(args: JsonObject, name: str, zone: tzinfo) -> datetime | None:
 
 
 def _note(page: Read, place: Place, *, reading_on: bool, ranged: bool) -> str:
-    """What the page holds, whether there is more and how to read on."""
     where = f"the thread in {page.label}" if place.thread_ts else page.label
     span = " in that time" if ranged else ""
     count = "1 message" if len(page.messages) == 1 else f"{len(page.messages)} messages"

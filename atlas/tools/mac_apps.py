@@ -1,17 +1,8 @@
 """The Mac app tools (`toolsets.DRIVES_THE_USERS_COMPUTER`): one app on the user's own computer
-driven in the background through Atlas there (the connector Apps), each call one ask over the
-device line that the desktop answers with a Helper command (`atlas/api/contracts/mac_apps.py`,
-desktop/native/contract.md). Only a chat's userComputerUse Subagent is given them
-(docs/adr/2026-10-30-atlas-drives-apps-on-the-users-computer-through-the-helper.md). A task's
-first call goes to the computer the user used last, and every later one to the computer that
-answered it, since an app's `pid` names it on that computer alone. A request's first call into
-an app the user doesn't always allow waits on its app permission card first
-(`mac_app_permission`).
-Clicks, typing, keys, drags, set values and actions change something: Auto Review checks each
-before it runs (`AsItRuns`, `USERS_COMPUTER_INPUT`), and the floor keeps destructive keys,
-protected or unknown click/action/value targets and coordinate-only drags on their card
-(`floor.app_input_clear`,
-`mac_app_steps.aimed_element`)."""
+driven in the background through Atlas there (the connector Apps), each call one ask over the device
+line that the desktop answers with a Helper command (`atlas/api/contracts/mac_apps.py`,
+desktop/native/contract.md)
+(docs/adr/2026-10-30-atlas-drives-apps-on-the-users-computer-through-the-helper.md)."""
 
 import json
 from collections.abc import Callable
@@ -115,7 +106,6 @@ class _Spec:
 
 
 def _params(spec: _Spec, args: JsonObject) -> JsonObject | str:
-    """The ask's params from the model's arguments, or what is wrong with them."""
     params: JsonObject = {}
     for name, given in spec.fields.items():
         value = args.get(name)
@@ -140,7 +130,6 @@ def _params(spec: _Spec, args: JsonObject) -> JsonObject | str:
 
 
 def _aim_refusal(params: JsonObject) -> str | None:
-    """Why an action's aim isn't one: an element with its snapshot, or x and y on the canvas."""
     element = "element" in params or "snapshot" in params
     point = "x" in params or "y" in params
     if element == point:
@@ -186,7 +175,6 @@ def _handler(spec: _Spec) -> Callable[[JsonObject, ToolContext], Any]:
 
 
 async def _looked(args: JsonObject, result: JsonObject, mac: str, context: ToolContext) -> str:
-    """The window's picture, looked at in a side call: only the answer reaches the model."""
     if context.look_at is None:
         return tool_error("Atlas can't look at pictures outside a run.")
     question = (
@@ -212,7 +200,6 @@ async def _looked(args: JsonObject, result: JsonObject, mac: str, context: ToolC
 
 
 def _pruned(value: object) -> Any:
-    """`value` with every null left out, as the Helper leaves out what it doesn't know."""
     if isinstance(value, dict):
         fields = cast(JsonObject, value)
         return {name: _pruned(each) for name, each in fields.items() if each is not None}
@@ -508,8 +495,6 @@ USERS_COMPUTER_INPUT = "acts in an app on the user's own computer"
 
 
 def _on_the_users_computer(words: Words) -> Step:
-    """A step that names the computer whose apps Apps drives (`files_computer.apps_word`), a Mac
-    unless a Windows app is the user's."""
     verb, rest = words
     return Step(
         words,

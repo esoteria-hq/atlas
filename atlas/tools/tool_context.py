@@ -1,7 +1,6 @@
 """What a tool call may use of the run it belongs to (`ToolContext`), and the run's callbacks it
-carries: looking at a picture, showing a step waiting, and the checks, reviews and delegation a
-call goes through, and the run the call's decision reads (`run`). The registry passes it to every
-handler (`atlas.tools.registry`)."""
+carries: looking at a picture, showing a step waiting, and the checks, reviews and delegation a call
+goes through, and the run the call's decision reads (`run`)."""
 
 import asyncio
 import sqlite3
@@ -40,10 +39,8 @@ class LookFailed(Exception):
 
 class Look(Protocol):
     """Asks the model about a picture, of any kind Atlas reads, in a side call of its own, and
-    answers its words; the picture is prepared for the model on the way (`atlas.pictures`), so
-    its media type is read from its bytes. `rep_file`: the picture is the user's own (a picture
-    they sent, a page of their file), and the model is told so rather than that it is Atlas's
-    screen. Raises LookFailed."""
+    answers its words; the picture is prepared for the model on the way (`atlas.pictures`), so its
+    media type is read from its bytes. Raises LookFailed."""
 
     def __call__(
         self, picture: Picture, question: str, *, rep_file: bool = False
@@ -58,34 +55,18 @@ type ActionReviewer = Callable[[str, JsonObject, ToolContext], Awaitable[str]]
 
 class AutoReviewer(Protocol):
     """The run's Auto Review: the port Auto Review's gate asks about each call it checks
-    (`auto_review_gate`). It is asked about one call as the engine holds it (`ReviewedCall`: the
-    tool, its arguments, the effect Atlas gives it, the account it acts in, the tool's
-    description, an app's own tool, a command), in the run `context` belongs to. It answers one
-    `ReviewAnswer`: ALLOW (neither blocked nor failed; the user's rules it applied, as saved), BLOCK
-    (`blocked`, with its reason, the Allow rule it proposes and the rest of its verdict), or a
-    failed review (`failed`: no verdict, `review_failed`). It never raises: an error, a timeout or
-    an answer that isn't a verdict is a failed review, which brings the call to the user's card.
-
-    No reviewer is one rule (`no_reviewer`): a run with none (no port, or no reviewer model for
-    the port to reach) is a run whose every review fails, so a checked call waits on the user's
-    card and never runs unchecked, and a send that could go now waits on its own card. Adapters:
-    the model (`harness.auto_review_runs.RunReviews`) and, for tests, a scripted reviewer
-    (`tests/fakes/scripted_reviewer.py`)."""
+    (`auto_review_gate`). It never raises: an error, a timeout or an answer that isn't a verdict is
+    a failed review, which brings the call to the user's card."""
 
     def __call__(self, call: ReviewedCall, context: "ToolContext") -> Awaitable[ReviewAnswer]: ...
 
 
 class CardDesk(Protocol):
     """Applies the action decision on the card a call proposed (`proposed_cards`), for dispatch,
-    which only captures the proposal and hands it here: the API's adapter decides the card when
-    it is made and carries the decision out (`actions.apply_proposed`), with what only the API
-    does after it (a typed "send it" decided on the approval desk, one reply card per thread, the
-    Rolodex's followers, sends that went at once looked for). It sits behind this port so the
-    harness, which reaches tools through the registry, never imports what carrying a card out
-    reaches (approvals, connections, integrations). Adapters: the API's
-    (`api.proposed_cards.DeskCards`) and, for tests, a recording desk
-    (`tests/fakes/recording_desk.py`). A run with none (a Rerun, a run the API didn't start)
-    refuses a call that proposes a card."""
+    which only captures the proposal and hands it here: the API's adapter decides the card when it
+    is made and carries the decision out (`actions.apply_proposed`), with what only the API does
+    after it (a typed "send it" decided on the approval desk, one reply card per thread, the
+    Rolodex's followers, sends that went at once looked for)."""
 
     def apply(self, proposal: Proposal, output: str, context: "ToolContext") -> Awaitable[str]:
         """The call's result, which said `output` of `proposal`, once the decision on its card is
@@ -111,9 +92,9 @@ class StepWaiting(Protocol):
 @dataclass(frozen=True)
 class Targeted:
     """What a call's target found before the call ran (`call_targets`), kept for its handler once
-    the permission gate bound the call to that account: the target that found it, the arguments
-    it was found from, the account's id and what else the search found. Never the account's
-    `Reach`, which carries the guards of the context that made it."""
+    the permission gate bound the call to that account: the target that found it, the arguments it
+    was found from, the account's id and what else the search found. Never the account's `Reach`,
+    which carries the guards of the context that made it."""
 
     target: object
     arguments: JsonObject
@@ -231,9 +212,8 @@ class ToolContext:
 
     @cached_property
     def asked_by_the_user(self) -> bool:
-        """Whether the run is work the user asked for: their chat or Compose request or follow-up,
-        a run of a routine they saved, or Atlas finishing either. Only such work reaches the whole
-        Mac with the Mac's file tools (`mac_files_own`)."""
+        """Whether the run is work the user asked for: their chat or Compose request or follow-up, a
+        run of a routine they saved, or Atlas finishing either."""
         if self.task is None:
             return self.trigger in {"chat", "compose"}
         database = self.database

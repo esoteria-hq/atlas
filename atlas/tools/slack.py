@@ -1,5 +1,5 @@
 """Slack tools for chat: `SearchSlack` and `FindSlackPeopleAndChannels`, across every connected
-workspace. Reading only."""
+workspace."""
 
 import asyncio
 import json
@@ -131,8 +131,6 @@ async def slack_find(args: JsonObject, context: ToolContext) -> str:
 def _notes[T](
     looked: list[tuple[Reach, Finds[T] | str]], found: int, limit: int, sought: _Sought
 ) -> list[str]:
-    """How to narrow a find that turned up more than it shows, and which workspaces were too big
-    to look through whole."""
     answered = [(reach, finds) for reach, finds in looked if not isinstance(finds, str)]
     notes: list[str] = []
     if found > limit or any(finds.more for _, finds in answered):
@@ -148,7 +146,6 @@ def _notes[T](
 async def _each[T](
     reaches: list[Reach], find: Callable[[Reach], Awaitable[Finds[T]]]
 ) -> list[tuple[Reach, Finds[T] | str]]:
-    """What `find` finds in each workspace, or why it couldn't look there."""
 
     async def looked(reach: Reach) -> tuple[Reach, Finds[T] | str]:
         return reach, await answer_or_why(find(reach))
@@ -159,8 +156,6 @@ async def _each[T](
 def _gathered[T](
     looked: list[tuple[Reach, Finds[T] | str]], problems: dict[str, str]
 ) -> list[tuple[Reach, T]]:
-    """Everything found, workspace by workspace; each workspace that couldn't be looked in goes
-    into `problems`."""
     for reach, finds in looked:
         if isinstance(finds, str):
             problems[reach.connection.workspace_name] = finds
@@ -228,8 +223,6 @@ def _day(args: JsonObject, name: str) -> date | None:
 
 
 async def _search(reach: Reach, wanted: Wanted, limit: int) -> tuple[Reach, Found | str | NotHere]:
-    """One workspace's messages, why it couldn't be searched, or that the channel asked for by
-    id isn't in it."""
     found = slack_searches.search(reach, wanted, limit=limit)
     try:
         return reach, await answer_or_why(found, slack_finds.Unclear, slack_finds.CutShort)

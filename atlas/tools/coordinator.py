@@ -289,8 +289,6 @@ def coordinator_drop(args: JsonObject, context: ToolContext) -> str:
 
 
 def _withdraw(database: sqlite3.Connection, task_id: str, reason: str, now: float) -> None:
-    """In the caller's transaction: work still waiting on the user's yes for a draft the
-    Coordinator dropped ends there, its drafts set aside and nothing sent."""
     task = tasks.find(database, task_id)
     if task is None or task.status != "waiting":
         return
@@ -310,7 +308,6 @@ def _report(args: JsonObject, context: ToolContext) -> coordinator_reports.Repor
 
 
 def _source(database: sqlite3.Connection, card: execution_cards.Card) -> str:
-    """Everything the card came from as words, where a figure its heading names must be."""
     row = database.execute("SELECT result FROM tasks WHERE id=?", (card.task_id,)).fetchone()
     return "\n".join([card.title, card.communication or "", card.your_move, row[0] if row else ""])
 

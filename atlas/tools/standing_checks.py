@@ -1,8 +1,5 @@
 """The user's standing checks in HEARTBEAT.md: Atlas reads them, adds one when the user asks it to
-keep an eye out for something, and takes one out when asked (`store.heartbeat_file`). As with
-memory, only the user's own words change them: a run someone else's message or Atlas itself
-started (`ToolContext.memory_writes` "heard": a round, a Wake-up) only reads them, so a message it
-reads can't change what the user asked Atlas to watch."""
+keep an eye out for something, and takes one out when asked (`store.heartbeat_file`)."""
 
 import json
 
@@ -17,9 +14,9 @@ _NOT_THEIRS = (
 
 
 def add_check(check: str) -> list[str]:
-    """Add the user's standing check, as their chat and Settings' What Atlas brings you both do,
-    and return the checks. Raises ValueError, adding nothing, for one holding a secret or one
-    the file has no room for."""
+    """Add the user's standing check, as their chat and Settings' What Atlas brings you both do, and
+    return the checks. Raises ValueError, adding nothing, for one holding a secret or one the file
+    has no room for."""
     if carries_a_secret(check):
         raise ValueError("Keep credentials out of standing checks.")
     return heartbeat_file.add(check)
@@ -46,8 +43,6 @@ def standing_checks(args: JsonObject, context: ToolContext) -> str:
 
 
 def _reads_or_removes(arguments: JsonObject) -> bool:
-    """Whether the call reads or removes a check rather than adding one, which Auto Review leaves
-    alone."""
     return arguments.get("action") != "add"
 
 

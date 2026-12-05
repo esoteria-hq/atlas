@@ -1,10 +1,7 @@
 """The scope check a call passes under its task before it acts (`within_scope`): the gate
 (`ToolContext.authorize`, `request_scope.check`: code, never a model) says whether the task still
-owns its run, and a call it lets go carries a guard that stops each request once that changes or
-the user's directions do. Dispatch asks it for every call `tool_effects.scope_checked` names
-(`before_a_call`), and a tool whose calls change something only sometimes asks it for those
-calls alone. It never decides whether the call waits on a card: that is the tool's and the
-level's."""
+owns its run, and a call it lets go carries a guard that stops each request once that changes or the
+user's directions do."""
 
 from dataclasses import replace
 
@@ -14,10 +11,9 @@ from atlas.tools.tool_context import JsonObject, ToolContext
 
 
 async def within_scope(name: str, args: JsonObject, context: ToolContext) -> ToolContext | str:
-    """For a call of `name` with `args` under a task: `context` with a guard that stops each
-    request once the task no longer owns its run or the user's directions changed, when the gate
-    lets it go ahead; else why not, for the model. Outside a task, or carrying out a card the user
-    decided, `context` as it is."""
+    """For a call of `name` with `args` under a task: `context` with a guard that stops each request
+    once the task no longer owns its run or the user's directions changed, when the gate lets it go
+    ahead; else why not, for the model."""
     task = context.task
     if task is None or context.run.decided_card:
         return context

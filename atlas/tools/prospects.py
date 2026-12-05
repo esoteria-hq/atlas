@@ -1,9 +1,7 @@
 """Prospect lists from chat: `FindApolloProspects` keeps people found in Apollo (free) as a named
 list, `ReadProspectList` reads a list a page at a time (kept, has an email, fits by its research
 answer) or names the user's lists, `EditProspectList` drops or keeps rows by number, name or rule
-(Atlas's own record, so no card); someone the user left out is never kept. A list is the unit
-every later step takes, by its id or name, so hundreds of people never pass through the model:
-tools answer with a count, a page of rows and the list's id."""
+(Atlas's own record, so no card); someone the user left out is never kept."""
 
 import json
 from dataclasses import asdict
@@ -268,7 +266,6 @@ def _search(args: JsonObject) -> PeopleSearch:
 
 
 def _named(search: PeopleSearch) -> str:
-    """A name for a list the model didn't name, from what it searched for."""
     who = ", ".join(search.titles[:2]) or search.keywords or "People"
     where = ", ".join((*search.person_locations, *search.company_locations)[:2])
     return f"{who} in {where}" if where else who

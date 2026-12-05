@@ -1,10 +1,4 @@
-"""Atlas sharing a file Atlas made, only on the user's yes (.scratch/files-and-documents/issues/20):
-`ShareFile` is a write the user reviews on its card, and sharing changes who has access, so no
-permission level, rule or Auto Review lets it go without that card (`Effects.access_change`,
-`floor`). Its card names the file, the people or the link's end; on the yes it makes the share as
-the user's Share button does, a Canvas's file sharing the Canvas at its newest version. It names
-the file by name as well as id, so the card shows what the call really shares; a name that isn't
-the file's is refused."""
+"""Atlas sharing a file Atlas made, only on the user's yes on its card."""
 
 import json
 from typing import cast

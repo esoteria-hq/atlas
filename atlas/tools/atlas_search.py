@@ -1,13 +1,7 @@
-"""`FindProspectCompanies` and `FindProspects` (chat and its Subagents): Atlas finds companies,
-and the people at them, itself, on Esoteria's Blitz key (`integrations.blitz`), inside an accepted
-Sales quote (`atlas_lookup_gate`); asked for more than the quote's line has room for, a search
-finds that much and says the rest needs a new quote. Companies are searched by industry, size,
-headquarters, funding, revenue and keywords, or by who is hiring for which jobs, and kept as a
-company list; people are searched by title, level, department and place at a company list's
-companies (or at companies the filters match, or anywhere), and kept as a prospect list whose
-source is Blitz, the way Apollo's people are kept, so every later step reads it the same. Each
-page is charged the records Blitz counted; a search finding nothing is free. Atlas's supplier is
-never named."""
+"""`FindProspectCompanies` and `FindProspects` (chat and its Subagents): Atlas finds companies, and
+the people at them, itself, on Esoteria's Blitz key (`integrations.blitz`), inside an accepted Sales
+quote (`atlas_lookup_gate`); asked for more than the quote's line has room for, a search finds that
+much and says the rest needs a new quote."""
 
 import json
 from collections.abc import Awaitable, Callable
@@ -96,7 +90,6 @@ async def atlas_find_companies(args: JsonObject, context: ToolContext) -> str:
 
 
 def _asking(lookups: Blitz, filters: CompanyFilters, hiring: Hiring) -> Asking[Company]:
-    """A page of the company search, or of who is hiring when the search names jobs."""
 
     async def ask(after: str | None, most: int) -> Page[Company]:
         if hiring.is_empty():
@@ -182,8 +175,6 @@ async def atlas_find_people(args: JsonObject, context: ToolContext) -> str:
 
 
 def _companies_at(args: JsonObject, context: ToolContext) -> tuple[str, ...] | str:
-    """The LinkedIn pages of the companies on the list named, if one is; why not, for the
-    model."""
     named = text(args, "companies")
     if named is None:
         return ()
@@ -204,7 +195,6 @@ def _companies_at(args: JsonObject, context: ToolContext) -> tuple[str, ...] | s
 def _across(
     lookups: Blitz, people: PeopleFilters, filters: CompanyFilters, at: tuple[str, ...]
 ) -> Asking[Person]:
-    """A page of people across the companies `at` (or those `filters` match)."""
 
     async def ask(after: str | None, most: int) -> Page[Person]:
         return await lookups.people(people, at=at, filters=filters, most=most, after=after)
@@ -222,9 +212,6 @@ async def _at_each(
     wanted: int,
     per_company: int,
 ) -> None:
-    """At most `per_company` people at each company in turn: the employee finder by level,
-    department and country, or a people search at that one company when titles or cities
-    narrow it, which the employee finder doesn't take."""
     by_title = bool(people.titles or people.exclude_titles or people.cities)
     for company in at:
         if searched.stopped or len(searched.found) >= wanted:

@@ -144,8 +144,6 @@ _WRITES_AND_STARTS = frozenset({"create", "update", "resume", "run"})
 
 
 def _reads_pauses_or_deletes(arguments: JsonObject) -> bool:
-    """Whether the call reads, pauses or reversibly deletes work, which Auto Review leaves
-    alone."""
     return arguments.get("action") not in _WRITES_AND_STARTS
 
 

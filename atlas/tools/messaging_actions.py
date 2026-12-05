@@ -22,8 +22,8 @@ def check_recipient(
     context: ToolContext, reach: Reach, action: str, arguments: dict[str, Any]
 ) -> None:
     """Recheck who a message goes to before proposing and executing it: nobody Left out on their
-    Rolodex page, by their number however it is written (or, for WhatsApp, their WhatsApp
-    handle), and for WhatsApp text signed inbound evidence. Raises ProviderError."""
+    Rolodex page, by their number however it is written (or, for WhatsApp, their WhatsApp handle),
+    and for WhatsApp text signed inbound evidence. Raises ProviderError."""
     provider = reach.connection.provider
     if (field := _RECIPIENT.get((provider, action))) is None:
         return

@@ -1,18 +1,5 @@
 """The floor (GLOSSARY: Floor): the effects that keep their card whatever the user's permission
-level says. Read as the cards an action on Always allow may carry out with no card: a change nobody
-else is told of, a calendar change telling at most `MANY_PEOPLE` people, a comment, or a change in
-one of the user's apps or MCP servers that sends nothing. Everything else keeps its card: a draft
-(an email, Slack message or text, which goes with no draft card only clear of `send_clear`), a
-website button that pays, buys, deletes or changes access (`site_send_clear`), an input in one of
-the user's own apps that deletes for good or presses a button that sends, pays or deletes
-(`app_input_clear`), money, credits and purchases, deletes and cancellations (taking back a Slack
-message, deleting from the Rolodex or a Vault contact: `Effects.deletes_for_good`), a share of a
-file (`Effects.access_change`), a raw Google or Microsoft request's own card (an ordinary edit
-through those methods is the edit policy's), a campaign (its launch, or a list put into one:
-`Effects.emails_a_list`), an edit of a Slack message that tells everyone in it or links a private
-file, anything reaching more people, and anything this module can't name.
-Unknown stays on the card. A cloud computer command that deletes or changes access through
-the user's CLI logins is refused outright (`command_clear`)."""
+level says."""
 
 import re
 from typing import Any, Literal, cast
@@ -54,7 +41,6 @@ _NOTIFIES_EVERYONE = ("<!here", "<!channel", "<!everyone")
 
 
 def _any_word(*words: str) -> re.Pattern[str]:
-    """A whole word of any of `words`, each a space-separated list of patterns."""
     each = (word for listed in words for word in listed.split())
     return re.compile(rf"\b({'|'.join(each)})\b", re.IGNORECASE)
 
@@ -154,11 +140,7 @@ def clear_of_floor(kind: str, payload: JsonObject) -> bool:
 
 def kept_effect(kind: str, payload: JsonObject) -> KeptEffect | None:
     """The kind of effect that keeps a card of `kind` showing `payload` on the floor: a campaign's
-    launch emails many people, and a list put into a paused campaign sets one up to. None when it
-    is clear of it
-    (`clear_of_floor`), and when the floor keeps it for what it is rather than for
-    an effect that stands out: a move to the Trash (which gives it back), a send or a spend (its
-    card says so), a message telling everyone, or an effect this module can't name."""
+    launch emails many people, and a list put into a paused campaign sets one up to."""
     if clear_of_floor(kind, payload):
         return None
     if kind == "instantly.send":
@@ -179,8 +161,8 @@ def kept_effect(kind: str, payload: JsonObject) -> KeptEffect | None:
 
 
 def keeps_its_card(kind: str, payload: JsonObject) -> bool:
-    """Whether the floor keeps a card of `kind` showing `payload` whatever the user's settings
-    say: it is clear neither of the floor (`clear_of_floor`) nor as a send (`send_clear`,
+    """Whether the floor keeps a card of `kind` showing `payload` whatever the user's settings say:
+    it is clear neither of the floor (`clear_of_floor`) nor as a send (`send_clear`,
     `site_send_clear`). Money, credits and purchases, a campaign's launch, a delete, an access
     change, a send to many or with a file or a private link, and any kind this module can't name
     are; a draft clear of `send_clear`, a comment or an ordinary edit are not."""
@@ -189,20 +171,20 @@ def keeps_its_card(kind: str, payload: JsonObject) -> bool:
 
 
 def site_send_clear(payload: JsonObject) -> bool:
-    """Whether a website send's card (`browser.send`) may go with no card: its button names
-    itself and doesn't read as paying, buying, deleting, cancelling or changing who has access
-    (the cloud computer parks all of those as sends). A button with no words keeps its card."""
+    """Whether a website send's card (`browser.send`) may go with no card: its button names itself
+    and doesn't read as paying, buying, deleting, cancelling or changing who has access (the cloud
+    computer parks all of those as sends). A button with no words keeps its card."""
     button = str(payload.get("button") or "").strip()
     return bool(button) and _SITE_FLOOR.search(button) is None and not site_pays(payload)
 
 
 def send_clear(kind: str, payload: JsonObject) -> bool:
     """Whether the email (`email.send`), Slack message (`slack.send`) or text (`imessage.send`) a
-    card shows may go with no card: it reaches at most `MANY_PEOPLE` people (a text, one person
-    over iMessage), carries no attachment, file or link to a private file in any words it sends
-    (an email's subject, body and signature, a message's or text's text), and isn't a campaign's
-    (an email with its footer). Anything else keeps its card, whatever a rule, a permission level
-    or Auto Review says."""
+    card shows may go with no card: it reaches at most `MANY_PEOPLE` people (a text, one person over
+    iMessage), carries no attachment, file or link to a private file in any words it sends (an
+    email's subject, body and signature, a message's or text's text), and isn't a campaign's (an
+    email with its footer). Anything else keeps its card, whatever a rule, a permission level or
+    Auto Review says."""
     if kind == "email.send":
         # Each person once, every entry one address: one holding many, or a name a mail service
         # may widen to a list, is no person the floor can count.
@@ -245,12 +227,10 @@ def send_clear(kind: str, payload: JsonObject) -> bool:
 
 
 def app_input_clear(name: str, arguments: JsonObject, element: JsonObject | None) -> bool:
-    """Whether an input in an app on the user's computer (`toolsets.DRIVES_THE_USERS_COMPUTER`)
-    may go with no card: a key that deletes for good keeps its card, and so does a click or an
-    action on an element whose words read as sending, paying, deleting or changing access
-    (`element`, as the app's latest state named it). An unknown or unnamed click/action/value
-    target keeps its card too, as does a coordinate-only drag whose effect isn't established.
-    `name` may be the tool's old name (`atlas.tool_names`)."""
+    """Whether an input in an app on the user's computer (`toolsets.DRIVES_THE_USERS_COMPUTER`) may
+    go with no card: a key that deletes for good keeps its card, and so does a click or an action on
+    an element whose words read as sending, paying, deleting or changing access (`element`, as the
+    app's latest state named it)."""
     name = current_name(name)
     if name == "DragInMacApp":
         return False
@@ -292,7 +272,6 @@ def _tool_clear(payload: JsonObject) -> bool:
 
 
 def _each_one_address(payload: JsonObject) -> bool:
-    """Whether an email's To, Cc and Bcc are lists of entries that are each one address."""
     written: list[object] = [payload.get(field) or [] for field in ("to", "cc", "bcc")]
     return all(
         isinstance(entries, list)

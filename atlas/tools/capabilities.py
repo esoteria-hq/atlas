@@ -1,12 +1,6 @@
-"""The capability line: the kinds of work a run can do ("Available now: email (Gmail) ·
-web research · cloud browser. Not connected: Notion"), from the run's tools and, given its
-ToolContext, from live connection state.
-
-What serves a tool now is the check discovery makes for GetDynamicTools (`discovery_tools`), handed
-here with `serve_with` when the tool package loads, so this module, which the harness reaches
-through the registry, never imports the connections itself; it reads the Devices only through
-the run's ToolContext, and the Macs set up from `store.devices`.
-"""
+"""The capability line: the kinds of work a run can do ("Available now: email (Gmail) · web research
+· cloud browser. Not connected: Notion"), from the run's tools and, given its ToolContext, from live
+connection state."""
 
 from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
@@ -276,22 +270,8 @@ class _Shown:
 
 
 def capability_line(tool_names: Collection[str], context: ToolContext | None = None) -> str:
-    """The line "Available now: …", naming each kind of work whose tools are among
-    `tool_names`, in the design's order.
-
-    Without a context (the prompt's snapshot, frozen when a session starts) a kind of work that
-    needs a connection or a Mac is listed under "When connected", unnamed, since what is connected
-    changes during a session. With the run's context (each request's task note) every tool must
-    still be configured, the cloud kinds need the run's cloud computer, and the rest are named by
-    what serves them now: accounts by their product or provider ("email (Gmail)", "CRM
-    (HubSpot)"), apps by name; a tool-backed app nothing serves goes under "Not connected", one
-    whose connections all need reconnecting under "Needs reconnecting", and with `AskToConnect`
-    a closing sentence that other apps on the Connectors page can be connected too. Before the
-    tool package has handed over its reach check (`serve_with`), a context reads as none. With
-    the context, while every Mac the user set up is off the device line, it ends saying so
-    (`MAC_OFFLINE`); in work the user didn't ask for, while Files is on but none of its folders
-    is open to Atlas, it ends saying that (`FILES_LOCKED`). "" when no kind of work is in the run
-    and neither is so."""
+    """The line "Available now: …", naming each kind of work whose tools are among `tool_names`, in
+    the design's order."""
     live = context if _serving is not None else None
     names = frozenset(name for name in tool_names if live is None or tool_configured(name))
     shown = [each for group in _GROUPS if (each := _shown(group, names, live)) is not None]
@@ -346,16 +326,11 @@ FILES_LOCKED = (
 
 
 def _files_locked(context: ToolContext) -> str:
-    """`FILES_LOCKED`, naming the Macs on the line with Files on, in a run the user didn't ask
-    for while none of them has a folder of Files open to Atlas (`registry.files_locked`)."""
     names = [] if context.asked_by_the_user else files_locked(context.devices)
     return FILES_LOCKED.format(" or ".join(dict.fromkeys(names))) if names else ""
 
 
 def _macs_away(context: ToolContext) -> str:
-    """`MAC_OFFLINE`, naming the user's Macs set up with an app switched on, while no Mac on the
-    device line has any of those apps switched on (`Devices.switched_on`); "" while one has, with
-    none set up, or when the run reaches no Devices."""
     switched_on = getattr(context.devices, "switched_on", None)
     if not callable(switched_on):
         return ""
@@ -396,8 +371,6 @@ def _shown(group: _Group, names: frozenset[str], context: ToolContext | None) ->
 def _entries(
     shown: Sequence[_Shown], named_elsewhere: set[str], context: ToolContext | None
 ) -> list[str]:
-    """Each group's words in its section: an app group whose apps are each named on their own
-    ("each") lists those not already named by another group."""
     entries: list[str] = []
     for each in shown:
         connections = each.working or each.broken
@@ -413,8 +386,6 @@ def _entries(
 
 
 def _missing(group: _Group, context: ToolContext | None) -> str:
-    """A group nothing serves, under "Not connected", with which of its providers can be
-    connected here when it names them ("CRM (HubSpot can be connected)")."""
     words = group.missing or _named(group)
     answers = {name: connectable(context, name) for name in group.providers}
     if not answers or None in answers.values():
@@ -440,5 +411,4 @@ def _label(group: _Group, connections: Sequence[ServingConnection]) -> str:
 
 
 def _named(group: _Group) -> str:
-    """The group's label, the user's computer named as `files_computer` calls it."""
     return group.label.replace("{computer}", files_computer.word())

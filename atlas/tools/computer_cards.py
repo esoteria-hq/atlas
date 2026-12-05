@@ -1,8 +1,7 @@
 """How work on the cloud computer reads on its card when the user reviews it (`action_cards`): the
-parts the cards of its tools share, each tool declaring its own card where it registers (a step on
-a web page, a command, a skill's helper), and an input to a native app, whose card reads by its
-action. A page's title and field come from what the engine saw of the target before the scope
-check."""
+parts the cards of its tools share, each tool declaring its own card where it registers (a step on a
+web page, a command, a skill's helper), and an input to a native app, whose card reads by its
+action."""
 
 from atlas.tools.action_cards import APPLY, ActionCard, Call, Line
 

@@ -1,15 +1,5 @@
 """Deleting from the Rolodex is a destructive delete, which the floor keeps on its card whatever
-else would let it go (AGENTS.md, "When a card comes"; `action_decision.floor`). Which
-`UpdateRolodex` calls delete (`deletes`): a forget of whole pages, which can't be undone, a
-write deleting a person, company or group page that no page it writes takes in (a merge deletes
-one page into another and deletes no one, `unmerged`), and an undo of the change that made a page
-(`undone`); which forget, of lines too, waits on its
-card in Atlas's own work (`forgets`); how their card reads (`card`), naming each page that goes by
-its name (`names`), its summary "Delete from your Rolodex: …" (`named`); why one can't go while a
-page tied to what it deletes would still name it (`still_tied`); how the user's yes carries it
-out (`as_allowed`); and the page a path the model gives means (`page_path`). Every other check of
-a delete, the store's among them, runs before its card as its run makes it
-(`rolodex_pages.delete_refused`)."""
+else would let it go (AGENTS.md, "When a card comes"; `action_decision.floor`)."""
 
 import re
 from dataclasses import replace
@@ -48,9 +38,8 @@ def page_path(given: str) -> str:
 
 def deletes(args: JsonObject) -> bool:
     """Whether an `UpdateRolodex` call with `args` deletes for good, and so waits on its card
-    whoever asked: a forget of whole pages, or a write deleting a page no page it writes takes in.
-    A forget of lines alone is private keeping, which goes at once on the user's ask
-    (`forgets`)."""
+    whoever asked: a forget of whole pages, or a write deleting a page no page it writes takes
+    in."""
     action = args.get("action")
     if action == "forget":
         return bool(_listed(args.get("pages"))) or beyond_the_ask(args)
@@ -124,10 +113,10 @@ def unmerged(changes: list[Change]) -> list[tuple[str, rolodex_forgotten.Forgott
 
 
 def still_tied(changes: list[Change]) -> str | None:
-    """Why `changes` can't go while a page they delete for good (`unmerged`) would stay named on
-    a page tied to it (a deal's people, a group's members, a company, a `[[link]]`): every such
-    page is written in the same change without the tie, so one change, and one undo, holds it
-    all. None when nothing would stay tied."""
+    """Why `changes` can't go while a page they delete for good (`unmerged`) would stay named on a
+    page tied to it (a deal's people, a group's members, a company, a `[[link]]`): every such page
+    is written in the same change without the tie, so one change, and one undo, holds it all. None
+    when nothing would stay tied."""
     written = {change.path: change.text for change in changes}
     tied: list[str] = []
     for path, _mark in unmerged(changes):
@@ -278,7 +267,6 @@ def card(call: Call) -> ActionCard:
 
 
 def _takes(lines: object) -> str | None:
-    """A forget's Takes line: what its lines would take; none for a forget of pages alone."""
     given = [str(line) for line in _listed(lines)]
     return takes(given) if given else None
 

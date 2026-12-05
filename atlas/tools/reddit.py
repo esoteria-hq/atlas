@@ -1,5 +1,4 @@
-"""Dedicated approved Reddit reads never switch to scraping or private/member capabilities. A post a
-search or listing found carries its headline card's id in a chat (`info_card_ids`)."""
+"""Dedicated approved Reddit reads never switch to scraping or private/member capabilities."""
 
 import json
 from typing import Any
@@ -78,8 +77,6 @@ def _subreddit(post: dict[str, Any]) -> str:
 
 
 def _post(post: dict[str, Any]) -> tuple[str, str, float | None] | None:
-    """A Reddit post as a headline: a post still there, its title, its page and when it was
-    posted."""
     title, url = post.get("title"), post.get("url")
     if post.get("deleted") or post.get("removed"):
         return None

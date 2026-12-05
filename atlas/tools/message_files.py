@@ -1,8 +1,5 @@
 """`ReadMessageFile`: a file the user sent with a message in this chat, read again at any later
-turn. A document goes through the common supported-file reader (a PDF's scanned pages read by
-looking at them, `file_words`), its long text saved whole for Read; a picture is looked at
-with a question in a side call, told it is the rep's own; a recording is heard by the run's
-transcriber the first time it is read, its transcript kept with the file for every later read."""
+turn."""
 
 import asyncio
 import base64
@@ -29,8 +26,8 @@ _NO_WORDS = "No words were heard on this recording."
 
 
 def reads_itself(file: MessageFile) -> bool:
-    """Whether Atlas reads `file` itself: a picture it looks at, a recording it hears, or a kind
-    the common reader reads. Any other is kept and opened on the cloud computer."""
+    """Whether Atlas reads `file` itself: a picture it looks at, a recording it hears, or a kind the
+    common reader reads. Any other is kept and opened on the cloud computer."""
     return (
         file.is_picture
         or file.is_audio
@@ -89,8 +86,6 @@ async def _read(
     kind_word: str,
     content: bytes,
 ) -> str:
-    """A file's bytes read by its kind: a picture looked at, a document's words (`key` names its
-    long text, saved whole)."""
     if kind_word == "Picture":
         if context.look_at is None:
             return tool_error("Atlas can't look at pictures here.")
@@ -135,7 +130,6 @@ async def transcript(file: MessageFile, context: ToolContext) -> KeptTranscript 
 
 
 async def _heard(file: MessageFile, context: ToolContext) -> str:
-    """A recording's or a video's transcript; a video's with what was answered about it."""
     heard = await transcript(file, context)
     if isinstance(heard, str):
         return tool_error(heard)
@@ -163,7 +157,6 @@ async def _heard(file: MessageFile, context: ToolContext) -> str:
 
 
 async def _recording(file: MessageFile) -> AsyncIterator[bytes]:
-    """The kept file a chunk at a time, so a long recording is never held whole."""
     offset = 0
     while offset < file.size:
         chunk = await asyncio.to_thread(message_files.read, file, offset, message_files.CHUNK_BYTES)
@@ -174,13 +167,11 @@ async def _recording(file: MessageFile) -> AsyncIterator[bytes]:
 
 
 def _lines(heard: deepgram.Transcript) -> str:
-    """A line a turn: "Speaker 1 (0:01:23): …"."""
     lines = [f"{turn.speaker} ({_clock(turn.at_sec)}): {turn.text}" for turn in heard.turns]
     return "\n".join(lines) or _NO_WORDS
 
 
 def _clock(seconds: float) -> str:
-    """Hours, minutes and seconds into a recording: "0:01:23"."""
     hours, rest = divmod(int(seconds), 3600)
     minutes, whole = divmod(rest, 60)
     return f"{hours}:{minutes:02}:{whole:02}"

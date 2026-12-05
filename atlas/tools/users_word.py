@@ -69,9 +69,6 @@ def users_word(args: JsonObject, context: ToolContext) -> str | NotSaid | None:
 
 
 def _in_a_note(said: str, context: ToolContext) -> str | NotSaid:
-    """A reading's `users_word`: the words of a note waiting that holds the user's own word (the
-    memory upkeep's, or one a run of theirs left in words they wrote in its chat), which RULES.md
-    says it applies as theirs; the reading reads no chat of its own."""
     database = context.database
     for note in rolodex_notes.pending(database):
         theirs = note.left_by == "upkeep" or (
@@ -97,8 +94,6 @@ def in_their_chat(database: sqlite3.Connection, note: Note) -> bool:
 
 
 def _users_session(database: sqlite3.Connection, note: Note) -> str | None:
-    """The session the user wrote in: that of the root of the note's run. None when nothing
-    says which it is (no session, or a task on the way to the root is gone)."""
     if note.session_id is None:
         return None
     if note.task_id is None:
@@ -131,8 +126,6 @@ def said_in_full(said: str, context: ToolContext) -> list[str]:
 
 
 def _the_user_speaks_here(context: ToolContext) -> bool:
-    """Whether the run's session is one the user writes in: their chat, Compose, or their
-    discussion of a card or a brief (a job by its trigger, told by its toolset)."""
     if context.trigger in {"chat", "compose"}:
         return True
     task = context.task

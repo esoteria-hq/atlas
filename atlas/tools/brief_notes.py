@@ -1,10 +1,6 @@
 """`UpdateBriefNotes`: which meetings get a pre- or post-meeting brief, and whether a write-up
 updates the deal in the user's CRM (docs/adr/2026-11-09-a-write-up-updates-the-deal-in-the-crm.md),
-at the user's word in their own conversation only (their chat, or their reply on a card). A
-lasting change to what a brief says is the user's own version of its skill (UpdateSkill), not a
-note: notes are retired and the ones kept moved into that version
-(docs/adr/2026-11-04-a-lasting-change-is-the-users-own-skill.md). The tool keeps its name, which
-older chats and cards call it by."""
+at the user's word in their own conversation only (their chat, or their reply on a card)."""
 
 import json
 

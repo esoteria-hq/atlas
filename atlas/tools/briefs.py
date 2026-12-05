@@ -171,9 +171,7 @@ register(
 def category(args: JsonObject, context: ToolContext) -> str:
     """The brief's card's Grow, Save or Answer with its reason, as Atlas chose it, and a morning
     brief's headline, its title; refused whole out of shape, outside a brief's own run, a headline
-    for a meeting's brief, or naming a dollar figure nothing the brief read writes. `quiet` keeps
-    a meeting's brief Atlas wrote on its own from the user, as the Coordinator's drop does: no
-    card, no document (live 2026-11-08 to 11-10 a daily catch-up's briefs repeated the last)."""
+    for a meeting's brief, or naming a dollar figure nothing the brief read writes."""
     task = context.task
     if task is None or not execution_cards.is_brief(context.database, task.id):
         return tool_error("Only a brief's own run says what its card is worth to the user.")
@@ -222,9 +220,6 @@ def category(args: JsonObject, context: ToolContext) -> str:
 
 
 def _refused_quiet(context: ToolContext, quiet: object) -> str:
-    """Why this brief can't be kept quiet; empty when it can: a meeting's brief Atlas wrote on
-    its own, set against the brief the user was given the last time the meeting met. One the user
-    asked for, the morning brief and a meeting's first brief always reach them."""
     if not isinstance(quiet, bool):
         return "quiet is true or false."
     task = tasks.find(context.database, context.task.id) if context.task else None
@@ -241,7 +236,6 @@ def _refused_quiet(context: ToolContext, quiet: object) -> str:
 
 
 def _refused_headline(headline: object, kind: str | None) -> str:
-    """Why a headline can't head this brief; empty when it can."""
     if kind != "morning":
         return "Only a morning brief takes a headline; a meeting's brief keeps its meeting's name."
     if not isinstance(headline, str) or not headline.strip() or len(headline) > 1000:

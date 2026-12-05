@@ -1,11 +1,7 @@
-"""A card of work nobody asked for (a Wake-up, an Open item's check) hands the user nothing to do
-by hand: what needs them is a card with its button, a draft or an approval for an action Atlas
+"""A card of work nobody asked for (a Wake-up, an Open item's check) hands the user nothing to do by
+hand: what needs them is a card with its button, a draft or an approval for an action Atlas
 prepared, the Connect card for a missing connection, a question for a decision only they can make
-(docs/adr/2026-11-16-a-card-of-work-nobody-asked-for-hands-back-nothing.md). Live 2026-11-15 every
-Your move line such work wrote handed work back ("close it in Linear or add a Done state first",
-"connect GitHub and I'll hand it to a coding job"), so `PublishResultCard` refuses a card with
-one, and words asking the user to connect an app that isn't connected, for the run to write it
-again (`refusal`). A routine's run, which the user asked for, keeps its Your move line."""
+(docs/adr/2026-11-16-a-card-of-work-nobody-asked-for-hands-back-nothing.md)."""
 
 import re
 
@@ -22,9 +18,9 @@ NO_MOVE_BY_HAND = (
 
 
 def refusal(args: JsonObject, context: ToolContext) -> str | None:
-    """Why a card that isn't stuck can't go to the user as written, in words for the model: a
-    Your move line, or words asking to connect an app, on work nobody asked for. None when it can,
-    and always for work someone asked for."""
+    """Why a card that isn't stuck can't go to the user as written, in words for the model: a Your
+    move line, or words asking to connect an app, on work nobody asked for. None when it can, and
+    always for work someone asked for."""
     if not context.run.root_kind.nobody_asked:
         return None
     your_move = args.get("your_move")
@@ -48,8 +44,6 @@ def refusal(args: JsonObject, context: ToolContext) -> str | None:
 
 
 def _asks_to_connect(context: ToolContext, words: str) -> tuple[str, str] | None:
-    """The app, by its id and name, that `words` ask the user to connect while no account of it is
-    connected; None when they ask for none."""
     connected = {
         each.provider
         for each in connections.list_connections(context.database)

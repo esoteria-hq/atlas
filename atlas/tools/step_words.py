@@ -111,13 +111,11 @@ def shown_summary(summary: str) -> str:
 
 
 def _names_a_tool(sentence: str) -> bool:
-    """Whether the sentence names a tool by its name now ("call ReadSlackConversation again")."""
     names = registry.registered_names()
     return any(word in names for word in _CAPITALISED.findall(sentence))
 
 
 def _to_the_rep(sentence: str) -> str:
-    """The sentence said to the rep: "" when it is the model's alone."""
     if not _THE_REP.search(sentence):
         return sentence
     if asked := _ASK_THE_REP_TO.match(sentence):
@@ -128,7 +126,6 @@ def _to_the_rep(sentence: str) -> str:
 
 
 def _you(said: re.Match[str]) -> str:
-    """ "the rep's" as "your" ("yours" alone), "the rep has" as "you have"."""
     verb = said["verb"]
     if said["s"]:
         # "the rep's CRM" is "your CRM"; "not the rep's:" is "not yours:".
@@ -143,7 +140,6 @@ def _you(said: re.Match[str]) -> str:
 
 
 def _as_after_you(verb: str) -> str:
-    """ "signs" as "sign", "reaches" as "reach": a verb as it reads after "you"."""
     if verb in _NOT_A_VERB or not verb.endswith("s") or verb.endswith("ss"):
         return verb
     if verb.endswith(("ches", "shes", "xes", "zes")):
@@ -152,17 +148,15 @@ def _as_after_you(verb: str) -> str:
 
 
 def asked(name: str, arguments: JsonObject, *, atlas_mailboxes: bool = False) -> str:
-    """What a call of `name` does, as the rep would ask for it ("Make a Linear issue"); a tool
-    with no words of its own "Work on your ask". `atlas_mailboxes`: the call is a step of a
-    campaign Atlas runs from Atlas mailboxes (`store.stackless_campaigns.atlas_run`)."""
+    """What a call of `name` does, as the rep would ask for it ("Make a Linear issue"); a tool with
+    no words of its own "Work on your ask"."""
     verb, rest = _words(name, arguments, atlas_mailboxes)
     return f"{verb.capitalize()} {rest}"
 
 
 def step_words(name: str, arguments: JsonObject, *, atlas_mailboxes: bool = False) -> StepWords:
     """The words for a call of `name` (the concrete tool, as `concrete_call` resolves it) with
-    `arguments`; a tool with none of its own says "Working on your ask". `atlas_mailboxes` as
-    `asked`'s."""
+    `arguments`; a tool with none of its own says "Working on your ask"."""
     verb, rest = _words(name, arguments, atlas_mailboxes)
     doing, did = FORMS[verb]
     return StepWords(f"{doing} {rest}", f"{did} {rest}")
@@ -201,14 +195,12 @@ def _to_whom(arguments: JsonObject, key: str = "to") -> str:
 
 
 def _person(address: str) -> str:
-    """ "Priya Shah <priya@acme.com>" is Priya Shah; a bare address stays as it is."""
     name, _, rest = address.partition("<")
     shown = name.strip().strip('"') if rest else address.strip()
     return _said(shown) or (address.strip() if "@" in address else "")
 
 
 def _said(value: object) -> str:
-    """Words worth showing from an argument: not an id, not too long."""
     if not isinstance(value, str):
         return ""
     words = value.strip()
@@ -376,8 +368,6 @@ def one_note(action: str, words: Words) -> WordsFor:
 
 
 def _of_one_note(arguments: JsonObject, action: str) -> bool:
-    """Whether a Notes call does `action` to one note: its action says so, or it has none and
-    names a note."""
     return arguments.get("action", action if arguments.get("note_id") else None) == action
 
 

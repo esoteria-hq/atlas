@@ -196,7 +196,6 @@ async def _authorize(
 
 
 def _link(record: object, word: str, address: str, reach: Reach, context: ToolContext) -> str:
-    """Link the page of the contact at the campaign's address to their CRM record; the page."""
     if not isinstance(record, CrmPerson):
         raise ValueError("Use an actual CRM person record.")
     if address.casefold() in rep_addresses(context.database):

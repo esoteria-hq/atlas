@@ -36,9 +36,7 @@ OWN_NOTES = (
 
 async def view(args: JsonObject, context: ToolContext) -> str:
     """A skill loaded by `name` (with `file_path`, one of its files), or the best `MATCHES` for
-    `query`, loading none. A name no skill has gets the closest skills to it, as a query would,
-    led by the bundled skill that replaced a removed one of that name; a source-qualified id
-    (`origin:folder`) this run can't reach is refused, never searched."""
+    `query`, loading none."""
     name, query, file_path = args.get("name"), args.get("query"), args.get("file_path")
     if (name is None) == (query is None) or not isinstance(name or query, str):
         return tool_error("Give Skill either a name or a query.")
@@ -91,7 +89,6 @@ def is_record(member: str) -> bool:
 
 
 def _body(content: str) -> str:
-    """SKILL.md without its frontmatter, as Skill returns it."""
     text = content.lstrip("\ufeff").replace("\r\n", "\n")
     if not text.startswith("---\n"):
         return text
@@ -100,9 +97,9 @@ def _body(content: str) -> str:
 
 
 def instructions_of(name: str) -> str:
-    """A skill's SKILL.md without its frontmatter, as Skill loads it (a personal version
-    replaces the bundled one), for code that pastes a skill into a side call's instructions.
-    Raises ValueError or OSError when it can't be loaded."""
+    """A skill's SKILL.md without its frontmatter, as Skill loads it (a personal version replaces
+    the bundled one), for code that pastes a skill into a side call's instructions. Raises
+    ValueError or OSError when it can't be loaded."""
     return _body(str(catalog.load(name)["content"])).strip()
 
 
@@ -112,8 +109,6 @@ _LOAD_ONE = "Call Skill with one of these names to load it."
 
 
 def _replaced_by(name: str, skills: list[catalog.Skill]) -> str | None:
-    """The bundled skill whose SOURCE.json says it replaced a removed skill called `name`: an
-    older chat, routine or personal skill may still name the removed one."""
     for skill in skills:
         if skill.origin != "bundled":
             continue
@@ -127,8 +122,6 @@ def _replaced_by(name: str, skills: list[catalog.Skill]) -> str | None:
 
 
 def _lists_subagent_skills(context: ToolContext) -> bool:
-    """Whether the run's prompt lists Subagent-only skills, so its search offers them too: a
-    Subagent's and a Round's (`harness.prompt`, `skill_catalog_prompt(subagent=True)`)."""
     return context.run.subagent or context.run.round
 
 
@@ -139,10 +132,8 @@ def _app(name: str) -> str:
 def matches(
     words: str, skills: list[catalog.Skill], *, closest: bool = False, subagent: bool = False
 ) -> str:
-    """The best loadable skills for `words` as the prompt lists skills, a line each, ending with
-    how to load one; listed in the prompt or not. A Subagent-only skill is offered only where
-    the prompt lists it (`subagent`: a Subagent's and a Round's): a chat that found a builder's
-    procedure would follow it itself (slides-executor beside slides)."""
+    """The best loadable skills for `words` as the prompt lists skills, a line each, ending with how
+    to load one; listed in the prompt or not."""
     loadable = [
         s
         for s in catalog.effective(skills)
@@ -251,15 +242,10 @@ _SAY_IT = (
 
 
 def _words(identity: str) -> str:
-    """A saved skill's name as words: `personal:daily-standup` is daily standup."""
     return identity.rpartition(":")[2].replace("-", " ")
 
 
 def _kept_frontmatter(name: str, context: ToolContext) -> str:
-    """The frontmatter lines, other than name and description, of the skill `name` saves over (the
-    user's own version, else the built-in it is a version of), so a rewrite from a body keeps them,
-    even keys it doesn't use: a brief's `sources` among them, which its
-    runs take their tools from. Empty for a new skill."""
     try:
         current = catalog.load(management.saved_name(name), extra_roots=context.skill_roots)
         front = catalog.parse(str(current["content"]))
@@ -277,9 +263,7 @@ def users_own_conversation(context: ToolContext) -> bool:
 
 
 def update(args: JsonObject, context: ToolContext) -> str:
-    """UpdateSkill: write (save or rewrite) or delete one of the user's own skills. A call in
-    the shape of the tools it replaced (UpdateSkill's files, UpdateSkill's name and
-    expected_version, no action) does what that tool did."""
+    """UpdateSkill: write (save or rewrite) or delete one of the user's own skills."""
     action = args.get("action")
     if action is None:
         action = "write" if "files" in args else "delete"

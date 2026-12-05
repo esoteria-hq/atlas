@@ -1,14 +1,8 @@
 """Where a coding job's repository is on the cloud computer, the one step that puts it there: the
 user's picked Repository, its default branch (or the branch the launch's `starting_ref` names) with
 all its history fetched through the server with the GitHub connection's token
-(`connections.coding_job_github`), uploaded as a git bundle and cloned into `~/coding-jobs/<job
-id>` with no remote. A greenfield ask (a new project) starts as an
-unpublished repository of its own there, until the user picks its name and visibility in a
-question card and `publish_repository` makes it on their GitHub
-(docs/adr/2026-11-12-a-new-project-is-published-only-on-the-users-answer.md); the run is told so
-(`Place.note`). Either is set to commit as the user: their GitHub name and no-reply address (else
-their name), since a coding job's commands see no global git settings. Only a picked Repository
-can be launched on."""
+(`connections.coding_job_github`), uploaded as a git bundle and cloned into `~/coding-jobs/<job id>`
+with no remote (docs/adr/2026-11-12-a-new-project-is-published-only-on-the-users-answer.md)."""
 
 import shlex
 from dataclasses import dataclass
@@ -65,9 +59,9 @@ async def repository(
     context: ToolContext,
     starting_ref: str | None = None,
 ) -> Place:
-    """Put the job's repository on the cloud computer. Raises NoRepository for a Repository the
-    user didn't pick or GitHub didn't give, CloudComputerError when the cloud computer couldn't
-    take it, and Stopped when the user pressed Stop meanwhile."""
+    """Put the job's repository on the cloud computer. Raises NoRepository for a Repository the user
+    didn't pick or GitHub didn't give, CloudComputerError when the cloud computer couldn't take it,
+    and Stopped when the user pressed Stop meanwhile."""
     # A job's id is letters, digits and dashes, so the folder needs no quoting and `~` expands.
     folder = f"{NEW_REPOSITORIES}/{job_id}"
     if new_repo:
@@ -129,7 +123,6 @@ async def repository(
 
 
 def _committing_as(folder: str, name: str, address: str) -> str:
-    """The command that has the repository at `folder` commit as `name` and `address`."""
     return (
         f"cd {folder} && git config user.name {shlex.quote(name)} && "
         f"git config user.email {shlex.quote(address)}"

@@ -1,24 +1,7 @@
 """The action decision before a call runs (`decide_call`): given the concrete call and the context
 dispatch carries (the run, the user's settings and the turn's state in its database), whether it
 runs now and what let it go, waits on its card, repeats a card it already has, is refused, or is
-left to its Open item's check. Its rules, in the order they apply:
-
-1. financial research's fence, and the engine's read evidence for its scope check;
-2. the campaign boundary (`campaign_boundary.refusal`), a write-up that may not change the CRM
-   (`write_up_crm.refusal`), any call naming a path in a coding job's folder
-   (`coding_job_folders`), a call reaching the user's money apps in the hourly Round's work
-   (`unasked_money.refusal`), and a share of a file where no gateway serves the profile, so its
-   link would open for nobody else (`file_shares.refusal`);
-3. the user's permission level (`levels`, `permission_gate.apply_level`): Off refuses, and the
-   call is bound to the account it was found in; then a call the user denied on its Auto Review
-   card this turn (`auto_review_gate.denied`) and the pending-approval lock (`locked`);
-4. asking first to use an app on the user's Mac (`mac_app_permission.asked`);
-5. a repeat of a card the task already has (`action_reviews.repeat`);
-6. the scope check, on the live evidence of what the call acts on
-   (`action_context.with_live_evidence`, `scope.within_scope`);
-7. held for review, or Needs approval on a tool that makes no card: its card is prepared;
-8. Auto Review as the call runs, under the floor's command checks
-   (`auto_review_gate.as_it_runs`)."""
+left to its Open item's check."""
 
 import json
 
@@ -48,10 +31,10 @@ NO_PREPARER = "No action-review preparer is connected."
 
 
 async def decide_call(name: str, parsed: JsonObject, context: ToolContext) -> CallDecision:
-    """The one decision on the call of `name` with `parsed` (its arguments as its tool takes
-    them) in `context`, before it runs. It may make or keep a card (an Auto Review card, the
-    floor's, a Mac app's) and record a block; it never runs the call. Raises what financial
-    research's fence raises (`AuthorityChanged`), which dispatch reports as a failed call."""
+    """The one decision on the call of `name` with `parsed` (its arguments as its tool takes them)
+    in `context`, before it runs. Raises what financial research's fence raises
+    (`AuthorityChanged`), which dispatch reports as a failed call. It may make or keep a card (an
+    Auto Review card, the floor's, a Mac app's) and record a block; it never runs the call."""
     context, financial_read = research_authority.financial_read_context(name, parsed, context)
     if reason := campaign_boundary.refusal(name, parsed, context):
         return Refused.because(reason)
@@ -103,10 +86,6 @@ async def decide_call(name: str, parsed: JsonObject, context: ToolContext) -> Ca
 
 
 async def _permitted(name: str, parsed: JsonObject, context: ToolContext) -> ToolContext | str:
-    """The call's context carrying the user's permission level and bound to its account, or the
-    refusal the model reads: no level gate, an account that can't be selected (its ordinary
-    result), the action switched off, denied on its card this turn, or locked behind another
-    card of the turn."""
     gate = levels.installed()
     if gate is None:
         # Never run a call as though the user had set no levels.

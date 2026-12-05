@@ -1,15 +1,6 @@
 """`CodingAgent` action `sign_in`: the user's Codex signs in on the cloud computer once, by the
 device sign-in its command line offers (`codex login --device-auth`, ticket 01), which needs no
-browser on the machine. The cloud computer starts it as a command of the asking task (installing
-Codex first on its first use), and the run follows it as a background command
-(`store.background_commands`): this call waits for the address to open and the one-time code,
-which the run shows the user in the chat; the user opens it on any device and enters the code
-there, and the command's end wakes the run, which launches the job again. The sign-in is kept on
-the cloud computer with the user's command-line logins, for every later Codex job; the engine never
-sees it. The address and the code are all the model sees: the code is single-use, for the user to
-type on OpenAI's own page, and expires in 15 minutes.
-
-Claude Code has no sign-in there (only the user's Claude API key, through `RequestSecret`)."""
+browser on the machine."""
 
 import hashlib
 import json
@@ -96,7 +87,6 @@ async def sign_in(args: JsonObject, context: ToolContext) -> str:
 
 
 def _followed(identity: str, context: ToolContext, now: float) -> None:
-    """Follow the sign-in as a background command of the task, so its end wakes the run."""
     assert context.task is not None
     background_commands.started(
         context.database,
@@ -112,8 +102,6 @@ def _followed(identity: str, context: ToolContext, now: float) -> None:
 async def _until_shown(
     identity: str, status: Mapping[str, object], context: ToolContext
 ) -> Mapping[str, object]:
-    """The sign-in's receipt once it shows the address and code, has ended, or this call's wait
-    runs out (Codex still installing), each look a while later on the providers' clock."""
     for _ in range(round(WAITS_S / LOOK_AGAIN_S)):
         if status.get("status") != "running" or _shown(str(status.get("output") or "")) is not None:
             break
@@ -165,7 +153,6 @@ def _said(identity: str, status: Mapping[str, object]) -> JsonObject:
 
 
 def _shown(output: str) -> tuple[str, str] | None:
-    """The address to open and the one-time code, once the sign-in's output shows both."""
     plain = _ANSI.sub("", output)
     address, code = _ADDRESS.search(plain), _CODE.search(plain)
     return (address.group(0), code.group(0)) if address and code else None

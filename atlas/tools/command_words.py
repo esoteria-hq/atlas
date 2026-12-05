@@ -1,12 +1,7 @@
 """The commands a shell line on the user's own computer runs, read the way a shell splits them, for
 the floor (`floor.computer_command_refusal`): each simple command's words with quotes and
 backslashes removed, commands inside `$(…)`, backticks, `sh -c`, `eval`, `cmd /c`, PowerShell's
-`-Command`, `osascript`'s `do shell script` and `find -exec` included. A word that only mentions
-a command (a commit message, a grep pattern) is never read as running it, and neither is a
-heredoc's body unless a shell, cmd, PowerShell or osascript reads it as code; with an unquoted
-delimiter, the body's `$(…)` and backticks still run. A refused line is refused for one of two
-reasons (`Refusal`): a command it runs destroys, or code it runs can't be read (inline code, a
-command named by what another prints, an encoded command)."""
+`-Command`, `osascript`'s `do shell script` and `find -exec` included."""
 
 import re
 from collections.abc import Callable, Iterable
@@ -164,7 +159,6 @@ def _eval_line(rest: list[str]) -> _Inner:
 
 
 def _shell_line(rest: list[str]) -> _Inner:
-    """What `sh -c` (or `-lc`, `-ec`, …) runs; None when the shell is given no `-c`."""
     for at, word in enumerate(rest):
         if word.startswith("-") and not word.startswith("--") and "c" in word[1:]:
             return rest[at + 1] if at + 1 < len(rest) else ""
@@ -205,7 +199,6 @@ def _find_refusal(rest: list[str]) -> Refusal | None:
 
 
 def _git_clear(rest: list[str]) -> bool:
-    """Whether a git command keeps uncommitted work, history and branches."""
     at = 0
     while at < len(rest) and rest[at].startswith("-"):
         at += 2 if rest[at] in {"-C", "-c"} else 1
@@ -274,8 +267,6 @@ _CODE_INSIDE = re.compile(r"\(\?\??\{|[$@]\s*\{")
 
 
 def _perl_refusal(rest: list[str]) -> Refusal | None:
-    """Refused as code the floor can't read unless perl's program is a file, or each -e an
-    in-place substitution or transliteration (as `sed -i` makes one), and no module loaded."""
     return None if _perl_reads_plainly(rest) else "unreadable_code"
 
 
@@ -329,8 +320,6 @@ def _plain_substitution(code: str) -> bool:
 
 
 def _destroys_unless(clear: Callable[[list[str]], bool]) -> Callable[[list[str]], Refusal | None]:
-    """A command that only deletes, erases or discards with some of its arguments: refused as
-    destructive unless `clear` says these arguments keep everything."""
     return lambda rest: None if clear(rest) else "destructive"
 
 
@@ -349,8 +338,6 @@ _CHECKS: dict[str, Callable[[list[str]], Refusal | None]] = {
 
 
 def _past_prefixes(words: list[str]) -> list[str]:
-    """`words` from the command they run: past assignments, shell keywords and commands that run
-    the next one (with their options)."""
     at = 0
     while at < len(words):
         word = words[at]
@@ -378,7 +365,6 @@ def _past_prefixes(words: list[str]) -> list[str]:
 
 
 def _assignments(words: list[str]) -> list[str]:
-    """The values `words` assign to names, `alias` included."""
     values: list[str] = []
     for word in words:
         if (match := _ASSIGNMENT.fullmatch(word)) is not None:
@@ -387,14 +373,11 @@ def _assignments(words: list[str]) -> list[str]:
 
 
 def _name(word: str) -> str:
-    """A command word's base name in lower case: `/bin/RM` and `C:\\x\\del.exe` are `rm`, `del`."""
     base = re.split(r"[/\\]", word)[-1].lower()
     return base.removesuffix(".exe")
 
 
 def _commands(line: str, text: bool = False) -> list[list[str]]:
-    """The simple commands in `line`, each as its words, in the order a shell meets them; with
-    `text`, `line` is a heredoc's body, where only `$(…)` and backticks run."""
     reader = _Reader()
     reader.read(line, "text" if text else "plain")
     return reader.done
@@ -421,10 +404,7 @@ class _Heredoc(NamedTuple):
 
 class _Reader:
     """Splits a shell line into simple commands: separators (`;`, `&`, `|`, newlines, parens) end
-    one; `$(…)` and backticks hold their own, inside double quotes too. A heredoc's body, from the
-    end of the line that opens it to its delimiter line, adds only the commands it runs
-    (`_Heredoc`); a `<<` in a comment or in arithmetic's `((…))` opens none. A brace is a word, so
-    `${x}` stays one and a group's `{` is read past as a keyword."""
+    one; `$(…)` and backticks hold their own, inside double quotes too."""
 
     def __init__(self) -> None:
         self.done: list[list[str]] = []
@@ -510,7 +490,6 @@ class _Reader:
             self._end()
 
     def _open_heredoc(self, line: str, at: int) -> int:
-        """Notes the heredoc whose `<<` ends at `at`, and returns where its delimiter word ends."""
         strip_tabs = line.startswith("-", at)
         at += strip_tabs
         while at < len(line) and line[at] in " \t":
@@ -528,9 +507,6 @@ class _Reader:
         return at
 
     def _bodies(self, line: str, at: int) -> int:
-        """Reads the bodies, from `at` on, of the heredocs opened on the line just ended, in
-        order, and returns where the line goes on after them. A body with no delimiter line runs
-        to the end."""
         for heredoc in self.heredocs:
             body: list[str] = []
             while at < len(line):

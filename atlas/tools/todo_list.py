@@ -1,7 +1,5 @@
-"""TodoWrite: atomically merge into or replace the invoking Task's durable
-to-do list; progress grants no authority. A call still in the old todo_list shape (`action`
-read or update, `items` with `text`; `atlas.tool_names` renames `items`) reads or merges as
-it did."""
+"""TodoWrite: atomically merge into or replace the invoking Task's durable to-do list; progress
+grants no authority."""
 
 import json
 from dataclasses import asdict
@@ -56,7 +54,6 @@ def todo_write(args: JsonObject, context: ToolContext) -> str:
 
 
 def _record(todo: JsonObject) -> dict[str, object]:
-    """A todo as the store keeps it: its content as the item's text (`text` in the old shape)."""
     record: dict[str, object] = {
         key: value for key, value in todo.items() if key not in {"content", "text"}
     }

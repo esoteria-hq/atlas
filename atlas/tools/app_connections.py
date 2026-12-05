@@ -1,9 +1,7 @@
 """Which of the user's connections an app call reaches (`app_connection`): the one it names, else
 their only one, and only where this run may reach it (`may_reach`: an app reached only when the user
 asks, as Canva's terms say, outside a run they asked for or a routine naming it, never), and an
-action run only when the user asks for it (`unasked`: GitHub's merge) likewise. And the
-account and action a `RunAppAction` call is (`AppCall`), which the permission gate finds once for
-the handler (`call_targets`)."""
+action run only when the user asks for it (`unasked`: GitHub's merge) likewise."""
 
 import json
 import re
@@ -80,9 +78,9 @@ class AppCall:
 
 
 def app_connection(context: ToolContext, app: App, named: str | None) -> Reach:
-    """The user's connection to `app` that `named` names (its id, or its account when only one
-    has it), else their only one. Raises NotConnected, naming the connections when there are
-    several and none was named."""
+    """The user's connection to `app` that `named` names (its id, or its account when only one has
+    it), else their only one. Raises NotConnected, naming the connections when there are several and
+    none was named."""
     reaches = [
         r
         for r in acting(context, reachable_from(context, "apps"))
@@ -155,8 +153,8 @@ def not_asked(app: App) -> str:
 
 def unasked(context: ToolContext, app: App, action: str) -> str | None:
     """Why `action` isn't run here: an action of `app` run only when the user asks for it
-    (`App.asked_only`), in work they didn't ask for it in; else None. A card the user decided
-    is their ask."""
+    (`App.asked_only`), in work they didn't ask for it in; else None. A card the user decided is
+    their ask."""
     said = dict(app.asked_only).get(action)
     if said is None or context.run.decided_card or asked_for(context, instructed(said)):
         return None
@@ -168,5 +166,4 @@ def unasked(context: ToolContext, app: App, action: str) -> str | None:
 
 
 def _listed(reach: Reach) -> str:
-    """A connection as the model reads it in a refusal: `account (connection id)`."""
     return f"{app_results.account(reach)} ({reach.connection.id})"

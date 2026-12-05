@@ -1,11 +1,6 @@
 """`CreateInstantlyCampaign`, chat and a routine's run: put a prospect list into a new campaign in
 the user's Instantly, named "Atlas: …", with the sequence Atlas wrote, the user's chosen sending
-accounts, a stated schedule and stop-on-reply as config says (never the model). Instantly makes it a
-draft, which sends nothing until the user approves its Launch card. Requested scoped preparation can
-execute through an exact receipt without another card. The list's kept people with an email are
-added 1,000 a call, Instantly skipping anyone already in the workspace; anyone the user left out and
-rows without an email are never sent. Atlas records the campaign as its own
-(`store.made_campaigns`)."""
+accounts, a stated schedule and stop-on-reply as config says (never the model)."""
 
 import hashlib
 import json
@@ -207,7 +202,6 @@ def _sequence(args: JsonObject) -> list[Email]:
 
 
 def _schedule(args: JsonObject, context: ToolContext) -> tuple[Schedule, str]:
-    """When the campaign sends, and that in words for the rep."""
     days = tuple(day[:3].lower() for day in addresses(args, "send_days")) or _DAYS
     if any(day not in DAYS for day in days):
         raise _Refused("send_days are days of the week: mon, tue, wed, thu, fri, sat, sun.")
@@ -236,7 +230,6 @@ def _schedule(args: JsonObject, context: ToolContext) -> tuple[Schedule, str]:
 
 
 def _days_words(days: tuple[str, ...]) -> str:
-    """The days as the rep reads them: "Mon-Fri" for a run of days, else "Mon, Wed"."""
     week = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
     ordered = [day for day in week if day in days]
     places = [week.index(day) for day in ordered]
@@ -246,8 +239,6 @@ def _days_words(days: tuple[str, ...]) -> str:
 
 
 def _chosen(args: JsonObject, accounts: list[SendingAccount], reach: Reach) -> list[str]:
-    """The sending accounts the rep chose, as Instantly names them; empty when none were
-    given. Raises _Refused naming any the workspace doesn't have."""
     if not accounts:
         raise _Refused(
             f"{reach.connection.name} has no sending accounts in Instantly, so no campaign was"
@@ -276,7 +267,6 @@ def _ask_for_accounts(reach: Reach, accounts: list[SendingAccount]) -> str:
 
 
 def _skipped(rows: _Sorted, added: Added, adding: list[ProspectRow]) -> list[JsonObject]:
-    """Who wasn't put in the campaign, by why: a count and the first few names for each."""
     skipped: list[JsonObject] = []
     instantlys = [(reason, n) for reason, n in added.not_added.items() if n]
     not_added = [adding[place] for place in added.left if place < len(adding)]
@@ -405,7 +395,6 @@ _SCHEMA: JsonObject = {
 
 
 def _emails_shown(emails: object) -> str | None:
-    """Each email of the sequence as it goes: its subject, its words, and the wait after it."""
     if not isinstance(emails, list):
         return None
     sequence = cast(list[JsonObject], emails)
@@ -475,8 +464,6 @@ async def _review_campaign(
     reach: Reach,
     draft: Draft,
 ) -> str | None:
-    """Review a paused external campaign, rejecting changed recipients or defaults at Create
-    campaign."""
     leads = _leads(rows.adding, context)
     digest = hashlib.sha256(json.dumps([asdict(draft), leads], sort_keys=True).encode()).hexdigest()
     if context.reviewed_card_id:

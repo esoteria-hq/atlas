@@ -72,22 +72,16 @@ def settle_note(args: JsonObject, context: ToolContext) -> str:
 
 
 def _left_by(context: ToolContext) -> LeftBy:
-    """A run the user's own words started (`ToolContext.memory_writes` "full"), or one someone
-    else's message started, whose memory saves wait in Heard ("heard")."""
     return "users_run" if context.memory_writes == "full" else "outside_run"
 
 
 def _users_session(context: ToolContext) -> str | None:
-    """The session the run's root began in, where the user's own words are: a Subagent's own
-    session holds its assignment, which its parent's model wrote."""
     if context.task is None:
         return context.session_id or None
     return tasks.root(context.database, context.task).session_id
 
 
 def _forgotten(context: ToolContext, written: tuple[str, ...]) -> tuple[int, ...]:
-    """The marks of what the user said to forget that the note would keep (a namesake a kept page
-    goes by may be named)."""
     kept = [
         str(name)
         for page in pages.listed()

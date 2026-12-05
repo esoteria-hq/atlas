@@ -1,6 +1,6 @@
-"""`ReadUiMap`: a surface of the desktop app's map (`atlas/ui_map.json`,
-held to the renderer by tests/skills/test_ui_map.py) or one row of it, so Atlas answers "where is
-X" with the real path and a link that opens it. The `atlas-app-map` skill lists the surfaces."""
+"""`ReadUiMap`: a surface of the desktop app's map (`atlas/ui_map.json`, held to the renderer by
+tests/skills/test_ui_map.py) or one row of it, so Atlas answers "where is X" with the real path and
+a link that opens it."""
 
 import json
 from difflib import SequenceMatcher
@@ -22,8 +22,6 @@ def _mapped() -> list[JsonObject]:
 
 
 def _surfaces() -> dict[str, JsonObject]:
-    """The surfaces this Atlas's app draws: a self-hosted one has no Billing or Invite, and no
-    row `hosted_only` marks (signing out, deleting the account)."""
     self_hosted = config.self_hosted()
     return {
         surface["id"]: surface
@@ -47,22 +45,17 @@ _CHECKED_ONLY = frozenset(
 
 
 def _about(entry: JsonObject) -> str:
-    """A surface's or row's about as this Atlas shows it: a self-hosted one's own words where
-    the map gives them."""
     if config.self_hosted() and "self_hosted_about" in entry:
         return str(entry["self_hosted_about"])
     return str(entry["about"])
 
 
 def _rows(surface: JsonObject) -> list[JsonObject]:
-    """The surface's rows this Atlas's app draws."""
     rows = cast(list[JsonObject], surface["rows"])
     return [row for row in rows if not (config.self_hosted() and row.get("hosted_only"))]
 
 
 def _shown(row: JsonObject) -> JsonObject:
-    """A row as the model reads it: everything but what it was checked against, in this Atlas's
-    words."""
     shown = {key: value for key, value in row.items() if key not in _CHECKED_ONLY}
     return {**shown, "about": _about(row)} if "about" in row else shown
 

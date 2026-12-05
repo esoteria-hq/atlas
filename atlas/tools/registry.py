@@ -1,16 +1,4 @@
-"""Dispatch, and the harness's one door into tools; handlers return a JSON string. A tool's
-`register(name, schema, handler, check_fn)` call is its declaration (`declarations`, whose
-`register`, `Declaration` and per-fact readers the harness and the tools import from here).
-
-assemble_tools pins compact definitions and the concrete catalog; definitions retains legacy
-direct arrays. Dispatch executes one concrete operation as the action decision answers before it
-runs (`action_decision.before_a_call`), and hands the card it proposed (`proposed_cards`) to the
-run's desk, which applies the decision on it (`ToolContext.card_desk`). Tool modules register
-themselves when `atlas.tools` is imported. What the harness needs of other tool modules (the ask
-tools' names, `acts`, the main instructions' parts from `instruction_parts`, the `ToolContext`
-every handler gets from `tool_context`) it imports from here. The fields some calls take beyond
-their tool's own are `added_fields`'.
-"""
+"""Dispatch, and the harness's one door into tools; handlers return a JSON string."""
 
 import inspect
 import json
@@ -209,13 +197,8 @@ FILES_FOLDER_READS = frozenset(
 
 def off_the_line(names: Collection[str], devices: object | None, *, asked: bool) -> frozenset[str]:
     """The tools among `names` that need a Mac app (`OnTheMac`) the user switched on for a Mac that
-    is off the device line now (`Devices.switched_on`), which a run leaves out of what it offers,
-    so a sleeping Mac is never called. A Mac app never switched
-    on stays, so discovery still says it isn't connected and the user can be asked to connect it.
-    Work the user didn't ask for (`asked` False) also leaves out the tools that read the Mac's
-    documents while Files is on but no folder of it is open to Atlas (`Devices.files_open`): it
-    could only be refused. None when the run reaches no Devices (`devices` None, as a Rerun's),
-    since it can't tell."""
+    is off the device line now (`Devices.switched_on`), which a run leaves out of what it offers, so
+    a sleeping Mac is never called."""
     ask = getattr(devices, "switched_on", None)
     database = getattr(devices, "database", None)
     if not callable(ask) or not isinstance(database, sqlite3.Connection):
@@ -245,10 +228,6 @@ def files_locked(devices: object | None) -> list[str]:
 
 
 def _mac_away(name: str, context: ToolContext) -> str:
-    """The error for the Mac tool `name`, left out of the run while no Mac serves it
-    (`off_the_line`): why it can't be reached now, as the Devices say (`Devices.unreachable`),
-    and, while the Mac set up for it is off the line, to carry on without it; "" for any other
-    tool."""
     unreachable = getattr(context.devices, "unreachable", None)
     if not isinstance(needs := needs_of(name), OnTheMac) or not callable(unreachable):
         return ""
@@ -261,9 +240,6 @@ def _mac_away(name: str, context: ToolContext) -> str:
 def _back_on_the_line(
     context: ToolContext, offered: frozenset[str]
 ) -> tuple[ToolContext, frozenset[str]]:
-    """The call's context and the tools it may name, with each one the run left out as it started
-    (`ToolContext.left_out`) that a Mac on the device line serves again now, so a Mac woken
-    mid-run is reached as it is by a run that started with it."""
     names = frozenset(tool["name"] for tool in context.left_out)
     back = names - off_the_line(names, context.devices, asked=context.asked_by_the_user)
     if not back:
@@ -301,9 +277,9 @@ async def dispatch(
     name: str, arguments: str, context: ToolContext, *, offered: Collection[str]
 ) -> ToolOutcome:
     """Run one call the model made, awaiting an async handler. Never raises: a tool it wasn't
-    offered, arguments that are not a JSON object, and a handler that raises all come back as
-    error results. A tool named by an old name, or given an argument by its old name
-    (`atlas.tool_names`), runs as the tool it is now."""
+    offered, arguments that are not a JSON object, and a handler that raises all come back as error
+    results. A tool named by an old name, or given an argument by its old name (`atlas.tool_names`),
+    runs as the tool it is now."""
     from atlas.tools.discovery import BRIDGES, DEFINED_ANYWHERE, defined
 
     context, offered = _back_on_the_line(context, current_names(offered))
@@ -386,13 +362,6 @@ WAITS_ON_OTHER_WORK = (
 def _waits_on_other_work(
     name: str, parsed: JsonObject, result: JsonObject | None, context: ToolContext
 ) -> ToolOutcome | None:
-    """The call's end when other work is at work on what it names: an Open item, by its arguments
-    before it runs (`result` None) or by the items its result gave back, or the thread it acts in,
-    found before it runs in the account `context` binds it to; so this run parks before it acts
-    (`store.open_item_runs.touch`, which holds every item and thread a call names). A reply in a
-    thread where other work's card waits on the user's decision is refused, as news for that
-    card goes (`open_item_runs.beside_a_waiting_card`). None when it runs, or keeps its
-    result."""
     tool = declared_now(name)
     if tool is None or context.task is None:
         return None
@@ -430,8 +399,6 @@ def _waits_on_other_work(
 def _threads_of(
     effects: Effects, parsed: JsonObject, context: ToolContext
 ) -> list[tuple[str, str]]:
-    """The thread the call acts in, in the account `context` binds it to, as its tool declares
-    (`Effects.in_thread`); none for a call acting in no thread."""
     connection = context.action_connection_id
     found = context.target.found if context.target is not None else None
     thread = effects.in_thread(parsed, found) if effects.in_thread and connection else None
@@ -441,8 +408,6 @@ def _threads_of(
 def _resolve_dispatch(
     name: str, parsed: JsonObject, context: ToolContext, offered: Collection[str]
 ) -> tuple[str, JsonObject, bool] | str:
-    """The concrete tool a call runs, its arguments and whether its result goes to a file
-    (CallDynamicTool's `write_to_file`), or why it can't run."""
     from atlas.tools.discovery import validate_call
 
     to_file = False
@@ -468,8 +433,8 @@ def _resolve_dispatch(
 
 
 def on_the_users_mac(parsed: JsonObject, context: ToolContext) -> JsonObject | str:
-    """A call an old Mac tool's name made with no Mac named (`tool_names.USERS_MAC`), on the
-    user's one Mac; with no Mac, or several, why it can't go. Never on the cloud computer."""
+    """A call an old Mac tool's name made with no Mac named (`tool_names.USERS_MAC`), on the user's
+    one Mac; with no Mac, or several, why it can't go. Never on the cloud computer."""
     if parsed.get("machineId") != USERS_MAC:
         return parsed
     macs = [
@@ -483,10 +448,6 @@ def on_the_users_mac(parsed: JsonObject, context: ToolContext) -> JsonObject | s
 async def _dispatch_concrete(
     name: str, parsed: JsonObject, context: ToolContext, *, via_bridge: bool
 ) -> ToolOutcome:
-    """Ask the action decision about the call once (`before_a_call.decide_call`) and act on its
-    answer: run it, prepare its card, or give the model what the decision said. A card the call
-    or its review proposes is decided when it is made (`_with_its_card`), and arrives as the call
-    said (`card_arrival.keep_for_call`)."""
     heading, quiet, parsed = card_words_of(name, parsed)
     arrival = arrival_of(name, parsed, quiet, context)
     if isinstance(arrival, str):
@@ -537,9 +498,6 @@ async def _dispatch_concrete(
 async def _run_now(
     name: str, parsed: JsonObject, decision: RunsNow, heading: object, *, via_bridge: bool
 ) -> str | ToolOutcome:
-    """Run the call the decision let go, in the context it carries, under the run's fences, and
-    keep its receipt when something let it go; its output, with the decision on any card it
-    proposed applied."""
     from atlas.authority import guarded
     from atlas.tools.research_authority import dispatch_guard, preflight
 
@@ -569,9 +527,6 @@ NO_CARD_DESK = "No requested-action executor is connected."
 async def _with_its_card(
     proposal: Proposal | None, output: str, context: ToolContext
 ) -> str | ToolOutcome:
-    """The call's result once the run's desk applied the action decision on the card it proposed
-    (`CardDesk.apply`); `output` as it is for a call that proposed none or ran outside
-    a task, and the call's end, as it stands, when nothing can carry its card on (no desk)."""
     if proposal is None or context.task is None:
         return output
     if context.card_desk is None:
@@ -580,15 +535,12 @@ async def _with_its_card(
 
 
 def _registered(name: str) -> Declaration:
-    """The declaration of a tool dispatch found registered by its name now; KeyError for none."""
     if (tool := declared_now(name)) is None:
         raise KeyError(name)
     return tool
 
 
 def _ends_run(name: str, parsed: JsonObject, ok: bool, output: str) -> bool:
-    """Whether the call ends the run once the round's calls are done: its tool's own say, or a
-    result that leaves the work uncertain."""
     ending = _registered(name).ends_run
     result = parse_arguments(output) or {}
     ends = ending(FinishedCall(parsed, result, ok)) if callable(ending) else ok and ending
@@ -609,8 +561,7 @@ def assemble_tools(
 ) -> tuple[list[JsonObject], list[JsonObject]]:
     """The toolset's defined tools with the bridges, and the pinned concrete catalog, narrowed
     before assembling: to `allowed` for a session already pinned, else to the toolset less the
-    retired tools. `users_own` as `definitions`'. A defined tool in `unserved` (`unserved_sent`)
-    stays in the catalog, found rather than sent."""
+    retired tools."""
     from atlas.tools.discovery import assemble, defined
 
     concrete = definitions(toolset, users_own=users_own)
@@ -648,15 +599,8 @@ def kind_tools(
     unserved: frozenset[str] = frozenset(),
 ) -> tuple[list[JsonObject], list[JsonObject]]:
     """The tools a session of `kind` pins, its defined tools with the bridges, and its catalog: its
-    toolset's (`assemble_tools`), or for a session that already pinned some (`pinned`) narrowed
-    to those again. A root kind's session (neither sealed nor a Subagent's) keeps `_ROOT_KEEPS`
-    whatever it pinned, and a chat its always-sent tools.
-    A root pinned with a tool's old name (`renamed`) takes its whole toolset again: an engine
-    rolled back past the new names pins only the tools both name alike, and narrowing to those
-    would lose the rest for good (a run narrowed narrows again). A Subagent keeps its narrowing.
-    A first pin is narrowed to `working` when given (a sealed run's tools that work now). The
-    schemas are those the user's own work is offered (`users_own`), or other work's. `unserved`
-    as `assemble_tools`'."""
+    toolset's (`assemble_tools`), or for a session that already pinned some (`pinned`) narrowed to
+    those again."""
     if pinned is None:
         return assemble_tools(kind.toolset, allowed=working, users_own=users_own, unserved=unserved)
     root = not kind.sealed and not kind.subagent
@@ -732,9 +676,6 @@ def call_guides(name: str, arguments: str, context: ToolContext) -> dict[str, st
 
 
 def _sealed_refusal(context: ToolContext, name: str) -> str | None:
-    """Why a run of a sealed toolset may not make this call; None when it may. Financial research
-    only reads; a Rolodex reading keeps to its sources and pages (RunAppAction refuses it any
-    action that changes something)."""
     kind = context.run.kind
     if not kind.sealed:
         return None
@@ -749,9 +690,9 @@ def _sealed_refusal(context: ToolContext, name: str) -> str | None:
 def subagent_manifest(
     subagent_type: SubagentType | BackgroundType, *, readonly: bool = False
 ) -> Manifest:
-    """The tools a Subagent of `subagent_type` gets of every registered tool, and why it lacks
-    each of the rest (`subagent_types`). A `readonly` one also lacks every tool that changes
-    something (`changes_something`) or leaves something behind outside its own notes."""
+    """The tools a Subagent of `subagent_type` gets of every registered tool, and why it lacks each
+    of the rest (`subagent_types`). A `readonly` one also lacks every tool that changes something
+    (`changes_something`) or leaves something behind outside its own notes."""
     manifest = manifests(registered_names())[subagent_type]
     return readonly_manifest(manifest, changes_something) if readonly else manifest
 

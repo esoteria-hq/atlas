@@ -121,9 +121,6 @@ def patch(context: ToolContext, path: str, old: str, new: str, *, every: bool) -
 def _written(
     context: ToolContext, name: str, text: str, before: notepad.Page | None, *, knew: bool
 ) -> notepad.Page | str:
-    """The page as saved over `before` (None: no page yet), or why it wasn't, in words for the
-    model. A task that `knew` all of `before` has read what it wrote, as on the cloud computer;
-    one that patched a page it never read whole still hasn't."""
     task = context.task
     try:
         written = notepad.write(
@@ -172,8 +169,6 @@ def opened(context: ToolContext, path: str) -> notepad.Page | str:
 
 
 def _owner(context: ToolContext) -> str:
-    """The session whose Notepad the call reaches: its root task's, so a subagent shares the
-    Notepad of the chat that assigned it."""
     if context.task is None:
         return context.session_id
     return tasks.root(context.database, context.task).session_id
@@ -185,8 +180,6 @@ def _name(path: str) -> str | None:
 
 
 def _replaced(text: str, old: str, new: str, *, every: bool, path: str) -> tuple[str, int] | str:
-    """The text with `old` replaced and how many places, or why not; the cloud computer's own rule
-    (`cloud_computer.files._replaced`), so EditFile reads the same on every folder."""
     found = text.count(old)
     if found == 1 or (found > 1 and every):
         return text.replace(old, new), found
@@ -209,8 +202,6 @@ def _replaced(text: str, old: str, new: str, *, every: bool, path: str) -> tuple
 
 
 def _trimmed_matches(text: str, wanted: list[str]) -> list[int]:
-    """Where `wanted`'s lines are, line for line with the spaces at each line's ends ignored,
-    none overlapping the one before."""
     lines = [line.strip() for line in text.split("\n")]
     starts: list[int] = []
     for start in range(len(lines) - len(wanted) + 1):

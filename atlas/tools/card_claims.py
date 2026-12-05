@@ -1,9 +1,6 @@
 """Words that point at a card no tool made: a chat message saying "the card's below" with no card,
-or a result card saying a comment "posts when you approve" with no approval card. Atlas's cards
-are made by the tool that proposes them, so words that point at a card are refused
-unless one of this turn's calls made a card, or one still waits on the user in that chat
-(docs/adr/2026-11-07-words-about-a-card-need-a-card.md). A tool that made a card says so,
-with the card's id (`now_a_card`)."""
+or a result card saying a comment "posts when you approve" with no approval card
+(docs/adr/2026-11-07-words-about-a-card-need-a-card.md)."""
 
 import json
 import re
@@ -92,9 +89,9 @@ CARD_SPEAKS_FOR_ITSELF = (
 
 
 def holds_the_turn(database: sqlite3.Connection, task: Task) -> bool:
-    """Whether an approval or money card raised in `task`'s turn still waits on the user: its
-    own, or one of its family's (a Subagent's card holds its parent, and the parent's its
-    Subagents). A card an earlier turn left holds nothing: the user's new message moved on."""
+    """Whether an approval or money card raised in `task`'s turn still waits on the user: its own,
+    or one of its family's (a Subagent's card holds its parent, and the parent's its Subagents). A
+    card an earlier turn left holds nothing: the user's new message moved on."""
     turn = tasks.root(database, task)
     return any(
         action_reviews.locks_turn(database, each.id, kinds=_HOLD_THEIR_TURN)

@@ -1,12 +1,7 @@
-"""WebSearch and WebFetch: searching the web through Perplexity's search
-when the server has its key, else Tavily, and reading a page through Tavily
-(`atlas.integrations.tavily`), when the server has a Tavily key; with none, through Atlas's
-browser when it has one (`web_in_the_browser`: Atlas's Chrome on a self-hosted Atlas).
-WebSearch's `images` searches Tavily and adds its pictures; with no cloud computer to download
-one to, WebFetch keeps a picture it found as the task's file, which the chat shows. A page too
-long to send whole comes back as its start and end, saved whole in `saved/` for `Read` and
-`SearchFiles`. WebFetch reads one page a call; a call in web_extract's old shape (`urls`, up to
-five) still reads them all."""
+"""WebSearch and WebFetch: searching the web through Perplexity's search when the server has its
+key, else Tavily, and reading a page through Tavily (`atlas.integrations.tavily`), when the server
+has a Tavily key; with none, through Atlas's browser when it has one (`web_in_the_browser`: Atlas's
+Chrome on a self-hosted Atlas)."""
 
 import hashlib
 import json
@@ -54,14 +49,10 @@ _NOT_SET_UP = "Web search isn't set up on this server."
 
 
 def _in_atlas_chrome() -> bool:
-    """With no Tavily key, a self-hosted Atlas's own Chrome searches and reads instead; a cloud
-    computer's profile is offered the web tools only with the key, as it always was."""
     return not web_search_configured() and where_atlas_browses() == "atlas_chrome"
 
 
 def _offered() -> bool:
-    """Whether the web tools are offered: the server has a Tavily key, or Atlas's Chrome reads
-    the web instead."""
     return web_search_configured() or _in_atlas_chrome()
 
 
@@ -199,8 +190,6 @@ def _pages_read(
     context: ToolContext,
     browser: str,
 ) -> str:
-    """The pages read, each cut to its share of `chars` and saved whole, or why none could be;
-    `browser` says where a page that couldn't be read may open instead."""
     readable = sum(1 for page in pages if page.text is not None)
     chars = min(chars, ALL_PAGES_CHARS // max(1, readable))
     read: list[JsonObject] = []
@@ -227,8 +216,6 @@ def _pages_read(
 
 
 async def _keep_picture(url: str, context: ToolContext) -> str:
-    """A picture WebSearch found, fetched by the engine and kept as the task's file, which the
-    chat shows: a profile with no cloud computer has nowhere else to download it to."""
     task = context.task
     if task is None:
         return tool_error("Keep a picture within a task so its file can be kept.")

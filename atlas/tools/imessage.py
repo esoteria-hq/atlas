@@ -1,10 +1,7 @@
 """`SearchIMessages`, `ReadIMessageConversation` and `SendIMessage`: the user's texts (iMessage and
 SMS alike), read in Messages on their Mac at the moment Atlas asks (`atlas.devices`), never copied
 ahead of time; texts use the `imessage.send` card unless the user's text settings and Auto Review
-let it go at once (`action_decision.sends`). A text to anyone Left out on their Rolodex page is
-refused before the card, as an email is (`store.left_out`). Files are pinned before the card
-(`approvals.text_files`: at most 10 and 100 MB, pictures only in an SMS conversation). Times come in
-UTC and go to the model on the user's clock."""
+let it go at once (`action_decision.sends`)."""
 
 import json
 import re
@@ -191,9 +188,6 @@ async def propose_text(args: JsonObject, context: ToolContext) -> str:
 
 
 def _service(answered: Answered) -> text_files.Service | None:
-    """The service the conversation goes over (iMessage, SMS or RCS), as the Mac says it, else as
-    its newest text went (a Mac on an older Atlas doesn't say); None for a new conversation, or
-    a service Atlas doesn't know."""
     newest = (answered.result.get("messages") or [None])[0]
     said = answered.result["conversation"].get("service")
     said = said or (newest.get("service") if newest else None)
@@ -207,8 +201,6 @@ _NEWEST = 20
 async def _conversation(
     context: ToolContext, chat_id: str | None, person: str | None
 ) -> Answered | str:
-    """The conversation a text goes into with its newest texts, from the Mac that would send it;
-    with no one-to-one with `person` yet, a new one; else a tool error."""
     devices = context.devices
     if not isinstance(devices, Devices):
         return tool_error("This Atlas can't reach the user's computers.")
@@ -279,8 +271,6 @@ _EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 
 
 def _reachable(handle: str) -> bool:
-    """Whether Messages can address someone new by `handle`:
-    a number in international form (E.164), as `_text_payload` made it, or an email."""
     plain = handle.strip()
     return bool(phone_numbers.international(plain, None) == plain or _EMAIL.fullmatch(plain))
 
@@ -290,7 +280,6 @@ def _texts(n: int) -> str:
 
 
 def _utc(args: JsonObject, name: str, zone: tzinfo) -> str | None:
-    """The rep's time (their timezone unless it says otherwise) as ISO 8601 in UTC."""
     given = moment(args, name, zone)
     return given.astimezone(UTC).isoformat() if given else None
 
@@ -300,7 +289,6 @@ def _shown(utc: str, zone: tzinfo) -> str:
 
 
 def _on_clock(message: JsonObject, zone: tzinfo) -> JsonObject:
-    """A text with its send, edit and unsend times on the user's clock."""
     return {
         **message,
         **{

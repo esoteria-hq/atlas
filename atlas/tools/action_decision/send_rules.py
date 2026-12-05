@@ -1,11 +1,9 @@
-"""The Allow automatically rule for sends to exactly a draft card's recipients, in the user's
-words ("Send emails from sam@acme.com to dana@acme.com without a draft card"): the one sentence a
-draft card's menu offers and its Allow these recipients carries (`api.draft_mode`), and a Lessons
-offer's yes saves (`api.lessons_review_offers`); and whether the user's rules of that shape cover
-every recipient of a draft card (`covered`), which lets a draft of Atlas's own work go as its
-direct send would (`sends.goes_now`). A Slack rule's words name the conversation by its label,
-which two people of one name share, so it covers only the conversation its card went to, kept
-beside its words (`conversation`): a channel by its id, a DM or group DM by its people."""
+"""The Allow automatically rule for sends to exactly a draft card's recipients, in the user's words
+("Send emails from sam@acme.com to dana@acme.com without a draft card"): the one sentence a draft
+card's menu offers and its Allow these recipients carries (`api.draft_mode`), and a Lessons offer's
+yes saves (`api.lessons_review_offers`); and whether the user's rules of that shape cover every
+recipient of a draft card (`covered`), which lets a draft of Atlas's own work go as its direct send
+would (`sends.goes_now`)."""
 
 import sqlite3
 from typing import cast
@@ -21,11 +19,11 @@ _DM_LABELS = ("Group DM with ", "DM with ")
 
 
 def send_rule(card: Card) -> str | None:
-    """The Allow automatically rule for sends like `card` to exactly its recipients, in the
-    user's words: "Send emails from sam@acme.com to dana@acme.com without a draft card", "Send
-    Slack messages from Esoteria to #deals without a draft card". None for a card that isn't an
-    email or Slack draft card, or reaches nobody it can name, someone by no address (a name a
-    mail service may widen to a list) or more people than the floor ever lets go with no card
+    """The Allow automatically rule for sends like `card` to exactly its recipients, in the user's
+    words: "Send emails from sam@acme.com to dana@acme.com without a draft card", "Send Slack
+    messages from Esoteria to #deals without a draft card". None for a card that isn't an email or
+    Slack draft card, or reaches nobody it can name, someone by no address (a name a mail service
+    may widen to a list) or more people than the floor ever lets go with no card
     (`floor.MANY_PEOPLE`)."""
     if card.kind == "email.send":
         reached = recipients(card.kind, card.payload)
@@ -43,10 +41,7 @@ def send_rule(card: Card) -> str | None:
 def covered(database: sqlite3.Connection, card: Card) -> bool:
     """Whether the user's Allow automatically rules cover every recipient of `card`, an email or
     Slack draft card: the rule for exactly its recipients, or for an email, one for each person
-    alone; for a Slack message, the rule saved for exactly its conversation (`conversation`). A
-    rule naming other people, the same people from another account, or a Slack conversation it
-    wasn't saved for (a rule typed in Settings, or kept before rules kept theirs) covers nothing
-    here."""
+    alone; for a Slack message, the rule saved for exactly its conversation (`conversation`)."""
     exact = send_rule(card)
     if exact is None:
         return False
@@ -63,11 +58,10 @@ def covered(database: sqlite3.Connection, card: Card) -> bool:
 
 
 def conversation(card: Card) -> str | None:
-    """The Slack conversation a `slack.send` card goes to, as a rule saved from it keeps it: for
-    a DM or group DM, its people's member ids ("U1,U2"), opened or not, since the first message
-    opens it after Approve (`connections.slack_sends`) and the next names the DM's own id; else
-    its channel's id (also an open DM's on a card from before its people were kept). None for any
-    other card, and one that names neither."""
+    """The Slack conversation a `slack.send` card goes to, as a rule saved from it keeps it: for a
+    DM or group DM, its people's member ids ("U1,U2"), opened or not, since the first message opens
+    it after Approve (`connections.slack_sends`) and the next names the DM's own id; else its
+    channel's id (also an open DM's on a card from before its people were kept)."""
     if card.kind != "slack.send":
         return None
     people: object = card.payload.get("dm_members") or card.payload.get("open_with")
@@ -102,5 +96,4 @@ def _email_rule(account: str, people: list[str]) -> str:
 
 
 def _and(words: list[str]) -> str:
-    """ "a", "a and b", "a, b and c"."""
     return words[0] if len(words) == 1 else f"{', '.join(words[:-1])} and {words[-1]}"

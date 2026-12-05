@@ -1,8 +1,8 @@
 """The action decision applied on the card a call proposed (`apply_proposed`), for the adapters of
-the run's desk (`tool_context.CardDesk`), never for dispatch itself: the card is decided when it
-is made (`action_decision.when_a_card_is_made.decide_card`), that decision applied
+the run's desk (`tool_context.CardDesk`), never for dispatch itself: the card is decided when it is
+made (`action_decision.when_a_card_is_made.decide_card`), that decision applied
 (`action_decision.carry_out`), and what only the API does after it asked of the adapter
-(`Settles`). A typed "send it" goes straight to the adapter, as the user's yes."""
+(`Settles`)."""
 
 from typing import Protocol
 
@@ -36,9 +36,9 @@ async def apply_proposed(
     proposal: Proposal, output: str, context: ToolContext, desk: Settles
 ) -> str:
     """The call's result once the card it proposed (and said `output` of) is decided and the
-    decision applied: carried out through its receipt, left waiting, withheld, or refused; or,
-    for a typed "send it", once `desk` decided the draft as the user's yes. `context` has a
-    task. Raises what carrying out a card raises when the task's authority changes as it runs."""
+    decision applied: carried out through its receipt, left waiting, withheld, or refused; or, for a
+    typed "send it", once `desk` decided the draft as the user's yes. Raises what carrying out a
+    card raises when the task's authority changes as it runs."""
     if isinstance(proposal, TypedYes):
         return desk.typed_yes(proposal.card_id)
     decision = await decide_card(find_card(context.database, proposal.card_id), output, context)

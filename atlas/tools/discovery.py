@@ -1,14 +1,6 @@
-"""Dynamic tools over Atlas's pinned concrete catalog: the tools each kind of run
-defines in every request (a shared core plus its own additions), GetDynamicTools and
-CallDynamicTool, which find, describe and call the rest by namespace, and the log line that
-counts their calls.
-
-Every registered tool sits in a namespace (`registry.Namespace`); a connected MCP connector is a
-namespace of its own, named by its connection id, whose tools run through RunAppAction. Schemas
-remain server-side until looked up. A CallDynamicTool call becomes the concrete call it names
-before anything checks it, so it enters registry.dispatch once and meets the same permission
-level, Auto Review and floor as calling the tool directly.
-"""
+"""Dynamic tools over Atlas's pinned concrete catalog: the tools each kind of run defines in every
+request (a shared core plus its own additions), GetDynamicTools and CallDynamicTool, which find,
+describe and call the rest by namespace, and the log line that counts their calls."""
 
 import json
 import logging
@@ -238,18 +230,18 @@ def defined(toolset: str, size: PromptSize = "full") -> frozenset[str]:
 
 
 def sent_while_served(toolset: str) -> frozenset[str]:
-    """The defined tools a kind of run sends only while the user's connections serve them: a
-    chat's news tools. One that can't run is left to the catalog rather than sent to fail, as the
-    catalog lists an app's tools only while a connection serves them."""
+    """The defined tools a kind of run sends only while the user's connections serve them: a chat's
+    news tools. One that can't run is left to the catalog rather than sent to fail, as the catalog
+    lists an app's tools only while a connection serves them."""
     return NEWS_TOOLS if toolset == "chat" else frozenset()
 
 
 def assemble(
     concrete: Sequence[JsonObject], defining: Collection[str]
 ) -> tuple[list[JsonObject], list[JsonObject]]:
-    """The definitions sent with every request and a stable catalog of the same eligible tools:
-    the `defining` names among `concrete` plus the bridges, or `concrete` whole when nothing in it
-    is left to discover. `defining` is `defined(toolset)`, or a narrowed run's defined names."""
+    """The definitions sent with every request and a stable catalog of the same eligible tools: the
+    `defining` names among `concrete` plus the bridges, or `concrete` whole when nothing in it is
+    left to discover."""
     catalog = sorted(concrete, key=lambda tool: tool["name"])
     if not any(tool["name"] not in defining for tool in catalog):
         return list(concrete), catalog
@@ -287,11 +279,10 @@ _OLD_CALL_FIELDS = frozenset({"name", "arguments"})
 
 
 def named_call(args: JsonObject) -> DynamicCall | str:
-    """The concrete call CallDynamicTool's arguments name, or what is wrong with them: a tool in
-    one of Atlas's namespaces by its name now or an old one, or a connector's tool as the
-    RunAppAction that runs it, with `mcpDetails.description` as the card's heading. tool_call's
-    arguments (name, arguments) still name a tool. Knows no run: whether the tool may run is
-    `validate_call`'s to say."""
+    """The concrete call CallDynamicTool's arguments name, or what is wrong with them: a tool in one
+    of Atlas's namespaces by its name now or an old one, or a connector's tool as the RunAppAction
+    that runs it, with `mcpDetails.description` as the card's heading. Knows no run: whether the
+    tool may run is `validate_call`'s to say."""
     old = set(args) <= _OLD_CALL_FIELDS and "name" in args
     if not old and not set(args) <= _CALL_FIELDS:
         return f"CallDynamicTool takes only {', '.join(sorted(_CALL_FIELDS))}."
@@ -331,10 +322,8 @@ def named_call(args: JsonObject) -> DynamicCall | str:
 def resolved_call(name: str, arguments: str) -> tuple[str, str]:
     """Concrete identity for steps/receipts, retaining the original bridge in model history: the
     tool and its arguments as they are named now, though the model used an old name
-    (`atlas.tool_names`).
-
-    This does not authorize or validate execution; dispatch separately checks the pinned catalog.
-    """
+    (`atlas.tool_names`). This does not authorize or validate execution; dispatch separately checks
+    the pinned catalog."""
     if current_name(name) != CALL_DYNAMIC_TOOL:
         return current_call(name, arguments)
     try:
@@ -371,9 +360,6 @@ def validate_call(args: JsonObject, context: ToolContext) -> DynamicCall | str:
 
 
 def _target(call: DynamicCall, context: ToolContext) -> JsonObject | str:
-    """The pinned definition of the tool a call names, or why the run may not make it: no such
-    namespace or tool here, a connector waiting to be reconnected, or a tool named in another
-    namespace than its own."""
     tool = find_tool(call.name, context)
     if call.namespace is not None and call.namespace not in NAMESPACES:
         status = connector_namespaces(context).get(call.namespace)

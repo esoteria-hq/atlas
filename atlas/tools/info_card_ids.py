@@ -1,10 +1,4 @@
-"""Info cards shown by id (docs/adr/2026-11-07-info-cards-show-by-id.md).
-A tool that found something (a Hacker News story,
-a Reddit post, a feed's entry) registers its card in the chat and tells the model the card's id
-(`offer_headlines`); SendToUser lists the id and the card shows under the reply, its fallback line
-in the message's words (`sent_message.with_cards`). Ids last their turn (resumed by a Subagent's
-report too) and the chat's next `RESTORE_TURNS` turns, each card shows once, at most five a
-send, and a message whose words restate a card it lists is refused (`restates`)."""
+"""Info cards shown by id (docs/adr/2026-11-07-info-cards-show-by-id.md)."""
 
 import re
 from collections.abc import Callable, Sequence
@@ -109,8 +103,8 @@ def offer_headlines(
     source: Callable[[dict[str, Any]], str],
     story: Story,
 ) -> bool:
-    """Give each item that is a story its headline card's id (`card`), in place; whether any
-    got one. None get one where cards aren't offered (`offered`)."""
+    """Give each item that is a story its headline card's id (`card`), in place; whether any got
+    one. None get one where cards aren't offered (`offered`)."""
     gave = False
     for item in items if offered(context) else ():
         if not isinstance(item, dict):
@@ -165,8 +159,6 @@ def show(context: ToolContext, ids: Sequence[str]) -> None:
 
 
 def _lasts(context: ToolContext, call_id: str) -> bool:
-    """Whether a card the call `call_id` gave can still be shown: the chat still holds the call,
-    at most `RESTORE_TURNS` of the user's turns ago."""
     turns = info_card_ids.turns_since(context.database, context.session_id, call_id)
     return turns is not None and turns <= RESTORE_TURNS
 
@@ -199,8 +191,6 @@ def _name(card: Card) -> str:
 
 
 def _named(text: str, names: Sequence[str]) -> int:
-    """How many of `names` `text` names, a longer name's words not counting again for a shorter
-    one inside it."""
     claimed: list[tuple[int, int]] = []
     count = 0
     for name in sorted(names, key=len, reverse=True):
@@ -216,7 +206,6 @@ def _named(text: str, names: Sequence[str]) -> int:
 
 
 def _page(url: str) -> str:
-    """A link as the page it opens, without the punctuation that ends a sentence around it."""
     url = url.rstrip(".,;:!?")
     while url.endswith(")") and url.count(")") > url.count("("):
         url = url[:-1]

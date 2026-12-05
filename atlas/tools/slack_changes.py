@@ -1,10 +1,5 @@
 """`EditSlackMessage`, `DeleteSlackMessage`, `ReactToSlackMessage` and `SetSlackStatus`: as the
-user, in the workspace the message is in. Each is a write the user reviews on a `tool.action` card
-(`Effects.review`); `pinned` fixes its workspace, conversation and message before the card is made,
-so the card shows, and its yes runs, exactly that. An edit, a reaction or a status reaches people
-with no draft step and goes once Auto Review lets it (`action_decision.sends`); taking back a
-message always keeps its card (the floor, `floor.clear_of_floor`). Edit and delete reach only a
-message Atlas sent (`store.approvals.slack_sent`), never one the user typed
+user, in the workspace the message is in
 (docs/adr/2026-11-02-taking-back-a-slack-message-keeps-its-card.md)."""
 
 import json
@@ -66,8 +61,8 @@ async def pinned(
 ) -> tuple[JsonObject, str, dict[str, str]] | str:
     """The call's arguments with its workspace (`connection`), and for a message its `channel` and
     `ts`, fixed as its card shows them; the workspace's name for the card; and the names its card
-    says for those ids (`_names`). Or why not in words for the model, before any card: arguments
-    it can't run with, or an edit or delete of a message Atlas didn't send."""
+    says for those ids (`_names`). Or why not in words for the model, before any card: arguments it
+    can't run with, or an edit or delete of a message Atlas didn't send."""
     if why := _why_not(name, args):
         return tool_error(why)
     if name == "SetSlackStatus":
@@ -93,9 +88,6 @@ async def pinned(
 
 
 async def _names(reach: Reach, channel_id: str, ts: str) -> dict[str, str]:
-    """What the card says for the conversation's id and the message's ts: `#deals`, and the
-    message as a quote with its author and time in the user's zone; an id Slack can't name is
-    left as it is."""
     try:
         label, found = await one_message(reach, channel_id, ts)
     except ProviderError:
@@ -110,8 +102,6 @@ async def _names(reach: Reach, channel_id: str, ts: str) -> dict[str, str]:
 
 
 async def _found_message(args: JsonObject, context: ToolContext) -> Found[tuple[str, str]] | None:
-    """The workspace a message is in, with its conversation id and ts (`_message`), among the
-    user's workspaces; None when none is connected."""
     reaches = acting(context, reachable_from(context, "slack"))
     if not reaches:
         return None
@@ -120,7 +110,6 @@ async def _found_message(args: JsonObject, context: ToolContext) -> Found[tuple[
 
 
 async def _found_workspace(args: JsonObject, context: ToolContext) -> Found[None] | None:
-    """The workspace named, or the only one (`_workspace`); None when none is connected."""
     reaches = acting(context, reachable_from(context, "slack"))
     if not reaches:
         return None
@@ -139,7 +128,6 @@ STATUS = Target(_found_workspace, _why)
 
 
 def _why_not(name: str, args: JsonObject) -> str | None:
-    """Why the call can't run as given, whoever says yes to it; None when it can."""
     if name == "EditSlackMessage" and text(args, "text") is None:
         return "text is required: the message's new words, in Slack's markup."
     if name == "ReactToSlackMessage" and _emoji(args) is None:
@@ -158,13 +146,11 @@ def _why_not(name: str, args: JsonObject) -> str | None:
 
 
 def _emoji(args: JsonObject) -> str | None:
-    """The emoji's name, without colons, as Slack takes it; None when there is none."""
     found = _EMOJI.fullmatch((text(args, "emoji") or "").strip().lower())
     return found[1] if found else None
 
 
 async def _workspace(args: JsonObject, reaches: list[Reach]) -> Reach:
-    """The workspace named, or the only one connected. Raises Refused and NotConnected."""
     there = in_workspace(reaches, text(args, "workspace"))
     if len(there) > 1:
         names = ", ".join(reach.connection.workspace_name for reach in there)
@@ -173,8 +159,6 @@ async def _workspace(args: JsonObject, reaches: list[Reach]) -> Reach:
 
 
 async def _message(args: JsonObject, reaches: list[Reach]) -> tuple[Reach, str, str]:
-    """The workspace, conversation id and ts of the message the call names: by its link, or by
-    channel and ts. Raises Refused, NotConnected, Unclear, CutShort and ProviderError."""
     link = text(args, "link")
     if link is not None:
         found = message_link(link)
@@ -195,8 +179,6 @@ async def _message(args: JsonObject, reaches: list[Reach]) -> tuple[Reach, str, 
 
 
 def _ready(name: str, args: JsonObject, context: ToolContext) -> Reach | str:
-    """The workspace the card fixed, as the card runs, checked again: arguments it can run with,
-    the workspace still connected, and for an edit or delete a message Atlas sent; or why not."""
     if why := _why_not(name, args):
         return tool_error(why)
     try:
@@ -210,12 +192,10 @@ def _ready(name: str, args: JsonObject, context: ToolContext) -> Reach | str:
 
 
 def _refused(error: ProviderError) -> str:
-    """Slack's refusal for the model, marked uncertain when Slack may have done it anyway."""
     return tool_error(str(error), **({"uncertain": True} if may_have_done(error) else {}))
 
 
 async def _done(change: Awaitable[None], words: str) -> str:
-    """The change's answer for the model: `words` once Slack took it, or why not."""
     try:
         await change
     except ProviderError as error:

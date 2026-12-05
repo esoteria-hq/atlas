@@ -1,15 +1,5 @@
 """A file on the user's Mac that SendToUser attaches, looked for on that Mac as it is sent, failing
-the send when it can't. The model wrote a coding job's `~/Atlas/coding-jobs/…` paths out
-as `/Users/other/…`, a user that Mac doesn't have, or as `file:///Users/<user>/…`, and the chat
-showed "This file isn't available" for 8 of 9 images (live run 2026-11-12-23-39-36-5395).
-
-A file in a Mac coding job's folder is looked for through the job itself (`coding.status`, the
-screenshots and recordings it saved, whatever Files is switched to), as the desktop shows a job's
-files, and goes as the job names it. Any other file is looked for by listing its folder
-(`files.list` through Files), never by reading it, so a file only in iCloud isn't downloaded to be
-sent; only in a folder too big to list whole is it read, briefly. Either answer spells the path as
-the user sees it, `~/…` under the home folder, which the chat's file tile opens; a path that isn't
-there is refused in plain words naming it."""
+the send when it can't."""
 
 import re
 from dataclasses import dataclass
@@ -65,7 +55,6 @@ async def looked_for(path: str, context: ToolContext) -> MacFile | str:
 
 
 async def _saved_by(job: Job, within: str, path: str, context: ToolContext) -> MacFile | str:
-    """The screenshot or recording `job` saved at `within` its folder, as its Mac names it now."""
     answered = await ask_mac(
         context,
         COMMANDS,
@@ -92,8 +81,6 @@ async def _saved_by(job: Job, within: str, path: str, context: ToolContext) -> M
 
 
 async def _in_its_folder(path: str, context: ToolContext) -> MacFile | str:
-    """The file at `path`, found by listing its folder; read briefly only when the folder holds
-    more than one listing gives."""
     where = PurePosixPath(path)
     answered = await ask_mac(
         context,
@@ -118,8 +105,6 @@ async def _in_its_folder(path: str, context: ToolContext) -> MacFile | str:
 
 
 async def _read_briefly(path: str, context: ToolContext) -> MacFile | str:
-    """The file at `path`, by its first chunk read within `_READ_S` seconds; past them it is
-    refused saying the Mac took too long, as a file only in iCloud may."""
     answered = await ask_mac(
         context,
         _FILES,
@@ -142,8 +127,6 @@ async def _read_briefly(path: str, context: ToolContext) -> MacFile | str:
 
 
 def _why(refused: str) -> str:
-    """What a Mac's refusal says, in words for the model; a path it couldn't find says to send
-    the path as a tool gave it."""
     said = parse_arguments(refused) or {}
     why = str(said.get("error") or f"the user's {files_computer.word()} didn't say it has it.")
     return f"{why} {_as_given()}" if said.get("code") == "not_found" else why

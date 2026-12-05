@@ -1,20 +1,10 @@
 """What dispatch and the harness share of Auto Review (GLOSSARY: Auto Review), a leaf the registry
 imports: which tools' calls it checks, as each tool declares where it registers
-(`Effects.auto_review`; `store.reviewed_calls` says which act on the cloud computer), the two
-retry fields those tools take (`request_approval`, `block_reason`), the call the run's reviewer is
-asked about, a skill the user invoked as the reviewer reads it, and the answer it gives back
-(a failed review's, `review_failed`, whatever failed: the model, or no reviewer in the run).
-Which calls it checks
-(docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md): the tools whose own run
-changes something (clicks, typing and uploads on the cloud computer, a page its browser opens,
-its commands, skill helpers and deletes, Subagent launches and steers, routine and trigger saves,
-a saved routine resumed or run now, a standing check added, `UpdateSkill`, a Vault entry's "When
-to use" line), the writes Atlas carries out at once through a card (CRM edits, calendar entries
-and invitations, app and MCP writes, file writes, Mac Notes and Obsidian notes, comments, raw
-Google or Microsoft requests), every email, Slack message or text Atlas sends now with no draft
-card (SendEmail, SendSlackMessage, SendIMessage, or a draft card with the account's Drafts off),
-and a website send. Never: reads, search, a page fetched apart from the browser, memory, Atlas's
-own notes, drafts, or a call that only prepares a card for the user."""
+(`Effects.auto_review`; `store.reviewed_calls` says which act on the cloud computer), the two retry
+fields those tools take (`request_approval`, `block_reason`), the call the run's reviewer is asked
+about, a skill the user invoked as the reviewer reads it, and the answer it gives back (a failed
+review's, `review_failed`, whatever failed: the model, or no reviewer in the run)
+(docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md)."""
 
 import ipaddress
 import uuid
@@ -93,17 +83,17 @@ def works_the_users_computer(tool: str) -> bool:
 
 
 def works_a_screen(tool: str) -> bool:
-    """Whether `tool` works a screen: the cloud computer's browser or apps, or an app on the
-    user's own computer. Its input raises its card on its own when blocked, and an Allow once
-    reaches no other input whose site can't be told."""
+    """Whether `tool` works a screen: the cloud computer's browser or apps, or an app on the user's
+    own computer. Its input raises its card on its own when blocked, and an Allow once reaches no
+    other input whose site can't be told."""
     return works_the_computer(tool) or works_the_users_computer(tool)
 
 
 def site_of(evidence: JsonObject | None) -> str | None:
-    """The site a cloud computer input acts on, from the live evidence the engine read of its
-    target (`ToolContext.action_evidence`), never from the model: the registrable domain of the
-    page's host (www.calendly.com is calendly.com), an address's own host for an IP. None when
-    no page is named (a native app's input) or its address has no host."""
+    """The site a cloud computer input acts on, from the live evidence the engine read of its target
+    (`ToolContext.action_evidence`), never from the model: the registrable domain of the page's host
+    (www.calendly.com is calendly.com), an address's own host for an IP. None when no page is named
+    (a native app's input) or its address has no host."""
     if not evidence:
         return None
     source: object = evidence.get("source")
@@ -192,8 +182,7 @@ class ReviewAnswer:
 
 def review_failed(why: str = REVIEW_FAILED, *, review_id: str | None = None) -> ReviewAnswer:
     """The answer of a review that gave no verdict (`why`, the user's words): neither blocked nor
-    allowed, so the call comes to the user's card. Recorded under the run running now, as a new
-    review unless `review_id` names the traced one."""
+    allowed, so the call comes to the user's card."""
     running = runs.current.get()
     return ReviewAnswer(
         blocked=False,

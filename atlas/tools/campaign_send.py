@@ -1,8 +1,4 @@
-"""Prepare current campaign messages for Send review and reconcile retained mailbox receipts.
-
-A campaign Atlas runs requires the user's business address, whose footer its email's draft card
-(DraftExternalMessage) adds.
-"""
+"""Prepare current campaign messages for Send review and reconcile retained mailbox receipts."""
 
 import json
 from datetime import datetime

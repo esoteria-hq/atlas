@@ -65,8 +65,8 @@ async def pinned(
     context: ToolContext, given: list[object], near: Reach | None = None
 ) -> list[JsonObject]:
     """Each file `given` names, pinned by file sources as a card will name it, a file in one of
-    several connections looked for in `near` first. Raises file_sources.Refused, before any
-    card, for one that can't be named."""
+    several connections looked for in `near` first. Raises file_sources.Refused, before any card,
+    for one that can't be named."""
     asked = asking(context, near)
     shapes = [cast(JsonObject, each) if isinstance(each, dict) else {} for each in given]
     return [await file_sources.pin(shape, asked) for shape in shapes]
@@ -76,8 +76,8 @@ async def file_bytes(
     shape: JsonObject, context: ToolContext, *, most_bytes: int | None = None
 ) -> FileContent:
     """The file `shape` names and its bytes, read now; with `most_bytes`, a larger file is refused
-    (before it is read, where its size is known first). An `expected_digest` beside the shape
-    must match. Raises file_sources.Refused in the model's words, and Stopped."""
+    (before it is read, where its size is known first). Raises file_sources.Refused in the model's
+    words, and Stopped."""
     if file_sources.way_of(shape) == "path":
         path = str(shape["path"]).strip()
         found = await _cloud_computer_file(path, shape.get("expected_digest"), context)

@@ -29,11 +29,8 @@ ANY_APP = "any_app"
 def connector_guides() -> Mapping[str, str]:
     """Each connector guide's name with the connector it is listed with: a provider's
     `using-<provider>` (the name `usage_guides` links), `using-sales-apis` with `sales_apis`, and
-    each hosted MCP category's guide with `HostedPreset.connector`, `using-custom-mcp` with a
-    custom MCP server and `using-connected-apps` with any app (`ANY_APP`). Kept here, not in the
-    packages, since campaigns pin a guide's bytes (`campaign_skills.versions`). Atlas's own
-    service guides aren't here: their tools come only while that service is on
-    (`requires_tools`)."""
+    each hosted MCP category's guide with `HostedPreset.connector`, `using-custom-mcp` with a custom
+    MCP server and `using-connected-apps` with any app (`ANY_APP`)."""
     guides = {"using-" + provider.replace("_", "-"): provider for provider in PROVIDER_NAMES}
     guides["using-sales-apis"] = "sales_apis"
     guides["using-connected-apps"] = ANY_APP
@@ -367,9 +364,8 @@ def connector_skills() -> Mapping[str, str]:
 
 @cache
 def template_skills() -> frozenset[str]:
-    """The bundled Template skills: each package whose SOURCE.json names a marketplace
-    template as a source of its own. A template merged into another package (`merged`) doesn't
-    make that package one."""
+    """The bundled Template skills: each package whose SOURCE.json names a marketplace template as a
+    source of its own."""
     found: set[str] = set()
     for folder in paths.bundled_skills_dir().iterdir():
         record = folder / "SOURCE.json"
@@ -383,9 +379,7 @@ def template_skills() -> frozenset[str]:
 
 def cut_first() -> frozenset[str]:
     """The skills whose descriptions an over-budget list cuts before any other's: Template skills
-    and connector skills. The rest, Atlas's own and the imported built-ins, the imported sales
-    and marketing skills, the connector guides and the user's own, are the ones Atlas picks
-    from most (`instruction_parts.skill_list`)."""
+    and connector skills."""
     return template_skills() | frozenset(connector_skills())
 
 

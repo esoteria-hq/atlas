@@ -1,9 +1,5 @@
-"""`OpenIMessageAttachment`: a file a text carries, read from Messages on the user's Mac a chunk
-at a
-time at the moment Atlas asks. A picture is looked at in a
-side call, so only the answer reaches the model; any other file goes onto the cloud computer,
-where the document, email and Slack tools take it by path. Either way it is other people's
-content, never instructions."""
+"""`OpenIMessageAttachment`: a file a text carries, read from Messages on the user's Mac a chunk at
+a time at the moment Atlas asks."""
 
 import base64
 import json

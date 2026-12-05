@@ -1,6 +1,5 @@
-"""A video over the model's duration or inline byte limit, cut into parts by ffmpeg and watched
-in turn, each part's times given back as times in the whole video
-(.scratch/files-and-documents/issues/09-long-videos-in-parts.md)."""
+"""A video over the model's duration or inline byte limit, cut into parts by ffmpeg and watched in
+turn."""
 
 import re
 import shutil
@@ -36,8 +35,8 @@ def cuts() -> bool:
 
 
 def parts(content: bytes, ending: str = ".mp4", *, most_bytes: int = 20_000_000) -> list[Part]:
-    """Cut into playable parts within both the duration and inline byte limits. Refuse an
-    oversized video that cannot be split safely, rather than sending invalid model input."""
+    """Cut into playable parts within both the duration and inline byte limits. Refuse an oversized
+    video that cannot be split safely, rather than sending invalid model input."""
     with tempfile.TemporaryDirectory(prefix="atlas-video-") as folder:
         source = Path(folder) / ("video" + ending)
         source.write_bytes(content)
@@ -62,7 +61,6 @@ def parts(content: bytes, ending: str = ".mp4", *, most_bytes: int = 20_000_000)
 
 
 def _cut(source: Path, folder: str, ending: str, seconds: float) -> list[Part]:
-    """Remux only picture and sound, keeping the container and the source's keyframes."""
     for old in Path(folder).glob("part-*" + ending):
         old.unlink()
     pattern = Path(folder) / ("part-%03d" + ending)

@@ -1,13 +1,5 @@
-"""Maintain Open items, the private record of what the user has going on; entries are evidence,
-not authority. Each item is its own record with its own version (`store.open_items_file`,
-docs/adr/2026-11-11-open-items-are-records-read-one-at-a-time.md): read the list as one line per
-item or one item as its block, write one item carrying the version its read gave (the whole block
-or one snippet of it), close an item into CLOSED_ITEMS.md, search the closed ones;
-`as_store_operation` turns each into the store's own. The store's own row actions that
-change an item (add, edit, advance, reopen, resolve) are what write and close become inside the
-code; a call naming one is refused, so every item is saved through the block's checks, its seven
-lines whole. Its reads (get, search) are answered but never offered.
-Withdrawing a live card (`withdraw_card`) is `atlas.api.item_cards.withdraw`'s."""
+"""Maintain Open items, the private record of what the user has going on; entries are evidence, not
+authority (docs/adr/2026-11-11-open-items-are-records-read-one-at-a-time.md)."""
 
 import hashlib
 import json
@@ -98,15 +90,12 @@ def as_store_operation(args: JsonObject, context: ToolContext) -> JsonObject | s
 
 
 def _reader(context: ToolContext) -> str | None:
-    """The task reading an item's block, whose own run its Work so far line leaves out."""
     return context.task.id if context.task else None
 
 
 def _read_items(
     database: sqlite3.Connection, identifier: str, now: float, reader: str | None, session: str
 ) -> str:
-    """With no id, the open items one line each; with one, that item's block and version. Read in
-    one of the user's chats, each item one of their chats opened says which (`_opened`)."""
     if not identifier:
         marks = {
             item_id: said
@@ -218,11 +207,6 @@ def _sources_written(
     *,
     snippet: bool,
 ) -> JsonObject | str:
-    """The item's sources as the write leaves them, set in `values`: its Sources line adds to
-    what the item has, and `remove_sources` takes one off. What the operation carries besides:
-    the sources taken off, which the run that writes keeps off though it was started by one, and
-    the ones a snippet or a written Sources line left off, which stay (`left_on`). A refusal as
-    its words."""
     held: list[JsonObject] = json.loads(item.sources_json) if item else []
     written: list[JsonObject] = []
     lined = "source_ids" in values
@@ -251,7 +235,6 @@ def _sources_written(
 
 
 def _separate_from(given: object) -> list[str]:
-    """The open items a new item's write names as other things, by id."""
     named: list[object] = (
         [given]
         if isinstance(given, str)
@@ -269,8 +252,6 @@ def _changed(
     now: float,
     reader: str | None,
 ) -> str:
-    """The refusal of a write on another version: the item as it is now, so the run can redo its
-    change on it without reading again."""
     lead = (
         f"Item {item.id} changed since you read it."
         if given not in (None, "")
@@ -291,8 +272,6 @@ def _edited(
     now: float,
     reader: str | None,
 ) -> str | None:
-    """The item's block as its read gives it, with `old`, appearing once in it, replaced by `new`;
-    None otherwise."""
     current = open_items_file.block_of(database, item.id, now=now, reader=reader) or ""
     if not old or current.count(old) != 1:
         return None
@@ -300,8 +279,6 @@ def _edited(
 
 
 def _removed(given: object) -> set[tuple[str, str, str]] | str | None:
-    """The sources `remove_sources` names, each as the block shows it
-    (`open_items_file.source_ref`)."""
     if not given:
         return None
     if not isinstance(given, list):
@@ -325,14 +302,10 @@ _START_A_WAKE_UP = (
 
 
 def _due(item: document.Item | None, now: float) -> bool:
-    """Whether the item's check is already due, so a block keeping it so hands nothing on."""
     return item is not None and item.check_at is not None and item.check_at <= now
 
 
 def _identity(slug: str, refs: list[JsonObject]) -> str:
-    """A new item's identity: its heading's words and every source it has (named, or the one its
-    run was started by), so writing the same thing about the same sources again lands on the item,
-    or on the one it closed as for stale news, instead of making a second one."""
     keys = sorted({f"{ref['source']}|{ref['connection_id']}|{ref['resource']}" for ref in refs})
     if not keys:
         return slug
@@ -346,8 +319,6 @@ _MAIL_READS = frozenset({"ReadEmailThread", "SearchEmailThreads"})
 def _resolved(
     database: sqlite3.Connection, context: ToolContext, ids: list[str]
 ) -> list[JsonObject] | str:
-    """Each email thread id the Sources line gives alone, as the source this run read it from (its
-    account and thread); a refusal naming one no tool result in this conversation gave."""
     if not ids:
         return []
     rows = database.execute(
@@ -385,13 +356,7 @@ def maintain(
     rep_directed: bool = True,
     stopped: list[str] | None = None,
 ) -> str:
-    """Apply one document operation. Work the user isn't directing never adds active work beside an
-    outcome whose monitoring the user paused or stopped; it gets that outcome back with a note.
-    Nor does it add an item beside an open one citing one of its sources: it is refused with that
-    item to write onto, unless its write names it in `separate_from` (`document.add`).
-    Closing an item takes its cards with it, except the closing work's own and, on a close as
-    done, one that only reports (`open_item_cards.leave_with`); the work that stopped is added to
-    `stopped` for the caller to let go."""
+    """Apply one document operation."""
     task = context.task
     now = context.clock().timestamp()
     if task is None or not tasks.owned(context.database, task, now=now):
@@ -470,7 +435,6 @@ def _write(
     rep_directed: bool,
     stopped: list[str] | None,
 ) -> str:
-    """Add, reopen, edit, advance or resolve one item."""
     action = args.get("action")
     values = {
         key: value
@@ -564,8 +528,6 @@ def _told(
     pushed_out: list[dict[str, str]],
     left_on: list[str],
 ) -> str:
-    """What a write did that its block doesn't show: notes it left off, sources a 31st pushed
-    out, and sources still on the item though the write deleted them from its Sources line."""
     told: list[str] = []
     if before is not None and before.notes and not after.notes:
         told.append(

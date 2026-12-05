@@ -1,9 +1,4 @@
-"""Who a card is for, by the run that proposed it, as every step of the action decision reads it. A
-Round's work brings no card, its Subagents' included (`brings_no_card`): what needs the user's
-approval is left to a Wake-up the Round starts for its Open item (`ROUND`; a Round's Subagent
-reports it, `ROUND_SUBAGENT`). A Subagent drafts and Atlas sends (`drafts_only`): its card never
-waits for the user as its own, and its exact draft goes back to it to report (`withheld`), all but a
-computerUse Subagent's website send, which it sends as its parent would (`sends_its_own`)."""
+"""Who a card is for, by the run that proposed it, as every step of the action decision reads it."""
 
 import json
 

@@ -1,10 +1,7 @@
 """`LaunchInstantlyCampaign`, chat and a routine's run: proposes an `instantly.send` card starting a
 campaign Atlas made sending (its emails, how many people, the sending accounts and the schedule,
-read from Instantly now) and returns at once (docs/adr/2026-10-09-proposing-never-blocks-a-run.md).
-A campaign Atlas didn't make is refused before any card; one already sending, or in a state Atlas
-doesn't launch, is answered in words. `RunInstantlyMethod` proposes the same card for
-`activateCampaign`, and the `add_people` one for leads added to an Atlas campaign that is sending,
-through here."""
+read from Instantly now) and returns at once
+(docs/adr/2026-10-09-proposing-never-blocks-a-run.md)."""
 
 import json
 

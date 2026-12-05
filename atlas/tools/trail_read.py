@@ -1,7 +1,5 @@
 """ReadTrail: the chat reads What Atlas did (the Trail) for a period, so "what did you send this
-month?" is answered from Atlas's own records, not from what the chat remembers.
-Read-only: nothing is marked seen.
-What Atlas learned is memory's (RecallMemory), so it isn't here."""
+month?" is answered from Atlas's own records, not from what the chat remembers."""
 
 import json
 from datetime import UTC, date, datetime, timedelta, tzinfo

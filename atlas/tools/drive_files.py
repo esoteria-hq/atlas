@@ -1,16 +1,5 @@
 """The publish step's Drive file (`place_published`), the one place both ways Atlas makes a file
-reach: the document tools and `PublishFile`. A file Atlas makes stays in Atlas, shown on its
-file card for the user to open or download, unless the user asked for it in their drive in words
-or in the routine's own instructions (`SAVE_TO_DRIVE`): then a spreadsheet, document or deck whose
-checks passed goes into the Atlas folder of the user's first connected drive that lets Atlas save
-there (or the one the request names, `DRIVE_ACCOUNT`), without a card (a requested edit in a
-private folder); a new version within the same work of a file already there goes into that Drive
-file, unless the user removed it from their drive or shared it since, or the drive can't refuse a
-save once the file changed (a Drive file of its own then), and never over an edit the user made
-since (it stays a chat file, the result pointing to making the change in that file). The result
-names the Drive file (with its id, for a later change made in it) and its account for the answer,
-and anything converting it lost; or why it couldn't be placed, kept with the file, which stays a
-chat file, and for a connection that needs reconnecting a Connect card that holds nothing up
+reach: the document tools and `PublishFile`
 (docs/adr/2026-10-29-files-atlas-makes-stay-in-atlas.md)."""
 
 import json
@@ -79,17 +68,10 @@ async def place_published(
     looked: Looked | None = None,
     native: bool = False,
 ) -> JsonObject:
-    """What the publish step's result says of `file`'s Drive file: `drive_file` (provider,
-    account, app, link) and `drive_message` once it is placed in the first connected drive that
-    lets Atlas save there (the one `account` names, when it names one), and `drive_lost`, what
-    converting it lost, when it lost anything. Placed only `to_drive`, or as a new version of a
-    file already in the drive; else `drive_message` says it stays in Atlas. Nothing when it isn't
-    a spreadsheet, document or deck or one of its `checks` failed; in work Atlas started itself,
-    the save card that asks first: it stays a chat file. One that can't be placed stays a chat
-    file too, its Drive problem kept with it and given as `drive_problem` with `drive_message`; a
-    connection that needs reconnecting brings, in a chat, a Connect card (`connect_card`), once a
-    session, and the work carries on. A Drive file this call already `looked` for isn't looked for
-    again."""
+    """What the publish step's result says of `file`'s Drive file: `drive_file` (provider, account,
+    app, link) and `drive_message` once it is placed in the first connected drive that lets Atlas
+    save there (the one `account` names, when it names one), and `drive_lost`, what converting it
+    lost, when it lost anything."""
     task = context.task
     if office_kind(file.name) is None or unfinished_checks(checks) or task is None:
         return {}
@@ -171,8 +153,6 @@ def _not_placed(context: ToolContext, file: PublishedFile, error: NotPlaced) -> 
 
 
 def _connect_card(context: ToolContext, file: PublishedFile, connector: str) -> str | None:
-    """The Connect card a chat shows for reconnecting `connector`, asked once a session: None
-    outside a chat, or when one already waits there."""
     if context.trigger != "chat":
         return None
     database = context.database
@@ -224,8 +204,6 @@ def named(
 
 
 def _version_of(database: sqlite3.Connection, file: PublishedFile) -> DriveFile | None:
-    """The Drive file of the file `file` is a new version of: one its task published before
-    under the same name."""
     for version in published_files.earlier_versions(database, file):
         if (found := drive_files.find(database, version.id)) is not None:
             return found
@@ -239,9 +217,8 @@ def unfinished_checks(checks: Verification | None) -> bool:
 
 
 def asked(context: ToolContext, task: tasks.Task) -> bool:
-    """Whether the rep's request covers placing a Drive file, or replacing one's content: any
-    work but Atlas's own. A document tool's new file never runs under review (`private_work`
-    skips the scope check), nor does `PublishFile`, which makes no card."""
+    """Whether the rep's request covers placing a Drive file, or replacing one's content: any work
+    but Atlas's own."""
     root = tasks.root(context.database, task)
     return not execution_cards.atlas_initiated(context.database, root.id)
 
@@ -249,9 +226,6 @@ def asked(context: ToolContext, task: tasks.Task) -> bool:
 async def _save_card(
     context: ToolContext, task: tasks.Task, file: PublishedFile, account: str | None
 ) -> JsonObject:
-    """The save card ("Save {name} to your drive") that asks the rep first, its approval placing
-    the file (`UploadFile`); none in a Subagent's or a round's work, which bring no card
-    of their own, where the file stays a chat file."""
     if task.parent_id is not None or task.trigger == "round":
         return {
             "drive_message": (

@@ -1,7 +1,5 @@
 """Email tools for chat: `SearchEmailThreads` across every connected mailbox, `ReadEmailThread` as
-plain text, each of the user's unsent drafts in it saying so. Reading only; sending goes through
-approvals.
-"""
+plain text, each of the user's unsent drafts in it saying so."""
 
 import asyncio
 import json
@@ -143,7 +141,6 @@ async def email_read_thread(args: JsonObject, context: ToolContext) -> str:
 async def _search(
     reach: Reach, fields: SearchFields, limit: int
 ) -> tuple[Reach, list[ThreadSummary] | str]:
-    """One mailbox's threads, or why it couldn't be searched."""
     try:
         return reach, await mail.search(reach, fields, limit=limit)
     except ProviderError as error:
