@@ -9,6 +9,7 @@ import hashlib
 import json
 import subprocess
 from pathlib import Path
+from typing import cast
 from urllib.parse import unquote, urljoin, urlparse
 
 import pytest
@@ -74,8 +75,7 @@ def _names(version: str, commit: str) -> dict[str, dict[str, str]]:
         f"import {{artifactNames}} from {module!r};"
         f"console.log(JSON.stringify({json.dumps(builds)}.map(artifactNames)));"
     )
-    assert isinstance(named, list)
-    return dict(zip(TARGETS, named, strict=True))
+    return dict(zip(TARGETS, cast(list[dict[str, str]], named), strict=True))
 
 
 def _name(template: str, ending: str) -> str:
