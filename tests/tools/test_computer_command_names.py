@@ -104,3 +104,10 @@ def test_a_call_through_call_dynamic_tool_naming_the_mac_namespace_reaches_it() 
 
     assert not isinstance(call, str)
     assert (call.name, call.namespace) == ("RunComputerCommand", None)
+
+
+def test_run_computer_command_names_the_shell_it_runs_in_on_linux_too() -> None:
+    said = next(tool for tool in definitions("chat") if tool["name"] == "RunComputerCommand")
+
+    assert "zsh with their own environment, tools and sign-ins on a Mac" in said["description"]
+    assert "their own shell (bash unless they chose another) on Linux" in said["description"]
