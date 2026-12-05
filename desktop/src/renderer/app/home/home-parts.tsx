@@ -1,9 +1,10 @@
 // Pieces Home's sections share: a section with its label (and how many it holds), its quiet links
 // at its end (and a printed say hint), and a row that is one thing (a mark, its words, its time) and
 // opens it; a row for something Atlas did wears the done mark.
-import { type ComponentProps, type ReactNode, useId, useRef } from "react";
+import { type ComponentProps, type ReactNode, use, useId, useRef } from "react";
 import type { SeenCard } from "../../../contract/generated";
 import { NOTHING_SEEN, useCardSeen } from "../../api/card-seen";
+import { WithoutLight, WORK_LIT } from "../../components/lit-card";
 import { ListItem, listKey } from "../../components/long-list";
 import { OpenLayer } from "../../components/open-layer";
 import { Icon, type IconName } from "../../components/icon";
@@ -310,6 +311,7 @@ export function HomeRow({
   useCardSeen(row, seen);
   const said = description || (typeof line === "string" ? line : undefined);
   const open = body !== undefined && body !== null && body !== false;
+  const plain = use(WithoutLight);
   // No icon and nothing in its place: no mark column, the title on the column's left edge and the
   // row's tint hanging 12 px outside it (R49: rows of one kind carry no repeated mark).
   const marked = !!icon || lead !== undefined;
@@ -326,8 +328,9 @@ export function HomeRow({
         className,
         unread && "[&+li_div]:border-transparent",
         open && OPEN_ITEM,
-        open && lit && "dotlight",
+        open && lit && !plain && "dotlight",
       )}
+      {...(open && lit && plain && WORK_LIT)}
       data-card={open ? card : undefined}
       aria-current={open && lit ? "true" : undefined}
     >
@@ -350,6 +353,7 @@ export function HomeRow({
           // forced colours or more contrast, where the light may not show (bar 8.2).
           open &&
             lit &&
+            !plain &&
             "focus-visible:outline-none contrast-more:focus-visible:outline-2 contrast-more:focus-visible:outline-solid forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-solid",
         )}
       >

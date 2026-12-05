@@ -40,6 +40,7 @@ import { Button } from "./ui/button";
 import { Keycap } from "./ui/keycap";
 import { type Sayable, SayingBars, useSaid } from "./say";
 import { ROVING_ROW } from "./use-roving-list";
+import { WithoutLight, WORK_LIT } from "./lit-card";
 import { prefersReducedMotion } from "../lib/reduced-motion";
 import { teachKeyOnce } from "../store/taught";
 import { CardFold, CardFoldScope, DetailsLayer, keepCardInView } from "./card-details";
@@ -213,6 +214,8 @@ export function CardFrame({
   // Lit because it was open as Needs you first showed (N6): lit as a picked card is.
   const arrived = useStore($arrived) === id && !!id;
   const shines = lit || arrived;
+  // On a Work page the lit card is marked, not lit: its focus keeps its ring.
+  const glows = shines && !use(WithoutLight);
   // Come back to after a close (Rule A.5): lit held, with no breath.
   const held = useStore($held) === id && arrived;
   const stop = roving || inList;
@@ -234,10 +237,11 @@ export function CardFrame({
     <div
       className={cn(
         "scroll-my-6 rounded-[14px]",
-        shines && "dotlight",
-        held && "dotlight-held",
-        book && `dotlight-${book}`,
+        glows && "dotlight",
+        glows && held && "dotlight-held",
+        glows && book && `dotlight-${book}`,
       )}
+      {...(shines && !glows && WORK_LIT)}
       // R194: hover never moves the light (the black key, the say line and a spoken yes go with
       // it). Focus moves it (a click, Tab or an arrow), and so does a press on the card's body; a
       // press on one of its keys acts as a click always has.
@@ -262,7 +266,7 @@ export function CardFrame({
           // Lit, its light is its focus mark (R83): no outline round it while it holds focus, but
           // under forced colours or more contrast, where the light may not show, the outline is
           // drawn. Its keys, fields and rows keep their own.
-          shines &&
+          glows &&
             "focus-visible:outline-none contrast-more:focus-visible:outline-2 contrast-more:focus-visible:outline-solid forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-solid",
         )}
       >
