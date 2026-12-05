@@ -1,10 +1,11 @@
-// One rail row and its count (the page rows, Search and the Work row), the row sizes they share,
-// and which place the rail lights. Rail.tsx draws the rows; RailMenus.tsx draws the Work and
-// account menus with them.
+// One rail row and its count (the page rows, Search, the Work row and its areas), the row sizes
+// they share, and which place the rail lights. Rail.tsx draws the rows, RailWork.tsx the Work row
+// and its areas, and RailMenus.tsx the account menu with them.
 import type { ComponentProps, ReactNode } from "react";
 import { useId } from "react";
 import { cn } from "../../lib/utils";
 import { RAIL_PARENT, type Section } from "./nav";
+import { needYou } from "../connectors/connector-words";
 import { StoppedMark } from "./RailIcon";
 
 /** R211, restated by 10.21 G4: at 674 px of window height and under the folded rail's rows are
@@ -59,8 +60,7 @@ export function RailCount({ tone, children }: { tone: Badge["tone"]; children: n
   );
 }
 
-/** A rail row. The Work row is a menu's trigger, so the trigger's own props (its key handling,
- * its `aria-expanded`, its ref) pass through to the button. */
+/** A rail row. A row's own props (its key handling, its ref) pass through to the button. */
 export function RailButton({
   label,
   here,
@@ -82,7 +82,8 @@ export function RailButton({
   needs?: number;
   /** Its count's look and words, where the page says more than a number (Needs you). */
   badge?: Badge;
-  /** The Work row: Atlas is stopped on something in an area (S3), the pause mark at its end. */
+  /** A work area, or the Work row while the areas are hidden: Atlas is stopped on something
+   * there (S3), the pause mark at its end. */
   stopped?: boolean;
   /** What sits at the row's end after its words (a key, a chevron), hidden when folded. */
   end?: ReactNode;
@@ -97,10 +98,10 @@ export function RailButton({
         data-fade-row=""
         type="button"
         {...trigger}
-        // Needs you's own count says what it is; another page's says it needs you.
+        // Needs you's own count says what it is; a work area's says what needs you there.
         aria-label={
           needs
-            ? `${label}, ${badge?.said ?? needs}${label === "Needs you" ? "" : " needs you"}`
+            ? `${label}, ${label === "Needs you" ? (badge?.said ?? needs) : needYou(needs)}`
             : label
         }
         aria-current={here ? "page" : undefined}

@@ -1,5 +1,5 @@
 // The rail (old Atlas apps/desktop/src/renderer/paper/shell/Shell.tsx `Rail`): the brand, Search,
-// the pages (Home, Needs you, one Work row whose menu opens beside the rail with the five areas,
+// the pages (Home, Needs you, the Work row with the work areas its chevron shows or hides under it,
 // then the records), the user's chats taking all the room left, and the foot: a new Atlas's card,
 // Tell us, which opens a box for a few words to Esoteria (TellUs.tsx; not on a self-hosted Atlas,
 // whose notes nobody at Esoteria reads), and the account row, whose
@@ -24,11 +24,12 @@ import { useNavigator } from "../../store/nav";
 import { lostIds } from "../connectors/connector-words";
 import { useReadPageAhead } from "../page-reads";
 import { RailSessions } from "../session";
-import { ACCOUNT_MENU, type Destination, DAY, RECORDS, WORK } from "./nav";
+import { ACCOUNT_MENU, type Destination, DAY, RECORDS } from "./nav";
 import { Keycap } from "../../components/ui/keycap";
 import { bringClear, FadeScroll } from "../../components/fade-scroll";
 import type { RailFold } from "../../store/rail-fold";
-import { AccountMenu, WorkMenu } from "./RailMenus";
+import { AccountMenu } from "./RailMenus";
+import { RailWork } from "./RailWork";
 import { RailIcon } from "./RailIcon";
 import { UpdateCard } from "./UpdateCard";
 import { useUpdateFoot } from "./use-update";
@@ -155,18 +156,15 @@ export function Rail({
     </RailButton>
   );
 
-  // The pages are one even column, the day, the Work row and the records, so the chats under them
-  // have the rail's room. A screen reader still hears the day and the records as groups, and the
-  // Work row says it opens a menu.
+  // The pages are one even column, the day, the Work row and its areas, and the records. A screen
+  // reader still hears the day, the work areas and the records as groups.
   const rows = cn("flex flex-col gap-0.5", SHORT_OPEN_ROWS, fold.folded && SHORT_FOLDED_ROWS_GAP);
   const pages = (
     <div data-rail-pages="" className={cn("flex-none", rows)}>
       <div role="group" aria-label="Today" className={rows}>
         {DAY.map(page)}
       </div>
-      {WORK.length > 0 && (
-        <WorkMenu here={WORK.some(({ section }) => section === lit)} folded={fold.folded} />
-      )}
+      <RailWork lit={lit} folded={fold.folded} rows={rows} />
       <div role="group" aria-label="Records" className={rows}>
         {RECORDS.map(page)}
       </div>

@@ -1,6 +1,6 @@
 // The rail's pages (FIX-SPEC-R6 S3, R156, R208; ESO-415): the day and the records, groups a screen
-// reader hears, with the one Work row between them, whose menu holds the five areas (its own tests
-// are rail-menus.test.tsx); the rail's fade, its fold and its pinned head and foot.
+// reader hears, with the Work row between them and the work areas it shows or hides under it (its
+// own tests are rail-menus.test.tsx); the rail's fade, its fold and its pinned head and foot.
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SHORT_OPEN_ROWS } from "../../src/renderer/app/shell/Rail";
@@ -11,18 +11,22 @@ import { openMainWindow } from "./open-main-window";
 
 const rail = () => screen.getByRole("navigation", { name: "Atlas" });
 
-it("reads the day and the records as groups, the Work row between them", async () => {
+it("reads the day, the work areas and the records as groups, the Work row before the areas", async () => {
   await openMainWindow({ engine: new FakeEngine() });
-  const groups = ["Today", "Records"].map((name) =>
+  const groups = ["Today", "Work areas", "Records"].map((name) =>
     within(rail()).getByRole("group", { name }).querySelectorAll("button"),
   );
   expect(groups.map((buttons) => [...buttons].map((b) => b.textContent))).toEqual([
     ["Home", "Needs you"],
+    ["Sales", "Marketing", "Finance", "Operations", "Make"],
     ["Calendar", "Rolodex", "Routines"],
   ]);
-  expect(within(rail()).queryByRole("group", { name: "Work" })).toBeNull();
+  const work = within(rail()).getByRole("button", { name: "Work" });
+  expect(
+    work.compareDocumentPosition(within(rail()).getByRole("group", { name: "Work areas" })),
+  ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   const words = rail().textContent ?? "";
-  for (const absent of ["Documents", "All chats", "Make", "Sales", "What Atlas did"])
+  for (const absent of ["Documents", "All chats", "What Atlas did"])
     expect(words).not.toContain(absent);
 });
 

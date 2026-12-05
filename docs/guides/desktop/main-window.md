@@ -63,23 +63,27 @@ user only walked past.
   request key); a sent note closes the box with the thanks toast, and one that couldn't go keeps
   its words and offers Try again. Return makes a new line there; only Send sends.
 
-- The rail (`shell/Rail.tsx`, its two menus in `RailMenus.tsx`), top to bottom: the brand,
-  Search or ask (⌘K), the pages in one even column (the day, Home and Needs you, and the user's
-  records, Calendar, Rolodex and Routines, each a group for a screen reader, with one Work row
-  between them), then Chats, with New chat as the + beside the word, taking all the room left, and
-  at the foot a new Atlas's card while one is ready, Tell us, then the account row. The pages are
-  few rows so the chats have the rail's room. The Work
-  row (a briefcase and a chevron pointing right) opens a DropdownMenu beside the rail listing the
-  five areas with their icons, by a click, Return or the Right arrow; arrows, Return and Escape walk
-  it; it reads as current on an area's page, and it and that area's item wear the pause mark while
-  Atlas is stopped on something there. The account row (initials, name, its company's domain, an
+- The rail (`shell/Rail.tsx`, the Work row in `RailWork.tsx`, the account menu in
+  `RailMenus.tsx`), top to bottom: the brand, Search or ask (⌘K), the pages in one even column
+  (the day, Home and Needs you, the Work row and the work areas under it, and the user's records,
+  Calendar, Rolodex and Routines, each a group for a screen reader), then Chats, with New chat as
+  the + beside the word, taking all the room left, and at the foot a new Atlas's card while one is
+  ready, Tell us, then the account row. The Work row (a briefcase) opens the Work page
+  (`work/WorkOverview.tsx`); the chevron beside it (`Show or hide the areas`) shows or hides
+  Sales, Marketing, Finance, Operations and Make under it, kept as the user left it
+  (`store/rail-fold.ts`). Each area's row opens its page and carries the count of what needs the
+  user there, by the area page's own rule (`needsIn` in `work/area-of.ts`), and the pause mark
+  while Atlas is stopped there; with the areas hidden, the Work row reads as current on an area's
+  page and wears the pause mark for them. The Right arrow on the Work row shows the areas and goes
+  to the first; the Left arrow on an area comes back. The account row (initials, name, its company's domain, an
   up-chevron) opens a menu upward, by a click, Return or the Up arrow: the account line (the
   mailbox), which opens Settings' Account, then What Atlas did, Connectors, carrying the count of
   lost connectors that Needs you does not already say (R70), and Settings (`ACCOUNT_MENU` in
   `nav.ts`). While a connector is lost the initials wear an ink dot, the second line reads
   "Connectors need a look" and the row's name ends ", connectors need a look", so the warning is
-  never only in the menu. Folded (64 px), the Work row is its icon alone, the chats one Chats mark
-  and the account row its initials, each opening its menu beside the rail; on a narrow window the
+  never only in the menu. Folded (64 px), the Work row and its areas are their icons alone, with no
+  chevron, the chats one Chats mark and the account row its initials, opening its menu beside the
+  rail; on a narrow window the
   rail is the menu over the page and keeps the open rail's rows. What Atlas did, Connectors and
   Settings are reached too from the app menu, their keys, ⌘K and other pages' links. Every menu the
   rail opens takes the dropdown's rail look (`look="rail"` on `DropdownMenuContent`: a brighter
@@ -94,13 +98,17 @@ user only walked past.
   an area's label. An area is drawn (on the rail, in ⌘K, the phrases, the links and the Go menu)
   only while its `rail` is true, which is all five today (R208). Where the engine cannot yet place
   work in an area (an engine ask, V29) its page says `Atlas has nothing to show here yet.`, which is
-  never false; turning `rail` false is the whole change that takes an area off every door. An
-  area in the Work menu shows no count, only the pause mark while Atlas is stopped on something there
-  (`app/work/area-of.ts`, which places cards, acts, files and connectors in an area). The Go keys
+  never false; turning `rail` false is the whole change that takes an area off every door. The
+  Work page (`app/work/WorkOverview.tsx`) holds what Work is, one ask box, one `Needs you` across
+  the business areas, each row naming its area and opening its thing on Needs you, and a card per
+  area: its fixed sentence (`AREA_ABOUT`), its count and status, what Atlas is on, its first three
+  starts in `Start something`'s order, its connected apps and `Open <Area>`. Its numbers are the
+  area pages' own (`useAreas`, `app/work/area-of.ts`, which places cards, acts, files and connectors
+  in an area), and no part of it wears the dot light. The Go keys
   are fixed by the table's order over all five areas and never move: ⌘1 Home, ⌘2 Needs you, ⌘3
   Make, ⌘4 Sales, ⌘5 Marketing, ⌘6 Finance, ⌘7 Operations, ⌘8 Calendar, ⌘9 Rolodex, ⌘0
   Routines; a key whose area is not drawn does nothing. The window gives the menu bar its Go list
-  (`menu.setGo`, from `nav.ts` `GO_MENU`), so the rail's Work menu and the menu bar cannot
+  (`menu.setGo`, from `nav.ts` `GO_MENU`), so the rail's areas and the menu bar cannot
   disagree.
 
 - Reaching Atlas (`store/reach.ts`, shown by `app/shell/Banners.tsx`): the banner shows main's one

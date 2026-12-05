@@ -20,8 +20,9 @@ import { DRAWN, isAreaId, needsApp, startersFor, useStartStarter } from "../work
 import { EVERY_PAGE } from "./nav";
 import type { PaletteRow } from "./palette-rows";
 
-/** The words a page off the rail is still found by: its heading and its old name. */
+/** The other words a page is found by: its heading, its old name, what it holds. */
 const ALSO: Partial<Record<string, string>> = {
+  work: "areas business",
   memory: "Memory remembers",
   trail: "Trail history log",
 };
