@@ -98,15 +98,17 @@ function Test-Listening([int]$Port) {
 
 # What answers on 127.0.0.1:$Port, as install.sh's chrome_at: "ours" when this profile's own
 # Atlas's Chrome does, "none" with nothing listening there, else "other". Ours has this profile's
-# key and its /activity answers 200 to that key and 401 to no key, as every Atlas's Chrome refuses
-# a caller without its key. Another user's Atlas's Chrome refuses this key, a program that answers
-# every request with 200 gives no 401, and one that answers no HTTP within 5 s gives neither.
+# key and its /activity answers 200 to that key and 401 to no key and to a wrong one, as every
+# Atlas's Chrome refuses a caller without its key. Another user's Atlas's Chrome refuses this key, a
+# program that answers every request with 200 gives no 401, one that takes any key takes the wrong
+# one, and one that answers no HTTP within 5 s gives neither.
 function Get-ChromeAt([int]$Port) {
   if (-not (Test-Listening $Port)) { return "none" }
   $key = Get-Content -Raw "$($script:AtlasHome)\credentials\atlas-chrome.key" -ErrorAction SilentlyContinue
   if ($key) { $key = $key.Trim() }
   $url = "http://127.0.0.1:$Port/activity"
-  if ($key -and (Get-Status $url $key) -eq 200 -and (Get-Status $url "") -eq 401) { return "ours" }
+  if ($key -and (Get-Status $url $key) -eq 200 -and (Get-Status $url "") -eq 401 -and
+    (Get-Status $url "not-$key") -eq 401) { return "ours" }
   return "other"
 }
 
