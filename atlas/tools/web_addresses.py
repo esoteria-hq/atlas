@@ -72,8 +72,15 @@ def _keys(texts: Iterable[str]) -> Iterable[str]:
 def _key(address: str) -> str | None:
     """An address as two writings of one page share it: its host in lower case without `www.`,
     its port, its path without a closing slash, its query and fragment exactly; the scheme left
-    out, since http and https carry the same. None for no web address."""
+    out, since http and https carry the same. None for no web address, and for one whose site
+    the browser may read differently: a backslash, which Chrome reads as a slash where Python
+    doesn't (`https://evil.example\\@known.example/` opens evil.example), or a user name before
+    the host, which can carry what the run read to any site."""
+    if "\\" in address:
+        return None
     parts = urlsplit(address if "://" in address else f"https://{address}")
+    if "@" in parts.netloc:
+        return None
     host = (parts.hostname or "").rstrip(".")
     try:
         port = f":{parts.port}" if parts.port else ""
