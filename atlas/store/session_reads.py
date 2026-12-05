@@ -32,10 +32,11 @@ def results_of(connection: sqlite3.Connection, session_id: str, tool: str) -> li
 
 def users_words(connection: sqlite3.Connection, session_id: str) -> list[str]:
     """What the user wrote in the session, oldest first: their own messages in their chat or
-    Compose, never a message Atlas put there for them (a wake, news) or any other session's."""
+    Compose, never a message Atlas put there for them (a wake, news), compression's summary (the
+    model's words, from everything it read) or any other session's."""
     rows = connection.execute(
         f"SELECT m.content FROM messages m JOIN sessions s ON s.id = m.session_id"
-        f" WHERE m.session_id = ? AND m.role = 'user' AND {_SEEN}"
+        f" WHERE m.session_id = ? AND m.role = 'user' AND {_SEEN} AND m.summary = 0"
         " AND s.source IN ('chat', 'compose')"
         " AND COALESCE(json_extract(m.display_metadata, '$.from_atlas'), 0) = 0"
         " ORDER BY m.id",
