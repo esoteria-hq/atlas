@@ -4,10 +4,12 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { McpAppCard, McpAppPage } from "../../src/contract/generated";
+import { webBridge } from "../../web/bridge";
 import { FakeEngine } from "./fake-engine";
 import { engineDoes, openSessionPage } from "./open-session";
 
 const NAME = "Company CRM's view";
+const APPS_ON_YOUR_COMPUTER = "Apps show in Atlas on your computer.";
 
 const PAGE: McpAppPage = {
   id: "page-1",
@@ -15,7 +17,9 @@ const PAGE: McpAppPage = {
   connect_domains: ["https://api.crm.example"],
   resource_domains: ["https://cdn.crm.example"],
 };
-const resultOf = (name: string) => ({ content: [{ type: "text", text: `{"name":"${name}"}` }] });
+const resultOf = (name: string) => ({
+  content: [{ type: "text", text: `{"name":"${name}"}` }],
+});
 
 const shown = (sessionId: string): McpAppCard => ({
   id: "app-1",
@@ -55,7 +59,10 @@ async function appInTheChat() {
       window.dispatchEvent(new MessageEvent("message", { data, source: inside }));
     });
   const activation = { isActive: false, hasBeenActive: false };
-  Object.defineProperty(navigator, "userActivation", { configurable: true, value: activation });
+  Object.defineProperty(navigator, "userActivation", {
+    configurable: true,
+    value: activation,
+  });
   const clickInFrame = () =>
     act(() => {
       frame.focus();
@@ -66,7 +73,15 @@ async function appInTheChat() {
   const clickWearsOff = () => {
     activation.isActive = false;
   };
-  return { engine, frame, serveApp, posted, frameSays, clickInFrame, clickWearsOff };
+  return {
+    engine,
+    frame,
+    serveApp,
+    posted,
+    frameSays,
+    clickInFrame,
+    clickWearsOff,
+  };
 }
 
 afterEach(() => {
@@ -122,10 +137,19 @@ it("sends the app's tool call to the engine only right after the user's click in
   frameSays(callArjun);
 
   await waitFor(() =>
-    expect(posted).toContainEqual({ jsonrpc: "2.0", id: 7, result: resultOf("Arjun") }),
+    expect(posted).toContainEqual({
+      jsonrpc: "2.0",
+      id: 7,
+      result: resultOf("Arjun"),
+    }),
   );
   expect(engine.mcpAppCalls).toEqual([
-    { card_id: "app-1", name: "find_contact", arguments: { name: "Arjun" }, user_activated: true },
+    {
+      card_id: "app-1",
+      name: "find_contact",
+      arguments: { name: "Arjun" },
+      user_activated: true,
+    },
   ]);
 });
 
@@ -138,7 +162,11 @@ it("lets the app make one call at a time", async () => {
   frameSays({ ...callArjun, id: 8 });
 
   await waitFor(() =>
-    expect(posted).toContainEqual({ jsonrpc: "2.0", id: 7, result: resultOf("Arjun") }),
+    expect(posted).toContainEqual({
+      jsonrpc: "2.0",
+      id: 7,
+      result: resultOf("Arjun"),
+    }),
   );
   expect(posted).toContainEqual({
     jsonrpc: "2.0",
@@ -196,6 +224,26 @@ it("passes the engine's refusal of a change back to the app in its words", async
       },
     }),
   );
+});
+
+it("on the website says the view shows in Atlas on the user's computer, with nothing to try again", async () => {
+  const engine = new FakeEngine();
+  const opened = await openSessionPage(engine);
+  vi.spyOn(window.atlas.pages, "serveApp").mockImplementation(webBridge().pages.serveApp);
+  await opened.user.type(opened.messageBox(), "Find Priya in our CRM{Enter}");
+  const run = await engine.nextRun();
+  await engineDoes(() => {
+    const card = shown(run.sessionId);
+    engine.mcpApps.push(card);
+    engine.mcpAppPages.push(PAGE);
+    engine.publish(run.sessionId, "mcp_app.card", { card, page: PAGE });
+    run.complete("Here's Priya.");
+  });
+
+  const view = await screen.findByRole("group", { name: NAME });
+  expect(await within(view).findByText(APPS_ON_YOUR_COMPUTER)).toBeInTheDocument();
+  expect(within(view).queryByRole("button", { name: "Try again" })).toBeNull();
+  expect(view.querySelector("iframe")).toBeNull();
 });
 
 it("ignores what any other window says", async () => {
