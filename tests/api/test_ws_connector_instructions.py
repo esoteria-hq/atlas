@@ -188,6 +188,31 @@ def test_a_note_saved_then_cleared_mid_chat_is_said_cleared(
     ) in task_note(cleared)
 
 
+def test_a_note_cleared_mid_chat_from_two_is_said_changed_though_the_rest_reads_the_same(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    connect_hubspot()
+    with closing(connect()) as database:
+        connections.save_connection(
+            database, provider="pipedrive", address="rep@acme.com", name="Acme", scopes=(), now=1
+        )
+        connector_instructions.save(database, "pipedrive", "Log every call as an activity.", now=0)
+    save_note(OWNER)
+    fake_openai.fallback_reply("Done.", when=lambda _: True)
+    session_id = rpc.call("session.create")["session_id"]
+    rpc.submit(session_id, "Hi")
+    began = prompt_of(fake_openai.requests[-1])
+    with closing(connect()) as database:
+        connector_instructions.save(database, "pipedrive", "", now=0)
+    rpc.submit(session_id, "Make a deal for Globex")
+
+    assert f"{SECTION}{OWNER_LINE}\n- Pipedrive: Log every call as an activity." in began
+    assert (
+        "[Connector custom instructions changed since this chat began; this replaces the section"
+        f" in your instructions.]\n{SECTION}{OWNER_LINE}"
+    ) in task_note(fake_openai.requests[-1])
+
+
 def test_a_routine_run_follows_the_users_connector_notes(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
     connect_hubspot()
     save_note(OWNER)
