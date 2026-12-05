@@ -13,7 +13,8 @@ What `pyproject.toml` holds the engine to: the import layers, the clock rule (ru
   in `atlas/`. The clocks themselves, where the real time enters as a default a caller replaces,
   are exempt as whole files in `pyproject.toml`; every other real-clock read carries
   `# noqa: TID251 - <why>` on its line (a developer command, a wait paced by something outside,
-  code from before the rule), so RUF100 flags it once the read goes
+  a Trace's times, an operator's date checked against the calendar), so RUF100 flags it once the
+  read goes
   (`docs/adr/2026-11-09-renderer-and-engine-shape-rules.md`).
 
 - The clocks ruff can't name are `scripts/check_clock_reads.py`'s (in `scripts/check

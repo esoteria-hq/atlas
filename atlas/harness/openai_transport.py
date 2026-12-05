@@ -332,7 +332,7 @@ class OpenAITransport:
         ending: traces.CallStatus = "cut"
         failure: tuple[int | None, str | None, str] | None = None
         try:
-            traced = traces.begin(self._database, _sent(body), model=self.model, now=time.time())  # noqa: TID251 - written before the clock rule
+            traced = traces.begin(self._database, _sent(body), model=self.model, now=time.time())  # noqa: TID251 - a Trace's times are the real clock's
             sent = True
             async with asyncio.timeout_at(begin_by := limits.begin_by()):
                 events = await self._client.responses.create(**body, stream=True, timeout=read)
@@ -404,7 +404,7 @@ class OpenAITransport:
                 output=_traced(reply, streamed, thoughts, unavailable=self._unavailable(request)),
                 usage=reply.usage,
                 first_token_at=first_token,
-                now=time.time(),  # noqa: TID251 - written before the clock rule
+                now=time.time(),  # noqa: TID251 - a Trace's times are the real clock's
                 error=failure,
             )
         raise cut_off(failure)

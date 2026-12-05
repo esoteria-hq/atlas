@@ -123,7 +123,7 @@ class Langfuse:
     async def observations(self, trace_id: str) -> list[Json]:
         """A trace's observations as Langfuse filed them (v2: user, session, environment, release,
         token buckets), started within the last day."""
-        now = time.time()  # noqa: TID251 - written before the clock rule
+        now = time.time()  # noqa: TID251 - an outside server's time, read against real time
         answer = await self._request(
             "GET",
             "/api/public/v2/observations",
