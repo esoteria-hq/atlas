@@ -23,6 +23,8 @@ export function screenHandlers(engine: FakeEngine): { [M in ScreenMethod]: Handl
           page_title: null,
           page_url: null,
           held_by: "user",
+          route: "cloud",
+          lifecycle: "ready",
         });
       answer({ holder: "rep", message_id: null });
     },

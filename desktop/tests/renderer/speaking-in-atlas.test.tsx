@@ -405,6 +405,9 @@ describe("whether the window takes the Compose key", () => {
         text: "Using the cloud computer",
         page_title: "Acme pricing",
         page_url: "https://acme.com/pricing",
+        route: "cloud",
+        held_by: "atlas",
+        lifecycle: "ready",
       }),
     );
     expect(compose.takesKey).toBe(true);

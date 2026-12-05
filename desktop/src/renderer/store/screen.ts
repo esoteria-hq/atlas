@@ -6,7 +6,6 @@ import { createContext, use, useEffect } from "react";
 import {
   type BrowserPlace,
   type BrowsingRoute,
-  COMPUTER_ACTIVITIES,
   type ComputerLifecycle,
   type ComputerPresence,
   type ComputerState,
@@ -19,8 +18,7 @@ import { SCREEN_ITEM, type SidePane } from "./side-pane";
 
 const PRESENCE_LASTS_MS = 60_000;
 
-export const asksToTakeOver = (tool: string) =>
-  tool === SCREEN_STEPS.takeOver || tool === "browser_ask_user";
+export const asksToTakeOver = (tool: string) => tool === SCREEN_STEPS.takeOver;
 
 export interface ScreenState {
   /** The session whose cloud computer the Screen shows: the open one, or a helper job's while the
@@ -87,7 +85,7 @@ export interface ScreenDrawing {
 export type HandBackEnding = "done" | "skipped" | "closed";
 
 /** A step Atlas asked the user for on the cloud computer, as its card knows it: `key` names it
- * (a chat's `browser_ask_user` call, a helper job's task id, or a website card the user chose to
+ * (a chat's `RequestTakeOver` call, a helper job's task id, or a website card the user chose to
  * send themselves), on `sessionId`'s computer (the followed one when left out) for `taskId`. */
 export interface AskedStep {
   key: string;
@@ -262,12 +260,6 @@ interface ScreenCore {
   heard: number;
 }
 
-const ACTIVITIES: ReadonlySet<ComputerState> = new Set(COMPUTER_ACTIVITIES);
-
-function isActivity(state: ComputerState): state is Exclude<ComputerState, ComputerLifecycle> {
-  return ACTIVITIES.has(state);
-}
-
 function computerUpdated(
   core: ScreenCore,
   sessionId: string,
@@ -284,14 +276,14 @@ function computerUpdated(
     ...now,
     available: true,
     computer: state,
-    lifecycle: lifecycle ?? (isActivity(state) ? "ready" : state),
+    lifecycle,
     taskId: task_id ?? now.taskId,
     text,
     pageTitle: page_title ?? (task_id != null ? null : now.pageTitle),
     pageUrl: page_url ?? (task_id != null ? null : now.pageUrl),
-    route: route ?? "cloud",
+    route,
     browser: browser ?? now.browser,
-    holder: held_by ?? now.holder,
+    holder: held_by,
     asked: changedTask ? false : now.asked,
     handedBack: changedTask ? false : now.handedBack,
   });

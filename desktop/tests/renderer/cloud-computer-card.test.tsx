@@ -29,7 +29,9 @@ const update = (engine: FakeEngine, run: FakeRun, state: ComputerState, text: st
       text,
       page_title: state === "ready" ? "Acme partner portal" : null,
       page_url: state === "ready" ? "https://portal.acme-example.com/sign-in" : null,
-      ...(state === "ready" ? { held_by: "atlas" as const } : {}),
+      held_by: state === "rep_has_control" ? "user" : "atlas",
+      route: "cloud",
+      lifecycle: state === "rep_has_control" || state === "waiting_for_turn" ? "ready" : state,
     }),
   );
 
@@ -40,9 +42,9 @@ async function askedFor(prompt: string, reason: string, purpose?: string) {
   await update(engine, run, "ready", "Using the cloud computer");
   await engineDoes(() => run.toolComplete("nav", "OpenUrl", true, "Opened the page"));
   await engineDoes(() =>
-    run.toolStart("ask", "browser_ask_user", purpose ? { reason, purpose } : { reason }),
+    run.toolStart("ask", "RequestTakeOver", purpose ? { reason, purpose } : { reason }),
   );
-  await engineDoes(() => run.toolComplete("ask", "browser_ask_user", true, "Asked you"));
+  await engineDoes(() => run.toolComplete("ask", "RequestTakeOver", true, "Asked you"));
   await engineDoes(() => run.complete());
   return asked;
 }

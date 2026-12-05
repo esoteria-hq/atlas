@@ -29,12 +29,19 @@ async function following(read: Partial<ScreenStateResult> = {}) {
   screen.follow("chat");
   await Promise.resolve();
   await Promise.resolve();
+  const READY: ComputerUpdatePayload = {
+    state: "ready",
+    text: "",
+    route: "cloud",
+    held_by: "atlas",
+    lifecycle: "ready",
+  };
   const update = (payload: Partial<ComputerUpdatePayload>) =>
-    told({ session_id: "chat", payload: { state: "ready", text: "", ...payload } });
+    told({ session_id: "chat", payload: { ...READY, ...payload } });
   return { screen, update, browser: () => screen.$screen.get().browser };
 }
 
-it("is the cloud computer until the engine says otherwise, as an engine from before it never does", async () => {
+it("is the cloud computer until the engine says otherwise", async () => {
   const { screen, update, browser } = await following();
   expect(browser()).toBe("cloud_computer");
 

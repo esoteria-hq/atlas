@@ -2237,9 +2237,9 @@ export interface ComputerUpdatePayload {
   page_title?: string | null;
   page_url?: string | null;
   task_id?: string | null;
-  route?: BrowsingRoute;
-  held_by?: HeldBy;
-  lifecycle?: ComputerLifecycle;
+  route: BrowsingRoute;
+  held_by: HeldBy;
+  lifecycle: ComputerLifecycle;
   browser?: BrowserPlace;
 }
 
@@ -5463,7 +5463,7 @@ export interface MemoryForgetParams {
 export interface MemoryMarker {
   id: number;
   topic: string;
-  topics?: string[];
+  topics: string[];
   at: number;
 }
 
