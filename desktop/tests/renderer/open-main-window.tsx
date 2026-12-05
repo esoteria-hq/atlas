@@ -18,7 +18,7 @@ import { type Build, type Served, sourcesFor } from "../../src/renderer/api/sour
 import type { CopyShelf } from "../../src/renderer/api/page-copy";
 import { MainWindow } from "../../src/renderer/app/MainWindow";
 import { WORK } from "../../src/renderer/app/shell/nav";
-import { setPressUndoMs } from "../../src/renderer/store/voice";
+import { setPressUndoMs, UNDO_MS } from "../../src/renderer/store/voice";
 import { FakeEngine } from "./fake-engine";
 import { FakeComputer } from "./fake-grants";
 
@@ -63,6 +63,9 @@ export const main = { atlasReach: new AtlasReach() };
 
 /** A fresh one for each window opened. */
 export const mainWindow = { shown: new FakeWindowShown() };
+
+/** A spoken yes's Undo runs out, on a fake clock: what it held goes. */
+export const undoRunsOut = () => act(() => vi.advanceTimersByTimeAsync(UNDO_MS + 1));
 
 /** The main window was shown (true), or hidden or minimised (false). */
 export function windowShown(shown: boolean): void {

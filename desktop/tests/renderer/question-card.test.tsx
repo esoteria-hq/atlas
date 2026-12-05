@@ -4,7 +4,7 @@ import { expect, it, vi } from "vitest";
 import type { AskedQuestion } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { atlasWork } from "./fake-atlas-work";
-import { openMainWindow, railTo, shownCard, signIn } from "./open-main-window";
+import { openMainWindow, railTo, shownCard, signIn, undoRunsOut } from "./open-main-window";
 
 async function asking(question: AskedQuestion) {
   const engine = new FakeEngine();
@@ -98,7 +98,7 @@ it("off-chat spoken Done keeps its Undo and spoken provenance", async () => {
     await user.click(shown.getByRole("button", { name: "A new list" }));
     await say("Done");
     expect(answers).toEqual([]);
-    await act(() => vi.advanceTimersByTimeAsync(5_100));
+    await undoRunsOut();
     await waitFor(() =>
       expect(answers).toEqual([
         {

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { NotificationTarget, TaskView } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { atlasWork } from "./fake-atlas-work";
-import { openMainWindow, railTo } from "./open-main-window";
+import { openMainWindow, railTo, undoRunsOut } from "./open-main-window";
 
 it("a morning brief Atlas couldn't start sits open on Approvals and tries again", async () => {
   const engine = new FakeEngine();
@@ -360,7 +360,7 @@ it("a stuck card hears its fix and Not now said over the window, as clicked (ESO
   expect(card.getByRole("button", { name: "Try again" })).toBeVisible();
 
   expect((await say("try again")).kind).toBe("acted");
-  await act(() => vi.advanceTimersByTimeAsync(5_100));
+  await undoRunsOut();
 
   await waitFor(() =>
     expect(engine.requests.find((r) => r.method === "task.continue")?.params).toEqual({

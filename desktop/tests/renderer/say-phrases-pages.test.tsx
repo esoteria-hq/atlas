@@ -1,6 +1,6 @@
 // Say phrases on the pages past the Rolodex
 // (docs/adr/2026-10-14-inside-atlas-compose-works-the-page.md).
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WriteUpParts } from "../../src/contract/generated";
 import type { AskChip, PageAnswer, PageRef } from "../../src/renderer/api/page-ask";
@@ -11,12 +11,10 @@ import { connector, FakeConnectors, SHELVES } from "./fake-connectors";
 import { type FakeDocument, FakeDocuments } from "./fake-documents";
 import { FakeEngine } from "./fake-engine";
 import { FakeRoutines } from "./fake-routines";
-import { openMainWindow, railTo, searchTo, statuses } from "./open-main-window";
+import { openMainWindow, railTo, searchTo, statuses, undoRunsOut } from "./open-main-window";
 import { NOW } from "./people-fixtures";
 import { entryOf, pageOf } from "./fake-rolodex-pages";
 import { WEEK } from "./rolodex-week";
-
-const undoRunsOut = () => act(() => vi.advanceTimersByTimeAsync(5_100));
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });

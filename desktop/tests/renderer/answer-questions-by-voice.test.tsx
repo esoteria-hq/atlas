@@ -4,10 +4,8 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { PromptSubmitParams, TaskView } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow, railTo, statuses } from "./open-main-window";
+import { openMainWindow, railTo, statuses, undoRunsOut } from "./open-main-window";
 import { openFromRail, sessionLog } from "./open-session";
-
-const undoRunsOut = () => act(() => vi.advanceTimersByTimeAsync(5_100));
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });

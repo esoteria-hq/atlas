@@ -18,7 +18,14 @@ import {
 } from "../../src/renderer/store/voice";
 import { FakeEngine } from "./fake-engine";
 import { FakeRoutines } from "./fake-routines";
-import { openCard, openMainWindow, openOffer, railTo, rowOf } from "./open-main-window";
+import {
+  openCard,
+  openMainWindow,
+  openOffer,
+  railTo,
+  rowOf,
+  undoRunsOut,
+} from "./open-main-window";
 import { openFromRail } from "./open-session";
 import { brought } from "../../src/renderer/lib/scroll-into-view";
 
@@ -262,7 +269,7 @@ describe("the lit card in view", () => {
     await say("next");
 
     await say("not now");
-    await act(() => vi.advanceTimersByTimeAsync(5_100));
+    await undoRunsOut();
 
     await waitFor(() => expect(showingWords()).toEqual([EMAIL.summary]));
     expect(scrolls()).toEqual([
@@ -469,7 +476,7 @@ describe("a change said to a card Atlas put forward", () => {
       notice: "This one can't be put aside here.",
     });
 
-    await act(() => vi.advanceTimersByTimeAsync(5_100));
+    await undoRunsOut();
     expect(screen.queryByText(/Heard/)).toBeNull();
     expect(screen.getByRole("button", { name: /^Ask Atlas to do it/ })).toBeInTheDocument();
     expect(submitted(engine)).toEqual([]);
