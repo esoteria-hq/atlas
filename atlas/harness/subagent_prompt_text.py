@@ -111,7 +111,7 @@ def staying_safe(names: Collection[str], *, cloud_computer: bool) -> str:
 
 
 # The tools that work an app's own screen: the cloud computer's browser, and the user's computer.
-_WORKS_A_SCREEN = frozenset({"ClickElement", "ClickInMacApp"})
+_WORKS_A_SCREEN = frozenset({"ClickElement", "ClickInComputerApp"})
 
 
 def no_drafts(names: Collection[str]) -> str:

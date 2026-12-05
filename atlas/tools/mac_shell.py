@@ -11,13 +11,13 @@ import json
 
 from atlas import files_computer
 from atlas.connector_tiles import mac_app_tile
-from atlas.devices.devices import Answered, Devices
+from atlas.devices.devices import Devices
 from atlas.store import mac_execution
 from atlas.tools.action_cards import ActionCard, Call, Line
 from atlas.tools.action_decision.floor import COMPUTER_COMMAND_REFUSED, computer_command_refusal
 from atlas.tools.arguments import count, text
 from atlas.tools.computer_commands import COMMANDS, RUN_COMPUTER_COMMAND, chosen_computer
-from atlas.tools.on_the_mac import ask_mac, used_last
+from atlas.tools.on_the_mac import ask_mac, on_mac, used_last
 from atlas.tools.registry import (
     AsItRuns,
     Effects,
@@ -102,7 +102,7 @@ async def run_computer_command(args: JsonObject, context: ToolContext) -> str:
         happened = f" (exit {ran['exit_code']})"
     return json.dumps(
         {
-            **_on(answered),
+            **on_mac(answered),
             **result,
             "job_id": ran["job_id"],
             "message": f"Ran {named} on {answered.device_name}{happened}.",
@@ -133,7 +133,7 @@ async def check_computer_command(args: JsonObject, context: ToolContext) -> str:
     state = "still running" if job["running"] else f"ended (exit {job['exit_code']})"
     return json.dumps(
         {
-            **_on(answered),
+            **on_mac(answered),
             **_shown(context, f"job {job_id}", job),
             "message": f"Job {job_id} on {answered.device_name} is {state}.",
         },
@@ -160,18 +160,12 @@ async def stop_computer_command(args: JsonObject, context: ToolContext) -> str:
         return answered
     return json.dumps(
         {
-            **_on(answered),
+            **on_mac(answered),
             **_shown(context, f"job {job_id}", answered.result),
             "message": f"Stopped job {job_id} on {answered.device_name}.",
         },
         ensure_ascii=False,
     )
-
-
-def _on(answered: Answered) -> dict[str, str]:
-    """The computer a command ran on, as its result names it: `computer`, never `mac`, since a
-    Windows PC runs them too, and its `machineId`, which the next call passes to stay on it."""
-    return {"computer": answered.device_name, "machineId": answered.device_id}
 
 
 def _shown(context: ToolContext, label: str, ran: JsonObject) -> JsonObject:

@@ -59,7 +59,7 @@ def test_projects_reads_the_project_folders_on_the_mac_with_their_repositories(
 
     said = output(fake_openai, "projects")
     assert (ask["method"], ask["params"]) == ("coding.projects", {})
-    assert said["mac"] == "Rowan's MacBook Pro" and said["machineId"] == "mac-1"
+    assert said["computer"] == "Rowan's MacBook Pro" and said["machineId"] == "mac-1"
     assert said["project_folders"] == [
         {"name": "billing", "path": "~/code/billing", "branch": "main", "repo": "esoteria/billing"},
         {"name": "notes", "path": "~/code/notes", "branch": None, "origin": "not on GitHub"},
