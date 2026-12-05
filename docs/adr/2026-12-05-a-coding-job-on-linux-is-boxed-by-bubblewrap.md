@@ -101,7 +101,7 @@ rules do. The Linux box is shaped around that.
   "Install bubblewrap with your package manager". For one installed but refused: "This computer
   has bubblewrap, but the system wouldn't let it make the box a coding job runs in (<what
   bubblewrap said>), so the job didn't start."
-- **The box port is a boxed command or a refusal** (`JobBox` in `jobs.ts`). Before, a port that
+- **The box port is a boxed command or a refusal** (`JobBox` in `job-box.ts`). Before, a port that
   returned nothing ran the job unboxed, which on the Mac happened with no sandbox-exec. Now the
   Mac with no sandbox-exec refuses the job too: "This Mac has no sandbox-exec to seal a coding job
   in, so the job didn't start." Only a test leaves the port out. A follow-up that starts an ended

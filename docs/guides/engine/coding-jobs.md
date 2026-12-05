@@ -341,7 +341,7 @@ The network stays. A Project folder's git folder is a throwaway folder with `obj
 `logs` bound back writable and the rest read-only (`projectGit`), so nothing git outside the box
 runs or follows can be written there; deleting a branch or tag, renaming a branch and `gc` fail in
 the box. A pid namespace holds everything the job starts, so its Stop needs no stray hunt
-(`JobBox.holdsAll`). No bubblewrap, or one the system won't let make a box (`bubblewrap.ts`),
+(`job-box.ts`, `JobBox.holdsAll`). No bubblewrap, or one the system won't let make a box (`bubblewrap.ts`),
 refuses the job before anything is made, naming the install command for the user's Linux.
 
 **Secrets.** A saved secret reaches a job only by name: `secret_names` on the launch, for
