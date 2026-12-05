@@ -5,8 +5,6 @@
 // (its /health takes the key, its floor takes this app) before client.json changes; this computer's
 // own client.json is set aside in client-here.json meanwhile and put back by Use this Mac. Nothing
 // here moves or deletes the user's data on either computer: only which one the app connects to.
-import { existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
 import { clientHeaders, DESKTOP_VERSION, isDesktopVersion } from "../shared/client-version";
 import { isRecord, readJson } from "../shared/narrow";
 import { verdictOf } from "../shared/sign-in-verdict";
@@ -18,8 +16,14 @@ import {
 } from "../shared/where-atlas-runs";
 import { whereAtlasRunsEdge } from "../preload/edges/where-atlas-runs";
 import { answer } from "./answer";
-import { atlasHome } from "./atlas-home";
-import { CLIENT_FILE, type Connection, readConnection } from "./connection";
+import {
+  CLIENT_FILE,
+  CLIENT_HERE_FILE,
+  type Connection,
+  readConnection,
+  restoreThisComputer,
+  switchConnection,
+} from "./connection";
 import { versionLess } from "./updater";
 
 const CODE_PREFIX = "atlas1_";
@@ -52,13 +56,6 @@ function readCode(text: string): Connection | null {
   if (typeof serverUrl !== "string" || !/^https?:\/\/[^/\s]/.test(serverUrl)) return null;
   if (typeof token !== "string" || !token) return null;
   return { serverUrl: serverUrl.replace(/\/+$/, ""), token, selfHosted: true };
-}
-
-function writeClient(path: string, connection: Connection): void {
-  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-  const fields = { server_url: connection.serverUrl, token: connection.token, self_hosted: true };
-  writeFileSync(path + ".next", JSON.stringify(fields, null, 2), { mode: 0o600 });
-  renameSync(path + ".next", path);
 }
 
 export function whereAtlasRuns(ports: WhereAtlasRunsPorts) {
@@ -124,18 +121,14 @@ export function whereAtlasRuns(ports: WhereAtlasRunsPorts) {
       if (checked.refused !== null)
         return { ok: false, why: checked.refused, address: server.serverUrl };
       const now = readConnection(ports.clientFile);
-      if (now && onThisComputer(now.serverUrl)) renameSync(ports.clientFile, ports.clientHereFile);
-      writeClient(ports.clientFile, server);
+      const setAside = !!now && onThisComputer(now.serverUrl);
+      switchConnection(server, setAside, ports.clientFile, ports.clientHereFile);
       return { ok: true };
     },
     /** Puts this computer's own Atlas back as the one the app connects to; "none-here" when none
      * was set aside, and nothing changes (the window then sets Atlas up here). */
-    switchToThisComputer: (): "switched" | "none-here" => {
-      if (!existsSync(ports.clientHereFile) || !readConnection(ports.clientHereFile))
-        return "none-here";
-      renameSync(ports.clientHereFile, ports.clientFile);
-      return "switched";
-    },
+    switchToThisComputer: (): "switched" | "none-here" =>
+      restoreThisComputer(ports.clientFile, ports.clientHereFile) ? "switched" : "none-here",
   };
 }
 
@@ -143,7 +136,7 @@ export function whereAtlasRuns(ports: WhereAtlasRunsPorts) {
 export function answerWhereAtlasRuns(): void {
   const runs = whereAtlasRuns({
     clientFile: CLIENT_FILE,
-    clientHereFile: join(atlasHome(), "client-here.json"),
+    clientHereFile: CLIENT_HERE_FILE,
     fetch: (url, init) => fetch(url, init),
   });
   answer(whereAtlasRunsEdge, {

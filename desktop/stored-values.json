@@ -156,6 +156,12 @@
       "what": "~/.atlas: the server and this computer's token."
     },
     {
+      "key": "client-here.json",
+      "in": "file",
+      "owner": "src/main/connection.ts",
+      "what": "~/.atlas: this computer's own client.json, set aside while the app uses Atlas on another computer."
+    },
+    {
       "key": "device.json",
       "in": "file",
       "owner": "src/main/device/this-device.ts",

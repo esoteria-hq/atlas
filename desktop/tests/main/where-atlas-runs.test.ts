@@ -1,7 +1,7 @@
 // Where Atlas runs, as main switches it: a connect code is checked against the Atlas it names
 // before client.json changes, this computer's own client.json is set aside and put back, and a
 // code that is wrong or out of reach changes nothing.
-import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -58,6 +58,7 @@ function world({
   return {
     runs,
     asked,
+    clientFile,
     client: () => read(clientFile),
     clientHere: () => read(clientHereFile),
     clientMode: () => statSync(clientFile).mode & 0o777,
@@ -99,6 +100,16 @@ describe("connecting to Atlas on another computer", () => {
     expect(await at.runs.connect(MAC_MINI_CODE)).toEqual({ ok: true });
 
     expect(at.client()).toMatchObject({ server_url: "http://100.64.0.9:8700" });
+    expect(at.clientHere()).toBeNull();
+  });
+
+  it("leaves this computer's client.json in place when the new one can't be written", async () => {
+    const at = world({ client: THIS_COMPUTER, engines: MAC_MINI });
+    mkdirSync(`${at.clientFile}.next`);
+
+    await expect(at.runs.connect(MAC_MINI_CODE)).rejects.toThrow();
+
+    expect(at.client()).toEqual(THIS_COMPUTER);
     expect(at.clientHere()).toBeNull();
   });
 
