@@ -1,8 +1,24 @@
+import asyncio
+import sqlite3
+from collections.abc import Callable
 from pathlib import Path
+from types import SimpleNamespace
+from typing import NoReturn, cast
 
 import pytest
 
-from atlas.paths import atlas_home, database, install_log, rolodex_dir, service_logs_dir
+from atlas import config, trace_profiles
+from atlas.integrations.cloud_computer_answers import CloudComputerError
+from atlas.paths import (
+    atlas_home,
+    config_file,
+    database,
+    install_log,
+    rolodex_dir,
+    service_logs_dir,
+)
+from atlas.tools import skill_sources
+from atlas.tools.registry import ToolContext
 
 
 def test_atlas_home_is_the_isolated_home_during_tests(isolated_home: Path) -> None:
@@ -43,3 +59,65 @@ def test_the_installers_log_is_read_only_beside_a_checkout_the_installer_set_up(
     assert install_log(code) is None, "a developer's checkout has no installer's log"
     (tmp_path / "atlas" / ".atlas-install").touch()
     assert install_log(code) == tmp_path / "atlas" / "install.log"
+
+
+def test_a_skill_folder_config_yaml_names_is_under_the_users_home_or_the_profiles(
+    isolated_home: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    config_file().write_text("skills:\n  external_dirs: [~/mine, kept, /elsewhere/skills]\n")
+
+    assert config.skill_roots() == (
+        tmp_path / "home" / "mine",
+        isolated_home / "kept",
+        Path("/elsewhere/skills"),
+    )
+
+
+def test_an_admins_trace_reads_each_profile_under_the_servers_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "profiles"
+    for rep in ("ed", "dana"):
+        (root / rep / ".atlas").mkdir(parents=True)
+        sqlite3.connect(root / rep / ".atlas" / "atlas.db").close()
+    (root / "fay").mkdir()
+    monkeypatch.setattr(trace_profiles, "langfuse_settings", lambda path: path)
+
+    with trace_profiles.opened(rep=None, every=True, root=root) as every:
+        assert [profile.name for profile in every] == ["dana", "ed"]
+    with trace_profiles.opened(rep="ed", every=False, root=root) as one:
+        assert [profile.name for profile in one] == ["ed"]
+    with (
+        pytest.raises(trace_profiles.NoProfile),
+        trace_profiles.opened(rep="fay", every=False, root=root),
+    ):
+        pass
+    assert trace_profiles.langfuse("ed", root=root) == root / "ed" / ".atlas" / "config.yaml"
+
+
+def test_a_checkouts_skills_are_looked_for_in_its_three_skill_folders(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    searched: list[str] = []
+
+    def search(_computer: object, root: str, *_: object, **__: object) -> NoReturn:
+        searched.append(root)
+        raise CloudComputerError("no such folder")
+
+    async def ask(_context: object, call: Callable[[object, object], object]) -> object:
+        return call(None, None)
+
+    monkeypatch.setattr(skill_sources, "authorized_roots", lambda _: [("checkout-1", "/work/repo")])
+    monkeypatch.setattr(skill_sources, "whole_cloud_computer", lambda _: object())
+    monkeypatch.setattr(skill_sources.cloud_computer_files, "search_files", search)
+    monkeypatch.setattr(skill_sources, "ask_whole_cloud_computer", ask)
+    context = SimpleNamespace(skill_refresh={}, skill_roots=[], cloud_computer=None)
+
+    asyncio.run(skill_sources.refresh(cast(ToolContext, context)))
+
+    assert searched == [
+        "/work/repo/skills",
+        "/work/repo/.atlas/skills",
+        "/work/repo/.agents/skills",
+    ]
