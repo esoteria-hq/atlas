@@ -1,5 +1,5 @@
 {
-  "sync": "efbc7273dc46cc2528827871d87164c53a2be424",
+  "sync": "a81c394e5b12561b6fb6bb648317ca071b636ae1",
   "skill": "formal-wake-ups",
   "covers": {
     "atlas/proactive/next_check_wakes.py": {
@@ -14,14 +14,14 @@
       "behind_the_user": "e66b507426ece06b",
       "cut_away": "6473d4da834367a6",
       "leaving": "8ffc1cafd0d22bfe",
-      "hand_back": "32f1bfb1b991dbb4",
+      "hand_back": "2ed09917cc48cf5e",
       "hand_back_left": "5ce4bf957f291b66"
     },
     "atlas/store/next_checks.py": {
       "observation": "ac7a54165f226693",
       "current": "edb186c5946dd5ca",
       "no_longer_due": "44c9f29f97d97c37",
-      "completed": "214323dde8adce13",
+      "completed": "835ab9c39b4dbc00",
       "failed": "df80af1da7c28687",
       "stopped_by_user": "50513d17459c22e2",
       "stopped_with": "ab7d942774ba07a3",
