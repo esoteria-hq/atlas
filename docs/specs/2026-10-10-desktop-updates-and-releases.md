@@ -167,12 +167,14 @@ The base maps to `stable/darwin/universal`, `stable/linux/x64`, `stable/linux/ar
 `stable/win32/x64` and `stable/win32/arm64`. Each gets `latest-mac.yml`, `latest-linux.yml`, `latest-linux-arm64.yml`
 or `latest.yml`. An update payload is named by version, platform and architecture alone
 (`Atlas-X.Y.Z-win32-x64.exe`, `scripts/release-artifacts.mjs`), and the Mac zip and the Windows
-installer each have a `.blockmap` beside them, so an update downloads only the blocks that changed:
-electron-updater fetches the running version's blockmap by the new payload's name with the
-running version in place of the new one, so a commit in the name would make it ask for a file no
-release published and download the whole update. The commit stays in the manifest
-(`releaseName`), the package and the Mac DMG's name. An AppImage carries its blockmap inside it.
-A Mac's first update after the DMG downloads whole, as electron-updater keeps no zip until it has
+installer each have a `.blockmap` beside them, so an update downloads only the blocks that changed.
+For the running version's blocks electron-updater reads the blockmap it saved when it last tried a
+partial download, and only when it saved none fetches it by the new payload's name with the
+running version in place of the new one. With a commit in the name that file would exist in no
+release, so the first update after a Windows install, and a Mac's first two, would download
+whole. The commit stays in the manifest (`releaseName`), the package and the Mac DMG's name. An
+AppImage carries its blockmap inside it, so its name doesn't matter here. A Mac's first update
+after the DMG downloads whole whatever the names, as electron-updater keeps no zip until it has
 updated once; Windows keeps its installer from the start. Macs update from the zip, so
 `latest-mac.yml` lists the zip alone: the DMG is signed, then notarized by Apple and its ticket
 stapled in after the build, which changes its bytes, and `release.json` names it with its digest

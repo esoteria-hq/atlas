@@ -137,8 +137,9 @@ def test_an_update_finds_the_running_versions_blockmap_where_electron_updater_as
     tmp_path: Path, build: str
 ) -> None:
     """A Mac or Windows update downloads only the blocks that changed, given the running
-    version's blockmap; without it electron-updater downloads the whole update. (An AppImage
-    carries its own blockmap inside it.)"""
+    version's blockmap. When it saved none from an earlier update, electron-updater fetches it
+    from the feed, and without it downloads the whole update. (An AppImage carries its own
+    blockmap inside it.)"""
     target = TARGETS[build]
     feed = tmp_path / "feed"
     for version, commit in (("0.5.0", COMMIT), ("0.5.1", "b" * 40)):
@@ -584,8 +585,8 @@ def test_a_linux_feed_published_to_a_folder_carries_its_signature_beside_it(
     RELEASE_KEY.public_key().verify(signature, feed)
     assert sorted(path.name for path in published.iterdir()) == sorted(
         [
-            f"Atlas-0.5.0-{COMMIT[:12]}-linux-x64.AppImage",
-            f"Atlas-0.5.0-{COMMIT[:12]}-linux-x64.AppImage.blockmap",
+            "Atlas-0.5.0-linux-x64.AppImage",
+            "Atlas-0.5.0-linux-x64.AppImage.blockmap",
             "Atlas-latest.AppImage",
             "latest-linux.yml",
             "latest-linux.yml.sig",
