@@ -1,4 +1,4 @@
-"""The Windows installer's test computer (tests/scripts/test_install_ps1.py): scripts/install.ps1
+"""The Windows installer's test computer (tests/scripts/test_install_ps1*.py): scripts/install.ps1
 run by Windows PowerShell 5.1 as the app runs it (-File) or as a person pastes it (iex), in a home
 of its own. uv, the engine
 (`atlas`), Atlas's Chrome's service, schtasks and Chrome are stand-ins that record how they were
@@ -23,6 +23,8 @@ from tests.waits import HANG_GUARD
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "install.ps1"
 PARTS = SCRIPT.parent / "install-windows"
 CHROME_VERSION = "158.0.8127.88"
+# install.ps1's steps, in the order it loads them.
+STEPS = ["common", "system", "code", "profile", "tasks", "chrome", "main"]
 GIT_VERSION = "2.56.1"
 
 # Runs FAKES\<its own name>.py with the same arguments, under FAKE_PYTHON, and exits with its code.
@@ -395,6 +397,11 @@ def github(
         yield seen
     finally:
         server.shutdown()
+
+
+def lines(output: str) -> list[list[str]]:
+    """install.ps1's -Machine lines, each split into its fields."""
+    return [line.split("\t") for line in output.splitlines()]
 
 
 def call(part: str, command: str) -> str:
