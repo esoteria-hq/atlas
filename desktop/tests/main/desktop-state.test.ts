@@ -16,10 +16,14 @@ import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   pressesTaught,
+  readAudioPreferences,
+  readCapsuleInRecordings,
   readDesktopState,
   readFoldersAsked,
   readKeyChoices,
+  readOpenAtLoginSet,
   readPressesTaught,
+  readSounds,
   writeDesktopState,
   writeFoldersAsked,
   writeKeyChoices,
@@ -33,6 +37,27 @@ const THIS_COMPUTERS_KEYS = defaultKeys(process.platform);
 
 const fresh = () =>
   join(mkdtempSync(join(tmpdir(), "atlas-state-")), ".atlas", "desktop-state.json");
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Settings a user changed from their defaults, as the file keeps them. */
+const KEPT = {
+  onboarded: true,
+  grants_seen: ["mic"],
+  sounds: false,
+  capsule_in_recordings: true,
+  open_at_login_set: true,
+  audio: { microphones: [{ kind: "device", name: "Desk mic" }, { kind: "system" }], meetings: [] },
+};
+const KEPT_READ = [{ onboarded: true, grantsSeen: ["mic"] }, false, true, true, KEPT.audio];
+const readsOfKept = (path: string): Promise<unknown[]> =>
+  Promise.all([
+    readDesktopState(path),
+    readSounds(path),
+    readCapsuleInRecordings(path),
+    readOpenAtLoginSet(path),
+    readAudioPreferences(path),
+  ]);
 
 describe("the desktop's own state", () => {
   it("a computer with nothing remembered hasn't onboarded", () => {
@@ -174,6 +199,19 @@ describe("the desktop's own state", () => {
         expect(readdirSync(dirname(path))).toEqual(["desktop-state.json"]);
       });
 
+      it("a setting read waits for the program to let go, and answers what the file keeps", async () => {
+        const path = fresh();
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, JSON.stringify(KEPT));
+        const { done } = await hold(path, 1_000);
+
+        const reads = readsOfKept(path);
+        expect(await Promise.race([reads, pause(500).then(() => "waiting")])).toBe("waiting");
+
+        await done;
+        expect(await reads).toEqual(KEPT_READ);
+      });
+
       it("a read of the keys gives none, not the defaults", async () => {
         const path = fresh();
         writeKeyChoices({ ...THIS_COMPUTERS_KEYS, composeMode: "tap" }, path);
@@ -184,6 +222,46 @@ describe("the desktop's own state", () => {
         await done;
         expect(readKeyChoices(path)).toEqual({ ...THIS_COMPUTERS_KEYS, composeMode: "tap" });
       });
+    },
+  );
+
+  // Live on the Windows dev VM (PR #109, left for later): a relaunch while another program held
+  // the file opened on onboarding, and Sounds, the capsule in recordings and the microphone order
+  // read as their defaults, until the next launch or visit.
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "a setting read from a file it can't read waits for it, and answers what it keeps",
+    async () => {
+      const path = fresh();
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, JSON.stringify(KEPT));
+      chmodSync(path, 0o000);
+      let reads: Promise<unknown[]>;
+      try {
+        reads = readsOfKept(path);
+        expect(await Promise.race([reads, pause(600).then(() => "waiting")])).toBe("waiting");
+      } finally {
+        chmodSync(path, 0o600);
+      }
+      expect(await reads).toEqual(KEPT_READ);
+    },
+  );
+
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "a setting read from a file it can't read, once read or saved this launch, answers that",
+    async () => {
+      const path = fresh();
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, JSON.stringify({ ...KEPT, sounds: true }));
+      await readsOfKept(path);
+      writeSounds(false, path);
+      chmodSync(path, 0o000);
+      try {
+        expect(await Promise.race([readsOfKept(path), pause(600).then(() => "waiting")])).toEqual(
+          KEPT_READ,
+        );
+      } finally {
+        chmodSync(path, 0o600);
+      }
     },
   );
 
