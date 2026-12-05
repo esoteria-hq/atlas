@@ -128,13 +128,34 @@ describe("Marketing's Going out", () => {
     expect(boardShelves(emptyReads("marketing")).goingOut).toEqual([]);
   });
 
-  it("lists a publishing card waiting on the user's yes on Marketing's page", async () => {
+  it("lists the publishing cards waiting on the user's yes that Needs you doesn't show", async () => {
+    const engine = engineWith();
+    const posts = ["the winter launch is live", "the spring sale", "a new hire"].map((what, i) =>
+      card(`buffer-post-${i}`, {
+        kind: "tool.action",
+        summary: `Post to Buffer: ${what}`,
+        area: "marketing",
+      }),
+    );
+    for (const post of posts) engine.cards.set(post.id, structuredClone(post));
+    await open(engine, "Marketing");
+    const going = await screen.findByRole("region", { name: /^Going out/ });
+    const needs = screen.getByRole("region", { name: /^Needs you/ });
+    const names = (region: HTMLElement) =>
+      within(region)
+        .getAllByRole("button", { name: /^Post to Buffer/ })
+        .map((b) => b.textContent);
+    const shown = names(needs);
+    expect(shown).toHaveLength(2);
+    expect(names(going)).toHaveLength(1);
+    expect(names(going).filter((name) => shown.includes(name))).toEqual([]);
+  });
+
+  it("draws nothing when Needs you already shows every card going out", async () => {
     const engine = engineWith();
     engine.cards.set(BUFFER_POST.id, structuredClone(BUFFER_POST));
     await open(engine, "Marketing");
-    const going = await screen.findByRole("region", { name: /^Going out/ });
-    expect(
-      within(going).getByRole("button", { name: "Post to Buffer: the winter launch is live" }),
-    ).toBeVisible();
+    await screen.findByRole("region", { name: /^Needs you/ });
+    expect(screen.queryByRole("region", { name: /^Going out/ })).toBeNull();
   });
 });
