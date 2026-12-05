@@ -8,6 +8,7 @@ import json
 from atlas import home_paths
 from atlas.connections import file_sources
 from atlas.integrations.cloud_computer import Asker, CloudComputer, CloudComputerError
+from atlas.integrations.cloud_computer_answers import NameTaken
 from atlas.integrations.cloud_computer_config import cloud_computer_configured
 from atlas.integrations.cloud_computer_files import upload_pieces
 from atlas.store.published_files import normal_path
@@ -78,9 +79,8 @@ async def upload_to_cloud_computer(
                     path, content, lambda body: computer.files("upload", body, asker)
                 )
                 return path
-            except CloudComputerError as error:
-                if "already there" not in str(error):
-                    raise
+            except NameTaken:
+                continue
         raise CloudComputerError(
             f"{folder}/ already holds {name} and {_MOST_NAMES - 1} copies of it."
         )

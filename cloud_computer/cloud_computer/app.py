@@ -38,6 +38,7 @@ from cloud_computer.contracts import (
     FileRequest,
     ManagedCommand,
     ManagedRunRequest,
+    NameTakenRefusal,
     Parked,
     ParkedRequest,
     ParkRequest,
@@ -54,7 +55,7 @@ from cloud_computer.dock import DockApp, front_chrome
 from cloud_computer.feed_network import FeedNetwork
 from cloud_computer.feed_routes import add_feed_routes
 from cloud_computer.file_holds import FileHolds
-from cloud_computer.files import FileRefusal
+from cloud_computer.files import FileRefusal, NameTaken
 from cloud_computer.guard import BUSY, REP_HAS_CONTROL, add_guard, refusal_of
 from cloud_computer.idle_closing import ON_THIS_COMPUTER, IdleClosing
 from cloud_computer.idle_sleep_routes import add_idle_sleep_routes
@@ -333,7 +334,8 @@ def _error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(FileRefusal)
     async def file_refused(_: Request, error: FileRefusal) -> Response:
-        return JSONResponse(Refusal(error=str(error)).model_dump(), status_code=error.status)
+        refusal = NameTakenRefusal if isinstance(error, NameTaken) else Refusal
+        return JSONResponse(refusal(error=str(error)).model_dump(), status_code=error.status)
 
 
 def _parked_routes(app: FastAPI, service: _Service) -> None:

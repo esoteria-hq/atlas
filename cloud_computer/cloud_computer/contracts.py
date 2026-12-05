@@ -510,6 +510,14 @@ class FilledFieldsRefusal(Refusal):
     fields: Literal["filled"] = "filled"
 
 
+class NameTakenRefusal(Refusal):
+    """An upload refused because a file already has its path, told apart from the other
+    refusals so the engine can try the next name. An engine on 0.1.10 reads it by its words
+    ("is already there"), which the service keeps."""
+
+    name: Literal["taken"] = "taken"
+
+
 class Busy(Refusal):
     """Another session holds the browser: ask again, keeping your place in line."""
 
