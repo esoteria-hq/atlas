@@ -193,7 +193,7 @@ CLOSE = McpVendor(
 
 
 def _folk_current_user(user: VendorUser, credits: float) -> Json:
-    """As folk's `folk_get_current_user` answers (developer.folk.app/mcp/tools, 2026-10-12: the
+    """As folk's `folk_get_current_user` answers (developer.folk.app/mcp/tools: the
     user's id, email and fullName), wrapped in `data` as folk's `GET /v1/users/me` is: one id per
     workspace user."""
     return {
