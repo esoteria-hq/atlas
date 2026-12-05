@@ -99,10 +99,10 @@ function AreaPage({ area }: { area: Area }) {
   const acts = view.acts.slice(0, MOST_DONE);
   const moves = nextFor(area, suggestionsRead.data ?? [], view.starters);
   const openings = [moves.opening, ...moves.waiting].filter((one) => one !== null);
-  const [now] = useState(() => Date.now());
+  const [visitStartedAt] = useState(() => Date.now());
   const starterNew = useStarterNew(
     view.starters.map((s) => s.id),
-    now,
+    visitStartedAt,
   );
   const ordered = orderStarters(view.starters, {
     pinned: pins.pinned,

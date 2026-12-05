@@ -86,7 +86,7 @@ const write = (queries: QueryClient, edit: (set: SeenStarters | null) => SeenSta
 /** Which of the starters listed now are new; listing them records them. */
 export function useStarterNew(
   ids: readonly string[],
-  now: number,
+  visitStartedAt: number,
 ): { isNew: (id: string) => boolean; opened: (id: string) => void } {
   const queries = useQueryClient();
   const read = useQuery(seenStartersQuery());
@@ -97,7 +97,7 @@ export function useStarterNew(
     write(queries, (was) => noteListed(was, listed ? listed.split("\n") : [], Date.now()));
   }, [queries, listed, read.isFetched]);
   return {
-    isNew: (id) => isNewStarter(set, id, now),
+    isNew: (id) => isNewStarter(set, id, visitStartedAt),
     opened: (id) => write(queries, (was) => markOpened(was, id)),
   };
 }
