@@ -109,7 +109,6 @@ def test_a_topic_file_named_only_outside_a_guide_is_still_unnamed(tmp_path: Path
 
 
 def test_a_change_reads_only_its_own_files_for_their_references(tmp_path: Path) -> None:
-    # The push's docs check (scripts/check changed): a file the change left alone isn't read.
     left = write(tmp_path, "notes/left.md", "See docs/adr/2026-10-09-gone.md.\n")
     changed = write(tmp_path, "notes/changed.md", "See docs/adr/2026-10-09-also-gone.md.\n")
 
@@ -121,7 +120,6 @@ def test_a_change_reads_only_its_own_files_for_their_references(tmp_path: Path) 
 def test_a_change_that_removes_an_adr_reads_every_file_for_references_to_it(
     tmp_path: Path,
 ) -> None:
-    # The file the change left alone still points at the ADR the change took away.
     left = write(tmp_path, "notes/left.md", "See docs/adr/2026-10-09-gone.md.\n")
 
     assert changed_problems(tmp_path, [left], ["docs/adr/2026-10-09-gone.md"]) == [

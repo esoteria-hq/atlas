@@ -1,8 +1,5 @@
-"""The logs of the engine and Atlas's Chrome where scripts/install.sh keeps them (a Mac's
-~/Library/Logs/Atlas, and Linux's install folder without systemd) stay within a cap however much
-they say: launchd and the installer's own processes never rotate a log, and systemd's journal
-needs no help. The test computer is install_harness.py's; its engine and Chrome stand-ins say
-LOUD bytes, then their last line."""
+"""The logs where scripts/install.sh keeps them stay within a cap: launchd and the installer's
+own processes never rotate a log."""
 
 import os
 import plistlib
@@ -18,7 +15,6 @@ from tests.scripts.install_harness import CHROME_LABEL, MAC_LABEL, Computer, com
 from tests.waits import until
 
 MB = 1024 * 1024
-# Each service's log and the old ones it keeps take at most this much.
 CAP = 20 * MB
 SAID = 50 * MB
 
@@ -28,7 +24,6 @@ def logs_of(folder: Path, name: str) -> list[Path]:
 
 
 def said_it_all(log: Path) -> bool:
-    # The writer can move the log aside between a look and a read: not yet, then.
     try:
         return log.read_bytes().endswith(b"its last line\n")
     except FileNotFoundError:
@@ -47,7 +42,6 @@ def assert_capped(folder: Path, name: str) -> None:
 
 @pytest.fixture
 def linux(tmp_path: Path) -> Iterator[Computer]:
-    """A Linux computer whose systemctl finds no systemd, so the installer runs Atlas itself."""
     machine = computer(tmp_path)
     machine.env["NO_SYSTEMD"] = "1"
     yield machine

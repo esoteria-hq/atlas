@@ -43,6 +43,5 @@ def test_a_build_without_the_release_signing_is_atlas_dev() -> None:
 
 
 def test_packaging_names_no_app_id_of_its_own() -> None:
-    """An app ID written into packaging would give every build it, a test build's included."""
     packaging = (ROOT / "scripts" / "package-desktop.mjs").read_text()
     assert "ai.esoteria.atlas" not in packaging

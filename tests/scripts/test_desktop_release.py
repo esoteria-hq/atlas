@@ -1,7 +1,5 @@
-"""A desktop promotion rejects partial builds, corrupt payloads and Linux feeds Esoteria's release
-key didn't sign before publishing anything, and writes each always-newest download (the Mac's DMG,
-each Linux AppImage, Windows's installer) last, to the release bucket or to a folder laid out as
-the bucket is."""
+"""A desktop promotion rejects partial builds, corrupt payloads and unsigned Linux feeds, and
+writes each always-newest download last."""
 
 import base64
 import functools
@@ -23,7 +21,6 @@ from tests.waits import HANG_GUARD
 
 ROOT = Path(__file__).resolve().parents[2]
 COMMIT = "a" * 40
-# A throwaway release key, which the release's key file names in every test here.
 RELEASE_KEY = Ed25519PrivateKey.generate()
 
 
@@ -65,7 +62,6 @@ def _node(script: str) -> object:
 
 @functools.cache
 def _names(version: str, commit: str) -> dict[str, dict[str, str]]:
-    """Each target's file names as scripts/package-desktop.mjs has electron-builder give them."""
     module = (ROOT / "scripts" / "release-artifacts.mjs").as_uri()
     builds = [
         {"version": version, "commit": commit, "platform": t.platform, "arch": t.arch}
@@ -83,10 +79,6 @@ def _name(template: str, ending: str) -> str:
 
 
 def staged(root: Path, version: str = "0.5.0", commit: str = COMMIT) -> None:
-    """A release as the build leaves it: each update payload in its channel manifest with its
-    blockmap, and the Mac's DMG, stapled after the build, named with its digest in release.json.
-    The Linux AppImages are release builds with no code signature, as Linux has none; the Windows
-    installer is signed."""
     root.mkdir(parents=True, exist_ok=True)
     package = f"signed-package-fixture {version}".encode()
     for build, target in TARGETS.items():
@@ -118,8 +110,7 @@ def staged(root: Path, version: str = "0.5.0", commit: str = COMMIT) -> None:
 
 
 def _old_blockmap(update: str, running: str, newest: str) -> str:
-    """The address electron-updater fetches the running version's blockmap from, by its own code,
-    to download only the blocks of `update` that changed."""
+    """The address electron-updater fetches the running version's blockmap from, by its own code."""
     provider = "./node_modules/electron-updater/out/providers/Provider.js"
     asked = _node(
         "import {createRequire} from 'node:module';"
@@ -136,10 +127,6 @@ def _old_blockmap(update: str, running: str, newest: str) -> str:
 def test_an_update_finds_the_running_versions_blockmap_where_electron_updater_asks(
     tmp_path: Path, build: str
 ) -> None:
-    """A Mac or Windows update downloads only the blocks that changed, given the running
-    version's blockmap. When it saved none from an earlier update, electron-updater fetches it
-    from the feed, and without it downloads the whole update. (An AppImage carries its own
-    blockmap inside it.)"""
     target = TARGETS[build]
     feed = tmp_path / "feed"
     for version, commit in (("0.5.0", COMMIT), ("0.5.1", "b" * 40)):
@@ -161,7 +148,7 @@ def test_an_update_finds_the_running_versions_blockmap_where_electron_updater_as
 def test_complete_release_orders_all_payloads_before_channel_manifests(tmp_path: Path) -> None:
     staged(tmp_path)
     plan = plan_release(tmp_path, COMMIT, tuple(TARGETS.values()))
-    assert len(plan.payloads) == 11  # each update or installer with its blockmap, and the DMG
+    assert len(plan.payloads) == 11
     assert len(plan.manifests) == 5
 
 
@@ -261,7 +248,6 @@ def test_an_unsigned_mac_build_is_not_promotable(tmp_path: Path) -> None:
 
 
 def test_an_unsigned_windows_release_is_promotable_as_its_stamp_says(tmp_path: Path) -> None:
-    # Windows ships unsigned until there is a certificate (scripts/windows-release.mjs).
     staged(tmp_path)
     _stamp(tmp_path, "win32-x64", signed=False)
 

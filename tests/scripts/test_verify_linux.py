@@ -1,9 +1,5 @@
-"""The Linux container `infra/verify-linux/verify` runs verify-atlas in: a run's profile stays off
-the folder Docker shares with the Mac (SQLite lost the seed's writes there, 2026-11-08), and a
-container goes once nobody uses it (ten were left running for hours, 2026-11-09).
-
-Each test runs a copy of the wrapper against a stand-in `docker` that answers from a folder of
-containers and logs every call."""
+"""The Linux container `infra/verify-linux/verify` runs verify-atlas in: a run's profile stays
+off the folder Docker shares with the Mac, and an idle container goes."""
 
 import os
 import shutil
@@ -15,9 +11,6 @@ from tests.waits import HANG_GUARD
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# The stand-in: `containers/<name>/{checkout,status,idle,limit}` describe each container (a
-# `broken` file makes `docker container inspect` fail on it); every call is appended to calls.log.
-# A container's idle check answers its minutes without a command and its own idle limit.
 FAKE_DOCKER = r"""#!/usr/bin/env bash
 here=$(dirname "$0")/..
 echo "${*//$'\n'/ }" >> "$here/calls.log"
@@ -49,7 +42,6 @@ esac
 
 
 def checkout(tmp_path: Path) -> tuple[Path, Path]:
-    """A checkout holding only the wrapper, and a PATH whose `docker` is the stand-in."""
     repo = tmp_path / "repo"
     (repo / "infra/verify-linux").mkdir(parents=True)
     for each in ("verify", "Dockerfile", "apt-packages.txt", "keeper.sh", "hand-back.sh"):
@@ -120,8 +112,6 @@ def test_a_runs_profile_stays_on_the_containers_own_disk(tmp_path: Path) -> None
 
     assert ran.returncode == 0, ran.stderr
     started = next(c for c in calls(tmp_path) if c.startswith("run "))
-    # The container's .verify (each run's profile) is a volume on its own disk; only the Mac's
-    # .verify/linux is shared, for the evidence and logs the driver links there.
     assert "-v /repo/.verify " in started
     assert f"{repo}/.verify/linux:/repo/.verify " not in started
     assert f"{repo}/.verify/linux:/verify-shared " in started
@@ -187,8 +177,6 @@ def test_up_removes_the_containers_nobody_uses(tmp_path: Path) -> None:
 def test_prune_keeps_a_container_another_up_just_created_and_one_it_cannot_read(
     tmp_path: Path,
 ) -> None:
-    """Two `up`s at once: one's prune must not remove the container the other created and has
-    not started yet, nor one whose inspect failed."""
     repo, tools = checkout(tmp_path)
     other = tmp_path / "other-worktree"
     other.mkdir()
@@ -208,7 +196,6 @@ def test_each_container_is_judged_idle_by_its_own_limit(tmp_path: Path) -> None:
     container(tmp_path, "atlas-verify-patient", other, idle=45, limit=60)
     container(tmp_path, "atlas-verify-short", other, idle=10, limit=5)
 
-    # The caller's own limit judges no other container.
     ran = verify(repo, tools, "prune", env={"ATLAS_VERIFY_IDLE_MINUTES": "1"})
 
     assert ran.returncode == 0, ran.stderr
@@ -227,8 +214,6 @@ def test_prune_alone_keeps_a_container_in_use(tmp_path: Path) -> None:
 
 
 def test_exec_reads_the_run_its_path_names_or_the_one_given(tmp_path: Path) -> None:
-    """`verify exec` sets ATLAS_HOME to the run a Mac path names (`.verify/linux/<run>/…`), the
-    one `--run` names, and else the latest run."""
     repo, tools = checkout(tmp_path)
     container(tmp_path, own_name(repo), repo)
 
@@ -250,8 +235,6 @@ def test_exec_reads_the_run_its_path_names_or_the_one_given(tmp_path: Path) -> N
 def test_the_container_hands_its_files_in_the_checkout_back_before_it_goes(
     tmp_path: Path,
 ) -> None:
-    """Files a root container wrote into the checkout outlived it, and the factory couldn't delete
-    the engineer's worktree (ESO-460)."""
     repo, tools = checkout(tmp_path)
     owner = f"{os.getuid()}:{os.getgid()}"
 
@@ -262,7 +245,7 @@ def test_the_container_hands_its_files_in_the_checkout_back_before_it_goes(
     verify(repo, tools, "down")
     said = calls(tmp_path)
     hand_back = next(i for i, c in enumerate(said) if "atlas-verify-hand-back" in c)
-    removed = max(i for i, c in enumerate(said) if c.startswith("rm -f "))  # down's, not up's
+    removed = max(i for i, c in enumerate(said) if c.startswith("rm -f "))
     assert hand_back < removed
 
 

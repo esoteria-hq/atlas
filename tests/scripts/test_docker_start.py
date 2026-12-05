@@ -1,10 +1,4 @@
-"""The Docker image's start (scripts/docker/start.sh).
-
-The first start makes the profile, its token and its Vault key as scripts/install.sh does, and
-every later start keeps them. Atlas's Chrome runs when the container lets its sandbox start, and is
-said to be off, with the container's own fix, when it doesn't; the engine starts either way.
-`atlas connect` (tests/test_connect_command.py) prints the code that connects the app. `atlas`,
-`chromium` and `cloud-computer` are stand-ins on PATH that record how they were run."""
+"""The Docker image's start (scripts/docker/start.sh)."""
 
 import json
 import os
@@ -23,8 +17,7 @@ from tests.waits import HANG_GUARD, until
 
 ROOT = Path(__file__).resolve().parents[2]
 START = ROOT / "scripts" / "docker" / "start.sh"
-# Debian's Chromium, the image's, in a container with Docker's default settings (measured
-# 2026-12-03), and Chrome for Testing's word for the same.
+# Debian's Chromium in a container with Docker's default settings, and Chrome for Testing's word.
 SANDBOX_STOPPED = (
     "[183:183:1203/192014.747144:ERROR:content/browser/zygote_host/zygote_host_impl_linux.cc:130]"
     " No usable sandbox! If this is a Debian system, please install the chromium-sandbox package to"
@@ -40,9 +33,6 @@ CONTAINER_FIX = "--cap-add=SYS_ADMIN"
 
 @dataclass
 class Container:
-    """A container's own files: its data volume (HOME, holding the profile ATLAS_HOME) and the
-    stand-ins' records (LOG for every command, SERVED for what keeps running)."""
-
     root: Path
     env: dict[str, str]
     started: list[subprocess.Popen[bytes]]
@@ -64,12 +54,9 @@ class Container:
         return path.read_text().splitlines() if path.exists() else []
 
     def engine(self) -> str:
-        """The line the engine wrote once it started: its process, Vault key and arguments."""
         return next(s for s in self.served() if s.startswith("engine "))
 
     def start(self) -> str:
-        """Stops what an earlier start left running, starts the container's command again and
-        waits for its engine; what the start said."""
         self.stop()
         out = self.root / f"start-{len(self.started)}.out"
         (self.root / "served").unlink(missing_ok=True)
@@ -152,7 +139,6 @@ def test_a_first_start_makes_the_profile_its_token_and_vault_key_and_starts_the_
     keys = container.atlas_home / "keys.env"
     assert stat.S_IMODE(keys.stat().st_mode) == 0o600
     [vault_key] = container.vault_keys()
-    # Inside the container it listens on every address; `docker run -p` decides who reaches it.
     _, _, given_key, *command = container.engine().split(" ")
     assert given_key == vault_key
     assert command == ["serve", "--host", "0.0.0.0", "--port", "8700"]
@@ -209,7 +195,6 @@ def test_without_the_containers_setting_atlas_says_it_cant_browse_and_the_engine
     assert any(line.startswith("atlas chrome off") for line in log)
     [noted] = [line for line in log if line.startswith("atlas chrome cant-start")]
     assert "its container stops Chrome's sandbox" in noted
-    # The fix and the command the app copies are Docker's, never the installer's curl line.
     assert CONTAINER_FIX in noted and "docker run" in noted
     assert "install.sh" not in noted
     assert CONTAINER_FIX in said
@@ -251,8 +236,7 @@ def test_a_data_folder_it_cant_write_stops_with_what_to_do(container: Container)
 def test_a_profile_folder_docker_made_for_a_mount_inside_it_stops_with_what_to_do(
     container: Container,
 ) -> None:
-    # A folder mounted inside the volume (-v ...:/data/atlas/documents) makes Docker create
-    # /data/atlas as root, so the image's user can't make the profile in it.
+    # A folder mounted inside the volume makes Docker create /data/atlas as root.
     (container.atlas_home / "documents").mkdir(parents=True)
     container.atlas_home.chmod(0o555)
     try:
@@ -274,7 +258,7 @@ def test_a_profile_folder_docker_made_for_a_mount_inside_it_stops_with_what_to_d
 
 
 def test_a_user_the_container_doesnt_know_stops_with_what_to_do(container: Container) -> None:
-    # `docker run --user 4321` gives a uid with no name, and the engine names its profile by it.
+    # `docker run --user 4321` gives a uid with no name.
     a_program(
         container.root / "programs",
         "id",

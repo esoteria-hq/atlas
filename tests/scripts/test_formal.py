@@ -1,5 +1,5 @@
 """scripts/formal.py holds the code a formal model describes to that model, and each model's
-breaks to its current text. Running TLC and Lean themselves is CI's `formal` job."""
+breaks to its current text."""
 
 from pathlib import Path
 

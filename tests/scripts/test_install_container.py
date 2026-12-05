@@ -1,7 +1,5 @@
-"""In a Docker or Podman container, a Chrome's sandbox starts or not by the container's settings,
-whatever its host's AppArmor says: scripts/install.sh tries the Chrome it would anywhere, and when
-the sandbox stops it, says to give the container the settings that let it start, never to install
-another Chrome. The test computer is install_harness.py's, with Docker's mark."""
+"""In a container, scripts/install.sh says to give the container the settings that let Chrome's
+sandbox start, never to install another Chrome."""
 
 from pathlib import Path
 
@@ -19,13 +17,13 @@ CONTAINER_WORDS = (
     " Atlas never browses without one. Give the container --cap-add=SYS_ADMIN (or --security-opt"
     " seccomp=unconfined) when you start it, then run this again."
 )
-# Google Chrome's own line in a Docker container with its default settings (measured 2026-12-03).
+# Google Chrome's own line in a Docker container with its default settings.
 SETUID_SANDBOX_FAILED = (
     "[263:263:1203/123459.334513:FATAL:content/browser/zygote_host/zygote_host_impl_linux.cc:242]"
     " Zygote process exited prematurely with exit code 82 (setuid sandbox: failed to move to new"
     " namespaces)"
 )
-# Debian's Chromium 156 there: an ERROR line, not a FATAL one, and exit 1 (measured 2026-12-03).
+# Debian's Chromium there: an ERROR line, not a FATAL one, and exit 1.
 DEBIAN_CHROMIUM_NO_SANDBOX = (
     "[183:183:1203/192014.747144:ERROR:content/browser/zygote_host/zygote_host_impl_linux.cc:130]"
     " No usable sandbox! If this is a Debian system, please install the chromium-sandbox package to"
@@ -36,7 +34,6 @@ DEBIAN_CHROMIUM_NO_SANDBOX = (
 
 @pytest.fixture
 def docker(tmp_path: Path) -> Computer:
-    """A Linux computer in a Docker container on a host whose AppArmor restricts user namespaces."""
     linux = computer(tmp_path)
     (linux.system_root / ".dockerenv").touch()
     linux.env["USERNS_RESTRICTED"] = "1"

@@ -15,7 +15,7 @@ SCRIPT = (
 REPO = "esoteria-hq/atlas"
 RUNS = "https://github.com/esoteria-hq/atlas/actions/runs"
 
-# `gh pr checks 156 --json name,bucket,link,description` on a draft: every job skipped.
+# `gh pr checks --json name,bucket,link,description` on a draft: every job skipped.
 DRAFT_CHECKS = [
     {
         "bucket": "skipping",
@@ -36,7 +36,7 @@ DRAFT_CHECKS = [
         "name": "python-tests (${{ matrix.shard }}/3)",
     },
 ]
-# `gh pr checks 284 ...` on a ready PR once CI finished, cut to three jobs.
+# `gh pr checks` on a ready PR once CI finished, cut to three jobs.
 READY_CHECKS = [
     {
         "bucket": "pass",
@@ -73,7 +73,6 @@ pr_wait = load_pr_wait()
 
 
 def pull_request(*, draft: bool) -> dict[str, Any]:
-    """The PR node of pr-wait's GraphQL answer, as GitHub gave it for PR 156."""
     return {
         "url": f"https://github.com/{REPO}/pull/156",
         "state": "OPEN",
@@ -113,8 +112,6 @@ def test_a_skipped_required_check_on_a_ready_pr_is_not_a_failure() -> None:
 
 
 def recorded_gh(pr: dict[str, Any], rows: list[dict[str, Any]]) -> Any:
-    """Answers gh as GitHub did; no required checks, as on this private repo's plan."""
-
     def gh(args: list[str], allow: tuple[int, ...] = (0,)) -> subprocess.CompletedProcess[str]:
         if args[:2] == ["api", "graphql"]:
             answer = {

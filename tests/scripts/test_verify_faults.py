@@ -19,7 +19,6 @@ def _node(script: str) -> None:
     assert checked.returncode == 0, checked.stderr
 
 
-# A window whose socket records what it sends, and whose timers run when `run()` says.
 WINDOW = """
 import assert from 'node:assert/strict';
 const sent = [];
@@ -69,8 +68,6 @@ assert.equal(timers.length, 1);
     )
 
 
-# Two sockets, the one given up on and the one the window opened after, each recording its frames;
-# and a window that hears `online`, as a connection check does.
 SOCKETS = """
 import assert from 'node:assert/strict';
 const timers = [];

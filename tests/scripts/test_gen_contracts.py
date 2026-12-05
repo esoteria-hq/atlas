@@ -157,7 +157,6 @@ def test_the_gateways_account_answers_get_a_guard_of_their_own_built_from_their_
         "  mac_app: orNull(isText),\n"
         "});\n"
     ) in rendered
-    # A guard is written after the guards it is built from, which it reads as it is made.
     assert rendered.index("export const isAccountDevice =") < rendered.index(
         "export const isAccountView ="
     )
@@ -187,11 +186,9 @@ def test_the_screen_follows_the_steps_the_engine_names_and_no_old_name() -> None
     start = rendered.index("export const SCREEN_STEPS = {")
     screen_steps = rendered[start : rendered.index("} as const;", start)]
 
-    # The browser's and the cloud computer desktop's tools; not a look at it or a recording.
     for tool in ("OpenUrl", "ClickElement", "FillVaultLogin", "OpenCloudComputerApp", "Computer"):
         assert f'"{tool}"' in screen_steps
     for tool in ("Screenshot", "RecordScreen", "Shell"):
         assert f'"{tool}"' not in screen_steps
     assert 'takeOver: "RequestTakeOver"' in screen_steps
-    # The engine sends a stored step by its name now, so the desktop knows no old name.
     assert not [old for old in OLD_TOOL_NAMES if f'"{old}"' in screen_steps]

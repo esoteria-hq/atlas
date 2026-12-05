@@ -12,7 +12,6 @@ BASE = {"tests/test_a.py": 1.0, "tests/test_b.py": 2.0, "tests/test_gone.py": 3.
 
 
 def test_each_file_takes_the_time_its_own_shard_recorded() -> None:
-    # Each shard writes the whole file, with only its own files' times new.
     first = BASE | {"tests/test_a.py": 1.5}
     second = BASE | {"tests/test_b.py": 0.5, "tests/test_new.py": 9.0}
 
@@ -33,8 +32,6 @@ def test_a_file_whose_time_did_not_change_keeps_it() -> None:
 def test_a_shard_on_our_own_machine_keeps_its_times_on_blacksmiths_scale(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Its cores are slower: kept as they came, its files would deal as heavier than they are on
-    # Blacksmith, and the next run's shards would come out uneven.
     base = {"tests/test_a.py": 10.0, "tests/test_b.py": 20.0, "tests/test_c.py": 30.0}
     recorded = {
         "engine-test-times-1": base | {"tests/test_a.py": 11.0},
@@ -61,7 +58,6 @@ def test_a_shard_on_our_own_machine_keeps_its_times_on_blacksmiths_scale(
 
     durations_from_ci.main(["123"])
 
-    # The own shard took 1.5 times its files' dealt time: the new file's 3 s are 2 s here.
     assert json.loads((tmp_path / "durations.json").read_text()) == {
         "tests/test_a.py": 11.0,
         "tests/test_b.py": 20.0,
@@ -71,7 +67,6 @@ def test_a_shard_on_our_own_machine_keeps_its_times_on_blacksmiths_scale(
 
 
 def test_a_run_that_did_not_pass_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
-    # A failed shard keeps no times, so its files would quietly keep their old ones.
     def failed(*_: str) -> str:
         return '{"headSha": "abc", "conclusion": "failure"}'
 
@@ -91,7 +86,6 @@ def test_the_file_is_written_as_the_test_run_writes_it(tmp_path: Path) -> None:
 
 
 def test_the_desktops_times_are_its_files_from_every_shards_junit(tmp_path: Path) -> None:
-    # A file is a top-level suite; its describe blocks are nested suites with times of their own.
     for shard, (name, secs) in enumerate(
         [("tests/a.test.ts", "0.25"), ("tests/b.test.tsx", "1.5")]
     ):
@@ -120,8 +114,6 @@ def test_the_desktops_file_is_written_as_bun_test_reads_it(tmp_path: Path) -> No
 def test_the_shards_start_from_the_times_their_run_dealt_them_by(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # A shard writes the whole file over the times it was dealt by: read against the committed
-    # file instead, every file the full run's times moved would look like the shard's own.
     dealt = tmp_path / "dealt" / "shard-times"
     dealt.mkdir(parents=True)
     (dealt / "engine.json").write_text(json.dumps(BASE))
