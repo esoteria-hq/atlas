@@ -172,6 +172,23 @@ describe("the launch card", () => {
     expect(card()).not.toHaveTextContent(/instantly/i);
   });
 
+  it("for a campaign from the rep's Atlas mailboxes, names no supplier once it went either", async () => {
+    const engine = new FakeEngine();
+    const mailboxes: ApprovalCard = { ...LAUNCH, campaign: { ...GERMANY, atlas_mailboxes: true } };
+    const { user } = await proposed(engine, mailboxes);
+    expect(card()).toHaveTextContent(/^Campaign/);
+
+    await user.click(within(card()).getByRole("button", { name: "Launch" }));
+    await waitFor(() => expect(engine.decisions).toHaveLength(1));
+    await engineDoes(() =>
+      engine.settleCampaign("card-1", "sent", "Sending: “Atlas: Germany” is active."),
+    );
+    expect(card()).toHaveTextContent(/Launched|Sent|Sending/);
+    expect(card()).not.toHaveTextContent(/instantly/i);
+    await openSettled(card());
+    expect(card()).not.toHaveTextContent(/instantly/i);
+  });
+
   it("is approved or denied as it stands, with no Edit", async () => {
     await proposed(new FakeEngine());
 
