@@ -43,6 +43,9 @@ class Starter(TypedDict):
     needs: NotRequired[AppCategory]
     app: NotRequired[str]
     mark: NotRequired[str]
+    # The day it came to Atlas (YYYY-MM-DD), so a start new to Atlas is new to every user. The
+    # first 50 are dated 2026-11-13, the day the desktop's table they came from was last checked.
+    added_at: str
 
 
 STARTERS: tuple[Starter, ...] = tuple(

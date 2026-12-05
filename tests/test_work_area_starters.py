@@ -3,6 +3,7 @@ the skill-picking eval, as the desktop's copy is (`desktop/tests/renderer/work-s
 and each skill is one area's."""
 
 import json
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -39,3 +40,8 @@ def test_each_skill_places_work_in_one_area() -> None:
     assert len(work_areas.STARTERS) == 50
     assert work_areas.area_of_skill("prospecting") == "sales"
     assert work_areas.area_of_skill("no-such-skill") is None
+
+
+def test_every_start_says_the_day_it_came_to_atlas() -> None:
+    days = {one["id"]: date.fromisoformat(one["added_at"]) for one in work_areas.STARTERS}
+    assert all(day <= date.today() for day in days.values()), days
