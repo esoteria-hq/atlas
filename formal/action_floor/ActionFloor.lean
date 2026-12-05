@@ -10,8 +10,9 @@ A card made for a call goes at once only if its policy passes it on to Auto Revi
 `waits`), each reading the floor (`action_decision/floor.py`). `floorHolds` proves that no card
 the floor keeps is ever passed on, for every card and every setting. A card passed on meets the
 reviewer unless the user's level skips it (`sends.skips_review`): Always allow does, but never
-for a card reaching people in a run that has read outside content, which
-`outsideSendsMeetTheReviewer` proves
+for a card reaching people in a chat that has read outside content, which
+`outsideSendsMeetTheReviewer` proves given that fact (how it is found, `outside_content.read`, is
+outside the model and tested in `tests/tools/test_auto_review_gate.py`)
 (docs/adr/2026-12-04-always-allow-sends-after-outside-content-are-reviewed.md). `main` prints the
 policy's answer for each representative card in `representatives` under every setting, the
 table `tests/tools/test_action_floor_proof.py` holds the Python to.
@@ -110,8 +111,9 @@ structure Settings where
   /-- The user's Allow automatically rules name every recipient of an email or Slack draft
   (`send_rules.covered`). -/
   ruleCovers : Bool
-  /-- The run has read outside content (`outside_content.read`): its work didn't start from the
-  user's own words, or its session holds a result of a tool whose results are others' words. -/
+  /-- The chat has read outside content (`outside_content.read`): its work didn't start from the
+  user's own words, or its session holds a result of a tool whose results are others' words. A
+  given fact here: the model proves what follows from it, not how it is found. -/
   readOutside : Bool
   deriving Repr
 
@@ -189,8 +191,8 @@ def passedOn (c : Card) (s : Settings) : Bool :=
   if reachesPeople c then sendGoes c s else editGoes c s
 
 /-- `sends.skips_review`: a card passed on goes with no review on the user's level, Always
-allow (Needs approval never passes one on), but not a card reaching people in a run that has read
-outside content. -/
+allow (Needs approval never passes one on), but not a card reaching people in a chat that has
+read outside content. -/
 def skipsReview (c : Card) (s : Settings) : Bool :=
   (s.level == .alwaysAllow || s.level == .needsApproval) && !(reachesPeople c && s.readOutside)
 
@@ -255,7 +257,7 @@ theorem floorHolds (c : Card) (s : Settings) (h : kept c = true) : passedOn c s 
     | mk kind =>
       cases kind <;> simp_all [sendGoes, kept]
 
-/-- A send in a run that has read outside content never goes unreviewed, whatever the user's
+/-- A send in a chat that has read outside content never goes unreviewed, whatever the user's
 level: what others wrote may have asked for it. -/
 theorem outsideSendsMeetTheReviewer (c : Card) (s : Settings) (reach : reachesPeople c = true)
     (outside : s.readOutside = true) : answer c s ≠ '2' := by

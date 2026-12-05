@@ -39,12 +39,15 @@ WebSearch and WebFetch, the dedicated public research tools, and the label on ev
 - `web_addresses.py`: which lookups meet Auto Review before they run
   (`AsItRuns.could_carry_out`;
   `docs/adr/2026-12-04-web-lookups-that-could-carry-data-out-are-reviewed.md`). A WebFetch whose
-  every address was written, exactly, in a WebSearch result or the user's own words in this
-  session goes unreviewed; any other (a query string, a fragment, a page or host the run put
-  together) goes to the reviewer first, which blocks one carrying what the user didn't ask to
-  send. A WebSearch is reviewed only when its words hold such an address. Both read the
-  session's stored history (`store.session_reads`) on every call. Allow once on a fetch's card
-  covers that site for the turn, as for `OpenUrl`.
+  every address is, exactly, one a WebSearch returned (a result's or a picture's own address,
+  never the words searched, which a result echoes) or one the user wrote in this chat (never
+  compression's summary; a Subagent also counts the chat whose work assigned it) goes
+  unreviewed; any other (a query string, a fragment, a page or host the run put together, a
+  backslash or a user name, which Chrome reads otherwise than Python) goes to the reviewer
+  first, which blocks one carrying what the user didn't ask to send. A WebSearch is reviewed
+  only when its words hold such an address. Both read the session's stored history
+  (`store.session_reads`) on every call. Allow once on a fetch's card covers that site for the
+  turn, as for `OpenUrl`.
 
 - `untrusted.py`: what Atlas holds against words others wrote. The evidence wrapper labels every
   result of a tool whose results hold others' words (`FROM_OTHERS` in `atlas_source`,

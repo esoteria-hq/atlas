@@ -9,7 +9,7 @@ waiting. In a chat a draft the rules cover still waits: the model sends it direc
 means to. A text goes without a card only when the user
 allowed its recipient or turned on Text anyone without asking. An invitation, a comment or a
 website send goes now whenever Auto Review lets it. Needs approval, the floor, and a Subagent's
-or a round's work keep the card; Always allow skips the review, but in a run that has read
+or a round's work keep the card; Always allow skips the review, but in a chat that has read
 outside content (`skips_review`). With no reviewer in the run the review fails, so the card waits
 for the user (`tool_context.AutoReviewer`)."""
 
@@ -104,7 +104,7 @@ def goes_now(card: Card, context: ToolContext, *, confirmed_draft: bool = False)
 def skips_review(card: Card, context: ToolContext) -> bool:
     """Whether `card`, passed on to Auto Review (`goes_now`, `edits.waits`), goes with no review
     on the user's level: Always allow (Needs approval never passes a card on), but for a card
-    reaching people in a run that has read outside content (`outside_content.read`), which the
+    reaching people in a chat that has read outside content (`outside_content.read`), which the
     reviewer checks first: what others wrote may have asked for it
     (docs/adr/2026-12-04-always-allow-sends-after-outside-content-are-reviewed.md)."""
     if context.permission_level in (None, "auto_review"):

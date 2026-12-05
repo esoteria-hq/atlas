@@ -57,7 +57,7 @@ These rules in full, with the floor and Auto Review as this guide first held the
 - Every result of a tool whose results hold words others wrote is labelled `untrusted` in its
   `atlas_source` by the evidence wrapper (`registry.from_others`, `tests/tools/test_others_words.py`):
   every app's, the web's and the computers' tools by their namespace, an Atlas tool that reads
-  others' words by `register(from_others=True)`. The same declaration decides whether a run has
+  others' words by `register(from_others=True)`. The same declaration decides whether a chat has
   read outside content, which brings an Always allow send to Auto Review (`outside_content`).
   The web tools and the browser also label a page's text (`untrusted.FROM_THE_WEB`).
 - Every provider retry rechecks the task's ownership and authority. A send cut off midway is

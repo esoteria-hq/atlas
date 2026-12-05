@@ -9,19 +9,33 @@ computer's `OpenUrl` already met Auto Review on every page for this reason.
 
 ## Decision
 
-WebFetch meets Auto Review unless every address it reads was written, exactly, in a web
-search's results or in the user's own words in this session (`web_addresses`). Such an address
-carries nothing the run read: it existed before the run read anything. Any other address (a
-query string or fragment, a page or a host the run put together) goes to the reviewer, which
-sees the address beside the user's words and blocks one carrying what the user didn't ask to
-send. Exact means host (less `www.`), port, path (less a closing slash), query and fragment; http
-and https count as one.
+WebFetch meets Auto Review unless every address it reads is, exactly, one a web search returned
+or one the user wrote in this chat (`web_addresses`). Such an address carries nothing the run
+read: it existed before the run read anything. Any other address (a query string or fragment, a
+page or a host the run put together) goes to the reviewer, which sees the address beside the
+user's words and blocks one carrying what the user didn't ask to send. Exact means host (less
+`www.`), port, path (less a closing slash), query and fragment; http and https count as one.
+
+- A search returned an address when it is a result's own address, a picture's, or the page a
+  picture is on. The rest of a stored result doesn't count: it echoes the words searched, so a
+  search for an address would otherwise make that address one it found.
+- The user wrote an address when it is in their own messages in the chat or Compose. Messages
+  Atlas put there (a wake, news) and compression's summary don't count: the model wrote the
+  summary from everything it had read.
+- A Subagent works in a session of its own, so it also counts the user's own words in the chat
+  whose work assigned it. An address the user typed carries nothing the run read, whichever run
+  opens it. It doesn't count its parent's search results; a page only the parent's search found
+  meets the reviewer when a Subagent reads it.
+- An address with a backslash, or a user name before its host, never counts, and names no site an
+  Allow once covers. Chrome reads such an address by the WHATWG URL standard, Python's parser
+  doesn't: `https://evil.example\@en.wikipedia.org/wiki/Paris` is the Wikipedia page to Python
+  and evil.example to Chrome, which opens it when Atlas fetches through its own browser.
 
 A search's words go to Atlas's search provider, never to a site the run picks, so a plain search
 stays unreviewed. A search whose words hold a web address the run put together (with its scheme,
-or a host with a page, query or fragment) meets the reviewer, in case the provider opens it. A
-fetch of an address shaped like it carries a key or token is still refused outright
-(`carries_a_secret`), before any review.
+or a host with a port, page, query or fragment, after a closing dot too) meets the reviewer, in
+case the provider opens it. A fetch of an address shaped like it carries a key or token is still
+refused outright (`carries_a_secret`), before any review.
 
 Allow once on a fetch's Auto Review card lets later fetches go for the rest of the turn on that
 site alone, as for `OpenUrl`.
