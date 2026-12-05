@@ -119,7 +119,17 @@ coding agent a job goes to, and where the user's own runs, is the user's word ke
 `store/coding_agent_choices.py` (`tools/coding_agent_choice.py`).
 
 A job on the user's Mac (`where: mac`, any coding agent; `tools/coding_on_the_mac.py`,
-`docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md`) is the desktop app's: asked
+`docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md`) is the desktop app's, on a Mac
+or, since 2026-12-05, a Linux computer (the AppImage, which boxes it with bubblewrap,
+`docs/adr/2026-12-05-a-coding-job-on-linux-is-boxed-by-bubblewrap.md`; `where` stays `mac`, the
+stored word for a computer of the user's, and `coding_agent_kinds.TAKES_CODING_JOBS` names the
+platforms). A launch naming no computer goes to the one with Commands on the user used last of
+those that take a job (`computer_commands.chosen_computer`'s `preferring`), before a Windows PC
+used later; the gate and the card's hold pick it the same way. What the model reads names that
+computer: `files_computer.coding_said` swaps "Mac" for "Linux computer" (or "Mac or Linux
+computer") in words written of a Mac, by the platforms whose app has Commands on
+(`coding_computer`), the job's own platform in its brief; on a Mac it reads as before. The job
+card carries `computer` ("Mac" or "computer") for its "On your …". It is asked
 over the device line through Commands (`coding.start`, `.reply`, `.stop`, `.dump`), it runs in
 `~/Atlas/coding-jobs/<job id>` with the user's own GitHub sign-in, so the server pushes nothing,
 and it has a `coding_job_repositories` row only once its pull request is confirmed (below). Its row has `place` mac and the
@@ -155,7 +165,8 @@ Mac that doesn't answer, or whose `gh` can't read it now, is asked on a later pa
 again after a follow-up isn't read until it ends. The card's Stop asks the Mac at once.
 
 `CodingAgent`'s `projects` (`tools/coding_job_reads.py`) asks the Mac with Commands on that a job
-would go to (`coding_on_the_mac.the_mac`; a Windows computer is asked nothing) for the user's
+would go to (`coding_on_the_mac.the_mac`, a Mac or a Linux computer; a Windows computer is asked
+nothing) for the user's
 Project folders (`coding.projects`, a read), and gives the model each one's name, path, branch and
 the GitHub repository its origin names, labelled as others' words, saying when the walk was cut or
 macOS kept Atlas out of a folder.
