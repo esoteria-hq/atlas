@@ -135,10 +135,14 @@ export function useCardVoice(
   const revise = reviseAsShown ? reviseOverEdits : null;
   const midChange = spokenYes && !refused && (edited || !!revision?.working);
   const unavailable = heard?.verb === "approve" && !!currentCard.review_problem;
+  const heardAt = heard?.reviewedCard?.content_revision ?? 1;
+  const outdated =
+    spokenYes && (heardAt < currentRevision || heardAt < (revision?.appliedRevision ?? 0));
   useLayoutEffect(() => {
-    if (unavailable) undoHeard(currentCard.id);
-  }, [unavailable, currentCard.id]);
-  const spoken = waiting && heard && !refused && !midChange && !unavailable ? heard : null;
+    if (unavailable || outdated) undoHeard(currentCard.id);
+  }, [unavailable, outdated, currentCard.id]);
+  const spoken =
+    waiting && heard && !refused && !midChange && !unavailable && !outdated ? heard : null;
   const own = useOwnFigure(card.id);
   const sayFigure = own.say;
   useSpokenAfterUndo(spoken, (verb: SpokenVerb, by: DecisionBy, heard: Heard) => {
