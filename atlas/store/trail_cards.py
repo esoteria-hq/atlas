@@ -90,7 +90,7 @@ def decided_cards(database: sqlite3.Connection) -> list[Entry]:
                 if went
                 else _why(status, problem),
                 origin=facts(kind).trail_origin,
-                link=place_of_session(pages, source, session_id).link,
+                link=place_of_session(pages, source, session_id),
                 out=out,
                 by=By("own")
                 if _saved_by_atlas(kind, payload)

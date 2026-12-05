@@ -60,7 +60,7 @@ def receipts(database: sqlite3.Connection) -> list[Entry]:
                 text=text,
                 detail=steps,
                 origin="cloud_computer",
-                link=place_of_session(pages, sources.get(first.session_id), first.session_id).link,
+                link=place_of_session(pages, sources.get(first.session_id), first.session_id),
                 out=True,
                 result=_undecided(let_go),
             )
@@ -68,7 +68,7 @@ def receipts(database: sqlite3.Connection) -> list[Entry]:
     for call in calls:
         if on_the_cloud_computer(call.tool) or current_name(call.tool) == "CodingAgent":
             continue
-        link = place_of_session(pages, sources.get(call.session_id), call.session_id).link
+        link = place_of_session(pages, sources.get(call.session_id), call.session_id)
         recorded = _recorded(call.tool)
         if recorded in {"UpdateRoutine:create", "routine_schedule"}:
             text = f"Saved the routine “{call.about}”" if call.about else "Saved a routine"

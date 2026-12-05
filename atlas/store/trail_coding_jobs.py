@@ -61,7 +61,7 @@ def coding_jobs_launched(database: sqlite3.Connection) -> list[Entry]:
                 text=f"Handed “{job.title}” to {agent}",
                 detail=" · ".join(part for part in detail if part),
                 origin="coding_job",
-                link=place_of_session(pages, sources.get(session_id), session_id).link,
+                link=place_of_session(pages, sources.get(session_id), session_id),
             )
         )
         if job.job_id in opened:
@@ -74,7 +74,7 @@ def coding_jobs_launched(database: sqlite3.Connection) -> list[Entry]:
                     text=f"Opened the pull request for “{job.title}”",
                     detail=url,
                     origin="coding_job",
-                    link=place_of_session(pages, sources.get(session_id), session_id).link,
+                    link=place_of_session(pages, sources.get(session_id), session_id),
                     out=True,
                     by=_said_so(database, job.task_id, sources.get(session_id)),
                     went_without_card=True,

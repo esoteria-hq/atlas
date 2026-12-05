@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from email.utils import parseaddr
 from typing import Literal, cast
 
-from atlas.store import published_files, rolodex_pages, round_wake_ups
+from atlas.store import published_files, round_wake_ups
 from atlas.store.briefs import plain
 from atlas.store.lifecycles import TASKS
 from atlas.store.worth import Worth
@@ -148,61 +148,32 @@ def atlas_tasks(database: sqlite3.Connection) -> set[str]:
     return {str(task) for (task,) in rows}
 
 
-@dataclass(frozen=True)
-class Place:
-    words: str
-    link: Link | None
-
-
-def places(database: sqlite3.Connection) -> dict[str, Place]:
-    """The hidden sessions a page's ask box keeps, by session id."""
-    found: dict[str, Place] = {}
-    for meeting_id, session_id, snapshot in database.execute(
-        "SELECT id, chat_session_id, snapshot FROM meetings WHERE chat_session_id IS NOT NULL"
+def places(database: sqlite3.Connection) -> dict[str, Link | None]:
+    """Where each hidden session a page's ask box keeps opens, by session id."""
+    found: dict[str, Link | None] = {}
+    for meeting_id, session_id in database.execute(
+        "SELECT id, chat_session_id FROM meetings WHERE chat_session_id IS NOT NULL"
     ):
-        title = str(json.loads(snapshot).get("title") or "").strip()
-        found[session_id] = Place(_on_meeting(title), Link("meeting", meeting_id))
+        found[session_id] = Link("meeting", meeting_id)
     for kind, page_id, session_id in database.execute(
         "SELECT kind, page_id, session_id FROM page_asks"
     ):
         if kind == "rolodex":
-            found[session_id] = Place(_on_rolodex_page(page_id), None)
+            found[session_id] = None
         elif kind == "person":
-            found[session_id] = Place("On their page", Link("person", page_id))
+            found[session_id] = Link("person", page_id)
         else:
-            found[session_id] = Place(_on_brief(database, page_id), Link("document", page_id))
+            found[session_id] = Link("document", page_id)
     return found
 
 
-def place_of_session(places: dict[str, Place], source: str | None, session_id: str) -> Place:
+def place_of_session(
+    places: dict[str, Link | None], source: str | None, session_id: str
+) -> Link | None:
     """Where a session's work opens; Compose and Atlas's own sessions open nowhere."""
     if session_id in places:
         return places[session_id]
-    return Place("In chat", Link("session", session_id) if source == "chat" else None)
-
-
-def _on_meeting(title: str) -> str:
-    if not title:
-        return "On the meeting's page"
-    return f"On the {title}" if title.lower().endswith("meeting") else f"On the {title} meeting"
-
-
-def _on_rolodex_page(path: str) -> str:
-    page = rolodex_pages.indexed(path)
-    return f"On {page.name}'s page" if page else "On their page"
-
-
-def _on_brief(database: sqlite3.Connection, brief_id: str) -> str:
-    row = database.execute("SELECT kind, title FROM briefs WHERE id = ?", (brief_id,)).fetchone()
-    if row is None:
-        return "On a document"
-    kind, title = row
-    about = str(title).partition(": ")[2]
-    if kind == "morning":
-        return "On your morning brief"
-    if about:
-        return f"On the write-up of {about}" if kind == "post" else f"On the brief for {about}"
-    return "On a meeting's brief"
+    return Link("session", session_id) if source == "chat" else None
 
 
 def routine_runs(database: sqlite3.Connection) -> list[Entry]:
