@@ -1,7 +1,6 @@
 // Server URL + bearer token from ~/.atlas/client.json: { "server_url": "https://…", "token": "…" },
 // with "self_hosted": true when `atlas setup` made it for the user's own engine (a Self-hosted Atlas),
-// the token this computer's own desktop key (signing in through the browser saves it here, or
-// apart from it until the user chooses where Atlas works: self-hosting/esoteria-sign-in.ts), and
+// the token this computer's own desktop key (signing in through the browser saves it here), and
 // signing this computer out, which takes the token out of it.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

@@ -24,9 +24,7 @@ import { signOutHere } from "./account";
 import { answer } from "./answer";
 import { reopenAppImage } from "./appimage";
 import { signInThroughBrowser } from "./browser-sign-in";
-import { forgetToken, readConnection, signInServer } from "./connection";
-import { saveSignIn } from "./self-hosting/esoteria-sign-in";
-import { runsHere } from "../shared/self-hosting";
+import { forgetToken, readConnection, saveConnection, signInServer } from "./connection";
 import { computerName } from "./device/this-device";
 
 const CHECK_TIMEOUT_MS = 5_000;
@@ -292,8 +290,7 @@ export function answerSignIn(signIn: SignInState): void {
       try {
         return await signInThroughBrowser(signInServer(), {
           open: (url) => shell.openExternal(url),
-          save: (serverUrl, key) =>
-            void saveSignIn(serverUrl, key, { runsHere: runsHere(process.platform) }),
+          save: (serverUrl, key) => saveConnection(serverUrl, key),
           name: computerName,
           signal: mine.signal,
           provider: provider === "google" || provider === "microsoft" ? provider : undefined,
