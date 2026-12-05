@@ -79,7 +79,8 @@ export interface ProjectGit {
   admin: string | null;
   /** The branches the project's other worktrees have checked out as the box is made (the user's
    * checkout's, another job's side copy's), which the job's git may read but never move: git
-   * refuses a second checkout of one, but `update-ref` would move it under that worktree's files. */
+   * refuses a second checkout of one, but `update-ref` would move it under that worktree's
+   * files. */
   held: string[];
 }
 
@@ -228,8 +229,8 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
  * keep `git worktree prune` from ever clearing the side copy away; every other worktree's
  * `HEAD`, `index` and `modules/` (the user's other checkouts, other jobs' side copies); and the
  * loose ref of each branch one of them has checked out (`held`), so git can't make, replace or
- * remove it, though `packed-refs` stays writable for the rest. gc's reflog
- * expiry still writes their logs and takes their `HEAD.lock`. The user's checkout is written by
+ * remove it, though `packed-refs` stays writable for the rest. gc's reflog expiry still writes
+ * their logs and takes their `HEAD.lock`. The user's checkout is written by
  * nothing. Denied first whatever an earlier rule allowed (a project in a cache folder), since the
  * last rule that matches wins. git's writes in each git command a job runs were measured
  * (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md). */
