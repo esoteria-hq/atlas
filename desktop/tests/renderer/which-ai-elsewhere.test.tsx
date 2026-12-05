@@ -35,15 +35,15 @@ const heading = (name: string) => screen.findByRole("heading", { level: 1, name 
 const rowOf = (name: string) => screen.getByRole("listitem", { name });
 const stepOf = (name: string) => screen.getByRole("listitem", { name });
 
-/** The app opened on Atlas on the Mac mini, which has no AI yet; on this computer both plans'
- * programs are installed and signed in. */
-async function openedElsewhere() {
+/** The app opened on Atlas on the Mac mini, which has no AI yet and Claude Code there as `claude`
+ * says; on this computer both plans' programs are installed and signed in. */
+async function openedElsewhere(claude: "missing" | "signed-out" = "missing") {
   const here = new FakeSelfHosting();
   here.plans.claude = "signed-in";
   here.plans.chatgpt = "signed-in";
   const engine = new FakeEngine();
   engine.modelKey.noKeyFile();
-  engine.modelKey.claude = "missing";
+  engine.modelKey.claude = claude;
   engine.modelKey.codex = "signed-out";
   const where = {
     place: vi.fn(async () => MAC_MINI),
@@ -169,8 +169,7 @@ describe("Which AI with Atlas on another computer", () => {
   });
 
   it("a token Claude refuses says why, in the engine's words", async () => {
-    const { user, engine } = await openedElsewhere();
-    engine.modelKey.claude = "signed-out";
+    const { user, engine } = await openedElsewhere("signed-out");
 
     await user.click(
       await within(rowOf("My Claude plan")).findByRole("button", { name: "Set it up" }),
