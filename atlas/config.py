@@ -369,7 +369,7 @@ def minimum_desktop_version() -> str:
 
 
 def cloud_computer_address() -> str | None:
-    """Where the rep's cloud computer's service listens (`cloud_computer:`); None if unnamed."""
+    """Where the user's cloud computer's service listens (`cloud_computer:`); None if unnamed."""
     address = _load(paths.config_file()).get("cloud_computer")
     return str(address) if address else None
 
@@ -380,7 +380,7 @@ def has_cloud_computer() -> bool:
 
 
 def rep_timezone() -> zoneinfo.ZoneInfo | None:
-    """The rep's time zone, by its current name; None if unknown or no zone's name."""
+    """The user's time zone, by its current name; None if unknown or no zone's name."""
     name = _load(paths.config_file()).get("timezone")
     current = time_zones.current_name(name) if isinstance(name, str) else None
     return zoneinfo.ZoneInfo(current) if current else None
@@ -421,7 +421,7 @@ def forget_calendar_timezone() -> None:
 
 
 def rep_name() -> str | None:
-    """The name the rep saved in Account; None until they do."""
+    """The name the user saved in Account; None until they do."""
     name = _load(paths.config_file()).get("rep_name")
     return name.strip() or None if isinstance(name, str) else None
 

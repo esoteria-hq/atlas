@@ -1,4 +1,4 @@
-"""A Compose press: the rep's words and what was in front, run in the rep's Compose session."""
+"""A Compose press: the user's words and what was in front, run in the user's Compose session."""
 
 import re
 import sqlite3
@@ -31,7 +31,7 @@ _PLAIN_ADDRESS = re.compile(r"[^\s@(),;<>\"]{1,64}@[^\s@(),;<>\"]{1,189}")
 
 @dataclass(frozen=True)
 class Screen:
-    """What was in front when the rep pressed the key; None where it is unknown."""
+    """What was in front when the user pressed the key; None where it is unknown."""
 
     app: str | None = None
     title: str | None = None
@@ -42,7 +42,7 @@ class Screen:
 
 
 class Composer:
-    """Runs the rep's Compose presses on the profile's agent and database."""
+    """Runs the user's Compose presses on the profile's agent and database."""
 
     def __init__(self, agent: Agent, connection: sqlite3.Connection, clock: Clock) -> None:
         self._agent = agent

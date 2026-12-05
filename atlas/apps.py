@@ -102,7 +102,7 @@ def connects_with_key(app: App) -> bool:
 
 
 def signs_in(app: App) -> bool:
-    """Whether the rep connects `app` by signing in, through its MCP server or its API."""
+    """Whether the user connects `app` by signing in, through its MCP server or its API."""
     return signs_in_through_mcp(app) or signs_in_through_api(app)
 
 

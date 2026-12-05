@@ -29,7 +29,7 @@ OUT = CATALOGUES / "tomba.json"
 LEFT_OUT = frozenset({"/usage", "/logs", "/logs/{logId}", "/mcp"})
 # Parameters and body fields that send Tomba's answer to another address.
 ELSEWHERE = frozenset({"webhook_url"})
-# Words a rep would use for what a method does, which Tomba's don't say.
+# Words a user would use for what a method does, which Tomba's don't say.
 HINTS: dict[str, str] = {
     "EmailFinder": "find someone's work email address from their name and company",
     "DomainSearch": "emails at a company everyone who works there",

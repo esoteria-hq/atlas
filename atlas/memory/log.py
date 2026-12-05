@@ -108,7 +108,7 @@ def read() -> list[MemoryChange] | None:
 
 
 def forget() -> None:
-    """Delete the log (the rep's Forget everything)."""
+    """Delete the log (the user's Forget everything)."""
     with suppress(FileNotFoundError):
         paths.memory_log_file().unlink()
 

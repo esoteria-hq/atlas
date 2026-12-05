@@ -17,14 +17,14 @@ STOP_LINE = 'Not interested? Reply "stop" and I won\'t email again.'
 
 @dataclass(frozen=True)
 class BusinessAddress:
-    """The rep's company, and its postal address on one line ("1 Main St, Springfield, IL")."""
+    """The user's company, and its postal address on one line ("1 Main St, Springfield, IL")."""
 
     company: str
     address: str
 
 
 def business_address() -> BusinessAddress | None:
-    """The address the rep saved; None until they do (or what config.yaml holds isn't one)."""
+    """The address the user saved; None until they do (or what config.yaml holds isn't one)."""
     saved = config.setting("business_address")
     if not isinstance(saved, dict):
         return None

@@ -44,12 +44,12 @@ def current_name(name: str) -> str | None:
 
 
 def time_of_day(moment: datetime) -> str:
-    """The moment's time of day in its own zone, as the rep reads it: "7:00 am", "12:30 pm"."""
+    """The moment's time of day in its own zone, as the user reads it: "7:00 am", "12:30 pm"."""
     return f"{moment.hour % 12 or 12}:{moment.minute:02d} {'am' if moment.hour < 12 else 'pm'}"
 
 
 def time_label(start: datetime, end: datetime, zone: tzinfo) -> str:
-    """Like "Tue, Oct 13, 10:00 am to 10:30 am EDT", on the rep's clock with its zone named."""
+    """Like "Tue, Oct 13, 10:00 am to 10:30 am EDT", on the user's clock with its zone named."""
     first, last = start.astimezone(zone), end.astimezone(zone)
     return f"{first:%a, %b} {first.day}, {time_of_day(first)} to {time_of_day(last)} {first:%Z}"
 

@@ -129,7 +129,7 @@ def database(home: Path | None = None) -> Path:
 
 
 def token_hash() -> Path:
-    """The SHA-256 of the rep's token; the token itself is never stored."""
+    """The SHA-256 of the user's token; the token itself is never stored."""
     return atlas_home() / "token.sha256"
 
 
@@ -405,7 +405,7 @@ def profile_atlas_home(name: str, homes: Path = PROFILE_HOMES) -> Path:
 
 
 def message_files_dir(home: Path | None = None) -> Path:
-    """message_files/: the files the rep sent with chat messages (`atlas.store.message_files`)."""
+    """message_files/: the files the user sent with chat messages (`atlas.store.message_files`)."""
     return (home or atlas_home()) / "message_files"
 
 

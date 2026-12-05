@@ -151,7 +151,7 @@ type KeptOut = Callable[[list[str]], Refusal | None]
 
 
 class MemoryRefused(Exception):
-    """A change of the rep's that memory didn't take; nothing was written."""
+    """A change of the user's that memory didn't take; nothing was written."""
 
     def __init__(self, refusal: Refusal) -> None:
         super().__init__(refusal)

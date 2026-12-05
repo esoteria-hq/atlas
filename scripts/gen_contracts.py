@@ -11,7 +11,7 @@ event and profile event maps, the device line's method map (what the engine asks
 its asks, each with its own method's params, the error codes, the methods run again under their
 key while their outcome is unknown (atlas/api/contracts/request_keys.py), what each wait means
 (atlas/store/waits.py), the generic request, answer and event types, the bearer subprotocol prefix
-a socket offers the rep's token under (atlas/bearer.py), the password managers Compose never
+a socket offers the user's token under (atlas/bearer.py), the password managers Compose never
 photographs (atlas/compose/blocklist.py), the hosts where the user signs in to each app Atlas can
 connect (atlas/app_sites.py), whose mail pages a Glance of an account the user never connected
 leaves on the Mac, the kinds of file a chat message may carry

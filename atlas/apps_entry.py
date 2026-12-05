@@ -120,7 +120,7 @@ class ApiRoute:
 
 @dataclass(frozen=True)
 class KeyHelp:
-    """Where the rep finds the app's key, in the app's own words, and its page."""
+    """Where the user finds the app's key, in the app's own words, and its page."""
 
     words: str
     link: str

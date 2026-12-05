@@ -32,7 +32,7 @@ def named(profile: Profile, line: str) -> str:
 
 
 class NoProfile(Exception):
-    """The rep named has no profile under the root."""
+    """The user named has no profile under the root."""
 
 
 @contextmanager
@@ -81,7 +81,7 @@ def one(name: str, *, root: Path, writable: bool = False) -> Generator[sqlite3.C
 
 
 def langfuse(rep: str | None, *, root: Path) -> LangfuseSettings | None:
-    """Where Traces go: the Langfuse this profile's config.yaml names, or the rep's."""
+    """Where Traces go: the Langfuse this profile's config.yaml names, or the user's."""
     return langfuse_settings(root / rep / ".atlas" / "config.yaml" if rep else None)
 
 
