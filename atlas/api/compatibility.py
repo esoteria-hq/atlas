@@ -25,7 +25,8 @@ def compatibility() -> Compatibility:
 
 
 class RequireDesktopVersion:
-    """Refuse unsupported or unversioned desktops when a floor is set; token checks run first."""
+    """Refuse a desktop older than the floor, and one naming no version when the profile sets a
+    floor; token checks run first."""
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
@@ -39,13 +40,14 @@ class RequireDesktopVersion:
         ):
             minimum = config.minimum_desktop_version()
             current = _presented_version(scope)
-            try:
-                supported = current is not None and stable_version(current) >= stable_version(
-                    minimum
-                )
-            except ValueError:
-                supported = False
-            if minimum != "0.0.0" and not supported:
+            if current is None:
+                supported = not config.desktop_floor_configured()
+            else:
+                try:
+                    supported = stable_version(current) >= stable_version(minimum)
+                except ValueError:
+                    supported = False
+            if not supported:
                 await refuse(scope, receive, send, 426, {"X-Atlas-Min-Client-Version": minimum})
                 return
         await self.app(scope, receive, send)

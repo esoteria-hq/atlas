@@ -2,6 +2,9 @@
 
 import re
 
+# The first public release (`v0.1.10`); every desktop before it was an internal build.
+OLDEST_SUPPORTED_DESKTOP = "0.1.10"
+
 _STABLE = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")
 
 

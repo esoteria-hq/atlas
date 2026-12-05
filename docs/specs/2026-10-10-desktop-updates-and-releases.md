@@ -93,8 +93,10 @@ desktop:
   min_version: 0.1.0
 ```
 
-The default is `0.0.0` (no floor). With a floor set, old, malformed and unversioned HTTP requests
-and WebSockets receive 426 before their route runs. Sockets carry `atlas-client.<version>` beside
+The floor is never below 0.1.10, the first public release, which is the floor when the profile
+sets none. A desktop naming an older or malformed version receives 426 on HTTP requests and
+WebSockets before their route runs; with `desktop.min_version` set, so does a client naming no
+version. Sockets carry `atlas-client.<version>` beside
 the existing bearer subprotocol; HTTP clients send `X-Atlas-Client-Version`. Authenticated
 `/health` and `/client/compatibility` stay available, and `/oauth/callback` retains its one-time
 state authorization, as admin links (`/connect/…`) and provider event deliveries keep their own

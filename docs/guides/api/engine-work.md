@@ -30,11 +30,13 @@ background work. Recovery and routine rewrites then reuse the admitted package s
   The cloud_computer collaborator comes from config when omitted; cloud ownership and
   durable task recovery start independently of any desktop client.
 
-- Desktop compatibility (`compatibility.py`, `contracts/compatibility.py`): a configured
-  `desktop.min_version` refuses old/unversioned HTTP and socket clients with 426. Authenticated
+- Desktop compatibility (`compatibility.py`, `contracts/compatibility.py`): a desktop older than
+  the floor gets 426 on HTTP and sockets. The floor is `OLDEST_SUPPORTED_DESKTOP` (0.1.10, the
+  first public release), or a newer `desktop.min_version`; a configured `desktop.min_version`
+  also refuses clients that name no version. Authenticated
   `/health` and `/client/compatibility` remain available, as does what a browser reaches without
   the desktop and the token (`auth.reached_without_the_desktop`: the state-authorized sign-in
-  return, an admin link, a provider's event delivery). Health and compatibility report the running release commit. The default floor is 0.0.0.
+  return, an admin link, a provider's event delivery). Health and compatibility report the running release commit.
 
 - Desktop crash reports (`desktop_crashes.py`): `POST /client/crashes` takes one minidump (at
   most 10 MiB, raw bytes) and keeps it 0600 in `paths.desktop_crashes_dir()`, named by the time it
