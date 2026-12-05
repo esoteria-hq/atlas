@@ -51,6 +51,7 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
     if (from === "missing") {
       show("installing");
       const installed = await attempt(bridge.installPlan(name));
+      if (run.current !== mine) return;
       if (!installed.ok || installed.value !== "done") return show("install-failed");
     }
     show("signing-in");
