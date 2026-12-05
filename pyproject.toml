@@ -345,6 +345,33 @@ broken_contract_guidance = """\
 Fix: import it from atlas.tools.registry, re-exporting it there (`from atlas.tools.x import y as \
 y  # for the harness`) when the registry doesn't have it yet."""
 
+# atlas.tools imports declarations before any tool module, so a module it reaches would load (and
+# register its tools) out of name order.
+[[tool.importlinter.contracts]]
+name = "A tool's declarations are a leaf: nothing they import reaches the registry"
+type = "forbidden"
+source_modules = ["atlas.tools.declarations"]
+forbidden_modules = ["atlas.tools.registry"]
+broken_contract_guidance = """\
+Fix: move the shape declarations needs down into declarations (as Effects and InARun are), or into a \
+module that reads no tool's declaration (as tool_context holds Auto Review's ReviewedCall), so \
+declarations reaches neither the registry nor a tool."""
+
+[[tool.importlinter.contracts]]
+name = "The rules read a tool's declaration from declarations, never the registry"
+type = "forbidden"
+source_modules = [
+    "atlas.tools.acts", "atlas.tools.tool_effects", "atlas.tools.run_counts",
+    "atlas.tools.auto_review_calls", "atlas.tools.step_words", "atlas.tools.action_decision.floor",
+]
+forbidden_modules = ["atlas.tools.registry"]
+# toolsets reaches the registry through offered_toolsets, which the prompt's fingerprint pins.
+allow_indirect_imports = true
+broken_contract_guidance = """\
+Fix: import the lookup from atlas.tools.declarations (effects, in_a_run, declaration, \
+registered_names, tools_where): the registry imports these modules at its top, so one importing \
+the registry back reads it half loaded."""
+
 [[tool.importlinter.contracts]]
 name = "The memory store is a leaf: it reads only paths"
 type = "forbidden"
