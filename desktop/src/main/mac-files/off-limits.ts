@@ -12,7 +12,7 @@
 // Atlas started with a stand-in HOME (a verify run's `--files`) still guards the account's own home
 // and reaches only the stand-in (docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md).
 import { realpathSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, join, posix } from "node:path";
 import shared from "../../../../atlas/devices/off_limits.json";
 
 /** Off-limits at any depth: the names every platform shares, and this Mac's keychains, browsers'
@@ -69,8 +69,9 @@ export function offLimitsRoots(
   atlasFolders: readonly string[],
 ): string[] {
   const homes = [...new Set([home, accountHome])];
+  // Places on a Mac, matched by "/" here and in a box's profile, so joined as macOS joins them.
   return [
-    ...homes.flatMap((folder) => AT_HOME.map((place) => join(folder, place))),
+    ...homes.flatMap((folder) => AT_HOME.map((place) => posix.join(folder, place))),
     ...SYSTEM,
     ...atlasFolders,
   ];
