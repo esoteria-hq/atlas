@@ -9,9 +9,14 @@
 // proven with (`codexNote`). Choosing one leaves the other; saving a key or leaving switches back.
 // The user's own model server is kept once one of `servers` answers at its address with the model,
 // its `/v1` address and `serverNotes` beside it; any other is refused in the engine's words.
+// A provider's models are listed from `lists` for a key it takes, typed or saved, and a server's
+// from what it has; otherwise Atlas's suggestions. A model in `missing` is refused at Save, as the
+// engine's try refuses one the provider doesn't have.
 import {
   type ModelKeyView,
+  type ModelListView,
   type ModelPlan,
+  type ModelProviderName,
   type ModelProviderView,
   RPC_ERROR_CODES,
   type SubscriptionName,
@@ -21,6 +26,7 @@ import type { FakeEngine } from "./fake-engine";
 type Handlers = FakeEngine["handlers"];
 type Method =
   | "model_key.get"
+  | "model_key.models"
   | "model_key.save"
   | "model_key.remove"
   | "model_key.use_subscription"
@@ -123,6 +129,10 @@ export class FakeModelKey {
   readonly servers = new Map<string, string[]>();
   /** What the engine says beside a saved model server: what Atlas can't do on the model. */
   serverNotes: string[] = [];
+  /** Each provider's own list of the models its keys can run. */
+  readonly lists = new Map<ModelProviderName, ModelListView>();
+  /** Models no provider has: Save's try refuses them. */
+  readonly missing = new Set<string>();
   view: ModelKeyView = this.atlasKey();
 
   private atlasKey(): ModelKeyView {
@@ -155,6 +165,36 @@ export class FakeModelKey {
 
   readonly handlers: Pick<Handlers, Method> = {
     "model_key.get": (_params, { answer }) => answer(structuredClone(this.view)),
+    "model_key.models": ({ provider, key, address }, { answer }) => {
+      const chosen = PROVIDERS.find((each) => each.name === provider);
+      const suggested: ModelListView = {
+        models: (chosen?.models ?? []).map((name, index) => ({
+          name,
+          shown: null,
+          recommended: index === 0,
+        })),
+        listed: false,
+      };
+      if (provider === "model-server") {
+        const has = this.servers.get(address ?? "");
+        return answer(
+          has
+            ? {
+                models: has.map((name) => ({
+                  name,
+                  shown: null,
+                  recommended: name === "qwen3:4b",
+                })),
+                listed: true,
+              }
+            : suggested,
+        );
+      }
+      const usable = key
+        ? this.takes.has(key)
+        : this.saved !== null && this.view.provider === provider;
+      answer(structuredClone((usable && this.lists.get(provider)) || suggested));
+    },
     "model_key.save": ({ provider, model, key = "", address }, { answer, refuse }) => {
       const shown = PROVIDERS.find((each) => each.name === provider)?.shown ?? provider;
       let sent = key;
@@ -194,6 +234,11 @@ export class FakeModelKey {
         return refuse({
           code: RPC_ERROR_CODES.INVALID_PARAMS,
           message: `${shown} refused that key. Check you copied all of it, or make a new one.`,
+        });
+      else if (this.missing.has(model))
+        return refuse({
+          code: RPC_ERROR_CODES.INVALID_PARAMS,
+          message: `${shown} has no model named ${model} for your key. Choose one from the list, or check the name.`,
         });
       this.saved = sent;
       this.view = {

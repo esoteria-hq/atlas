@@ -7,8 +7,11 @@
 // server and never shown again, and switching back to a key; and their ChatGPT subscription the
 // same way through Codex, choosing one leaving the other; and the user's own model server, by its
 // address and model with a key only if it asks for one, checked before it is kept, what Atlas can't
-// do on it said beside it.
+// do on it said beside it. The model is chosen from those the provider serves the user's key, newest
+// first, Atlas's recommended one marked, or typed under Another model…; Atlas's suggestions until
+// there is a key.
 import { screen, waitFor, within } from "@testing-library/react";
+import type { UserEvent } from "@testing-library/user-event";
 import type { RpcMethods } from "../../src/contract/generated";
 import { describe, expect, it } from "vitest";
 import type { ServerConnection } from "../../src/preload/bridge";
@@ -39,6 +42,20 @@ const saves = (engine: FakeEngine) =>
       ? [request.params as RpcMethods["model_key.save"]["params"]]
       : [],
   );
+
+const OPENAI_KEY = "sk-proj-the-users-own-openai-key";
+
+/** The Model choice's options, as the user reads them. */
+const offered = (form: ReturnType<typeof within>) =>
+  within(form.getByRole("combobox", { name: "Model" }))
+    .getAllByRole("option")
+    .map((each) => each.textContent);
+
+/** Another model…, then `name` typed in its box. */
+async function typeModel(user: UserEvent, form: ReturnType<typeof within>, name: string) {
+  await user.selectOptions(form.getByRole("combobox", { name: "Model" }), "Another model…");
+  await user.type(form.getByRole("textbox", { name: "Model name" }), name);
+}
 
 const ELSEWHERE: ServerConnection = {
   serverUrl: "https://atlas.example.com",
@@ -143,19 +160,22 @@ describe("Settings › Model", () => {
         .getAllByRole("option")
         .map((each) => each.textContent),
     ).toEqual(PROVIDERS);
-    const suggested = () =>
-      [
-        ...document.querySelectorAll(
-          `#${form.getByRole("combobox", { name: "Model" }).getAttribute("list")} option`,
-        ),
-      ].map((each) => each.getAttribute("value"));
     await user.selectOptions(provider, "DeepSeek");
     expect(form.getByRole("combobox", { name: "Model" })).toHaveValue("deepseek-flash");
-    expect(suggested()).toEqual(["deepseek-flash", "deepseek-v4-pro"]);
+    expect(offered(form)).toEqual([
+      "deepseek-flash (recommended)",
+      "deepseek-v4-pro",
+      "Another model…",
+    ]);
     expect(form.getByText("Make one at https://platform.deepseek.com/api_keys")).toBeVisible();
     await user.selectOptions(provider, "Kimi");
     expect(form.getByRole("combobox", { name: "Model" })).toHaveValue("kimi-k3.1-pro");
-    expect(suggested()).toEqual(["kimi-k3.1-pro", "kimi-k3.1-pro-highspeed", "kimi-k3"]);
+    expect(offered(form)).toEqual([
+      "kimi-k3.1-pro (recommended)",
+      "kimi-k3.1-pro-highspeed",
+      "kimi-k3",
+      "Another model…",
+    ]);
     expect(form.getByText("Make one at https://platform.kimi.ai/console/api-keys")).toBeVisible();
   });
 
@@ -172,11 +192,12 @@ describe("Settings › Model", () => {
     await user.selectOptions(provider, "Gemini");
     const model = form.getByRole("combobox", { name: "Model" });
     expect(model).toHaveValue("gemini-3.5-flash-lite");
-    expect(
-      [...document.querySelectorAll(`#${model.getAttribute("list")} option`)].map((each) =>
-        each.getAttribute("value"),
-      ),
-    ).toEqual(["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen"]);
+    expect(offered(form)).toEqual([
+      "gemini-3.5-flash-lite (recommended)",
+      "gemini-3.8-flash",
+      "gemini-4-hydrogen",
+      "Another model…",
+    ]);
     expect(form.getByText("Make one at https://aistudio.google.com/apikey")).toBeVisible();
     expect(form.getByText(GEMINI_FREE)).toBeVisible();
     await user.selectOptions(provider, "Kimi");
@@ -212,9 +233,7 @@ describe("Settings › Model", () => {
     await user.click(form.getByRole("button", { name: "Save" }));
     expect(await section.findByText(/Gemini · gemini-3.5-flash-lite/)).toBeInTheDocument();
 
-    const model = form.getByRole("combobox", { name: "Model" });
-    await user.clear(model);
-    await user.type(model, "gemini-3.8-flash");
+    await user.selectOptions(form.getByRole("combobox", { name: "Model" }), "gemini-3.8-flash");
     expect(form.getByLabelText("Gemini key")).toHaveValue("");
     expect(form.getByLabelText("Gemini key")).toHaveAttribute(
       "placeholder",
@@ -503,6 +522,75 @@ describe("Settings › Model", () => {
     await waitFor(() => expect(section.getByText("Atlas's AI")).toBeInTheDocument());
   });
 
+  describe("the model choice", () => {
+    it("lists the models the provider serves the key, newest first, Atlas's recommended one marked", async () => {
+      const engine = new FakeEngine();
+      engine.modelKey.takes.add(OPENAI_KEY);
+      engine.modelKey.lists.set("openai", {
+        models: [
+          { name: "gpt-6.2-astra", shown: null, recommended: false },
+          { name: "gpt-6-luna", shown: null, recommended: true },
+          { name: "gpt-5.6-luna", shown: null, recommended: false },
+        ],
+        listed: true,
+      });
+      const { user, section } = await openModel(engine);
+      const form = within(await section.findByRole("form", { name: "Your own key" }));
+      expect(
+        form.getByText("Atlas's suggestions. Paste your key to see every model OpenAI offers you."),
+      ).toBeVisible();
+
+      await user.type(form.getByLabelText("OpenAI key"), OPENAI_KEY);
+
+      expect(await form.findByRole("option", { name: "gpt-6.2-astra" })).toBeInTheDocument();
+      expect(offered(form)).toEqual([
+        "gpt-6.2-astra",
+        "gpt-6-luna (recommended)",
+        "gpt-5.6-luna",
+        "Another model…",
+      ]);
+      expect(
+        form.getByText(
+          "The ones OpenAI serves your key that can call tools, newest first. Atlas tries the one you pick before saving.",
+        ),
+      ).toBeVisible();
+      await user.selectOptions(form.getByRole("combobox", { name: "Model" }), "gpt-6.2-astra");
+      await user.click(form.getByRole("button", { name: "Save" }));
+
+      expect(await section.findByText(/OpenAI · gpt-6\.2-astra/)).toBeInTheDocument();
+      expect(saves(engine)).toEqual([
+        { provider: "openai", model: "gpt-6.2-astra", key: OPENAI_KEY },
+      ]);
+      const asked = engine.requests.filter((each) => each.method === "model_key.models");
+      expect(asked.at(-1)?.params).toEqual({ provider: "openai", key: null });
+      expect(document.body.textContent).not.toContain(OPENAI_KEY);
+    });
+
+    it("takes a name the list doesn't have under Another model…, and says plainly when the provider has none", async () => {
+      const engine = new FakeEngine();
+      engine.modelKey.takes.add(OPENAI_KEY);
+      engine.modelKey.missing.add("gpt-6-lunar");
+      const { user, section } = await openModel(engine);
+      const form = within(await section.findByRole("form", { name: "Your own key" }));
+      await user.type(form.getByLabelText("OpenAI key"), OPENAI_KEY);
+
+      await typeModel(user, form, "gpt-6-lunar");
+      await user.click(form.getByRole("button", { name: "Save" }));
+      expect(await form.findByRole("alert")).toHaveTextContent(
+        "OpenAI has no model named gpt-6-lunar for your key.",
+      );
+      expect(engine.modelKey.saved).toBeNull();
+
+      await user.clear(form.getByRole("textbox", { name: "Model name" }));
+      await user.type(form.getByRole("textbox", { name: "Model name" }), "gpt-6-luna-mini");
+      await user.type(form.getByLabelText("OpenAI key"), OPENAI_KEY);
+      await user.click(form.getByRole("button", { name: "Save" }));
+      expect(await section.findByText(/OpenAI · gpt-6-luna-mini/)).toBeInTheDocument();
+      expect(form.getByRole("combobox", { name: "Model" })).toHaveValue("gpt-6-luna-mini");
+      expect(form.queryByRole("textbox", { name: "Model name" })).toBeNull();
+    });
+  });
+
   describe("my own model", () => {
     it("asks for the server's address, a model and a key only if it asks for one", async () => {
       const { user, section } = await openModel();
@@ -540,8 +628,7 @@ describe("Settings › Model", () => {
       await user.selectOptions(form.getByRole("combobox", { name: "Provider" }), "My own model");
 
       await user.type(form.getByRole("textbox", { name: "Address" }), "http://localhost:11434");
-      await user.clear(form.getByRole("combobox", { name: "Model" }));
-      await user.type(form.getByRole("combobox", { name: "Model" }), "qwen3:4b");
+      expect(form.getByRole("combobox", { name: "Model" })).toHaveValue("qwen3:4b");
       await user.click(form.getByRole("button", { name: "Save" }));
 
       const runsOn = within(section.getByRole("region", { name: "Runs on" }));
@@ -568,15 +655,12 @@ describe("Settings › Model", () => {
       const form = within(await section.findByRole("form", { name: "Your own key" }));
       await user.selectOptions(form.getByRole("combobox", { name: "Provider" }), "My own model");
       await user.type(form.getByRole("textbox", { name: "Address" }), "http://localhost:11434");
-      await user.clear(form.getByRole("combobox", { name: "Model" }));
-      await user.type(form.getByRole("combobox", { name: "Model" }), "qwen3:4b");
       await user.type(form.getByLabelText("Key"), "vllm-token");
       await user.click(form.getByRole("button", { name: "Save" }));
       const runsOn = within(section.getByRole("region", { name: "Runs on" }));
       expect(await runsOn.findByText(/qwen3:4b at http:\/\/localhost:11434/)).toBeInTheDocument();
 
-      await user.clear(form.getByRole("combobox", { name: "Model" }));
-      await user.type(form.getByRole("combobox", { name: "Model" }), "qwen3:8b");
+      await typeModel(user, form, "qwen3:8b");
       await user.click(form.getByRole("button", { name: "Save" }));
       expect(await runsOn.findByText(/qwen3:8b at http:\/\/localhost:11434/)).toBeInTheDocument();
       await user.clear(form.getByRole("textbox", { name: "Address" }));
