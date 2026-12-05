@@ -135,8 +135,20 @@ same pass reads the pull request each end names (`coding_jobs.mac_pull_requests_
 (`coding_job_github.opened_on_the_mac`): only a picked Repository, and only when GitHub says the
 pull request's head is the branch the job ended on (its Work branch unless it made or renamed
 another) in it; GitHub not answering is tried again next pass.
-GitHub's news of it then reaches the job's run, which follows it up on the Mac. The card's Stop
-asks the Mac at once.
+GitHub's news of it then reaches the job's run, which follows it up on the Mac. A pull request it
+keeps no Repository for (one the user didn't pick, where the GitHub App isn't installed, or a
+Self-hosted Atlas with no GitHub connection) gets no webhook, so the same pass reads it through the
+job's Mac instead (`api/mac_pull_requests.py`, `store/mac_pull_request_reads.py`): while that Mac
+is on the line and the job isn't dropped, at most every three minutes (`READ_EVERY_S`; each read is
+two of the user's GitHub requests), it asks `coding.pull_request`, which the desktop answers with
+the user's own `gh` outside the job's box. Each comment, submitted review, comment on a line and
+failed check is kept once as a GitHub receipt with no connection (delivery id
+`mac:<job id>:<kind>:<GitHub's id>`), its news in the webhook's own words
+(`github_events.news`), and `github_event_wakes` tells it as it tells a webhook's. The first read of
+a pull request is what was already there and tells nobody. A merged or closed pull request, or a
+job the Mac no longer has (`not_found`), is read no more, and the job's card shows how it stands; a
+Mac that doesn't answer, or whose `gh` can't read it now, is asked on a later pass. A job working
+again after a follow-up isn't read until it ends. The card's Stop asks the Mac at once.
 
 `CodingAgent`'s `projects` (`tools/coding_job_reads.py`) asks the Mac with Commands on that a job
 would go to (`coding_on_the_mac.the_mac`; a Windows computer is asked nothing) for the user's
@@ -182,7 +194,8 @@ a receipt. One on a coding job's pull request (`coding_job_repositories.with_pul
 its run news when CI failed (a failing check run, or a failing check suite with no check named
 yet), a review was submitted or a comment written, but not for the server's own push and pull
 request or a comment or review the App itself made (`performed_via_github_app`).
-`api/github_event_wakes.py`, each pass, gives the news to the job's task (woken from its
+A Mac job's pull request no webhook reaches is read through its Mac instead (above), its receipts
+going the same way. `api/github_event_wakes.py`, each pass, gives the news to the job's task (woken from its
 `coding-job` or `background-command` wait), or, once that task ended, to the chat's turn going on,
 or to a hidden turn of Atlas's own in the chat. A job a routine's run launched goes, once that run
 ended, to the routine's next run (`scheduler.enqueue` with `github:<delivery id>`, so the delivery
@@ -193,7 +206,8 @@ runs launched (`coding_jobs.launched_here`) and takes the job over, naming the e
 `harness/github_event_news.py` tells it, with the request to follow the same job up with `reply`
 without asking.
 
-Every receipt is also read for routines (`api/github_routines.py`, its own loop): a routine whose
+Every receipt is also read for routines (`api/github_routines.py`, its own loop; one the Mac read
+names no connection and matches none): a routine whose
 trigger is `github` (`GitHubTrigger`: one picked Repository, by its connection and id, which
 `UpdateRoutine` looks up when it saves; its events, `pr-opened` to `ci-failed`; and its
 filters `pr`, `user_allowlist`, `ci_branch`) starts a run for each delivery it matches, with the
