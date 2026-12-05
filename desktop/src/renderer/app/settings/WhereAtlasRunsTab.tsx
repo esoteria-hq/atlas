@@ -1,9 +1,5 @@
-// Settings › Where Atlas runs
-// (docs/adr/2026-12-05-the-app-connects-to-atlas-on-another-computer-by-a-connect-code.md): the
-// computer Atlas runs on, where the user's chats, what Atlas knows and their connections live;
-// Connect to another computer by its connect code; and, while connected elsewhere, Use this Mac,
-// which puts back the Atlas set up here or sets one up. Switching moves and deletes nothing on
-// either computer. Not on the website (`shownTabs`).
+// Settings › Where Atlas runs: the computer Atlas runs on, and connecting to another by its code
+// (docs/adr/2026-12-05-the-app-connects-to-atlas-on-another-computer-by-a-connect-code.md).
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { selfHosting } from "../../api/self-hosting";
@@ -18,7 +14,6 @@ import { CARD, Group, NOTE, NotReady, Row, ROWS } from "./settings-parts";
 
 const PLACE = ["where-atlas-runs"] as const;
 
-/** The computer Atlas runs on, as its row names it. */
 function runsOn(place: Exclude<AtlasPlace, { on: "nowhere" }>): string {
   switch (place.on) {
     case "this-computer":
@@ -59,7 +54,6 @@ export function WhereAtlasRunsTab() {
             </ul>
             <p className={NOTE}>Your chats, what Atlas knows and your connections live there.</p>
           </Group>
-          {/* Switching from Esoteria's server would drop its sign-in, which isn't set aside. */}
           {place.on !== "esoteria" && (
             <Group title="Connect to another computer">
               <div className={`${CARD} flex flex-col gap-3 px-5 py-4`} data-ui-anchor="connect">
@@ -81,8 +75,6 @@ export function WhereAtlasRunsTab() {
   );
 }
 
-/** Run Atlas on this Mac instead: the Atlas set up here, put back; or, with none here, setting
- * Atlas up here. */
 function UseThisComputer({ computer, setUpHere }: { computer: string; setUpHere: boolean }) {
   const navigator = useNavigator();
   const [busy, setBusy] = useState(false);

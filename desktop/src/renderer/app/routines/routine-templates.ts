@@ -1,16 +1,9 @@
-// Routine starting points: each a full instruction written by the writing-routines recipe (the
-// goal with its time of day, who gets the result and where, what happens when nothing is new), read
-// afresh against the user's current sources (and anything still to decide) once picked. The list
-// shows each by its short description, as the Routines page shows a routine (the user,
-// 2026-11-06: a whole instruction there was too much to read). A template Atlas also suggests
-// (atlas/store/routine_suggestions.py) goes by the suggestion's name and says its instruction
-// after when it runs; tests/store/test_routine_suggestions.py holds the two copies together.
+// Routine starting points: each a full instruction, shown by its short description. One Atlas also
+// suggests matches atlas/store/routine_suggestions.py (tests/store/test_routine_suggestions.py).
 
 export interface RoutineTemplate {
   name: string;
-  /** What the list says of it: when it runs and what you get, in under three lines. */
   description: string;
-  /** The instruction Atlas reads once it is picked. */
   sentence: string;
 }
 

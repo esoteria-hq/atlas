@@ -92,7 +92,6 @@ export function SecretsSection() {
   );
 }
 
-/** Add a secret, or replace the one named `name`: the name, and the value in a masked box. */
 function SecretForm({ name, onDone }: { name: string; onDone: () => void }) {
   const engine = useEngine();
   const queries = useQueryClient();
@@ -103,7 +102,6 @@ function SecretForm({ name, onDone }: { name: string; onDone: () => void }) {
   const save = async (event: FormEvent) => {
     event.preventDefault();
     const sent = value;
-    // Emptied as it goes: nothing typed stays on the page once sent.
     setValue("");
     setBusy(true);
     setProblem(null);
@@ -164,7 +162,6 @@ function SecretForm({ name, onDone }: { name: string; onDone: () => void }) {
   );
 }
 
-/** Delete the secret `name` once the user confirms. */
 function DeleteSecret({ name, onDone }: { name: string; onDone: () => void }) {
   const engine = useEngine();
   const queries = useQueryClient();

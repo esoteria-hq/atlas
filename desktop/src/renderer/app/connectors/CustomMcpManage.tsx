@@ -1,11 +1,4 @@
-// A custom MCP connection's Manage panel: the built-in apps' panel (`manage-panel.tsx`) with what a
-// custom connection has. Its head: the letter mark, its name, and whether it reads with how many
-// tools are on, in red once it needs reconnecting, with the server's reason under it. Its tools
-// are its action rows (`ConnectorActions`), each switched on or off and given its level, with
-// Refresh tools beside them, shown even while the tools can't be read; then whether its views show
-// in chats; then the account: the name the user gave it (renamed here), its address, how it signs
-// in and what Atlas does with it on its own. Its foot: Reconnect, Add another account and a red
-// Disconnect, which asks first and removes it at once: a removed connection can't come back.
+// A custom MCP connection's Manage panel: the built-in apps' panel with what a custom connection has.
 import { useState } from "react";
 import type { McpConnectionView, McpPresetView } from "../../../contract/generated";
 import { DrawerInput } from "../../components/drawer";
@@ -41,7 +34,6 @@ export function CustomMcpManage({
   onAnother,
 }: {
   connection: McpConnectionView;
-  /** The catalog entry it was connected from, if any. */
   preset: McpPresetView | undefined;
   onClose: () => void;
   onReconnect: () => void;
@@ -154,7 +146,6 @@ export function CustomMcpManage({
   );
 }
 
-/** The name the user gave it, changed in place and kept on Save. */
 function NameField({
   name,
   saved,
@@ -187,7 +178,6 @@ function NameField({
   );
 }
 
-/** Whether this connection's views show in Atlas's chats (S35): on by default, on this computer. */
 function ViewsSwitch({ server }: { server: string }) {
   const shown = useViewsShown(server);
   return (

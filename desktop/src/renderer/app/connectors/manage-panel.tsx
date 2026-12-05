@@ -1,8 +1,4 @@
-// The Manage panel's frame, worn by every connected app's Manage: a built-in app's
-// (`ManageSheet`), a custom connector's (`CustomMcpManage`) and an app on this Mac's
-// (`MacManage`). Its head: the mark, the name, and whether it reads, in red once it needs the user.
-// Then its one line of what it is for, its groups, and its foot of keys, a red Disconnect last.
-// Disconnecting asks first in `ConfirmDisconnect`, Keep it connected first.
+// The Manage panel's frame, worn by every connected app's Manage, and its Disconnect confirm.
 import type { ReactNode } from "react";
 import { Drawer } from "../../components/drawer";
 import { Button } from "../../components/ui/button";
@@ -20,7 +16,6 @@ export function ManagePanel({
   title: string;
   mark: ReactNode;
   status: { words: string; lost: boolean };
-  /** What it is for, unless it only says again what a group below says. */
   purpose?: string | null;
   foot: ReactNode;
   onClose: () => void;
@@ -44,7 +39,6 @@ export function ManagePanel({
   );
 }
 
-/** The confirm: what stops, what goes and what stays (`children`), Keep it connected first. */
 export function ConfirmDisconnect({
   name,
   blocked,
@@ -54,9 +48,7 @@ export function ConfirmDisconnect({
   children,
 }: {
   name: string;
-  /** Why Disconnect waits, if it does: Atlas hasn't answered, or it is already going. */
   blocked: { why?: string } | null;
-  /** It is going now: keeping it is too late. */
   going?: boolean;
   onKeep: () => void;
   onDisconnect: () => void;

@@ -1,8 +1,5 @@
-// Execution on this Mac (on Windows, this computer), a setting in the Commands drawer: whether
-// Atlas may run commands that change this computer, asked every time (the default), always
-// allowed, or never.
-// The engine keeps it per computer (`mac_execution.*`); a command's card's Always allow and Never
-// change it too (docs/adr/2026-11-02-atlas-runs-commands-that-change-the-users-computer.md).
+// Execution on this computer, a setting in the Commands drawer: asked every time, always allowed, or
+// never (docs/adr/2026-11-02-atlas-runs-commands-that-change-the-users-computer.md).
 import { answerOf } from "../../api";
 import { onWindows, thisMacOrComputer } from "../../lib/platform";
 import { useThisDevice } from "../../lib/this-device";
@@ -23,7 +20,6 @@ const choices = (): { mode: MacExecution; label: string; said: string }[] => [
   {
     mode: "never",
     label: "Never allow",
-    // Only a Mac has the sealed box that reads; a PC runs no command at all.
     said: onWindows()
       ? "Atlas runs no commands on this PC."
       : "Atlas only reads, in its sealed box.",

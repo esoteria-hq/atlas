@@ -1,11 +1,5 @@
-// A connection through the user's own app with a provider whose sign-in can't come back to this
-// Atlas (Slack's returns only to https), on an Atlas with no app of Esoteria's there: the steps for
-// making the app from Atlas's manifest, the manifest to copy or save to Downloads, a link to the
-// provider's page, and the token the installed app shows, masked as it is typed and checked by
-// Atlas before it keeps it. Each token is a connection of its own, so the drawer asks for one
-// every time: another workspace, or a new token on Reconnect. Where Esoteria's desktop app signs
-// in (the Mac download), the same setup folded under "Use your own … app instead", saying why one
-// might: an app of the user's own reads channel history faster.
+// A connection through the user's own app where the provider's sign-in can't come back to this Atlas
+// (Slack's returns only to https).
 import { type FormEvent, useState } from "react";
 import { reason } from "../../api";
 import type { Connector, KeyField, OwnTokenApp } from "../../api/connectors";
@@ -105,8 +99,6 @@ export function OwnAppTokenSetup({
   );
 }
 
-/** Where Esoteria's desktop app signs in: the own app's steps and token, folded away under the
- * Connect that already works, for a user who wants channel history read faster. */
 export function OwnAppTokenInstead({
   c,
   app,
@@ -126,7 +118,6 @@ export function OwnAppTokenInstead({
   );
 }
 
-/** The app's manifest, exactly as the provider's page takes it, to copy or save to Downloads. */
 function Manifest({ name, manifest }: { name: string; manifest: string }) {
   const [copied, setCopied] = useState(false);
   const save = async () => {

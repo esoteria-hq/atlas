@@ -1,7 +1,4 @@
-// Settings › Voice and keys, in groups: Keys (Talk to Atlas and Dictate, each held or tapped, on
-// Linux tapped, and under them what's wrong with a key and its fix), Sound (the microphone with Advanced audio, and
-// Sounds), Capsule (Show the capsule in recordings) and Startup (Open Atlas at login). A group
-// whose rows this computer can't offer doesn't show.
+// Settings › Voice and keys, in groups: Keys, Sound, Capsule and Startup.
 import { useEffect, useState } from "react";
 import { type KeyChoices, type KeyName, keysHold } from "../../../shared/keys";
 import {
@@ -30,7 +27,6 @@ export function KeysTab() {
   const [choices, setChoices] = useState<KeyChoices>(() => window.atlas.keys.now());
   useEffect(() => window.atlas.keys.onChange(setChoices), []);
   const health = useKeysHealth();
-  // A notice's Choose another key: that picker opens again, listening (a new key remounts it).
   const [asked, setAsked] = useState<{ key: KeyName; at: number } | null>(null);
   const change = (key: KeyName) => setAsked({ key, at: Date.now() });
   const key = dictateKeyWord(choices, health, window.atlas.platform);
@@ -76,8 +72,6 @@ export function KeysTab() {
   );
 }
 
-/** One thing wrong with a key, under the keys: what, why in a sentence, and the button that fixes
- * it. A key another app also opens on needs no why: Choose another key says what to do. */
 function KeyNoticeView({
   notice,
   onChange,
@@ -106,8 +100,6 @@ async function applyFix(fix: KeyFix, onChange: (key: KeyName) => void) {
   else await window.atlas.keys.fixGlobeKey();
 }
 
-/** The notice's button: a permission's settings page, Try again, the globe key's fix, or the
- * picker of a key another app holds, said as a link. */
 function FixKey({ fix, onChange }: { fix: KeyFix; onChange: (key: KeyName) => void }) {
   const [busy, setBusy] = useState(false);
   const press = async () => {

@@ -1,6 +1,4 @@
-// The Close key on what Make opens in its place, a piece or a project's site view: the same move as
-// Escape there, back on the gallery with focus on the tile that opened it (ESO-164). It is the × key
-// the app's other open things wear (a file's card, a receipt).
+// The Close key on what Make opens in its place: back on the gallery with focus on the tile that opened it.
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";

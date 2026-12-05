@@ -1,7 +1,5 @@
-// What the Connectors page and its drawers share (old Atlas apps/desktop/src/renderer/views/atlas/
-// ConnectorsMarks.tsx, ConnectorsSheet.tsx `Kv`, ConnectorsScreen.tsx's search lines; ESO-429's
-// design): a connector's mark, its facts with their icons, an app's tile and the grid the tiles and
-// connected cards share, what the search says, and the last sign-in that didn't connect.
+// What the Connectors page and its drawers share: a connector's mark, its facts, an app's tile and the grid.
+// Ported from old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsMarks.tsx and ConnectorsSheet.tsx `Kv`.
 import { Fragment, type ReactNode, useId, useState } from "react";
 import type { Connector, SignInProblem } from "../../api/connectors";
 import { Icon, type IconName } from "../../components/icon";
@@ -9,15 +7,11 @@ import { Button } from "../../components/ui/button";
 import { logoOf } from "./connector-logos";
 import { cn } from "../../lib/utils";
 
-/** What a key says while Atlas hasn't answered. */
 export const OFFLINE = "Atlas hasn't answered yet. Connect when it's back.";
 
-/** The grid of app tiles and connected cards: three a row, two under 900 px of pane, one under
- * 560, 12 px apart. */
 export const CATALOG_GRID =
   "grid grid-cols-1 gap-3 @min-[560px]:grid-cols-2 @min-[900px]:grid-cols-3";
 
-/** What a tile's Connect does: its accessible name, and whether it waits. */
 export interface TileConnect {
   label: string;
   onClick: () => void;
@@ -25,9 +19,6 @@ export interface TileConnect {
   title?: string;
 }
 
-/** One app to add: its mark, its name, its line (what it is for, or why it can't be connected
- * here) and Connect, always in sight. The whole tile connects too, and Return on it presses
- * Connect. An app this Atlas can't connect has no key and a name in the second ink. */
 export function AppTile({
   name,
   mark,
@@ -53,8 +44,6 @@ export function AppTile({
       tabIndex={-1}
       data-roving=""
       data-app-tile=""
-      // Return on the tile presses Connect: a key that acts, so the window's fresh-press guard
-      // refuses a held Return's repeats here too.
       data-acts-on-return=""
       onKeyDown={(event) => {
         if (event.key !== "Enter" || event.target !== event.currentTarget) return;
@@ -62,7 +51,6 @@ export function AppTile({
         press();
       }}
       onClick={(event) => {
-        // Connect's own press is the key's; a press anywhere else on the tile is the tile's.
         if (event.target instanceof Element && event.target.closest("button")) return;
         press();
       }}
@@ -103,8 +91,6 @@ export function AppTile({
   );
 }
 
-/** Whether a connection reads, after a dot: ink while it does, the warning's red once it stopped
- * and needs the user (ESO-429: something Atlas tried, reading, that no longer goes). */
 export function StatusWords({
   lost,
   className,
@@ -131,8 +117,6 @@ export function StatusWords({
   );
 }
 
-/** A group of a connector's panel: its heading, a few words beside it, a key of its own at the
- * right (a custom connector's Refresh tools), and what it holds. */
 export function PanelGroup({
   label,
   aside,
@@ -159,7 +143,6 @@ export function PanelGroup({
   );
 }
 
-/** A panel group's facts, one a row: its word in the third ink, what it says beside it. */
 export function FactRows({ rows }: { rows: readonly Fact[] }) {
   return (
     <dl className={PANEL_BOX}>
@@ -173,7 +156,6 @@ export function FactRows({ rows }: { rows: readonly Fact[] }) {
   );
 }
 
-/** What went wrong, said where the user is looking. */
 export function Problem({ text }: { text: string | null }) {
   return text ? (
     <p role="alert" className="m-0 text-meta text-deny">
@@ -182,16 +164,11 @@ export function Problem({ text }: { text: string | null }) {
   ) : null;
 }
 
-/** A panel group's box: rows inside one hairline edge, a hairline between each. */
 export const PANEL_BOX =
   "m-0 flex list-none flex-col rounded-paper p-0 shadow-edge [&>*+*]:border-t [&>*+*]:border-hair-2";
 
-/** One fact: its mark, its word, and what it says. */
 export type Fact = readonly [icon: IconName, term: string, value: ReactNode];
 
-/** The mark a connector wears on its tile, its card and its drawer: its vendor's logo drawn in
- * ink (brand v5: the page's only colours are its dots), else the set's glyph for what it is (an
- * app on this Mac), else its name's first letter, each on the same grey square. */
 export function ConnectorMark({
   c,
   large = false,
@@ -199,7 +176,6 @@ export function ConnectorMark({
 }: {
   c: Pick<Connector, "id" | "connector" | "monogram" | "glyph">;
   large?: boolean;
-  /** In a line of text, such as a chat's Connect card. */
   small?: boolean;
 }) {
   const logo = logoOf(c.connector ?? c.id);
@@ -218,16 +194,13 @@ export function ConnectorMark({
       </span>
     );
   }
-  // A glyph says what the app is, so it wears the logo's square and ink.
   if (c.glyph) {
     return (
       <span aria-hidden="true" className={square}>
-        {/* About half its box, as a logo is drawn. */}
         <Icon name={c.glyph} size={large ? "l" : small ? "s" : "m"} />
       </span>
     );
   }
-  // No logo: the name's first letter, one letter so two names never collide on a guessed pair.
   return (
     <span aria-hidden="true" data-letter-mark="" className={cn(square, "font-bold")}>
       {c.monogram.slice(0, 1).toUpperCase()}
@@ -235,7 +208,6 @@ export function ConnectorMark({
   );
 }
 
-/** Facts with the mark of what each is (old Atlas `.kv` with its icons). */
 export function Kv({ rows }: { rows: readonly Fact[] }) {
   return (
     <dl className="m-0 grid grid-cols-[120px_minmax(0,1fr)] gap-y-2 text-meta">
@@ -251,7 +223,6 @@ export function Kv({ rows }: { rows: readonly Fact[] }) {
   );
 }
 
-/** What the search finds on a tab: "2 tools to add match “hub”, across every kind." */
 export function MatchLine({
   count,
   one,
@@ -272,8 +243,6 @@ export function MatchLine({
   );
 }
 
-/** The last sign-in that didn't connect, in the provider's words, and the link to pass to the
- * company's IT admin when they must approve Atlas first. */
 export function SignInProblemNote({ problem }: { problem: SignInProblem }) {
   const [copied, setCopied] = useState(false);
   const link = problem.adminLink;

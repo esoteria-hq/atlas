@@ -37,18 +37,14 @@ import { useOffline } from "../../store/reach";
 import { SettingsFrame } from "./SettingsPage";
 import { Group, NOTE, NotReady, Row, ROWS } from "./settings-parts";
 
-// The field Settings' boxes use (Auto-review's rule box), sized to sit at a row's right end.
 const FIELD =
   "w-[260px] max-w-full rounded-[10px] bg-paper-3 px-3 py-2 text-meta text-ink outline-none placeholder:text-ink-3 focus-visible:outline-2 focus-visible:outline-ink disabled:opacity-60";
 
-/** The provider that is the user's own model server, which they run themselves. */
 const MODEL_SERVER = "model-server" satisfies ModelProviderName;
 
-/** Whether `provider` is the user's own model server rather than a company they bring a key to. */
 export const isModelServer = (provider: Pick<ModelProviderView, "name">): boolean =>
   provider.name === MODEL_SERVER;
 
-/** The address the user typed, as the engine kept it with `/v1` after it. */
 const typedAddress = (kept: string): string => kept.replace(/\/v1\/?$/, "");
 
 export function ModelTab() {
@@ -88,7 +84,6 @@ export function ModelTab() {
   );
 }
 
-/** The one row saying whose key calls go out on now, with Remove key once a key is saved. */
 function UseRow({ shown }: { shown: ModelKeyView }) {
   const engine = useEngine();
   const computer = useEngineComputer();
@@ -212,9 +207,6 @@ function UseRow({ shown }: { shown: ModelKeyView }) {
   }
 }
 
-/** The user's Claude subscription: Use it checks their own Claude Code is signed in to a Claude
- * plan before their chats run on it; a token from `claude setup-token` signs it in on a server,
- * masked, emptied as it goes and never shown again. */
 function ClaudeForm({ shown }: { shown: ModelKeyView }) {
   const engine = useEngine();
   const computer = useEngineComputer();
@@ -226,7 +218,6 @@ function ClaudeForm({ shown }: { shown: ModelKeyView }) {
   const use = async (event: FormEvent) => {
     event.preventDefault();
     const sent = token.trim();
-    // Emptied as it goes: nothing typed stays on the page once sent.
     setToken("");
     setBusy(true);
     setProblem(null);
@@ -294,8 +285,6 @@ function ClaudeForm({ shown }: { shown: ModelKeyView }) {
   );
 }
 
-/** The user's ChatGPT subscription: Use it checks their own Codex is signed in with ChatGPT
- * before their chats run on it. Codex signs in only on its own, with `codex login`. */
 function ChatGptForm({ shown }: { shown: ModelKeyView }) {
   const engine = useEngine();
   const computer = useEngineComputer();
@@ -341,7 +330,6 @@ function ChatGptForm({ shown }: { shown: ModelKeyView }) {
   );
 }
 
-/** The engine's words with each `command` in backticks set as code. */
 export function Commands({ words }: { words: string }) {
   return words
     .split("`")
@@ -352,9 +340,6 @@ export function Commands({ words }: { words: string }) {
     ));
 }
 
-/** The provider, the model (its suggestions offered, any other typed), and the key, masked: each
- * a row of the group's box, Save under it; for the user's own model server, its address first and
- * the key only if it asks for one. A first launch's Which AI shows it too, opened on `provider`. */
 export function KeyForm({
   shown,
   provider,
@@ -382,8 +367,6 @@ export function KeyForm({
   const [problem, setProblem] = useState<string | null>(null);
   if (!chosen) return null;
   const server = isModelServer(chosen);
-  // An empty key box keeps the key saved for this provider (a server's only at its address), so
-  // changing the model alone needs no key pasted again; the engine checks it again.
   const keepsKey =
     shown.provider === chosen.name &&
     (!server || address.trim() === typedAddress(shown.address ?? "")) &&
@@ -398,7 +381,6 @@ export function KeyForm({
   const save = async (event: FormEvent) => {
     event.preventDefault();
     const sent = key;
-    // Emptied as it goes: nothing typed stays on the page once sent.
     setKey("");
     setBusy(true);
     setProblem(null);

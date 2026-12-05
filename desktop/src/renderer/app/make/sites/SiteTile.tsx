@@ -1,14 +1,4 @@
-// One project on Make's `Sites and apps` (FIX-SPEC-CODING-1 C1-R5 as amended): Make's 4:3 cell, one
-// button with no key on it, shown as itself. It leads with the newest picture any of its jobs saved
-// (read only near view, as the job card reads its pictures); else, in a paper inset, the newest
-// finished job's own summary in the engine's words; else the `browser` glyph at 28 px. While that
-// summary is not yet read, the cover's room is left in the tile's own paper: the glyph says "nothing
-// yet", an answer it does not have (C4-1b).
-// Its foot, at rest on every tile, two lines: its name alone, and under it its state when there is
-// one to say (the line keeps its room when there is none): `Ready for your yes` in the first ink,
-// `Atlas couldn't finish this.`, or the working orb with `Atlas is on it.` (the orb's one place on the
-// tile, C1-R8), those two in the third. No pause mark: a site is never a stop.
-// Raised (hover or focus): when it last changed, which its accessible description says too.
+// One project on Make's `Sites and apps`: Make's 4:3 cell, its newest picture or summary, and its foot.
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useRef, useState } from "react";
 import type { CodingJobArtifact } from "../../../../contract/generated";
@@ -25,9 +15,7 @@ import { AT_REST, CELL, COVER_AT_REST } from "../PieceTile";
 import { finishedOf, footOf, newestOf, pictureOf, type Project } from "./sites";
 import { SITE_WORDS } from "./site-words";
 
-/** The newest finished job's summary, read once near view: `null` at once with no job, `undefined`
- * while the read is not yet answered (before the tile is near too), and `null` when it is empty or
- * the read fails. */
+/** The newest finished job's summary: `undefined` while unread, `null` with none or a failed read. */
 export function useSummary(jobId: string | null, near: boolean): string | null | undefined {
   const engine = useEngine();
   const read = useQuery({
@@ -43,7 +31,6 @@ export function useSummary(jobId: string | null, near: boolean): string | null |
   return summary ? summary : null;
 }
 
-/** What the tile's foot says, at rest. */
 export function SiteFoot({ project }: { project: Project }): ReactNode {
   const foot = footOf(project);
   if (foot === "working")
@@ -56,8 +43,6 @@ export function SiteFoot({ project }: { project: Project }): ReactNode {
         <span>{SITE_WORDS.onIt}</span>
       </span>
     );
-  // The one state that waits for him is medium, in the first ink; every other state stays in the
-  // third (Fable, C2 line 2). No colour, no dot, no badge.
   if (foot === "ready")
     return (
       <span data-site-foot="ready" className="truncate text-faint font-medium text-ink">
@@ -73,7 +58,6 @@ export function SiteFoot({ project }: { project: Project }): ReactNode {
   return null;
 }
 
-/** The words a raised tile shows, and its description says: its name and when it last changed. */
 export const changedWords = (project: Project, now: number): string => {
   const newest = newestOf(project);
   return newest ? agoOf(newest.started_at * 1000, new Date(now)) : "";
@@ -135,9 +119,6 @@ export function SiteTile({
           ) : (
             cover(summary)
           )}
-          {/* Its foot, two lines (Fable, 8.5 round): its name on its own line at the full width of
-              the tile, cut with an ellipsis, and under it the state, small and grey. A tile with
-              nothing to say keeps the second line's room, so every foot is level. */}
           <span
             data-site-foot-row=""
             className="flex h-[46px] flex-none flex-col justify-center bg-paper-2 px-4"
@@ -154,7 +135,6 @@ export function SiteTile({
           </span>
         </span>
       </button>
-      {/* Reserved room: the tile's height never changes as it is raised. */}
       <p
         aria-hidden="true"
         data-tile-caption=""
@@ -166,8 +146,6 @@ export function SiteTile({
   );
 }
 
-/** A tile with no picture: its summary in an inset, else the `browser` glyph at 28 px; while the
- * summary is unread (`undefined`), the cover's room with nothing in it. Its name is at its foot. */
 function cover(summary: string | null | undefined): ReactNode {
   return (
     <span className="flex min-h-0 flex-1 flex-col px-4 pt-4">
@@ -190,10 +168,6 @@ function cover(summary: string | null | undefined): ReactNode {
   );
 }
 
-/** The picture a job saved, filling what is left of the cell edge to edge, anchored at its top, its
- * overflow cut at the foot (Fable, C2 line 1: a page is known by its top; Make's own pieces keep their
- * fit). Read only once near view; a picture that cannot be read gives way to the cover, never an
- * empty cell. */
 function SitePicture({
   artifact,
   near,
@@ -226,9 +200,6 @@ function NearPicture({ artifact, fallback }: { artifact: CodingJobArtifact; fall
   );
 }
 
-/** A site with nothing yet to show (FIX-SPEC-VISUAL V-R28, RULINGS-AREAS M-8): the `browser` glyph
- * from the app's own icon set, at 28 px in ink, the set's largest size. A mark has a size, not a
- * share (V-R26); its box is the glyph's own, so the verifier finds the tile is never at zero. */
 export function SiteGlyph() {
   return (
     <span

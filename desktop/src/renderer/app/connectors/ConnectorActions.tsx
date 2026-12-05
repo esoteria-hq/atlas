@@ -1,10 +1,4 @@
-// A connected account's actions on its Manage page, its tool
-// list: every row with its on/off toggle and its level (Always allow, Auto-review, Needs
-// approval), every action on Auto-review at first, and Drafts off on a row that makes drafts
-// (Gmail's and Outlook's Send email, Slack's Send messages). A row that only reads has its toggle
-// alone: it never waits for review; so does one that always asks (a purchase, a money app's
-// changes), whose card the floor keeps at every level. Each change is saved by the user's click
-// (`api/permission-levels.ts`); a custom MCP tool switched on names the revision the page showed.
+// A connected account's actions on its Manage page: each row's on/off toggle and its level.
 import { type ReactNode, useState } from "react";
 import type {
   ConnectorActionView,
@@ -27,7 +21,6 @@ const LEVELS: readonly (readonly [level: PermissionLevelChoice, label: string])[
 ];
 
 const NOT_SAVED = "Atlas could not save that. Nothing changed.";
-// More rows than this get a filter.
 const FILTER_FROM = 12;
 
 const isLevel = (value: string): value is PermissionLevelChoice =>
@@ -43,8 +36,6 @@ export function ConnectorActions({
   action,
 }: {
   connectionId: string;
-  /** A key of the group's own, beside its heading (a custom connector's Refresh tools); with one,
-   * the group shows whatever its actions' read says: loading, failed or empty. */
   action?: ReactNode;
 }) {
   const read = usePermissionLevels(connectionId);

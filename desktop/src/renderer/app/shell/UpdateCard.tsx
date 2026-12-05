@@ -1,8 +1,4 @@
-// The rail's update card, above the account row (the developer's design): a new Atlas
-// being fetched with its progress, one that failed with Retry, one ready with its first New line,
-// See what's new, Restart to update and Later, and, on the first launch of a version the updater
-// installed, what it brought. What's new opens a dialog with a version's notes, which Settings'
-// Updates shows in place for the running version (`WhatsNewList`).
+// The rail's update card, above the account row: a new Atlas being fetched, failed, ready, or just installed.
 import { useId, useState } from "react";
 import type { ReleaseNotes } from "../../../shared/release-notes";
 import { Icon } from "../../components/icon";
@@ -14,7 +10,6 @@ import type { UpdateCard as Card } from "./update-foot";
 import { RailIcon } from "./RailIcon";
 import { UPDATING, useInstallUpdate } from "./use-update";
 
-/** "Plus 3 smaller fixes." */
 export function smallerFixes(count: number): string {
   return `Plus ${count} smaller ${count === 1 ? "fix" : "fixes"}.`;
 }
@@ -26,7 +21,6 @@ export function UpdateCard({ card }: { card: Card }) {
   const title = useId();
   const notes = card.kind === "ready" || card.kind === "arrived" ? card.notes : null;
   const highlight = notes?.new[0] ?? null;
-  // Drawn, the first launch's card is on screen (a folded rail or a newer card never draws it).
   useShownArrival(card.kind === "arrived" ? card.version : null);
   const heading = {
     getting: { icon: "download", words: `Getting Atlas ${card.version}` },
@@ -73,7 +67,6 @@ export function UpdateCard({ card }: { card: Card }) {
             aria-valuenow={card.progress}
             className="h-1 overflow-hidden rounded-full bg-paper-3"
           >
-            {/* Plum while it moves, as the too-old notice's bar (Fable 2026-11-13). */}
             <i
               className="block h-full rounded-full bg-work transition-[width] duration-300 motion-reduce:transition-none"
               style={{ width: `${card.progress}%` }}
@@ -132,7 +125,6 @@ export function UpdateCard({ card }: { card: Card }) {
   );
 }
 
-/** A version's notes in a dialog over the window. */
 function WhatsNew({
   version,
   notes,
@@ -162,8 +154,6 @@ function WhatsNew({
   );
 }
 
-/** A version's notes: New, each a bold name and its sentence; Fixed; and the count of the smaller
- * fixes. A part with nothing in it is left out. */
 export function WhatsNewList({ notes, className }: { notes: ReleaseNotes; className?: string }) {
   const part = "m-0 flex list-none flex-col gap-2 p-0 text-meta text-ink-2";
   const label = "m-0 text-faint font-medium text-ink-3";

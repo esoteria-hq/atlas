@@ -1,6 +1,4 @@
-// Sounds, as one row in Voice and keys' Sound box, under the microphone (FIX-SPEC-PILL P14): the
-// short tones a press makes (`window.atlas.audio`, main/audio-settings.ts), on by default, the
-// user's to silence. It hides at the website, which has no capsule.
+// Sounds, as one row in Voice and keys' Sound box: the short tones a press makes, on by default.
 import { Switch } from "../../components/ui/switch";
 import { Row, useKeptSwitch } from "./settings-parts";
 

@@ -18,7 +18,6 @@ const FIELD_KINDS = [
   "boolean",
 ] as const satisfies readonly WebhookField["kind"][];
 
-/** The field type a choice names, else the one it had. */
 const kindOf = (chosen: string, had: WebhookField["kind"]): WebhookField["kind"] =>
   FIELD_KINDS.find((kind) => kind === chosen) ?? had;
 

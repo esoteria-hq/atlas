@@ -1,7 +1,5 @@
-// The top bar (old Atlas apps/desktop/src/renderer/paper/shell/Shell.tsx `Bar`): the menu key on a
-// narrow window, the crumbs with Back, an empty stretch that drags the window, and the website's
-// Talk to Atlas key. A newer Atlas is the rail's update card, not a note here. The drag stretch
-// keeps 12px of plain bar on each side, so no drag region touches a control.
+// The top bar: the menu key on a narrow window, the crumbs with Back, and a stretch that drags the window.
+// Ported from old Atlas apps/desktop/src/renderer/paper/shell/Shell.tsx `Bar`.
 import { useStore } from "@nanostores/react";
 import { Fragment, useSyncExternalStore } from "react";
 import { Icon } from "../../components/icon";
@@ -28,7 +26,6 @@ export function TopBar({
   onMenu,
 }: {
   folded: boolean;
-  /** A Mac's traffic lights sit over the rail's top, and overhang it when folded. */
   lights: boolean;
   onMenu: () => void;
 }) {
@@ -37,11 +34,8 @@ export function TopBar({
   const meta = useShellMeta();
   const crumbs = meta?.crumbs.length ? meta.crumbs : [[sectionLabel(nav.section)] as const];
   const parent = crumbs.at(-2)?.[1];
-  // R108: a crumb never points at the page being shown (Settings › Vault's h1 is Settings).
   const heading = usePageHeading();
   const canBack = crumbs.length > 1 || navigator.canGoBack();
-  // A page reached from the rail already says its name in its title: the bar names only where
-  // you are once you are a level down (Rolodex / Marcus Lee).
   const deep = crumbs.length > 1;
 
   return (
@@ -75,8 +69,6 @@ export function TopBar({
             <Icon name="left" size="s" />
           </Button>
         )}
-        {/* The page's own heading names it: the bar names only where it sits (Rolodex, then the
-            person's page says "Marcus Lee" once). */}
         {deep &&
           crumbs
             .slice(0, -1)
@@ -88,7 +80,6 @@ export function TopBar({
                     type="button"
                     className="text-ink-3 transition-colors hover:text-ink"
                     onClick={() => {
-                      // Up a crumb is coming back: the row left there gets focus again (Rule C.6).
                       comingBack({ section: go[0], id: go[1]?.id ?? null }, () =>
                         navigator.go(go[0], go[1]),
                       );
@@ -115,15 +106,6 @@ export function TopBar({
   );
 }
 
-/** The top bar's one line (R29, R58): what is wrong for every page, said in the bar's right side,
- * one line of text, at most one key and a ×, inside the bar's 48 px, so it never pushes the page
- * down. The model's first (its AI model), as `health()` orders them; else the
- * first lost connection, by its app's name alone ("Atlas lost access to Slack."), with Reconnect,
- * which opens that connector's own drawer, and a × that puts that problem away until it is fixed
- * (live 2026-10-22: a lost Slack sat over every page until reconnected); a different one shows,
- * and so does the same one once it was fixed and comes back; else, on a Self-hosted Atlas, that
- * Atlas can't browse on this computer and why, with Copy command and the same ×, gone by itself
- * once its Chrome starts. Its whole words are its title and its description. */
 export function BarLine() {
   const health = useHealth();
   const alert = health.data;
@@ -131,11 +113,8 @@ export function BarLine() {
   const section = useStore(navigator.$nav).section;
   const { items } = useNeeds();
   const keys = useKeyTrouble();
-  // Atlas out of reach comes first: what the rest says is what it last had (R31).
-  // R191: said once Atlas has been out of reach for 2 s, the moment main keys begin to wait.
   const out = REACH_WORDS[useShownReach()].banner;
   const words = alert ? `${alert.text}. ${alert.detail}` : null;
-  // Nothing wrong now: what was dismissed is let go, so the same loss later is told again.
   const { dismissed, dismiss } = useHealthLineDismissed(health.isSuccess && words === null);
   if (out) return <TopBarLine name={out.name} text={out.words} />;
   if (alert?.kind === "model")
@@ -155,9 +134,6 @@ export function BarLine() {
         }
       />
     );
-  // P45: key trouble is said in the window, after the model and before a lost connection: the
-  // words Settings › Voice and keys prints for it, and Fix, which opens that section. Nothing in the
-  // capsule, no notification.
   if (keys)
     return (
       <TopBarLine
@@ -169,8 +145,6 @@ export function BarLine() {
     );
   if (!alert) return null;
   if (words === dismissed) return null;
-  // A Self-hosted Atlas's own Chrome can't start: why on the line, what fixes it in its title, and
-  // its key copies the command to run, as nothing in the window can run it.
   if (alert.kind === "browser") {
     const command = alert.command;
     return (
@@ -184,10 +158,6 @@ export function BarLine() {
     );
   }
   const connector = alert.connector;
-  // A loss is said once on a page (R80): not on Connectors, whose line and tile say it with their
-  // own key, nor on Needs you or Home while the lost connection's own card is listed there (R70);
-  // once that card is set aside, Home draws the line again. The bar keeps its height, so nothing
-  // moves.
   if (alert.kind === "connection" && section === "connectors") return null;
   if (
     (section === "approvals" || section === "home") &&
@@ -209,7 +179,6 @@ export function BarLine() {
         connector
           ? {
               label: "Reconnect",
-              // Where the words give way, the key names its app (R80): "Reconnect Slack".
               noun: alert.app ?? undefined,
               run: () => navigator.go("connectors", { id: connector }),
             }
@@ -220,14 +189,11 @@ export function BarLine() {
   );
 }
 
-/** Puts the command that lets Atlas browse again on the clipboard, and says where to run it. */
 async function copyCommand(command: string): Promise<void> {
   const copied = (await window.atlas.clipboard?.writeText(command).catch(() => false)) ?? false;
   toast(copied ? "Command copied. Run it in a terminal on this computer." : command);
 }
 
-/** The slot itself: a line of words, an optional key and an optional ×. Named "Atlas's health"
- * (a page is already named Needs you). */
 export function TopBarLine({
   name = "Atlas's health",
   text,
@@ -236,16 +202,11 @@ export function TopBarLine({
   onClose,
   yields = false,
 }: {
-  /** The line's accessible name: Atlas's health, or Atlas out of reach ("Offline"). */
   name?: string;
   text: string;
-  /** The rest, for the pointer's title and a screen reader. */
   detail?: string;
-  /** `noun`: drawn after the label only where the words give way (R80). */
   act?: { label: string; noun?: string; run: () => void };
   onClose?: () => void;
-  /** Under 1100 px of window the words give way to the key and the ×: drawn no more, still read
-   * by a screen reader, and the key's title (R58). */
   yields?: boolean;
 }) {
   const whole = detail ? `${text} ${detail}` : text;
@@ -258,14 +219,7 @@ export function TopBarLine({
       title={whole}
       className="flex h-[30px] min-w-0 max-w-[min(520px,55%)] flex-[0_1_auto] items-center gap-1.5 text-meta"
     >
-      <span
-        className={cn(
-          "min-w-0 truncate",
-          // R65: one quiet look for both health lines.
-          "text-ink-2",
-          quiet && "max-[1099px]:sr-only",
-        )}
-      >
+      <span className={cn("min-w-0 truncate", "text-ink-2", quiet && "max-[1099px]:sr-only")}>
         {text}
       </span>
       {detail && <span className="sr-only"> {detail}</span>}
@@ -298,7 +252,6 @@ export function TopBarLine({
   );
 }
 
-/** The text of the page's own heading (`main h1`), followed as the page changes. */
 function usePageHeading(): string | null {
   return useSyncExternalStore(watchMain, pageHeading, () => null);
 }
@@ -307,16 +260,12 @@ const pageHeading = (): string | null =>
   document.querySelector("main h1")?.textContent?.trim() ?? null;
 
 function watchMain(changed: () => void): () => void {
-  // The bar mounts before the page's main: until it is there, the window's body is watched.
   const root = document.querySelector("main") ?? document.body;
   const watch = new MutationObserver(changed);
   watch.observe(root, { childList: true, subtree: true, characterData: true });
   return () => watch.disconnect();
 }
 
-/** The keys' first trouble as Settings › Voice and keys words it: the helper not hearing them, or a
- * key another app holds; null when they work (a key another app also opens on, or the globe key's
- * own use, is Settings' alone). Never on Settings itself, whose Voice and keys says it in place. */
 function useKeyTrouble(): KeyNotice | null {
   const health = useKeysHealth();
   const section = useStore(useNavigator().$nav).section;

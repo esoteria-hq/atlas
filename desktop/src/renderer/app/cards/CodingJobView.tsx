@@ -1,10 +1,4 @@
-// A coding job's own work as it goes, beside the chat in the side pane (the card's Open),
-// never in the chat: its state, what it was asked, what the
-// coding agent said (Markdown, as the chat shows Atlas's) and each step it took (its tool, how it
-// went, what it acted on: the command, the file), read from the job's transcript
-// (`coding_job.work`) and read again every few seconds while it runs; then its summary, unless its
-// last message already says it, and its commits once it ended. A job whose steps can't be read now
-// (the user's Mac or the cloud computer it runs on out of reach) says so, with its summary.
+// A coding job's own work as it goes, beside the chat in the side pane (the card's Open).
 import type { CodingJobEntry, CodingJobStep } from "../../../contract/generated";
 import { UNDER_WAY, useCodingJobWork } from "../../api/coding-jobs";
 import { CardStatePill } from "../../components/card-frame";
@@ -14,9 +8,7 @@ import { Skeleton } from "../../components/page";
 import { cn } from "../../lib/utils";
 import { PILL } from "./CodingJobCard";
 
-/** With `plain`, the head line (the state pill and the agent's name) and `Its commits` are not
- * drawn: under a site's change row the row already says the state, and that view names no agent and
- * no commit (FIX-SPEC-CODING-1 C1-R6, C1-R7). */
+/** With `plain`, the head line and Its commits are left out (under a site's change row). */
 export function CodingJobView({ jobId, plain = false }: { jobId: string; plain?: boolean }) {
   const work = useCodingJobWork(jobId);
   if (work.isError)
@@ -79,14 +71,11 @@ export function CodingJobView({ jobId, plain = false }: { jobId: string; plain?:
   );
 }
 
-/** Whether a message of the job's already says `summary`: its last words are its summary. */
 function saidIn(entries: CodingJobEntry[], summary: string): boolean {
   const words = summary.trim();
   return entries.some((entry) => entry.role === "assistant" && entry.text.trim() === words);
 }
 
-/** One message of the job's: what it was asked, or what the coding agent said with its steps,
- * in Markdown as the chat shows Atlas's. */
 function Entry({ entry }: { entry: CodingJobEntry }) {
   const steps = entry.steps ?? [];
   const asked = entry.role === "user";
@@ -112,8 +101,6 @@ function Entry({ entry }: { entry: CodingJobEntry }) {
   );
 }
 
-/** What a step did in the user's words, by the coding agent's own name for its tool (OpenCode's,
- * Claude Code's and Codex's, compared without case). */
 const STEP_WORDS: Record<string, string> = {
   bash: "Ran a command",
   shell: "Ran a command",
@@ -146,9 +133,6 @@ const STEP_WORDS: Record<string, string> = {
   mcp_tool_call: "Used a tool",
 };
 
-/** A tool of an app the coding agent was given (`server.tool`, Claude Code's `mcp__server__tool`)
- * is "Used a tool", its name the step's title; another named nowhere above reads as its own name
- * in words: `some_new_tool` as "Some new tool". */
 function stepWords(tool: string): string {
   const known = STEP_WORDS[tool.toLowerCase()];
   if (known) return known;

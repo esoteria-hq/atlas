@@ -1,11 +1,4 @@
-// An opened piece (FIX-SPEC-R6 S13; REDESIGN-R6 5.4), in place of the gallery with the box above:
-// the piece at the left in its own viewer, as large as fits with 32 px around it; its versions in
-// a 240 px column at the right when it has two or more; under it R5's three-key foot, More at the
-// left (Open the chat, Save to Drive, Delete) and Download as the one black key, which ⌘Return
-// presses. The piece is the lit thing: it wears the light, and beside its keys prints the page's
-// one invitation, to say what to change. Delete takes two presses in place, 4 s apart at most; no
-// dialog, and no Undo, since the engine keeps no deleted file. Escape closes it (Rule B), and so does
-// the Close key in the frame's corner.
+// An opened piece, in place of the gallery with the box above: the piece, its versions, and its foot.
 import { useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@nanostores/react";
 import { type ReactNode, useEffect, useId, useState } from "react";
@@ -42,7 +35,6 @@ import { MAKE_WORDS } from "./make-words";
 import type { Piece } from "./pieces";
 import { Versions } from "./Versions";
 
-/** How long Delete for good waits for its second press. */
 export const DELETE_AGAIN_MS = 4_000;
 
 export function PieceView({
@@ -55,20 +47,15 @@ export function PieceView({
   canvas,
 }: {
   piece: Piece;
-  /** The version shown; the newest on open. */
   selected: string;
   onSelect: (id: string) => void;
   changing: boolean;
   onClose: () => void;
-  /** The piece is gone: back to the gallery. */
   onDeleted: () => void;
-  /** Atlas's own Canvas worked in place (S34, Builder C's), drawn in place of the plain one. */
   canvas?: ReactNode;
 }) {
   const shown = piece.versions.find((one) => one.id === selected) ?? piece.versions[0];
   const titleId = useId();
-  // F2: the foot (Download, the one main key, and the printed invitation) is in view as a version
-  // shows, once its layout has settled; the picture above is sized to leave it room.
   const shownId = shown?.id;
   useEffect(
     () =>
@@ -100,7 +87,6 @@ export function PieceView({
               data-piece-frame=""
               className="dotlight min-w-0 rounded-[14px] bg-paper-2 p-8 shadow-(--shadow-line)"
             >
-              {/* In the frame's corner, inside its 32 px margin, clear of the piece. */}
               <CloseKey onClose={onClose} className="absolute top-1 right-1 z-10" />
               {piece.kind === "canvas" && canvas ? canvas : <Shown file={shown} />}
             </div>
@@ -127,8 +113,6 @@ export function PieceView({
   );
 }
 
-/** The version in its own viewer: a picture whole, as large as fits; anything else as the file
- * views draw it (a deck's pages, a sheet's grid, a Canvas live, a Doc to edit). */
 function Shown({ file }: { file: ArtifactView }) {
   if (file.kind === "image") return <Picture file={file} />;
   return <FileBody file={openFile(file)} />;
@@ -146,8 +130,6 @@ function Picture({ file }: { file: ArtifactView }) {
           ref={attach}
           alt={file.name}
           data-piece-picture=""
-          // F2: as large as fits with room under it for Details and the foot (Download and the
-          // printed invitation) at 1280x800 and up; the live session found 320 px too little.
           className="max-h-[calc(100dvh-400px)] max-w-full object-contain"
         />
       )}
@@ -155,8 +137,6 @@ function Picture({ file }: { file: ArtifactView }) {
   );
 }
 
-/** R8's Details fold: what was asked, and for a picture its ratio and what it was made from; for
- * a piece made elsewhere, the file's name, kind and size. */
 function Details({ piece, file }: { piece: Piece; file: ArtifactView }) {
   const [open, setOpen] = useState(false);
   const id = useId();
@@ -206,7 +186,6 @@ function Details({ piece, file }: { piece: Piece; file: ArtifactView }) {
   );
 }
 
-/** More, then Download; and the piece's invitation beside them. */
 function Foot({
   file,
   piece,
@@ -273,8 +252,6 @@ function Foot({
   );
 }
 
-/** The page's one invitation while a piece is open: "Hold ⌥ Space and say it", heard as "Say
- * what to change". */
 function SayIt() {
   const key = useComposeKey();
   if (!key) return null;
@@ -293,8 +270,6 @@ function SayIt() {
   );
 }
 
-/** The foot's More key. Delete changes the key's own label to Delete for good for 4 s, the menu
- * closed and focus left on the key; a second press within them deletes. */
 function MoreKey({
   items,
   onDelete,

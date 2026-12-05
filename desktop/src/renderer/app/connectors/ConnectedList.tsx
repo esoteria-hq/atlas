@@ -1,12 +1,5 @@
-// Connected (ESO-429; old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsConnected.tsx, old
-// Atlas ADR-2156): every connected app as a card in sight, first on the page: its mark, its name,
-// whether it reads (or, in red, that it needs reconnecting) and Manage. What it reads and says in
-// full is the card's description and its Manage panel. A disconnect waiting out its thirty seconds
-// says so, with Undo, until Atlas has answered it. Two connections to one app (two Google
-// accounts) are told apart by as whom they read. A custom MCP connection wears the same card in
-// the same grid, after the built-in apps that need the user if it needs them too, else at the end.
-// A Mac app macOS keeps out is fixed where its gate lives (`MacFix`): its System Settings page,
-// then Reopen Atlas for iMessage or Check again.
+// Connected: every connected app as a card in sight, first on the page.
+// Ported from old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsConnected.tsx.
 import { useStore } from "@nanostores/react";
 import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useId } from "react";
@@ -26,12 +19,10 @@ import { cardStatus, connectedLine, customStatus, readWhen } from "./connector-w
 import { notesCheck } from "./mcp-notes-check";
 import { useDisconnect } from "./use-disconnect";
 
-/** A connected card's key, which a search's Show finds it by: a custom connection's is marked
- * apart, so its id never meets a built-in app's. */
+/** A connected card's key; a custom connection's is marked apart so it never meets a built-in app's. */
 export const cardKey = (c: Connector | McpConnectionView) =>
   "tools" in c ? `custom:${c.id}` : c.id;
 
-/** Brings the connected card `key` names into view and to the keyboard. */
 export function showConnectedCard(key: string) {
   const card = [...document.querySelectorAll<HTMLElement>("[data-connected]")].find(
     (el) => el.dataset.connected === key,
@@ -58,9 +49,8 @@ export function ConnectedList({
 }) {
   const held = useStore(useConnectorsStore().$held);
   const { undo } = useDisconnect();
-  // eslint-disable-next-line react/purity -- a clock read in render, until ESO-308 moves it to useNow
+  // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
   const now = new Date();
-  // One list the arrows walk as a grid: ↓/↑ by a line, ←/→ by a card; from rest ↓ enters it.
   const { ref, onKeyDown, onFocus } = useRovingList<HTMLDivElement>({
     fromRest: true,
     columns: true,
@@ -112,8 +102,6 @@ export function ConnectedList({
   );
 }
 
-/** One connected app's card, a built-in app's or a custom connection's: its mark, name and
- * status, Undo while a disconnect waits, and Manage. */
 function ConnectedCard({
   cardKey,
   mark,
@@ -127,8 +115,6 @@ function ConnectedCard({
   mark: ReactNode;
   label: string;
   status: { words: string; lost: boolean };
-  /** What it says in full: when it last read or as whom, and its line; a custom connection's
-   * preset, address and problem. */
   about: string;
   undo: (() => void) | null;
   manage: { onClick: () => void; disabled?: boolean; title?: string };
@@ -178,11 +164,7 @@ function ConnectedCard({
   );
 }
 
-/** A Mac app macOS keeps out, on its banner and its Manage panel: its System Settings page, then
- * the step that makes the grant take, Reopen Atlas for one whose access takes hold only then
- * (iMessage, Commands and Apps: a running app doesn't get Full Disk Access), else Check again.
- * The banner shows one step at a time; the panel (`together`) keeps Open settings, with Reopen
- * Atlas beside it at once, or Check again once the settings are open. */
+/** A Mac app macOS keeps out: its System Settings page, then Reopen Atlas where a running app doesn't get Full Disk Access. */
 export function MacFix({
   app,
   lead,
@@ -192,7 +174,6 @@ export function MacFix({
   together = false,
 }: {
   app: MacConnectorState;
-  /** The page's one black key (R100): only the first lost app's. */
   lead: boolean;
   label: string;
   opened: boolean;
@@ -243,8 +224,6 @@ export function MacFix({
   return opened ? after(lead ? "primary" : "quiet") : open;
 }
 
-/** A card's name, and as whom it reads when another card has the same name (two Google
- * accounts). */
 export function labelOf(c: Connector, rows: readonly Connector[]): string {
   const twin = rows.some((other) => other !== c && other.name === c.name);
   return twin && c.account ? `${c.name}, ${c.account}` : c.name;

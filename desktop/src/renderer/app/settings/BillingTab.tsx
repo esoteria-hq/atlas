@@ -1,10 +1,4 @@
-// Settings' Billing, as Claude's is: the Plan (PlanSection.tsx); for a Plan paid through Stripe,
-// the card it's charged to, the year's invoices (each with View, Stripe's page for it) and Cancel
-// plan, which Atlas asks about on its own screen and carries out itself
-// (window.atlas.account.cancelPlan), as Keep my plan undoes it; a banner when a renewal's payment
-// failed; and, under the Plan, the Atlas balance and its history (AtlasBalance.tsx). A Free plan has nothing at Stripe, so shows no
-// rows. Update card opens Stripe's card box on this page where the website has one (CardSheet.tsx),
-// else Stripe's card step (window.atlas.account.openBilling).
+// Settings' Billing: the Plan, the card it's charged to, the year's invoices, Cancel plan, and the Atlas balance.
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import type { BillingCancelReason, BillingCard, BillingInvoice } from "../../../contract/generated";
@@ -24,7 +18,6 @@ import { PlanSection } from "./PlanSection";
 import { SettingsFrame } from "./SettingsPage";
 import { CARD, Group, ROWS, Row } from "./settings-parts";
 
-/** Card brands as Stripe names them, in the words on the card. */
 const BRANDS: Readonly<Record<string, string>> = {
   amex: "American Express",
   diners: "Diners Club",
@@ -35,7 +28,6 @@ const BRANDS: Readonly<Record<string, string>> = {
   visa: "Visa",
 };
 
-/** Why a rep cancels, as Cancel your plan? offers it (each Stripe's own feedback word). */
 const REASONS: readonly (readonly [BillingCancelReason, string])[] = [
   ["too_expensive", "Too expensive"],
   ["unused", "Not using it enough"],
@@ -50,7 +42,6 @@ export function BillingTab() {
   const queries = useQueryClient();
   const [asking, setAsking] = useState(false);
   const boxHere = !!billing?.card_box && !!window.atlas.account.cardBox;
-  // The Mac app's Update card opens the website here with ?card=1: the box opens by itself.
   const [carding, setCarding] = useState<boolean | "asked">(() =>
     new URLSearchParams(location.search).get("card") === "1" ? "asked" : false,
   );
@@ -243,7 +234,6 @@ function Invoices({ invoices }: { invoices: readonly BillingInvoice[] }) {
   );
 }
 
-/** Cancel your plan?: until when Atlas stays on, and why, if the rep wants to say. */
 function CancelSure({
   until,
   onKeep,

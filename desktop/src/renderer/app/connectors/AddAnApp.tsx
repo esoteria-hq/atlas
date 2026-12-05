@@ -1,10 +1,5 @@
-// Add an app (ESO-429; old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsScreen.tsx's Add
-// more tab, old Atlas ADR-2156): everything the user can connect now, under one search and a row
-// of section keys always in sight. All shows every section under its heading, in the categories'
-// order; a section shows its apps alone, under its heading; a search finds apps across every
-// section, with All marked, and points to the card of an app it finds already connected. Each tile
-// carries Connect in sight. An app this Atlas has switched off shows only to a search, saying why,
-// with no key (ESO-530).
+// Add an app: everything the user can connect now, under one search and a row of section keys.
+// Ported from old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsScreen.tsx's Add more tab.
 import { useId } from "react";
 import type { McpPresetView } from "../../../contract/generated";
 import type { Connector } from "../../api/connectors";
@@ -25,15 +20,12 @@ import {
 } from "./connector-categories";
 import { HostedMcpTile } from "./HostedMcpCatalog";
 
-/** The section shown: every one, or one category. */
 export type SectionPick = Category | "all";
 
 /** The section a link names (a category, or an engine shelf such as "crm"), else All. */
 export const sectionOf = (named: string | null | undefined): SectionPick =>
   named && named !== "all" ? categoryForShelf(named) : "all";
 
-/** The categories with something to connect now, in their order, and how many each holds: the
- * section keys and the groups under them read these. */
 export function useCategories(list: readonly Connector[], presets: readonly McpPresetView[]) {
   const counts: Record<string, number> = Object.fromEntries(
     CATEGORIES.map((s) => [
@@ -46,7 +38,6 @@ export function useCategories(list: readonly Connector[], presets: readonly McpP
   return { stocked, counts };
 }
 
-/** A connected app the search finds: its card's key (`data-connected`) and its name. */
 export interface FoundConnected {
   key: string;
   name: string;
@@ -54,21 +45,17 @@ export interface FoundConnected {
 
 interface AddAnAppProps {
   list: readonly Connector[];
-  /** The apps not connected that the search finds (every one with no search), switched off or
-   * not: with no search only those that can be connected are drawn. */
   rows: readonly Connector[];
   find: string;
   onFind: (find: string) => void;
   offline: boolean;
   presets: readonly McpPresetView[];
-  /** The hosted catalog couldn't be read: said here, with Try again. */
   catalogFailed: boolean;
   onRetryCatalog: () => void;
   onConnectPreset: (preset: McpPresetView) => void;
   picked: SectionPick;
   onPick: (picked: SectionPick) => void;
   onConnect: (c: Connector) => void;
-  /** The connected apps the search finds, each pointed to in Connected. */
   connected: readonly FoundConnected[];
   onShowConnected: (key: string) => void;
 }
@@ -94,8 +81,6 @@ export function AddAnApp({
   const searching = find.trim() !== "";
   const tiles = searching ? rows : rows.filter(canConnect);
   const foundPresets = presets.filter((p) => (searching ? matchesPreset(p, find) : p.offered));
-  // A section that no longer has anything to add shows All, and so does a search, which crosses
-  // every section: one with nothing to connect too, where a switched-off app may be found.
   const shown: SectionPick =
     !searching && picked !== "all" && stocked.some((s) => s.id === picked) ? picked : "all";
   const groups = (searching ? CATEGORIES : stocked)
@@ -107,8 +92,6 @@ export function AddAnApp({
     }))
     .filter((g) => g.tiles.length + g.hosted.length > 0);
   const found = tiles.length + foundPresets.length;
-  // One list the arrows walk as a grid across every section: ↓/↑ by a line, ←/→ by a tile; from
-  // rest ↓ enters it.
   const { ref, onKeyDown, onFocus } = useRovingList<HTMLDivElement>({
     fromRest: true,
     columns: true,
@@ -136,7 +119,6 @@ export function AddAnApp({
           ]}
           current={shown}
           onPick={(next) => {
-            // A section picked during a search shows that section: the search ends.
             if (searching && next !== "all") onFind("");
             onPick(next);
           }}
@@ -188,13 +170,11 @@ export function AddAnApp({
           ))}
         </div>
       ) : searching ? (
-        // An app the search finds connected is said above; nothing to add is no news then.
         !connected.length && <Empty title={`No app called “${find.trim()}”.`} />
       ) : (
         <Empty
           inline
           title={
-            // With nothing connected, what is left is switched off: nothing is "connected".
             list.some((c) => !toAdd(c))
               ? "Everything Atlas can read is connected."
               : "Atlas lists nothing to connect yet."
@@ -205,7 +185,6 @@ export function AddAnApp({
   );
 }
 
-/** One section's apps: its heading over its tiles, those that connect first, then by name. */
 function Group({
   name,
   tiles,
@@ -259,7 +238,6 @@ function Group({
   );
 }
 
-/** An app's tile: its mark and name, its line and Connect, or why it can't be connected here. */
 function ConnectorTile({
   c,
   offline,
@@ -291,13 +269,11 @@ function ConnectorTile({
   );
 }
 
-/** The one search, at the heading's right end. */
 function SearchBox({ value, onValue }: { value: string; onValue: (value: string) => void }) {
   return (
     <SearchField
       value={value}
       onValue={onValue}
-      // R50: three words in every state; the tiles name the apps.
       placeholder="Find an app"
       label="Search connectors"
       formAnchor="search"

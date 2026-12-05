@@ -1,8 +1,4 @@
-// Make's box (FIX-SPEC-R6 S11; REDESIGN-R6 5.2): Home's ask frame, one line, holding focus on
-// arrival. Inside it at the left the kind key, a ghost key as wide as its widest word, whose menu
-// lists what Atlas can make, Video and Audio last and coming (ruling 2); with Picture chosen, the
-// ratio key and a paperclip for reference pictures. The Compose keycaps at its right end, once. No
-// frame is drawn under it (R184): the making tile is where a new piece appears.
+// Make's box: one line holding focus on arrival, with the kind key and, for a picture, ratio and references.
 import type { FormEvent, KeyboardEvent, Ref } from "react";
 import { useRef } from "react";
 import { AskFrame, AskSend } from "../../components/ask-frame";
@@ -23,13 +19,11 @@ import { FileChips, type MessageFiles, PickedChip } from "../session";
 import { KIND_KEY_CH, type MakeKind, RATIOS, type Ratio, sentenceKind } from "./kinds";
 import { comingName, MAKE_WORDS } from "./make-words";
 
-/** What a reference picture may be (the engine's GenerateImage takes these), and how many. */
 export const REFERENCE_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
 export const MOST_REFERENCES = 16;
 export const MOST_REFERENCE_BYTES = 50 * 1024 * 1024;
 export const REFERENCES_REFUSED = "Up to 16 pictures, 50 MB each.";
 
-/** The reference pictures chosen, with what was refused, as the composer's chips show them. */
 export function referencesOf(
   files: readonly File[],
   setFiles: (files: File[]) => void,
@@ -89,25 +83,18 @@ export function MakeBox({
   onWords: (words: string) => void;
   references: MessageFiles;
   onSubmit: () => void;
-  /** Atlas can't be reached, or its model is off: nothing can be made. */
   disabled: boolean;
-  /** A piece is open: the words change it, the keys and keycaps step aside (S13). */
   changing: boolean;
   fieldRef?: Ref<HTMLTextAreaElement>;
-  /** The part of the open Canvas the next words are about, pinned to the box (S34). */
   picked?: CanvasSelection | null;
   onUnpick?: () => void;
-  /** A site view is open (FIX-SPEC-CODING-1 C1-R6): the key shows the project's name, which the
-   * words go to. */
   holds?: string | null;
 }) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!disabled && words.trim()) onSubmit();
   };
-  // ArrowDown from a one-line box walks into the gallery (S12), as a search field's does.
   const down = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    // C1-R3: with a sentence's kind chosen and no words, Escape returns the key to `Anything`.
     if (
       event.key === "Escape" &&
       !event.nativeEvent.isComposing &&
@@ -156,8 +143,7 @@ export function MakeBox({
               : changing
                 ? MAKE_WORDS.placeholderChange
                 : sentenceKind(kind)
-                  ? // C1-R3: a kind with a sentence shows its start, as an area's box shows a
-                    // starter's: `Build me a little tool where …`.
+                  ? // A kind with a sentence shows its start, as an area's box shows a starter's.
                     `${kind.startsWith.trimEnd()} …`
                   : MAKE_WORDS.placeholder
           }
@@ -168,7 +154,6 @@ export function MakeBox({
           onKeyDown={down}
           className="flex-1 self-center py-2 text-base leading-6"
         />
-        {/* While a piece is open its own line is the page's one invitation (S13). */}
         {!changing && <AskSend ready={!disabled && words.trim().length > 0} label="Start" />}
         {changing && words.trim() && <AskSend ready label="Change" />}
       </AskFrame>
@@ -177,9 +162,6 @@ export function MakeBox({
   );
 }
 
-/** The kind key: the kind's word and a 10 px chevron, never changing width; ArrowDown opens its
- * menu. Video and Audio sit last under a hairline, grey, `Coming`: the arrows land on them and
- * nothing else does (no pick, no tint, the menu stays open). */
 function KindKey({
   kinds,
   kind,
@@ -232,7 +214,6 @@ function KindKey({
             aria-label={comingName(one.word)}
             data-coming=""
             mark={one.mark}
-            // Nothing happens: the menu stays open and the kind stays as it was.
             onSelect={(event) => event.preventDefault()}
             className="text-ink-3 data-[highlighted]:bg-transparent"
           >
@@ -290,7 +271,6 @@ function RatioKey({
   );
 }
 
-/** The paperclip: the file picker, PNG, JPEG and WebP only. */
 function ReferencesKey({ references, disabled }: { references: MessageFiles; disabled: boolean }) {
   const pick = useRef<HTMLInputElement>(null);
   return (

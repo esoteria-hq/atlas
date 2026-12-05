@@ -1,13 +1,4 @@
-// An app on this Mac's Manage panel: the built-in apps' panel (`manage-panel.tsx`) with what a Mac
-// app has, each part said from its one state (`macAppState`). Its head: the app's glyph, its name,
-// and its card's status (`macStatus`), in red while macOS keeps Atlas out. Then what Atlas does
-// there; while macOS keeps it out, macOS access with the fix (`MacFix`: Open settings, with Reopen
-// Atlas beside it for an app that takes hold only once Atlas reopens, else Check again once the
-// settings are open); Files' folders, each left in or out; Commands' Execution on this Mac;
-// and What Atlas reads, with whether macOS lets it in. Off a Mac (Commands on Windows) nothing
-// names macOS. Its foot turns the app on, or off with an ordinary key: turning it on again undoes
-// it. Turning it on or off closes the panel with a toast, as connecting does; one macOS still
-// keeps out stays open on its fix. The same panel is its Connect from Add an app.
+// An app on this Mac's Manage panel: the built-in apps' panel with what a Mac app has.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { MacConnectorState } from "../../../preload/bridge";
@@ -52,7 +43,6 @@ export function MacManage({
 }) {
   const queries = useQueryClient();
   const { busy, problem, run } = useChange("Atlas couldn't change that on this Mac. Try again.");
-  // The fix's System Settings page, once the user opened it from here.
   const [opened, setOpened] = useState(false);
   const offline = useOffline();
   const clock = useNow(60_000);
@@ -161,8 +151,6 @@ export function MacManage({
   );
 }
 
-/** The Status and macOS access rows in each state: `working` is what one that's on says, as every
- * connector's drawer says it (`statusOf`); `refused` is what macOS hasn't allowed. */
 function rowWords(
   state: MacAppState,
   { working, refused }: { working: string; refused: string },
@@ -177,7 +165,6 @@ function rowWords(
   }
 }
 
-/** What macOS still has to allow (old Atlas ADR-2156: fixed where its gate lives). */
 function Allow({ app }: { app: MacConnectorState }) {
   const refused = (app.folders ?? []).filter((f) => f.needsPermission).map((f) => f.folder);
   const needs = MAC_APP_WORDS[app.connector].needs;

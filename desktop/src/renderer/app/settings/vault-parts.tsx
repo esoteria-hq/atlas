@@ -1,5 +1,4 @@
-// Settings › Vault's shared parts: the Vault's query key, boxes typed one item a line, and the one
-// way a Vault change is made from a drawer or dialog (write, refresh the list, say so, close).
+// Settings › Vault's shared parts: its query key, boxes typed one item a line, and the one way a change is made.
 import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { Drawer } from "../../components/drawer";
@@ -13,18 +12,14 @@ import { VAULT_KEY } from "../../api/vault-reads";
 
 export { VAULT_KEY };
 
-/** One saved login or entry, in its kind's box: what it holds, then its keys. */
 export const VAULT_ROW = "flex flex-wrap items-start gap-x-3.5 gap-y-2 px-5 py-3";
 
-/** A box typed one item a line, as its items: each trimmed, blank lines dropped. */
 export const lines = (text: string) =>
   text
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean);
 
-/** One change to the Vault. `run` is `busy` while it writes; a write that lands refreshes the
- * Vault's list, toasts `done` and closes; one that fails toasts `failed` and stays open. */
 export function useVaultWrite(onClose: () => void) {
   const queries = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -51,7 +46,6 @@ export function useVaultWrite(onClose: () => void) {
   return { busy, run };
 }
 
-/** The drawer a Vault entry is added or edited in: Save is open while online and `ready`. */
 export function VaultDrawer({
   title,
   ready,
