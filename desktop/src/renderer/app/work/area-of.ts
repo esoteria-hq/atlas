@@ -3,6 +3,7 @@
 // reads as none. An area's apps are the connectors whose business category it holds.
 import type { TrailRecord } from "../../api/trail";
 import type { Need } from "../../api/needs";
+import type { RoutineSuggestion } from "../../api/routines";
 import { type Category, connectorCategory } from "../connectors";
 import type { Connector } from "../../api/connectors";
 import { AREAS, type AreaId, isAreaId } from "./areas";
@@ -36,10 +37,9 @@ export function areaOfNeed(need: Need): AreaId | null {
 /** The area of a Trail record. */
 export const areaOfAct = (record: TrailRecord): AreaId | null => engineArea(record);
 
-/** The area a routine suggestion belongs to, by its id. */
-export function areaOfSuggestion(id: string): AreaId | null {
-  return AREAS.find((area) => area.suggestions.includes(id))?.id ?? null;
-}
+/** The area a routine suggestion belongs to. */
+export const areaOfSuggestion = (suggestion: RoutineSuggestion): AreaId | null =>
+  engineArea(suggestion);
 
 /** What needs the user in `area`: the one rule an area page, its card on the Work page and its
  * row in the rail all count by. A held card is part of its blocker and is not counted, as

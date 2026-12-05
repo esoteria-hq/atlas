@@ -11,6 +11,7 @@ import type {
   RoutineRunResult,
   RoutineStuck,
   RoutineSuggestionSubject,
+  RoutineSuggestionView,
   RoutineTrigger,
   RoutineWatch,
 } from "../../contract/generated";
@@ -117,6 +118,8 @@ export interface RoutinesRead {
 /** A routine Atlas suggests, from something it saw. */
 export interface RoutineSuggestion {
   id: string;
+  /** The work area whose page offers it, as the engine says. */
+  area?: RoutineSuggestionView["area"] | null;
   name: string;
   what: string;
   cadence: string;
