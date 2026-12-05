@@ -1,13 +1,4 @@
-// The Rolodex (old Atlas apps/desktop/src/renderer/views/atlas/RolodexScreen.tsx;
-// .scratch/rolodex-wiki/spec.md, The app): the pages Atlas keeps, one per person and company, as
-// rows under their tabs from each page's top block (rolodex.pages), read a screen at a time: the
-// lit tab's first rows with every tab's count, then Show more for the next. A row is a name and a
-// company and nothing else: what the user owes, when they last spoke and what they are to the user
-// are on the page it opens. Find looks at every page, whatever tab is lit, narrowing the rows on
-// screen at once and then by the engine's answer, and the tabs then count what it found. Within
-// reach is who is one introduction away; while the first fill goes on, a line says how far back
-// it has read. Coming in from elsewhere starts clean; Back returns to the tab and find the user
-// left.
+// The Rolodex: the pages Atlas keeps, one per person and company, as rows under their tabs.
 import { useStore } from "@nanostores/react";
 import { type FormEvent, useEffect, useState } from "react";
 import {
@@ -42,11 +33,8 @@ import { firstFillLine, introAsk, stoppedLine } from "./rolodex-words";
 import { WithinReach } from "./WithinReach";
 import { after } from "../../lib/timers";
 
-/** How long Find waits after typing before it asks the engine. */
 const FIND_SETTLES_MS = 250;
 
-/** Where the user is on the Rolodex: the tab picked and what Find holds, both remembered for
- * Back; and asking Atlas, and opening a page. */
 function usePlace() {
   const navigator = useNavigator();
   const nav = useStore(navigator.$nav);
@@ -69,9 +57,7 @@ function usePlace() {
       navigator.remember({ tab, find: words });
     },
     ask: (text: string) => startSession(chat, navigator, text),
-    /** Drafted in a chat of its own; the user stays on the Rolodex. */
     background: (text: string, said: string) => askInBackground(background, text, said),
-    /** The lost connection's own drawer on Connectors, which signs in again. */
     reconnect: (connection: string) => navigator.go("connectors", { id: connection }),
     open: useOpenPage(),
   };
@@ -90,7 +76,6 @@ export function RolodexPage() {
   const stopped = first?.first_fill.stopped_by ?? null;
 
   return (
-    // R53: no head count; the Everyone tab carries it.
     <Page title="Rolodex" icon="people" measure="read">
       {first?.counts.some((tab) => tab.count > 0) ? (
         <>
@@ -132,7 +117,6 @@ const NOT_BEGUN = {
   stopped_by: null,
 };
 
-/** Reconnect, by the app's name, for the first fill a lost sign-in stopped. */
 function Reconnect({ stop, place }: { stop: RolodexFillStopped; place: Place }) {
   return (
     <Button variant="ghost" onClick={() => place.reconnect(stop.connection_id)}>
@@ -141,7 +125,6 @@ function Reconnect({ stop, place }: { stop: RolodexFillStopped; place: Place }) 
   );
 }
 
-/** A Rolodex with no page to show: opening, unread, stopped partway, still filling, or empty. */
 function NoOne({
   read,
   filling,
@@ -158,8 +141,6 @@ function NoOne({
     return (
       <ReadFailed what="your people" busy={read.isFetching} onRetry={() => void read.refetch()} />
     );
-  // Stopped partway by a lost sign-in: why, and Reconnect, never the welcome of a Rolodex done;
-  // under them how far the rest has got, while another source goes on.
   if (stopped)
     return (
       <Empty title={stoppedLine(stopped)}>
@@ -167,7 +148,6 @@ function NoOne({
         {filling && <p className="m-0 text-meta text-ink-3">{filling}</p>}
       </Empty>
     );
-  // Still filling: the engine's own line of how far it is, one line (R29).
   if (filling) return <Empty title={filling} />;
   return (
     <Empty title="Atlas adds people as you work with them.">
@@ -178,9 +158,7 @@ function NoOne({
   );
 }
 
-/** Find with Add someone beside it, the tabs, the rows and Show more. */
 function Everyone({ list, place }: { list: ListRead; place: Place }) {
-  // The rows walk by arrow, and a name's first letters go to it.
   const {
     ref: rowsRef,
     onKeyDown: onRowKey,
@@ -192,8 +170,6 @@ function Everyone({ list, place }: { list: ListRead; place: Place }) {
   const far = useFarFind(words);
   const read = list.data?.pages ?? [];
   const rows = read.flatMap((screen) => screen.pages);
-  // Until Atlas answers, Find narrows the rows on screen; then Atlas's answer is what fits, and
-  // the tabs count it.
   const lit = far ? tabForFind(far.counts, tab) : tab;
   const shown = !words
     ? rows
@@ -202,7 +178,6 @@ function Everyone({ list, place }: { list: ListRead; place: Place }) {
       : rows.filter((entry) => findHit(entry, find));
   const counts = far?.counts ?? read[0]?.counts ?? [];
 
-  // Enter opens the one match, asks Atlas when there is none, else steps into the rows.
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (!words) return;
@@ -266,12 +241,8 @@ function Everyone({ list, place }: { list: ListRead; place: Place }) {
   );
 }
 
-/** Who to show: Everyone, Clients and Prospects as tabs; every other relationship, who the user
- * owes and who is going cold one menu away. */
 const DAILY: readonly RolodexTab[] = ["all", "clients", "prospects"];
 
-/** The people's tabs, then beside them the pages that aren't anyone: Companies, Deals and Topics,
- * each a list of its own (the user, 2026-11-26), never in the people's menu of relationships. */
 function WhoToShow({
   counts,
   lit,
@@ -285,8 +256,6 @@ function WhoToShow({
   const daily = DAILY.flatMap((key) => all.filter((t) => t.key === key));
   const more = all.filter((t) => !DAILY.includes(t.key) && !PAGE_TABS.includes(t.key));
   const pages = all.filter((t) => PAGE_TABS.includes(t.key));
-  // Each control at most four segments (R24): the people's daily tabs, then one segment holding
-  // the rest; the other pages' three always fit.
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Tabs
@@ -303,7 +272,6 @@ function WhoToShow({
   );
 }
 
-/** Why a tab shows no one, and the way on: ask Atlas who that is, or show everyone. */
 function NoRow({ words, place }: { words: string; place: Place }) {
   return (
     <div className="col-span-full">
@@ -330,8 +298,6 @@ function NoRow({ words, place }: { words: string; place: Place }) {
   );
 }
 
-/** The engine's answer to Find once typing settles: every page holding the words, best first,
- * each saying the tabs it shows on, with each tab's count of them; null until then. */
 function useFarFind(words: string): RolodexPagesResult | null {
   const [settled, setSettled] = useState("");
   useEffect(() => after(FIND_SETTLES_MS, () => setSettled(words)), [words]);

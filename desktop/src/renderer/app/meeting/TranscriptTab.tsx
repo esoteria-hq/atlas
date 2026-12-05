@@ -1,7 +1,4 @@
-// A meeting's Transcript tab (old Atlas apps/desktop/src/renderer/views/atlas/MeetingDocs.tsx
-// `TransDoc`; old Atlas ADR-804, ADR-805): the holes in the recording, then every turn with its time and
-// who said it. A speaker's name is pressed to say who they really are; every line from them changes,
-// and the write-up can then be written again with the new names, with Undo.
+// A meeting's Transcript tab: the holes in the recording, then every turn with its time and speaker.
 import { type FormEvent, useState } from "react";
 import type { MeetingRecord } from "../../api/meeting";
 import { useSources } from "../../api/sources";
@@ -77,7 +74,6 @@ export function TranscriptTab({
         </p>
       ))}
       {edit && <SpeakerForm edit={edit} busy={busy} onEdit={setEdit} onSave={save} />}
-      {/* A write-up to rewrite: its parts are here (a transcript-only record has none). */}
       {renamed && !edit && !!record.summary.trim() && (
         <Rewrite recordId={record.id} onDone={() => setRenamed(false)} onChanged={onChanged} />
       )}
@@ -111,7 +107,6 @@ export function TranscriptTab({
   );
 }
 
-/** Who a speaker really is, typed in place: Save, or Escape to leave it. */
 function SpeakerForm({
   edit,
   busy,
@@ -154,7 +149,6 @@ function SpeakerForm({
   );
 }
 
-/** The write-up still uses the old names: Atlas writes it again, with Undo. */
 function Rewrite({
   recordId,
   onDone,

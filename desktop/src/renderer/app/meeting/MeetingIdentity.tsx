@@ -1,8 +1,4 @@
-// What the rep can correct about a recorded meeting, above its tabs so every tab has the same way in
-// (old Atlas apps/desktop/src/renderer/views/atlas/MeetingIdentity.tsx): its name, with when it was
-// recorded beside when it was scheduled, and whether another recording or its calendar event says
-// otherwise. A new name reaches the Calendar too; a recording Atlas filed under a calendar meeting
-// by its time, renamed, becomes a meeting of its own, which the page then opens.
+// What the user can correct about a recorded meeting, above its tabs: its name.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { MeetingRecord } from "../../api/meeting";
@@ -19,11 +15,9 @@ export function MeetingIdentity({
   scheduled,
   onChanged,
 }: {
-  /** The meeting whose page this is. */
   meetingId: string;
   record: MeetingRecord;
   title: string;
-  /** The calendar slot it was recorded for, while it is still on the calendar (ms). */
   scheduled: { start: number; end: number } | null;
   onChanged: () => void;
 }) {
@@ -88,7 +82,6 @@ export function MeetingIdentity({
   );
 }
 
-/** The meeting's name, typed: Save name, or Escape and Cancel to leave it. */
 function RenameForm({
   naming,
   busy,
