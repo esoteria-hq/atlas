@@ -28,6 +28,25 @@ rewritten history included, on every Mac job. Deleting a job removes
 its folder on the Mac (`coding.remove`), and a finished job's side copy is cleared away once its
 Work branch is done.
 
+Amended on 5 Dec 2026, the developer's call: GitHub's news of a Mac job's pull request reaches its
+run even when no webhook brings it. A Mac job mostly works in the user's own Project folder and
+opens its pull request with their own `gh`, often in a Repository the user never picked for Atlas
+or where the GitHub App isn't installed, so the App's webhook never tells Atlas of it. For such a
+pull request (one the server checked and kept no Repository for) the engine asks the job's Mac,
+while it is on the line, at most every three minutes, to read it with that same `gh`
+(`coding.pull_request`), and keeps each comment, review, comment on a line and failed check once
+as a GitHub receipt like a webhook's, so the same wake tells the job's run. The first read takes
+what is dated before the job's end (by GitHub's time, less two minutes for clocks that disagree),
+or has no time, as already there and tells nobody of it, so CI failing in the minutes after the
+end is still told; a merged or closed pull request is read no more. The read is the user's own
+sign-in doing what they could do themselves, outside the job's box and in a fresh folder of the
+app's own rather than the job's, and no token leaves the Mac. It costs two of the user's GitHub requests a read, about 40 an hour for each open
+pull request of a finished job, against the 5,000 an hour GitHub allows them. Considered: asking
+the user to pick the Repository or install the App there (the news would still miss a Self-hosted
+Atlas, which can't connect GitHub, and a Repository the user doesn't own); the desktop watching on
+its own and telling the engine (a second loop on the Mac with its own timing and dedupe, where the
+engine already keeps receipts once).
+
 A user who says "do it on my Mac" wants a coding agent to work where Xcode, their local setup or
 their Claude Pro or Max subscription is. A coding job runs hundreds of commands, so a card for
 each would make it unusable. This rule was agreed with the developer for the coding agents spec (`.scratch/coding-agents/
@@ -220,9 +239,11 @@ A Windows computer takes no coding job.
   its repository's `uploads/` as on the cloud computer. One ask over the device line carries at
   most 16 MiB, so a Mac job takes 12 MB of attachments on one call; the rest
   goes in a follow-up.
-- GitHub's news of a Mac job's pull request doesn't wake its run yet: the server doesn't know the
-  pull request is a coding job's (ticket 11 reads `coding_job_repositories`, which a Mac job has no
-  row in).
+- GitHub's news of a Mac job's pull request wakes its run: through the webhook once the server
+  confirms the pull request is the job's in a picked Repository (`coding_job_repositories`), and
+  otherwise through the job's Mac reading it with the user's `gh` every few minutes while that Mac
+  is on the line (amended 5 Dec 2026, above), so news waits while the Mac sleeps. Changed 5 Dec
+  2026: it woke nothing, the server not knowing the pull request was a coding job's.
 - The desktop app carries the coding skills of Atlas's coding agent and gives them to each Mac job
   inside its folder only: OpenCode by its skills path, the user's Claude Code as a plugin for the
   turn, the user's Codex as its repository's `.agents/skills/` (its own skills folder is beside

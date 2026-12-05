@@ -3219,6 +3219,7 @@ export type DeviceMethod =
   | "coding.transcript"
   | "coding.remove"
   | "coding.projects"
+  | "coding.pull_request"
   | "apps.list"
   | "apps.resolve"
   | "apps.permissions"
@@ -3277,6 +3278,7 @@ export type DeviceParams =
   | CodingTranscriptParams
   | CodingRemoveParams
   | CodingProjectsParams
+  | CodingPullRequestParams
   | AppsListParams
   | AppsResolveParams
   | AppsPermissionsParams
@@ -3331,6 +3333,7 @@ export type DeviceResult =
   | CodingTranscriptResult
   | CodingRemoveResult
   | CodingProjectsResult
+  | CodingPullRequestResult
   | AppsListResult
   | AppsResolveResult
   | AppsPermissionsResult
@@ -4650,6 +4653,75 @@ export interface CodingJobOnTheMac {
 export interface CodingDumpResult {
   path: string;
   bytes: number;
+}
+
+/** What is on the pull request the job's last push opened, read with the user's own `gh` on */
+export interface CodingPullRequestParams {
+  job_id: JobId;
+}
+
+export type PullRequestState = "open" | "draft" | "merged" | "closed";
+
+export type PullRequestReviewState = "approved" | "changes_requested" | "commented" | "dismissed";
+
+export type FailedCheckConclusion = "failure" | "timed_out" | "startup_failure";
+
+export type PullRequestItemId = string;
+
+export type PullRequestItemAt = string | null;
+
+/** A comment on the pull request's conversation. */
+export interface PullRequestComment {
+  kind: "comment";
+  id: PullRequestItemId;
+  login: string;
+  body: string;
+  url?: string | null;
+  at?: PullRequestItemAt;
+}
+
+/** A review submitted on the pull request, with its words (none for a review that only */
+export interface PullRequestReview {
+  kind: "review";
+  id: PullRequestItemId;
+  login: string;
+  state: PullRequestReviewState;
+  body: string;
+  url?: string | null;
+  at?: PullRequestItemAt;
+}
+
+/** A comment on a line of the pull request's changes. */
+export interface PullRequestReviewComment {
+  kind: "review_comment";
+  id: PullRequestItemId;
+  login: string;
+  path: string;
+  line?: number | null;
+  body: string;
+  url?: string | null;
+  at?: PullRequestItemAt;
+}
+
+/** A check that failed on the pull request's head commit (`head_sha`). */
+export interface PullRequestFailedCheck {
+  kind: "failed_check";
+  id: PullRequestItemId;
+  name: string;
+  conclusion: FailedCheckConclusion;
+  head_sha: string;
+  url?: string | null;
+  at?: PullRequestItemAt;
+}
+
+export type PullRequestItem =
+  PullRequestComment | PullRequestReview | PullRequestReviewComment | PullRequestFailedCheck;
+
+/** The job's pull request as `gh` read it: its state, and everything on it now, oldest first, */
+export interface CodingPullRequestResult {
+  job_id: JobId;
+  state: PullRequestState;
+  items?: PullRequestItem[];
 }
 
 // atlas.api.contracts.mac_commands: What chat asks of Commands on the user's Mac over the device line: one command run inside a
@@ -9292,6 +9364,8 @@ export interface DeviceMethods {
   "coding.dump": { params: CodingDumpParams; result: CodingDumpResult };
   /** List the Project folders in the user's home folder on the Mac: each git project's name, path, current branch and the GitHub repository its origin names, found by a bounded walk that reads git's files as text and never runs git. */
   "coding.projects": { params: CodingProjectsParams; result: CodingProjectsResult };
+  /** Read a coding job's pull request on the Mac with the user's own gh, outside the job's box: its state, comments, reviews, comments on lines and failed checks, as plain words with no sign-in in them. */
+  "coding.pull_request": { params: CodingPullRequestParams; result: CodingPullRequestResult };
   /** Remove a coding job's folder on the Mac, a job still working stopped first: its record and its repository, or its side copy of a Project folder, whose git is told it is gone; its Work branch stays in the project. */
   "coding.remove": { params: CodingRemoveParams; result: CodingRemoveResult };
   /** Send a coding job on the Mac more work as `mode` says: at its coding agent's next step (steer), after its current reply (queue), or ending its turn first (interrupt). */

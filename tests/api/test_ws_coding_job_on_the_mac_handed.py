@@ -54,7 +54,7 @@ def test_a_mac_job_takes_the_model_the_user_named_and_their_named_secrets(
         assert "sk_test_dana0123456789" not in json.dumps(output(fake_openai, "launch"))
 
         fake_openai.reply("Done.")
-        ended(mac, done(job_id))
+        ended(mac, done(job_id, pr_url=None))
         rpc.events_until_complete(session_id=session)
         more = {"action": "reply", "job_id": job_id, "prompt": "Charge a test card."}
         fake_openai.reply(coding_agent(more, "more"))
@@ -146,8 +146,8 @@ def test_a_screenshot_and_a_file_the_user_sent_in_the_chat_reach_the_job_on_the_
         ]
         assert output(fake_openai, "launch")["job_id"] == job_id
 
-        fake_openai.reply("Done; the pull request is up.")
-        ended(mac, done(job_id))
+        fake_openai.reply("Done; the branch is pushed.")
+        ended(mac, done(job_id, pr_url=None))
         rpc.events_until_complete(session_id=session)
 
         # A follow-up carries its file too.

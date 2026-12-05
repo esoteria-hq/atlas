@@ -84,8 +84,8 @@ def test_a_jobs_screenshot_is_looked_for_through_the_job_with_files_off(
         fake_openai.reply(send(made_up, "made-up"), when=_chat)
         fake_openai.reply(send(real, "real", end_turn=True), when=_chat)
         artifact = {"path": shot, "kind": "image", "bytes": 13}
-        mac_seen.jobs[job_id] = done(job_id, artifacts=[artifact])
-        ended(mac, done(job_id, artifacts=[artifact]))
+        mac_seen.jobs[job_id] = done(job_id, artifacts=[artifact], pr_url=None)
+        ended(mac, done(job_id, artifacts=[artifact], pr_url=None))
         with mac.serving(mac_seen):
             events = rpc.events_until_complete(session_id=session)
 

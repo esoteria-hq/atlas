@@ -6,13 +6,15 @@ Mac on the line renewed each pass; a job waiting its turn there read each pass u
 it started, so its card shows it working; a job whose end the Mac never told by its time limit
 taken as ended, its outcome unknown; the pull request a job's end
 names kept as its Repository's once GitHub confirms it is the job's (`coding_job_github`), so
-GitHub's news of it wakes the job's run (`github_event_wakes`); and the card's Stop of a job on
+GitHub's news of it wakes the job's run (`github_event_wakes`), and one it keeps none for read
+through the Mac instead (`mac_pull_requests`); and the card's Stop of a job on
 the Mac, asked again of a quiet Mac and then kept owed."""
 
 import logging
 import sqlite3
 from collections.abc import Callable
 
+from atlas.api import mac_pull_requests
 from atlas.api.contracts.mac_coding_jobs import (
     CodingJobOnTheMac,
     CodingStatusParams,
@@ -74,9 +76,10 @@ async def follow(
     """Renew the tokens of the jobs running on a Mac on the line, read how each job waiting its
     turn there stands, give up on the jobs whose end
     no Mac told by their time limit, and, with GitHub to ask (`using`), keep each pull request a
-    job's end named. An end whose launching chat turn already completed (a job the user allowed
-    on its card) is handed to its chat as any job's is (`chat_wakes`). GitHub not answering is
-    asked again on the next pass; never raises for one job. The Stops a Mac owes are
+    job's end named; then read, through the job's Mac, each pull request it kept no Repository
+    for (`mac_pull_requests`). An end whose launching chat turn already completed (a job the user
+    allowed on its card) is handed to its chat as any job's is (`chat_wakes`). GitHub or a Mac not
+    answering is asked again on a later pass; never raises for one job. The Stops a Mac owes are
     `coding_job_stops`'."""
     coding_jobs.renew_on_the_mac(database, devices.on_line(), now=now)
     for job in coding_jobs.waiting_on_the_mac(database, devices.on_line()):
@@ -91,6 +94,7 @@ async def follow(
         except ProviderError:
             continue
         coding_jobs.pr_checked(database, job.job_id, job.result.pr_url)
+    await mac_pull_requests.read(database, devices, now)
 
 
 async def _read_waiting(
