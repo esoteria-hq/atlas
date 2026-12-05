@@ -11429,5 +11429,6 @@
       },
       "request": "#/$defs/TerminalStopRequest"
     }
-  }
+  },
+  "version_header": "x-atlas-cloud-computer-version"
 }

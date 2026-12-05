@@ -128,6 +128,11 @@ receipts remain unknown; unmanaged commands and ordinary UI actions never redeli
 `docs/adr/2026-10-20-managed-command-delivery-keeps-one-identity.md`.
 Unknown outcomes retain their command identity and are never restarted automatically.
 
+The engine works with cloud computers from Atlas 0.1.10, the first public release, on
+(`OLDEST_SUPPORTED_CLOUD_COMPUTER` in `integrations/cloud_computer_http.py`): an answer whose
+`wire.json` version header names an older release raises CloudComputerError telling the user to
+update the cloud computer, and one naming no version is from 0.1.10 or before.
+
 Cloud-computer HTTP requests use fresh connections: a server idle-close race must not lose
 non-idempotent input on a reused socket. This adds connection setup to each request and does
 not replay browser input or remove unknown-outcome reconciliation.
