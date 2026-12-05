@@ -1,6 +1,4 @@
-// A Doc in the side pane (.scratch/live-pages/issues/04): its card opens it as a page, Edit turns
-// it into its Markdown to change, and Save keeps the user's edit as its next version; a save made
-// after Atlas changed it is refused, the user's words kept in the box.
+// A Doc in the side pane: its card opens it, Edit turns it into Markdown, and Save keeps the next version.
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { DocView } from "../../src/contract/generated";

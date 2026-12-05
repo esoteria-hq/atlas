@@ -1,6 +1,4 @@
-// Find a time reads the guests' calendars from the engine (calendar.free_busy): their busy times
-// keep the blocks and Atlas's pick clear, and a guest Atlas can't see is named. Atlas's pick is lit
-// only until the user picks a time of their own.
+// Find a time reads the guests' calendars from the engine: busy times stay clear, an unseen guest is named.
 import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -28,7 +26,6 @@ async function findATime(engine: FakeEngine, ...guests: string[]) {
   await railTo(user, "Calendar");
   await user.click(await screen.findByRole("button", { name: "New meeting" }));
   const find = within(await screen.findByRole("region", { name: "Find a time" }));
-  // Pasted, not typed: each typed letter redraws the whole week, which crawls on a busy machine.
   for (const guest of guests) {
     await user.click(find.getByRole("textbox", { name: "Guests" }));
     await user.paste(guest);

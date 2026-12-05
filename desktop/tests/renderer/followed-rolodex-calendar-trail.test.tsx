@@ -1,7 +1,4 @@
-// The Rolodex, the Calendar and What Atlas did (with Home's Results, read from the same Trail) are
-// pages the engine follows (pages.changed): read once, then only when the engine names them, so
-// opening one never asks again and nothing reads them on a timer. An engine from before it named
-// them leaves them read as they always were.
+// The Rolodex, the Calendar and What Atlas did are read once, then only when the engine names them.
 import { act } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ChangedPage } from "../../src/contract/generated";
@@ -10,12 +7,10 @@ import { openMainWindow, railTo, settle } from "./open-main-window";
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
-  // Mid-month, so the minutes a test lets pass never carry this month into the next.
   vi.setSystemTime(new Date(2026, 10, 10, 12));
 });
 afterEach(() => vi.useRealTimers());
 
-/** Lets `ms` of the window's time pass. */
 const after = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 const reads = (engine: FakeEngine, method: string) =>
@@ -27,7 +22,6 @@ const PAGES = [
   ["trail", "What Atlas did", "trail.list"],
 ] as const satisfies readonly (readonly [ChangedPage, string, string])[];
 
-/** A window open on `place` and every read it asks for on opening, done. */
 async function openOn(engine: FakeEngine, place: string) {
   const window = await openMainWindow({ engine, served: { meetings: "engine" } });
   await railTo(window.user, place);

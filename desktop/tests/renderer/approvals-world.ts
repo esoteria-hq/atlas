@@ -93,15 +93,18 @@ export async function openApprovals(cards: ApprovalCard[] = [INVITE, EMAIL]) {
 /** The cards still waiting, in order, by name: the open one and the lines after it. */
 export const waiting = () => {
   const list = screen.getByRole("region", { name: "What needs you" });
-  return [
-    ...within(list).queryAllByRole("region", { name: /^(Invite|Email)/ }),
-    ...within(list).queryAllByRole("button", { name: /^(Invite|Email)/ }),
-  ]
-    .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
-    .map((shown) =>
-      shown
-        .getAttribute("aria-label")
-        ?.replace(/, needs (your yes|your answer|you to unblock)$/, ""),
-    );
+  return (
+    [
+      ...within(list).queryAllByRole("region", { name: /^(Invite|Email)/ }),
+      ...within(list).queryAllByRole("button", { name: /^(Invite|Email)/ }),
+    ]
+      .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
+      // A row is named by its printed title, then its state: the title is what is compared.
+      .map((shown) =>
+        shown
+          .getAttribute("aria-label")
+          ?.replace(/, needs (your yes|your answer|you to unblock)$/, ""),
+      )
+  );
 };
 export const card = (name: string) => screen.getByRole("region", { name });

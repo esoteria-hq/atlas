@@ -1,7 +1,4 @@
-// Where the fresh-press guard (fresh-press-guard.ts) must be, and what could get past it. The
-// guard is on the window, so a raw <button>, <a>, <form> or a field reading "Enter" is covered
-// wherever it is drawn. What can still escape it is a page or frame without the guard, a key
-// listener that hears keys before it, and a press the browser makes without a keydown.
+// Where the fresh-press guard must be, and what could still get past it.
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -31,7 +28,6 @@ const textOf = (name: string) => FILES.find((file) => file.name === name)?.text 
 describe("one fresh-press guard per page", () => {
   it("every React root is a page that puts the guard on its window", () => {
     expect(named(/\bcreateRoot\(/)).toEqual(["canvas/runtime.tsx", "renderer/main.tsx"]);
-    // renderer/main.tsx draws App, which draws the pill (#capsule) or the main window.
     expect(textOf("renderer/app/MainWindow.tsx")).toMatch(/guardKeys\(window\)/);
     expect(textOf("renderer/app/capsule/Capsule.tsx")).toMatch(/guardKeys\(window\)/);
     expect(textOf("canvas/runtime.tsx")).toMatch(/guardKeys\(window\)/);
@@ -52,18 +48,13 @@ describe("one fresh-press guard per page", () => {
       "renderer/app/approvals/email-thread.tsx", // an email's HTML, sandboxed with no scripts
       "renderer/app/files/SealedPage.tsx", // a Canvas: canvas/runtime.tsx mounts with the guard
       "renderer/app/files/kept-canvas-frames.tsx", // the same Canvas frames, drawn ahead
-      // An app's own page (MCP Apps), made by the chat's keeper (FIX-SPEC-R6 S28): its keys are
-      // the view's; main keeps a second Escape and hands on Cmd+K only (main/view-keys.ts).
+      // An app's own page (MCP Apps): its keys are the view's; main keeps a second Escape and Cmd+K only.
       "renderer/app/views/view-keeper.ts",
     ]);
   });
 
   it("nothing hears a key before the guard or presses on a key the guard never sees", () => {
-    // Other window capture listeners run beside the guard whatever their order (stopPropagation on
-    // the window stops the event going down, not the window's other listeners), so each is named
-    // with what it reads; none acts on Return or Space. Only stopImmediatePropagation could keep
-    // the guard from hearing a key, and only the take-over's node listener calls it (after the
-    // window's capture, inside [data-keys-pass]). keypress would be a second press path.
+    // Every window capture listener hears a key, whatever the order; only stopImmediatePropagation hides one.
     expect(
       FILES.flatMap(({ name, text }) =>
         /\b(window|document|win)\.addEventListener\(\s*["']key(down|up)["'][^;]*?(\btrue\b|capture)/.test(
@@ -80,8 +71,6 @@ describe("one fresh-press guard per page", () => {
       "renderer/components/fresh-press-guard.ts", // the guard
       "renderer/lib/keyboard-focus.ts", // marks keyboard use for focus rings
     ]);
-    // The guard itself stops a refused repeat outright (F6); the take-over's node listener is the
-    // only other caller, inside the pass-through.
     expect(named(/stopImmediatePropagation/)).toEqual([
       "renderer/app/screen/mac-keys.ts",
       "renderer/components/fresh-press-guard.ts",
@@ -97,10 +86,6 @@ describe("one fresh-press guard per page", () => {
   });
 
   it("every multi-line field that acts on a plain Return is marked, or named with why not", () => {
-    // A held Return types new lines in a text area or a document unless it is marked
-    // `data-acts-on-return`: a field that sends or acts on Return must carry the mark. A key
-    // handler imported from another file counts as the field's own (merge B1, the verifier's
-    // first blind spot).
     expect(
       multiLineReturnFields(FILES),
       "a multi-line field that acts on a plain Return: mark it `data-acts-on-return` and list it " +
@@ -115,10 +100,6 @@ describe("one fresh-press guard per page", () => {
   });
 
   it("no element that is not a control acts on a plain Return unless it is marked", () => {
-    // The guard knows a button, a link, a field and an element with a control's role. Anything else
-    // that takes focus (a tabIndex, a role) and acts on Return itself, directly or through a
-    // handler defined elsewhere, must carry `data-acts-on-return`, or a held Return acts on every
-    // repeat (merge B1, the verifier's second blind spot: the Connectors tile pressed Connect).
     expect(
       unmarkedReturnElements(FILES),
       "these take focus and act on a plain Return but aren't marked: add `data-acts-on-return` " +

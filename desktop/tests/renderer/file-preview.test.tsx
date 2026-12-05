@@ -1,8 +1,5 @@
-// A file Atlas made, opened beside the Trail's list (old Atlas views/atlas/TrailPaper.tsx
-// `FileView`, PdfFilePreview.tsx and OfficeFilePreview.tsx): what it is and who it was for, its
-// preview (a PDF's pages, an Office file's PDF once Atlas prepared one, a text file's words), and
-// Download and Save to Drive. Drawing PDF pages needs a real browser; these tests stop where the
-// PDF arrives.
+// A file Atlas made, opened beside the Trail's list: what it is, its preview, Download and Save to Drive.
+// Drawing PDF pages needs a real browser, so these tests stop where the PDF arrives.
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenFile } from "../../src/renderer/api/files";
@@ -90,7 +87,6 @@ function files(more: Partial<AtlasSources> = {}): Partial<AtlasSources> {
   };
 }
 
-/** Opens Pipeline check from Home and presses the file named `name` among its files. */
 async function openFile(name: string, sources: Partial<AtlasSources>, computer?: FakeComputer) {
   const page = await openMainWindow({ sources, computer });
   await page.user.click(
@@ -120,8 +116,6 @@ describe("a file Atlas made", () => {
     const { user } = await openFile("pipeline-check.pdf", files({ filePdf }));
     const pdf = await paper("pipeline-check.pdf");
 
-    // The file is named by its own page, and to a reader. The list beside it is the page's h1
-    // (What Atlas did), so no crumb points at it (R108).
     const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
     expect(within(crumbs).queryByRole("button", { name: "What Atlas did" })).toBeNull();
     expect(within(crumbs).getByText("pipeline-check.pdf")).toHaveAttribute("aria-current", "page");
@@ -252,7 +246,6 @@ describe("a file Atlas made", () => {
 
     await user.click(screen.getByRole("button", { name: "Close picture" }));
     expect(screen.queryByRole("dialog")).toBeNull();
-    // The document stays where it was: the picture never left it for What Atlas did.
     expect(await paper("Pipeline check")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { level: 1, name: "What Atlas did" })).toBeNull();
   });
@@ -278,7 +271,6 @@ describe("a file Atlas made", () => {
 
     const viewer = await screen.findByRole("dialog", { name: "rocket.png" });
     expect(within(viewer).getByRole("button", { name: "Download" })).toBeInTheDocument();
-    // Never beside the list, as a document opens.
     expect(screen.queryByRole("article", { name: "rocket.png" })).toBeNull();
 
     await user.click(within(viewer).getByRole("button", { name: "Close picture" }));

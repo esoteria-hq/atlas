@@ -1,15 +1,11 @@
-// After the computer sleeps, the OS may kill the engine's socket without a close, and the window
-// would wait for the heartbeat's 60 s with nothing arriving. Waking, the network coming back or
-// the window coming to the front checks the socket at once: a hung one is replaced within the
-// check's few seconds, an answering one is kept, and a redial waiting through its backoff goes now.
+// Waking, the network returning or the window coming to the front checks the engine's socket at once.
+// After sleep the OS may kill the socket without a close, and the heartbeat would wait 60 s.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RpcRequest } from "../../src/contract/generated";
 import { EngineClient } from "../../src/shared/engine-client";
 import { checkOnWake } from "../../src/renderer/api/wake-checks";
 import { FakeSocket, type SocketPeer } from "./fake-socket";
 
-/** An engine that answers pings, unless it hangs (`answering` false), as a socket the OS killed
- * while the computer slept would: no answer and no close. */
 class Peer implements SocketPeer {
   refusing = false;
   answering = true;
@@ -86,8 +82,6 @@ describe("a check of the socket", () => {
     }
     const dialled = peer.sockets.length;
 
-    // The waits went on growing, so the next dial is a minute away (redial.ts), not the first
-    // wait's second.
     await vi.advanceTimersByTimeAsync(1_000);
     expect(peer.sockets.length).toBe(dialled);
   });
@@ -131,7 +125,6 @@ describe("a check of the socket", () => {
   it("wakes a redial waiting through its backoff", async () => {
     peer.refusing = true;
     peer.newest?.lose();
-    // Refused again and again, the redial now waits seconds between tries.
     await vi.advanceTimersByTimeAsync(5_000);
     const tried = peer.sockets.length;
     peer.refusing = false;
@@ -151,7 +144,6 @@ describe("a check of the socket", () => {
 });
 
 describe("what starts a check in the window", () => {
-  /** The window and its page as the browser has them, standing in for jsdom's. */
   function page(): { window: EventTarget; document: EventTarget & { visibilityState: string } } {
     const document = Object.assign(new EventTarget(), { visibilityState: "visible" });
     return { window: new EventTarget(), document };

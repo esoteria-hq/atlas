@@ -1,7 +1,4 @@
-// Pages the engine follows (pages.changed) are read once and then only when the engine says they
-// changed: no read on a timer and none each time the page opens, so switching pages never waits on
-// the engine. An engine from before pages.changed never names a page, and its pages are read as
-// they always were.
+// Pages the engine follows are read once, then only when the engine says they changed.
 import { act, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { eventually } from "./eventually";
@@ -13,7 +10,6 @@ import { openMainWindow, railTo, settle } from "./open-main-window";
 beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
 afterEach(() => vi.useRealTimers());
 
-/** How often the window read the cards (Needs you's set-aside list is a read of its own). */
 const cardReads = (engine: FakeEngine) =>
   engine.requests.filter(
     (request) =>
@@ -21,7 +17,6 @@ const cardReads = (engine: FakeEngine) =>
       !(request.params as { set_aside?: boolean } | undefined)?.set_aside,
   ).length;
 
-/** Lets `ms` of the window's time pass. */
 const after = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 it("doesn't read the cards on a timer once the engine says it follows them", async () => {
@@ -71,7 +66,6 @@ it("opens a followed page without asking the engine again", async () => {
   await after(1_000);
   const read = cardReads(engine);
 
-  // Long past the five seconds a page's read is otherwise trusted.
   await after(60_000);
   await railTo(user, "Needs you");
   await railTo(user, "Home");
@@ -104,8 +98,6 @@ it.each([["connections", "Connectors", "connector.list"]] as const)(
   "opens a page whose %s the engine follows without asking again",
   async (page, place, method) => {
     const engine = new FakeEngine();
-    // The top bar's health line reads the connections too, and rests on the model and browser
-    // pages as well.
     engine.pages.follows = [page, "model", "browser"];
     const { user } = await openMainWindow({ engine });
     await railTo(user, place);
@@ -169,7 +161,6 @@ it("reads the routines only when the engine names them once it follows them, a r
   await after(1_000);
   const read = reads(engine, "routine.list");
 
-  // Long past the run's own look every few seconds, and the page opened again.
   await after(60_000);
   await railTo(user, "Home");
   await railTo(user, "Routines");
@@ -192,12 +183,9 @@ it("reads the routines on its timer from an engine that doesn't follow them", as
   expect(reads(engine, "routine.list")).toBeGreaterThan(read);
 });
 
-/** The engine says money changed, as it does once for each card it researched (live 2026-11-10:
- * about one a second). */
 const moneyChanged = (engine: FakeEngine) =>
   act(() => tellEach(engine.sockets, { type: "financial.changed", payload: { revision: 2 } }));
 
-/** Each read a change of money re-read before the engine followed the pages it shows. */
 const MONEY_READS = ["execution.list", "routine.list", "trail.list", "financial.summary"] as const;
 const readsOf = (engine: FakeEngine) => MONEY_READS.map((method) => reads(engine, method));
 

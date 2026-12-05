@@ -1,6 +1,4 @@
-// Every document Atlas makes reaches Documents (.scratch/home-today-output/issues/10): documents of
-// Atlas's own work under their own From Atlas tab, a Subagent's file opening its root chat, and a
-// Canvas with its title and the dashboard icon, opening in its frame.
+// Every document Atlas makes reaches Documents: its own work's, a Subagent's file, and a Canvas.
 import { screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { DocumentSummary } from "../../src/contract/generated";
@@ -9,7 +7,6 @@ import { FakeEngine } from "./fake-engine";
 import { publishedFile } from "./fake-atlas-work";
 import { openMainWindow, searchTo } from "./open-main-window";
 
-/** A file document the engine lists, made `hoursAgo` hours ago. */
 function listFile(
   engine: FakeEngine,
   doc: Pick<DocumentSummary, "kind" | "title" | "made_in" | "task_id"> & Partial<DocumentSummary>,
@@ -64,8 +61,6 @@ it("lists Atlas's own work's documents under From Atlas, counted like the other 
   ).toEqual(["Everything 3", "From your chats 1", "From Atlas 2"]);
   await user.click(within(tabs).getByRole("tab", { name: "From Atlas 2" }));
   const own = screen.getByRole("region", { name: "From Atlas" });
-  // R51, R136: a row is the heading over where it came from; it is named by its heading, then
-  // `, unread`.
   const [first] = within(own).getAllByRole("button");
   expect(first).toHaveAccessibleName("Lumen notes, unread");
   expect(first).toHaveTextContent(/^Lumen notesLumen replied/);
@@ -127,8 +122,6 @@ it("a Canvas is listed by its title with the dashboard icon and opens in its fra
   const { user } = await openDocuments(engine);
 
   const tile = within(screen.getByRole("region", { name: "Today" })).getByRole("button");
-  // R51, R101, R136: named by its heading, then its state; the kind and where it came from are its
-  // description, not on its face.
   expect(tile).toHaveAccessibleName(/^Q4 pipeline/);
   expect(tile).not.toHaveAccessibleName(/routine report/i);
   expect(tile).toHaveAccessibleDescription(/Routine report/);

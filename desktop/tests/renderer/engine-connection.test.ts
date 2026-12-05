@@ -1,7 +1,4 @@
-// The chat socket's lifecycle as its users see it: the state it says it is in, a silent socket
-// dropped and dialled again, the waits between dials (1 s rising to 60 s, a few
-// seconds at random after the engine closed it, at once when the network returns), close() saying
-// so, and a followed chat carried on after a drop with every event once.
+// The chat socket's lifecycle as its users see it: its state, dropped and dialled again, and catching up.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RpcRequest, RpcSuccess, SessionEvent } from "../../src/contract/generated";
 import { type ConnectionState, EngineClient, NotSentError } from "../../src/shared/engine-client";
@@ -9,17 +6,13 @@ import { FakeSocket, type SocketPeer } from "./fake-socket";
 
 const SESSION = "acme";
 
-/** An engine with one chat: it numbers the chat's events, keeps those after `keptAfter` for
- * replay, and answers pings while `answering`. */
 class Peer implements SocketPeer {
   refusing = false;
   answering = true;
   readonly sockets: FakeSocket[] = [];
   readonly requests: RpcRequest[] = [];
   readonly events: SessionEvent[] = [];
-  /** Events numbered up to here are no longer kept for replay. */
   keptAfter = 0;
-  /** Catch-ups read but not yet answered, while `slowCatchUp`. */
   slowCatchUp = false;
   readonly catchUps: (() => void)[] = [];
 
@@ -61,7 +54,6 @@ class Peer implements SocketPeer {
     return this.sockets.at(-1);
   }
 
-  /** The chat's reply goes on by `delta`, sent to the socket open now, if any. */
   says(delta: string): void {
     this.publish({
       type: "message.delta",
@@ -71,8 +63,6 @@ class Peer implements SocketPeer {
     });
   }
 
-  /** The chat is titled: like a card's events, sent to every socket of the profile, whether it
-   * has caught up on the chat or not. */
   titles(title: string): void {
     this.publish({
       type: "session.title",
@@ -161,7 +151,6 @@ describe("the chat socket's lifecycle", () => {
     expect(peer.calls("ping")).toBe(40);
   });
 
-  // The failure backoff has no jitter: whatever the random, the waits are exact.
   it("dials again 1 s after a failed dial, then twice as long each time, up to 60 s", async () => {
     peer.refusing = true;
     connect({ random: () => 0.9 });
@@ -257,9 +246,6 @@ describe("the chat socket's lifecycle", () => {
     expect(peer.sockets).toHaveLength(2);
   });
 
-  // ESO-484: a window's first reads often go before its socket opens: each failed at once, and Home
-  // said "Atlas couldn't read today's work" until the socket opened and it read again (run
-  // 2026-11-25-14-22-47-35).
   it("a request made before its first socket opens is sent once it opens", async () => {
     connect();
     const early = client.request("ping", {});
@@ -269,9 +255,6 @@ describe("the chat socket's lifecycle", () => {
     expect(peer.calls("ping")).toBe(1);
   });
 
-  // ESO-548: the website's first sockets are often turned away (the server sets the user's Atlas
-  // up, or its engine restarts) and it dials again a second later; a press meanwhile said
-  // "Couldn't send your note" (run 2026-11-26-09-09-15-408127).
   it("a request made while its first sockets are turned away is sent once one opens", async () => {
     peer.refusing = true;
     connect();
@@ -411,7 +394,6 @@ describe("the chat socket's lifecycle", () => {
 
     await expect(client.request("session.list", {})).rejects.toMatchObject({
       code: null,
-      // R191: the window's one phrase for Atlas out of reach.
       message: "Atlas can't be reached.",
     });
   });

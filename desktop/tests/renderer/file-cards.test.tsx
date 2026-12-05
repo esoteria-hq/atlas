@@ -1,5 +1,4 @@
-// File cards: each file Atlas names on a MEDIA: line is a card in its reply, opened beside the
-// chat in the side pane.
+// File cards: each file Atlas names on a MEDIA: line is a card in its reply, opened in the side pane.
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ArtifactView } from "../../src/contract/generated";
@@ -106,14 +105,11 @@ describe("pictures", () => {
       const viewer = await screen.findByRole("dialog", { name: "acme-sales.png" });
       expect(within(viewer).getByRole("button", { name: "Download" })).toBeInTheDocument();
       expect(within(viewer).getByRole("button", { name: "Close picture" })).toBeInTheDocument();
-      // Its caption under it.
       expect(within(viewer).getByRole("figure", { name: "acme-sales.png" })).toBeInTheDocument();
-      // Escape closes it, and the side pane never opened.
       await user.keyboard("{Escape}");
       expect(screen.queryByRole("dialog", { name: "acme-sales.png" })).toBeNull();
       expect(screen.queryByRole("complementary", { name: "Preview" })).toBeNull();
 
-      // Under it, the line every file card has: its name, View and Download.
       const card = within(sessionLog()).getByRole("group", { name: "acme-sales.png" });
       await user.click(within(card).getByRole("button", { name: "View" }));
       expect(await screen.findByRole("dialog", { name: "acme-sales.png" })).toBeInTheDocument();
@@ -165,9 +161,6 @@ describe("a card matches its file however the path is spelled", () => {
 });
 
 describe("a MEDIA: line that retypes a file's name", () => {
-  // Seen 2026-10-20: Atlas published work/ABM_Prospecting_Phase1_Checkpoint.xlsx and named
-  // MEDIA:work/ABMProspectingPhase1Checkpoint.xlsx, so the answer showed "This file isn't
-  // available" twice beside the real file's card.
   const checkpoint: ArtifactView = {
     ...PIPELINE,
     id: "checkpoint",
@@ -237,7 +230,6 @@ describe("the files an answer made without naming them", () => {
   });
 
   it("a file Atlas sent by its id is its message's card, not one more at the end", async () => {
-    // A helper's deck, handed to the chat as SendToUser attached it by its id.
     const deck: ArtifactView = { ...PIPELINE, id: "5a32bd60", name: "Pricing.pptx" };
     const engine = new FakeEngine();
     engine.publishedFiles.set(deck.id, { ...deck, source_path: null });
@@ -279,8 +271,6 @@ describe("the files an answer made without naming them", () => {
     const deckCard = await knownCard("Pricing.pptx");
     expect(within(sessionLog()).getAllByRole("group", { name: "Pricing.pptx" })).toHaveLength(1);
     expect(within(sessionLog()).queryByText("This file isn't available")).not.toBeInTheDocument();
-    // The user, 2026-11-06: a sent file's card sat in a grey message box while an answer's own
-    // file cards didn't. Every file card in a chat stands on its own, outside the words' box.
     expect(deckCard.closest('[data-message="atlas"]')).toBeNull();
     expect(
       within(sessionLog()).getByText("Here's the deck.").closest('[data-message="atlas"]'),
@@ -288,7 +278,6 @@ describe("the files an answer made without naming them", () => {
   });
 
   it("show one card for a file made again under its name, the newest", async () => {
-    // The engine lists a session's files newest first.
     const checks = {
       structure: "passed",
       content: "passed",
@@ -335,8 +324,6 @@ describe("Copy on an answer", () => {
 });
 
 describe("the side pane", () => {
-  // The user, 2026-11-06: beside a preview the chat is narrow, and keys beside each message
-  // squeezed its words into a tall thin box.
   it("while a preview shows, the keys beside each message step aside, and come back once it closes", async () => {
     const { user } = await openAcme("Both:\n\nMEDIA:work/Acme proposal.pdf\nMEDIA:work/notes.md", [
       PROPOSAL,
@@ -563,7 +550,6 @@ describe("a Drive file's card", () => {
     const { user, engine } = await openAcme("Here:\n\nMEDIA:work/pipeline.xlsx", [IN_DRIVE]);
     engine.publishedSheets.set("pipeline", SHEETS);
     engine.cloud.driveStates.set("pipeline", "removed");
-    // The engine records what the read found, so the file's card reads it next.
     engine.publishedFiles.set("pipeline", { ...IN_DRIVE, drive_problem: "removed" });
 
     await openPreview(user, "pipeline.xlsx");
@@ -629,8 +615,6 @@ describe("a Drive file's card", () => {
 });
 
 describe("the preview pane's keys", () => {
-  // 2026-11-04: the developer kept the pane to reading and downloading; Share and Save to Drive
-  // stay on the Documents page.
   it("offer Download, and neither Share nor Save to Drive", async () => {
     const { user } = await openAcme("Here:\n\nMEDIA:work/notes.md", [NOTES]);
     await openPreview(user, "notes.md");
@@ -669,8 +653,6 @@ describe("previews in the side pane", () => {
     expect(frame).toHaveAttribute("src", "atlas-page://page-1/");
     expect(computer.sealedPages).toEqual(["bytes of acme-pilot.html"]);
 
-    // Main keeps only its newest pages, so a page shown again asks for an address of its own
-    // rather than reusing one main may have let go ("Not found").
     await user.click(within(openPane()).getByRole("button", { name: "Close" }));
     await openPreview(user, "acme-pilot.html");
     expect(await within(openPane()).findByTitle("acme-pilot.html")).toHaveAttribute(
@@ -790,7 +772,6 @@ describe("previews in the side pane", () => {
     await openPreview(user, "sync.py");
 
     const lines = await within(openPane()).findByRole("list", { name: "sync.py, line by line" });
-    // Shiki loads on first use (seconds under load), then paints GitHub Light Default's keyword red.
     const keyword = await within(lines).findByText("import", {}, { timeout: 10_000 });
     expect(keyword).toHaveStyle({ color: "#CF222E" });
     expect(
@@ -863,7 +844,6 @@ describe("previews in the side pane", () => {
 });
 
 describe("opening by itself", () => {
-  /** A new session whose run publishes `file` and names it as it ends. */
   async function answerWithFile(engine: FakeEngine, run: FakeRun, file: ArtifactView) {
     engine.publishedFiles.set(file.id, { ...file, session_id: run.sessionId });
     engine.publishedBytes.set(file.id, new TextEncoder().encode(`bytes of ${file.name}`));
@@ -902,7 +882,6 @@ describe("opening by itself", () => {
       engine.publishedFiles.set(file.id, { ...file, session_id: run.sessionId });
       engine.publishedBytes.set(file.id, new TextEncoder().encode(`bytes of ${file.name}`));
     }
-    // The picture is named last, so it is the answer's newest file.
     await engineDoes(() =>
       run.delta("Done.\n\nMEDIA:work/Acme proposal.pdf\nMEDIA:work/rocket.png\n"),
     );
@@ -916,7 +895,6 @@ describe("opening by itself", () => {
     const { user, messageBox } = await openSessionPage(engine);
     await user.type(messageBox(), "Write up the notes{Enter}");
     const run = await engine.nextRun();
-    // Published during the run: its reply id is the engine's, which the live reply doesn't know.
     engine.publishedFiles.set(NOTES.id, { ...NOTES, session_id: run.sessionId, reply_id: 7 });
     engine.publishedBytes.set(NOTES.id, new TextEncoder().encode("bytes of notes.md"));
 

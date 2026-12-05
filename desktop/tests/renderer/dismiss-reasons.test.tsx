@@ -1,7 +1,4 @@
-// After Dismiss on a card of Atlas's own work, its place on Home and Needs you asks why for a few
-// seconds (ESO-156): Not useful, Already handled, Wrong time, Stop bringing these, one tap each,
-// sent once under a request key (`trail.dismiss_reason`); pressing none leaves the Dismiss as it was
-// and sends nothing. A card of work the user asked for never asks.
+// After Dismiss on a card of Atlas's own work, its place asks why for a few seconds, one tap each.
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { ApprovalCard, ExecutionCard, NotificationTarget } from "../../src/contract/generated";
@@ -53,7 +50,6 @@ it("a Finding of Atlas's own work asks why in its place on Home, and keeps the r
     }),
   );
   expect(why.getAllByRole("button").map((key) => key.textContent)).toEqual(REASONS);
-  // Its row stays where it was, counted nowhere.
   expect(
     screen.getByRole("button", { name: actOf("Globex renewed for another year") }),
   ).toBeVisible();
@@ -150,7 +146,6 @@ it("a draft Atlas's own work proposed asks why in its place on Needs you after D
   );
 });
 
-/** The numbers the page's headings print beside their labels. */
 const headingCounts = (within: ParentNode = document) =>
   [...within.querySelectorAll("[data-label-count]")].map((count) =>
     count.textContent?.replace("·", "").trim(),
@@ -179,11 +174,9 @@ it("while a draft's reasons show on Needs you, its group heading neither counts 
   await user.click(card.getByRole("button", { name: "Discard" }));
   await screen.findByRole("group", { name: /^Why did you dismiss/ });
 
-  // Action updates counts the Discard itself, which did happen; the group's heading counts cards.
   expect(headingCounts(screen.getByRole("region", { name: "Today" }))).toEqual([]);
 });
 
-/** `cards`, each proposed by the one piece of Atlas's own work `work`, waiting on Needs you. */
 function ownDrafts(engine: FakeEngine, work: string, cards: ApprovalCard[]): ApprovalCard[] {
   const own = cards.map((card) => ({
     ...structuredClone(card),
@@ -303,7 +296,6 @@ it("a late answer for one card neither thanks nor closes the row asking about th
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
   const place = (id: string) => ({ list: "found" as const, work: { id } as ExecutionCard });
   askWhy({ card: "atlas", ids: ["acme"], heading: "Acme went quiet", place: place("acme") });
-  // The user dismissed Globex before the engine answered for Acme's reason.
   askWhy({ card: "atlas", ids: ["globex"], heading: "Globex renewed", place: place("globex") });
 
   whyGiven({ card: "atlas", ids: ["acme"] }, "not_useful");

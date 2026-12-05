@@ -99,7 +99,6 @@ it("reads who and what a new email routine waits for and saves them with its tri
   expect(saved?.trigger).toEqual(trigger);
 });
 
-/** New routine with Atlas reading the user's sentence as an exact event workflow. */
 async function newEventRoutine(engine: FakeEngine) {
   engine.handlers["routine.read"] = (_params, { answer }) =>
     answer({
@@ -308,7 +307,6 @@ it("shows the next workflow choice page as a fresh question card even if its clo
   expect(engine.calls).not.toContain("prompt.submit");
 });
 
-// A routine saved in a chat shows no card there (the user, 2026-11-06); Routines says when it runs.
 it("an event routine saved in a chat shows no card there", async () => {
   const engine = new FakeEngine();
   engine.seed("event-chat", [["rep", "Use the selected Slack thread"]], "Event setup");

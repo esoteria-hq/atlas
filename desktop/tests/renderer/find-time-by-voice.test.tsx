@@ -1,9 +1,5 @@
-// Find a time by voice (.scratch/compose-in-atlas/issues/07-find-a-time-by-voice.md): its say phrases
-// said over Atlas's window do what clicking them does. Taking Atlas's pick, showing the next week and
-// drafting the offer happen at once; a spoken "Send the invite" waits out Compose's 5-second
-// phrase Undo where it shows, then sends as spoken (past ten guests the engine's floor puts it on
-// its card instead); a click sends it at once, however many guests (the Undo after a press is
-// retired: docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md).
+// Find a time by voice: its say phrases said over Atlas's window do what clicking them does.
+// A click sends at once, with no Undo (docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md).
 import { act, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -15,7 +11,6 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-/** Calendar's Find a time, open with these guests, as the rep adds them. */
 async function findATime(...guests: string[]) {
   const engine = new FakeEngine();
   engine.calendar.accounts = [{ id: "rep", address: "rep@example.com", provider: "google" }];
@@ -23,7 +18,6 @@ async function findATime(...guests: string[]) {
   await railTo(page.user, "Calendar");
   await page.user.click(await screen.findByRole("button", { name: "New meeting" }));
   const find = within(await screen.findByRole("region", { name: "Find a time" }));
-  // Pasted, not typed: each typed letter redraws the whole week.
   for (const guest of guests) {
     await page.user.click(find.getByRole("textbox", { name: "Guests" }));
     await page.user.paste(guest);
@@ -33,14 +27,11 @@ async function findATime(...guests: string[]) {
   return { ...page, engine, find };
 }
 
-/** Five seconds and a little: a spoken change's Undo running out. */
 const undoRunsOut = () => act(() => vi.advanceTimersByTimeAsync(5_100));
 
-/** The invites the engine was asked to create, as asked. */
 const creates = (engine: FakeEngine) =>
   engine.requests.filter((request) => request.method === "calendar.create").map((r) => r.params);
 
-/** The free blocks picked, by name. */
 const picked = (find: ReturnType<typeof within>) =>
   within(find.getByRole("group", { name: "Free times" }))
     .queryAllByRole("button", { pressed: true })
@@ -79,7 +70,6 @@ it("“Offer these times” drafts the offer at once, and it waits on Approvals"
   const { say, find, user, engine } = await findATime("elena@contoso.com");
   await user.click(find.getByRole("button", { name: "Tue, Oct 13, 10 am to 10:30 am" }));
   await user.click(find.getByRole("button", { name: "Tue, Oct 13, 2 pm to 2:30 pm" }));
-  // The picks wear the dot light, as Atlas's pick does, never a black block (live 2026-10-22).
   const week = find.getByRole("group", { name: "Free times" });
   expect(week.querySelectorAll(".dotlight")).toHaveLength(2);
   expect(week.querySelector(".bg-ink")).toBeNull();
@@ -130,8 +120,6 @@ it("Undo on a spoken “Send the invite” sends nothing", async () => {
   expect(find.getByRole("button", { name: "Send the invite" })).toBeEnabled();
 });
 
-// Decision 2026-11-03 (.scratch/verification-2026-11-03/issues/16-big-sends-card.md): a send to
-// more than ten people always gets a card, even when asked by voice.
 it("with more than ten guests, a spoken “Send the invite” waits on its card in Needs you", async () => {
   const eleven = Array.from({ length: 11 }, (_, n) => `guest${n}@acme.com`);
   const { say, find, user, engine } = await findATime(...eleven);
@@ -148,7 +136,6 @@ it("with more than ten guests, a spoken “Send the invite” waits on its card 
   expect(creates(engine)).toEqual([expect.objectContaining({ by: "spoken", attendees: eleven })]);
   expect([...engine.cards.values()].map((card) => card.kind)).toEqual(["calendar.change"]);
   expect(screen.queryByRole("region", { name: "Find a time" })).toBeNull();
-  // Eleven guests added one by one, each redrawing the week, take a while on a busy machine.
 }, 15_000);
 
 it("a click on “Send the invite” sends it at once, as pressed, with no Undo", async () => {

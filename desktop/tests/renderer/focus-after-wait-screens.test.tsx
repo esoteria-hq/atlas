@@ -1,6 +1,4 @@
-// Focus after a wait, group (c): a takeover (Welcome, Signed out, the Plan's screen) puts focus on
-// its first key once, when the screen shows, never again when its keys are drawn anew after a
-// press or a read lands (A-HELD-3 (4) (c)). Return on a key focused that way would press it.
+// Focus after a wait on a takeover: its first key takes focus once, when the screen shows, never again.
 import { act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { PlanView } from "../../src/contract/generated";
@@ -18,7 +16,6 @@ it("Welcome focuses Continue with Google as it shows, and not again when its key
   const microsoft = screen.getByRole("button", { name: "Continue with Microsoft" });
   act(() => microsoft.focus());
   await act(async () => fireEvent.click(microsoft));
-  // The keys are drawn anew under the failure's line.
   const again = await screen.findByRole("button", { name: "Continue with Google" });
   expect(again).not.toBe(google);
   expect(again).not.toHaveFocus();
@@ -64,8 +61,6 @@ it("the Plan's screen focuses its key as it shows, and not again when the key co
   await act(() => vi.advanceTimersByTimeAsync(1_000));
   const first = screen.getByRole("button", { name: "See your plan" });
   expect(first).toHaveFocus();
-  // Checked again, the server says it is setting up (no key), then full again: the key is drawn
-  // anew when that read lands.
   signIn.verdict = "setting-up";
   fireEvent.click(screen.getByRole("button", { name: "Check again" }));
   await act(() => vi.advanceTimersByTimeAsync(100));
