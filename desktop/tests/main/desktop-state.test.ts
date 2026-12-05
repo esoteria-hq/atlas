@@ -2,7 +2,9 @@
 // seen allowed, and the keys the rep chose here.
 import { spawn } from "node:child_process";
 import {
+  chmodSync,
   closeSync,
+  mkdirSync,
   mkdtempSync,
   openSync,
   readdirSync,
@@ -22,6 +24,7 @@ import {
   writeFoldersAsked,
   writeKeyChoices,
   writePressesTaught,
+  writeSounds,
 } from "../../src/main/desktop-state";
 import { defaultKeys, type KeyChoices } from "../../src/shared/keys";
 
@@ -108,6 +111,77 @@ describe("the desktop's own state", () => {
     });
     expect(readdirSync(dirname(path))).toEqual(["desktop-state.json"]);
   });
+
+  // Live on the Windows dev VM 2026-12-05: a save while another program held the file with no
+  // sharing read nothing, waited for the program to let go and swapped in a file of the one change,
+  // losing onboarding, the window's place and the permissions seen.
+  describe.runIf(process.platform === "win32")(
+    "while another program holds it with no sharing",
+    () => {
+      const set = { onboarded: true, grants_seen: ["mic"], window: { x: 1, y: 2 }, sounds: false };
+
+      /** Another program opens the file for reading and lets no one else open it, for `ms`. */
+      async function hold(path: string, ms: number): Promise<{ done: Promise<unknown> }> {
+        const holder = spawn("powershell.exe", [
+          "-NoProfile",
+          "-NonInteractive",
+          "-Command",
+          `$ErrorActionPreference = 'Stop'; $f = [IO.File]::Open('${path}', 'Open', 'Read', 'None'); [Console]::Out.WriteLine('held'); Start-Sleep -Milliseconds ${ms}; $f.Close()`,
+        ]);
+        const done = new Promise((resolve) => holder.on("close", resolve));
+        await new Promise((resolve, reject) => {
+          holder.stdout.once("data", resolve);
+          void done.then(() => reject(new Error("the holder ended before it held the file")));
+        });
+        return { done };
+      }
+
+      it("a save for a moment keeps every field and adds the change once the program lets go", async () => {
+        const path = fresh();
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, JSON.stringify(set));
+        const { done } = await hold(path, 300);
+
+        writeSounds(true, path);
+
+        await done;
+        expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({ ...set, sounds: true });
+        expect(readdirSync(dirname(path))).toEqual(["desktop-state.json"]);
+      });
+
+      it("a save held past its wait fails, leaving the file whole and no copy beside it", async () => {
+        const path = fresh();
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, JSON.stringify(set));
+        const { done } = await hold(path, 3_000);
+
+        expect(() => writeSounds(true, path)).toThrow();
+
+        await done;
+        expect(JSON.parse(readFileSync(path, "utf8"))).toEqual(set);
+        expect(readdirSync(dirname(path))).toEqual(["desktop-state.json"]);
+      });
+    },
+  );
+
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "a save never writes over a file it can't read",
+    () => {
+      const path = fresh();
+      writeDesktopState({ onboarded: true, grantsSeen: ["mic"] }, path);
+      chmodSync(path, 0o000);
+      try {
+        expect(() => writeSounds(false, path)).toThrow();
+      } finally {
+        chmodSync(path, 0o600);
+      }
+      expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({
+        onboarded: true,
+        grants_seen: ["mic"],
+      });
+      expect(readdirSync(dirname(path))).toEqual(["desktop-state.json"]);
+    },
+  );
 
   it("an unreadable file, or a permission it doesn't know, counts for nothing", () => {
     const path = fresh();
