@@ -1,16 +1,24 @@
 """On Linux the installer gets the Atlas app as it does on a Mac: the AppImage the Linux feed names
-for this computer's chip (the one the app updates itself from), checked against the feed's
-SHA-512, put in ~/Applications with an entry in the apps menu, which uninstall takes out again
-while the AppImage stays (docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md). The test computer
-is install_harness.py's."""
+for this computer's chip (the one the app updates itself from), taken only when Esoteria's release
+key signed the feed and the AppImage has the feed's SHA-512, put in ~/Applications with an entry in
+the apps menu, which uninstall takes out again while the AppImage stays
+(docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md,
+docs/adr/2026-12-04-linux-updates-are-signed-by-esoterias-release-key.md). The test computer is
+install_harness.py's, carrying a throwaway release key."""
 
 import base64
 import hashlib
+import subprocess
 from pathlib import Path
 
 import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from tests.scripts.install_harness import Computer, computer
+from tests.scripts.install_harness import EMBEDDED_KEYS, SCRIPT, Computer, computer
+
+ROOT = Path(__file__).resolve().parents[2]
+RELEASE_KEY = Ed25519PrivateKey.generate()
 
 FEEDS = "https://downloads.esoteria.ai/atlas/stable/linux"
 NAME = "Atlas-0.5.0-0123456789ab-linux-x64.AppImage"
@@ -24,9 +32,25 @@ fi
 """
 
 
-def published(linux: Computer, tmp_path: Path, *, name: str = NAME, sha512: str = "") -> None:
+def public_pem(key: Ed25519PrivateKey) -> str:
+    return (
+        key.public_key()
+        .public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)
+        .decode()
+    )
+
+
+def published(
+    linux: Computer,
+    tmp_path: Path,
+    *,
+    name: str = NAME,
+    sha512: str = "",
+    signed_by: Ed25519PrivateKey | None = RELEASE_KEY,
+) -> Path:
     """The feed names `name` with the stand-in AppImage's SHA-512 (or `sha512`), quoted as
-    electron-builder's YAML may quote it."""
+    electron-builder's YAML may quote it, and `signed_by` signs it (None: no signature). The
+    computer's installer carries the release key's public half; the feed's path comes back."""
     image = tmp_path / "published.AppImage"
     image.write_text(APPIMAGE)
     digest = sha512 or base64.b64encode(hashlib.sha512(image.read_bytes()).digest()).decode()
@@ -35,8 +59,14 @@ def published(linux: Computer, tmp_path: Path, *, name: str = NAME, sha512: str 
         f"version: 0.5.0\nfiles:\n  - url: {name}\n    sha512: {digest}\n"
         f"path: {name}\nsha512: '{digest}'\nreleaseDate: '2026-12-03T00:00:00.000Z'\n"
     )
+    linux.update_keys = "# The release key.\n" + public_pem(RELEASE_KEY)
     linux.env["LINUX_FEED"] = str(feed)
     linux.env["LINUX_APP"] = str(image)
+    if signed_by is not None:
+        signature = tmp_path / "latest-linux.yml.sig"
+        signature.write_text(base64.b64encode(signed_by.sign(feed.read_bytes())).decode() + "\n")
+        linux.env["LINUX_FEED_SIG"] = str(signature)
+    return feed
 
 
 def menu_entry(linux: Computer) -> dict[str, str]:
@@ -84,16 +114,99 @@ def test_an_arm_computer_gets_the_arm_apps_feed(tmp_path: Path) -> None:
     assert (linux.home / "Applications" / "Atlas.AppImage").exists()
 
 
-def test_an_app_that_isnt_what_the_feed_names_is_not_installed(tmp_path: Path) -> None:
+def not_published_by_esoteria(linux: Computer, installed: subprocess.CompletedProcess[str]) -> None:
+    """The installer stopped, saying so plainly, and put no app anywhere."""
+    assert installed.returncode == 1, installed.stdout + installed.stderr
+    assert "isn't one Esoteria published" in installed.stderr
+    assert not (linux.home / "Applications" / "Atlas.AppImage").exists()
+    assert not (linux.home / ".local" / "share" / "applications").exists()
+
+
+def test_an_app_that_isnt_what_the_signed_feed_names_stops_the_install(tmp_path: Path) -> None:
     linux = computer(tmp_path)
     published(linux, tmp_path, sha512=base64.b64encode(b"x" * 64).decode())
+
+    not_published_by_esoteria(linux, linux.install("--from", str(linux.source)))
+
+
+def test_a_feed_changed_after_it_was_signed_stops_the_install_before_any_app_downloads(
+    tmp_path: Path,
+) -> None:
+    linux = computer(tmp_path)
+    feed = published(linux, tmp_path)
+    other = "#!/bin/sh\necho someone else\n"
+    (tmp_path / "published.AppImage").write_text(other)
+    digest = base64.b64encode(hashlib.sha512(other.encode()).digest()).decode()
+    good = base64.b64encode(hashlib.sha512(APPIMAGE.encode()).digest()).decode()
+    feed.write_text(feed.read_text().replace(good, digest))
+
+    not_published_by_esoteria(linux, linux.install("--from", str(linux.source)))
+    assert not any(line.endswith(".AppImage") for line in linux.log())
+
+
+@pytest.mark.parametrize(
+    "signed_by", [None, Ed25519PrivateKey.generate()], ids=["no signature", "another key"]
+)
+def test_a_feed_esoteria_didnt_sign_stops_the_install(
+    tmp_path: Path, signed_by: Ed25519PrivateKey | None
+) -> None:
+    linux = computer(tmp_path)
+    published(linux, tmp_path, signed_by=signed_by)
+
+    not_published_by_esoteria(linux, linux.install("--from", str(linux.source)))
+    assert f"download {FEEDS}/x64/latest-linux.yml.sig" in linux.log()
+
+
+def test_an_installer_with_no_key_yet_takes_no_app(tmp_path: Path) -> None:
+    linux = computer(tmp_path)
+    published(linux, tmp_path)
+    linux.update_keys = "# PLACEHOLDER: no key yet.\n"
+
+    not_published_by_esoteria(linux, linux.install("--from", str(linux.source)))
+
+
+def test_any_key_the_installer_carries_verifies_a_feed(tmp_path: Path) -> None:
+    linux = computer(tmp_path)
+    new_key = Ed25519PrivateKey.generate()
+    published(linux, tmp_path, signed_by=new_key)
+    linux.update_keys = f"{linux.update_keys}# The next key.\n{public_pem(new_key)}"
+
+    assert linux.install("--from", str(linux.source)).returncode == 0
+    assert (linux.home / "Applications" / "Atlas.AppImage").exists()
+
+
+def test_a_feed_that_doesnt_download_is_only_a_note(tmp_path: Path) -> None:
+    linux = computer(tmp_path)
 
     installed = linux.install("--from", str(linux.source))
 
     assert installed.returncode == 0, installed.stdout + installed.stderr
     assert not (linux.home / "Applications" / "Atlas.AppImage").exists()
-    assert not (linux.home / ".local" / "share" / "applications").exists()
     assert f"{FEEDS}/x64/Atlas-latest.AppImage" in installed.stdout
+
+
+def test_a_computer_without_openssl_is_told_to_install_it_before_anything_is_set_up(
+    tmp_path: Path,
+) -> None:
+    linux = computer(tmp_path)
+    published(linux, tmp_path)
+    tools = Path(linux.env["PATH"].split(":")[1])
+    (tools / "openssl").unlink()
+
+    installed = linux.install("--from", str(linux.source))
+
+    assert installed.returncode == 3, installed.stdout + installed.stderr
+    assert "openssl" in installed.stderr
+    assert not (linux.home / ".atlas").exists()
+
+    assert linux.install("--from", str(linux.source), "--no-app").returncode == 0
+
+
+def test_the_installer_carries_the_release_keys_file_as_it_is() -> None:
+    [embedded] = EMBEDDED_KEYS.findall(SCRIPT.read_text())
+    assert embedded == (ROOT / "desktop/build/linux-update-keys.pem").read_text(), (
+        "Copy desktop/build/linux-update-keys.pem into scripts/install.sh's LINUX_UPDATE_KEYS."
+    )
 
 
 def test_a_feed_naming_a_path_elsewhere_is_not_followed(tmp_path: Path) -> None:

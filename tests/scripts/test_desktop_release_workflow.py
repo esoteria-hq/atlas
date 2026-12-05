@@ -1,8 +1,9 @@
 """The desktop release workflow: it builds only a tag on main, checks its notes before it builds,
 builds each native helper once, has CI check the Windows helper the release carries, gives its
-signing secrets only to the step that signs, and none to a Linux build; it builds and publishes
-Windows, checking its signatures only when it is signed; and a dry run builds what needs no secret
-from its own commit and publishes nothing."""
+signing secrets only to the step that signs, and none to a Linux build, and the Linux update key
+only to the step that signs the Linux feeds; it builds and publishes Windows, checking its
+signatures only when it is signed; and a dry run builds what needs no secret from its own commit
+and publishes nothing."""
 
 import json
 import re
@@ -102,7 +103,15 @@ def test_the_desktop_release_gives_its_signing_secrets_only_to_the_step_that_sig
             if "secrets." in yaml.safe_dump(step):
                 holding.append((name, str(step.get("name", step.get("uses")))))
 
-    assert holding == [("build", "Build signed packages")]
+    feeds = "Sign the Linux feeds and validate the whole release before publishing"
+    assert holding == [("build", "Build signed packages"), ("promote", feeds)]
+    [signs_feeds] = [step for step in jobs["promote"]["steps"] if step.get("name") == feeds]
+    assert signs_feeds["env"] == {
+        "LINUX_UPDATE_SIGNING_KEY": "${{ secrets.LINUX_UPDATE_SIGNING_KEY }}"
+    }
+    assert "publish_desktop.py staged" in signs_feeds["run"]
+    assert "--sign" in signs_feeds["run"].split()
+    assert "--bucket" not in signs_feeds["run"]
     [signs] = [
         step for step in jobs["build"]["steps"] if step.get("name") == "Build signed packages"
     ]
