@@ -106,6 +106,11 @@ if args[:1] == ["setup"]:
     client = {"server_url": args[2], "token": "made-by-setup", "self_hosted": True}
     (home / "client.json").write_text(json.dumps(client))
     (home / "token.sha256").write_text("hash")
+if args[:1] == ["connect"]:
+    if os.environ.get("NO_CONNECT_CODE"):
+        print("atlas connect: Atlas isn't set up on this computer yet", file=sys.stderr)
+        sys.exit(1)
+    print("The connect code of Atlas on this computer.\\n\\natlas1_secret-for-" + args[2])
 if args[:2] == ["chrome", "off"] and os.environ.get("FAIL_CHROME_OFF"):
     sys.exit(1)
 if args[:2] == ["chrome", "cant-start"]:
@@ -166,7 +171,9 @@ print("<html><head></head><body></body></html>")
 
 class _Answers(BaseHTTPRequestHandler):
     """The engine's /health and Atlas's Chrome's /activity while its task runs: 200 given the
-    profile's token or key, else 401, as theirs answer. While it doesn't, nothing answers."""
+    profile's token or key, else 401, as theirs answer. While it doesn't, nothing answers. The
+    engine's token is the one client-here.json holds while the app uses another computer's Atlas,
+    else client.json's."""
 
     atlas_home: Path
     task_state: Path
@@ -178,7 +185,8 @@ class _Answers(BaseHTTPRequestHandler):
         given = self.headers.get("Authorization", "")
         home = self.atlas_home
         if self.path == "/health":
-            client = home / "client.json"
+            here, client = home / "client-here.json", home / "client.json"
+            client = here if here.exists() else client
             token = json.loads(client.read_text())["token"] if client.exists() else None
             ok = token is not None and given == f"Bearer {token}"
         else:
