@@ -181,8 +181,13 @@ cannot change bytes; existing versions cannot change commit; stable cannot go ba
 CloudFront must respect `no-cache,max-age=0` for manifests (minimum TTL zero); payloads may cache
 for a year. Public artifacts contain desktop code only, never profile data or engine secrets.
 
-`--folder <dir>` lays a release out in a folder by the same keys and rules instead of S3, for a
-test feed an HTTPS server serves (Release verification).
+Each Linux feed is signed by Esoteria's release key, its signature `<feed>.sig` beside it and
+written right after it; `--sign` writes it, and the publisher refuses a feed the keys in
+`desktop/build/linux-update-keys.pem` don't verify
+(`docs/adr/2026-12-04-linux-updates-are-signed-by-esoterias-release-key.md`).
+
+`--folder <dir>` lays a release out in a folder by the same keys and rules instead of S3, each
+Linux feed's signature included, for a test feed an HTTPS server serves (Release verification).
 
 ### Signing a Windows release
 
