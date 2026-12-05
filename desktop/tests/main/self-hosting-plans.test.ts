@@ -426,7 +426,7 @@ ln -sf "$HOME/.local/share/claude/versions/$2" "$HOME/.local/bin/claude"
     const engine = readFileSync(join(__dirname, "../../../atlas/harness/plan_installs.py"), "utf8");
     expect(engine).toContain(`CLAUDE_VERSION = "${PINS.claude.version}"`);
     const sums = (name: string) => {
-      const table = new RegExp(`^${name} = \\{\\n([^}]*)\\}`, "m").exec(engine)?.[1] ?? "";
+      const table = new RegExp(`^${name} = \\{([^}]*)\\}`, "m").exec(engine)?.[1] ?? "";
       return Object.fromEntries(
         [...table.matchAll(/"([\w-]+)": "([0-9a-f]{64})"/g)].map(([, at, sum]) => [at, sum]),
       );
