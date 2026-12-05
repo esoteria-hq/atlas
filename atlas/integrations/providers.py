@@ -494,12 +494,12 @@ class Providers:
 
     def take_built_ins(self) -> None:
         """Note each of Esoteria's desktop apps this Atlas holds now that its hosted app isn't set
-        up for, and sign in through it where no own app is saved
-        (`integrations.built_in_apps`)."""
+        up for, a rotated ID in place of the old one, and sign in through it where no own app is
+        saved (`integrations.built_in_apps`)."""
         for name, client in built_in_apps.clients().items():
-            if name not in self._built_ins and self._sources.get(name) != "esoterias":
+            if self._built_ins.get(name) != client and self._sources.get(name) != "esoterias":
                 self._built_ins[name] = client
-                if name not in self._sources:
+                if self._sources.get(name) in (None, "built_in"):
                     self._use_built_in(name)
 
     def _use(self, own: OwnApp) -> None:
@@ -510,7 +510,8 @@ class Providers:
 
     def _use_built_in(self, name: str) -> None:
         app = _DEFINITIONS[name].app(*self._built_ins[name])
-        self._set_up[name] = Provider(app, self._own_app_http())
+        before = self._set_up.get(name)
+        self._set_up[name] = Provider(app, before.http if before else self._own_app_http())
         self._sources[name] = "built_in"
 
     async def _drop(self, name: str) -> None:

@@ -132,9 +132,11 @@ CONNECTOR_BUILT_IN_OFFER = MethodContract(
     BuiltInAppsOfferParams,
     BuiltInAppsOfferResult,
     "The IDs of Esoteria's desktop apps the signed Mac app carries, offered to the Self-hosted"
-    " Atlas it connects to: each one neither this Atlas's environment nor its key file holds is"
-    " kept in the key file, never replacing one, and its connector signs in through it at once"
-    " where nothing else is set up. Answers the names kept; offering again keeps nothing more."
+    " Atlas it connects to: each one neither this Atlas's environment nor a line of its own in"
+    " its key file holds is kept in the key file as an offer's line, replacing an earlier offer's"
+    " but never a line the user or the installer wrote, and its connector signs in through it at"
+    " once where nothing else is set up. Answers the names whose ID changed; offering the same"
+    " again keeps nothing more."
     " Refused (invalid params) for an ID a shell would read as more than its letters.",
 )
 CONNECTION_REMOVE = MethodContract(

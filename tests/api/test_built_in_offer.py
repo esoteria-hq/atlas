@@ -1,7 +1,8 @@
 """The signed Mac app offering Esoteria's desktop apps' IDs to the Self-hosted Atlas it connects to
 (`connector.built_in.offer`): an Atlas with none keeps them in its key file and offers Connect at
-once, and again after a restart; one with its own keeps them; an ID a shell would read as code is
-refused with nothing kept."""
+once, and again after a restart; a later offer replaces what an offer kept, never a line the user
+or the installer wrote; one with its own keeps them; an ID a shell would read as code is refused
+with nothing kept."""
 
 import stat
 from collections.abc import Generator, Iterator
@@ -78,9 +79,9 @@ def test_an_offer_keeps_the_ids_in_the_key_file_and_offers_connect_at_once(rpc: 
         paths.key_file().read_bytes()
         == INSTALLED
         + (
-            f"\nGOOGLE_DESKTOP_CLIENT_ID={GOOGLE_ID}\n"
-            f"GOOGLE_DESKTOP_CLIENT_SECRET={GOOGLE_SECRET}\n"
-            f"MS_DESKTOP_CLIENT_ID={MICROSOFT_ID}\n"
+            f"\nGOOGLE_DESKTOP_CLIENT_ID_OFFERED={GOOGLE_ID}\n"
+            f"GOOGLE_DESKTOP_CLIENT_SECRET_OFFERED={GOOGLE_SECRET}\n"
+            f"MS_DESKTOP_CLIENT_ID_OFFERED={MICROSOFT_ID}\n"
         ).encode()
     )
     assert stat.S_IMODE(paths.key_file().stat().st_mode) == 0o600
@@ -94,6 +95,42 @@ def test_a_second_offer_keeps_nothing_more(rpc: Rpc) -> None:
 
     assert again["kept"] == []
     assert paths.key_file().read_bytes() == after_first
+
+
+def test_a_rotated_id_replaces_the_one_an_offer_kept_at_once(rpc: Rpc) -> None:
+    rpc.call("connector.built_in.offer", {"apps": OFFERED})
+    rotated = "5678-desktop.apps.googleusercontent.com"
+
+    kept = rpc.call(
+        "connector.built_in.offer",
+        {"apps": [{"name": "GOOGLE_DESKTOP_CLIENT_ID", "value": rotated}, *OFFERED[1:]]},
+    )
+
+    assert kept["kept"] == ["GOOGLE_DESKTOP_CLIENT_ID"]
+    assert _client_id(rpc, "google") == rotated
+    written = paths.key_file().read_text()
+    assert f"GOOGLE_DESKTOP_CLIENT_ID_OFFERED={rotated}\n" in written
+    assert GOOGLE_ID not in written
+
+
+def test_an_offer_never_replaces_a_line_the_user_wrote(
+    fake_openai: FakeOpenAI, providers: Providers
+) -> None:
+    own = "MS_DESKTOP_CLIENT_ID=written-by-hand\n"
+    paths.key_file().write_bytes(INSTALLED + b"\n" + own.encode())
+
+    with _engine(fake_openai, providers) as rpc:
+        kept = rpc.call("connector.built_in.offer", {"apps": OFFERED})
+        rotated = rpc.call(
+            "connector.built_in.offer",
+            {"apps": [{"name": "MS_DESKTOP_CLIENT_ID", "value": "rotated-by-esoteria"}]},
+        )
+        microsoft = _client_id(rpc, "microsoft")
+
+    assert kept["kept"] == ["GOOGLE_DESKTOP_CLIENT_ID", "GOOGLE_DESKTOP_CLIENT_SECRET"]
+    assert rotated["kept"] == []
+    assert microsoft == "written-by-hand"
+    assert paths.key_file().read_text().startswith(INSTALLED.decode() + "\n" + own)
 
 
 def test_an_atlas_with_its_own_ids_keeps_them_over_an_offer(

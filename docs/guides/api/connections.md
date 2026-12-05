@@ -472,8 +472,9 @@ checked as for any other. Linear's built-in app is registered at port 8700 alone
 (`Loopback.port`), so a relayed start for it is refused (invalid params) before anything is sent.
 The signed Mac app offers the built-in apps' IDs it carries to a Self-hosted Atlas whenever its own
 socket opens there (`connector.built_in.offer`): `integrations.built_in_apps.keep` writes each name
-the engine's environment and key file don't hold to the key file (`atlas.key_file`), never
-replacing one, and `Providers.take_built_ins` sets those connectors up at once. The engine reads
+the engine's environment and the key file's own lines don't hold to the key file (`atlas.key_file`)
+as `<name>_OFFERED`, replacing an earlier offer's line but never a line under the name itself, and
+`Providers.take_built_ins` sets those connectors up at once, a rotated ID in place of the old. The engine reads
 the IDs from its environment, else from the key file, as `Providers` is made and at each offer.
 
 Linear's built-in app is a public client with PKCE, returning to `http://localhost:<port>` like
