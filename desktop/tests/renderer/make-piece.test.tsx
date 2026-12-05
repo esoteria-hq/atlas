@@ -5,6 +5,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { MAKING_EVERY_MS } from "../../src/renderer/app/make/MakePage";
+import { pastWhenOf } from "../../src/renderer/lib/time";
 import { FakeEngine } from "./fake-engine";
 import { engineDoes } from "./open-session";
 import { makeBox, openMake, publish, sentIn, tiles } from "./make-world";
@@ -167,4 +168,29 @@ it("deletes only on a second press within 4 s, and the key's words come back aft
   await waitFor(() => expect(engine.calls).toContain("artifact.delete"));
   await waitFor(() => expect(opened()).toBeNull());
   await waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toMatch(/^Dunes/));
+});
+
+it("heads an open piece with Ask about this, which puts focus in the box that asks the piece's chat, and says what made it and when", async () => {
+  const engine = new FakeEngine();
+  engine.stored.session("chat-q4").title = "Will you hit the quarter";
+  engine.stored.store("chat-q4", "rep", "Will we hit the quarter?");
+  const at = Date.now() / 1000 - 600;
+  publish(engine, {
+    name: "Q4 pipeline review.pptx",
+    kind: "office",
+    media_type: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    session_id: "chat-q4",
+    created_at: at,
+  });
+  const { user } = await openMake(engine);
+  await waitFor(() => expect(tiles()).toHaveLength(1));
+  await user.click(tiles()[0] as HTMLElement);
+  await user.click(within(opened() as HTMLElement).getByRole("button", { name: "Ask about this" }));
+  const box = screen.getByRole("textbox", { name: "Say what to change" });
+  expect(document.activeElement).toBe(box);
+  await user.keyboard("which deal decides it?{Enter}");
+  await waitFor(() => expect(sentIn(engine, "chat-q4")).toContain("which deal decides it?"));
+  expect(within(details()).getByText("Made by Atlas from")).toBeVisible();
+  expect(await within(details()).findByText("Will you hit the quarter")).toBeVisible();
+  expect(within(details()).getByText(pastWhenOf(at * 1000))).toBeVisible();
 });
