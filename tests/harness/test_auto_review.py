@@ -602,6 +602,34 @@ async def test_a_rule_saved_against_a_tools_old_name_is_matched_by_the_tool_rena
     assert policy["allow_instructions"] == ["Always allow subagent_spawn"]
 
 
+async def test_a_rule_naming_run_mac_command_is_matched_by_run_computer_command(
+    fake_openai: FakeOpenAI, database: Any
+) -> None:
+    fake_openai.reply(answer(), when=is_auto_review_call)
+    rules = RuleSentences(
+        allow_automatically=("Always allow RunMacCommand npm test",), ask_first=()
+    )
+    command = replace(
+        SEND_TO_SAM,
+        tool="RunComputerCommand",
+        arguments={"command": "npm test"},
+        effect="changes",
+        account="the user's computer",
+    )
+
+    await auto_review.check(
+        reviewer_on(fake_openai, database),
+        command,
+        Excerpt(user_messages=(), question_answers=(), atlas_messages=()),
+        rules,
+    )
+
+    [body] = fake_openai.side_requests
+    proposed = section(body, "proposed_tool_call")
+    assert proposed["tool"] == "RunComputerCommand"
+    assert proposed["tool_formerly_named"] == ["RunMacCommand", "mac_shell"]
+
+
 async def test_a_tool_never_renamed_reaches_the_reviewer_with_no_old_names(
     fake_openai: FakeOpenAI, database: Any
 ) -> None:

@@ -250,7 +250,7 @@ def test_on_the_server_beside_only_a_windows_pc_shell_takes_no_machine_id(
     devices: Devices, home: Path
 ) -> None:
     # Esoteria's server reads no files of its own, and a Windows PC's Commands runs only
-    # RunMacCommand: no Mac app is the user's, so Shell never offers one.
+    # RunComputerCommand: no Mac app is the user's, so Shell never offers one.
     config.serve_as("dana")
     devices.attach("pc-1", name="Dana's PC", platform="windows", connectors=[], line=_MacApp())
 

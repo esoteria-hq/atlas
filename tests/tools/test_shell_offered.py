@@ -1,8 +1,8 @@
 """Shell offers a command on one of the user's computers (its `machineId`) only where a Mac app
-runs it: off a Mac, beside a Windows PC whose Commands runs only RunMacCommand, the model is never
-told to pass one. Live 2026-12-04 (run 2026-12-04-12-30-32-2995283) a Self-hosted Linux engine
-beside a Windows PC offered Shell's machineId, and DeepSeek called Shell with the PC's id and a
-PowerShell command before falling back to RunMacCommand."""
+runs it: off a Mac, beside a Windows PC whose Commands runs only RunComputerCommand, the model is
+never told to pass one. Live 2026-12-04 (run 2026-12-04-12-30-32-2995283) a Self-hosted Linux
+engine beside a Windows PC offered Shell's machineId, and DeepSeek called Shell with the PC's id
+and a PowerShell command before falling back to RunMacCommand (RunComputerCommand now)."""
 
 import pytest
 

@@ -1,8 +1,8 @@
-"""The floor for commands on the user's own computer (`RunMacCommand`): deleting for good, erasing,
-throwing away work and changing access are refused whatever the setting or a card says, and so is
-code the floor can't read (inline code, a command named by what another prints, an encoded
-command), each refusal saying which it was; ordinary work, text written through a heredoc, and
-moving files to the Trash, pass to the user's card or Auto Review."""
+"""The floor for commands on the user's own computer (`RunComputerCommand`): deleting for good,
+erasing, throwing away work and changing access are refused whatever the setting or a card says,
+and so is code the floor can't read (inline code, a command named by what another prints, an
+encoded command), each refusal saying which it was; ordinary work, text written through a heredoc,
+and moving files to the Trash, pass to the user's card or Auto Review."""
 
 import pytest
 
