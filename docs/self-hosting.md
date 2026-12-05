@@ -156,8 +156,8 @@ docker rm -f atlas
 ```
 
 The volume `atlas-data` holds your profile (`/data/atlas`) with its `keys.env`,
-the key to your Vault: back it up securely. To keep it in a folder of your own
-instead, give the folder to the container's user, uid 1000
+the key to your Vault and your saved sign-ins: back it up securely. To keep it
+in a folder of your own instead, give the folder to the container's user, uid 1000
 (`sudo chown -R 1000:1000 <folder>`), and mount it with `-v <folder>:/data`.
 Choose your AI in **Settings → Model**: your own AI key works as it is. Take
 over can't show Atlas's browser from a container, which has no screen.
@@ -204,8 +204,14 @@ Open **Settings → Model** to configure your AI provider. The provider receives
 the requests it answers. Atlas stores its chats and run traces in the local
 profile, under `~/.atlas` by default. To copy traces to Langfuse, see
 [Copy traces to your own Langfuse](#copy-traces-to-your-own-langfuse). Back up
-the profile securely, including its `keys.env` file, which holds the key to your
-Vault.
+the profile securely, and keep a copy of the key to your Vault, which also opens
+your saved sign-ins. On a Mac the key is in your login Keychain, under
+`ai.esoteria.atlas`; `security find-generic-password -s ai.esoteria.atlas -a
+ATLAS_VAULT_KEY -w` shows it (a profile outside `~/.atlas` has its own item, which
+the installer names when it makes it). Elsewhere it's in the profile's `keys.env`
+file. To restore a profile on another computer or in another folder, add the
+line `ATLAS_VAULT_KEY=<your key>` to its `keys.env` before you run the installer:
+it won't make a new key for sign-ins or Vault items sealed with an old one.
 
 Meeting recordings are transcribed on your Atlas engine by default. The first
 recording downloads about 800 MiB of local models. Transcription runs offline

@@ -102,9 +102,15 @@
   last run with) and `install.log` in `~/.local/share/atlas` (`ATLAS_INSTALL_DIR`), the profile in
   `ATLAS_HOME`, made by `atlas setup` only when it has neither `client.json` nor a token. The
   profile's key file, `keys.env` (0600), gets an `ATLAS_VAULT_KEY` the first time it has none
-  and is never rewritten after. The engine runs as `atlas serve --host 127.0.0.1 --port <port>`
+  and is never rewritten after. On a Mac the Vault key goes in the login Keychain instead
+  (generic password, service `ai.esoteria.atlas`, account `ATLAS_VAULT_KEY`, added through
+  `security -i` so it is never in a process's arguments); a key already in `keys.env` moves there
+  only once the Keychain reads it back the same, and one the Keychain won't take stays in
+  `keys.env` (docs/adr/2026-12-04-sign-in-files-are-sealed-with-the-vault-key.md).
+  The engine runs as `atlas serve --host 127.0.0.1 --port <port>`
   under a launchd agent (`~/Library/LaunchAgents/ai.esoteria.atlas.engine.plist`, which holds no
-  key: its `/bin/sh` sources `keys.env`, then `exec`s the engine; its log in
+  key: its `/bin/sh` sources `keys.env`, reads the Vault key from the Keychain when `keys.env`
+  has none and stops when neither has one, then `exec`s the engine; its log in
   `~/Library/Logs/Atlas/`, kept within 20 MB by the install folder's `log-writer`) or a systemd
   user unit
   (`~/.config/systemd/user/atlas.service`, whose `EnvironmentFile` is `keys.env`), with
