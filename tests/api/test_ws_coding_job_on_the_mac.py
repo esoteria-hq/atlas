@@ -361,8 +361,8 @@ def test_a_follow_up_and_a_dump_go_to_the_same_job_on_the_mac(
 ) -> None:
     with mac_on_the_line(client, "mac_commands") as mac:
         session, job_id, start = launched_always(client, rpc, fake_openai, mac)
-        fake_openai.reply("Done; the pull request is up.")
-        ended(mac, done(job_id))
+        fake_openai.reply("Done; the branch is pushed.")
+        ended(mac, done(job_id, pr_url=None))
         rpc.events_until_complete(session_id=session)
 
         fake_openai.reply(
@@ -407,7 +407,7 @@ def test_with_no_public_relay_address_the_mac_reaches_the_relay_through_the_engi
     with mac_on_the_line(client, "mac_commands") as mac:
         session, job_id, start = launched_always(client, rpc, fake_openai, mac)
         fake_openai.reply("Done.")
-        ended(mac, done(job_id))
+        ended(mac, done(job_id, pr_url=None))
         rpc.events_until_complete(session_id=session)
         fake_openai.reply(
             coding_agent({"action": "reply", "job_id": job_id, "prompt": "Fix mobile too"}, "more")
@@ -508,7 +508,7 @@ def test_open_writes_a_mac_jobs_paths_in_its_messages_and_summary_from_its_repos
             f" from {repository}"
         )
         fake_openai.reply("The deals table demo is done.")
-        ended(mac, done(job_id, summary=said))
+        ended(mac, done(job_id, summary=said, pr_url=None))
         rpc.events_until_complete(session_id=session)
 
         asked = rpc.send("coding_job.work", {"job_id": job_id})
@@ -541,7 +541,7 @@ def test_open_writes_a_mac_jobs_shortened_paths_and_temporary_folder_as_the_user
             }
         ]
         fake_openai.reply("The deals table demo is done.")
-        ended(mac, done(job_id, summary=said))
+        ended(mac, done(job_id, summary=said, pr_url=None))
         rpc.events_until_complete(session_id=session)
 
         asked = rpc.send("coding_job.work", {"job_id": job_id})

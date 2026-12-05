@@ -1,6 +1,6 @@
 // Every call in the renderer that sets a scroll, named with when it runs.
 import { readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import { expect, it } from "vitest";
 
 const ROOT = join(import.meta.dirname, "../../src/renderer");
@@ -24,7 +24,10 @@ const SETS_SCROLL =
 
 function calls(): string[] {
   return sources(ROOT)
-    .map((path) => ({ name: relative(ROOT, path), text: readFileSync(path, "utf8") }))
+    .map((path) => ({
+      name: relative(ROOT, path).split(sep).join("/"),
+      text: readFileSync(path, "utf8"),
+    }))
     .filter(({ name }) => name !== RULE_MODULE)
     .flatMap(({ name, text }) =>
       code(text)

@@ -1,6 +1,6 @@
 // The areas table.
 import { globSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 import { AREAS, areaById, areaLabel, DRAWN, startersFor } from "../../src/renderer/app/work/areas";
 import { connector } from "./work-fixtures";
@@ -186,9 +186,9 @@ describe("area names come from the table alone", () => {
     "api/engine-connectors.ts",
   ];
   const RENDERER = join(__dirname, "..", "..", "src", "renderer");
-  const files = globSync("**/*.{ts,tsx}", { cwd: RENDERER }).filter(
-    (file) => !ALLOWED.includes(file) && !/\.test\.tsx?$/.test(file),
-  );
+  const files = globSync("**/*.{ts,tsx}", { cwd: RENDERER })
+    .map((file) => file.split(sep).join("/"))
+    .filter((file) => !ALLOWED.includes(file) && !/\.test\.tsx?$/.test(file));
 
   it("types no area label anywhere else in the renderer", () => {
     const found = files.filter((file) =>

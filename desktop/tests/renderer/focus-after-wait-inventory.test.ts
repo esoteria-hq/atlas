@@ -1,7 +1,7 @@
 // Every place the renderer moves focus: a call after a wait goes through `focusFree`, every other
 // is named here.
 import { readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import { expect, it } from "vitest";
 
 const ROOT = join(import.meta.dirname, "../../src/renderer");
@@ -21,7 +21,7 @@ const code = (text: string) =>
     .replace(/(^|[^:])\/\/.*$/gm, "$1");
 
 const FILES = sources(ROOT).map((path) => ({
-  name: relative(ROOT, path),
+  name: relative(ROOT, path).split(sep).join("/"),
   lines: code(readFileSync(path, "utf8")).split("\n"),
 }));
 

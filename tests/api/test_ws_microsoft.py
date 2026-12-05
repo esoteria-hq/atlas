@@ -8,6 +8,7 @@ from urllib.parse import parse_qsl, urlsplit
 from fastapi.testclient import TestClient
 
 from atlas import config
+from atlas.integrations.tokens import read_private
 from tests.api.google_accounts import connect_google, connect_microsoft
 from tests.api.rpc import Rpc
 from tests.api.tool_results import result_item
@@ -153,7 +154,7 @@ def test_microsofts_rotated_refresh_token_replaces_the_old_one(
     fake_microsoft.expire_access(OUTLOOK)
     run_tool(fake_openai, rpc, "SearchEmailThreads", {"words": "renewal"})
 
-    stored = json.loads((isolated_home / "credentials" / f"{connection_id}.json").read_text())
+    stored = read_private(isolated_home / "credentials" / f"{connection_id}.json")
     assert [r.form["refresh_token"] for r in fake_microsoft.refreshes] == [
         "ms-refresh-1",
         "ms-refresh-2",

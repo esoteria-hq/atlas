@@ -86,5 +86,16 @@
       ]
     ],
     "fails": "keptIsNotASendClear"
+  },
+  {
+    "name": "Always allow skips review after outside content",
+    "code": "sends.skips_review without `reaches_people(card) and outside_content.read(context)`: an email an injected message asked for goes on Always allow with no review",
+    "edits": [
+      [
+        "  (s.level == .alwaysAllow || s.level == .needsApproval) && !(reachesPeople c && s.readOutside)\n",
+        "  s.level == .alwaysAllow || s.level == .needsApproval\n"
+      ]
+    ],
+    "fails": "outsideSendsMeetTheReviewer"
   }
 ]

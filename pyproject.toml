@@ -22,8 +22,8 @@ dependencies = [
     "openai>=3.26.1,<4",
     "openpyxl>=3.1.5,<4",
     "phonenumbers>=9,<10",
-    "pillow>=12.3.0,<13",
-    "pillow-heif>=1.8.1,<2",
+    "pillow>=13.0.0,<14",
+    "pillow-heif>=1.9.0,<2",
     "publicsuffixlist>=1.1.2,<2",
     "pydantic>=2.14.0,<3",
     "pypdf>=6.20.0,<7",
@@ -253,7 +253,7 @@ layers = [
     config_profile : config_proactivity : config_text : connection_problems : connector_tiles : credential_shapes : \
     credential_values : crm_account : desktop_version : document_models : file_kinds : \
     file_limits : file_locks : files_computer : folder_delete : forgotten_topics : home_paths : \
-    http_pools : install_git : item_links : \
+    http_pools : install_git : item_links : key_file : \
     linear_event_route : \
     local_secrets : model_providers : model_relay_route : model_settings : no_follow : \
     one_off_tasks : \

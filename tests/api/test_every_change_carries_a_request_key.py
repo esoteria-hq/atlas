@@ -96,6 +96,8 @@ READS = frozenset(
         "screen.open",
         "screen.state",
         "model_key.get",
+        "model_key.models",
+        "model_key.programs",
         "secret.list",
         "secret_request.list",
         "secure_form.list",

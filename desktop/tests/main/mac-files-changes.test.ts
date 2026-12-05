@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync } from "n
 import { describe, expect, it } from "vitest";
 import type { FilesChangeParams } from "../../src/contract/generated";
 import { TestMac } from "./anywhere-mac";
+import { ON_WINDOWS } from "./posix-only";
 
 const change = (
   params: Partial<FilesChangeParams> & Pick<FilesChangeParams, "action" | "path">,
@@ -14,7 +15,7 @@ const change = (
 });
 
 describe("changing a file", () => {
-  it("renames it in its folder", async () => {
+  it.skipIf(ON_WINDOWS)("renames it in its folder", async () => {
     const mac = new TestMac();
     mac.put("~/Work/Acme deck.pptx", "deck");
 
@@ -28,33 +29,36 @@ describe("changing a file", () => {
     expect(existsSync(mac.at("~/Work/Acme deck.pptx"))).toBe(false);
   });
 
-  it("moves and copies it into a folder, keeping or changing its name", async () => {
-    const mac = new TestMac();
-    mac.put("~/Downloads/one-pager.pdf", "pager");
-    mkdirSync(mac.at("~/Work/Clients"), { recursive: true });
+  it.skipIf(ON_WINDOWS)(
+    "moves and copies it into a folder, keeping or changing its name",
+    async () => {
+      const mac = new TestMac();
+      mac.put("~/Downloads/one-pager.pdf", "pager");
+      mkdirSync(mac.at("~/Work/Clients"), { recursive: true });
 
-    const moved = await mac.ask(
-      "files.change",
-      change({ action: "move", path: "~/Downloads/one-pager.pdf", to: "~/Work/Clients" }),
-    );
-    const copied = await mac.ask(
-      "files.change",
-      change({
-        action: "copy",
-        path: "~/Work/Clients/one-pager.pdf",
-        to: "~/Desktop",
-        name: "Acme one-pager.pdf",
-      }),
-    );
+      const moved = await mac.ask(
+        "files.change",
+        change({ action: "move", path: "~/Downloads/one-pager.pdf", to: "~/Work/Clients" }),
+      );
+      const copied = await mac.ask(
+        "files.change",
+        change({
+          action: "copy",
+          path: "~/Work/Clients/one-pager.pdf",
+          to: "~/Desktop",
+          name: "Acme one-pager.pdf",
+        }),
+      );
 
-    expect(moved.path).toBe("~/Work/Clients/one-pager.pdf");
-    expect(copied.path).toBe("~/Desktop/Acme one-pager.pdf");
-    expect(readFileSync(mac.at("~/Desktop/Acme one-pager.pdf"), "utf8")).toBe("pager");
-    expect(existsSync(mac.at("~/Work/Clients/one-pager.pdf"))).toBe(true);
-    expect(existsSync(mac.at("~/Downloads/one-pager.pdf"))).toBe(false);
-  });
+      expect(moved.path).toBe("~/Work/Clients/one-pager.pdf");
+      expect(copied.path).toBe("~/Desktop/Acme one-pager.pdf");
+      expect(readFileSync(mac.at("~/Desktop/Acme one-pager.pdf"), "utf8")).toBe("pager");
+      expect(existsSync(mac.at("~/Work/Clients/one-pager.pdf"))).toBe(true);
+      expect(existsSync(mac.at("~/Downloads/one-pager.pdf"))).toBe(false);
+    },
+  );
 
-  it("copies a whole folder", async () => {
+  it.skipIf(ON_WINDOWS)("copies a whole folder", async () => {
     const mac = new TestMac();
     mac.put("~/Work/Acme/brief.md", "brief");
 
@@ -63,7 +67,7 @@ describe("changing a file", () => {
     expect(readFileSync(mac.at("~/Desktop/Acme/brief.md"), "utf8")).toBe("brief");
   });
 
-  it("sends a file to the Trash", async () => {
+  it.skipIf(ON_WINDOWS)("sends a file to the Trash", async () => {
     const mac = new TestMac();
     mac.put("~/Work/pricing 2023.pptx", "old");
 
@@ -79,7 +83,7 @@ describe("changing a file", () => {
     expect(mac.trashed).toEqual(["~/Work/pricing 2023.pptx"]);
   });
 
-  it("makes a folder", async () => {
+  it.skipIf(ON_WINDOWS)("makes a folder", async () => {
     const mac = new TestMac();
     mkdirSync(mac.at("~/Work"));
 
@@ -94,7 +98,7 @@ describe("changing a file", () => {
 });
 
 describe("a name already taken", () => {
-  it("is refused, leaving both files as they were", async () => {
+  it.skipIf(ON_WINDOWS)("is refused, leaving both files as they were", async () => {
     const mac = new TestMac();
     mac.put("~/Work/a.md", "new");
     mac.put("~/Archive/a.md", "kept");
@@ -109,61 +113,70 @@ describe("a name already taken", () => {
     expect(readFileSync(mac.at("~/Work/a.md"), "utf8")).toBe("new");
   });
 
-  it("is replaced when asked, what was there going to the Trash first", async () => {
-    const mac = new TestMac();
-    mac.put("~/Work/a.md", "new");
-    mac.put("~/Archive/a.md", "old");
+  it.skipIf(ON_WINDOWS)(
+    "is replaced when asked, what was there going to the Trash first",
+    async () => {
+      const mac = new TestMac();
+      mac.put("~/Work/a.md", "new");
+      mac.put("~/Archive/a.md", "old");
 
-    const done = await mac.ask(
-      "files.change",
-      change({ action: "move", path: "~/Work/a.md", to: "~/Archive", replace: true }),
-    );
+      const done = await mac.ask(
+        "files.change",
+        change({ action: "move", path: "~/Work/a.md", to: "~/Archive", replace: true }),
+      );
 
-    expect(done).toEqual({ path: "~/Archive/a.md", trashed: ["~/Archive/a.md"] });
-    expect(readFileSync(mac.at("~/Archive/a.md"), "utf8")).toBe("new");
-  });
+      expect(done).toEqual({ path: "~/Archive/a.md", trashed: ["~/Archive/a.md"] });
+      expect(readFileSync(mac.at("~/Archive/a.md"), "utf8")).toBe("new");
+    },
+  );
 });
 
 describe("what is never changed", () => {
-  it("where passwords and sign-ins are kept, however it is named or reached", async () => {
-    const mac = new TestMac();
-    mac.put("~/.ssh/id_ed25519", "key");
-    mac.put("~/Work/notes.md", "notes");
-    symlinkSync(mac.at("~/.ssh"), mac.at("~/keys"));
+  it.skipIf(ON_WINDOWS)(
+    "where passwords and sign-ins are kept, however it is named or reached",
+    async () => {
+      const mac = new TestMac();
+      mac.put("~/.ssh/id_ed25519", "key");
+      mac.put("~/Work/notes.md", "notes");
+      symlinkSync(mac.at("~/.ssh"), mac.at("~/keys"));
 
-    const refusals = await Promise.all([
-      mac.refusal("files.change", change({ action: "trash", path: "~/keys/id_ed25519" })),
-      mac.refusal(
+      const refusals = await Promise.all([
+        mac.refusal("files.change", change({ action: "trash", path: "~/keys/id_ed25519" })),
+        mac.refusal(
+          "files.change",
+          change({ action: "move", path: "~/Work/notes.md", to: "~/.ssh" }),
+        ),
+        mac.refusal(
+          "files.change",
+          change({ action: "rename", path: "~/Work/notes.md", name: ".env" }),
+        ),
+      ]);
+
+      expect(refusals.map((refused) => refused.code)).toEqual([
+        "off_limits",
+        "off_limits",
+        "off_limits",
+      ]);
+      expect(existsSync(mac.at("~/.ssh/id_ed25519"))).toBe(true);
+    },
+  );
+
+  it.skipIf(ON_WINDOWS)(
+    "anything inside a connected Obsidian vault, which Obsidian's own tools change",
+    async () => {
+      const mac = new TestMac();
+      mac.put("~/Vault/Acme.md", "note");
+      mac.vaults = [mac.at("~/Vault")];
+
+      const refused = await mac.refusal(
         "files.change",
-        change({ action: "move", path: "~/Work/notes.md", to: "~/.ssh" }),
-      ),
-      mac.refusal(
-        "files.change",
-        change({ action: "rename", path: "~/Work/notes.md", name: ".env" }),
-      ),
-    ]);
+        change({ action: "trash", path: "~/Vault/Acme.md" }),
+      );
 
-    expect(refusals.map((refused) => refused.code)).toEqual([
-      "off_limits",
-      "off_limits",
-      "off_limits",
-    ]);
-    expect(existsSync(mac.at("~/.ssh/id_ed25519"))).toBe(true);
-  });
-
-  it("anything inside a connected Obsidian vault, which Obsidian's own tools change", async () => {
-    const mac = new TestMac();
-    mac.put("~/Vault/Acme.md", "note");
-    mac.vaults = [mac.at("~/Vault")];
-
-    const refused = await mac.refusal(
-      "files.change",
-      change({ action: "trash", path: "~/Vault/Acme.md" }),
-    );
-
-    expect(refused.code).toBe("bad_request");
-    expect(refused.message).toContain("Obsidian");
-  });
+      expect(refused.code).toBe("bad_request");
+      expect(refused.message).toContain("Obsidian");
+    },
+  );
 
   it("the home folder, its own folders and a drive itself", async () => {
     const mac = new TestMac();
@@ -202,7 +215,7 @@ describe("saving a new file", () => {
     replace,
   });
 
-  it("puts it in place only once its last chunk arrives", async () => {
+  it.skipIf(ON_WINDOWS)("puts it in place only once its last chunk arrives", async () => {
     const mac = new TestMac();
 
     const first = await mac.ask("files.write", chunk("~/Downloads/notes.md", "Acme ", 0, false));
@@ -215,7 +228,7 @@ describe("saving a new file", () => {
     expect(readdirSync(mac.at("~/Downloads"))).toEqual(["notes.md"]);
   });
 
-  it("gives a taken name a number, and never overwrites", async () => {
+  it.skipIf(ON_WINDOWS)("gives a taken name a number, and never overwrites", async () => {
     const mac = new TestMac();
     mac.put("~/Downloads/notes.md", "mine");
     mac.put("~/Downloads/notes 2.md", "mine too");
@@ -227,7 +240,7 @@ describe("saving a new file", () => {
     expect(readFileSync(mac.at("~/Downloads/notes 3.md"), "utf8")).toBe("Atlas's");
   });
 
-  it("replaces when asked, the old one going to the Trash first", async () => {
+  it.skipIf(ON_WINDOWS)("replaces when asked, the old one going to the Trash first", async () => {
     const mac = new TestMac();
     mac.put("~/Work/notes.md", "old");
 
@@ -250,71 +263,80 @@ describe("saving a new file", () => {
     expect(readdirSync(mac.at("~/Work"))).toEqual(["a.md"]);
   });
 
-  it("is refused where passwords are kept, in an Obsidian vault, and into a folder that isn't there", async () => {
-    const mac = new TestMac();
-    mkdirSync(mac.at("~/Vault"));
-    mac.vaults = [mac.at("~/Vault")];
+  it.skipIf(ON_WINDOWS)(
+    "is refused where passwords are kept, in an Obsidian vault, and into a folder that isn't there",
+    async () => {
+      const mac = new TestMac();
+      mkdirSync(mac.at("~/Vault"));
+      mac.vaults = [mac.at("~/Vault")];
 
-    const codes = await Promise.all(
-      ["~/.ssh/config", "~/Work/.env", "~/Vault/new.md", "~/Nowhere/a.md"].map(
-        async (path) => (await mac.refusal("files.write", chunk(path, "x", 0, true))).code,
-      ),
-    );
+      const codes = await Promise.all(
+        ["~/.ssh/config", "~/Work/.env", "~/Vault/new.md", "~/Nowhere/a.md"].map(
+          async (path) => (await mac.refusal("files.write", chunk(path, "x", 0, true))).code,
+        ),
+      );
 
-    expect(codes).toEqual(["off_limits", "off_limits", "bad_request", "not_found"]);
-  });
+      expect(codes).toEqual(["off_limits", "off_limits", "bad_request", "not_found"]);
+    },
+  );
 
-  it("is refused where macOS or a shell runs what it finds by itself", async () => {
-    const mac = new TestMac();
-    mkdirSync(mac.at("~/Library/LaunchAgents"), { recursive: true });
-    const places = [
-      "~/Library/LaunchAgents/com.acme.plist",
-      "~/.zshrc",
-      "~/.zprofile",
-      "~/.bash_profile",
-      "~/.bashrc",
-      "~/.profile",
-    ];
+  it.skipIf(ON_WINDOWS)(
+    "is refused where macOS or a shell runs what it finds by itself",
+    async () => {
+      const mac = new TestMac();
+      mkdirSync(mac.at("~/Library/LaunchAgents"), { recursive: true });
+      const places = [
+        "~/Library/LaunchAgents/com.acme.plist",
+        "~/.zshrc",
+        "~/.zprofile",
+        "~/.bash_profile",
+        "~/.bashrc",
+        "~/.profile",
+      ];
 
-    const codes = await Promise.all(
-      places.map(
-        async (path) => (await mac.refusal("files.write", chunk(path, "x", 0, true))).code,
-      ),
-    );
+      const codes = await Promise.all(
+        places.map(
+          async (path) => (await mac.refusal("files.write", chunk(path, "x", 0, true))).code,
+        ),
+      );
 
-    expect(codes).toEqual(places.map(() => "off_limits"));
-    expect(readdirSync(mac.at("~/Library/LaunchAgents"))).toEqual([]);
-  });
+      expect(codes).toEqual(places.map(() => "off_limits"));
+      expect(readdirSync(mac.at("~/Library/LaunchAgents"))).toEqual([]);
+    },
+  );
 });
 
 describe("what the review found", () => {
-  it("never copies, moves, renames or trashes a folder holding where passwords are kept", async () => {
-    const mac = new TestMac();
-    mac.put("~/.config/gcloud/credentials.db", "secret");
-    mac.put("~/Work/Server/.env", "TOKEN=1");
-    mac.put("~/Work/Server/readme.md", "hello");
+  it.skipIf(ON_WINDOWS)(
+    "never copies, moves, renames or trashes a folder holding where passwords are kept",
+    async () => {
+      const mac = new TestMac();
+      mac.put("~/.config/gcloud/credentials.db", "secret");
+      mac.put("~/Work/Server/.env", "TOKEN=1");
+      mac.put("~/Work/Server/readme.md", "hello");
 
-    const refusals = await Promise.all([
-      mac.refusal("files.change", change({ action: "copy", path: "~/.config", to: "~/Desktop" })),
-      mac.refusal("files.change", change({ action: "rename", path: "~/.config", name: "conf" })),
-      mac.refusal(
-        "files.change",
-        change({ action: "move", path: "~/Work/Server", to: "~/Desktop" }),
-      ),
-      mac.refusal("files.change", change({ action: "trash", path: "~/Work/Server" })),
-    ]);
+      const refusals = await Promise.all([
+        mac.refusal("files.change", change({ action: "copy", path: "~/.config", to: "~/Desktop" })),
+        mac.refusal("files.change", change({ action: "rename", path: "~/.config", name: "conf" })),
+        mac.refusal(
+          "files.change",
+          change({ action: "move", path: "~/Work/Server", to: "~/Desktop" }),
+        ),
+        mac.refusal("files.change", change({ action: "trash", path: "~/Work/Server" })),
+      ]);
 
-    expect(refusals.map((refused) => refused.code)).toEqual([
-      "off_limits",
-      "off_limits",
-      "off_limits",
-      "off_limits",
-    ]);
-    expect(existsSync(mac.at("~/Desktop/.config"))).toBe(false);
-    expect(mac.trashed).toEqual([]);
-  });
+      expect(refusals.map((refused) => refused.code)).toEqual([
+        "off_limits",
+        "off_limits",
+        "off_limits",
+        "off_limits",
+      ]);
+      expect(existsSync(mac.at("~/Desktop/.config"))).toBe(false);
+      expect(mac.trashed).toEqual([]);
+    },
+  );
 
-  it("changes a link itself, never what it leads to", async () => {
+  it.skipIf(ON_WINDOWS)("changes a link itself, never what it leads to", async () => {
     const mac = new TestMac();
     mac.put("~/Work/deck.pptx", "deck");
     symlinkSync(mac.at("~/Work/deck.pptx"), mac.at("~/Desktop/deck alias"));

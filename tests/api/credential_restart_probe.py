@@ -30,7 +30,7 @@ def main() -> None:
     )
     with rep_client(app) as client, client.websocket_connect("/ws") as socket:
         rpc = Rpc(socket)
-        rpc.submit(rpc.call("session.create")["session_id"], "Read the public diagnostic")
+        rpc.submit(rpc.call("session.create")["session_id"], f"Read the public diagnostic at {url}")
     model_input = json.dumps(model.requests[-1]["input"])
     assert token not in model_input, "old credential reached the model after restart"
     assert "Acme renews in March" in model_input

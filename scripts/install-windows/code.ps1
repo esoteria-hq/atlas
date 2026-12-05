@@ -19,8 +19,8 @@ $GitSha256 = "4a92850b6e917da4fd010669b614b55dccf5b0ec333a534cc4be4700dfefdafd"
 $RuntimeUrl = "https://files.pythonhosted.org/packages/98/33/be9ef68901200813fc174a06758b4ae48ca4eb58fa783280dd879d5fd048/msvc_runtime-14.51.36231-cp312-cp312-win_amd64.whl"
 $RuntimeSha256 = "89f70d1a37bb64164cdb09d02dd82d6b1400e1310be2995b4ed5a9f23efe2222"
 
-function Invoke-Atlas([string[]]$Arguments) {
-  return Invoke-Program $script:Atlas $Arguments -Directory $script:AtlasHome `
+function Invoke-Atlas([string[]]$Arguments, [switch]$Secret) {
+  return Invoke-Program $script:Atlas $Arguments -Directory $script:AtlasHome -Secret:$Secret `
     -Environment @{ ATLAS_HOME = $script:AtlasHome; PYTHONUTF8 = "1"; PATH = "$(Get-GitFolder);$env:Path" }
 }
 

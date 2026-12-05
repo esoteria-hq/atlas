@@ -1,23 +1,38 @@
-"""Settings › Model over /ws: the user's own model key, or a subscription for their chats."""
+"""Settings › Model over /ws (ws.HANDLERS takes them from MODEL_KEY_ANSWERS): the user's own model
+key, read, checked with its provider and kept, or removed (`store.model_keys`,
+`harness.own_model`); and a subscription of the user's for their chats, chosen once their own
+Claude Code is checked signed in to a Claude plan (`harness.claude_subscription`) or their own
+Codex signed in with ChatGPT (`harness.codex_subscription`), or left; and whether each program is
+on the engine's computer, for an app on another one. A key or a sign-in token
+comes in only on the user's own save and never goes out; nothing here logs one."""
 
 from __future__ import annotations
 
+import asyncio
 from typing import TYPE_CHECKING
 
 from atlas.api.contracts.model_key import (
+    ModelChoiceView,
     ModelKeyGetParams,
     ModelKeyLeaveSubscriptionParams,
+    ModelKeyModelsParams,
+    ModelKeyProgramsParams,
+    ModelKeyProgramsView,
     ModelKeyRemoveParams,
     ModelKeySaveParams,
     ModelKeyUseSubscriptionParams,
     ModelKeyView,
+    ModelListView,
     ModelProviderView,
     ModelUse,
+    SubscriptionProgramView,
     SubscriptionView,
 )
 from atlas.api.contracts.registry_model_key import (
     MODEL_KEY_GET,
     MODEL_KEY_LEAVE_SUBSCRIPTION,
+    MODEL_KEY_MODELS,
+    MODEL_KEY_PROGRAMS,
     MODEL_KEY_REMOVE,
     MODEL_KEY_SAVE,
     MODEL_KEY_USE_SUBSCRIPTION,
@@ -29,12 +44,23 @@ from atlas.harness import (
     claude_subscription,
     codex_program,
     codex_subscription,
+    model_lists,
     model_server,
+    model_tries,
     own_model,
+    plan_installs,
     subscription_choice,
 )
 from atlas.harness.model_server import ServerUnfit, ServerUnreached
-from atlas.model_providers import PROVIDERS, AddressRefused, ServerModel, provider, server_address
+from atlas.harness.model_tries import ModelUnfit, ModelUnreached
+from atlas.model_providers import (
+    PROVIDERS,
+    AddressRefused,
+    ServerAddress,
+    ServerModel,
+    provider,
+    server_address,
+)
 from atlas.store import model_holds, model_keys
 from atlas.store.model_keys import KeyRefused
 from atlas.store.vault import VaultUnavailable
@@ -53,8 +79,42 @@ async def get(connection: RpcConnection, _: ModelKeyGetParams) -> ModelKeyView:
     return view(connection)
 
 
+async def models(connection: RpcConnection, params: ModelKeyModelsParams) -> ModelListView:
+    """The models to choose from for the provider named, read with the key typed, else the one
+    saved for it (a model server's only at the same address), else Atlas's suggestions."""
+    chosen = PROVIDERS[params.provider]
+    if not model_keys.takes(chosen):
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, model_keys.RUN_IT_YOURSELF)
+    key = params.key
+    if key is None:
+        try:
+            key = model_keys.kept(connection.database, chosen.name, params.address)
+        except KeyRefused:
+            key = None
+        except VaultUnavailable as error:
+            raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
+    address: ServerAddress | None = None
+    if chosen.base_url is None:
+        try:
+            address = server_address(params.address or "")
+        except AddressRefused:
+            return _list_view(model_lists.suggested(chosen))
+    return _list_view(await model_lists.offered(chosen, key, address))
+
+
+def _list_view(offered: model_lists.ModelList) -> ModelListView:
+    return ModelListView(
+        models=[
+            ModelChoiceView(name=each.name, shown=each.shown, recommended=each.recommended)
+            for each in offered.models
+        ],
+        listed=offered.listed,
+    )
+
+
 async def save(connection: RpcConnection, params: ModelKeySaveParams) -> ModelKeyView:
-    """Check the key with its provider and keep it; with no key, the one saved before
+    """Check the key with its provider and try the model with one small call
+    (`model_tries.try_model`), then keep them; with no key, the one saved before
     (`model_keys.kept`), checked again. The check was a call that worked, so work
     held for want of a key goes on at once (`_works`): a chat whose title call was refused
     meanwhile is named as its run carries on (`Titler.chat_goes_on`), and a routine's description
@@ -79,6 +139,7 @@ async def save(connection: RpcConnection, params: ModelKeySaveParams) -> ModelKe
         )
     else:
         await _checked_key(chosen, key)
+        await _tried(chosen, model, key)
     try:
         model_keys.save(
             connection.database,
@@ -111,6 +172,16 @@ async def _checked_key(chosen: Provider, key: SecretStr) -> None:
             )
         case "works":
             pass
+
+
+async def _tried(chosen: Provider, model: str, key: SecretStr) -> None:
+    """Raises RpcError, in the user's words, unless `model` takes a small call with a tool."""
+    try:
+        await model_tries.try_model(chosen, model, key)
+    except ModelUnfit as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
+    except ModelUnreached as error:
+        raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from None
 
 
 async def _checked_server(typed: str, model: str, key: SecretStr) -> ServerModel:
@@ -197,6 +268,30 @@ async def leave_subscription(
     return view(connection)
 
 
+async def programs(connection: RpcConnection, _: ModelKeyProgramsParams) -> ModelKeyProgramsView:
+    """Claude Code and Codex on the engine's computer, each as it says itself (Claude Code signed
+    in with the token the user pasted, when there is one), and the commands that install and sign
+    in each there, in its own shell (`plan_installs`,
+    docs/adr/2026-12-05-a-plan-for-atlas-on-another-computer-is-set-up-there.md)."""
+    token = claude_subscription.sign_in_token(connection.database)
+    claude, chatgpt = await asyncio.gather(
+        claude_subscription.program(token), codex_subscription.program()
+    )
+    on = plan_installs.computer()
+    return ModelKeyProgramsView(
+        claude=SubscriptionProgramView(
+            state=claude,
+            install=plan_installs.install("claude", on),
+            sign_in=plan_installs.sign_in("claude", claude_subscription.users_claude(), on),
+        ),
+        chatgpt=SubscriptionProgramView(
+            state=chatgpt,
+            install=plan_installs.install("chatgpt", on),
+            sign_in=plan_installs.sign_in("chatgpt", codex_subscription.users_codex(), on),
+        ),
+    )
+
+
 def view(connection: RpcConnection) -> ModelKeyView:
     database = connection.database
     own, plan = model_keys.saved(database), model_keys.plan(database)
@@ -250,8 +345,10 @@ def _subscription(database: sqlite3.Connection) -> SubscriptionView | None:
 
 MODEL_KEY_ANSWERS = (
     answered_by(MODEL_KEY_GET, get),
+    answered_by(MODEL_KEY_MODELS, models),
     answered_by(MODEL_KEY_SAVE, save),
     answered_by(MODEL_KEY_REMOVE, remove),
     answered_by(MODEL_KEY_USE_SUBSCRIPTION, use_subscription),
     answered_by(MODEL_KEY_LEAVE_SUBSCRIPTION, leave_subscription),
+    answered_by(MODEL_KEY_PROGRAMS, programs),
 )

@@ -190,6 +190,10 @@ class DriveFile:
     # A Doc's or Slides file's revision, "rev-1" first; each edit, Atlas's or the user's, makes the
     # next (`tests.fakes.google_edits`).
     revision: int = 1
+    # Whether Drive shows it to an app that holds only `drive.file`: Atlas made it, or the user
+    # opened it with Atlas. False for one of the user's own files, which Drive shows only to a
+    # grant of all of Drive (`drive.readonly`, `drive`); Docs, Sheets and Slides still read it.
+    given_to_atlas: bool = True
     # Its comments, which Drive lists apart from the file (`tests.fakes.google_comments`).
     comments: list[DriveComment] = field(default_factory=list[DriveComment])
     # The statuses Drive answers the file's next comments lists with, one each, before it lists
@@ -207,20 +211,34 @@ class DriveBox:
     def add(self, *files: DriveFile) -> None:
         self.files.extend(files)
 
-    def find(self, file_id: str) -> DriveFile | None:
-        return next((f for f in self.files if f.file_id == file_id), None)
+    def find(self, file_id: str, scopes: tuple[str, ...] | None = None) -> DriveFile | None:
+        """The file, as Docs, Sheets and Slides see it; as Drive shows it to `scopes` when given."""
+        found = next((f for f in self.files if f.file_id == file_id), None)
+        return found if found is None or scopes is None or _shown(found, scopes) else None
 
-    def matching(self, query: str) -> list[DriveFile]:
+    def matching(self, query: str, scopes: tuple[str, ...]) -> list[DriveFile]:
         """The files a search `q` finds, by its `name contains` and `trashed = false` alone: "The
         contains operator only performs prefix matching for a name term"
         (https://developers.google.com/workspace/drive/api/guides/ref-search-terms), so the
         words match from the start of a word of the name, never inside one."""
-        kept = [f for f in self.files if not (f.trashed and "trashed = false" in query)]
+        kept = [
+            f
+            for f in self.files
+            if not (f.trashed and "trashed = false" in query) and _shown(f, scopes)
+        ]
         named = re.search(r"name contains '((?:[^'\\]|\\.)*)'", query)
         if named is None:
             return kept
         words = re.sub(r"\\(.)", r"\1", named.group(1)).lower()
         return [f for f in kept if re.search(rf"(?<![a-z0-9]){re.escape(words)}", f.name.lower())]
+
+
+def _shown(found: DriveFile, scopes: tuple[str, ...]) -> bool:
+    every = {f"{_AUTH}drive.readonly", f"{_AUTH}drive"}
+    return found.given_to_atlas or bool(every & set(scopes))
+
+
+_AUTH = "https://www.googleapis.com/auth/"
 
 
 @dataclass(frozen=True)

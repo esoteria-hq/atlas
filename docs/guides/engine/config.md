@@ -102,9 +102,15 @@
   last run with) and `install.log` in `~/.local/share/atlas` (`ATLAS_INSTALL_DIR`), the profile in
   `ATLAS_HOME`, made by `atlas setup` only when it has neither `client.json` nor a token. The
   profile's key file, `keys.env` (0600), gets an `ATLAS_VAULT_KEY` the first time it has none
-  and is never rewritten after. The engine runs as `atlas serve --host 127.0.0.1 --port <port>`
+  and is never rewritten after. On a Mac the Vault key goes in the login Keychain instead
+  (generic password, service `ai.esoteria.atlas`, account `ATLAS_VAULT_KEY`, added through
+  `security -i` so it is never in a process's arguments); a key already in `keys.env` moves there
+  only once the Keychain reads it back the same, and one the Keychain won't take stays in
+  `keys.env` (docs/adr/2026-12-04-sign-in-files-are-sealed-with-the-vault-key.md).
+  The engine runs as `atlas serve --host 127.0.0.1 --port <port>`
   under a launchd agent (`~/Library/LaunchAgents/ai.esoteria.atlas.engine.plist`, which holds no
-  key: its `/bin/sh` sources `keys.env`, then `exec`s the engine; its log in
+  key: its `/bin/sh` sources `keys.env`, reads the Vault key from the Keychain when `keys.env`
+  has none and stops when neither has one, then `exec`s the engine; its log in
   `~/Library/Logs/Atlas/`, kept within 20 MB by the install folder's `log-writer`) or a systemd
   user unit
   (`~/.config/systemd/user/atlas.service`, whose `EnvironmentFile` is `keys.env`), with
@@ -123,9 +129,12 @@
   The official Mac download's key file also holds Esoteria's built-in apps for Google,
   Microsoft and Slack, `GOOGLE_DESKTOP_CLIENT_ID`, `GOOGLE_DESKTOP_CLIENT_SECRET`,
   `MS_DESKTOP_CLIENT_ID` and `SLACK_DESKTOP_CLIENT_ID` (the last two public clients, so no
-  secret), put there by the signed build, never by the source; read with
-  `secret(name)` as `Providers` is made, by the names each connector entry gives
-  (`NativeConnector.built_in`;
+  secret), put there by the signed build, never by the source, or by the engine under
+  `<name>_OFFERED` when the signed Mac app connected to it offers them (`connector.built_in.offer`,
+  docs/adr/2026-12-05-the-app-hands-a-sign-ins-return-on-to-atlas-on-another-computer.md), a later
+  offer replacing that line; read with `secret(name)`, else from the key file's own line, else
+  from its offered line (`integrations.built_in_apps`), as `Providers` is
+  made, by the names each connector entry gives (`NativeConnector.built_in`;
   docs/adr/2026-12-04-a-self-hosted-atlas-connects-google-and-microsoft-through-esoterias-built-in-app.md,
   docs/adr/2026-12-04-a-self-hosted-atlas-connects-slack-through-esoterias-built-in-app.md).
   The Windows download carries none, so `install.ps1` keeps none and a Windows Atlas connects

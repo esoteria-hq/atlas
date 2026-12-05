@@ -226,11 +226,12 @@ class Files(Protocol):
 
     async def item(self, line: Line, file_id: str) -> FileItem: ...
 
+    async def readable(self, line: Line, file_id: str) -> FileItem: ...
+
     async def download(self, line: Line, file_id: str) -> bytes: ...
 
     async def native_text(self, line: Line, found: FileItem, *, sheet: str | None) -> str | None:
-        """None for any file but one only the provider's own apps open; `sheet` picks one sheet
-        of a spreadsheet."""
+        """The words of a file only its provider's apps open (`sheet`: one sheet); else None."""
         ...
 
     async def native_pdf(self, line: Line, found: FileItem) -> bytes | None:
@@ -238,7 +239,7 @@ class Files(Protocol):
         ...
 
     async def only_the_rep_sees(self, line: Line, file_id: str) -> bool:
-        """False when the provider can't say."""
+        """Whether only the user can see the file, as the provider says now; False if unknown."""
         ...
 
     async def save(self, line: Line, name: str, mime_type: str, content: bytes) -> str: ...

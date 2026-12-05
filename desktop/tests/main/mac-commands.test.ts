@@ -12,6 +12,7 @@ import {
 } from "../../src/main/mac-commands/run";
 import { answerer, DeviceRefused } from "../../src/main/device/asks";
 import { LEAVES_ITS_SESSION, stillRunning } from "./processes";
+import { ON_WINDOWS } from "./posix-only";
 
 const HOME = "/Users/dana";
 const ATLAS = "/Users/dana/Library/Application Support/Atlas";
@@ -45,37 +46,40 @@ function commands(
 }
 
 describe("a command on this Mac", () => {
-  it("runs in zsh inside the box, in its own scratch folder, with only a clean environment", async () => {
-    const { run, runs } = commands();
+  it.skipIf(ON_WINDOWS)(
+    "runs in zsh inside the box, in its own scratch folder, with only a clean environment",
+    async () => {
+      const { run, runs } = commands();
 
-    const answer = await run({ command: "ls ~/Desktop | head -3", seconds: 30 });
+      const answer = await run({ command: "ls ~/Desktop | head -3", seconds: 30 });
 
-    expect(answer).toEqual({ output: "hi\n", exit_code: 0, timed_out: false, cut: false });
-    const ran = runs[0] as Ran;
-    expect(ran.program).toBe("/usr/bin/sandbox-exec");
-    expect(ran.args[0]).toBe("-p");
-    expect(ran.args.slice(2)).toEqual([
-      "/bin/zsh",
-      "-f",
-      "-c",
-      'ulimit -H -t "$1" && ulimit -S -t "$1" && shift && eval "$1"',
-      "zsh",
-      "30",
-      "ls ~/Desktop | head -3",
-    ]);
-    expect(ran.args[1]).toContain(`(subpath "${ran.options.cwd}")`);
-    expect(ran.scratchThere).toBe(true);
-    expect(ran.options.env).toEqual({
-      HOME,
-      USER: "dana",
-      PATH: "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
-      TMPDIR: `${ran.options.cwd}/`,
-      TMPPREFIX: `${ran.options.cwd}/zsh`,
-      LANG: "en_US.UTF-8",
-    });
-    expect(ran.options.seconds).toBe(30);
-    expect(existsSync(ran.options.cwd)).toBe(false);
-  });
+      expect(answer).toEqual({ output: "hi\n", exit_code: 0, timed_out: false, cut: false });
+      const ran = runs[0] as Ran;
+      expect(ran.program).toBe("/usr/bin/sandbox-exec");
+      expect(ran.args[0]).toBe("-p");
+      expect(ran.args.slice(2)).toEqual([
+        "/bin/zsh",
+        "-f",
+        "-c",
+        'ulimit -H -t "$1" && ulimit -S -t "$1" && shift && eval "$1"',
+        "zsh",
+        "30",
+        "ls ~/Desktop | head -3",
+      ]);
+      expect(ran.args[1]).toContain(`(subpath "${ran.options.cwd}")`);
+      expect(ran.scratchThere).toBe(true);
+      expect(ran.options.env).toEqual({
+        HOME,
+        USER: "dana",
+        PATH: "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+        TMPDIR: `${ran.options.cwd}/`,
+        TMPPREFIX: `${ran.options.cwd}/zsh`,
+        LANG: "en_US.UTF-8",
+      });
+      expect(ran.options.seconds).toBe(30);
+      expect(existsSync(ran.options.cwd)).toBe(false);
+    },
+  );
 
   it("gives each command a scratch folder of its own", async () => {
     const { run, runs } = commands();
@@ -325,7 +329,7 @@ describe("the box's profile", () => {
   });
 });
 
-describe("running a process", () => {
+describe.skipIf(ON_WINDOWS)("running a process", () => {
   const sh = (script: string, seconds = 5, keepBytes = 1024 * 1024) =>
     runProcess("/bin/sh", ["-c", script], {
       cwd: tmpdir(),

@@ -32,7 +32,7 @@
 /* global console, process, document, getComputedStyle, fetch */
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { dirname, join, posix, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const desktop = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -225,7 +225,8 @@ function checkSource() {
     map.set(file, was);
   };
   for (const path of walk(src)) {
-    const file = relative(src, path);
+    // Named with `/` on any computer, as the allow lists name them.
+    const file = relative(src, path).split(sep).join("/");
     const inRenderer = file.startsWith("renderer/");
     const lines = withoutComments(readFileSync(path, "utf8")).split("\n");
     lines.forEach((line, i) => {
@@ -350,7 +351,7 @@ function checkFiles() {
   for (const name of readdirSync(brand)) {
     // Hidden files (Finder's .DS_Store) are not shipped images.
     if (name.startsWith(".")) continue;
-    const shipped = join("src", relative(src, join(brand, name)));
+    const shipped = posix.join("src", relative(src, join(brand, name)).split(sep).join("/"));
     const listed = manifest.files[shipped] || manifest.own?.[shipped];
     if (statSync(join(brand, name)).isFile() && !listed && !/ \d\./.test(name))
       fail("files", shipped, "not from the kit (add it to scripts/brand-kit.json from the kit)");

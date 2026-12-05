@@ -517,15 +517,19 @@ describe("the user's own coding agents on this Mac", () => {
     });
   });
 
-  it("says the user's own coding agent isn't installed when its program is gone", () => {
-    for (const agent of ["claude_code", "codex"] as const) {
-      expect(PROGRAMS[agent].outcome(ranProcess(agent, null), false)).toMatchObject({
-        state: "failed",
-        trouble: "not_installed",
-        error: `${PROGRAMS[agent].name} isn't installed on this Mac.`,
-      });
-    }
-  });
+  // The job's command line is a Mac's shell's, and Windows has no /bin/sh to run it.
+  it.skipIf(process.platform === "win32")(
+    "says the user's own coding agent isn't installed when its program is gone",
+    () => {
+      for (const agent of ["claude_code", "codex"] as const) {
+        expect(PROGRAMS[agent].outcome(ranProcess(agent, null), false)).toMatchObject({
+          state: "failed",
+          trouble: "not_installed",
+          error: `${PROGRAMS[agent].name} isn't installed on this Mac.`,
+        });
+      }
+    },
+  );
 });
 
 describe("a job's messages and steps for its Open view, as the cloud computer reads them", () => {

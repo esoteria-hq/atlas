@@ -1,6 +1,31 @@
 // Coding jobs on this Mac (`coding.start`, `.reply`, `.stop`, `.status`, `.dump`, `.transcript`,
-// `.remove`), each in an Atlas folder of its own, `~/Atlas/coding-jobs/<job id>`
-// (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
+// `.remove`, `.pull_request`, `pull-request.ts`; a finished job's side copy goes once its Work
+// branch is done, `clear-away.ts`):
+// one long-running job each, in an Atlas folder of its own, `~/Atlas/coding-jobs/<job id>`, never in
+// the user's own checkout. The repository is cloned into the folder's `repo` with the user's own
+// GitHub sign-in onto the job's Work branch, from the ref its start names (`clone.ts`), or, for
+// one of the user's Project folders, `repo` is a side copy of it on that branch (`side-copy.ts`);
+// the coding agent (the user's Claude Code or Codex under their own sign-in, or Atlas's coding agent through
+// the model relay, OpenCode's server of the job's own, `opencode.ts`; each takes its turns in
+// `own-agent-turns.ts` or `atlas-agent-turns.ts`) works there, as one process group in the job's
+// box (`box.ts`), which writes only its repository and state folder and sees none of the user's
+// git or GitHub sign-ins; a follow-up reaches Atlas's coding agent at its next step (steer), after
+// its reply (queue) or by stopping its turn (interrupt), and the user's own after their turn. Once
+// done, the app pushes the branch it ended on (`ended-on.ts`) with the user's sign-in from a copy
+// of its own (leased on the commit it last pushed there, so a rewritten branch goes, and any other
+// branch only made or moved forward, so someone else's push is kept) and
+// opens its pull request with the user's `gh` when that is signed in. Everything the app keeps of the job (its record, prompts,
+// the coding agent's events and log, its transcript) is in the folder beside the repository, where
+// the box writes nothing. Each turn's files go into the repository's `uploads/` and are named in
+// its prompt (`uploads.ts`), and Atlas's coding skills are given the coding agent in the folder
+// (`skills.ts`).
+// How a turn ended is told to the engine over the device line, again after each hello until the
+// engine says it heard it (`coding_job_heard`); a job Atlas quitting cut short is told as failed
+// when Atlas starts again (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
+// One coding agent runs at most `MOST_RUNNING` jobs at once, as on the cloud computer: a run past
+// that (a start, or a follow-up starting an ended job again) is taken and waits its turn
+// (`waiting`), first come first served, and starts on its own once one of that agent's jobs ends;
+// one stopped while it waits never starts.
 import { spawn } from "node:child_process";
 import { loginEnvironment } from "../login-environment";
 import {
@@ -49,6 +74,7 @@ import { commitsIn, type GitRead, progressIn } from "./progress";
 import { collected, pushWorkBranch, workRange } from "./push";
 import { clearDoneSideCopies, removeJob } from "./clear-away";
 import { endedOn } from "./ended-on";
+import { readPullRequest } from "./pull-request";
 import { makeRepository } from "./clone";
 import { chooseSideCopy, makeSideCopy, projectGit, publishSideCopy } from "./side-copy";
 import { fromRepository, newest, openCodeEntries } from "./transcript";
@@ -117,6 +143,7 @@ export interface MacCodingJobs {
     | "coding.dump"
     | "coding.transcript"
     | "coding.remove"
+    | "coding.pull_request"
   >;
   /** The ends the engine hasn't said it heard, told again (after each hello). */
   tellAgain(): void;
@@ -674,6 +701,8 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
         removeTemp(tempOf(job_id));
         return { job_id, removed };
       },
+      "coding.pull_request": async ({ job_id }) =>
+        readPullRequest(run, job_id, found(job_id).pr_url, pushes),
     },
     tellAgain: () => {
       if (!existsSync(root)) return;

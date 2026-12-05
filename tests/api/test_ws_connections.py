@@ -10,11 +10,13 @@ from urllib.parse import parse_qsl, urlsplit
 import pytest
 from fastapi.testclient import TestClient
 
+from atlas import paths
 from atlas.api.app import create_app
 from atlas.integrations.providers import Providers
 from tests.api.google_accounts import consent_query, sign_in
 from tests.api.rep_client import rep_client
 from tests.api.rpc import Rpc, RpcError
+from tests.credential_files import files_holding
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import CLIENT_ID, CLIENT_SECRET, FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI
@@ -26,7 +28,6 @@ EVERY_GOOGLE_SCOPE = {
     f"{GOOGLE}userinfo.profile",
     f"{GOOGLE}gmail.modify",
     f"{GOOGLE}calendar",
-    f"{GOOGLE}drive.readonly",
     f"{GOOGLE}drive.file",
     f"{GOOGLE}documents",
     f"{GOOGLE}spreadsheets",
@@ -36,12 +37,16 @@ EVERY_GOOGLE_SCOPE = {
     f"{GOOGLE}directory.readonly",
     f"{GOOGLE}tasks",
     f"{GOOGLE}meetings.space.readonly",
-    f"{GOOGLE}chat.messages",
-    f"{GOOGLE}chat.spaces.readonly",
     f"{GOOGLE}forms.body",
     f"{GOOGLE}forms.responses.readonly",
 }
-EVERY_GOOGLE_PRODUCT = ["Gmail", "Calendar", "Drive", "Contacts", "Tasks", "Meet", "Chat", "Forms"]
+EVERY_GOOGLE_PRODUCT = ["Gmail", "Calendar", "Drive", "Contacts", "Tasks", "Meet", "Forms"]
+# Google's restricted scopes, each defended in verification: Atlas asks for Gmail's alone.
+RESTRICTED = {"drive", "drive.readonly", "drive.metadata", "drive.metadata.readonly"} | {
+    "chat.messages",
+    "chat.messages.readonly",
+    "chat.readonly",
+}
 
 
 def test_connect_google_opens_googles_consent_page_asking_for_every_product(rpc: Rpc) -> None:
@@ -58,6 +63,7 @@ def test_connect_google_opens_googles_consent_page_asking_for_every_product(rpc:
     assert query["redirect_uri"] == "http://testserver/oauth/callback"
     assert query["response_type"] == "code"
     assert set(query["scope"].split()) == EVERY_GOOGLE_SCOPE
+    assert not {scope.removeprefix(GOOGLE) for scope in query["scope"].split()} & RESTRICTED
     assert (query["access_type"], query["prompt"]) == ("offline", "consent")
     assert query["code_challenge_method"] == "S256"
     assert query["state"]
@@ -235,6 +241,47 @@ def test_connecting_the_same_account_again_updates_it_and_another_account_adds_o
     assert connections[0]["products"] == EVERY_GOOGLE_PRODUCT
 
 
+def test_drive_is_had_with_only_the_files_atlas_makes_or_is_given(
+    rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
+) -> None:
+    fake_google.accept_code(
+        "code-1", "priya@acme.com", scopes=[f"{GOOGLE}gmail.modify", f"{GOOGLE}drive.file"]
+    )
+
+    sign_in(rpc, browser, "code-1")
+
+    [connection] = rpc.call("connection.list")["connections"]
+    assert connection["products"] == ["Gmail", "Drive"]
+
+
+def test_an_account_connected_when_atlas_read_all_of_drive_still_has_drive(
+    rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
+) -> None:
+    fake_google.accept_code(
+        "code-1", "priya@acme.com", scopes=[f"{GOOGLE}gmail.modify", f"{GOOGLE}drive.readonly"]
+    )
+
+    sign_in(rpc, browser, "code-1")
+
+    [connection] = rpc.call("connection.list")["connections"]
+    assert connection["products"] == ["Gmail", "Drive"]
+
+
+def test_an_account_connected_with_google_chat_no_longer_lists_it(
+    rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
+) -> None:
+    fake_google.accept_code(
+        "code-1",
+        "priya@acme.com",
+        scopes=[f"{GOOGLE}gmail.modify", f"{GOOGLE}chat.messages", f"{GOOGLE}chat.spaces.readonly"],
+    )
+
+    sign_in(rpc, browser, "code-1")
+
+    [connection] = rpc.call("connection.list")["connections"]
+    assert connection["products"] == ["Gmail"]
+
+
 def test_an_account_connected_with_the_old_full_drive_scope_still_has_drive(
     rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
 ) -> None:
@@ -259,7 +306,7 @@ def test_removing_a_connection_signs_atlas_out_at_google_and_forgets_it(
 
     assert fake_google.revoked == ["google-refresh-1"]
     assert rpc.call("connection.list")["connections"] == []
-    assert not _files_holding(isolated_home, b"google-refresh-1")
+    assert not files_holding(isolated_home, b"google-refresh-1")
 
 
 def test_removing_a_connection_after_its_hour_revokes_its_refresh_token_without_refreshing(
@@ -275,6 +322,29 @@ def test_removing_a_connection_after_its_hour_revokes_its_refresh_token_without_
     assert fake_google.refreshes == 0
     assert fake_google.revoked == ["google-refresh-1"]
     assert rpc.call("connection.list")["connections"] == []
+
+
+def test_a_sign_in_another_vault_key_sealed_is_kept_until_the_user_removes_it(
+    rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake_google.accept_code("code-1", "priya@acme.com")
+    sign_in(rpc, browser, "code-1")
+    [connection] = rpc.call("connection.list")["connections"]
+    tokens = paths.credentials_dir() / f"{connection['id']}.json"
+    sealed = tokens.read_bytes()
+    monkeypatch.setenv("ATLAS_VAULT_KEY", base64.urlsafe_b64encode(bytes(32)).decode())
+    fake_google.accept_code("code-2", "priya@acme.com")
+
+    page = sign_in(rpc, browser, "code-2")
+
+    assert "Put your old Vault key back, or disconnect that app on Connectors" in page
+    assert tokens.read_bytes() == sealed
+    assert rpc.call("connection.remove", {"connection_id": connection["id"]}) == {}
+    assert not tokens.exists()
+    fake_google.accept_code("code-3", "priya@acme.com")
+    sign_in(rpc, browser, "code-3")
+    [connected] = rpc.call("connection.list")["connections"]
+    assert connected["state"] == "connected"
 
 
 def test_removing_a_connection_that_isnt_there_is_refused(rpc: Rpc) -> None:
@@ -297,10 +367,10 @@ def test_tokens_live_only_in_a_file_only_the_profile_can_read(
     sign_in(rpc, browser, "code-1")
     listed = rpc.call("connection.list")
 
-    holding = _files_holding(isolated_home, b"google-refresh-1")
+    holding = files_holding(isolated_home, b"google-refresh-1")
     assert [path.parent.name for path in holding] == ["credentials"]
     assert all(path.stat().st_mode & 0o777 == 0o600 for path in holding)
-    assert not _files_holding(isolated_home, b"google-access-1", outside="credentials")
+    assert not files_holding(isolated_home, b"google-access-1", outside="credentials")
     assert "google-access-1" not in str(listed) and "google-refresh-1" not in str(listed)
     assert "google-access-1" not in caplog.text and "google-refresh-1" not in caplog.text
 
@@ -311,14 +381,6 @@ def test_the_sign_in_return_needs_no_atlas_token_but_everything_else_still_does(
     assert browser.get("/oauth/callback").status_code == 400
     assert browser.get("/health").status_code == 401
     assert browser.post("/oauth/callback").status_code == 401
-
-
-def _files_holding(home: Path, secret: bytes, *, outside: str | None = None) -> list[Path]:
-    return [
-        path
-        for path in home.rglob("*")
-        if path.is_file() and secret in path.read_bytes() and path.parent.name != outside
-    ]
 
 
 def test_behind_the_gateway_the_return_address_is_the_servers_public_one(

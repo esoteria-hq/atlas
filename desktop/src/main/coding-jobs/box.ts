@@ -4,7 +4,7 @@
 // (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md). What macOS does with it is
 // proven on a Mac by tests/main/coding-jobs-box.test.ts.
 import { lstatSync, mkdirSync, rmSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join } from "node:path/posix";
 import type { MacCodingAgent } from "../../contract/generated";
 import {
   offLimitsRules,

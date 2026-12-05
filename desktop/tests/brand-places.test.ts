@@ -1,6 +1,6 @@
 // The mark and the orb, one rule.
 import { readFileSync, readdirSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { join, relative, resolve, sep } from "node:path";
 import { expect, it } from "vitest";
 
 const renderer = resolve(__dirname, "../src/renderer");
@@ -43,7 +43,7 @@ function* files(dir: string): Generator<string> {
 function uses(): Record<string, Record<string, string[]>> {
   const found: Record<string, Record<string, string[]>> = {};
   for (const path of files(renderer)) {
-    const file = relative(renderer, path);
+    const file = relative(renderer, path).split(sep).join("/");
     for (const m of readFileSync(path, "utf8").matchAll(/<(Orb|Knot|Lockup)\b([^>]*)>/g)) {
       const [, what, props] = m as unknown as [string, "Orb" | "Knot" | "Lockup", string];
       const size = /size=\{([^}]*)\}/.exec(props)?.[1] ?? "(default)";

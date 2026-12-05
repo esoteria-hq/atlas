@@ -1,4 +1,16 @@
-"""A downloaded Atlas connecting Linear and GitHub through Esoteria's desktop apps built into it."""
+"""A downloaded Atlas connecting Linear and GitHub through Esoteria's desktop apps built into it.
+
+Linear: Connect alone on the Connectors list, Linear's page with the built-in client, PKCE and the
+loopback return `http://localhost:<port>`, the return there connecting, and the exchange and every
+refresh sent by the client ID alone, never a secret. Its app takes the installer's port alone, so a
+sign-in the app would relay from another computer is refused unsent, pointing to a pasted key.
+
+GitHub: Esoteria's OAuth app signs in by code (the device flow): Connect answers the code the user
+types on GitHub's page, and the engine asks GitHub, as often as it says, until the user has
+entered it (the connection lands), the code ran out or the user said no (each said as the sign-in's
+problem, with nothing connected). The token carries GitHub's OAuth scopes, so the connection lists
+the user's own repositories. Esoteria's hosted GitHub App wins over it.
+"""
 
 from collections.abc import Generator, Iterator
 from contextlib import contextmanager
@@ -13,7 +25,7 @@ from atlas.api import auth
 from atlas.api.app import create_app
 from atlas.integrations.providers import Providers, providers_from_config
 from tests.api.rep_client import REP_TOKEN, browser_beside
-from tests.api.rpc import Rpc
+from tests.api.rpc import Rpc, RpcError
 from tests.api.test_ws_linear import Linear
 from tests.fakes.fake_github import FakeGitHub
 from tests.fakes.fake_openai import FakeOpenAI
@@ -294,3 +306,15 @@ def test_removing_linear_signs_out_by_its_access_token_with_no_secret(
 
     [revoke] = [r for r in linear.requests if r.url.path == "/oauth/revoke"]
     assert revoke.headers["authorization"] == "Bearer access"
+
+
+def test_linear_relayed_from_another_computer_is_refused_pointing_to_a_key(
+    engine: tuple[TestClient, Rpc], linear: Linear
+) -> None:
+    _, rpc = engine
+
+    with pytest.raises(RpcError) as refused:
+        rpc.call("connection.start", {"provider": "linear", "relay_port": 53123})
+
+    assert "Paste a key instead" in refused.value.message
+    assert linear.requests == []

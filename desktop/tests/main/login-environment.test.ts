@@ -53,16 +53,20 @@ describe("the user's environment for a program the app starts", () => {
     );
   });
 
-  it("reads the login shell's environment past what its startup files print", async () => {
-    const shell = (command: string) => ({
-      program: "/bin/sh",
-      args: ["-c", `echo 'welcome to my shell'; export ATLAS_TEST_LOGIN=from-login; ${command}`],
-    });
+  // A login shell is read on a Mac or Linux alone: a Windows app has the user's whole environment.
+  it.skipIf(process.platform === "win32")(
+    "reads the login shell's environment past what its startup files print",
+    async () => {
+      const shell = (command: string) => ({
+        program: "/bin/sh",
+        args: ["-c", `echo 'welcome to my shell'; export ATLAS_TEST_LOGIN=from-login; ${command}`],
+      });
 
-    const env = await loginEnvironment(shell, { PATH: "/usr/bin:/bin" }, "/");
+      const env = await loginEnvironment(shell, { PATH: "/usr/bin:/bin" }, "/");
 
-    expect(env["ATLAS_TEST_LOGIN"]).toBe("from-login");
-  });
+      expect(env["ATLAS_TEST_LOGIN"]).toBe("from-login");
+    },
+  );
 
   it("falls back to the app's own environment when the shell can't say", async () => {
     const fallback = { PATH: "/usr/bin:/bin", ONLY: "app" };
