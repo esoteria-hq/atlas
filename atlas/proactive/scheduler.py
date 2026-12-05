@@ -50,8 +50,12 @@ def enqueue(
     change: str | None = None,
 ) -> Admission:
     """Accept once; an event may queue behind earlier work but cannot expand standing authority.
-    A routine holds at most one run a change started that hasn't begun: a further change joins it
-    ("attached"). `change` is Atlas's own line naming the observed change, never inside the
+    A routine holds at most one run a change started that hasn't begun: a further change joins
+    it ("attached") and its first message lists them all, so a burst for one routine never fills
+    the queue the others need; other occurrences wait while a run is unfinished ("running").
+    The run reads its routine once, as the routine block in its instructions; its first message,
+    built when it starts (`first_message`), says why it started. `change` is Atlas's own line
+    naming the observed change that started the run, sent as its words, never inside the
     untrusted `payload`."""
     event = payload is not None or change is not None
     with transaction(database):
@@ -88,6 +92,8 @@ def enqueue(
         memory_scope = routines.memory_scope(database, routine)
         routine_memory.ensure(database, routine.id, memory_scope)
         session_id = uuid.uuid4().hex
+        # A routine's run gets chat's tools but asking (`toolsets.TOOLSETS["routine"]`);
+        # Atlas's own check of an Open item may ask.
         check = _is_check(database, routine.id)
         toolset = "proactive" if check else "routine"
         because = _because(occurrence, event)
@@ -95,18 +101,21 @@ def enqueue(
             session_id,
             routine.instruction,
             trigger="event" if event else "job",
+            # A run a change started is still the routine's run, never a wake-up of Atlas's own.
             surface="routine",
             toolset=toolset,
             instructions=routine_block.text(
                 database,
                 routine,
                 rep_timezone(),
+                # Named now for a routine saved before task folders; every run shares it.
                 folder=task_folders.of_routine(database, routine.id, routine.name, now=now)
                 if cloud_computer_configured()
                 else None,
             ),
             model_text=_opening(routine, because, what_changed),
-            # docs/adr/2026-10-31-background-work-reports-to-a-coordinator.md
+            # A saved routine's run and an Open item's check are Subagents reporting to the
+            # Coordinator (docs/adr/2026-10-31-background-work-reports-to-a-coordinator.md).
             subagent_type="openItemCheck" if check else "routineRun",
             description=routine.name,
         )
@@ -311,7 +320,9 @@ def _record_run(
 
 
 def tick(agent: Agent, database: sqlite3.Connection, now: float) -> None:
-    """Start every routine run that is due, the longest overdue first."""
+    """Start every routine run that is due, the longest overdue first. A check routine of the
+    release before never runs again: its item's Next check starts a Wake-up instead
+    (`next_check_wakes`)."""
     zone = rep_timezone()
     due_first = sorted(routines.list_routines(database), key=lambda r: r.next_at or math.inf)
     for saved in due_first:
@@ -324,6 +335,7 @@ def tick(agent: Agent, database: sqlite3.Connection, now: float) -> None:
         with transaction(database):
             slot = routine.next_at
             occurrence = f"scheduled:{slot}"
+            # Lateness counts from the run's time, or from its flexible start when that is later.
             if routine.schedule and now - max(slot, start) > routine.max_delay_seconds:
                 routines.skip(
                     database,
@@ -337,6 +349,8 @@ def tick(agent: Agent, database: sqlite3.Connection, now: float) -> None:
             else:
                 result = enqueue(agent, database, routine, slot, occurrence=occurrence)
                 if result.status == "running":
+                    # A one-off is exact, so it stays due and runs once the
+                    # earlier run ends, never skipped into a disabled routine.
                     if routine.schedule is None:
                         continue
                     routines.skip(
@@ -351,6 +365,7 @@ def tick(agent: Agent, database: sqlite3.Connection, now: float) -> None:
                         continue
                     routines.skip(database, routine.id, slot, occurrence, "The task queue is full.")
                     missed_runs.tell(database, routine, slot, missed_runs.FULL, now)
+            # A flexible run that started before its time moves on from that time, not from now.
             next_at = (
                 next_run(routine.schedule, routine.timezone, max(now, slot))
                 if routine.schedule

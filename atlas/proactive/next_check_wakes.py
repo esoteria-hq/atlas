@@ -70,6 +70,10 @@ def _come_back(
     own_turn: OwnTurn,
     now: float,
 ) -> None:
+    """The firing's row admitted to a hidden turn of Atlas's own in the chat, both or neither;
+    nothing while proactivity is off, so no hidden turn waits in the user's chat. The row is no
+    origin of the turn's cards: the item's next check firing is a timer, not a change to what a
+    card of the turn was prepared from, so it never makes that card stale."""
     if not config.proactivity_settings().enabled:
         return
     with transaction(database):
@@ -82,6 +86,7 @@ def _come_back(
 
 
 def _started(database: sqlite3.Connection, version: str) -> bool:
+    """Whether this firing's row already started its work, or was let go."""
     return (
         database.execute(
             "SELECT 1 FROM proactive_observations WHERE source=? AND version=? "

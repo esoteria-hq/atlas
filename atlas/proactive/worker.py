@@ -172,6 +172,8 @@ class Worker:
     async def _run_held(
         self, kind: JobKind | RowJobKind, claim: jobs.Claim
     ) -> Counts | BaseException:
+        """The claimed job's run, its lease renewed every third of it while the run goes on: its
+        counts, the error it raised, or why its worker stopped it (`_Stopped`)."""
         started = (
             kind.run(self._using, claim.job_id)
             if isinstance(kind, RowJobKind)

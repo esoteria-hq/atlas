@@ -31,8 +31,19 @@ def enqueue(
     label: str | None = None,
 ) -> str | None:
     """Atomically retain context and admission; saturation leaves the verified caller retryable.
-    The wake-up's first message says what changed, when, and gives a first look, recorded as no
-    direction from the user (docs/adr/2026-11-05-jevs-wake-starts-a-wake-up-directly.md)."""
+
+    The wake-up's first message says what changed, when, and gives a first look; it is recorded
+    as no direction from the user. A job that only waits for the user (`label`: why it waits)
+    stores its label alone, with no snapshot, since no model reads it. An ordinary Wake-up starts
+    here, once the Decision model let its change through, and so does one the hourly round
+    started for an Open item (origin "round"), its first message naming the item, why and what
+    the round read, and one an Open item's Next check started when it came due (origin "check",
+    its card's `origin_kind` 'check'), its first message naming the item, why, its sources and
+    live cards and whose-move steps. Its card belongs to the Open item named, or to the open item
+    already citing the change's source; nothing waits for the Coordinator
+    (docs/adr/2026-11-05-jevs-wake-starts-a-wake-up-directly.md). An app's change on a deal whose
+    Wake-up still waits to start joins that Wake-up instead (`observations.waiting_wake_up`),
+    whose Task note names it (`task_context._arrived_with`)."""
     with transaction(database):
         receipt = observations.receive(database, observation, now)
         if receipt.admitted:
