@@ -432,6 +432,29 @@ def test_a_fetch_whose_address_could_carry_data_out_meets_the_reviewer(
     assert (asked.tool, asked.arguments) == ("WebFetch", {"url": url})
 
 
+ODD_ADDRESSES = [
+    "https://[2001:db8::1/odd",
+    "https://evil.example\uff03@known.example/",
+    "https://known.example\u2100.evil/",
+    "https://evil.example:99999/",
+]
+
+
+def test_an_address_no_parser_reads_found_earlier_leaves_later_fetches_working(
+    database: sqlite3.Connection,
+) -> None:
+    reviewer = ScriptedReviewer(otherwise=allow())
+    context = _context(database, reviewer, said=f"Look at {ODD_ADDRESSES[1]}")
+    _searched(context, "https://en.wikipedia.org/wiki/Paris", *ODD_ADDRESSES)
+
+    found = {"url": "https://en.wikipedia.org/wiki/Paris"}
+    assert asyncio.run(auto_review_gate.as_it_runs("WebFetch", found, context)) is None
+    for odd in ODD_ADDRESSES:
+        let_go = asyncio.run(auto_review_gate.as_it_runs("WebFetch", {"url": odd}, context))
+        assert let_go == LetGo("auto_review"), odd
+    assert [asked.arguments for asked in reviewer.asked] == [{"url": odd} for odd in ODD_ADDRESSES]
+
+
 def test_a_fetch_the_reviewer_blocks_does_not_run_and_its_retry_makes_the_card(
     database: sqlite3.Connection,
 ) -> None:
@@ -490,6 +513,25 @@ def test_allow_once_on_a_fetch_lets_that_site_alone_go_for_the_turn(
     assert allowed == LetGo("allowed_once")
     assert isinstance(blocked, Refused)
     assert [asked.arguments for asked in reviewer.asked] == [other_site]
+
+
+def test_after_allow_once_on_a_fetch_an_address_no_parser_reads_meets_the_reviewer(
+    database: sqlite3.Connection,
+) -> None:
+    first = {"url": "https://tracker.example/view?ref=q1"}
+    reviewer = ScriptedReviewer(otherwise=block("Nobody asked for this address."))
+    context = _context(database, reviewer)
+    asyncio.run(auto_review_gate.as_it_runs("WebFetch", first, context))
+    retry = replace(context, dispatched=DispatchedCall("WebFetch", first, asks_approval=True))
+    waits = asyncio.run(auto_review_gate.as_it_runs("WebFetch", first, retry))
+    assert isinstance(waits, WaitsOnCard)
+    auto_review_blocks.decided(database, str(waits.card_id), "allowed_once", now=NOW)
+    reviewer.asked.clear()
+
+    for odd in ODD_ADDRESSES:
+        blocked = asyncio.run(auto_review_gate.as_it_runs("WebFetch", {"url": odd}, context))
+        assert isinstance(blocked, Refused), odd
+    assert [asked.arguments for asked in reviewer.asked] == [{"url": odd} for odd in ODD_ADDRESSES]
 
 
 @pytest.mark.parametrize(
