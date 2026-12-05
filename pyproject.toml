@@ -293,6 +293,10 @@ source_modules = [
     "atlas.devices", "atlas.your_voice",
 ]
 forbidden_modules = ["atlas.api"]
+broken_contract_guidance = """\
+Fix: move what both need out of atlas.api to a module below it (as atlas.vault_entries holds the \
+Vault's shapes for contracts/vault.py), or have the API hand the value or a callback in. Only \
+atlas.cli imports atlas.api."""
 
 [[tool.importlinter.contracts]]
 name = "The store imports nothing above it: the Rolodex's rules need no network and no model"
@@ -311,6 +315,10 @@ forbidden_modules = [
     "atlas.approvals", "atlas.gateway", "atlas.connections", "atlas.devices",
     "atlas.your_voice",
 ]
+broken_contract_guidance = """\
+Fix: the harness is a library serve and worker both run, so reach a connection, a trigger or the \
+app through a tool (atlas.tools.registry) or a port its caller hands in (as ToolContext.card_desk \
+applies a card), never by importing it."""
 
 [[tool.importlinter.contracts]]
 name = "The harness reaches tools only through the registry"
@@ -320,6 +328,9 @@ forbidden_modules = ["atlas.tools"]
 ignore_imports = ["atlas.harness.** -> atlas.tools.registry"]
 # The registry itself imports toolsets and the memory store; only direct imports are checked.
 allow_indirect_imports = true
+broken_contract_guidance = """\
+Fix: import it from atlas.tools.registry, re-exporting it there (`from atlas.tools.x import y as \
+y  # for the harness`) when the registry doesn't have it yet."""
 
 [[tool.importlinter.contracts]]
 name = "The memory store is a leaf: it reads only paths"
@@ -502,3 +513,6 @@ type = "forbidden"
 source_modules = ["atlas.harness"]
 forbidden_modules = ["atlas.skills"]
 allow_indirect_imports = true
+broken_contract_guidance = """\
+Fix: import it from atlas.tools.registry (as `one_look` is), re-exporting it there when the \
+registry doesn't have it yet."""
