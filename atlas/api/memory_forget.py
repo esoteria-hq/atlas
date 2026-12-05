@@ -6,8 +6,10 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
+from atlas import config
 from atlas.api.contracts.memory_edits import (
     ForgetStore,
     MemoryChangedResult,
@@ -58,7 +60,13 @@ async def forget(connection: RpcConnection, params: MemoryForgetParams) -> Memor
     except (OSError, RuntimeError) as error:
         logger.warning("Forget: a memory store couldn't be rewritten: %s", error)
     try:
-        rolodex_forget.forget(lines=forgetting.wordings, pages=[], why=_WHY, patterns=patterns)
+        rolodex_forget.forget(
+            lines=forgetting.wordings,
+            pages=[],
+            why=_WHY,
+            today=datetime.fromtimestamp(now, config.rep_timezone() or UTC).date(),
+            patterns=patterns,
+        )
     except (Refused, OSError) as error:
         logger.warning("Forget: the Rolodex couldn't be rewritten: %s", error)
     rolodex_notes.forget_holding(database, forgetting.holds)

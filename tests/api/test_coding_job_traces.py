@@ -222,7 +222,7 @@ def test_deleting_the_chat_that_launched_a_coding_job_deletes_its_calls_here_and
     fake_openai.reply("Fixed.")
     _relay(browser, token, "Fix it")
 
-    delete_session(database, session_id)
+    delete_session(database, session_id, now=clock().timestamp())
     clock.now += timedelta(minutes=5)
     _looks(fake_langfuse, clock)
     _looks(fake_langfuse, clock)
@@ -288,7 +288,7 @@ def test_a_subagents_coding_job_goes_with_the_chat_that_launched_the_subagent(
         now=now + 1,
     )
 
-    delete_session(database, session_id)
+    delete_session(database, session_id, now=clock().timestamp())
     clock.now += timedelta(minutes=5)
     _looks(fake_langfuse, clock)
 

@@ -90,6 +90,7 @@ def onto_the_deal(figure: Worth, *, now: float) -> None:
         rolodex_people.update_deal(
             figure.deal_id,
             why=f"The user said the {figure.deal_id.partition('#')[2]} is worth {said}",
+            today=day,
             by="user",
             amount=figure.amount_cents / 100 if cents else whole,
             currency=figure.currency,

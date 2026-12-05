@@ -3,7 +3,6 @@ and for the user; compression's rewrite of the history."""
 
 import json
 import sqlite3
-import time
 from collections.abc import Callable, Sequence
 from contextvars import ContextVar
 from dataclasses import asdict, dataclass, replace
@@ -685,10 +684,10 @@ def _tool_calls(stored: str | None) -> list[ToolCall]:
     return [ToolCall(**call) for call in json.loads(stored)] if stored else []
 
 
-def delete_session(connection: sqlite3.Connection, session_id: str) -> bool:
-    """Delete a stored session with its messages, saved results, runs' Traces (queued for deletion
-    in Langfuse) and its frozen prompt unless another session shares it; its recorded usage stays.
-    False when it isn't stored."""
+def delete_session(connection: sqlite3.Connection, session_id: str, *, now: float) -> bool:
+    """Delete a stored session at `now` with its messages, saved results, runs' Traces (queued for
+    deletion in Langfuse) and its frozen prompt unless another session shares it; its recorded
+    usage stays. False when it isn't stored."""
     with transaction(connection):
         frozen = connection.execute(
             "SELECT system_prompt_hash, tools_hash, tool_catalog_hash FROM sessions WHERE id = ?",
@@ -702,7 +701,6 @@ def delete_session(connection: sqlite3.Connection, session_id: str) -> bool:
                 "SELECT id FROM runs WHERE session_id = ?", (session_id,)
             )
         ]
-        now = time.time()  # noqa: TID251 - written before the clock rule
         trace_outbox.queue_deletion(connection, ran, now=now)
         traces.forget_coding_jobs_of(connection, session_id, profile=config.profile_name(), now=now)
         named = traces.texts_of_runs(connection, ran)

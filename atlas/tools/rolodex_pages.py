@@ -4,6 +4,7 @@ log)."""
 
 import json
 from collections.abc import Awaitable
+from datetime import UTC
 from typing import cast
 
 from atlas import config
@@ -253,7 +254,12 @@ def _forget(args: JsonObject, context: ToolContext) -> str:
     people, words = rolodex_forgets.marks_of(lines, forgotten)
     before = rolodex_forgets.files()
     try:
-        kept = forget(lines=lines, pages=forgotten, why=why)
+        kept = forget(
+            lines=lines,
+            pages=forgotten,
+            why=why,
+            today=context.clock().astimezone(config.rep_timezone() or UTC).date(),
+        )
     except Refused as refused:
         return tool_error(str(refused))
     took = rolodex_forgets.went(before, rolodex_forgets.files())

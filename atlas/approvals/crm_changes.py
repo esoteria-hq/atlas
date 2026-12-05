@@ -7,6 +7,7 @@ import sqlite3
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from atlas import config
 from atlas.connections import crm_changes
 from atlas.connections.reach import Reach
 from atlas.integrations.crm_types import CrmDeal, CrmEditable
@@ -42,7 +43,12 @@ async def make(
             f" {name} in {crm}. {changed.note_problem}".strip()
         )
     try:
-        _keep_page(payload, reach.connection, changed.now)
+        _keep_page(
+            payload,
+            reach.connection,
+            changed.now,
+            datetime.datetime.fromtimestamp(now, config.rep_timezone() or datetime.UTC).date(),
+        )
     except Refused:
         logger.warning("crm.change %s: its Rolodex page wasn't kept in step", card.id)
     if changed.differs:
@@ -54,7 +60,9 @@ async def make(
     return str(payload["crm_id"]), changed.note_problem
 
 
-def _keep_page(payload: JsonObject, connection: Connection, record: CrmEditable) -> None:
+def _keep_page(
+    payload: JsonObject, connection: Connection, record: CrmEditable, today: datetime.date
+) -> None:
     found = record.record
     link = {
         "account": crm_account(connection),
@@ -65,9 +73,9 @@ def _keep_page(payload: JsonObject, connection: Connection, record: CrmEditable)
     why = f"{where} changed as the user asked"
     subject_id = str(payload["subject_id"])
     if not isinstance(found, CrmDeal):
-        link_crm(subject_id, link, why=why)
+        link_crm(subject_id, link, why=why, today=today)
         return
-    update_deal(subject_id, why=why, crm=link, **_deal_fields(payload, record, found))
+    update_deal(subject_id, why=why, today=today, crm=link, **_deal_fields(payload, record, found))
 
 
 def _deal_fields(payload: JsonObject, record: CrmEditable, found: CrmDeal) -> dict[str, Any]:

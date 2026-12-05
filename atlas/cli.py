@@ -145,11 +145,13 @@ def _profile_command(args: argparse.Namespace, parser: argparse.ArgumentParser) 
     from atlas.store import db
 
     if args.command == "retire":
+        import time
+
         from atlas.store import retirement
 
         connection = db.connect()
         try:
-            retirement.retire(connection)
+            retirement.retire(connection, now=time.time())  # noqa: TID251 - a developer command, stamped with real time
         finally:
             connection.close()
     elif args.command == "migrate":

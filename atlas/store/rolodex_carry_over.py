@@ -246,10 +246,10 @@ def _write(carried: _Carried, today: datetime.date) -> None:
             from_code=True,
         )
     except Refused:
-        _keep_left_out(carried)
+        _keep_left_out(carried, today)
 
 
-def _keep_left_out(carried: _Carried) -> None:
+def _keep_left_out(carried: _Carried, today: datetime.date) -> None:
     left_out = cast("dict[str, str] | None", carried.top.get("left_out"))
     if left_out is None:
         return
@@ -260,6 +260,7 @@ def _keep_left_out(carried: _Carried) -> None:
                 by="user" if left_out["by"] == "user" else "them",
                 why=left_out["why"] or "carried over from the old Rolodex",
                 source=left_out["source"],
+                today=today,
                 name=carried.name,
                 users_word=USERS_WORD,
             )

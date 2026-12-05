@@ -325,7 +325,7 @@ def test_a_subagent_whose_assigning_chat_was_deleted_heads_its_own_run(
     database: sqlite3.Connection,
 ) -> None:
     _chat_with_a_subagent(database)
-    delete_session(database, "chat-1")
+    delete_session(database, "chat-1", now=NOW)
 
     lines = report(database, days=7, now=NOW + DAY)
 

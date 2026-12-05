@@ -5,9 +5,11 @@ for someone the Rolodex has no page for)."""
 import asyncio
 import json
 from dataclasses import asdict
+from datetime import UTC
 
 import httpx
 
+from atlas import config
 from atlas.authority import AuthorityChanged, guarded
 from atlas.campaign_types import Campaign
 from atlas.connections import crm_changes, crm_contacts
@@ -205,6 +207,12 @@ def _link(record: object, word: str, address: str, reach: Reach, context: ToolCo
     }
     where = f"{PROVIDER_NAMES.get(reach.connection.provider, '')} {word} {record.id}".strip()
     try:
-        return crm_person(address, name=record.name, crm=crm, why=f"{where}: a campaign's contact")
+        return crm_person(
+            address,
+            name=record.name,
+            crm=crm,
+            why=f"{where}: a campaign's contact",
+            today=context.clock().astimezone(config.rep_timezone() or UTC).date(),
+        )
     except Refused as refused:
         raise ValueError(f"The contact's Rolodex page wasn't linked: {refused}") from refused

@@ -2,6 +2,7 @@
 applied, applying keeps its history and merges with what changed meanwhile, a clash keeps the
 Rolodex's words, a guardrail refusing leaves out only that file, and a Forget drops every copy."""
 
+import datetime
 import shutil
 from contextlib import closing
 
@@ -13,6 +14,8 @@ from atlas.store import rolodex_touch_section as section
 from atlas.store.rolodex_forget import forget, forget_everything
 from atlas.store.rolodex_history import history, undo
 from atlas.store.rolodex_pages import INDEX, LOG, Change, read, search, write
+
+TODAY = datetime.date(2026, 10, 23)
 
 R = "reading-1"
 P = "people/priya-shah.md"
@@ -290,7 +293,7 @@ def test_a_forget_drops_every_held_copy_first_and_a_later_write_starts_a_fresh_o
     held_copy.hold(R)
     in_held([Change(RAJ, raj("Works with Priya Shah."))])
 
-    forget(lines=[], pages=[P], why="forget Priya")
+    forget(lines=[], pages=[P], why="forget Priya", today=TODAY)
 
     assert no_copy_left()
     in_held([Change(RAJ, raj())])
@@ -306,7 +309,7 @@ def test_forget_everything_drops_every_held_copy() -> None:
     held_copy.hold(R)
     in_held([Change(RAJ, raj())])
 
-    forget_everything()
+    forget_everything(TODAY)
 
     assert held_copy.readings() == [] and not paths.rolodex_held_dir().exists()
     assert read(P) is None and read(RAJ) is None
