@@ -1,5 +1,5 @@
-"""Each connected account's actions, the rows its Connectors page lists with their permission level
-(GLOSSARY: Permission level), and which of them a tool call is. An action is an operation Atlas's
+"""Each connected account's actions, the rows its Connectors page lists with their permission level,
+and which of them a tool call is. An action is an operation Atlas's
 code already sorts by effect, not a tool: the tools that work through a connection's kind of work
 (each declares its row where it registers, `register(row=...)`), an app's own actions
 (`AppActions`, sorted by `how_it_runs`), and a custom or hosted MCP server's tools. Which account

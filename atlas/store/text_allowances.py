@@ -1,5 +1,5 @@
-"""Which texts from the user's Mac may go with no card (GLOSSARY: Allowed recipients;
-docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md, 2026-11-03): the people the
+"""Which texts from the user's Mac may go with no card
+(docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md, 2026-11-03): the people the
 user pressed Always allow for on a text card, each kept until they remove them in Settings, the
 Always allow a text card carries until its text settles, and the Text anyone without asking switch,
 off until the user turns it on."""

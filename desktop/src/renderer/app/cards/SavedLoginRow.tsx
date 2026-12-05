@@ -1,4 +1,4 @@
-// The saved-login row (GLOSSARY: Saved-login row): Atlas filling a login from the Vault or a
+// The saved-login row: Atlas filling a login from the Vault or a
 // password manager on the cloud computer's page, under the reply whose browser_fill or
 // password_manager step did it, one of its asked cards (`AskedCards.tsx`). A fill is one row with
 // no keys: the site's tile, its host, "Saved login · {username}" (a manager's name when Atlas

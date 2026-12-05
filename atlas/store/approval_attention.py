@@ -1,4 +1,4 @@
-"""An approval card the rep set aside with Not now (GLOSSARY: Card attention): off Approvals and
+"""An approval card the user set aside with Not now: off Approvals and
 Home until the morning `execution_attention.next_morning` names, then back as it was, as an Atlas
 card is. Setting it aside never decides it: it still waits for the rep's yes."""
 

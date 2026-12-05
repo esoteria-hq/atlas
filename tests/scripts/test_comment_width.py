@@ -24,3 +24,7 @@ def test_block_comment_lines_count_and_code_urls_and_other_files_do_not() -> Non
     directive = "// eslint-disable-next-line tests/wait-reads-at-once -- " + "why " * 20
     assert problems({"desktop/tests/a.test.tsx": [(1, directive)]}) == []
     assert problems({"desktop/src/a.ts": [(1, "// short")]}) == []
+
+
+def test_the_generated_contract_types_are_left_to_their_generator() -> None:
+    assert problems({"desktop/src/contract/generated.ts": [(1, LONG)]}) == []

@@ -1,4 +1,4 @@
-// An MCP App card in a chat (GLOSSARY: MCP App card): the app a custom MCP step answered with, under
+// An MCP App card in a chat: the app a custom MCP step answered with, under
 // that reply, in a frame sandboxed to scripts alone on a sealed page opened to just the origins it
 // declared, whose tool calls reach the engine only right after the user's click in it.
 import { act, screen, waitFor, within } from "@testing-library/react";

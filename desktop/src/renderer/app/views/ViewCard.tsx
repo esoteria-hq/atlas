@@ -1,4 +1,4 @@
-// A view in a chat (FIX-SPEC-R6 S28; GLOSSARY: MCP App card): the connected app's view under the
+// A view in a chat (FIX-SPEC-R6 S28): the connected app's view under the
 // reply that brought it, on Atlas's paper with Atlas's one head line over it, 96 to 420 px tall
 // (a taller view scrolls inside its own frame). It opens hidden in a box until the view is ready,
 // with no skeleton before 300 ms, and says plainly when it could not open. A card more than two

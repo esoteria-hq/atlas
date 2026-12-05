@@ -1,5 +1,5 @@
-"""A Connect card for an app that connects with a key asks for the key in the chat
-(GLOSSARY: Connect card): Save (`connect_card.save_key`) connects it exactly as the Connectors page
+"""A Connect card for an app that connects with a key asks for the key in the chat:
+Save (`connect_card.save_key`) connects it exactly as the Connectors page
 does (`connection.add_key`), a key the app refuses says so and the card waits on, and once it is
 connected Atlas carries on as it does after any Connect card, never seeing the key."""
 

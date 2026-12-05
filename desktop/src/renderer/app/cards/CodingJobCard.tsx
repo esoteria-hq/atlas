@@ -1,4 +1,4 @@
-// The coding job card (GLOSSARY: Coding job), under the words of the latest
+// The coding job card, under the words of the latest
 // message of Atlas's that lists the job (SendToUser `coding_jobs`), never in their place. One job:
 // "{coding agent} · Coding job" and its state in the pill (`CardHead`, `CardStatePill`), its title,
 // where it runs, then its Repository or "New project", its branch when it reads as words, "+N −N ·

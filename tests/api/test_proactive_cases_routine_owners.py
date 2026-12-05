@@ -4,7 +4,7 @@ matches, before the Decision model is asked; its from and about filters turn a m
 ambient work, an unsure or failed about check runs it; a change whose only owner is paused is
 held and runs once its owner is switched on again; a stopped or deleted routine leaves its
 changes to ambient work; two routines on one change ask one card
-(docs/guides/engine/proactive-work.md, GLOSSARY: Routine filter)."""
+(docs/guides/engine/proactive-work.md)."""
 
 import base64
 import json

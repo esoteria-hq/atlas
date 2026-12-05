@@ -1,4 +1,4 @@
-"""Info cards in a chat (GLOSSARY: Info card) that Atlas shows with ShowInfoCards: the products and
+"""Info cards in a chat that Atlas shows with ShowInfoCards: the products and
 shipments it found, shown as cards under its reply with Open to the page it read. Nothing to
 approve; a card with no web page to open is refused, and so is a headline, which shows by the id
 the tool that found the story gave (tests/api/test_info_card_ids.py)."""

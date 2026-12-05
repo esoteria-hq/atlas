@@ -1,5 +1,5 @@
 // The work behind Atlas cards (the engine's execution cards), read for the pages and the rail, and
-// which cards each piece of work makes (GLOSSARY: Atlas card): a stuck card, a routine change, a
+// which cards each piece of work makes: a stuck card, a routine change, a
 // question (or a step to check, a sign-in, a check-in) while one of its tasks waits on the rep,
 // and a result card once it has something for the rep to know. Its approval cards are the
 // approval store's, each on its own.

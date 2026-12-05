@@ -390,7 +390,7 @@ class RoutineScheduleParams(RoutineSaveParams):
 
 
 class RoutineStuck(BaseModel):
-    """Why a routine the user set up is stuck, and its one fix (GLOSSARY: Stuck routine):
+    """Why a routine the user set up is stuck, and its one fix:
     `connector` names the app to reconnect for `connect`."""
 
     model_config = ConfigDict(extra="forbid")

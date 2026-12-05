@@ -1,10 +1,10 @@
-// The cards that live in one place still wear the one card layout (GLOSSARY: Card layout;
-// `.scratch/card-parity/issues/16-home-and-chat.md`): the top line first, then the title, then the
+// The cards that live in one place still wear the one card layout:
+// the top line first, then the title, then the
 // keys, decline first and the main key last with its book's dot. In a chat: the key card, Take
 // over, the saved login's new-website ask, the receipt, an info card and the Mac app card; on
 // Home: a result and a stuck card. The Connect card is a row by decision
 // (docs/adr/2026-10-22-a-connect-card-is-a-row-under-the-answer.md), its keys in the same order,
-// and so is a saved login's fill (GLOSSARY: Saved-login row), with no keys (`saved-login.test.tsx`).
+// and so is a saved login's fill, with no keys (`saved-login.test.tsx`).
 // The key card and the Connect row keep Not now in a chat: it is the Connect card's own answer,
 // telling Atlas to carry on without the app (`.scratch/card-parity/issues/12-api-key-card.md`).
 import { screen, within } from "@testing-library/react";

@@ -108,8 +108,8 @@ its Subagent group: `docs/adr/2026-11-14-tools-are-found-by-folder.md`.
 
 ## Map
 
-Each topic's detail, moved from this guide unchanged. A tool's topic is the file its module or
-GLOSSARY word names: `rg -l '<name>' docs/guides/tools`, by the tool's name or its module's, finds
+Each topic's detail, moved from this guide unchanged. A tool's topic is the file its module
+names: `rg -l '<name>' docs/guides/tools`, by the tool's name or its module's, finds
 it. A tool found by neither has no detail beyond its module's docstring.
 
 - `docs/guides/tools/action-decision.md`: the action decision and cards: the card rules in full,

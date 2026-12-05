@@ -1,5 +1,5 @@
--- A run that ended waiting keeps no Run outcome once its task's work went on in a later run
--- (GLOSSARY: Run outcome), as `runs.begin` now keeps it: before, each such run read "still
+-- A run that ended waiting keeps no Run outcome once its task's work went on in a later run,
+-- as `runs.begin` now keeps it: before, each such run read "still
 -- waiting" for good, so an hour of the model out of credit left a run a minute per profile reading
 -- "still waiting: model" though its task went on (ESO-575, 2026-11-27). A task's newest run keeps
 -- its outcome, so work really still held still reads as waiting. Each task's runs are ranked once,

@@ -20,7 +20,7 @@ from atlas.store.sessions import JsonObject, Message
 from atlas.store.users_name import users_name
 from atlas.tools.registry import ROLODEX_READS, definitions
 
-# What Atlas keeps itself, which a routine reads with no connection (GLOSSARY: Rolodex).
+# What Atlas keeps itself, which a routine reads with no connection.
 BUILT_IN_SOURCES: list[JsonObject] = [
     {
         "name": "Rolodex",

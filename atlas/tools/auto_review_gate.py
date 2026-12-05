@@ -1,5 +1,5 @@
-"""Auto Review at dispatch (GLOSSARY: Auto Review;
-docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md): a call `auto_review_calls`
+"""Auto Review at dispatch
+(docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md): a call `auto_review_calls`
 names, about to run with no card on Auto-review, goes to the run's reviewer first. ALLOW runs it; a
 block goes back to Atlas with a reminder, and only its retry asking for approval makes the Auto
 Review card, unreviewed; a failed review, or a block by the user's own Ask first rule, makes that

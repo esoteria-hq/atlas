@@ -105,7 +105,7 @@ interface ApprovalCardViewProps {
   from?: CardFrom | null;
   /** One of a list the arrows walk (`use-roving-list.ts`): the card itself takes focus. */
   roving?: boolean;
-  /** In a chat: once settled it shrinks to its settled line (GLOSSARY: Settled line). */
+  /** In a chat: once settled it shrinks to its settled line. */
   settles?: boolean;
   /** A card group's open letter (R175): its line above is its head. */
   letter?: boolean;

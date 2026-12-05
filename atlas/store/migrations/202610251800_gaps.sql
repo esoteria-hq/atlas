@@ -1,4 +1,4 @@
--- A span of a source's changes a reader could not read (GLOSSARY: Gap): a lost sync, an expired
+-- A span of a source's changes a reader could not read: a lost sync, an expired
 -- token, a subscription that lapsed, with its start and end, why, and whether it was recovered.
 -- Kept 90 days; gone with its connection (.scratch/proactivity-explained/spec.md, Gaps).
 CREATE TABLE gaps (

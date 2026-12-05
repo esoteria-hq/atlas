@@ -95,7 +95,7 @@ routine results/questions on Approvals.
   the screen (`docs/adr/2026-11-19-the-chat-hands-the-user-the-screen.md`).
 
 - The action decision (`action_decision/`;
-  `docs/adr/2026-11-05-one-action-decision-answers-two-questions.md`, GLOSSARY: Action decision)
+  `docs/adr/2026-11-05-one-action-decision-answers-two-questions.md`)
   is the one place whether a call runs, waits on a card, is refused or asks is decided. It
   answers two questions with one `decision.Decision` type, sharing its rule tables (`run_rules`
   for the run's kind, read from `ToolContext.run`; `levels` for Needs approval; `floor`; the send

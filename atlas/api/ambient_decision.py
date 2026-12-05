@@ -1,4 +1,4 @@
-"""The Decision model in front of ambient work (GLOSSARY: Decision model; TypeSafe's Jev,
+"""The Decision model in front of ambient work (TypeSafe's Jev,
 `docs/adr/2026-11-01-jev-decides-which-ambient-events-wake-atlas.md`): before a change from an app
 that tells Atlas of changes becomes a Wake-up, one call asks it a fixed set of yes/no questions
 about it, with its thread's words and the marks a list or a machine left on it, the user's open

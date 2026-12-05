@@ -1,4 +1,4 @@
-// The Status line's words and pace as the chat and the capsule show them (GLOSSARY: Status line).
+// The Status line's words and pace as the chat and the capsule show them.
 
 /** The least time one Status line stays before the next replaces it. */
 export const HOLD_MS = 800;

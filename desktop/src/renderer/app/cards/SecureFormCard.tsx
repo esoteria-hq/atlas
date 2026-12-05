@@ -1,4 +1,4 @@
-// The Secure Form (GLOSSARY: Secure Form): Atlas asks the user to type a password, code, card
+// The Secure Form: Atlas asks the user to type a password, code, card
 // detail or other private value, and what they type goes straight into a field on the cloud
 // computer's page; Atlas never sees it. In a chat it is an asked card under the reply whose
 // RequestUserForm step asked (`AskedCards.tsx`); a background run's form is on Approvals (`WorkAsks`). A form with
@@ -86,7 +86,7 @@ function settledWords(form: SecureForm): string {
   }
 }
 
-/** What a form that ended shrinks to in a chat (GLOSSARY: Settled line), by how it ended; null
+/** What a form that ended shrinks to in a chat, by how it ended; null
  * while it waits, is uncertain or is on the Screen. */
 const ENDED: Record<
   SecureFormState,

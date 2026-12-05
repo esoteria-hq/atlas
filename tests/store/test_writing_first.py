@@ -1,4 +1,4 @@
-"""The user's word on Atlas writing first (GLOSSARY: Writing first): outside the hours they gave,
+"""The user's word on Atlas writing first: outside the hours they gave,
 every notice Atlas raises without the user in the turn (a card of its own work, a routine's, an
 Open item's check, a card it posts by itself in a chat) waits until the hours open, while what
 they asked for still notifies at once; nothing is held before their time zone is known; their

@@ -1,5 +1,5 @@
-// A Connect card for an app that connects with a key asks for the key in the chat (GLOSSARY:
-// Connect card): "Instantly · API key", "Instantly API key", where to find it, one masked field,
+// A Connect card for an app that connects with a key asks for the key in the chat:
+// "Instantly · API key", "Instantly API key", where to find it, one masked field,
 // "Stored securely, never shown to Atlas", Not now and Save. Save goes to the engine
 // (`connect_card.save_key`), which saves it as the Connectors page does; a key Instantly refuses says
 // so on the card, which stays open; once saved the card shrinks to "Instantly · Saved · Saved

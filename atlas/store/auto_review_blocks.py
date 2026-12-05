@@ -1,5 +1,5 @@
 """Each action Auto Review blocked, or couldn't review, kept beside the Trace's record of that
-review (GLOSSARY: Auto Review): the call, the reviewer's reason and suggested rule, the Auto Review
+review: the call, the reviewer's reason and suggested rule, the Auto Review
 card Atlas's retry made for it, and what the user did with that card (allowed once, always
 allowed, denied). A retry asking for approval finds its block here; an allowed Auto Review card
 lasts the turn, letting the task's later calls of the same

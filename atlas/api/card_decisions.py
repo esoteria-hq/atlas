@@ -248,7 +248,7 @@ def _record(connection: RpcConnection, params: ApprovalDecideParams, request: st
 async def decide_all(
     connection: RpcConnection, params: ApprovalDecideAllParams
 ) -> ApprovalDecideAllResult:
-    """The user's one press on a card group (GLOSSARY: Card group): each card still in the first
+    """The user's one press on a card group: each card still in the first
     card's group is decided as a pressed `decide` decides it, in the order given, so every check
     a yes goes through holds for each. A card one Allow already let go with another (Allow once
     lasts the turn, `auto_review_cards.allow_alike`) counts as decided by the press. The press

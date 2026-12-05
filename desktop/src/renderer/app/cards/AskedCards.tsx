@@ -1,4 +1,4 @@
-// The asked cards under one of Atlas's replies in a chat (GLOSSARY: Asked card): those whose
+// The asked cards under one of Atlas's replies in a chat: those whose
 // asking call the reply holds, in `ASKED_ORDER`, each kind's oldest first, each drawn by its own
 // component. Reading them and keeping them live is `api/asked-cards.ts`'s.
 import type { ReactNode } from "react";

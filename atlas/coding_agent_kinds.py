@@ -31,7 +31,7 @@ class NoModel:
 class Kind:
     """What a coding agent is, wherever its job runs."""
 
-    # What the user reads it as (GLOSSARY: never "OpenCode").
+    # What the user reads it as.
     name: str
     # Only Atlas's coding agent's model calls go through the relay, so only its jobs get a token.
     relayed: bool = False

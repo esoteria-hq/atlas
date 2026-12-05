@@ -78,7 +78,7 @@ When something fails outside a page: `main/main-faults.ts` writes any exception 
 nothing in main caught to this log with its stack, and Atlas keeps running (Electron's default
 dialog is gone). A window whose page process dies (main window or capsule) is reloaded in the same
 window (`main/renderer-recovery.ts`), up to 3 times a minute; one more and a native dialog asks
-Reload or Quit Atlas, unless its `held` port says the could-not-start window (GLOSSARY) stands in
+Reload or Quit Atlas, unless its `held` port says the could-not-start window stands in
 for it, when a death is only logged. A launch counts as started once the main window has mounted
 (`window.atlas.mainWindow.started`, from MainWindow's first effect) and stayed up 10 seconds; until
 then it fails when the page fails to load, hasn't mounted within a minute, dies twice, or main

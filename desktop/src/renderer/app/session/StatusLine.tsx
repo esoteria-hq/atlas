@@ -5,7 +5,7 @@
 // (`HeldLine`, which the Compose capsule shares); a note on the conversation itself (compacting it)
 // speaks over it. Shown only while the chat's turn state is at work (`store/turns.ts`: a run going or
 // its job working between runs, on its helpers; never while it waits on the user), so
-// the orb moves only then; a message the user sends into the run leaves it as it is (GLOSSARY: Status line).
+// the orb moves only then; a message the user sends into the run leaves it as it is.
 import { useEffect, useState } from "react";
 import { HeldLine, shownLine } from "../../../shared/status-line";
 import { Orb } from "../../components/orb/Orb";

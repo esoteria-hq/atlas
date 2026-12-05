@@ -703,6 +703,6 @@ register(
     namespace="atlas",
     step=("check", "pending work"),
     effects=Effects(only_reads=lambda args: args.get("action") in _READS, open_items=named_items),
-    # A change to its Open items (GLOSSARY: Open items) only keeps Atlas's records.
+    # A change to its Open items only keeps Atlas's records.
     in_a_run=InARun(keeps_records=lambda args: args.get("action") not in _READS),
 )

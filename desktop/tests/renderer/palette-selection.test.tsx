@@ -1,4 +1,4 @@
-// ⌘K is one listbox where one row is selected (GLOSSARY, ⌘K): the row Return takes, told to a
+// ⌘K is one listbox where one row is selected: the row Return takes, told to a
 // screen reader by aria-activedescendant, and every row has an id of its own.
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";

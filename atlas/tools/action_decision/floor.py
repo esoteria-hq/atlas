@@ -1,4 +1,4 @@
-"""The floor (GLOSSARY: Floor): the effects that keep their card whatever the user's permission
+"""The floor: the effects that keep their card whatever the user's permission
 level says. Read as the cards an action on Always allow may carry out with no card: a change nobody
 else is told of, a calendar change telling at most `MANY_PEOPLE` people, a comment, or a change in
 one of the user's apps or MCP servers that sends nothing. Everything else keeps its card: a draft

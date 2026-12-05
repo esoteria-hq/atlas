@@ -1,4 +1,4 @@
-"""Rerun one model call (GLOSSARY: Rerun): the request its Trace recorded, sent again exactly, or
+"""Rerun one model call: the request its Trace recorded, sent again exactly, or
 with other main instructions, so an Admin sees whether the model is the cause.
 
 It reads the Trace and writes nothing: no message, usage, cost or Trace of the user's changes, and

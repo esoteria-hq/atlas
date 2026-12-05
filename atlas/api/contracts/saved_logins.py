@@ -1,4 +1,4 @@
-"""The saved-login row on the wire (GLOSSARY: Saved-login row): a chat's `browser_fill` filling a
+"""The saved-login row on the wire: a chat's `browser_fill` filling a
 login from the Vault, or `password_manager` having a manager fill one, shows a row with the page's
 site, the login and its username, Filling… then Filled or Failed. A Vault login on a website it
 isn't saved for asks first ("Also use your … login on …?"), Don't allow · Allow, by click only:

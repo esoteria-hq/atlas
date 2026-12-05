@@ -1,5 +1,5 @@
 """`ShowInfoCards`: a product Atlas recommends or a shipment's tracking page, shown as cards under
-its reply in a chat (GLOSSARY: Info card). Nothing to approve; each card opens the web page it came
+its reply in a chat. Nothing to approve; each card opens the web page it came
 from. The call records nothing of its own: a call that worked is its cards, read back from its
 arguments for the step's `tool.complete` and the stored reply (`api/history.py`), as `ask_user`'s
 questions are. A headline is no longer one of them: the tool that found the story gives its card

@@ -1,5 +1,5 @@
 // Every card's pill says the one thing the user needs now, decided in one place (`pillSays`,
-// components/card-frame.tsx; GLOSSARY: Card state, Card category): a card Atlas works on, or that
+// components/card-frame.tsx): a card Atlas works on, or that
 // stopped, failed, paused or closed, says its state alone; one that went says its state and its
 // money ("Sent · $14,000 Grow", "Sent · Answer"); one waiting says its tag, Grow or Save beside a
 // figure, else Answer. Never a state and a tag that read as two instructions (live 2026-11-07

@@ -102,7 +102,7 @@ Pages open with data, never grey lines, when the window has any
 window's first frame, and are held for the window's life. Sign-out and a Forget empty the copy
 (`forgetPageCopy`, `emptyPageCopy`), which has main delete IndexedDB's files
 (`window.atlas.pageCopy.erase`): IndexedDB keeps a cleared record's words in them until it
-compacts. A read of a followed page (GLOSSARY)
+compacts. A read of a followed page
 spreads `followed(page, every)` instead of `kept` and its timer (`api/followed-pages.ts`): kept the
 same way, and once the engine names its page in `pages.changed` on this connection, not read again
 until it names it again, neither when its page opens nor on its timer; an engine from before it

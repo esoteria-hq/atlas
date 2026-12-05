@@ -99,7 +99,7 @@ In order. Each step ends in what fails when it is skipped, or "No check."
 ## Map
 
 Each topic's detail, moved from this guide unchanged. `rg -l '<name>' docs/guides/harness`, by a
-module's name or a GLOSSARY word, finds its topic.
+module's name, finds its topic.
 
 - `docs/guides/harness/speaking.md`: how a run that talks through SendToUser speaks: what
   `speaking` sends and keeps private, carrying on a cut-off turn, the Status line, reactions,

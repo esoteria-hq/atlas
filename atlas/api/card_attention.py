@@ -1,6 +1,6 @@
 """The user's Not now and Dismiss on an Atlas card (`execution.attention`), What Atlas did's list
 of dismissed cards with Bring back (`trail.dismissed`, `trail.bring_back`), and the user's reason
-on a Dismiss of a card of Atlas's own work (`trail.dismiss_reason`); GLOSSARY: Card attention.
+on a Dismiss of a card of Atlas's own work (`trail.dismiss_reason`).
 Not now is until 8am the next morning in the user's time zone, worked out here; a result's Dismiss
 takes the approval cards its work prepared with it, and Bring back returns them together. An
 approval card's own Not now and Dismiss are `approval.decide` (`ApprovalDesk`)."""

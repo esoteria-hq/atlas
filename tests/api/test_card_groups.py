@@ -1,5 +1,5 @@
-"""One card for many approvals (GLOSSARY: Card group;
-docs/adr/2026-11-09-one-card-for-many-approvals.md): waiting cards of the same kind of action, in
+"""One card for many approvals
+(docs/adr/2026-11-09-one-card-for-many-approvals.md): waiting cards of the same kind of action, in
 the same account, from the same chat or piece of work share a group, which the desktop shows as
 one card; its Send all (or Allow all) decides each with one press, each checked as any yes is. The
 floor keeps its own cards: a send to many people, money and click-only cards never join one."""

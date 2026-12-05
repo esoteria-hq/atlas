@@ -212,7 +212,7 @@ instead, and an uncertain fill's unknown outcome. No value is stored, logged, pu
 answered back.
 Its answer carries the work on through `sign_in_answers.carry_on` and `waiting_on`, which the
 saved-login row's ask shares.
-The coding job card (`coding_job_cards.py`, `contracts/coding_jobs.py`, GLOSSARY: Coding job):
+The coding job card (`coding_job_cards.py`, `contracts/coding_jobs.py`):
 `CodingJobCard {id (the job's), session_id, title, agent (the coding
 agent as the user reads it, never OpenCode), where: cloud_computer|mac, project (owner/name, or
 "New project", never a folder), state: starting|working|done|failed|stopped|unknown, branch (null
@@ -243,8 +243,8 @@ answers the card. An end it brings as stopped, then or later from the Mac, is ke
 wakes no run, the turn waiting on it done once nothing else is awaited
 (`coding_jobs.stopped_on_its_card`): the card shows the user what they did; an end that came as done before the Stop landed is news as
 any end is. A job that already ended answers its card as it stands.
-The saved-login row (`saved_logins.py`, `store/saved_login_rows.py`, `contracts/saved_logins.py`,
-GLOSSARY: Saved-login row): `SavedLoginRow {id, session_id, tool_call_id, source:
+The saved-login row (`saved_logins.py`, `store/saved_login_rows.py`, `contracts/saved_logins.py`):
+`SavedLoginRow {id, session_id, tool_call_id, source:
 vault|1password|bitwarden, site, title, username, saved_for, state:
 asking|filling|filled|failed|declined|ended, reason, asked_at, settled_at}`, published as
 `saved_login.card` whenever it changes, mid-call too (`saved_logins.publishing`, installed by

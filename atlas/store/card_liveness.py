@@ -1,5 +1,4 @@
-"""Where an Atlas card stands for the user, the one answer to "is this card live?"
-(GLOSSARY: Card attention, Live card; .scratch/state-machines/issues/07-card-liveness.md). Its
+"""Where an Atlas card stands for the user, the one answer to "is this card live?" Its
 stored standing is read through one SQL expression (`STANDING`) and its named groups (`where`),
 and a Finding's fade off Home through one rule (`faded`); every reader of a card's standing reads
 these instead of spelling out `visible`, `declined` and `until_at`. A card is dismissed while

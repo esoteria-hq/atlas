@@ -1,4 +1,4 @@
-// Info cards under Atlas's reply in a chat (GLOSSARY: Info card): a headline, a product and a
+// Info cards under Atlas's reply in a chat: a headline, a product and a
 // shipment Atlas found, each in the card frame with its words and Open (Track package for a
 // shipment) to the page it came from, which main opens in the user's browser. Nothing to
 // approve. They come live with the step's `tool.complete`, and a reopened chat reads them from

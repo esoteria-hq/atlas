@@ -319,7 +319,7 @@ function onLitCard(
   const litAs = rule === "absent" ? undefined : litBy(target);
   const lit = litAs ? { lit: litAs } : {};
   // A card the user never asked for (lit only as the newest): a spoken yes or dismiss needs a
-  // click and nothing reaches the engine (GLOSSARY, Lit card).
+  // click and nothing reaches the engine.
   const unasked = !takesSpokenYes(litBy(target), rule);
   const needsClick = (): HeardOutcome => {
     $needsClick.set(target);

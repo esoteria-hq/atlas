@@ -1,4 +1,4 @@
-"""Info cards on the wire (GLOSSARY: Info card): what Atlas found, shown under its reply in a chat
+"""Info cards on the wire: what Atlas found, shown under its reply in a chat
 by a message that listed their ids or a `ShowInfoCards` step that worked: a headline it read, a
 product it recommends, a shipment whose tracking page it read. Nothing to approve; each opens
 `url`, the http or https page it came from, in the user's browser. Every word is what Atlas read,

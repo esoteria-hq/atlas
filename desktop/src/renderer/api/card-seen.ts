@@ -1,4 +1,4 @@
-// Seen (GLOSSARY): tells the engine which cards were on screen on Needs you, Home and in a chat, a
+// Seen: tells the engine which cards were on screen on Needs you, Home and in a chat, a
 // row or an open card, once at least half of it (or half the page, for a card taller than that)
 // stayed in view for a second while the main window had focus. A card opened from its notice is brought
 // into view and focused, so it counts the same way; a notice nobody opened draws no card. Each
