@@ -215,3 +215,20 @@ def test_a_pull_request_in_a_picked_repository_is_left_to_githubs_webhook(
         eventually(lambda: [r for r in github.requests if r.url.path.endswith("/pulls/12")], bool)
 
         assert mac.asks_nothing_for(engine_work.PASS_EVERY * 6), mac.strays
+
+
+def test_a_merged_pull_request_shows_on_the_jobs_card_and_is_read_no_more(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
+) -> None:
+    with mac_on_the_line(client, "mac_commands") as mac:
+        session, job_id = _done_in_billing(client, rpc, fake_openai, mac)
+        [card] = rpc.call("coding_job.list", {"session_id": session})["cards"]
+        assert card["pull_request"] == {"url": BILLING_PR, "state": "open"}
+        _read_again(mac, clock, job_id, read(job_id, BEFORE, state="merged"))
+        eventually(
+            lambda: rpc.call("coding_job.list", {"session_id": session})["cards"],
+            lambda cards: cards[0]["pull_request"]["state"] == "merged",
+        )
+
+        clock.now += LATER * 12
+        assert mac.asks_nothing_for(engine_work.PASS_EVERY * 6), mac.strays
