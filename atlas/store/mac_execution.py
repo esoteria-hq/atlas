@@ -1,7 +1,4 @@
-"""Each computer's Execution setting (GLOSSARY: Execution setting), "Execution on this
-computer": whether Atlas may run commands that change that computer, asked every time (the
-default, for a computer with no row), always allowed, or never. Only the user writes it: in
-Settings, or with Always allow or Never on a command's card
+"""Each computer's Execution setting: whether Atlas may run commands that change that computer
 (docs/adr/2026-11-02-atlas-runs-commands-that-change-the-users-computer.md)."""
 
 import sqlite3

@@ -1,8 +1,5 @@
-"""MCP App cards (GLOSSARY: MCP App card): the app a custom or hosted MCP tool answered with, as
-its server served it, kept for the step that called the tool, so the chat shows the app under that
-reply with the tool's arguments and answer. The app's page is kept once (`McpAppPage`), however
-many steps show it
-(docs/adr/2026-11-02-mcp-app-cards-run-sealed-and-call-back-through-the-engine.md)."""
+"""MCP App cards: the app a custom or hosted MCP tool answered with, kept for the step that called
+the tool (docs/adr/2026-11-02-mcp-app-cards-run-sealed-and-call-back-through-the-engine.md)."""
 
 import hashlib
 import json
@@ -18,7 +15,6 @@ from atlas.store.db import transaction
 class McpAppPage:
     id: str
     html: str
-    # The https origins the app declared it reaches, and loads scripts, styles and pictures from.
     connect_domains: tuple[str, ...]
     resource_domains: tuple[str, ...]
 
@@ -29,7 +25,6 @@ class McpAppCard:
     session_id: str
     tool_call_id: str
     connection_id: str
-    # How the connection is named ("Company CRM"), and the tool that answered.
     server: str
     tool: str
     page_id: str
@@ -61,8 +56,8 @@ def add(
     tool_result: dict[str, Any],
     now: float,
 ) -> McpAppCard:
-    """The card for the step `tool_call_id`, a step's first card kept; its page is the one already
-    kept for this connection, address and content, else a new one."""
+    """A step's first card is kept; its page is the one already kept for this connection, address
+    and content, else a new one."""
     connect, resource = json.dumps(connect_domains), json.dumps(resource_domains)
     digest = hashlib.sha256("\0".join((html, connect, resource)).encode()).hexdigest()
     with transaction(database):

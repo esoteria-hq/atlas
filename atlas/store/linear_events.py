@@ -1,5 +1,4 @@
-"""Verified event receipts persist before acknowledgement and survive executor restarts; a handled
-one keeps no copy of what it said once Forget everything runs."""
+"""Verified event receipts persist before acknowledgement and survive executor restarts."""
 
 import sqlite3
 from uuid import uuid4
@@ -7,8 +6,6 @@ from uuid import uuid4
 from atlas.store.db import transaction
 from atlas.store.forgetting import Phase, Step
 
-# A routine's run a receipt starts is its occurrence `linear:<receipt>`, so a receipt starts its
-# routine once however often it is retried.
 OCCURRENCE = "linear:"
 
 
@@ -42,7 +39,7 @@ def pending(database: sqlite3.Connection, now: float, *, ambient: bool = True):
 
 
 def handled(database: sqlite3.Connection, receipt: str, *, why: str | None = None) -> None:
-    """Done with the delivery: it became work (no `why`), or none for `why` (an Admin's words)."""
+    """`why` is None when the delivery became work, else why it didn't, in an Admin's words."""
     with transaction(database):
         database.execute(
             "UPDATE linear_event_receipts SET handled=1,problem=NULL,handled_reason=? WHERE id=?",
@@ -86,8 +83,6 @@ def health(
 
 
 def forget_handled(database: sqlite3.Connection) -> None:
-    """Forget what each handled delivery said: the user's Forget everything. Its hash stays, so
-    a replay is still refused, and a delivery still to handle keeps its payload to run with."""
     with transaction(database):
         database.execute("UPDATE linear_event_receipts SET payload='' WHERE handled=1")
 

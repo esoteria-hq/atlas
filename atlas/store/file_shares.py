@@ -1,7 +1,5 @@
-"""Shares of the user's files and Canvases (.scratch/files-and-documents/issues/20 and 21): a file
-or Canvas is private until the user shares it, with named people or as a link that ends. A share
-opens while it is neither revoked nor past its end; revoking one stops it at once. Its link's last
-part is `<profile>.<random>`, as an admin link's is (`atlas.sign_in_return`)."""
+"""Shares of the user's files and Canvases: a file or Canvas is private until the user shares it,
+with named people or as a link that ends."""
 
 import json
 import secrets
@@ -16,26 +14,21 @@ type ShareKind = Literal["people", "link"]
 type Sharing = Literal["private", "named people", "a link"]
 
 DAY = 86_400.0
-# The longest a link may stay open; a link that never ends is never made. The wire's
-# `ShareCreateParams` holds the same bound.
 MOST_DAYS = 90
 
 
-class Refused(ValueError):
-    """A share that isn't made, with the words why."""
+class Refused(ValueError): ...
 
 
 @dataclass(frozen=True)
 class Target:
-    """What a share is of: a file, or a Canvas (which opens at its newest version)."""
-
     file_id: str | None
     canvas_id: str | None
 
 
 def target_of(database: sqlite3.Connection, file_id: str) -> Target:
-    """What sharing the published file `file_id` shares: the Canvas when it is one of a Canvas's
-    versions, so the share follows its newer versions; else the file."""
+    """The Canvas when `file_id` is one of a Canvas's versions, so the share follows its newer
+    versions; else the file."""
     version = canvases.of_file(database, file_id)
     return Target(None, version.canvas_id) if version else Target(file_id, None)
 
@@ -56,8 +49,8 @@ class Share:
         return self.revoked_at is None and (self.expires_at is None or now < self.expires_at)
 
     def lets_in(self, viewer: str | None, now: float) -> bool:
-        """Whether `viewer` (the email the website's sign-in proved, None when nobody signed in)
-        may open it now: anyone with a link, only its people otherwise."""
+        """`viewer` is the email the website's sign-in proved, None when nobody signed in; a link
+        lets anyone in, else only its people."""
         if not self.opens_at(now):
             return False
         if self.kind == "link":
@@ -74,9 +67,8 @@ def make(
     expires_in_days: int | None,
     now: float,
 ) -> Share:
-    """A new share of the file or Canvas: with `people` when given, else a link that ends in
-    `expires_in_days`. Raises `Refused` for a link that never ends or a person who isn't an email.
-    """
+    """A share with `people` when given, else a link that ends in `expires_in_days`. Raises
+    `Refused` for a link that never ends or a person who isn't an email."""
     people = [person.strip() for person in people]
     for person in people:
         if "@" not in person or len(person) > 254:

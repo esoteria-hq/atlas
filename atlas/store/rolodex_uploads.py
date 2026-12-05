@@ -1,7 +1,5 @@
 """The files the user hands in for the Rolodex (a CRM's CSV export, LinkedIn's connections file),
-kept as they came until a reading reads them into pages: saved, read a few lines at a time, and
-which wait (.scratch/rolodex-wiki/spec.md, Features that read the Rolodex: uploads become a
-reading's input). A reading logs `upload | <id> read` once it has read one."""
+kept as they came until a reading reads them into pages."""
 
 import csv
 import io
@@ -18,7 +16,6 @@ from atlas.folder_delete import delete_folder
 from atlas.store import rolodex_log
 
 type UploadKind = Literal["csv", "linkedin"]
-# The largest file kept, in bytes.
 MOST_BYTES = 5 * 1024 * 1024
 _READ = re.compile(r"(?P<id>u_[0-9a-f]{12}) read")
 # LinkedIn's Connections.csv starts its table at this header, under notes of its own.
@@ -30,19 +27,15 @@ class Upload:
     id: str
     name: str
     kind: UploadKind
-    # Its lines that hold something, the header and LinkedIn's notes included.
     lines: int
     at: float
-    # The rows of the parts of the same file kept before it, already read when it came.
     earlier: int = 0
 
 
 def save(name: str, text: str, *, kind: UploadKind, continues: bool, now: float) -> Upload:
-    """Keep a file handed in; with `continues`, a later part of the newest file of `kind`: added
-    to it (its header line left off) while no reading has read it, else kept on its own to wait
-    for the next reading, counting the rows of the file it continues (`rows`). Raises ValueError,
-    in the user's words, for one too large or empty, and for a LinkedIn file without the header
-    LinkedIn's connections start at."""
+    """Keep a file handed in; with `continues`, a later part of the newest file of `kind`, added to
+    it while no reading has read it, else kept on its own. Raises ValueError, in the user's words,
+    for one too large or empty, and for a LinkedIn file without its header."""
     if len(text.encode("utf-8")) > MOST_BYTES:
         raise ValueError("That file is over 5 MB: export fewer rows at a time.")
     if not text.strip():
@@ -86,9 +79,8 @@ def lines(upload_id: str, start: int, count: int) -> tuple[Upload, list[str]] | 
 
 
 def rows(upload: Upload) -> int:
-    """The people or rows of the file the user handed in: an upload's CSV records under its
-    header that hold something (a quoted cell may run over lines), and those of the parts of the
-    same file kept before it. LinkedIn's notes above its header are no connections."""
+    """The people or rows of the file the user handed in, and those of the parts of the same file
+    kept before it."""
     text = (_folder() / f"{upload.id}.csv").read_text(encoding="utf-8")
     try:
         records = [
@@ -97,7 +89,7 @@ def rows(upload: Upload) -> int:
             if any(cell.strip() for cell in record)
         ]
     except csv.Error:
-        # A file CSV can't read (a cell past csv's field limit) is counted by its lines.
+        # Python's csv refuses a cell past its field limit: such a file is counted by its lines.
         records = [line for line in text.splitlines() if line.strip()]
     header = 0
     if upload.kind == "linkedin":
@@ -110,7 +102,6 @@ def last_linkedin() -> Upload | None:
 
 
 def forget_all() -> None:
-    """Delete every file handed in, read or not: the user's Forget everything."""
     delete_folder(paths.rolodex_uploads_dir())
 
 
@@ -129,8 +120,6 @@ def _all() -> list[Upload]:
         try:
             found.append(Upload(**json.loads(file.read_text(encoding="utf-8"))))
         except (ValueError, TypeError):
-            # A record a stop cut short before records were written whole: its file waits for
-            # the user to hand it in again, and the others still wait.
             continue
     return sorted(found, key=lambda upload: upload.at)
 

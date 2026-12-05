@@ -1,7 +1,5 @@
-"""A Rolodex page's top block: the YAML fields above its markdown that code reads (the Rolodex's
-tabs, Left out, Worth, CRM links, a group's members, a deal page's company entry, a topic's
-people), and the check every written page passes (.scratch/rolodex-wiki/spec.md, A page;
-docs/adr/2026-11-26-deals-and-topics-get-rolodex-pages.md)."""
+"""A Rolodex page's top block: the YAML fields above its markdown that code reads, and the check
+every written page passes (docs/adr/2026-11-26-deals-and-topics-get-rolodex-pages.md)."""
 
 import datetime
 import re
@@ -15,10 +13,7 @@ from atlas import phone_numbers
 from atlas.store.rolodex_overview import problems as overview_problems
 
 Kind = Literal["person", "company", "group", "deal", "topic"]
-# The kinds of page the app shows; group pages are read by Atlas's page tools only, until the
-# app's wire contract names them.
 SHOWN_KINDS: frozenset[str] = frozenset({"person", "company", "deal", "topic"})
-# Each kind's folder: the one list every reader of a page's path takes them from.
 FOLDERS: dict[str, Kind] = {
     "people": "person",
     "companies": "company",
@@ -26,7 +21,6 @@ FOLDERS: dict[str, Kind] = {
     "deals": "deal",
     "topics": "topic",
 }
-# A page's path without .md, as a link writes it (`people/priya-shah`, `deals/northwind-pilot`).
 PAGE_LINK = rf"(?:{'|'.join(FOLDERS)})/[a-z0-9][a-z0-9-]*"
 
 RELATIONSHIPS = frozenset(
@@ -108,7 +102,6 @@ _DEAL_FIELDS = frozenset(
         "page",
     }
 )
-# What a deal's entry on its company page holds alone, so its deal page never disagrees with it.
 _ENTRY_ONLY = frozenset({"stage", "crm_stage", "amount", "currency", "close", "next_step", "crm"})
 _FENCE = re.compile(r"\A---\n(.*?\n)---\n?", re.DOTALL)
 _PAGE_PATH = re.compile(PAGE_LINK + r"\.md")
@@ -120,7 +113,6 @@ _FIELDS: dict[Kind, frozenset[str]] = {
     "topic": _TOPIC_FIELDS,
 }
 _PHONE = re.compile(r"\+?[(0-9][0-9 ().-]{5,}[0-9]")
-# An address with its name, as a header writes it: `Priya Shah <priya@northwind.com>`.
 _NAMED_ADDRESS = re.compile(r"[^<>]*<\s*([^<>\s]+@[^<>\s]+)\s*>")
 _HANDLE_KINDS = ("slack:", "whatsapp:", "linkedin:")
 _CURRENCY = re.compile(r"[A-Z]{3}")
@@ -146,24 +138,18 @@ class TopBlock:
 
 
 class TopBlockProblem(ValueError):
-    """A top block that fails the check, with every problem found, in words the model reads."""
-
     def __init__(self, problems: list[str]) -> None:
         super().__init__("; ".join(problems))
         self.problems = problems
 
 
 class _NoSuchDate(str):
-    """A date as a top block writes it that the calendar doesn't have (2026-11-31)."""
-
     __slots__ = ()
 
 
 class _Loader(yaml.SafeLoader):
-    """Safe YAML that reads a date the calendar doesn't have as `_NoSuchDate`, for the check to
-    name by its field, where PyYAML raises a ValueError of its own; and reads a number only as
-    it is plainly written (`40000`, `-1.5`, `40_000`), so words such as `007`, `+14155550100`,
-    `1:30`, `0x1F` or `.inf` stay the words they are."""
+    """Safe YAML without PyYAML's surprises: an impossible date is `_NoSuchDate`, not a ValueError,
+    and only plainly written numbers are numbers (`007`, `1:30`, `0x1F` stay words)."""
 
 
 _INT = "tag:yaml.org,2002:int"
@@ -195,9 +181,7 @@ _Loader.add_constructor("tag:yaml.org,2002:timestamp", _timestamp)
 
 
 def kind_of_path(path: str) -> Kind | None:
-    """The kind of page a folder path holds: people/… a person, companies/… a company,
-    groups/… a group (a team, a buying committee), deals/… a deal with a story, topics/… work
-    several people share."""
+    """The kind of page a folder path holds; None for a path that is no page's."""
     if not _PAGE_PATH.fullmatch(path):
         return None
     return FOLDERS[path.split("/", 1)[0]]
@@ -208,15 +192,14 @@ def is_page_path(path: str) -> bool:
 
 
 def path_words(path: str) -> str:
-    """A page not written yet named by its path, as a link to it is: companies/initech-labs reads
-    Initech Labs."""
+    """A page not written yet named by its path: companies/initech-labs reads Initech Labs."""
     slug = path.removesuffix(".md").rsplit("/", 1)[-1]
     return " ".join(word.capitalize() for word in slug.split("-") if word)
 
 
 def company_name(company: str, named: str | None) -> str:
-    """A person's company as the app shows it beside their name: the name on its page (`named`,
-    the index's), else its path's words. `company` is the top block's link, companies/globex."""
+    """A person's company as the app shows it: `named` (its page's name), else the words of
+    `company`'s path."""
     return named or path_words(company)
 
 
@@ -229,8 +212,8 @@ def split_page(text: str) -> tuple[str | None, str]:
 
 
 def top_fields(raw: str) -> object:
-    """A top block's YAML as the check reads it: every reader that writes the block back reads
-    it so, so a field it doesn't change keeps what it says. Raises yaml.YAMLError."""
+    """A top block's YAML as the check reads it; a reader that writes the block back must read it
+    so. Raises yaml.YAMLError."""
     return yaml.load(raw, Loader=_Loader)
 
 
@@ -259,10 +242,9 @@ def parse_top_block(text: str, path: str) -> TopBlock:
 
 
 def normal_handle(handle: str) -> str:
-    """One handle as the Rolodex compares them, however it is written: an email lowercased (from
-    `Name <address>` and `mailto:` too), a phone in international form (from `tel:` too; one
-    written without its country read in the user's region, else as + and its digits), a Slack,
-    WhatsApp or LinkedIn handle with its kind; anything else as given, trimmed."""
+    """One handle as the Rolodex compares them: an email lowercased (from `Name <address>` and
+    `mailto:` too), a phone in international form (one without its country read in the user's
+    region), a Slack, WhatsApp or LinkedIn handle with its kind; anything else trimmed."""
     given = handle.strip()
     lowered = given.lower()
     if lowered.startswith("whatsapp:"):
@@ -290,14 +272,11 @@ def is_handle(text: str) -> bool:
 
 
 def _phone(written: str) -> str:
-    """A phone in international form (audit 2026-11-16, issue 12: Left out as "+1 (415)
-    555-0100" missed "(415) 555-0100"); + and its digits when it can't be read as one."""
     region = None if written.strip().startswith("+") else phone_numbers.user_region()
     return phone_numbers.international(written, region) or "+" + re.sub(r"[^0-9]", "", written)
 
 
 def _no_such_dates(value: object, where: str = "") -> list[str]:
-    """Each date under `value` that the calendar doesn't have, named by the field holding it."""
     if isinstance(value, _NoSuchDate):
         return [f"{where} is {value}, a date the calendar doesn't have"]
     if isinstance(value, dict):

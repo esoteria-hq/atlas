@@ -1,6 +1,5 @@
-"""Spans of a source's changes a reader could not read (GLOSSARY: Gap): a lost sync, an expired
-token, a subscription that lapsed, with when, why and whether the reader recovered what changed
-in it. Kept 90 days, gone with the connection."""
+"""Spans of a source's changes a reader could not read: a lost sync, an expired token, a
+subscription that lapsed."""
 
 import sqlite3
 from dataclasses import dataclass

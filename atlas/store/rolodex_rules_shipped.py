@@ -1,10 +1,5 @@
-"""The versions of the Rolodex's RULES.md Atlas shipped before the one it ships now
-(`rolodex_rules.md`), so `rolodex_pages.upgrade_rules` tells a folder still holding one from one the
-user changed."""
+"""The versions of the Rolodex's RULES.md Atlas shipped before the one it ships now."""
 
-# The versions of RULES.md Atlas shipped before the one it ships now: a folder still holding one
-# gets the rules Atlas ships now (`upgrade_rules`); one the user changed keeps theirs. Add the
-# shipped version here whenever `rolodex_rules.md` changes.
 SHIPPED_BEFORE = frozenset(
     {
         "b71f1d8eab8b6a71bafd36cf91b72efd2aa58078",

@@ -15,9 +15,8 @@ _CREDIT_ACTIONS = {"apollo.emails": "FindApolloEmails", "clay.research": "RunCla
 
 
 def check(database: sqlite3.Connection, card: Card) -> None:
-    """Refuse a card's action when its connected account has that action Off. Missing permission
-    rows retain the default. Device and Atlas-owned cards have no connector action to switch off.
-    Raises AuthorityChanged before anything is dispatched."""
+    """Missing permission rows keep the default; device and Atlas-owned cards have no connector
+    action. Raises AuthorityChanged before anything is dispatched."""
     if card.connection_id is None or find_connection(database, card.connection_id) is None:
         return
     action = _action(card)
@@ -32,7 +31,6 @@ def check(database: sqlite3.Connection, card: Card) -> None:
 
 
 def check_card(database: sqlite3.Connection, card_id: str) -> None:
-    """Check the connector permission of a retained card, when the card still exists."""
     if card := find_card(database, card_id):
         check(database, card)
 
@@ -40,8 +38,7 @@ def check_card(database: sqlite3.Connection, card_id: str) -> None:
 def guard(
     database: sqlite3.Connection, card: Card, before_request: Callable[[], None] | None
 ) -> Callable[[], None]:
-    """Compose the caller's authority check with current connector permission for every request,
-    including a provider retry after an await."""
+    """Checked before every request, including a provider retry after an await."""
 
     def checked() -> None:
         if before_request:
@@ -52,7 +49,7 @@ def guard(
 
 
 def action_of(card: Card) -> str | None:
-    """The connector action `card` commits (its permission level's), None when it names none."""
+    """None when the card names none."""
     return _action(card)
 
 
@@ -73,6 +70,5 @@ def _action(card: Card) -> str | None:
                 cast(JsonObject, arguments).get("action") if isinstance(arguments, dict) else None
             )
             return action if isinstance(action, str) else None
-        # A card made before its tool was renamed names it by its old name (`atlas.tool_names`).
         return current_name(tool) if isinstance(tool, str) else None
     return facts(card.kind).permission_tool

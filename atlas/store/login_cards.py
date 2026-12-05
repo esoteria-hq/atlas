@@ -1,23 +1,6 @@
-"""Login cards (GLOSSARY: Login card; docs/specs/2026-10-29-cloud-computer.md, Routines and logins):
-the Atlas card a routine's, Atlas's own or an event's run leaves on Approvals when a site's sign-in
-ran out and saved sign-ins don't pass it. Such a run never fills a Vault secret or shows a Secure
-Form itself, and never waits: it leaves the card and finishes the rest of its work.
-
-There is one open card for each routine and site (`key`: the routine whose run left it, 'atlas'
-for Atlas's own work, and the site's origin); a later run while it is open reuses it. Only the
-user's Dismiss holds off a new one, and only for `DISMISS_HOLDS` or until the routine changes; its
-work stopped any other way (the user's Stop, Atlas withdrawing it) leaves a new card next time.
-Dismissing the card's Secure Form is the card's Dismiss too.
-The card's own work is a sign-in run (toolset `sign_in`) on the cloud computer. It waits on the
-user (`waits.LOGIN_CARD`) and starts only when they act on the card (its Continue, kept as the
-run's direction `CONTINUED`), so the page it opens and the Secure Form's fields it checks are the
-live ones; with the user there, it fills a login the Vault holds for the site first,
-then asks for the login with the Secure Form, or hands them
-the Screen (docs/adr/2026-11-15-a-login-cards-sign-in-fills-the-saved-login-first.md). Once the
-page shows the site signed in, the run says so (`ReportSignedIn`, kept by `mark_signed_in`); only
-when that work then finishes does the card leave Approvals (`signed_in`), and the routine's next
-run starts signed in through saved sign-ins.
-A sign-in run that finishes without saying so leaves its card, its result saying why."""
+"""Login cards: the Atlas card a run leaves on Approvals when a site's sign-in ran out and saved
+sign-ins don't pass it (docs/specs/2026-10-29-cloud-computer.md). Its sign-in fills a saved login
+first (docs/adr/2026-11-15-a-login-cards-sign-in-fills-the-saved-login-first.md)."""
 
 import sqlite3
 import uuid
@@ -29,16 +12,9 @@ from atlas.store import execution_cards, notifications, routines, sessions, task
 from atlas.store.db import transaction
 from atlas.web_origins import web_address, web_origin
 
-# The routine scope of a card left by work no routine owns.
 ATLAS = "atlas"
-# What a card's sign-in work runs with: the browser, a saved login, the Secure Form and the Screen
-# hand-off.
 TOOLSET = "sign_in"
-# The direction the user's Continue on the card gives its sign-in work: the record that they are
-# there, which a Vault fill needs (`tools.users_chat.user_is_there`).
 CONTINUED = "The user pressed Continue on the login card and is there to sign in."
-# How long the user's Dismiss holds off a new card for the same routine and site, in seconds: a
-# day, so a login the user set aside comes back once, the next day's run, rather than never.
 DISMISS_HOLDS = 24 * 60 * 60
 
 type Left = Literal["left", "open", "dismissed"]
@@ -47,24 +23,18 @@ type Left = Literal["left", "open", "dismissed"]
 @dataclass(frozen=True)
 class LoginCard:
     task_id: str
-    # What happened to this run's ask: a new card, the open one reused, or the user's Dismiss.
     left: Left
-    # The site's origin, such as https://app.acme.com.
     origin: str
 
 
 def key(routine: str, origin: str) -> str:
-    """The card's key: its routine scope and site, as its Atlas card's origin id."""
     return f"login:{routine}:{origin}"
 
 
 def leave(database: sqlite3.Connection, work: tasks.Task, address: str, *, now: float) -> LoginCard:
-    """Leave the login card for the site of `address` (an http(s) sign-in page) for the routine
-    `work`'s card belongs to: none while the user's Dismiss of the last holds it off (less than
-    `DISMISS_HOLDS` ago, the routine unchanged since), the open one reused while its work goes on,
-    else a new card waiting for the user to start its sign-in. Only the address's plain form
-    (`web_address`: origin and path) is kept and given to the card's sign-in run, so nothing written
-    into it becomes that run's words. ValueError for an address that isn't a website's."""
+    """No card while the user's last Dismiss holds it off, else the open one reused or a new one.
+    Only the address's plain form reaches the sign-in run. ValueError for an address that isn't a
+    website's."""
     address = web_address(address)
     if not address:
         raise ValueError("Give the sign-in page's address as written in the address bar.")
@@ -97,8 +67,7 @@ def leave(database: sqlite3.Connection, work: tasks.Task, address: str, *, now: 
 
 
 def mark_signed_in(database: sqlite3.Connection, task_id: str, *, now: float) -> bool:
-    """Keep that the login card whose sign-in work is `task_id` saw its site signed in; False,
-    changing nothing, when `task_id` is no login card's work."""
+    """False, changing nothing, when `task_id` is no login card's work."""
     with transaction(database):
         marked = database.execute(
             "UPDATE login_cards SET signed_in_at=? WHERE task_id=?", (now, task_id)
@@ -107,9 +76,8 @@ def mark_signed_in(database: sqlite3.Connection, task_id: str, *, now: float) ->
 
 
 def signed_in(database: sqlite3.Connection) -> list[str]:
-    """Each login card whose sign-in work finished after reporting the site signed in
-    (`mark_signed_in`), or after the user dismissed its Secure Form, leaves Approvals, its notices
-    settled. A run that finished without either keeps its card. The cards that left, by id."""
+    """Each login card whose sign-in work finished after reporting the site signed in, or after
+    the user dismissed its Secure Form, leaves Approvals; returns the ids of those that left."""
     with transaction(database):
         done = [
             str(row[0])
@@ -127,8 +95,6 @@ def signed_in(database: sqlite3.Connection) -> list[str]:
     return done
 
 
-# The card `l`'s sign-in work last asked with a Secure Form the user dismissed, and never saw the
-# site signed in after.
 _FORM_DECLINED = (
     "SELECT 1 FROM secure_forms f WHERE f.task_id=l.task_id AND f.state='declined' "
     "AND l.signed_in_at IS NULL AND f.asked_at=(SELECT max(asked_at) FROM secure_forms "
@@ -137,8 +103,6 @@ _FORM_DECLINED = (
 
 
 def _dismissed_at(database: sqlite3.Connection, card_id: str) -> float | None:
-    """When the user dismissed the card, or the Secure Form its sign-in last asked with, while it
-    stays dismissed; None for one they didn't (Atlas withdrawing it is no Dismiss of theirs)."""
     row = database.execute(
         "SELECT d.dismissed_at FROM card_dismissals d "
         "JOIN execution_attention e ON e.task_id=d.card_id "
@@ -164,8 +128,6 @@ def _left(
     address: str,
     now: float,
 ) -> str:
-    """A new card, its earlier ones for the routine and site off Approvals, and its sign-in work
-    waiting for the user's Continue; in the caller's transaction."""
     site = urlsplit(origin).hostname or origin
     named = routines.find(database, routine) if routine != ATLAS else None
     whose = f" for {named.name}" if named else ""
@@ -194,7 +156,6 @@ def _left(
         "SELECT task_id FROM login_cards WHERE routine=? AND origin=?", (routine, origin)
     ).fetchall():
         execution_cards.hide(database, str(earlier[0]))
-    # Before the card, whose words come with it.
     execution_cards.status_card(database, task.id)
     database.execute(
         "INSERT INTO execution_cards(task_id,routine_id,title,scheduled_at,origin_kind,origin_id,"

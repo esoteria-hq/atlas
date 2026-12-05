@@ -1,11 +1,5 @@
 """Secure Forms (GLOSSARY: Secure Form): what a run asked the user to type into its cloud
-computer's page, and how each form ended. Each waits until the user fills it (Submit), declines it
-(Dismiss), does it on the Screen themselves, or the work it was asked for ends; any of these
-settles it once. The values typed never reach this table: the engine holds them in memory only
-(`approvals.secure_forms`). A login form that settled filled says whether the user saved it to the
-Vault or used it once (`saved`), and which Vault login it went into. A submission's start is kept
-before dispatch, so a lost response or engine restart never permits a second fill; only a known
-refusal clears that claim. An unsettled claimed form is shown as uncertain on the wire."""
+computer's page, and how each form ended."""
 
 import json
 import sqlite3
@@ -19,7 +13,6 @@ from atlas.store.lifecycles import SECURE_FORMS
 from atlas.store.lifecycles import SecureFormState as State
 
 type FieldStatus = Literal["filled", "refused", "missing"]
-# What the user chose for a login they typed: kept in the Vault, or used for this fill only.
 type Saving = Literal["vault", "once"]
 
 
@@ -48,10 +41,8 @@ class SecureForm:
     settled_at: float | None = None
     receipt: tuple[FieldOutcome, ...] = ()
     submitted: bool = False
-    # The page's password rules, word for word, shown on the card.
     password_rules: str = ""
     saved: Saving | None = None
-    # The Vault login the user's values went into, when saved.
     vault_entry: str | None = None
     submission_started_at: float | None = None
 

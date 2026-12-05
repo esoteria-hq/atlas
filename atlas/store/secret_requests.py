@@ -1,7 +1,5 @@
 """Secret requests (GLOSSARY: Secret): what a chat's run asked the user to save for the cloud
-computer's commands, and how each ended. Each waits until the user saves it (Submit), declines it
-(Dismiss), or the work it was asked for ends; any of these settles it once. The value typed never
-reaches this table: it goes straight to `store.cloud_secrets`."""
+computer's commands, and how each ended."""
 
 import sqlite3
 import uuid
@@ -136,8 +134,8 @@ def _request(row: tuple[object, ...]) -> SecretRequest:
 
 
 def forget_unbound(database: sqlite3.Connection) -> None:
-    """Forget every request whose session is gone: the user's Forget everything, after the
-    sessions it takes."""
+    """Forget every request whose session is gone; call it after Forget everything deletes the
+    sessions."""
     with transaction(database):
         database.execute(
             "DELETE FROM secret_requests WHERE session_id NOT IN (SELECT id FROM sessions)"

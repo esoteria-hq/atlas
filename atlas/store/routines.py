@@ -25,20 +25,13 @@ class Routine:
     created_at: float
     max_delay_seconds: int
     revision: int
-    # The trigger as saved (`RoutineTrigger`): {} for a built-in brief. Its timing is also kept in
-    # `schedule`, `timezone` and `next_at`, which the scheduler reads.
+    # The trigger as saved (`RoutineTrigger`): {} for a built-in brief.
     trigger_json: str
-    # The routine's end date: no run starts after it, and it ends then (`routine_recovery.expire`).
     ends_at: float | None
-    # The routine's clock (`timezone`) moves with the rep's time zone; false when the rep named
-    # the zone it keeps.
     follows_rep: bool
-    # Its timing (`Timing`); None for a routine saved before timing, which runs exact.
     timing: str | None = None
     early_minutes: int | None = None
     late_minutes: int | None = None
-    # What it does, said to the user in plain words: what the app shows of it, never the
-    # instruction. None until one is written (`api.routine_descriptions`).
     description: str | None = None
 
     @property
@@ -53,14 +46,13 @@ class Routine:
         )
 
 
-# How far before or after its time a flexible routine's run may start unless it says otherwise.
 DEFAULT_WINDOW_MINUTES = 15
 
 
 @dataclass(frozen=True)
 class Timing:
     """When a routine's run may start around its time: "exact" at it, "flexible" anywhere from
-    `early_minutes` before to `late_minutes` after (`schedules.starts_at`)."""
+    `early_minutes` before to `late_minutes` after."""
 
     kind: Literal["exact", "flexible"]
     early_minutes: int = DEFAULT_WINDOW_MINUTES
@@ -71,32 +63,22 @@ EXACT = Timing("exact")
 FLEXIBLE = Timing("flexible")
 
 
-# A routine converted to four fields runs by its converted instruction until it is next saved
-# (202610291300_a_routine_is_four_fields.sql); `instruction` stays as the release before wrote it.
 _COLUMNS = ",".join(
     "COALESCE(converted_instruction,instruction)" if field == "instruction" else field
     for field in Routine.__dataclass_fields__
 )
 _FINISHED = ",".join("?" * len(TASKS.group("finished")))
-# The closest two runs of one routine may start, so a mistaken schedule, a burst of changes or a
-# run moving its own routine can't run it every minute.
 RUNS_APART_SECONDS = 300
-# How many of a routine's runs its history lists, newest first; these keep their work however old
-# (`finished_work`).
 HISTORY_RUNS = 50
 
-# A routine run's origin, as its routine's maker gives it: a routine the user saved or accepted;
-# a later check Atlas scheduled to finish a task the user asked for; Atlas's own follow-up.
 type RoutineOrigin = Literal["routine", "task_continuation", "atlas_initiated"]
 
 
 @dataclass(frozen=True)
 class MadeBy:
-    """Who made a routine. `origin` "routine": the user (they saved it, or accepted Atlas's
-    proposal). Otherwise Atlas made it (`UpdateRoutine` with a goal, an Open item's check),
-    continuing `continues_task_id`: for "task_continuation" the user's own task it finishes, whose
-    directions and limits its runs keep (the first task, when it was scheduled from a check that
-    was itself one); for "atlas_initiated" the wake-up or check of Atlas's own it follows up."""
+    """Who made a routine: the user for `origin` "routine"; otherwise Atlas, continuing
+    `continues_task_id`: for "task_continuation" the user's own task it finishes, for
+    "atlas_initiated" the wake-up or check of Atlas's own it follows up."""
 
     origin: RoutineOrigin
     continues_task_id: str | None
@@ -128,10 +110,8 @@ def made_by_atlas(
 
 
 def ask_in(database: sqlite3.Connection, routine_id: str, session_id: str) -> None:
-    """In the caller's transaction: the user asked for the routine in the chat `session_id`, which
-    its runs may open for earlier detail (`asked_in`); nothing of what they find is told there.
-    Only one of the user's chats counts (a run's own session or a card's discussion is no chat),
-    and the first chat stays."""
+    """In the caller's transaction: the user asked for the routine in the chat `session_id`. Only
+    one of the user's chats counts, and the first chat stays."""
     marks = ",".join("?" for _ in sessions.LISTED_SOURCES)
     database.execute(
         "UPDATE routines SET chat_session_id=? WHERE id=? AND chat_session_id IS NULL AND "
@@ -142,8 +122,7 @@ def ask_in(database: sqlite3.Connection, routine_id: str, session_id: str) -> No
 
 def asked_in(database: sqlite3.Connection, routine_id: str) -> str | None:
     """The chat the user asked for the routine in (`ask_in`), while it is still there; None for a
-    routine made anywhere else (the Routines page, an Open item's check, a round). A run's first
-    message points to it (`scheduler.first_message`)."""
+    routine made anywhere else."""
     row = database.execute(
         "SELECT r.chat_session_id FROM routines r JOIN sessions s ON s.id=r.chat_session_id "
         "WHERE r.id=?",
@@ -153,10 +132,9 @@ def asked_in(database: sqlite3.Connection, routine_id: str) -> str | None:
 
 
 def trigger(routine: Routine) -> dict[str, object] | None:
-    """The routine's trigger as it stands (`RoutineTrigger`), None for a built-in brief: a
-    one-off's time is its next run while one waits (a run of Atlas's may have moved it), else the
-    time it was saved with; a schedule's zone is the one the user named, none while it follows
-    theirs."""
+    """The routine's trigger as it stands, None for a built-in brief: a one-off's time is its next
+    run while one waits, else the time it was saved with; a schedule's zone is the one the user
+    named, none while it follows theirs."""
     saved: dict[str, object] = json.loads(routine.trigger_json)
     if not saved:
         return None
@@ -170,8 +148,7 @@ def trigger(routine: Routine) -> dict[str, object] | None:
 
 
 def definition(database: sqlite3.Connection, routine: Routine) -> dict[str, object]:
-    """The routine as it stands, as a save of it reads it (`RoutineSaveParams`): what a run is
-    admitted with, and what a change to it starts from."""
+    """The routine as it stands, as a save of it reads it (`RoutineSaveParams`)."""
     return {
         "id": routine.id,
         "expected_revision": routine.revision,
@@ -186,8 +163,8 @@ def definition(database: sqlite3.Connection, routine: Routine) -> dict[str, obje
 def watches_linear_team(
     routine: Routine, connection_id: str, team_id: str, actions: tuple[str, ...]
 ) -> bool:
-    """Whether the routine starts on these kinds of change (`actions`) to the Linear team's
-    issues, through this connection: the binding an admin sets up delivers them."""
+    """Whether the routine starts on these kinds of change (`actions`) to the Linear team's issues,
+    through this connection."""
     trigger = json.loads(routine.trigger_json)
     return (
         trigger.get("kind") == "event"
@@ -213,16 +190,14 @@ def of_task(database: sqlite3.Connection, task_id: str) -> Routine | None:
 
 @dataclass(frozen=True)
 class RunFor:
-    """One run of a routine and what it ran for: the routine and its occurrence, as the scheduler
-    recorded it (`scheduled:<slot>` on its schedule, `manual:…` for the user's Run now, an
-    event's or a fix's otherwise)."""
+    """One run of a routine: `occurrence` is `scheduled:<slot>` on its schedule, `manual:…` for the
+    user's Run now, an event's or a fix's otherwise."""
 
     routine_id: str
     occurrence: str
 
     @property
     def run_now(self) -> bool:
-        """The user pressed Run now: their ask."""
         return self.occurrence.startswith("manual:")
 
 
@@ -276,11 +251,10 @@ def save(
     timing: Timing | None = None,
     description: str | None = None,
 ) -> Routine:
-    """Save the routine (a new one when `routine_id` is new), a further revision of it otherwise.
-    `trigger_json` is its trigger as saved; the scheduler runs it by `schedule` and `next_at`, at
-    `timing`, which a save that gives none keeps (exact for a new routine). A save that gives no
-    `description` keeps the routine's while its instruction stays, and clears it when the
-    instruction changed, so the one shown never describes an instruction it no longer has."""
+    """Save the routine (a new one when `routine_id` is new), a further revision of it otherwise. A
+    save that gives no `timing` keeps the routine's (exact for a new routine); one that gives no
+    `description` keeps it while the instruction stays, and clears it when the instruction
+    changed."""
     routine_id = routine_id or uuid.uuid4().hex
     with transaction(database):
         database.execute(
@@ -299,7 +273,7 @@ def save(
             "timing=COALESCE(excluded.timing,routines.timing),"
             "early_minutes=COALESCE(excluded.early_minutes,routines.early_minutes),"
             "late_minutes=COALESCE(excluded.late_minutes,routines.late_minutes),"
-            # Read against the instruction before this save (SET reads the row as it was).
+            # SQLite's upsert SET reads the row as it was, before this save.
             "description=CASE WHEN excluded.description IS NOT NULL THEN excluded.description "
             "WHEN COALESCE(routines.converted_instruction,routines.instruction)"
             "=excluded.instruction THEN routines.description END,"
@@ -326,7 +300,6 @@ def save(
                 description,
             ),
         )
-        # Its task folder, named once from its first name: a rename keeps it.
         task_folders.of_routine(database, routine_id, name, now=now)
     found = find(database, routine_id)
     assert found is not None
@@ -334,13 +307,8 @@ def save(
 
 
 def _as_the_release_before_reads(trigger_json: str) -> str:
-    """An event trigger in the `requirements_json` shape the release before reads, which also
-    keeps that table's CHECK letting an event routine with no next run stay on; {} for any other.
-    Nothing here reads it (202610291300_a_routine_is_four_fields.sql)."""
     trigger = json.loads(trigger_json)
     if trigger.get("kind") == "github":
-        # A selector no change of that release's matches, so the routine stays on there and
-        # starts nothing.
         selector: dict[str, object] = {
             "source": "github",
             "resource": trigger.get("repo"),
@@ -427,7 +395,7 @@ def last_started(database: sqlite3.Connection, routine_id: str) -> float | None:
 def too_soon(database: sqlite3.Connection, task_id: str, now: float) -> bool:
     """Whether a run a change started waits to begin because the routine's run before it started
     less than `RUNS_APART_SECONDS` ago; meanwhile further changes join it (`attach`). Never a
-    brief's: each of its occurrences is a meeting of its own, as `blocked` has it."""
+    brief's."""
     row = database.execute(
         "SELECT MAX(COALESCE(s.built_at, previous.scheduled_at)) FROM routine_runs own "
         "JOIN tasks t ON t.id=own.task_id "
@@ -494,7 +462,6 @@ def advance(database: sqlite3.Connection, routine_id: str, next_at: float | None
 def keep_clock(
     database: sqlite3.Connection, routine_id: str, timezone: str, next_at: float | None
 ) -> None:
-    """The routine's clock moved to `timezone`, and its next run to `next_at`."""
     with transaction(database):
         database.execute(
             "UPDATE routines SET timezone=?,next_at=? WHERE id=?", (timezone, next_at, routine_id)
@@ -526,9 +493,8 @@ def skipped(database: sqlite3.Connection, routine_id: str) -> list[dict[str, obj
 
 def blocked(database: sqlite3.Connection, task_id: str, *, now: float) -> bool:
     """Whether the routine's ready run `task_id` waits: its routine's Pause or Stop holds it, an
-    earlier run of the routine is unfinished, or another of its runs is at work (a later one,
-    started while this one was stopped and then tried again). A run whose lease ran out at `now`
-    (the engine stopped) is at work no more, so the earlier run goes first."""
+    earlier run of the routine is unfinished, or another of its runs is at work. A run whose lease
+    ran out at `now` is at work no more."""
     requested_brief = database.execute(
         "SELECT 1 FROM briefs b JOIN tasks t ON t.id=b.task_id "
         "WHERE b.task_id=? AND t.trigger<>'event'",
@@ -536,7 +502,6 @@ def blocked(database: sqlite3.Connection, task_id: str, *, now: float) -> bool:
     ).fetchone()
     if routine_states.run_fence(database, task_id) is not None and not requested_brief:
         return True
-    # Each brief occurrence has independent context; an unanswered brief cannot hold later ones.
     if database.execute("SELECT 1 FROM briefs WHERE task_id=?", (task_id,)).fetchone():
         return False
     return (
@@ -555,9 +520,8 @@ def blocked(database: sqlite3.Connection, task_id: str, *, now: float) -> bool:
 
 @dataclass(frozen=True)
 class RunStart:
-    """Why a run started, in Atlas's words ("it was due at …"), and the change that started it
-    (None for none), kept from its admission; `built_at` is when its first message was built,
-    None until it starts."""
+    """Why a run started, in Atlas's words, and the change that started it (None for none);
+    `built_at` is when its first message was built, None until it starts."""
 
     because: str
     what_changed: str | None
@@ -597,13 +561,9 @@ def memory_scope(database: sqlite3.Connection, routine: Routine) -> str:
 
 
 def fails_quietly(database: sqlite3.Connection, task_id: str, now: float) -> bool:
-    """Whether the failed run `task_id` ends quiet in its routine's history, with no card: its
-    routine runs again by itself (a schedule or an app event, on and not past its end date), so
-    nothing waits on the user and its next run reads the failure in routine memory. A run the
-    model answered always does: repairing its routine is the runs' own work. One that failed
-    before the model answered (a watched page or feed unreadable in the free pre-check, a run that
-    couldn't start) is shown once when the run before it failed too and no card of the routine is
-    stuck yet: no run can act on that failure."""
+    """Whether the failed run `task_id` ends quiet in its routine's history, with no card: only when
+    its routine runs again by itself. One that failed before the model answered is shown, once, when
+    the run before it failed too and no card of the routine is stuck yet."""
     routine = of_task(database, task_id)
     if (
         routine is None
@@ -639,8 +599,7 @@ def fails_quietly(database: sqlite3.Connection, task_id: str, now: float) -> boo
 
 
 def finished_run_sessions(database: sqlite3.Connection) -> list[str]:
-    """The sessions of every finished run of a routine but a brief, its Subagents' with it: a
-    run whose work, helpers included, has all finished and has no stuck card to try again."""
+    """The sessions of every finished run of a routine but a brief, its Subagents' with it."""
     rows = database.execute(
         "WITH RECURSIVE family(root,id,session_id,status) AS ("
         "SELECT t.id,t.id,t.session_id,t.status FROM routine_runs r JOIN tasks t ON t.id=r.task_id "
@@ -655,11 +614,8 @@ def finished_run_sessions(database: sqlite3.Connection) -> list[str]:
 
 
 def forget_finished_runs(database: sqlite3.Connection) -> None:
-    """Forget everything: what each finished run of a routine read and saved (its messages and
-    steps, its Subagents' with them) goes, with the change that started it and each that joined
-    it (why it started stays, in Atlas's words). Its session and task stay, as its card, what it
-    delivered and the routine's history are theirs; a run at work or waiting on the user, or yet
-    to begin, keeps its history and its changes, so a card waiting for the user's yes still works
+    """Forget what each finished run of a routine read and saved, with the changes that started or
+    joined it; its session and task stay, and a run not finished keeps everything
     (docs/adr/2026-10-31-forget-everything-takes-atlass-wake-ups.md)."""
     found = [(session_id,) for session_id in finished_run_sessions(database)]
     with transaction(database):
@@ -673,7 +629,6 @@ def forget_finished_runs(database: sqlite3.Connection) -> None:
             "AND task_id IN (SELECT id FROM tasks WHERE session_id=?)",
             found,
         )
-        # Kept without its words: the change's occurrence still keeps it from joining twice.
         database.executemany(
             "UPDATE routine_run_changes SET what_changed='' WHERE what_changed!='' "
             "AND task_id IN (SELECT id FROM tasks WHERE session_id=?)",

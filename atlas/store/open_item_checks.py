@@ -1,8 +1,5 @@
 """The check routines of the release before, one per Open item, switched off since an item's Next
-check started its Wake-up itself (docs/adr/2026-11-15-a-due-next-check-starts-a-wake-up.md): what
-a run of one still in flight reads (its item, `of_routine`, `source_context`, `allowed`), the
-Resume on one (`untracked_item`), its goal kept in step with its item (`align_controls`), and
-Forget everything's deletes. The table and the routines go in a later release."""
+check started its Wake-up itself (docs/adr/2026-11-15-a-due-next-check-starts-a-wake-up.md)."""
 
 import sqlite3
 
@@ -12,7 +9,6 @@ from atlas.store.db import transaction
 from atlas.store.forgetting import Forgetting, Phase, Step
 from atlas.store.lifecycles import ROUTINE_AUTOMATION
 
-# What a check's deleted routine is called once Forget everything forgot its item.
 _FORGOTTEN_CHECK = "A forgotten Open item's check"
 
 
@@ -36,7 +32,6 @@ def of_routine(database: sqlite3.Connection, routine_id: str) -> tuple[str, str 
 
 
 def check_routines(database: sqlite3.Connection) -> list[str]:
-    """The routine of every Open item's check."""
     rows = database.execute("SELECT routine_id FROM open_item_checks ORDER BY routine_id")
     return [str(row[0]) for row in rows]
 
@@ -107,9 +102,6 @@ def source_context(database: sqlite3.Connection, routine_id: str, *, now: float)
 
 
 async def _forget_open_items(forgetting: Forgetting) -> None:
-    """Each check's routine deleted as `routine.delete` does, then every Open item. A deleted
-    check and its runs are kept as routines and their runs are, but with none of its item's words
-    (`_without_its_items_words`)."""
     database = forgetting.database
     checks = check_routines(database)
     for routine_id in checks:
@@ -121,9 +113,6 @@ async def _forget_open_items(forgetting: Forgetting) -> None:
 
 
 def _without_its_items_words(database: sqlite3.Connection, routine_id: str) -> None:
-    """The check's name, instruction and folder, and what it served, came from its item; so did
-    each of its runs' task, card and routine block. What a run delivered stays, as a routine run's
-    does (`routines.forget_finished_runs`)."""
     database.execute(
         "UPDATE routines SET name=?,instruction='',converted_instruction=NULL,"
         "description='' WHERE id=?",
@@ -135,7 +124,6 @@ def _without_its_items_words(database: sqlite3.Connection, routine_id: str) -> N
         (routine_id,),
     )
     database.execute("UPDATE routine_origins SET request='' WHERE routine_id=?", (routine_id,))
-    # The folder's row only: a folder already made on the cloud computer keeps its name.
     database.execute(
         "UPDATE routine_folders SET folder=? WHERE routine_id=?",
         (f"{ROUTINES}/forgotten-check-{routine_id}", routine_id),
@@ -145,7 +133,6 @@ def _without_its_items_words(database: sqlite3.Connection, routine_id: str) -> N
         f"UPDATE tasks SET instruction='',description=? WHERE id IN ({runs})",
         (_FORGOTTEN_CHECK, routine_id),
     )
-    # A run's routine block; its frozen prompt is built again without it after every step.
     database.execute(
         "UPDATE sessions SET instructions=NULL WHERE id IN "
         f"(SELECT session_id FROM tasks WHERE id IN ({runs}))",

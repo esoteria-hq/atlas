@@ -1,6 +1,5 @@
-"""How soon a card that needs the user does (.scratch/proactivity/spec.md; PR #94's ask): now when
-its Open item's deadline is within hours or Atlas gave a specific urgent reason, today when the
-deadline falls in the user's day, otherwise whenever."""
+"""How soon a card that needs the user does: now, today or whenever, by its Open item's deadline
+and any urgent reason Atlas gave."""
 
 import sqlite3
 from datetime import datetime
@@ -10,7 +9,6 @@ from atlas import config
 from atlas.store import execution_cards, notifications, open_items
 
 type Urgency = Literal["now", "today", "whenever"]
-# A deadline this close makes a card "now".
 _SOON = 4 * 3600.0
 
 

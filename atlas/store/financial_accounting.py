@@ -161,10 +161,6 @@ class InPlay(NamedTuple):
     cents: int
 
 
-# The Atlas cards (execution cards) whose own work prepared an approval card carrying finite money
-# (`execution_cards.reviews`, walked up from each approval card: its task's ancestors, and the
-# card a follow-up task belongs to). A helper's draft it withdrew to report back is not one.
-# `up` keeps the approval card each task was walked from, so `_WORK` can name each card's work.
 _DRAFTED_WORK = (
     "up(card,id) AS ("
     "SELECT d.card_id,r.task_id FROM financial_cards d JOIN financial_outcomes o ON "
@@ -177,21 +173,16 @@ _DRAFTED_WORK = (
     "drafted(card) AS (SELECT id FROM up UNION "
     "SELECT execution_id FROM execution_followups WHERE task_id IN (SELECT id FROM up))"
 )
-# The cards set aside: a draft the user dismissed or Atlas withdrew or replaced, a failed one the
-# user was done with, and an Atlas card the user dismissed (or Atlas withdrew).
 _SET_ASIDE = (
     "set_aside(card) AS (SELECT id FROM approvals WHERE status='dismissed' UNION "
     "SELECT card_id FROM failed_card_dismissals UNION "
     "SELECT task_id FROM execution_attention WHERE declined=1)"
 )
-# The cards whose benefit counts (`in_play`).
 _COUNTING = (
     "counting(card,kind,outcome) AS (SELECT c.card_id,c.kind,c.outcome_id FROM financial_cards c "
     "WHERE c.eligible=1 AND c.suppressed=0 AND c.card_id NOT IN (SELECT card FROM set_aside) "
     "AND (c.kind='approval' OR c.card_id NOT IN (SELECT card FROM drafted)))"
 )
-# Each counting card's benefit and, for an approval card a piece of work prepared, that work:
-# `_DRAFTED_WORK`'s walk to its root task, or the Atlas card a follow-up task belongs to.
 _WORK = (
     "SELECT c.outcome,w.work,a.created_at FROM counting c LEFT JOIN approvals a ON a.id=c.card "
     "LEFT JOIN (SELECT up.card,COALESCE(e.execution_id,up.id) AS work FROM up JOIN tasks t ON "
@@ -201,25 +192,10 @@ _WORK = (
 
 
 def in_play(database: sqlite3.Connection) -> dict[str, InPlay]:
-    """The money still in play, by benefit id: every total and every card's in-play figure reads
-    it, so Home's waiting line and its money line never count one deal differently. A benefit is
-    counted once while any card of it counts: an approval card while it may still go or has gone
-    (waiting, sending, sent, unknown, or failed with Try again); the Atlas card of a piece of work
-    only when the work prepared no approval card carrying finite money, because the result it
-    reports is what those approval cards bring about, already counted under them
-    (`2026-10-25-a-draft-and-the-work-that-prepared-it-count-once.md`). A card set aside counts
-    no more: a draft the user dismissed or Atlas withdrew or replaced, a failed one the user was
-    done with, an Atlas card the user dismissed; and a dismissed draft still marks its work as
-    having prepared one, so the work's own figure doesn't count in its place. Approval cards one
-    piece of work prepared, on benefits with the same book, currency and amount in play, count
-    once: the benefit of the earliest card stands for them, and a benefit with a counting card
-    from anywhere else stays counted on its own. A finished goal, an answer and an unknown amount
-    put nothing in play."""
-    # The benefits with a card counting are found in one pass over the cards: financial_cards has
-    # no index by benefit, and a look per benefit took a second on 1,740 (live 2026-11-11).
+    """The money still in play, by benefit id, which every total and card figure reads. A draft
+    and the work that prepared it count once
+    (docs/adr/2026-10-25-a-draft-and-the-work-that-prepared-it-count-once.md)."""
     common = f"WITH RECURSIVE {_DRAFTED_WORK}, {_SET_ASIDE}, {_COUNTING} "
-    # Only the finding's goal_status, read where it is kept (absent, the model's default: active):
-    # parsing every finding for it was most of each look's 20 ms on 400 (ESO-185).
     rows = database.execute(
         f"{common}SELECT o.id,o.book,o.currency,o.aggregate_cents,"
         "COALESCE((SELECT SUM(l.amount_cents) FROM financial_ledger l WHERE l.outcome_id=o.id),0),"
@@ -238,8 +214,6 @@ def in_play(database: sqlite3.Connection) -> dict[str, InPlay]:
 def _once_per_work(
     found: dict[str, InPlay], cards: list[tuple[str, str | None, float | None]]
 ) -> dict[str, InPlay]:
-    """`found` with the benefits one piece of work's approval cards put equally in play counted
-    once (live 2026-11-18: a reply and a Linear comment on one $70,000 pilot made it $140,000)."""
     works: dict[str, dict[str | None, float]] = {}
     for outcome, work, created in cards:
         if outcome in found:
@@ -291,7 +265,6 @@ def _financial_source_proof(database: sqlite3.Connection, session: str, event: R
         refs = read_sources(raw[0]) if raw else ()
         if evidence.source in {"card", "context", "user", "profile"} or not any(
             r.tool
-            # A source kept before its tool was renamed counts as the tool's now.
             and current_name(r.tool)
             not in {
                 "SearchFinancialFindings",

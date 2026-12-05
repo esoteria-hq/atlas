@@ -1,10 +1,5 @@
 """What an undo of a Rolodex change counts as a later change to a file: any difference but in what
-code alone keeps on a page, its top block's `overview` (rewritten from the page's words when the
-app opens it, `api/rolodex_overviews.py`) and its Touches section (rewritten from the envelopes,
-`rolodex_touches`), so code's own upkeep of a page never stands between the user and an undo
-(GLOSSARY.md, History). index.md is shared, each of its lines a page's (`index_lines`): an undo
-puts back or takes out only the lines of the pages its changes changed there, and a later line
-of another page is no change to it. Pure: no files, no git."""
+code alone keeps on a page."""
 
 from collections.abc import Collection, Sequence
 
@@ -14,10 +9,10 @@ from atlas.store.rolodex_top_block import TopBlockProblem, is_page_path, parse_t
 
 
 def changed_by_others(path: str, left: Sequence[str | None], found: Sequence[str | None]) -> bool:
-    """Whether anything but the changes an undo puts back changed the file at `path` since the
-    first of them: `left` is its text as each of them left it, oldest first, and `found` its text
-    as the next of them found it, the last being the file as it stands (None where there is no
-    file). A difference only in what code alone keeps on a page is no change."""
+    """Whether anything but the changes an undo puts back changed the file at `path` since the first
+    of them: `left` is its text as each left it, oldest first, `found` as the next found it, the
+    last being the file as it stands (None: no file). A difference only in what code alone keeps is
+    none."""
     return any(_own_part(path, a) != _own_part(path, b) for a, b in zip(left, found, strict=True))
 
 
@@ -69,7 +64,6 @@ def _own_part(path: str, text: str | None) -> object:
     if text is None or not is_page_path(path):
         return text
     raw, body = split_page(text)
-    # Code joins the Touches section a blank line below the words, whatever they ended with.
     words = (touch_section.split(body)[0] if touch_section.has_touches(path) else body).rstrip()
     try:
         fields = parse_top_block(text, path).fields

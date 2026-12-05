@@ -1,7 +1,4 @@
-"""What Atlas suggests the user ask on a page, in the user's words: up to three asks, each a short
-label said over the window, the whole question it asks and the page-ask icon it leads with; and
-those Atlas wrote for a page, kept by the page's key until what it shows changes. No network and
-no model."""
+"""What Atlas suggests the user ask on a page, in the user's words."""
 
 import json
 import sqlite3
@@ -11,7 +8,6 @@ from typing import Literal, cast, get_args
 from atlas.store.db import transaction
 from atlas.store.forgetting import Phase, Step
 
-# The page-ask icons a suggestion may lead with (desktop `components/icon.tsx`).
 type SuggestionIcon = Literal[
     "chat",
     "mail",
@@ -30,13 +26,9 @@ type SuggestionIcon = Literal[
 ]
 ICONS = cast(tuple[SuggestionIcon, ...], get_args(SuggestionIcon.__value__))
 MOST = 3
-# A label is said over the window and drawn in a line of suggestions (desktop `CHIP_CHARS`).
 LABEL_CHARS = 40
 _ASK_CHARS = 500
-# Kept suggestions older than this are cleared as new ones are kept.
 _KEPT_FOR = 30 * 86400
-# A card's own words: said over the window, a say phrase with the same words would beat the lit
-# card's verb (GLOSSARY: Say phrase), so no suggestion is labelled one.
 _CARD_WORDS = frozenset(
     {
         "yes",
@@ -71,9 +63,8 @@ class Suggestion:
 
 
 def suggestions(answer: object, most: int = MOST) -> list[Suggestion]:
-    """The asks in a model's answer that can be shown: each with a label and a question, its
-    label cut to one short line, an icon outside the set read as a question, each once by its
-    words and by its label, none labelled with a card's own word; `most` at most."""
+    """The asks in a model's answer that can be shown, each once, none labelled with a card's own
+    word; `most` at most."""
     kept: list[Suggestion] = []
     seen: set[str] = set()
     for item in cast(list[object], answer) if isinstance(answer, list) else []:
@@ -96,10 +87,8 @@ def suggestions(answer: object, most: int = MOST) -> list[Suggestion]:
 
 
 def cut_label(words: str, chars: int) -> str:
-    """`words` within `chars`, an ellipsis included: cut after the last whole word that fits, as a
-    label is said aloud as shown (live 2026-11-25 "Compare tightened NDA with 5 May agreem…"); a
-    word so long the whole words before it would leave the line half empty ("A…") is cut where it
-    must be."""
+    """`words` within `chars`, an ellipsis included, cut after the last whole word that fits unless
+    that leaves the line half empty."""
     if len(words) <= chars:
         return words
     room = words[: chars - 1]
@@ -108,7 +97,6 @@ def cut_label(words: str, chars: int) -> str:
 
 
 def is_card_word(words: str) -> bool:
-    """Whether `words`, said, are a card's own word, which no suggestion may be."""
     return said(words) in _CARD_WORDS
 
 
@@ -158,8 +146,6 @@ def keep(database: sqlite3.Connection, key: str, asks: list[Suggestion], *, now:
 
 
 def forget_all(database: sqlite3.Connection) -> None:
-    """Forget every page's suggestions, which name the people the page shows: the user's Forget
-    everything. A page asks again on its next visit."""
     with transaction(database):
         database.execute("DELETE FROM page_suggestions")
 

@@ -1,22 +1,5 @@
 """The coding jobs a task launched (`tools.coding_agent`), followed until a run of its chat has
-been told how each ended, as background commands are (`store.background_commands`): what is told
-comes from the job's receipt, read by its id, so it survives the engine restarting or losing the
-cloud computer meanwhile. A task waits on them (`WAIT`) when its run answers before they end and is
-woken when one ends. Only the user's Stop ends following a job: a job is read until it ends
-whatever became of the turn that launched it, and the end of one whose turn is over (it answered,
-failed or was cut short; or it was a job the user allowed on its card) is handed to the chat
-(`ends_unheard`, `handed_over`). A job keeps the task its place knows it by (`runs_as`: the one
-that launched it, or that took it over with a follow-up), which every ask of the cloud computer
-names, apart from the task told its end (`task_id`), which a hand-over moves. A follow-up to a job
-that ended follows it again for the task that sent it, whose run is told the new end in place of
-the first (`followed_up`). A job's model relay tokens are renewed each time a read shows it working,
-a lapsed one included, and end with it. The user's Stop drops what is still untold and ends the
-tokens of every job of the stopped tasks; the chat's Stop does so for every job the chat launched
-that hasn't ended (`stop_unfinished_in`), and a Stop that came while a launch waited, for that job
-(`stopped`). Each job dropped before it ended owes a Stop where it runs, on the cloud computer or
-the user's Mac, until one lands (`stops_due`, `stop_sent`). A job on the user's Mac keeps the
-Device it runs on, which alone tells its end. Each change to how a job stands goes to the one
-listener installed (`show_changes_with`: its card in the chat)."""
+been told how each ended."""
 
 import json
 import re
@@ -33,38 +16,26 @@ from atlas.store.db import transaction
 from atlas.store.notifications import record as record_notice
 from atlas.text_security import redact
 
-# The wait of a task whose run ended while a coding job it launched was still working.
 WAIT: Final = "coding-job"
-# How the line telling a run of a job's end begins (`harness.coding_job_news.take`), so a turn
-# that heard it can be told from one that only names the chat's jobs (`tools.coding_job_mentions`).
 NEWS_LEAD: Final = "[Coding job “"
 
 
 def news_names(job_id: str) -> str:
-    """How that line names its job, after its title, so a turn's closing words can show the card
-    of each job it heard of (`tools.coding_job_mentions.jobs_worked_on`)."""
     return f"(job_id {job_id},"
 
 
-# How much of a coding agent's summary is kept to tell.
 SUMMARY_KEPT = 4000
-# The task a job's place knows it by; a job kept before it was named runs as its task.
 _RUNS_AS = "COALESCE(runs_as,task_id)"
-# A Repository as GitHub names it; anything else a job's `repo` holds is a new project's folder.
 _REPOSITORY = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
-# What started a task's run of a job: its session's source (chat, routine, ...), by the task's id.
 _STARTED_BY = "(SELECT s.source FROM tasks t JOIN sessions s ON s.id=t.session_id WHERE t.id=?)"
 
 
 def _untold(of: str = "") -> str:
-    """The condition on a row (`of` its table's alias and a dot) that holds an end untold."""
     return f"{of}dropped=0 AND {of}outcome IS NOT NULL AND {of}outcome_told=0"
 
 
 @dataclass(frozen=True)
 class Job:
-    """A coding job as the engine keeps it, with its result once read."""
-
     job_id: str
     task_id: str
     agent: CodingAgentName
@@ -74,8 +45,6 @@ class Job:
     work_branch: str | None
     started_at: float
     result: Result | None
-    # The launch step it came from, and how it stands as last read: waiting its turn, starting,
-    # working, how it ended, or stopped once its task was.
     tool_call_id: str = ""
     state: str = "starting"
     # The user's Mac it runs on (`place` mac), by its Device id; None on the cloud computer.
@@ -83,21 +52,14 @@ class Job:
     # When it was archived (kept from lists) and deleted (gone from every list); None if not.
     archived_at: float | None = None
     deleted_at: float | None = None
-    # What it changed as last read while it works (its end's own counts once it ended).
     changes: Changes | None = None
-    # The model the user asked for, and the names of the user's secrets set for each run.
     model: str | None = None
     secret_names: tuple[str, ...] = ()
-    # How many runs it has had, what started the latest (the session's source: chat, a routine's
-    # run, a Wake-up, the Coordinator), and how many runs in a row no chat started.
     runs: int = 1
     run_by: str | None = None
     unattended_runs: int = 0
-    # The task its place knows it by (the cloud computer's owner of the job); `task_id` until a
-    # hand-over moves the telling of its end to a later turn. A job just launched runs as its task.
     runs_as: str = ""
-    # The Project folder on the user's Mac it works in a side copy of (`~/…`); its `repo` is then
-    # the project's name. None for a job in a Repository or a new project.
+    # The Project folder on the user's Mac it works in a side copy of; None for any other job.
     folder: str | None = None
 
     def __post_init__(self) -> None:
@@ -112,8 +74,7 @@ class Job:
     def project(self) -> str:
         """Where its work is, as the user may be told it: its Repository, the user's Project
         folder whose side copy it works in, or a new project on the user's Mac or the cloud
-        computer, never the folder it works in (ticket 31: the folder's path and the job's id
-        reached messages)."""
+        computer; never the folder it works in."""
         if self.folder is not None:
             return f"the project {self.repo} on the user's Mac ({self.folder})"
         if _REPOSITORY.match(self.repo):
@@ -149,9 +110,6 @@ def _changed(database: sqlite3.Connection, job_ids: list[str]) -> None:
 
 @dataclass(frozen=True)
 class Followed:
-    """A job still working as far as the engine knows, with who may read its receipt: the task
-    it runs as."""
-
     job_id: str
     agent: CodingAgentName
     task_id: str
@@ -204,12 +162,8 @@ def followed_up(
     database: sqlite3.Connection, job_id: str, *, task_id: str, give_up_at: float
 ) -> None:
     """A follow-up to a job whose turn ended set it working again for `task_id`, the task that
-    sent it (the one that launched it, or a later one of its chat that took it over), which its
-    place now knows it by too: it is followed again until that task's run is told how the
-    follow-up ended, which replaces the end kept before. The user's Stop no longer holds it, as
-    the follow-up is the run's own new ask. It is the job's next run, started by `task_id`'s
-    session; a run no chat started adds to the runs in a row nobody watched, a chat's ends that
-    streak."""
+    sent it, which its place now knows it by too: it is followed again until that task's run is
+    told how the follow-up ended. The user's Stop no longer holds it."""
     with transaction(database):
         database.execute(
             "UPDATE coding_jobs SET task_id=?, runs_as=?, outcome=NULL, outcome_told=0, dropped=0,"
@@ -228,8 +182,6 @@ def find(database: sqlite3.Connection, job_id: str) -> Job | None:
     return rows[0] if rows else None
 
 
-# A job a session's runs may follow: one launched in it, or, when the session is a routine's run,
-# by any run of that routine (its next run follows up the job an earlier one launched).
 _HERE = (
     "(task_id IN (SELECT id FROM tasks WHERE session_id=:session) OR task_id IN (SELECT task_id"
     " FROM routine_runs WHERE routine_id IN (SELECT r.routine_id FROM routine_runs r JOIN tasks t"
@@ -237,7 +189,6 @@ _HERE = (
 )
 
 
-# A job this session has as its own: one launched here (`_HERE`) or adopted by watching it.
 _MINE = (
     f"({_HERE} OR job_id IN (SELECT job_id FROM coding_job_watches WHERE session_id=:session"
     " AND adopted=1))"
@@ -245,8 +196,6 @@ _MINE = (
 
 
 def launched_in(database: sqlite3.Connection, session_id: str) -> list[Job]:
-    """The jobs runs of this session launched, oldest first; for a routine's run, those every run
-    of its routine launched. A deleted one is left out."""
     return _jobs(
         database,
         f"WHERE deleted_at IS NULL AND {_HERE} ORDER BY started_at",
@@ -327,14 +276,12 @@ def with_pull_request(database: sqlite3.Connection, url: str) -> list[Job]:
 
 
 def retitle(database: sqlite3.Connection, job_id: str, title: str) -> None:
-    """Rename: the job's title, used verbatim wherever it shows."""
     with transaction(database):
         database.execute("UPDATE coding_jobs SET title=? WHERE job_id=?", (title, job_id))
     _changed(database, [job_id])
 
 
 def published(database: sqlite3.Connection, job_id: str, full_name: str) -> None:
-    """A new project's repository is now the Repository `full_name` on the user's GitHub."""
     with transaction(database):
         database.execute("UPDATE coding_jobs SET repo=? WHERE job_id=?", (full_name, job_id))
     _changed(database, [job_id])
@@ -366,9 +313,6 @@ def deleted(database: sqlite3.Connection, job_id: str, *, now: float) -> None:
 
 @dataclass(frozen=True)
 class Watch:
-    """A chat watching a job it didn't launch: told of the run going on when it began (`adopted`
-    False), or of every later run too."""
-
     job_id: str
     session_id: str
     adopted: bool
@@ -413,7 +357,6 @@ def watching(database: sqlite3.Connection, job_id: str, session_id: str) -> Watc
     return Watch(job_id, session_id, bool(row[0])) if row else None
 
 
-# A watch with a run's end it hasn't been told, of a job whose run isn't this chat's own.
 _WATCH_UNTOLD = (
     "w.told_runs<j.runs AND j.outcome IS NOT NULL AND j.deleted_at IS NULL"
     " AND j.task_id NOT IN (SELECT id FROM tasks WHERE session_id=w.session_id)"
@@ -458,9 +401,8 @@ def every(database: sqlite3.Connection) -> list[Job]:
 
 def following(database: sqlite3.Connection) -> list[Followed]:
     """The jobs on the cloud computer whose end hasn't been read and that no Stop dropped, each
-    with the task it runs as, whatever became of the turn that launched it: the end of one whose
-    turn is over goes to the chat (`ends_unheard`). A job on the user's Mac is told by the Mac
-    instead."""
+    with the task it runs as, whatever became of the turn that launched it. A job on the user's
+    Mac is told by the Mac instead."""
     rows = database.execute(
         "SELECT j.job_id,j.agent,t.id,t.session_id,t.trigger,t.epoch,j.give_up_at "
         f"FROM coding_jobs j JOIN tasks t ON t.id={_RUNS_AS} "
@@ -483,8 +425,7 @@ def stops_due(database: sqlite3.Connection, *, now: float) -> list[Job]:
 
 def renew_on_the_mac(database: sqlite3.Connection, devices: frozenset[str], *, now: float) -> None:
     """Renew the model relay tokens of each job still running on one of the user's Macs on the
-    line (`devices`, by Device id): the Mac tells only a job's end, so its being there is what
-    shows the job may still work."""
+    line (`devices`, by Device id)."""
     rows = database.execute(
         "SELECT job_id,device_id FROM coding_jobs WHERE place='mac' AND dropped=0 "
         "AND outcome IS NULL",
@@ -495,8 +436,7 @@ def renew_on_the_mac(database: sqlite3.Connection, devices: frozenset[str], *, n
 
 def waiting_on_the_mac(database: sqlite3.Connection, devices: frozenset[str]) -> list[Job]:
     """The jobs last read waiting their turn on one of the user's Macs on the line (`devices`, by
-    Device id), oldest first: the Mac tells only a job's end, so the engine reads when one
-    starts."""
+    Device id), oldest first."""
     found = _jobs(
         database,
         "WHERE place='mac' AND dropped=0 AND outcome IS NULL AND state='waiting' "
@@ -541,7 +481,6 @@ def mac_pull_requests_unchecked(database: sqlite3.Connection) -> list[Job]:
 
 
 def pr_checked(database: sqlite3.Connection, job_id: str, url: str) -> None:
-    """The Mac job's pull request at `url` was looked for on GitHub, kept or not."""
     with transaction(database):
         database.execute("UPDATE coding_jobs SET pr_checked=? WHERE job_id=?", (url, job_id))
 
@@ -553,7 +492,6 @@ def handed_over(database: sqlite3.Connection, job_id: str, *, task_id: str) -> N
 
 
 def stop_sent(database: sqlite3.Connection, job_id: str) -> None:
-    """Where the job runs ended it after its task's Stop (or no longer has it)."""
     with transaction(database):
         database.execute("UPDATE coding_jobs SET stop_sent=1 WHERE job_id=?", (job_id,))
 
@@ -640,10 +578,9 @@ def drop(database: sqlite3.Connection, task_ids: list[str], *, now: float) -> No
 
 
 def stop_unfinished_in(database: sqlite3.Connection, session_id: str, *, now: float) -> list[Job]:
-    """The chat's Stop: every job a run of this session launched that hasn't ended, its own turn
-    completed or not, is dropped as `drop` drops a stopped task's (nothing told, tokens ended,
-    shown stopped). Returns those jobs as they stood, oldest first; each owes its Stop where it
-    runs (`stops_due`)."""
+    """The chat's Stop: every job a run of this session launched that hasn't ended is dropped as
+    `drop` drops a stopped task's. Returns those jobs as they stood, oldest first; each owes its
+    Stop where it runs (`stops_due`)."""
     with transaction(database):
         jobs = _jobs(
             database,
@@ -666,10 +603,9 @@ def stopped(database: sqlite3.Connection, job_id: str, *, now: float) -> None:
 
 
 def stopped_on_its_card(database: sqlite3.Connection, job_id: str, *, now: float) -> None:
-    """The user pressed Stop on the job's card, which shows them its end: an end it brings as
-    stopped (now or later) is kept as told and wakes no run, and the turn that launched it stops
-    waiting once nothing else it awaits is left. An end that came as done before the Stop landed is
-    news."""
+    """The user pressed Stop on the job's card: an end it brings as stopped (now or later) is kept
+    as told and wakes no run, and the turn that launched it stops waiting once nothing else it
+    awaits is left. An end that came as done before the Stop landed is news."""
     with transaction(database):
         database.execute("UPDATE coding_jobs SET stopped_on_card=1 WHERE job_id=?", (job_id,))
         _told_if_stopped_on_card(database, job_id, now=now)
@@ -698,7 +634,6 @@ def _drop_one(database: sqlite3.Connection, job_id: str, *, now: float) -> None:
 
 
 def _observe(database: sqlite3.Connection, job_id: str, result: Result, *, now: float) -> bool:
-    """Keep what the read shows; whether how the job stands changed."""
     changed = database.execute(
         "UPDATE coding_jobs SET state=? WHERE job_id=? AND dropped=0 AND outcome IS NULL "
         "AND state<>?",

@@ -1,16 +1,4 @@
-"""The work no lesson may apply to (.scratch/proactivity-lessons/spec.md: a lesson is never about a
-buyer, money, a deadline, or something the user asked Atlas to watch), read from what the store
-keeps: the cards of the Cards log, for the Lessons review's code to refuse an edit citing one
-(`lesson_rules.judged`), and the work of an Atlas card, which never comes quietly however a lesson
-or the Quiet level reads (`of_work`, `card_arrival`). The model is told the same, and wrote
-"Draft replies to dana@northwind.io: keep bringing them quietly" anyway (live 2026-11-19), so code
-checks it:
-
-- the Decision model was sure the change that started the card's work is a buyer's, about money,
-  or one the user asked to be told of (its score at least `sure`, the bar a yes must reach to lift
-  a stop, `config.DecisionModel.sure`);
-- the card's Open item has a deadline;
-- or the user's own work opened that Open item: they asked Atlas to watch it."""
+"""The work no lesson may apply to, read from what the store keeps."""
 
 import json
 import sqlite3
@@ -21,7 +9,6 @@ from atlas.store import action_reviews, execution_cards, open_items, tasks, wake
 from atlas.store.cards_log import Line
 from atlas.store.lesson_rules import Never
 
-# The Decision model's yes questions that mark a change no lesson may rest on, in the order read.
 _SCORED: tuple[tuple[str, Never], ...] = (
     ("buyer", "buyer"),
     ("money", "money"),
@@ -30,7 +17,6 @@ _SCORED: tuple[tuple[str, Never], ...] = (
 
 
 def never(database: sqlite3.Connection, lines: Sequence[Line], *, sure: float) -> dict[str, Never]:
-    """Each card of `lines` no lesson may rest on, by its id, with why."""
     found: dict[str, Never] = {}
     for line in lines:
         if line.card_id is None:
@@ -42,9 +28,7 @@ def never(database: sqlite3.Connection, lines: Sequence[Line], *, sure: float) -
 
 
 def of_work(database: sqlite3.Connection, card_id: str, *, sure: float) -> Never | None:
-    """Why no lesson may apply to the work of the Atlas card `card_id`, as `never` reads a line of
-    it: the change that started it (the row its card names, else the first one admitted, as the
-    Cards log finds it) and its Open item. None for marginal work."""
+    """None for marginal work."""
     card = execution_cards.find(database, card_id)
     if card is None:
         return None
@@ -71,8 +55,6 @@ def _scored(database: sqlite3.Connection, row_id: str | None, sure: float) -> Ne
 
 
 def _on_item(database: sqlite3.Connection, card_id: str) -> Never | None:
-    """Why the card's Open item keeps it from any lesson: a deadline, or the user's own work
-    opened it."""
     task_id = card_id if execution_cards.find(database, card_id) else None
     if task_id is None and (task := action_reviews.task_for(database, card_id)) is not None:
         task_id = task.id

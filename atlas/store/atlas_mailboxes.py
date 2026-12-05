@@ -1,29 +1,5 @@
-"""Atlas mailboxes (Glossary: Atlas mailbox): each order a paid Sales quote made of them
-(`atlas_mailbox_orders`, at most one a quote, so a quote never orders twice) and each mailbox it
-bought (`atlas_mailboxes`), with its address, domain, order, the months paid for, when they end
-and its state: ordered, ready (a sending account that is active, its warm-up running and its
-setup done), ending or ended. They are
-the Atlas balance's records, not the chat's: deleting the chat the quote was paid in deletes
-neither (`202610161200_…`), and an order keeps its quote's lines to be charged within.
-
-An order is `asking` while Atlas asks the supplier, then `placed` (its mailboxes recorded and what
-they cost kept with it), `failed` (nothing bought, nothing charged) or `unknown`: its answer was
-lost, so nobody knows whether it was placed. An unknown order keeps its quote's hold
-(`unsettled`) and is looked for among the supplier's orders (`due`, from `look_at`), each look
-that lacks it counted (`absent`), before it is ever asked again (`ask_again`), never ordered
-twice. At start, orders the last process was still asking are unknown (`settle_interrupted`), and
-so is the order of a quote it paid without beginning one (`recovered`, never asked yet). Only an
-order still in flight (asking or unknown) moves to placed, unknown or failed, so a placed one is
-never asked or charged again. A placed order's mailboxes are getting ready until each one is
-`ready` (`ready`); meanwhile the order's `look_at` says when they are next looked at
-(`getting_ready`), and none is kept once every one is ready. Slow to get ready, the rep is told
-once (`told_not_ready`).
-
-A placed order is followed to its end by a job of its own (`RENEWAL_JOB`, `job_of`), first due
-`RENEW_BEFORE` its mailboxes end. A paid renewal moves their end on (`renewed`). Left unrenewed,
-they are `ending` from their end date (`ending`: no longer sending, being ended at the supplier)
-and then `ended` (`ended`). Only an ordered or ready mailbox is the rep's to send from (`LIVE`,
-`owned`); an ending or ended one never counts as ready."""
+"""Atlas mailboxes (Glossary: Atlas mailbox): each order a paid Sales quote made of them and each
+mailbox it bought."""
 
 import json
 import sqlite3
@@ -37,13 +13,9 @@ from atlas.store.db import transaction
 from atlas.store.lifecycles import ATLAS_MAILBOX_ORDERS, ATLAS_MAILBOXES, MailboxState
 from atlas.store.lifecycles import MailboxOrderState as OrderState
 
-# The states of a mailbox that is still the rep's to send from: bought, getting ready or ready.
 LIVE: tuple[MailboxState, ...] = ATLAS_MAILBOXES.group("live")
-# The job each placed order has of its own, which follows its mailboxes to their end, first due
-# this long before they end (when Atlas offers to renew them), in seconds.
 RENEWAL_JOB = "atlas_mailboxes.renewal"
 RENEW_BEFORE = 7 * 24 * 3600.0
-# How soon a failed run of it is tried again, doubling for each failure in a row.
 _RENEWAL_RETRY = 600.0
 
 
@@ -51,24 +23,17 @@ _RENEWAL_RETRY = 600.0
 class Order:
     id: str
     quote_id: str
-    # The Atlas-supplied connection it was ordered in.
     connection_id: str
     domains: tuple[str, ...]
     months: int
     state: OrderState
     attempts: int
-    # Unix seconds: when it was first asked, and when an unknown one is next looked for (a placed
-    # one's mailboxes, while any is getting ready).
     asked_at: float
     look_at: float | None
     problem: str | None
-    # Once placed: what its mailboxes and its domains were charged, in millionths of a dollar.
     mailboxes_charged: int | None
     domains_charged: int | None
-    # Its quote's lines as priced (the card's `lines`), which what it bought is charged within,
-    # kept with it so the card's chat can go; None for an order begun before they were kept.
     lines: list[dict[str, object]] | None = None
-    # Whether the rep was told its mailboxes are slow to get ready (`told_not_ready`).
     told_not_ready: bool = False
 
 
@@ -78,10 +43,8 @@ class AtlasMailbox:
     domain: str
     order_id: str
     months: int
-    # Unix seconds: the end of the months paid for.
     ends_at: float
     state: MailboxState
-    # Whether its sending account carries the rep's name.
     named: bool
 
 
@@ -102,8 +65,7 @@ def begin(
     lines: list[dict[str, object]],
     at: float,
 ) -> Order | None:
-    """The quote's order, asking now, keeping the quote's `lines`; None, adding nothing, when the
-    quote has ordered already."""
+    """None, adding nothing, when the quote has ordered already."""
     with transaction(database):
         added = database.execute(
             "INSERT INTO atlas_mailbox_orders (id, quote_id, connection_id, domains, months, state,"
@@ -139,11 +101,8 @@ def placed(
     domains_charged: int,
     look_at: float,
 ) -> bool:
-    """The order went through: each (address, domain) bought, ordered and not yet sending, for
-    the order's months, ending `ends_at`; their readiness is looked at from `look_at`, and their
-    end followed by the order's own job from `RENEW_BEFORE` it. False, changing nothing, for an
-    order no longer in flight (placed already, or failed), so what it cost is charged once: in
-    the caller's transaction, only when this is True."""
+    """False, changing nothing, for an order no longer in flight, so what it cost is charged
+    once: in the caller's transaction, only when this is True."""
     with transaction(database):
         (months,) = database.execute(
             "SELECT months FROM atlas_mailbox_orders WHERE id = ?", (order_id,)
@@ -172,8 +131,7 @@ def placed(
 
 
 def failed(database: sqlite3.Connection, order_id: str, problem: str) -> None:
-    """Nothing was bought; `problem` says why, in the rep's words. An order placed already stays
-    placed."""
+    """An order placed already stays placed."""
     with transaction(database):
         database.execute(
             "UPDATE atlas_mailbox_orders SET state = 'failed', look_at = NULL, problem = ?"
@@ -183,8 +141,7 @@ def failed(database: sqlite3.Connection, order_id: str, problem: str) -> None:
 
 
 def unknown(database: sqlite3.Connection, order_id: str, *, look_at: float) -> bool:
-    """The order's answer was lost: it is looked for among the supplier's orders from `look_at`.
-    False, changing nothing, for an order no longer in flight (placed or failed)."""
+    """False, changing nothing, for an order no longer in flight (placed or failed)."""
     with transaction(database):
         return bool(
             database.execute(
@@ -205,9 +162,8 @@ def recovered(
     lines: list[dict[str, object]],
     at: float,
 ) -> bool:
-    """The paid quote's order, which the last process never began (it stopped between Pay and
-    the order): unknown, never asked yet, looked for at once among the supplier's orders before
-    it is asked. False, adding nothing, when the quote has ordered already."""
+    """For a paid quote whose order the last process never began: unknown, never asked yet.
+    False, adding nothing, when the quote has ordered already."""
     with transaction(database):
         return bool(
             database.execute(
@@ -228,8 +184,7 @@ def recovered(
 
 
 def absent(database: sqlite3.Connection, order_id: str, *, look_at: float) -> int:
-    """A look among the supplier's orders lacked the unknown order: it is looked for again from
-    `look_at`. How many looks in a row have lacked it; 0, changing nothing, for an order no longer
+    """How many looks in a row have lacked it; 0, changing nothing, for an order no longer
     unknown."""
     with transaction(database):
         database.execute(
@@ -245,8 +200,7 @@ def absent(database: sqlite3.Connection, order_id: str, *, look_at: float) -> in
 
 
 def ask_again(database: sqlite3.Connection, order_id: str) -> Order | None:
-    """The unknown order, proven absent among the supplier's orders, is asking again, its looks
-    counted afresh; None, changing nothing, when it is no longer unknown."""
+    """None, changing nothing, when it is no longer unknown."""
     with transaction(database):
         changed = database.execute(
             "UPDATE atlas_mailbox_orders SET state = 'asking', attempts = attempts + 1,"
@@ -260,7 +214,6 @@ def ask_again(database: sqlite3.Connection, order_id: str) -> Order | None:
 
 
 def due(database: sqlite3.Connection, now: float) -> list[Order]:
-    """The unknown orders to look for now, oldest first."""
     rows = database.execute(
         f"SELECT {_ORDER} FROM atlas_mailbox_orders WHERE state = 'unknown' AND look_at <= ?"
         " ORDER BY asked_at, rowid",
@@ -270,7 +223,7 @@ def due(database: sqlite3.Connection, now: float) -> list[Order]:
 
 
 def unsettled(database: sqlite3.Connection, quote_id: str) -> bool:
-    """Whether the quote's order is still asking, or unknown: its hold stays until it isn't."""
+    """The quote's hold stays while this is True."""
     row = database.execute(
         "SELECT 1 FROM atlas_mailbox_orders WHERE quote_id = ?"
         f" AND state IN {ATLAS_MAILBOX_ORDERS.sql('in_flight')}",
@@ -280,8 +233,7 @@ def unsettled(database: sqlite3.Connection, quote_id: str) -> bool:
 
 
 def settle_interrupted(database: sqlite3.Connection, *, look_at: float) -> None:
-    """At start: the orders the last process was still asking are unknown, looked for from
-    `look_at`."""
+    """At start: orders the last process was still asking become unknown."""
     with transaction(database):
         database.execute(
             "UPDATE atlas_mailbox_orders SET state = 'unknown', look_at = ? WHERE state = 'asking'",
@@ -290,7 +242,6 @@ def settle_interrupted(database: sqlite3.Connection, *, look_at: float) -> None:
 
 
 def mailboxes(database: sqlite3.Connection, order_id: str | None = None) -> list[AtlasMailbox]:
-    """Every Atlas mailbox (or the order's), the soonest to end first."""
     rows = database.execute(
         f"SELECT {_MAILBOX} FROM atlas_mailboxes WHERE ? IS NULL OR order_id = ?"
         " ORDER BY ends_at, address",
@@ -305,8 +256,7 @@ def mailboxes(database: sqlite3.Connection, order_id: str | None = None) -> list
 
 
 def ready(database: sqlite3.Connection, addresses: list[str]) -> None:
-    """Each of these mailboxes can send now; an order none of whose mailboxes is getting ready
-    any more is looked at no more."""
+    """An order with no mailbox still getting ready is looked at no more."""
     with transaction(database):
         database.executemany(
             "UPDATE atlas_mailboxes SET state = 'ready' WHERE address = ? AND state = 'ordered'",
@@ -320,8 +270,6 @@ def ready(database: sqlite3.Connection, addresses: list[str]) -> None:
 
 
 def getting_ready(database: sqlite3.Connection, now: float) -> list[Order]:
-    """The placed orders with a mailbox still getting ready whose look is due now, oldest
-    first."""
     rows = database.execute(
         f"SELECT {_ORDER} FROM atlas_mailbox_orders o WHERE state = 'placed' AND look_at <= ?"
         " AND EXISTS (SELECT 1 FROM atlas_mailboxes m WHERE m.order_id = o.id"
@@ -332,7 +280,6 @@ def getting_ready(database: sqlite3.Connection, now: float) -> list[Order]:
 
 
 def look_ready_at(database: sqlite3.Connection, order_id: str, at: float) -> None:
-    """The placed order's mailboxes, some still getting ready, are next looked at `at`."""
     with transaction(database):
         database.execute(
             "UPDATE atlas_mailbox_orders SET look_at = ? WHERE id = ? AND state = 'placed'",
@@ -341,9 +288,8 @@ def look_ready_at(database: sqlite3.Connection, order_id: str, at: float) -> Non
 
 
 def told_not_ready(database: sqlite3.Connection, order_id: str, *, at: float) -> bool:
-    """The rep is told now that the order's mailboxes are slow to get ready; False, changing
-    nothing, once they were told, so they are told once. The caller holds the transaction they are
-    told in."""
+    """False, changing nothing, once told, so the user is told once. The caller holds the
+    transaction they are told in."""
     with transaction(database):
         return bool(
             database.execute(
@@ -356,8 +302,6 @@ def told_not_ready(database: sqlite3.Connection, order_id: str, *, at: float) ->
 
 @dataclass(frozen=True)
 class Readiness:
-    """How many of a quote's Atlas mailboxes are ready to send, of how many it bought."""
-
     ready: int
     of: int
 
@@ -367,8 +311,7 @@ class Readiness:
 
 
 def readiness(database: sqlite3.Connection) -> dict[str, Readiness]:
-    """For each quote whose order was placed and whose mailboxes haven't ended, how many of them
-    are ready (none still getting ready once `every` one is)."""
+    """Only quotes whose order was placed and whose mailboxes haven't ended."""
     rows = database.execute(
         "SELECT o.quote_id, sum(m.state = 'ready'), count(*) FROM atlas_mailbox_orders o"
         " JOIN atlas_mailboxes m ON m.order_id = o.id WHERE o.state = 'placed'"
@@ -378,18 +321,15 @@ def readiness(database: sqlite3.Connection) -> dict[str, Readiness]:
 
 
 def named(database: sqlite3.Connection, address: str) -> None:
-    """The mailbox's sending account now carries the rep's name."""
     with transaction(database):
         database.execute("UPDATE atlas_mailboxes SET named = 1 WHERE address = ?", (address,))
 
 
 def job_of(order_id: str) -> str:
-    """The id of the order's own job, which follows its mailboxes to their end."""
     return f"{RENEWAL_JOB}:{order_id}"
 
 
 def order_in(job_id: str) -> str:
-    """The order whose job `job_id` is."""
     return job_id.removeprefix(f"{RENEWAL_JOB}:")
 
 
@@ -401,14 +341,12 @@ def find_order(database: sqlite3.Connection, order_id: str) -> Order | None:
 
 
 def of_addresses(database: sqlite3.Connection, addresses: Collection[str]) -> list[AtlasMailbox]:
-    """Those of `addresses` that are Atlas mailboxes, the soonest to end first."""
     wanted = {address.casefold() for address in addresses}
     return [mailbox for mailbox in mailboxes(database) if mailbox.address.casefold() in wanted]
 
 
 def owned(database: sqlite3.Connection, connection_id: str) -> list[AtlasMailbox]:
-    """The rep's Atlas mailboxes bought in the Atlas-supplied workspace `connection_id` that are
-    still theirs to send from (ordered or ready), the soonest to end first."""
+    """Only those still the user's to send from (ordered or ready), the soonest to end first."""
     orders = {
         str(order_id)
         for (order_id,) in database.execute(
@@ -422,9 +360,8 @@ def owned(database: sqlite3.Connection, connection_id: str) -> list[AtlasMailbox
 def not_ended_in(
     database: sqlite3.Connection, connection_id: str
 ) -> tuple[list[AtlasMailbox], int]:
-    """What Atlas still holds in the Atlas-supplied workspace `connection_id`: the mailboxes bought
-    there that haven't ended (ordered, ready or ending), the soonest to end first, and how many
-    orders there are still asking or unknown."""
+    """The mailboxes there that haven't ended, the soonest to end first, and how many orders are
+    still asking or unknown."""
     orders = {
         str(order_id): str(state)
         for order_id, state in database.execute(
@@ -440,8 +377,7 @@ def not_ended_in(
 
 
 def renewed(database: sqlite3.Connection, order_id: str, *, months: int, ends_at: float) -> None:
-    """The order's mailboxes still the rep's are paid for `months` in all, ending `ends_at`, and
-    its job follows them to that end. The caller holds the transaction it is paid in."""
+    """The caller holds the transaction it is paid in."""
     with transaction(database):
         database.execute(
             "UPDATE atlas_mailboxes SET months = ?, ends_at = ? WHERE order_id = ?"
@@ -452,8 +388,7 @@ def renewed(database: sqlite3.Connection, order_id: str, *, months: int, ends_at
 
 
 def ending(database: sqlite3.Connection, order_id: str) -> list[str]:
-    """The order's mailboxes still the rep's have reached their end unrenewed: from now they are
-    ending, never sending, until the supplier has ended them. Their addresses."""
+    """From now they never send until the supplier has ended them. Returns their addresses."""
     with transaction(database):
         rows = database.execute(
             "SELECT address FROM atlas_mailboxes WHERE order_id = ?"
@@ -469,7 +404,6 @@ def ending(database: sqlite3.Connection, order_id: str) -> list[str]:
 
 
 def ended(database: sqlite3.Connection, addresses: Collection[str]) -> None:
-    """The supplier has ended these ending mailboxes."""
     with transaction(database):
         database.executemany(
             "UPDATE atlas_mailboxes SET state = 'ended' WHERE address = ? AND state = 'ending'",

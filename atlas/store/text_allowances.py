@@ -1,8 +1,5 @@
 """Which texts from the user's Mac may go with no card (GLOSSARY: Allowed recipients;
-docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md, 2026-11-03): the people the
-user pressed Always allow for on a text card, each kept until they remove them in Settings, the
-Always allow a text card carries until its text settles, and the Text anyone without asking switch,
-off until the user turns it on."""
+docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md)."""
 
 import sqlite3
 from dataclasses import dataclass
@@ -11,8 +8,6 @@ from typing import Literal
 from atlas.phone_numbers import handle as canonical_handle
 from atlas.store.db import transaction
 
-# What became of the person a text card's Always allow carried: "on_send" while the text goes,
-# then "added" once it went, or "not_sent" when it didn't.
 type ChoiceOutcome = Literal["on_send", "added", "not_sent"]
 
 

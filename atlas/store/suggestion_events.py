@@ -1,9 +1,6 @@
-"""What the user was shown and picked of Atlas's suggestions, by the place they were shown in
-(.scratch/personal-suggestions/spec.md, decision 8), and what that record says: the suggestions
-ignored in a place (`IGNORED`) and those the user picked lately anywhere. A suggestion is matched
-by its label as said (`page_suggestions.said`). Events older than `KEPT_FOR_DAYS` go as new ones
-are recorded; a single Forget takes those naming what it forgot, with every kept answer
-(`forget_holding`); Forget everything takes them all. No network and no model."""
+"""What the user was shown and picked of Atlas's suggestions, by the place they were shown in,
+and what that record says: the suggestions ignored in a place (`IGNORED`) and those the user
+picked lately anywhere."""
 
 import datetime
 import sqlite3
@@ -23,9 +20,6 @@ _DAY = 86400
 
 @dataclass(frozen=True)
 class Place:
-    """Where a suggestion was shown: a page's subject (`kind` "meeting", "rolodex" or "document",
-    `id` its id), a list page (its kind and title), or a place of its own with no id."""
-
     kind: str
     id: str = ""
 
@@ -35,20 +29,13 @@ STARTERS = Place("starters")
 
 @dataclass(frozen=True)
 class IgnoredRule:
-    """A suggestion becomes ignored in a place when it is shown there on a `days`th different day
-    of the user's within `within_days` days, never picked there, and stays ignored for
-    `for_days` days from then, though it is no longer shown."""
-
     days: int
     within_days: int
     for_days: int
 
 
 IGNORED = IgnoredRule(days=3, within_days=14, for_days=14)
-# How far back a pick counts as picked lately.
 PICKED_WITHIN_DAYS = 14
-# The ignored rule reads 27 days at most (13 to become ignored, 14 ignored); the rest is room to
-# tune it.
 KEPT_FOR_DAYS = 30
 
 
@@ -75,7 +62,6 @@ def picked(
     day: str,
     now: float,
 ) -> None:
-    """Record the suggestion the user picked in a place, by click or by voice."""
     _record(database, [("picked", place, label, said(label), ask, how, day, now)], now)
 
 
@@ -124,8 +110,6 @@ def ignored(database: sqlite3.Connection, place: Place, *, now: float) -> list[s
 
 
 def _ignored_since(shown: dict[str, float]) -> float | None:
-    """When a suggestion shown on these days (each with its first show) last became ignored:
-    the first show on a day that made `IGNORED.days` within `IGNORED.within_days`."""
     days = sorted(shown)
     became = [
         days[last]
@@ -154,11 +138,9 @@ def picked_lately(database: sqlite3.Connection, *, now: float, most: int) -> lis
 
 
 def forget_holding(database: sqlite3.Connection, forgotten: Callable[[str], bool]) -> None:
-    """A single Forget, of a memory line or of Rolodex pages and lines
-    (docs/adr/2026-10-31-forget-purges-everywhere-and-keeps-a-marker.md): forget every event
-    whose label, ask or place holds what the user forgot (`forgotten`), and the day's starters
-    and every page's suggestions kept, which may name it and are written again on their next
-    read."""
+    """A single Forget (docs/adr/2026-10-31-forget-purges-everywhere-and-keeps-a-marker.md): forget
+    every event whose label, ask or place holds what the user forgot (`forgotten`), and the kept
+    starters and page suggestions, which may name it."""
     rows = database.execute("SELECT id, place_id, label, ask FROM suggestion_events").fetchall()
     gone = [(row[0],) for row in rows if any(forgotten(str(text or "")) for text in row[1:])]
     with transaction(database):

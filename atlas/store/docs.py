@@ -1,8 +1,4 @@
-"""Docs: Markdown documents the user and Atlas both edit beside the chat
-(.scratch/live-pages/issues/04). Every save is a version, by Atlas or the user; a save names the
-version it was made from and is refused (`Moved`) when another landed meanwhile, so neither
-silently writes over the other. A version Atlas writes carries the published file its chat card
-shows; any of a Doc's files names it, and each holds the Doc as it is now (`carry_to_files`)."""
+"""Docs: Markdown documents the user and Atlas both edit beside the chat."""
 
 import sqlite3
 import uuid
@@ -48,7 +44,6 @@ def newest(database: sqlite3.Connection, doc_id: str) -> Version | None:
 
 
 def of_file(database: sqlite3.Connection, file_id: str) -> str | None:
-    """The Doc one of its published files is."""
     row = database.execute(
         "SELECT doc_id FROM doc_versions WHERE file_id=? LIMIT 1", (file_id,)
     ).fetchone()
@@ -56,8 +51,6 @@ def of_file(database: sqlite3.Connection, file_id: str) -> str | None:
 
 
 def carry_to_files(database: sqlite3.Connection, doc_id: str) -> None:
-    """Each of the Doc's published files (its cards in the chat) takes its newest version, so a
-    card shared, attached or saved to Drive after an edit sends the edit too."""
     found = newest(database, doc_id)
     if found is None:
         return
@@ -87,7 +80,7 @@ def save(
     file_id: str | None = None,
 ) -> int:
     """`body` as the Doc's next version, made from version `after` (0 for a new Doc). Raises
-    `Moved` when the newest version isn't `after`. Answers the new version."""
+    `Moved` when the newest version isn't `after`."""
     with transaction(database):
         (last,) = database.execute(
             "SELECT COALESCE(MAX(version),0) FROM doc_versions WHERE doc_id=?", (doc_id,)

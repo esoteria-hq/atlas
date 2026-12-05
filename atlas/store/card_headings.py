@@ -1,24 +1,11 @@
-"""A card's heading as Atlas wrote it, checked before it is kept: the card's first line, saying
-what it does and why in the rep's terms ("Reply to Priya to lock in the $30k pilot").
-
-The model writes it with the card (`heading` on every tool that makes one); this code stands
-between the model and the card
-(docs/adr/2026-10-14-card-headings-are-written-by-atlas-and-checked.md). It tidies what is safely
-tidied: markdown marks, a trailing full stop, dashes. It refuses the heading for what can't be
-tidied without changing what it says: past its length, an email address, link or id, Atlas as its
-subject, a machine word, or a dollar figure written nowhere in the card or the chat it came from,
-since an invented number on the card the rep approves is the one lie it can't carry. A refused
-heading leaves the card to say what it does from its own fields."""
+"""A card's heading as Atlas wrote it, checked before it is kept
+(docs/adr/2026-10-14-card-headings-are-written-by-atlas-and-checked.md)."""
 
 import re
 from typing import Any, cast
 
-# The most a heading may be: the model is asked for 60, and one past this is refused (a cut
-# heading would say less than Atlas meant).
 MOST_CHARS = 70
 
-# Markdown's marks: bold and code anywhere, a heading's or quote's at the start. A channel's "#"
-# and a name's "_" are words.
 _MARKS = re.compile(r"[*`]+|^\s*(?:#{1,6}|>)\s+")
 _DASH = re.compile(r"\s*[—–]\s*")
 _ADDRESS = re.compile(r"\S+@\S+\.\w+|https?://|www\.|\b[0-9a-f]{16,}\b", re.IGNORECASE)
@@ -27,10 +14,7 @@ _MACHINE = re.compile(
     r"\b(?:detected|generated|processed|pending|reminder|notification|fyi|approval|approve)\b",
     re.IGNORECASE,
 )
-# A dollar figure: "$30k", "$30,000", "$1.2M", "$450".
 _DOLLARS = re.compile(r"\$\s?(?P<digits>\d[\d,]*(?:\.\d+)?)\s?(?P<scale>[kKmMbB])?\b")
-# Money as what the card came from writes it: "$30,000", "30k", "30,000", "USD 30000", "30000
-# dollars". A bare small number (a date's "14", a count, a time) is never a dollar figure.
 _FIGURE = re.compile(
     r"(?P<sign>\$|\bUSD\s?)?(?<![\w.:])(?P<digits>\d[\d,]*(?:\.\d+)?)"
     r"\s?(?P<scale>[kKmMbB](?![a-zA-Z]))?"
@@ -47,7 +31,6 @@ def source_of(summary: str, payload: object, chat: str) -> str:
 
 
 def other_money(payload: object) -> bool:
-    """Whether the card's money is in a currency other than dollars, where "$" can't be right."""
     if isinstance(payload, dict):
         named = cast(dict[str, Any], payload)
         currency = named.get("currency")
@@ -92,8 +75,7 @@ def checked(heading: object, source: str, *, other_currency: bool = False) -> st
 
 
 def unwritten_dollars(text: str, source: str) -> list[str]:
-    """Each dollar figure `text` names, as written, that `source` writes nowhere: the check
-    `checked` makes of a heading, for longer words Atlas puts on a card."""
+    """Each dollar figure `text` names, as written, that `source` writes nowhere."""
     written = _figures(source)
     return [
         found.group(0)
@@ -103,8 +85,6 @@ def unwritten_dollars(text: str, source: str) -> list[str]:
 
 
 def _amount(found: re.Match[str]) -> tuple[float, float]:
-    """A figure as its value and how precisely it was written: "$30k" is 30,000 give or take
-    500, "$30,250" is exact."""
     digits = found.group("digits").replace(",", "")
     scale = (found.group("scale") or "").lower()
     value = float(digits) * _SCALE.get(scale, 1)
@@ -114,8 +94,6 @@ def _amount(found: re.Match[str]) -> tuple[float, float]:
 
 
 def _figures(source: str) -> list[float]:
-    """Each amount of money `source` writes: with a sign or currency, a k/M/B, thousands
-    grouped, or 1,000 or more."""
     figures: list[float] = []
     for found in _FIGURE.finditer(source):
         digits = found.group("digits")
@@ -132,14 +110,11 @@ def _same(written: tuple[float, float], figure: float) -> bool:
 
 
 def action_words(action: str) -> str:
-    """An app's own name for an action as words: "addLeadsToCampaign" and "Start-Sequence" read
-    as "add leads to campaign" and "start sequence"."""
     spaced = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", action)
     return " ".join(re.sub(r"[-_]+", " ", spaced).split()).lower()
 
 
-# A wake-up card's heading until its run writes one, by what changed: in the rep's terms, with
-# Atlas never its subject (GLOSSARY: Card heading). `{app}` is the connection's app.
+# A wake-up card's heading until its run writes one; `{app}` is the connection's app.
 HOLDING: dict[str, str] = {
     "atlas.check": "Something you have going on needs a look",
     "atlas.commitment": "A promise to follow through on",
@@ -169,14 +144,12 @@ HOLDING: dict[str, str] = {
     "slack.thread": "A Slack conversation moved",
 }
 
-# Every heading that only holds a card's place: each wake-up's, the approaching meeting's, and
-# the name an Open item's check once had.
 _PLACEHOLDERS = (*HOLDING.values(), "A meeting starts soon", "Follow unfinished outcome")
 
 
 def holds_a_place(heading: str) -> bool:
     """Whether a heading only names what woke the work ("New mail in Google", "A Slack
-    conversation moved"), which a card's own heading never may (.scratch/proactivity/spec.md)."""
+    conversation moved"), which a card's own heading never may."""
     line = heading.strip().rstrip(".").casefold()
     return any(
         re.fullmatch(re.escape(text.casefold()).replace(re.escape("{app}"), ".+"), line)

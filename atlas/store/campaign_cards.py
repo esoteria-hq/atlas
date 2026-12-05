@@ -23,7 +23,7 @@ def bind(database: sqlite3.Connection, card_id: str, task_id: str) -> None:
 
 
 def mailbox_recipient(database: sqlite3.Connection, card_id: str) -> tuple[str, str] | None:
-    """The campaign and person a card's mailbox send is for; None for any other card."""
+    """None for any card but a mailbox send."""
     row = database.execute(
         "SELECT m.campaign_id,m.email FROM campaign_operation_cards b "
         "JOIN campaign_messages m ON m.operation_id=b.operation_id WHERE b.card_id=?",

@@ -1,12 +1,5 @@
-"""Returned cards (GLOSSARY: Returned card): a draft or held action whose send its connection turned
-back, because the connection needs reconnecting, waits for the user's yes again instead of failing,
-marked with when and through which connection; the yes it went on is spent and the rule its Send
-carried dropped, so it never goes on the old yes. While a card's connection needs reconnecting,
-returned or never pressed, the card is held by it (`held_by`): its yes is refused
-(`approvals.approval_authority`), and the connection's stuck card is its one notice and count
-(`api.stuck_connections`, `api.connection_holds`); one in a chat also puts up a Connect card there
-for that app (`_ask_to_connect`). A payment keeps failing as before: it keeps its
-own records."""
+"""Returned cards: a draft or held action whose send its connection turned back, because the
+connection needs reconnecting, waits for the user's yes again instead of failing."""
 
 import sqlite3
 from collections.abc import Collection
@@ -58,7 +51,6 @@ def turn_back(database: sqlite3.Connection, card: Card, *, now: float) -> Card |
     return back
 
 
-# What a Connect card under a returned chat card says it needs the app for, by the card's family.
 _WHY: Final[dict[Family, str]] = {
     "draft": "to send this draft",
     "held_action": "to carry out this action",
@@ -68,11 +60,6 @@ _WHY: Final[dict[Family, str]] = {
 def _ask_to_connect(
     database: sqlite3.Connection, card: Card, lost: connections.Connection, *, now: float
 ) -> None:
-    """A chat's returned card gets a connect card in that chat, under the reply holding
-    the card's call, one waiting per app in a chat: a
-    custom connection's asks to reconnect that connection, named as the user named it. It carries
-    no task: connecting settles it and wakes nothing, since the card's own fresh yes is what sends
-    it."""
     if card.session_id not in sessions.in_chats(database, [card.session_id]):
         return
     server = custom_mcp.get(database, lost.id).url if lost.custom else ""

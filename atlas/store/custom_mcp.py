@@ -96,8 +96,6 @@ def save(
         ):
             raise ValueError("This connection changed during setup. Start again.")
         if old:
-            # Connected again now, as `save_connection` marks every other app: a Connect card
-            # asked since waits for a connection made after it.
             database.execute(
                 "UPDATE connections SET name=?,state='connected',problem=NULL,connected_at=? "
                 "WHERE id=?",

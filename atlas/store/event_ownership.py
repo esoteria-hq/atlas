@@ -1,9 +1,4 @@
-"""Freeze accepted event workflow matches before admission; absence alone allows ambient work.
-
-A match whose routine narrows its messages (`sent_by`, `about`), and every email routine's match,
-which wakes only on mail passing sender authentication (`authenticated`), carries those filters
-until they are checked (`awaiting_filters`, `filters_checked`): one that fails them is no match,
-so the observation reaches the routines left, or ambient work when none is left."""
+"""Freeze accepted event workflow matches before admission; absence alone allows ambient work."""
 
 import json
 import sqlite3
@@ -16,18 +11,12 @@ from atlas.store.lifecycles import ROUTINE_AUTOMATION
 
 @dataclass(frozen=True)
 class Filters:
-    """What a routine's match waits on before its routine is handed the message: who it must be
-    from (`sent_by`), what it must be about (`about`) and, for email, that it passed sender
-    authentication (`authenticated`)."""
-
     sent_by: tuple[str, ...] = ()
     about: str | None = None
     authenticated: bool = False
 
     @property
     def needs_the_sender(self) -> bool:
-        """Whether only a message whose sender was read can pass: one checked for who it is from
-        or for sender authentication."""
         return bool(self.sent_by) or self.authenticated
 
 
@@ -36,7 +25,6 @@ class Owner:
     routine_id: str
     revision: int
     goal: str | None
-    # The routine's filters while they are still to be checked; None once passed.
     filters: Filters | None = None
 
 
@@ -78,7 +66,6 @@ def capture(
     )
 
 
-# The sources whose messages must pass sender authentication to wake a routine.
 AUTHENTICATED_SOURCES = frozenset({"mail.changed", "graph.mail"})
 
 
@@ -112,15 +99,14 @@ def _owner(item: dict[str, Any]) -> Owner:
 
 
 def awaiting_filters(database: sqlite3.Connection, receipt_id: str) -> list[Owner]:
-    """The observation's matches whose filters are still to be checked."""
     return [owner for owner in owners(database, receipt_id) if owner.filters]
 
 
 def filters_checked(
     database: sqlite3.Connection, receipt_id: str, passed: set[str], failed: set[str]
 ) -> None:
-    """Keep the matches in `passed` with their filters checked and drop those in `failed`; a match
-    checked already stays as it is, so checking twice changes nothing."""
+    """Keep the matches in `passed` with their filters checked and drop those in `failed`;
+    checking twice changes nothing."""
     row = database.execute(
         "SELECT owners_json FROM observation_owners WHERE observation_id=?", (receipt_id,)
     ).fetchone()
@@ -140,7 +126,7 @@ def filters_checked(
 
 
 def paused(database: sqlite3.Connection, routine_id: str) -> bool:
-    """Whether the rep paused this routine, as opposed to it ending; only Pause holds events."""
+    """Whether the user paused this routine, as opposed to it ending; only Pause holds events."""
     return (
         database.execute(
             "SELECT 1 FROM routines r LEFT JOIN routine_automation a ON a.routine_id=r.id "
@@ -170,7 +156,7 @@ def matches_selector(
         if isinstance(raw_kinds, list)
         else []
     )
-    # A plain new message comes with no kind of its own (Slack sends it with no subtype).
+    # Slack sends a plain new message with no subtype.
     plain = _PLAIN_KINDS.get(source, frozenset()) if kind is None else frozenset({_kind(kind)})
     return bool(
         selector.get("source") == source
@@ -187,20 +173,16 @@ def matches_selector(
     )
 
 
-# What a change with no kind of its own is called by a routine watching it.
 _PLAIN_KINDS = {"slack.thread": frozenset({"message", "new_message"})}
 
 
 def _kind(said: object) -> str:
-    """A kind as a routine or a provider writes it, compared without case or spacing."""
     return "_".join(str(said).lower().replace("-", " ").split())
 
 
 def sent_by_matches(sent_by: list[str], names: list[str], addresses: list[str]) -> bool:
-    """Whether a message whose sender goes by `names` (a person's name, a Slack handle or member
-    id) and `addresses` (email) is from anyone `sent_by` names: an address matches itself, a
-    domain (`acme.com`, `@acme.com`) every address at it or under it, and a name every sender
-    whose name holds each of its words ("Kofi" matches Kofi Mensah). Case never matters."""
+    """An address matches itself, a domain (`acme.com`, `@acme.com`) every address at or under it,
+    and a name every sender whose name holds each of its words. Case never matters."""
     own_words = [set(name.lower().split()) for name in names if name]
     lowered = [address.lower() for address in addresses if "@" in address]
     domains = [address.rsplit("@", 1)[1] for address in lowered]

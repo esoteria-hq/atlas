@@ -32,9 +32,7 @@ def created(database: sqlite3.Connection, request_id: str, event_id: str, *, now
 
 
 def sent(database: sqlite3.Connection) -> list[tuple[str, str | None, str, float]]:
-    """Each invite that went, with when: its request id, the meeting it made as Atlas keeps it
-    (None until Atlas has read it), the params it was asked with (JSON) and its time. Invites from
-    before their time was kept aren't listed."""
+    """Invites from before their time was kept aren't listed."""
     return [
         (str(r[0]), None if r[1] is None else str(r[1]), str(r[2]), float(r[3]))
         for r in database.execute(

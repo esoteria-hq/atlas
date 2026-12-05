@@ -102,7 +102,6 @@ def update(
             or current.wait_reason is not None
             or instruction_revision is None
             or checkpoints.revision(database, task) != instruction_revision
-            # The executing checklist tool owns a started step; only uncertain effects block it.
             or database.execute(
                 "SELECT 1 FROM task_steps WHERE task_id=? AND status='uncertain'",
                 (task.id,),
@@ -136,8 +135,6 @@ def update(
     return page(database, task.id)
 
 
-# A step held up on the user, once their answer is in: Atlas carries it on at once, so neither the
-# list nor the model's Task note keeps saying it waits on them.
 ANSWERED_NOTE = "The user answered; carrying on."
 
 
@@ -169,9 +166,9 @@ def _store(
 
 
 def continue_list(database: sqlite3.Connection, task: tasks.Task, *, now: float) -> None:
-    """Start a new root Task from its session's newest list (Hermes's `_hydrate_todo_store`): every
-    item, status and note of the most recently updated list among the session's earlier root
-    Tasks, under a revision of its own. Nothing when there is none."""
+    """Start a new root Task from its session's newest list: every item, status and note of the
+    most recently updated list among the session's earlier root Tasks, under a revision of its
+    own. Nothing when there is none."""
     database.execute(
         "INSERT INTO task_todos (task_id,revision,items_json,updated_at) "
         "SELECT ?,1,todos.items_json,? FROM task_todos todos JOIN tasks earlier "

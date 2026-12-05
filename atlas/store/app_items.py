@@ -1,8 +1,5 @@
-"""The app item an Atlas card is about (GLOSSARY: App item): its app, title, state, people and a
-link that opens it there, built by the engine from what the app sent, never from the model
-(`.scratch/card-system/spec.md` decisions 3 and 6). Each app with events describes how its items
-look (`app_item_descriptions`); any other app shows its app, title and link. The item is built when
-the observation arrives, while its whole context is there (a day later only references remain)."""
+"""The app item an Atlas card is about (GLOSSARY: App item), built by the engine from what the app
+sent, never from the model."""
 
 from __future__ import annotations
 
@@ -19,8 +16,6 @@ from atlas.store.connections import PROVIDER_NAMES, Connection, find_connection
 if TYPE_CHECKING:
     from atlas.store.observations import Observation
 
-# Sources that are Atlas's own work or a whole connection, about no item in an app; a Wake-up the
-# round started names what it read in the model's words, never what an app sent.
 NO_ITEM = frozenset(
     {
         "atlas.check",
@@ -50,7 +45,6 @@ _BY_SOURCE = {
     "device.file": "mac_files",
     "custom.webhook": "webhook",
 }
-# Names of the apps that are a product of a provider, not a provider of their own.
 NAMES = {
     "gmail": "Gmail",
     "outlook": "Outlook",
@@ -71,16 +65,12 @@ NAMES = {
 
 @dataclass(frozen=True)
 class Where:
-    """The account the item is in, as its link needs it: the provider and the mailbox, Slack
-    workspace address, or CRM account (HubSpot's hub id, Salesforce's or Pipedrive's address)."""
-
     provider: str | None
     address: str | None
 
 
 def app_of(observation: Observation, provider: str | None) -> str | None:
-    """Which app the observation is from, by its id in `DESCRIPTIONS` or `NAMES` or a provider
-    id; None for one about no item (`NO_ITEM`)."""
+    """None for an observation about no item (`NO_ITEM`)."""
     if observation.source in NO_ITEM:
         return None
     if observation.source in _BY_SOURCE:
@@ -99,8 +89,7 @@ def app_of(observation: Observation, provider: str | None) -> str | None:
 
 
 def describe(observation: Observation, provider: str | None, address: str | None) -> AppItem | None:
-    """The item as its app describes it, else its app, title and link; None when the observation
-    is about no item or names nothing to call it."""
+    """None when the observation is about no item or names nothing to call it."""
     app = app_of(observation, provider)
     if app is None:
         return None
@@ -110,12 +99,11 @@ def describe(observation: Observation, provider: str | None, address: str | None
         item = described(name, observation, address) if described else None
         return item or fallback(name, observation)
     except (AttributeError, KeyError, TypeError, ValueError, IndexError):
-        # What an app sends is its own shape, which may not be the one its description knows.
+        # An app's payload may not be the shape its description knows.
         return None
 
 
 def keep(database: sqlite3.Connection, observation_id: str, observation: Observation) -> None:
-    """Build and keep the item the new observation is about; nothing when it is about none."""
     connection = find_connection(database, observation.connection_id)
     where = _where(connection)
     item = describe(observation, where.provider, where.address)
@@ -147,8 +135,6 @@ def find(database: sqlite3.Connection, observation_id: str) -> AppItem | None:
 
 
 def of_card(database: sqlite3.Connection, task_id: str) -> AppItem | None:
-    """The item the work behind an Atlas card is about: the observation that started it, Atlas's
-    own (the card's origin) or a routine run's (its occurrence)."""
     row = database.execute(
         "SELECT i.observation_id FROM app_items i WHERE i.observation_id IN ("
         "SELECT origin_id FROM execution_cards WHERE task_id=? AND origin_kind IN "

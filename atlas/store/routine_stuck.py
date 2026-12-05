@@ -1,5 +1,4 @@
-"""A routine the user set up that is stuck (GLOSSARY: Stuck routine): its reason and its one fix,
-set by the Coordinator's confirm, cleared by the fix. No run starts while it is
+"""A routine the user set up that is stuck: its reason and its one fix. No run starts while it is
 (docs/adr/2026-10-31-background-work-reports-to-a-coordinator.md)."""
 
 import sqlite3
@@ -14,7 +13,6 @@ class Stuck:
     reason: str
     fix: Fix
     connector: str | None
-    # What it asks the user, for the fix `answer`.
     question: str | None = None
 
 

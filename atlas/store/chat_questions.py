@@ -26,8 +26,6 @@ def _direction(database: sqlite3.Connection, task_id: str) -> int:
 def save(
     database: sqlite3.Connection, task: tasks.Task, call_id: str, arguments: dict[str, Any]
 ) -> bool:
-    """Replace the optional question only in its still-owned ordinary chat execution; False when
-    the execution is no longer this run's, so nothing was asked."""
     with transaction(database):
         if not tasks.owned(database, task):
             return False
@@ -41,9 +39,7 @@ def save(
 
 
 def pending(database: sqlite3.Connection, task: tasks.Task) -> Question | None:
-    """Ignore answered, stopped, superseded, old-direction and old-task questions. Cheapest checks
-    first: a task list asks this of every task, and most are no ordinary chat or have no question
-    waiting, which costs one indexed read at most."""
+    """Ignore answered, stopped, superseded, old-direction and old-task questions."""
     if task.parent_id is not None or task.trigger != "chat" or task.toolset != "chat":
         return None
     if not database.execute(

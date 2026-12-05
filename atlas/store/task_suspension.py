@@ -14,17 +14,10 @@ from atlas.store.tasks import Task, paused_on_the_rep, queue_revocation
 
 @dataclass(frozen=True)
 class _Pause:
-    # The waits it leaves as they are.
     leaves: frozenset[waits.Wait]
-    # Whether a run in the middle of its turn finishes it and stops at its next one
-    # (`stops_at_its_turn`) rather than being fenced where it is.
     between_turns: bool
 
 
-# An allowance used up (the month's cloud computer hours, an app's usage limit) fences only
-# Atlas's own work, leaving all work held aside (`waits.SET_ASIDE`), and never mid-turn: a
-# cap doesn't stop a run in its middle. A routine's pause leaves less
-# (`waits.KEPT_BY_A_ROUTINE_PAUSE`).
 _PAUSES: dict[str, _Pause] = {
     **{allowance: _Pause(waits.SET_ASIDE, between_turns=True) for allowance in waits.ALLOWANCES},
     "routine-pause": _Pause(waits.KEPT_BY_A_ROUTINE_PAUSE, between_turns=False),

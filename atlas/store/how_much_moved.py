@@ -1,14 +1,5 @@
-"""A Preference saved before a general ask about how much Atlas brings was refused
-(`memory.how_much`) moves to the level as the engine starts: a "bring me less" sets Balanced to
-Quiet, a level the user chose (Quiet, Eager) stays, and the line leaves Preferences, its remove in
-the memory log naming the level that says it now, which What Atlas did reads as one learned line
-(`learned`), never an action. The Decision model reads every Preference as the user's rule, and
-live (2026-11-19) such a line put a buyer's mail to sleep. A Preference naming a topic, person or
-kind stays, and so does a general ask for more, which Quiet would turn upside down: that one waits
-for the user's yes on an offer (`asking_for_more`, `api.lessons_review_offers.eager`).
-
-Each start reads what is there: the level first, then the lines out, so an engine stopped halfway
-finishes on its next start and a start with no such line changes nothing."""
+"""A Preference saved before a general ask about how much Atlas brings was refused moves to the
+level as the engine starts."""
 
 import logging
 from collections.abc import Callable, Sequence
@@ -26,8 +17,8 @@ WHERE = "Settings › What Atlas brings you"
 
 
 def move() -> bool:
-    """Move every general "bring less" Preference to the level, as the module says; whether a
-    line moved. A memory file Atlas can't write keeps its lines for the next start."""
+    """Move every general "bring less" Preference to the level; whether a line moved. A memory file
+    Atlas can't write keeps its lines for the next start."""
     general = [line for line in read_lines("memory") or [] if _general(line)]
     if not general:
         return False
@@ -58,10 +49,8 @@ def asking_for_more() -> list[str]:
 
 
 def learned(changes: Sequence[MemoryChange]) -> list[Entry]:
-    """What Atlas did's learned line for each Preference that moved to the level (the memory
-    log's remove naming its `level`), opening Settings' What Atlas brings you, where the level
-    is. A line Quiet says reads as Atlas setting Quiet, since only Balanced or the user's own
-    Quiet moves there; any other level is the user's own, kept."""
+    """What Atlas did's learned line for each Preference that moved to the level. A line Quiet says
+    reads as Atlas setting Quiet; any other level is the user's own, kept."""
     entries: list[Entry] = []
     for change in changes:
         if change.op != "remove" or change.level is None:

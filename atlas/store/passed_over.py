@@ -1,10 +1,4 @@
-"""What source readers saw and deliberately did not keep as an Observation, and why (GLOSSARY:
-Passed over): Promotions, spam, the bin, junk, a draft, an Echo of Atlas's own send, a shared
-drive's own change, a webhook delivery to a routine not switched on, a reader's first read, an
-email Atlas couldn't record, set aside so the mail after it still comes.
-Written in the transaction that moves the reader past it where the reader has one, so the record
-and the reader never disagree; never an item's body; kept 90 days, gone with its connection and
-by Forget everything."""
+"""What source readers saw and deliberately did not keep as an Observation, and why."""
 
 import sqlite3
 from dataclasses import dataclass
@@ -28,7 +22,6 @@ type Reason = Literal[
     "unrecordable",
 ]
 
-# How each reason reads to an Admin.
 SAID: dict[str, str] = {
     "promotion": "Gmail filed it under Promotions",
     "spam": "in spam",
@@ -45,7 +38,6 @@ SAID: dict[str, str] = {
 
 @dataclass(frozen=True)
 class PassedOver:
-    # None for a source of no connection (a custom webhook's routine).
     connection_id: str | None
     provider: str
     source: str
@@ -59,8 +51,6 @@ class PassedOver:
 
 @dataclass(frozen=True)
 class Recorded:
-    """One record as kept, with when it was."""
-
     item: PassedOver
     recorded_at: float
 
@@ -150,7 +140,6 @@ def prune(database: sqlite3.Connection, *, now: float) -> None:
 
 
 def forget_all(database: sqlite3.Connection) -> None:
-    """Forget everything: every record goes."""
     with transaction(database):
         database.execute("DELETE FROM passed_over")
 

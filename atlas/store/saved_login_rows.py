@@ -1,10 +1,5 @@
 """Saved-login rows (GLOSSARY: Saved-login row): each fill of a saved login a chat made, from the
-Vault or a password manager, and each ask before a Vault login fills a website it isn't saved for.
-A fill starts `filling` and settles once, `filled` or `failed` with the reason. An ask starts
-`asking` and settles once: the user's Allow claims it (`filling`, then as a fill), Don't allow
-declines it, or the work it was asked for ended. A fill a restart cut off fails at start-up
-(`fail_cut_off`). No value is kept here, the username included: the row names its Vault login,
-which is read when the row is shown."""
+Vault or a password manager, and each ask before a Vault login fills a website not saved for it."""
 
 import json
 import sqlite3
@@ -18,7 +13,6 @@ from atlas.store.lifecycles import SavedLoginRowState as State
 
 type Source = Literal["vault", "1password", "bitwarden"]
 
-# Why a fill an engine restart cut off failed.
 CUT_OFF = "Atlas restarted before it finished"
 
 
@@ -33,7 +27,6 @@ class SavedLoginRow:
     origin: str
     title: str
     saved_for: tuple[str, ...]
-    # The fill the model asked for, on an ask: each field's fill reference and target.
     fields: tuple[dict[str, object], ...]
     state: State
     reason: str
@@ -82,7 +75,6 @@ def ask(
     fields: list[dict[str, object]],
     now: float,
 ) -> SavedLoginRow:
-    """An ask before the Vault login `vault_entry` fills `origin`, a website it isn't saved for."""
     return _added(
         database,
         (
@@ -126,8 +118,7 @@ def settle(
     database: sqlite3.Connection, row_id: str, state: State, now: float, *, reason: str = ""
 ) -> bool:
     """Settle the row once: a fill `filled` or `failed` (with `reason`), an ask `declined` or
-    `ended`. False when it was already past that (`lifecycles.SAVED_LOGIN_ROWS`: a fill settles
-    from filling, an ask from asking)."""
+    `ended`. False when it was already past that."""
     with transaction(database):
         return SAVED_LOGIN_ROWS.move(
             database, row_id, state, sets={"reason": reason, "settled_at": now}
@@ -135,8 +126,7 @@ def settle(
 
 
 def fail_cut_off(database: sqlite3.Connection, now: float) -> int:
-    """At start-up: each fill the last process left `filling` fails, as no fill outlives the
-    process that began it. How many it settled; a second call settles none."""
+    """At start-up: fail each fill the last process left `filling`; how many it settled."""
     with transaction(database):
         return database.execute(
             "UPDATE saved_login_rows SET state='failed',reason=?,settled_at=? "

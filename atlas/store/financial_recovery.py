@@ -26,8 +26,6 @@ def maintain(database: sqlite3.Connection, owned: set[str], now: float) -> Recov
             task = tasks.current(database, session)
             stopped = financial_evidence.stopped(database, kind, card)
             ended = task and task.status in TASKS.group("finished")
-            # Research runs where no rep sees it, so any wait on the rep (a question, a sign-in, its
-            # loop stalled, the AI service stayed down) would leave the card researching for good.
             paused = task and task.status == "waiting" and task.wait_reason in waits.ON_THE_REP
             if stopped or ended or paused or (task is None and session not in owned):
                 financial.fail(
@@ -51,6 +49,6 @@ def maintain(database: sqlite3.Connection, owned: set[str], now: float) -> Recov
         revision = database.execute("SELECT COALESCE(MAX(id),0) FROM financial_changes").fetchone()[
             0
         ]
-        # Only the newest change number is ever read; AUTOINCREMENT keeps it rising after pruning.
+        # AUTOINCREMENT keeps the change number rising after pruning.
         database.execute("DELETE FROM financial_changes WHERE id<?", (revision,))
     return Recovery(revision, sessions, tuple(stop))

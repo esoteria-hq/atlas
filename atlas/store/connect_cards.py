@@ -1,8 +1,5 @@
 """Connect cards (GLOSSARY: Connect card): Atlas asking, in a chat, for a connector the request
-needs or would do clearly better with. Each waits until the user connects that connector (any
-account of it connected after it was asked, or for a card naming the account or workspace the
-work needs, one that reaches it) or says Not now; either settles it once. A connection that misses
-a card's target is noted, so the chat says which account it was, and the card goes on waiting."""
+needs or would do clearly better with."""
 
 import sqlite3
 import uuid
@@ -31,15 +28,10 @@ class ConnectCard:
     # The account and workspace the work needs, when the app is connected to another; "" for any.
     target_account: str = ""
     target_workspace: str = ""
-    # The newest connection made since it was asked that misses its target, once the chat said so.
     missed_connection: str | None = None
     task_id: str | None = None
     instruction_revision: str | None = None
-    # The custom MCP server's address, for a card the user asked for by it (connector
-    # `custom_mcp`); "" for any other card.
     server_url: str = ""
-    # The name the user gave the custom connection the card is for on Connectors (its own, else
-    # the first at its address); "" for none.
     server_name: str = ""
     # The lost custom connection the card asks to reconnect; None for any other card.
     connection_id: str | None = None
@@ -158,18 +150,14 @@ def of_session(database: sqlite3.Connection, session_id: str) -> list[ConnectCar
 
 def reaches(connection: connections.Connection, *, account: str, workspace: str) -> bool:
     """Whether `connection` is one the work can use: any account when neither is named, else that
-    address (or name, for an app with none) and a workspace named in full, ignoring case, spaces
-    and marks: its workspace's or CRM account's name or address, or the account's email domain
-    ("esoteria.ai", "esoteria"), so an app with no workspace of its own (Google) can match too. A
-    part of a name never matches: "labs" isn't "Esoteria Labs"."""
+    address (or name) and a workspace named in full, ignoring case, spaces and marks. A part of a
+    name never matches: "labs" isn't "Esoteria Labs"."""
     if account and _key(account) not in {_key(connection.address), _key(connection.name)}:
         return False
     return not workspace or _key(workspace) in {_key(each) for each in _places(connection) if each}
 
 
 def _places(connection: connections.Connection) -> list[str]:
-    """The names a connection's workspace goes by: its workspace's or CRM account's name and
-    address, the address's first part (acme.slack.com: acme), and the account's email domain."""
     place = connection.workspace or connection.crm
     names = [place.name, place.address] if place else []
     domain = connection.address.rpartition("@")[2] if "@" in connection.address else ""
@@ -184,9 +172,6 @@ def _key(text: str) -> str:
 def _reaches(
     database: sqlite3.Connection, card: ConnectCard, connection: connections.Connection
 ) -> bool:
-    """Whether `connection` answers `card`: for a card asking to reconnect a custom connection, that
-    connection alone; for a card asked by a server's address, a custom MCP connection at that
-    address; else one reaching its account and workspace (`reaches`)."""
     if card.connection_id:
         return connection.id == card.connection_id
     if card.server_url:
@@ -234,7 +219,6 @@ def missed(database: sqlite3.Connection) -> list[tuple[ConnectCard, connections.
 
 
 def note_missed(database: sqlite3.Connection, card_id: str, connection_id: str) -> None:
-    """The chat was told this connection misses the card's target."""
     with transaction(database):
         database.execute(
             "UPDATE connect_cards SET missed_connection=? WHERE id=?", (connection_id, card_id)
@@ -271,7 +255,6 @@ def _made_since(
 
 
 def connected_since(database: sqlite3.Connection, connector: str, since: float) -> bool:
-    """True when an account of `connector` the user connected at or after `since` is connected."""
     return any(each.state == "connected" for each in _made_since(database, connector, since))
 
 
@@ -285,8 +268,6 @@ def connected_apps(database: sqlite3.Connection, connector: str, since: float) -
 
 
 def carry_on_words(name: str, account: str = "") -> str:
-    """The user's word, in the chat or work that waited for the app they call `name`, that it is
-    connected, as `account` when the work needed a particular one."""
     return (
         f"I connected {name} as {account}: carry on."
         if account
@@ -364,9 +345,7 @@ def _card(row: tuple[object, ...]) -> ConnectCard:
 
 
 def current_request(database: sqlite3.Connection, card: ConnectCard) -> tasks.Task | None:
-    """Only the original task and unchanged direction can consume this connector response.
-    Unbound cards from an older release settle without resuming any work.
-    """
+    """Only the original task and unchanged direction can consume this connector response."""
     if not card.task_id or not card.instruction_revision:
         return None
     task = tasks.find(database, card.task_id)

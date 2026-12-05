@@ -1,7 +1,5 @@
 """The tries of checked sends (GLOSSARY.md): which approved cards went out as a send Atlas checks
-before asking, when each one's latest try began and ended, what a calendar change touches as it
-stood before the card's first try, and whether Atlas still checks whether it went
-(`approvals.checked_sends`): only a card with a try here can be looked for at the provider."""
+before asking, and when each one's latest try began and ended."""
 
 import json
 import sqlite3
@@ -13,12 +11,9 @@ from atlas.store.db import transaction
 
 @dataclass(frozen=True)
 class LatestTry:
-    """A checked send's latest try: when it began, when it ended (Atlas stopped waiting for its
-    answer; None while it is under way, or when the engine stopped during it), whether Atlas
-    couldn't tell whether it went, so the user is asked, the meeting a calendar update,
-    cancel or answer changes as it stood before the card's first try (None for any other send,
-    and when Atlas couldn't read it then), and whether the provider refused it outright, so it
-    took nothing."""
+    """A checked send's latest try. `ended_at` is None while it is under way, or when the engine
+    stopped during it; `before` is the meeting a calendar send changes as it stood before the
+    card's first try, None for any other send and when Atlas couldn't read it then."""
 
     tried_at: float
     ended_at: float | None
@@ -55,13 +50,11 @@ def ended(database: sqlite3.Connection, card_id: str, *, now: float) -> None:
 
 
 def refused(database: sqlite3.Connection, card_id: str) -> None:
-    """The provider refused the card's latest try outright: it took nothing."""
     with transaction(database):
         database.execute("UPDATE checked_tries SET refused = 1 WHERE card_id = ?", (card_id,))
 
 
 def ask_user(database: sqlite3.Connection, card_id: str) -> None:
-    """Atlas couldn't tell whether the card's latest try went: the user is asked."""
     with transaction(database):
         database.execute("UPDATE checked_tries SET asks_user = 1 WHERE card_id = ?", (card_id,))
 

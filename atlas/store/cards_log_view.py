@@ -1,7 +1,5 @@
 """The Cards log written out (`render`): the weekly number, then one short line per thing Atlas
-brought, by day in the user's time zone, as markdown the Lessons review reads and `atlas trace
-cards` prints. Each line names its card's id, so a lesson can cite the cards it rests on; a draft's
-words and a message's text never appear."""
+brought, by day in the user's time zone."""
 
 from collections.abc import Sequence
 from datetime import datetime, tzinfo
@@ -11,7 +9,6 @@ from typing import get_args
 from atlas.store.card_fates import Fate
 from atlas.store.cards_log import Line, Numbers
 
-# The fates in the order `Fate` names them, so a fate added there is printed with no edit here.
 _FATES: tuple[Fate, ...] = get_args(Fate.__value__)
 
 
@@ -26,7 +23,6 @@ def render(lines: Sequence[Line], numbers: Numbers, zone: tzinfo) -> str:
 
 
 def number_lines(numbers: Numbers) -> list[str]:
-    """The weekly number as markdown list lines."""
     rate = numbers.acted_on_rate
     acted = f"- Acted on {numbers.acted_on} of {numbers.seen_asking} seen that asked something" + (
         f" ({rate:.0%})" if rate is not None else ""
@@ -100,7 +96,6 @@ def _fate(line: Line) -> str:
 
 
 def days(count: float) -> str:
-    """`count` days in words: "1 day", "7 days"."""
     return f"{count:g} day" + ("" if count == 1 else "s")
 
 

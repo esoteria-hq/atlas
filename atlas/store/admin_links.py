@@ -1,5 +1,5 @@
-"""Admin links: the links a rep sends their finance admin to connect a finance app to this profile
-(`atlas.api.admin_links`). Only each link's SHA-256 is stored, never the link."""
+"""Admin links a user sends their finance admin to connect a finance app, kept only as each
+link's SHA-256."""
 
 import hashlib
 import sqlite3
@@ -10,7 +10,6 @@ from atlas.store.db import transaction
 
 @dataclass(frozen=True)
 class AdminLink:
-    # The link's SHA-256, which is how it is known after it is made.
     digest: str
     provider: str
     return_address: str
@@ -39,7 +38,7 @@ def save_admin_link(
 
 
 def live_admin_link(database: sqlite3.Connection, digest: str, *, now: float) -> AdminLink | None:
-    """The link with SHA-256 `digest` while it is unexpired and hasn't connected; else None."""
+    """None once expired or connected."""
     row = database.execute(
         "SELECT token_sha256, provider, return_address, expires_at FROM admin_links"
         " WHERE token_sha256 = ? AND used_at IS NULL AND expires_at > ?",
@@ -49,8 +48,7 @@ def live_admin_link(database: sqlite3.Connection, digest: str, *, now: float) ->
 
 
 def use_admin_link(database: sqlite3.Connection, digest: str, *, now: float) -> bool:
-    """Mark the link connected, once: False when it already had. A sign-in it started while it
-    was live may finish after it expires; that sign-in's own 10 minutes are what bound it."""
+    """Marks it connected, once: False when it already had."""
     with transaction(database):
         used = database.execute(
             "UPDATE admin_links SET used_at = ? WHERE token_sha256 = ? AND used_at IS NULL",

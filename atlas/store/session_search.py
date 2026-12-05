@@ -1,10 +1,6 @@
 """What `SearchPastChats` and `ReadTranscript` read: messages matching a search in every session
 but one (whose compacted messages are searched too), a session's messages, those around one of
-them, and the most recent sessions.
-
-Every read is of the messages the rep sees (active, or summarized by compression): those an
-edit or regenerate replaced, and compression's own summaries, never come back.
-"""
+them, and the most recent sessions."""
 
 import json
 import sqlite3
@@ -15,26 +11,20 @@ from atlas.store.lifecycles import TASKS
 from atlas.store.search import match_expression
 from atlas.store.sessions import Role, Source, ToolCall, model_task_context, preview
 
-# The messages the user sees (`sessions.SHOWN`), for queries that name messages `m`.
 _SHOWN = "((m.active = 1 OR m.compacted = 1) AND m.summary = 0)"
 _MESSAGE = "m.id, m.role, m.content, m.created_at, m.tool_calls, m.tool_name"
 
-# messages_fts's columns, in order, each with its bm25 weight: a word in the title counts less.
 _COLUMNS = {"content": 1.0, "tool_name": 1.0, "tool_calls": 1.0, "title": 0.2}
 _WEIGHTS = ", ".join(str(weight) for weight in _COLUMNS.values())
-# A column filter for what the message itself holds: every column but its chat's title.
 _MESSAGE_COLUMNS = "{" + " ".join(name for name in _COLUMNS if name != "title") + "}"
 
 
 def _snippet_of(column: str | None) -> str:
-    """The snippet of one column, or of the best one (None)."""
     index = -1 if column is None else list(_COLUMNS).index(column)
     return f"snippet(messages_fts, {index}, '>>>', '<<<', '...', 40)"
 
 
-# FTS5 says only through snippet(-1) which column matched best, so a best snippet equal to the
-# title's came from the title (shown with each match anyway). Then the message's own words show,
-# those it holds of the search marked: its content, else its calls, else its tool's name.
+# FTS5 tells which column matched best only through snippet(-1).
 _SNIPPET = (
     f"CASE WHEN {_snippet_of(None)} = {_snippet_of('title')} THEN coalesce("
     f"nullif({_snippet_of('content')}, ''), nullif({_snippet_of('tool_calls')}, ''),"
@@ -44,21 +34,18 @@ _SNIPPET = (
 
 @dataclass(frozen=True)
 class PastMessage:
-    """A stored message as the rep saw it: what they wrote, never the copy sent to the model."""
+    """A stored message as the user saw it: what they wrote, never the copy sent to the model."""
 
     id: int
     role: Role
     content: str
     created_at: float
-    # Assistant: the calls it made. Tool: the tool whose result this is.
     tool_calls: Sequence[ToolCall] = ()
     tool_name: str | None = None
 
 
 @dataclass(frozen=True)
 class MessageMatch:
-    """A message a search matched, with its session and a snippet marking the matches."""
-
     message_id: int
     role: Role
     snippet: str
@@ -71,8 +58,7 @@ class MessageMatch:
 @dataclass(frozen=True)
 class Window:
     """Messages around an anchor, in order, the anchor included; empty when the anchor isn't
-    one of the session's. `before` and `after` count those either side, up to the window: fewer
-    means the session ends there."""
+    one of the session's. Fewer `before` or `after` than the window means the session ends there."""
 
     messages: Sequence[PastMessage]
     before: int
@@ -81,16 +67,12 @@ class Window:
 
 @dataclass(frozen=True)
 class RecentSession:
-    """A session as browsing shows it, without its messages."""
-
     id: str
     source: Source
-    # None until the session has a title.
     title: str | None
     started_at: float
     last_activity_at: float
     message_count: int
-    # The session's first rep message (`sessions.preview`).
     preview: str
 
 
@@ -120,19 +102,11 @@ def matching_messages(
     leave_out: str,
     limit: int,
 ) -> list[MessageMatch]:
-    """Each session's best message of `roles` matching the model's search (`match_expression`)
-    in any indexed column, their chat's title among them, in every session of every source; in
-    `leave_out` only those compression compacted, which have left its live context (Hermes). NOT
-    leaves out only messages whose own words hold what follows it, never a chat by its title. A
-    message holding every word comes before one found only with its title's help, each best match
-    first, so a long chat found by its title takes one place, not all. A chat found only by its
-    title is shown by a message with words of its own before a bare tool call, which would
-    otherwise win for being short. A message with no words of its own (an empty reply) is never a
-    match. Snippets mark matches `>>>like<<<` and always show the message, never only its title.
-    Empty when the query has no words.
+    """Each session's best message of `roles` matching the model's search (`match_expression`),
+    in every session but `leave_out`, of which only compacted messages count. A message holding
+    every word comes before one found with its title's help; empty when the query has no words.
 
-    The snippets need the index matched once more; CROSS JOIN keeps that one scan of the index
-    first, where SQLite would otherwise run the whole match again for each chat's best message."""
+    CROSS JOIN keeps SQLite from running the whole match again for each chat's best message."""
     expression = match_expression(query, not_within=_MESSAGE_COLUMNS)
     if not expression:
         return []
@@ -167,7 +141,6 @@ def matching_messages(
 
 
 def is_compacted(connection: sqlite3.Connection, session_id: str, message_id: int) -> bool:
-    """Whether the session's message was compacted: summarized, out of its live context."""
     found = connection.execute(
         "SELECT 1 FROM messages WHERE id = ? AND session_id = ? AND compacted = 1",
         (message_id, session_id),
@@ -176,7 +149,6 @@ def is_compacted(connection: sqlite3.Connection, session_id: str, message_id: in
 
 
 def session_messages(connection: sqlite3.Connection, session_id: str) -> list[PastMessage]:
-    """The session's messages, in order."""
     rows = _visible(
         connection,
         f"SELECT {_MESSAGE} FROM messages m WHERE m.session_id = ? AND {_SHOWN} ORDER BY m.id",
@@ -209,7 +181,6 @@ def messages_around(
         (session_id, message_id, window),
     ).fetchall()
     messages = [_message(row) for row in [*reversed(upto), *after]]
-    # `upto` holds the anchor itself.
     return Window(messages, len(upto) - 1, len(after))
 
 

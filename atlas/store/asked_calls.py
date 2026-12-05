@@ -1,10 +1,8 @@
 """Which of a chat's tool calls asked the user for a card that hangs under its reply (GLOSSARY:
-Asked card): a Connect card, a Saved-login row, an MCP App card, a Secure Form, a Secret request,
-or a chat question; by the call's id, as `session.history`'s `call_ids` name them."""
+Asked card)."""
 
 import sqlite3
 
-# Each asked card's table, all keyed by the session and the call that asked.
 _ASKED_BY = (
     "connect_cards",
     "saved_login_rows",
@@ -15,7 +13,6 @@ _ASKED_BY = (
 
 
 def in_session(database: sqlite3.Connection, session_id: str) -> frozenset[str]:
-    """The ids of the session's calls that asked a card, whatever became of it."""
     asked = " UNION ".join(
         f"SELECT tool_call_id FROM {table} WHERE session_id=?" for table in _ASKED_BY
     )

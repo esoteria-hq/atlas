@@ -1,7 +1,5 @@
 """The name of the Account the user signed in to Atlas with, kept as the gateway last named it
-(`bearer.named_account`, `api.sign_in_name`), which names the user until they type their own
-(`store.users_name`). A desktop with a local engine and no gateway has none.
-docs/adr/2026-11-07-the-gateway-names-the-account-to-its-profile.md"""
+(docs/adr/2026-11-07-the-gateway-names-the-account-to-its-profile.md)."""
 
 import sqlite3
 

@@ -1,17 +1,5 @@
 """Purchase cards (`finance.buy`) as Link's answer moves them, and the job that follows them; a
-Ramp purchase left paying by a restart.
-
-A Link purchase card (its payload's `provider`, "link") is never approved in Atlas: it waits
-(`pending`) while Link waits for the rep, its payload noting Link's last word (`link_status`); the
-rep's Allow in Link claims it for paying (`sending`, through `approvals.start_sending`, so it is
-paid at most once); Deny, expiry or Link failing settle it from `pending` at once. Each change is
-one compare-and-swap.
-
-The `link.purchases` job (a row, `202610121500_follow_link_purchases.sql`) runs every look while a
-purchase waits or is being paid, and rests otherwise (its next run at `RESTING`, 9999-12-31) until
-a new purchase makes it due. It follows Link's purchases alone: a Ramp purchase waits for the
-rep's Approve, and is paid by the approval, not by the job.
-"""
+Ramp purchase left paying by a restart."""
 
 import json
 import sqlite3
@@ -22,7 +10,6 @@ from atlas.store.db import transaction
 from atlas.store.lifecycles import APPROVALS
 
 JOB = "link.purchases"
-# When a resting job would run next: never, until a purchase makes it due.
 RESTING = 253402300799.0
 _LINK = "kind = 'finance.buy' AND json_extract(payload, '$.provider') = 'link'"
 _UNDER_WAY = f"{_LINK} AND status IN {APPROVALS.sql('in_play')}"

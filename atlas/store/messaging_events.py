@@ -1,5 +1,4 @@
-"""Durable account-bound messaging evidence deduplicates replays and retains delivery progress.
-Forget everything empties what each text said and keeps the rest (`FORGETTING`)."""
+"""Durable account-bound messaging evidence deduplicates replays and retains delivery progress."""
 
 import hashlib
 import json
@@ -31,12 +30,8 @@ _COLUMNS = (
 
 
 def record(database: sqlite3.Connection, connection_id: str, event: Mapping[str, object]) -> bool:
-    """Keep one verified normalized event; transactions nest so a callback batch can be atomic.
-
-    The caller verifies provider proof and asset ownership. Missing status addresses require an
-    accepted outbound record of this exact connection/message. Provider time never advances
-    beyond reception time, and reception time never substitutes for missing provider time.
-    """
+    """Nests in the caller's transaction. The caller verifies provider proof and asset ownership; a
+    status event with no addresses needs an accepted outbound record of this connection/message."""
     provider = _text(event, "provider", maximum=30)
     direction = _text(event, "direction", maximum=20)
     message = _text(event, "message_id", maximum=512)
@@ -185,8 +180,6 @@ def last_inbound(
 
 
 def forget_bodies(database: sqlite3.Connection) -> None:
-    """Forget what every text said: the user's Forget everything. Its id, addresses and delivery
-    status stay, so a replayed webhook is still refused and a sent text's progress still reads."""
     with transaction(database):
         database.execute("UPDATE messaging_events SET body='' WHERE body<>''")
 

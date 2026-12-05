@@ -109,8 +109,6 @@ def observed(
 
 
 def window(watch: Watch, now: float, catchup_days: int) -> list[float]:
-    """The file-change window to read: the one being paged, else from the last completed
-    window's end (or the last check) with a minute's overlap, never before the catch-up horizon."""
     if watch.window_json:
         return json.loads(watch.window_json)
     covered = watch.covered_until or watch.last_observed_at or now

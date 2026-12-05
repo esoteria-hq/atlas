@@ -1,6 +1,6 @@
 """A chat's answered questions: what each question asked (its words and options) and the user's
-answer to each, kept once per question as the answer is taken, so the settled line under the reply
-that asked survives a reload. Running the keep twice keeps the first."""
+answer to each, kept once per question as the answer is taken. Running the keep twice keeps the
+first."""
 
 import json
 import sqlite3
@@ -14,9 +14,7 @@ class Answered:
     task_id: str
     question_id: str
     session_id: str
-    # Each question as asked: `AskedQuestion`'s fields.
     questions: list[dict[str, object]]
-    # One answer per question, as its settled line says it.
     answers: list[str]
     answered_at: float
 

@@ -1,6 +1,5 @@
 """The lifecycles of what a chat holds besides its turns: a Secret request it asked, a
-demonstration it was shown (Teach), and a compaction of its history. Declared as
-`atlas.store.lifecycles` declares the rest, and listed in its `DECLARED`."""
+demonstration it was shown (Teach), and a compaction of its history."""
 
 from typing import Literal, Never
 
@@ -17,7 +16,6 @@ SECRET_REQUESTS = Lifecycle[SecretRequestState, Never](
     moves={"waiting": ("saved", "declined", "ended"), "saved": (), "declined": (), "ended": ()},
     groups={},
     starts=("waiting",),
-    # A waiting request waits on the user, or on the work it was asked for.
     rests=("waiting", "saved", "declined", "ended"),
     literals=(
         "atlas.api.contracts.cloud_secrets.SecretRequestState",
@@ -33,7 +31,6 @@ type CompactionOutcome = Literal[
 # How a compaction of a chat at one boundary (its row's key) last went, as the harness's
 # compression records it (`harness.compression`). Not written once: a boundary is tried again
 # under the same row. None of its writers goes through `move`; each matches the boundary alone.
-# `tidied` was written only on 2026-10-15 (1750a7419 to 9eb01e36d) and stays for rows from then.
 COMPACTION_ATTEMPTS = Lifecycle[CompactionOutcome, Never](
     table="compaction_attempts",
     column="outcome",
@@ -53,9 +50,7 @@ COMPACTION_ATTEMPTS = Lifecycle[CompactionOutcome, Never](
         "tidied": ("started", "rejected", "pruned"),
     },
     groups={},
-    # `tidied` rows are those 2026-10-15 left.
     starts=("started", "tidied"),
-    # A summary owes its writing into the chat.
     rests=("failed", "applied", "stale", "rejected", "pruned", "tidied"),
     literals=("atlas.store.chat_lifecycles.CompactionOutcome",),
 )
@@ -73,9 +68,7 @@ type DemonstrationState = Literal[
 ]
 
 # A demonstration is recorded (`api.teaching.start`); `demonstrations.change` moves it, fenced on
-# the states its caller names. The wire's `TeachingState` spells the live five
-# (`teaching_processor.LIVE_STATES`); one of the four from before shows as cancelled
-# (`api.teaching`).
+# the states its caller names.
 DEMONSTRATIONS = Lifecycle[DemonstrationState, Never](
     table="demonstrations",
     column="state",
@@ -97,9 +90,7 @@ DEMONSTRATIONS = Lifecycle[DemonstrationState, Never](
         "saved": ("cancelled",),
     },
     groups={},
-    # The four from before are rows an older release left.
     starts=("recording", "generating", "draft", "saving", "saved"),
-    # A captured demonstration waits on the user's choice to learn from it.
     rests=("captured", "cancelled", "failed", "generating", "draft", "saving", "saved"),
     literals=("atlas.store.chat_lifecycles.DemonstrationState",),
 )

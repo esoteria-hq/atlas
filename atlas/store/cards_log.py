@@ -1,12 +1,5 @@
-"""The Cards log (GLOSSARY): one line per thing Atlas brought on its own and what became of it, read
-from what the store already keeps and never stored itself (.scratch/proactivity-lessons/spec.md).
-A line is an Atlas card of Atlas's own work that was on screen on its own (a Finding, a question
-card, a stuck card), each approval card or Result that work or a Comeback made, a Wake-up that
-ended with no card, and a miss. A routine's run, a brief and a chat's cards get none: the user
-asked for that work. Each line's fate is decided once (`card_fates.fate`); Seen is the desktop's
-(`card_seen`). Fates read the store as it stands, against `until` as now; the window picks the
-work by when its card or change came. `numbers` counts the lines, `cards_log_view.render` writes
-them for the Lessons review and `atlas trace cards`."""
+"""The Cards log (GLOSSARY): one line per thing Atlas brought on its own and what became of it,
+read from what the store already keeps and never stored itself."""
 
 import difflib
 import json
@@ -42,29 +35,16 @@ from atlas.store.wake_up_rows import WakeUpRow
 from atlas.store.worth import Worth
 
 DAY = 24 * 3600.0
-# A reply came: someone else wrote on a send's thread within this long of it going.
 REPLY_WITHIN = 14 * DAY
 
-# What started the line's work: an app's change, a connection's review, the hourly Round, an Open
-# item's due check, a Comeback in the user's chat, or something Atlas follows.
 type StartKind = Literal["event", "connection", "round", "check", "comeback", "follow"]
-# What was on screen: an Atlas card on its own, an approval card, or a Result.
 type ShownAs = Literal["finding", "question", "stuck", "approval", "result"]
-# How the card arrived, as far as notices keep it: a Device rang it; its notice still waits (to
-# settle, for the user's hours, for a Device); its notice settled before any Device showed it (the
-# user was looking, or it went); or no notice at all: a Finding or a Result, which never notify,
-# or a card past the day's number, which keeps no notice either (the two can't be told apart).
-# Quiet is a card Atlas chose to bring with no ring, for its stated reason (`card_quiet`).
 type Arrival = Literal["quiet", "rang", "not yet rung", "settled before ringing", "no notice"]
-# What happened after a card that went: a reply on its thread, none in 14 days, none so far, or
-# Atlas can't tell whether it went.
 type After = Literal["reply came", "no reply", "no reply yet", "can't tell if it went"]
 
 ACTED_ON: frozenset[Fate] = frozenset({"acted as written", "acted after edits", "answered"})
 _NOTHING_BROUGHT: frozenset[Fate] = frozenset({"no card", "missed"})
 _WENT: frozenset[Fate] = frozenset({"acted as written", "acted after edits", "went by itself"})
-# The changes whose rows are records of Atlas's own, never something it brings: a promise kept, a
-# meeting's write-up.
 _RECORDS = frozenset({"atlas.commitment", "atlas.meeting"})
 _STARTS: dict[str, StartKind] = {
     "event": "event",
@@ -77,9 +57,6 @@ _STARTS: dict[str, StartKind] = {
 
 @dataclass(frozen=True)
 class Started:
-    """What started the line's work, with the app (the change's source), the sender's address
-    and the thread as the change named them; `row_id` is that Wake-up inbox row."""
-
     kind: StartKind
     app: str | None = None
     sender: str | None = None
@@ -89,10 +66,8 @@ class Started:
 
 @dataclass(frozen=True)
 class Line:
-    # When the card came, or the change for a line with no card.
     at: float
     started: Started
-    # Its Open item's heading.
     item: str | None
     # The card as `card_seen` keys it; None for a line with no card.
     card: SeenCardKind | None
@@ -109,15 +84,10 @@ class Line:
     # When the user decided it (a yes, an answer, their Dismiss); None when they didn't.
     decided_at: float | None
     # How much of Atlas's draft the user changed before it went, 0 to 1; None when untouched.
-    # The words stay with Your voice.
     edited: float | None
-    # The user opened a discussion of the card.
     discussed: bool
     after: After | None
-    # For a line with no card: how its Wake-up ended, or why the change slept.
     why: str = ""
-    # The user's reason on their Dismiss, when they gave one: a dismissed card's, or a failed one's
-    # they took off.
     reason: card_dismissals.DismissReason | None = None
 
     @property
@@ -130,8 +100,6 @@ class Line:
 
 @dataclass(frozen=True)
 class Numbers:
-    """The weekly number (spec, The Cards log)."""
-
     days: float
     brought: int
     seen: int
@@ -140,11 +108,7 @@ class Numbers:
     dismissed_by_reason: dict[str, int]
     rings_a_day: float
     median_seconds_to_decide: float | None
-    # The seen cards that asked something of the user (an approval card, a question, a stuck
-    # card): Findings and Results ask nothing, so they can't be acted on.
     seen_asking: int
-    # Of those, the ones the user acted on: a discussed Finding or a card decided unseen (a
-    # Comeback's, in a chat) is in `by_fate` but not here, so the rate never passes 1.
     acted_on: int
 
     @property
@@ -175,7 +139,6 @@ def lines(database: sqlite3.Connection, since: float, until: float) -> list[Line
 
 
 def numbers(log: Sequence[Line], *, days: float) -> Numbers:
-    """The lines of `days` days, counted."""
     brought = [line for line in log if line.fate not in _NOTHING_BROUGHT]
     seen = [line for line in brought if line.seen_at is not None]
     decided = [s for line in brought if (s := line.seconds_to_decide) is not None]
@@ -212,22 +175,16 @@ def _own_cards(
 
 
 def _counts(row: WakeUpRow) -> bool:
-    """Whether the row is a change or a look Atlas could bring something of: not the user's own
-    message, not a record of Atlas's own, not the tidy-up of cards already brought."""
     return not row.from_user and row.source not in _RECORDS and row.origin != "tidy_up"
 
 
 @dataclass(frozen=True)
 class _Work:
-    """What one piece of Atlas's own work holds that its lines share."""
-
     started: Started
     item: str | None
     until: float
-    # The Atlas card owning it, and why Atlas withdrew that card when it did.
     owner: execution_cards.Card | None
     owner_withdrawn: card_fates.Withdrawn | None
-    # The tasks its notices may name.
     tasks: tuple[str, ...]
 
 
@@ -261,7 +218,6 @@ def _card_lines(
 
 
 def _comeback_lines(database: sqlite3.Connection, row: WakeUpRow, until: float) -> list[Line]:
-    """The approval cards a Comeback left in the user's chat: its own turn's and its helpers'."""
     assert row.task_id is not None
     tree = _tree(database, row.task_id)
     marks = ",".join("?" * len(tree))
@@ -287,8 +243,6 @@ def _comeback_lines(database: sqlite3.Connection, row: WakeUpRow, until: float) 
 def _nothing_brought(
     database: sqlite3.Connection, rows: Iterable[WakeUpRow], worked: set[str], until: float
 ) -> list[Line]:
-    """A line for each Wake-up that ended with nothing brought (its first row, as its work's), and
-    for each change left asleep that the user then answered themselves: one per thread."""
     found: list[Line] = []
     missed_threads: set[tuple[str, str]] = set()
     for row in rows:
@@ -341,7 +295,6 @@ def _ended_with_nothing(end: wake_up_ends.End) -> bool:
 
 
 def _starts(database: sqlite3.Connection, row: WakeUpRow) -> bool:
-    """Whether `row` started its work, rather than joining work another row started."""
     assert row.task_id is not None
     first = wake_up_rows.first_of(database, row.task_id)
     return first is not None and first.id == row.id
@@ -375,7 +328,6 @@ def _item(database: sqlite3.Connection, item_id: str | None) -> str | None:
 
 
 def _tree(database: sqlite3.Connection, task_id: str) -> tuple[str, ...]:
-    """The task and every helper under it."""
     return tuple(
         str(each)
         for (each,) in database.execute(
@@ -387,7 +339,6 @@ def _tree(database: sqlite3.Connection, task_id: str) -> tuple[str, ...]:
 
 
 def _results(database: sqlite3.Connection, tasks: Sequence[str]) -> list[str]:
-    """The Results of `tasks`: actions carried out with nobody deciding, by what let each go."""
     marks = ",".join("?" * len(tasks))
     return [
         str(card_id)
@@ -400,7 +351,6 @@ def _results(database: sqlite3.Connection, tasks: Sequence[str]) -> list[str]:
 
 
 def _owned_by(database: sqlite3.Connection, card_id: str, owner: str) -> bool:
-    """Whether the approval card is the Atlas card's own work's, not the user's discussion of it."""
     row = database.execute(
         "SELECT task_id FROM action_reviews WHERE card_id=? "
         "UNION ALL SELECT task_id FROM requested_actions WHERE action_id=? LIMIT 1",
@@ -419,9 +369,6 @@ def _shape(
     *,
     holds_cards: bool,
 ) -> card_fates.Shape | None:
-    """How the Atlas card was on screen on its own, when it was: stuck, asking, or a Finding,
-    which carries words and none of its work's approval cards (those are on screen instead). A
-    status card is Atlas's own housekeeping, never a Finding."""
     if execution_cards.is_status(database, card.task_id):
         return None
     marks = ",".join("?" * len(family))
@@ -533,7 +480,6 @@ def _approval_lines(
 
 
 def _held(card: approvals.Card, cards: Sequence[approvals.Card]) -> bool:
-    """Whether an Auto Review card among `cards` holds `card`: that card is the one on screen."""
     return any(other.payload.get("holds") == card.id for other in cards if other.id != card.id)
 
 
@@ -590,7 +536,6 @@ def _approval_line(
 
 
 def _user_wrote(database: sqlite3.Connection, work: _Work, opened: float, closed: float) -> bool:
-    """Whether the user wrote on the line's thread themselves between `opened` and `closed`."""
     row = work.started.row_id
     return bool(row) and observations.replied_since(database, row, opened, before=closed)
 
@@ -598,8 +543,6 @@ def _user_wrote(database: sqlite3.Connection, work: _Work, opened: float, closed
 def _arrival(
     database: sqlite3.Connection, work: _Work, card_id: str | None, came: float, closed: float
 ) -> Arrival:
-    """How the card's notice went: its own (an approval card's posted by itself), or its work's
-    notice of what it needs raised while the card waited."""
     marks = ",".join("?" * len(work.tasks))
     if database.execute(
         f"SELECT 1 FROM card_quiet WHERE task_id IN ({marks})", work.tasks
@@ -638,8 +581,6 @@ def _after(
 
 
 def _edited(card: approvals.Card) -> float | None:
-    """How much of Atlas's draft the user changed, 0 to 1, over every word the two versions
-    hold; the words never leave here."""
     if card.proposed_payload is None:
         return None
     before, after = _words(card.proposed_payload), _words(card.payload)

@@ -1,13 +1,5 @@
 """An Open item's Next check, the one record of when Atlas looks at the item again
-(docs/adr/2026-11-15-a-due-next-check-starts-a-wake-up.md): the items whose Next check came due,
-the Wake-up inbox row each firing is (source `atlas.check`, one per item and check time), whether
-it still holds when its Wake-up starts, what its first message says of the item, and how the
-Wake-up's end moves the item's Next check: a quiet end clears it, a failure tries again later
-(15 minutes doubling, at most a day, never past the goal's end date) and, once it repeats, gives
-the item one stuck card (`failed_again`), and an end date passed
-stops following the item. The user's Stop on it pauses the item; Resume and Bring back set it to
-now; a yes of the user's that didn't go makes the next move Atlas's (`atlas_moves_next`). A check
-of the release before (a check routine's run still in flight) ends the same way."""
+(docs/adr/2026-11-15-a-due-next-check-starts-a-wake-up.md)."""
 
 import json
 import sqlite3
@@ -33,18 +25,11 @@ from atlas.store.lifecycles import ROUTINE_AUTOMATION, TASKS
 from atlas.store.observations import Observation
 
 SOURCE = "atlas.check"
-# The most of a reason a check keeps (`open_items` allows 300 characters).
 _REASON_CHARS = 300
-# Next checks at work at once: a quarter of the places for work at once (`execution.active_tasks`,
-# 8 unless config.yaml says otherwise), so checks that come due together (first discovery's items
-# share a default deadline; the catch-up after downtime) never fill the places the user's message
-# needs.
 _SHARE = 4
-# A failed check tries again after 15 minutes, doubling, at most a day.
 _FIRST_RETRY = 900
 _LONGEST_RETRY = 86400
 _ENDED = "The inherited goal horizon has ended."
-# The key of the one stuck card an item's checks raise once their failure repeats.
 STUCK = "check:"
 
 
@@ -60,8 +45,6 @@ def due(database: sqlite3.Connection, now: float) -> list[open_items.Item]:
 
 
 def room(database: sqlite3.Connection) -> int:
-    """How many more Next checks may start now: their share of the places for work at once (at
-    least one) less the checks running or waiting for a place."""
     share = max(1, config.execution_policy().active_tasks // _SHARE)
     going = database.execute(
         "SELECT COUNT(*) FROM tasks t JOIN execution_cards c ON c.task_id=t.id "
@@ -71,9 +54,7 @@ def room(database: sqlite3.Connection) -> int:
 
 
 def observation(item: open_items.Item, now: float) -> Observation:
-    """The firing of the item's Next check as its Wake-up inbox row: one per item and check time,
-    so writing it twice writes it once. Its thread is the item's first source, which a Wake-up on
-    that same record waits for at pickup, or is waited for by (`open_item_runs`)."""
+    """One per item and check time, so writing it twice writes it once."""
     assert item.check_at is not None
     connection_id, thread = round_wake_ups.thread_of(item, [])
     return Observation(
@@ -93,15 +74,12 @@ def observation(item: open_items.Item, now: float) -> Observation:
 
 
 def current(database: sqlite3.Connection, found: Observation) -> bool:
-    """Whether the Next check a row fired for still stands as its Wake-up starts."""
     return no_longer_due(database, found) is None
 
 
 def no_longer_due(database: sqlite3.Connection, found: Observation) -> str | None:
-    """Why a row's Wake-up has nothing to do now: its item closed or no longer followed, or its
-    Next check moved since by other work on the item (which set another or none); None while it
-    stands, or while the Next check is the one the row's own work set or cleared, which carries on
-    past it (a run that waited on a busy model, its helpers or the user, or lost its engine)."""
+    """Why a row's Wake-up has nothing to do now; None while its Next check stands, or is the one
+    the row's own work set or cleared."""
     item = open_items.get(database, str(found.context.get("item", "")))
     if item is None or item.status != "open":
         return "its Open item was closed"
@@ -117,8 +95,6 @@ def no_longer_due(database: sqlite3.Connection, found: Observation) -> str | Non
 def _set_by_its_own_work(
     database: sqlite3.Connection, item: open_items.Item, found: Observation
 ) -> bool:
-    """Whether the item's Next check as it stands now was written by the work the row `found` was
-    admitted to (or a helper of it), a Next check it cleared ("waits for news") among them."""
     row = database.execute(
         "SELECT task_id FROM proactive_observations WHERE source=? AND version=?",
         (SOURCE, found.version),
@@ -132,9 +108,6 @@ def _set_by_its_own_work(
 def _writer_of(
     database: sqlite3.Connection, item_id: str, check_at: object, *, until: float | None = None
 ) -> str | None:
-    """The root task whose work wrote the first of the item's latest revisions in a row (those
-    written by `until`, with it) that held `check_at`; None when the user wrote it (Resume, Try
-    again) or its writer is gone."""
     held: list[str] = []
     for writer_id, held_at in database.execute(
         "SELECT task_id,json_extract(snapshot_json,'$.check_at') FROM open_item_history "
@@ -152,10 +125,7 @@ def _writer_of(
 def context(
     database: sqlite3.Connection, item_id: str, *, now: float, unsourced: str = "none recorded"
 ) -> str:
-    """The lines a check's first message carries about its Open item: the item, why this check
-    runs (its Next check's reason), its sources (each source, its account and resource, or
-    `unsourced` when it names none) and its live cards at `now` (`open_item_cards.line`); "" for
-    no such item."""
+    """The lines a check's first message carries about its Open item; "" for no such item."""
     item = open_items.get(database, item_id)
     if item is None:
         return ""
@@ -168,17 +138,13 @@ def context(
 
 
 def sentence(words: str) -> str:
-    """`words` trimmed and ending as a sentence: a full stop added unless they end in one, a
-    question or exclamation mark, or an ellipsis."""
     said = words.strip()
     return said if said.endswith((".", "!", "?", "…")) else f"{said}."
 
 
 def set_by(database: sqlite3.Connection, task_id: str) -> tuple[str, str | None] | None:
-    """The Open item the Next check whose Wake-up `task_id` is checks, and the root task whose
-    work set that Next check: the writer of the first of the item's revisions in a row, up to the
-    latest written by the firing, that held the check time the row fired for. None for the setter
-    when the user set it (Resume, Try again) or its writer is gone; None for any other task."""
+    """The item `task_id`'s Wake-up checks, and the root task that set its Next check (None when
+    the user set it or its writer is gone); None for any other task."""
     row = database.execute(
         "SELECT context_json,received_at FROM proactive_observations WHERE task_id=? AND source=? "
         "ORDER BY received_at LIMIT 1",
@@ -192,8 +158,6 @@ def set_by(database: sqlite3.Connection, task_id: str) -> tuple[str, str | None]
 
 
 def _source(database: sqlite3.Connection, ref: dict[str, str]) -> str:
-    """One source as `mail.thread on dana@acme.com (Google), connection_id c1: thread-7`; one
-    Atlas keeps itself as `Rolodex page companies/acme.md` or `<kind> <id>`."""
     connection_id = ref.get("connection_id", "")
     if connection_id == open_items_file.OWN:
         kind = "Rolodex page" if ref.get("source") == "rolodex" else ref.get("source", "")
@@ -210,7 +174,7 @@ def _source(database: sqlite3.Connection, ref: dict[str, str]) -> str:
 
 def end_passed(database: sqlite3.Connection, now: float) -> None:
     """Every open, followed item whose goal's end date has passed stops being checked, the user
-    told on a card of its own (`_deadline_passed`); the item stays pending."""
+    told on a card of its own; the item stays pending."""
     for item in _items(
         database,
         "SELECT id FROM open_items WHERE status='open' AND monitoring='active' "
@@ -222,18 +186,15 @@ def end_passed(database: sqlite3.Connection, now: float) -> None:
 
 
 def completed(database: sqlite3.Connection, task_id: str, now: float) -> None:
-    """A check that ended with no later Next check written leaves the item waiting for news,
-    never "tomorrow" (.scratch/proactivity/spec.md: 61 items were re-checked every morning). A
-    check that ended takes away the stuck card its item's failing checks raised."""
+    """With no later Next check written, the item waits for news; the stuck card its failing
+    checks raised goes."""
     _rearm(database, task_id, now, failed=False)
     if (item := _item_of(database, task_id)) is not None:
         stuck_cards.withdraw(database, STUCK + item.id)
 
 
 def failed(database: sqlite3.Connection, task_id: str, now: float) -> bool:
-    """A check that failed tries again later, backing off to at most a day; the item stays
-    open. True when the item's Next check will run it again, so the failure needs no card: its
-    retry is the next step, and nothing waits on the user."""
+    """True when the item's Next check will run it again, so the failure needs no card."""
     _rearm(database, task_id, now, failed=True)
     item = _item_of(database, task_id)
     return (
@@ -245,10 +206,6 @@ def failed(database: sqlite3.Connection, task_id: str, now: float) -> bool:
 
 
 def _later(database: sqlite3.Connection, task_id: str, item: open_items.Item, now: float) -> bool:
-    """Whether the item has a Next check after the one the check `task_id` ran for: one later
-    than now, or one written since its row fired (by its own run or other work) that came due
-    while it ran, which its own row starts. A check of the release before, with no row, has only
-    the first."""
     if item.check_at is None:
         return False
     if item.check_at > now:
@@ -262,9 +219,8 @@ def _later(database: sqlite3.Connection, task_id: str, item: open_items.Item, no
 
 
 def failed_again(database: sqlite3.Connection, task_id: str, result: str, now: float) -> None:
-    """A check that failed and will try again tells the user only when the failure repeats, as a
-    routine's run that runs again does (`routines.fails_quietly`): once the check before it failed
-    too, its item gets one stuck card with Try again, and no other while that one stays."""
+    """Tells the user only once the check before it failed too: one stuck card with Try again, and
+    no other while that one stays."""
     item = _item_of(database, task_id)
     if (
         item is None
@@ -283,7 +239,6 @@ def failed_again(database: sqlite3.Connection, task_id: str, result: str, now: f
 
 
 def _could_not_check(item: open_items.Item, result: str) -> str:
-    """The stuck card's need line: what Atlas couldn't do and why, in one plain sentence."""
     why = result.strip().split(". ")[0].rstrip(".")
     said = [
         f"Atlas couldn't check on “{item.text.rstrip('.')}” twice in a row: {why}.",
@@ -296,15 +251,14 @@ def _could_not_check(item: open_items.Item, result: str) -> str:
 
 
 def dismissed(database: sqlite3.Connection, task_ids: list[str], now: float) -> None:
-    """The user dismissed a card whose work included these runs: a check among them ends as one
-    that wrote no later Next check does, its item followed again at the next news."""
+    """A check among these runs ends as one that wrote no later Next check does."""
     for task_id in task_ids:
         _rearm(database, task_id, now, failed=False)
 
 
 def stopped_by_user(database: sqlite3.Connection, task_ids: list[str], now: float) -> None:
-    """The user's Stop on a check pauses its item with that reason; the item stays pending and no
-    later check or change resumes it without the user's word."""
+    """Pauses each check's item with that reason; no later check or change resumes it without the
+    user's word."""
     with transaction(database):
         for task_id in task_ids:
             item = _item_of(database, task_id)
@@ -329,9 +283,8 @@ def stopped_by_user(database: sqlite3.Connection, task_ids: list[str], now: floa
 
 
 def stopped_with(database: sqlite3.Connection, task_ids: list[str], now: float) -> None:
-    """In the caller's transaction: the user stopped this work, so the open items it began, whose
-    checks finish it, or whose Comeback it is, are no longer followed; only the user resumes
-    them."""
+    """In the caller's transaction. The open items this work began, whose checks finish it, or
+    whose Comeback it is, are no longer followed; only the user resumes them."""
     from atlas.store import comebacks
 
     if not task_ids:
@@ -362,9 +315,8 @@ def stopped_with(database: sqlite3.Connection, task_ids: list[str], now: float) 
 
 
 def run_now(database: sqlite3.Connection, item_id: str, reason: str, now: float) -> None:
-    """The item's Next check is now, saying `reason`, which its check reads. ValueError, changing
-    nothing, when the item is closed or its tracking is paused or stopped (only the user resumes
-    it)."""
+    """ValueError, changing nothing, when the item is closed or its tracking is paused or
+    stopped."""
     item = open_items.get(database, item_id)
     if item is None or item.status != "open":
         raise ValueError("Its Open item is closed, so there's nothing to look at again.")
@@ -379,11 +331,8 @@ def run_now(database: sqlite3.Connection, item_id: str, reason: str, now: float)
 def atlas_moves_next(
     database: sqlite3.Connection, item_id: str, at: float, reason: str, evidence: str, now: float
 ) -> None:
-    """The item's next move is Atlas's: it waits on Atlas, and its Next check is at `at` saying
-    `reason`, unless one comes sooner, never past its goal's end date (halfway there instead), so
-    the check carries the work on. A time ahead outlasts the end of a check running now, which
-    clears only a check already due (`_rearm`). Nothing for an item closed, paused or stopped:
-    only the user follows it again."""
+    """Its Next check is at `at` unless one comes sooner, never past its goal's end date (halfway
+    there instead). Nothing for an item closed, paused or stopped."""
     item = open_items.get(database, item_id)
     if item is None or item.status != "open" or item.monitoring != "active":
         return
@@ -404,9 +353,8 @@ def atlas_moves_next(
 
 
 def resume(database: sqlite3.Connection, item_id: str, now: float) -> None:
-    """The user's Resume on an item they paused or stopped, or that Atlas paused when its goal's
-    end date passed: it is followed again, past that end date too, and checked now. ValueError,
-    changing nothing, when it is closed or already followed."""
+    """Followed again, past its goal's end date too, and checked now. ValueError, changing
+    nothing, when it is closed or already followed."""
     item = open_items.get(database, item_id)
     if item is None or item.status != "open":
         raise ValueError("Its Open item is closed, so there's nothing to resume.")
@@ -414,7 +362,6 @@ def resume(database: sqlite3.Connection, item_id: str, now: float) -> None:
         raise ValueError("Atlas is already following this.")
     with transaction(database):
         next_check_authority.lift_end(database, item.id, now)
-        # The release before reads the check routine's goal to keep the item in step with it.
         for routine_id in _old_routines(database, item.id):
             routine_automation.restart_outcome(database, routine_id)
             ROUTINE_AUTOMATION.move(
@@ -441,8 +388,6 @@ def _look_now(
     evidence: str,
     now: float,
 ) -> None:
-    """The user's press brings the item's check to now, and makes its checks theirs
-    (`round_started.item_taken`)."""
     open_items.change(
         database,
         item.id,
@@ -492,8 +437,6 @@ def _rearm(database: sqlite3.Connection, task_id: str, now: float, *, failed: bo
 
 
 def _end(database: sqlite3.Connection, item: open_items.Item, task_id: str, now: float) -> None:
-    """In the caller's transaction: the goal's end date passed, so the item is no longer checked
-    and the user is told; it stays pending."""
     open_items.change(
         database,
         item.id,
@@ -510,9 +453,8 @@ def _end(database: sqlite3.Connection, item: open_items.Item, task_id: str, now:
 def deadline_passed(
     database: sqlite3.Connection, item: open_items.Item, task_id: str, now: float
 ) -> None:
-    """An outcome whose deadline passed undone stops being checked; the user is told on the
-    check's card, or on a card of its own (whose Try again runs Atlas on it) when no Atlas card
-    owns the work or the check's own work can't be carried on."""
+    """The user is told on the check's card, or on a card of its own when no Atlas card owns the
+    work or the check's own work can't be carried on."""
     reason = (
         f"Atlas stopped checking on “{item.text}”: its deadline passed and it isn't done yet."
         " Check on it yourself, or ask Atlas to keep following it."
@@ -534,9 +476,6 @@ def deadline_passed(
 
 
 def _item_of(database: sqlite3.Connection, task_id: str) -> open_items.Item | None:
-    """The Open item a check's own run checks: its card's task (a check routine's of the release
-    before among them), or the task its row was admitted to (a Comeback's chat turn); None for any
-    other task."""
     row = database.execute(
         "SELECT COALESCE(c.open_item_id,k.item_id) FROM execution_cards c "
         "LEFT JOIN open_item_checks k ON k.routine_id=c.routine_id "
@@ -549,8 +488,6 @@ def _item_of(database: sqlite3.Connection, task_id: str) -> open_items.Item | No
 
 
 def _failures(database: sqlite3.Connection, item_id: str) -> int:
-    """How many of the item's latest checks (Wake-ups and Comebacks) failed in a row, at least
-    one."""
     statuses = [
         row[0]
         for row in database.execute(
@@ -567,8 +504,6 @@ def _failures(database: sqlite3.Connection, item_id: str) -> int:
 
 
 def _old_routines(database: sqlite3.Connection, item_id: str) -> list[str]:
-    """The item's check routine of the release before, kept switched off until a later release
-    deletes it."""
     return [
         str(row[0])
         for row in database.execute(
