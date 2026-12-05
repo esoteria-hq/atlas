@@ -1,0 +1,133 @@
+"""`atlas connect`: the connect code of the Atlas on this computer, which the app on another
+computer takes in Settings › Where Atlas runs, with how that computer reaches this engine.
+
+A code is `atlas1_` and the base64url of client.json's own two fields, so the app writes what it
+reads. The token is the one the app on this computer holds, never a new one, so nothing already
+connected is signed out."""
+
+import base64
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from atlas import paths
+from atlas.api.app import create_app
+from atlas.cli import main
+
+
+def _decoded(code: str) -> dict[str, object]:
+    assert code.startswith("atlas1_"), code
+    body = code.removeprefix("atlas1_")
+    return json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
+
+
+def _code(said: str) -> str:
+    return next(word for word in said.split() if word.startswith("atlas1_"))
+
+
+def test_connect_prints_the_code_of_the_atlas_on_this_computer(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    main(["setup", "--address", "http://127.0.0.1:8711"])
+    token = json.loads(paths.client_file().read_text())["token"]
+    capsys.readouterr()
+
+    main(["connect"])
+
+    said = capsys.readouterr().out
+    assert _decoded(_code(said)) == {"server_url": "http://127.0.0.1:8711", "token": token}
+    assert "share it with no one" in said, "the code is a key to the user's Atlas"
+    assert "--address" in said, "an address of 127.0.0.1 reaches only this computer"
+    client = TestClient(create_app())
+    assert client.get("/health", headers={"Authorization": f"Bearer {token}"}).is_success
+
+
+def test_connect_from_another_computer_names_its_address_and_says_plain_http_is_unencrypted(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    main(["setup"])
+    capsys.readouterr()
+
+    main(["connect", "--address", "http://192.168.1.20:8700/"])
+
+    said = capsys.readouterr().out
+    assert _decoded(_code(said))["server_url"] == "http://192.168.1.20:8700"
+    assert "unencrypted" in said and "Tailscale" in said and "HTTPS" in said
+    assert "--address" not in said
+
+
+def test_connect_over_https_needs_no_warning(capsys: pytest.CaptureFixture[str]) -> None:
+    main(["setup"])
+    capsys.readouterr()
+
+    main(["connect", "--address", "HTTPS://atlas.example.com/"])
+
+    said = capsys.readouterr().out
+    assert _decoded(_code(said))["server_url"] == "https://atlas.example.com"
+    assert "unencrypted" not in said
+
+
+@pytest.mark.parametrize(
+    "address", ["mac-mini:8700", "ftp://mac-mini", "http://", "http://a b:8700", "http://x:99999"]
+)
+def test_connect_refuses_what_isnt_a_web_address(
+    address: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    main(["setup"])
+    capsys.readouterr()
+
+    with pytest.raises(SystemExit) as refused:
+        main(["connect", "--address", address])
+
+    assert refused.value.code == 2
+    said = capsys.readouterr()
+    assert "isn't a web address" in said.err
+    assert "atlas1_" not in said.out
+
+
+def test_connect_before_atlas_is_set_up_here_says_to_set_it_up_first(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with pytest.raises(SystemExit) as refused:
+        main(["connect"])
+
+    assert refused.value.code == 1
+    said = capsys.readouterr()
+    assert "isn't set up on this computer" in said.err
+    assert "atlas1_" not in said.out
+
+
+def test_connect_while_the_app_here_uses_another_computer_gives_this_computers_own_code(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    main(["setup", "--address", "http://127.0.0.1:8711"])
+    own = json.loads(paths.client_file().read_text())
+    paths.client_here_file().write_text(json.dumps(own))
+    paths.client_file().write_text(
+        json.dumps({"server_url": "http://100.64.0.9:8700", "token": "theirs", "self_hosted": True})
+    )
+    capsys.readouterr()
+
+    main(["connect"])
+
+    assert _decoded(_code(capsys.readouterr().out)) == {
+        "server_url": "http://127.0.0.1:8711",
+        "token": own["token"],
+    }
+
+
+def test_connect_refuses_when_the_app_here_uses_another_computer_and_none_is_set_up_here(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    paths.client_file().write_text(
+        json.dumps({"server_url": "http://100.64.0.9:8700", "token": "theirs", "self_hosted": True})
+    )
+
+    with pytest.raises(SystemExit) as refused:
+        main(["connect"])
+
+    assert refused.value.code == 1
+    said = capsys.readouterr()
+    assert "isn't set up on this computer" in said.err
+    assert "theirs" not in said.out + said.err

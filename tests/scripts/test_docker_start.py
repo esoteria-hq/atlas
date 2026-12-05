@@ -1,9 +1,9 @@
-"""The Docker image's start (scripts/docker/start.sh) and connect step (scripts/docker/connect.sh).
+"""The Docker image's start (scripts/docker/start.sh).
 
 The first start makes the profile, its token and its Vault key as scripts/install.sh does, and
 every later start keeps them. Atlas's Chrome runs when the container lets its sandbox start, and is
 said to be off, with the container's own fix, when it doesn't; the engine starts either way.
-Connect prints the line that points the desktop app on the user's computer at this engine. `atlas`,
+`atlas connect` (tests/test_connect_command.py) prints the code that connects the app. `atlas`,
 `chromium` and `cloud-computer` are stand-ins on PATH that record how they were run."""
 
 import json
@@ -23,7 +23,6 @@ from tests.waits import HANG_GUARD, until
 
 ROOT = Path(__file__).resolve().parents[2]
 START = ROOT / "scripts" / "docker" / "start.sh"
-CONNECT = ROOT / "scripts" / "docker" / "connect.sh"
 # Debian's Chromium, the image's, in a container with Docker's default settings (measured
 # 2026-12-03), and Chrome for Testing's word for the same.
 SANDBOX_STOPPED = (
@@ -97,15 +96,6 @@ class Container:
             if process.poll() is None:
                 os.killpg(process.pid, signal.SIGKILL)
                 process.wait(timeout=HANG_GUARD)
-
-    def connect(self, *args: str) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(
-            ["bash", str(CONNECT), *args],
-            env=self.env,
-            capture_output=True,
-            text=True,
-            timeout=HANG_GUARD,
-        )
 
     def vault_keys(self) -> list[str]:
         lines = (self.atlas_home / "keys.env").read_text().splitlines()
@@ -300,92 +290,3 @@ def test_a_user_the_container_doesnt_know_stops_with_what_to_do(container: Conta
     assert "uid 1000" in started.stderr and "without --user" in started.stderr
     assert not (container.atlas_home / "client.json").exists()
     assert not container.served()
-
-
-def test_connect_prints_the_line_that_points_this_computers_app_at_the_engine(
-    container: Container, tmp_path: Path
-) -> None:
-    container.start()
-
-    connected = container.connect()
-
-    assert connected.returncode == 0, connected.stderr
-    users_home = tmp_path / "users-computer"
-    users_home.mkdir()
-    paste = next(line for line in connected.stdout.splitlines() if "client.json" in line)
-    subprocess.run(
-        ["sh", "-c", paste], env={"HOME": str(users_home), "PATH": "/usr/bin:/bin"}, check=True
-    )
-    client_file = users_home / ".atlas" / "client.json"
-    assert json.loads(client_file.read_text()) == {
-        "server_url": "http://127.0.0.1:8700",
-        "token": "made-by-setup",
-        "self_hosted": True,
-    }
-    assert stat.S_IMODE(client_file.stat().st_mode) == 0o600
-    assert stat.S_IMODE(client_file.parent.stat().st_mode) == 0o700
-    assert "HTTPS" not in connected.stdout
-
-
-def test_connect_makes_an_existing_atlas_folder_and_client_file_private(
-    container: Container, tmp_path: Path
-) -> None:
-    container.start()
-    users_home = tmp_path / "users-computer"
-    (users_home / ".atlas").mkdir(parents=True, mode=0o755)
-    (users_home / ".atlas").chmod(0o755)
-    (users_home / ".atlas" / "client.json").write_text("{}")
-    (users_home / ".atlas" / "client.json").chmod(0o644)
-
-    connected = container.connect()
-
-    paste = next(line for line in connected.stdout.splitlines() if "client.json" in line)
-    subprocess.run(
-        ["sh", "-c", paste], env={"HOME": str(users_home), "PATH": "/usr/bin:/bin"}, check=True
-    )
-    client_file = users_home / ".atlas" / "client.json"
-    assert json.loads(client_file.read_text())["token"] == "made-by-setup"
-    assert stat.S_IMODE(client_file.stat().st_mode) == 0o600
-    assert stat.S_IMODE(client_file.parent.stat().st_mode) == 0o700
-
-
-def test_connect_from_another_computer_names_its_address_and_says_to_keep_it_private(
-    container: Container,
-) -> None:
-    container.start()
-
-    connected = container.connect("--address", "http://192.168.1.20:8700")
-
-    assert connected.returncode == 0, connected.stderr
-    assert '"server_url": "http://192.168.1.20:8700"' in connected.stdout
-    assert "HTTPS" in connected.stdout and "private network" in connected.stdout
-
-
-def test_connect_over_https_needs_no_warning(container: Container) -> None:
-    container.start()
-
-    connected = container.connect("--address", "https://atlas.example.com/")
-
-    assert '"server_url": "https://atlas.example.com"' in connected.stdout
-    assert "private network" not in connected.stdout
-
-
-@pytest.mark.parametrize(
-    "address", ["192.168.1.20:8700", "http://", "http://a b:8700", "http://x'y"]
-)
-def test_connect_refuses_what_isnt_a_web_address(container: Container, address: str) -> None:
-    container.start()
-
-    connected = container.connect("--address", address)
-
-    assert connected.returncode == 2
-    assert "isn't a web address" in connected.stderr
-    assert connected.stdout == ""
-
-
-def test_connect_before_the_first_start_says_to_start_atlas_first(container: Container) -> None:
-    connected = container.connect()
-
-    assert connected.returncode == 1
-    assert "start Atlas's container first" in connected.stderr
-    assert connected.stdout == ""
