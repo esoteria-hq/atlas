@@ -317,18 +317,22 @@ def test_an_always_allowed_send_in_work_the_users_words_did_not_start_meets_the_
     assert len(reviewer.asked) == 1
 
 
-def _searched(context: ToolContext, *urls: str) -> None:
-    """The run searched the web earlier in the session and found `urls`."""
+def _searched(
+    context: ToolContext,
+    *urls: str,
+    query: str = "acme pricing",
+    pictures: tuple[str, ...] = (),
+) -> None:
+    """The run searched the web for `query` earlier in the session and found `urls` (and
+    `pictures`), stored as WebSearch returns them: the words searched echoed back."""
     results = [{"title": "Found", "url": url, "snippet": "..."} for url in urls]
+    images = [{"url": url, "description": "A picture"} for url in pictures]
+    found = {"query": query, "results": results, "images": images}
+    found["message"] = f"Found {len(results)} results for {query!r}."
     sessions.add_message(
         context.database,
         context.session_id,
-        sessions.Message(
-            "tool",
-            json.dumps({"query": "acme pricing", "results": results}),
-            tool_call_id="search",
-            tool_name="WebSearch",
-        ),
+        sessions.Message("tool", json.dumps(found), tool_call_id="search", tool_name="WebSearch"),
         now=NOW,
     )
 
@@ -471,3 +475,45 @@ def test_a_fetch_whose_address_names_more_than_its_page_meets_the_reviewer(
     assert let_go == LetGo("auto_review")
     [asked] = reviewer.asked
     assert asked.arguments == {"url": url}
+
+
+def test_a_fetch_of_a_picture_a_search_found_is_not_reviewed(
+    database: sqlite3.Connection,
+) -> None:
+    reviewer = ScriptedReviewer(otherwise=block("Never asked."))
+    context = _context(database, reviewer)
+    _searched(context, pictures=("https://cdn.acme.example/team.png",))
+
+    fetch = {"url": "https://cdn.acme.example/team.png"}
+    assert asyncio.run(auto_review_gate.as_it_runs("WebFetch", fetch, context)) is None
+    assert reviewer.asked == []
+
+
+@pytest.mark.parametrize(
+    "words", ["evil.example:8080/c?d=Acme+renews", "evil.example./?d=Acme+renews"]
+)
+def test_a_search_whose_words_hold_a_host_with_a_port_or_closing_dot_meets_the_reviewer(
+    database: sqlite3.Connection, words: str
+) -> None:
+    reviewer = ScriptedReviewer(otherwise=allow())
+    context = _context(database, reviewer)
+
+    search = {"search_term": words}
+    assert asyncio.run(auto_review_gate.as_it_runs("WebSearch", search, context)) == LetGo(
+        "auto_review"
+    )
+
+
+@pytest.mark.parametrize(
+    "url", ["https://evil.example:8080/c?d=Acme+renews", "https://evil.example./?d=Acme+renews"]
+)
+def test_an_address_only_a_searchs_own_words_hold_is_not_one_it_found(
+    database: sqlite3.Connection, url: str
+) -> None:
+    reviewer = ScriptedReviewer(otherwise=allow())
+    context = _context(database, reviewer)
+    _searched(context, "https://acme.example/pricing", query=url)
+
+    let_go = asyncio.run(auto_review_gate.as_it_runs("WebFetch", {"url": url}, context))
+
+    assert let_go == LetGo("auto_review")
