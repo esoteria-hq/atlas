@@ -41,10 +41,15 @@ can't call tools, failed at the user's first chat.
 - **The window shows a choice of the listed models and Another model…**, which opens the box to
   type any name. A model saved before that isn't listed stays in the choice.
 - **Save tries the model before keeping it** (`harness/model_tries.py`): after the free key
-  check, one short call through the API Atlas uses for that provider (Responses, Messages or
-  generateContent) that offers the model a tool, at most 64 tokens of answer. A model the provider
-  doesn't have for the key, or one it says takes no tools, is refused in plain words and nothing
-  is kept; any other refusal is said with the provider's own words. The user's own model server
+  check, one short call that offers the model a tool, written by the code that writes a chat's
+  call on that provider (`own_model.sent`: Responses, Messages or generateContent) with a chat's
+  reasoning effort, thinking and answer length, so a model that refuses those (OpenAI's
+  `gpt-4.1` refuses `reasoning.effort`, live 2026-12-05) is refused at Save, not at every chat. A
+  model the provider doesn't have for the key, or one it says takes no tools, is refused in plain
+  words and nothing is kept; a provider too busy or too slow to answer (a 408, a 429, a 5xx) says
+  to try again in a moment, but Gemini's free tier leaving the model out is said as that; any
+  other refusal is said with the provider's own words, never logged for a refused key (OpenAI's
+  401 names part of it). The user's own model server
   keeps its own check (`model_server.check`), which already makes a small call with a tool and
   keeps a model that can't take one, saying what Atlas can't do on it
   (`2026-12-03-a-user-can-run-atlas-on-their-own-model-server.md`).
@@ -62,12 +67,14 @@ can't call tools, failed at the user's first chat.
 - **Fetch the list in the window.** The window would need the key, which never leaves the engine
   once saved, and a model server's address might be one only the engine can reach.
 - **Refuse at Save only when the model answers with a tool call.** A model that thinks first may
-  run out of its 64 tokens before calling one; a provider that took the tool and answered is
-  enough.
+  take long to call one; a provider that took the tool and answered is enough.
+- **A try with no reasoning settings, at most 64 tokens of answer.** Cheaper, but a model that
+  refuses a chat's settings passed Save and then failed every chat.
 
 ## Consequences
 
-- Saving a key costs one small call on the user's account, a fraction of a cent; on Gemini's
+- Saving a key costs one small call on the user's account, a fraction of a cent (a model thinking
+  at a chat's effort thinks a little first); on Gemini's
   free tier it counts as one of the day's requests.
 - The name rules for OpenAI and Gemini need a new family added when the provider ships one that
   can't call tools; until then the list offers it and Save refuses it plainly.
