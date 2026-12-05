@@ -120,7 +120,7 @@ export function FindTime({
     ...guestsBusy,
   ];
   const pick = bestBlock(days, allBusy, now);
-  const openDeals = guests.reduce((n, g) => {
+  const biggestDeal = guests.reduce((n, g) => {
     const p = byEmail(g);
     return p?.openAmount && (!p.openCurrency || p.openCurrency.toUpperCase() === "USD")
       ? Math.max(n, p.openAmount)
@@ -361,10 +361,10 @@ export function FindTime({
                     ? `${dayName(one.start)}, ${clockAt(one.start)} to ${clockAt(one.end)}`
                     : `${picked.length} times to offer`}
                   {names.length > 0 && <span className="text-ink-3"> · with {listed(names)}</span>}
-                  {openDeals > 0 && (
+                  {biggestDeal > 0 && (
                     <span className="text-ink-3">
                       {" "}
-                      · <b className="font-medium text-ink tabular-nums">{usd(openDeals)}</b> open
+                      · <b className="font-medium text-ink tabular-nums">{usd(biggestDeal)}</b> open
                     </span>
                   )}
                 </p>

@@ -7,7 +7,7 @@ import { useSources } from "../../api/sources";
 import { after } from "../../lib/timers";
 
 const NONE: readonly AskChip[] = [];
-const STAYED_MS = import.meta.env.MODE === "test" ? 0 : 800;
+const ASK_AFTER_STAYING_MS = import.meta.env.MODE === "test" ? 0 : 800;
 
 export function useSuggestedAsks(
   page: PageRef,
@@ -70,10 +70,10 @@ function letOlderGo(queries: QueryClient, ofPage: QueryKey, current: QueryKey): 
 }
 
 function useStayed(): boolean {
-  const [stayed, setStayed] = useState(STAYED_MS === 0);
+  const [stayed, setStayed] = useState(ASK_AFTER_STAYING_MS === 0);
   useEffect(() => {
     if (stayed) return;
-    return after(STAYED_MS, () => setStayed(true));
+    return after(ASK_AFTER_STAYING_MS, () => setStayed(true));
   }, [stayed]);
   return stayed;
 }
