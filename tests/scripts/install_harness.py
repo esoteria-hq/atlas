@@ -506,10 +506,12 @@ def another_program(kind: str, listens_once: Path | None = None) -> Generator[in
     """A program that isn't Atlas's Chrome holding a port on 127.0.0.1 whose next port is free, for
     as long as the block runs: `silent` takes each connection and never answers, `banner` answers
     each with an SSH greeting and hangs up, `http200` answers every request with 200 (a web app's
-    development server). With `listens_once` it refuses connections until that file exists, as a
-    program that takes the port later does. Yields the port, one below the ports Windows (49152 on)
-    and Linux (32768 on) give outgoing connections: on the dev VM one of Windows's own took the
-    port after it before Atlas's Chrome could listen there."""
+    development server), `anyauth` answers 401 to a request with no Authorization header and 200
+    to one with any key (a mock API that checks only that a credential is there). With
+    `listens_once` it refuses connections until that file exists, as a program that takes the port
+    later does. Yields the port, one below the ports Windows (49152 on) and Linux (32768 on) give
+    outgoing connections: on the dev VM one of Windows's own took the port after it before Atlas's
+    Chrome could listen there."""
     while True:
         held = socket.socket()
         if sys.platform == "win32":
@@ -536,8 +538,12 @@ def another_program(kind: str, listens_once: Path | None = None) -> Generator[in
         while b"\r\n\r\n" not in asked and (part := conn.recv(65536)):
             asked += part
         page = b"<!doctype html><title>app</title>"
+        keyless = b"\r\nauthorization:" not in asked.lower()
+        status = b"401 Unauthorized" if kind == "anyauth" and keyless else b"200 OK"
         conn.sendall(
-            b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConnection: close\r\n"
+            b"HTTP/1.1 "
+            + status
+            + b"\r\nContent-Type: text/html\r\nConnection: close\r\n"
             + f"Content-Length: {len(page)}\r\n\r\n".encode()
             + page
         )

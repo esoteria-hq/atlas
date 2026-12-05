@@ -97,13 +97,14 @@ def test_a_port_another_program_holds_goes_to_no_atlas_chrome_whatever_it_answer
     assert settings(linux)["chrome_port"] == str(held + 1)
 
 
-def test_a_rerun_whose_port_a_program_answering_every_request_took_since_moves_to_the_next(
-    tmp_path: Path,
+@pytest.mark.parametrize("kind", ["http200", "anyauth"])
+def test_a_rerun_whose_port_a_program_answering_its_key_took_since_moves_to_the_next(
+    tmp_path: Path, kind: str
 ) -> None:
     linux = computer(tmp_path)
     assert linux.install("--from", str(linux.source)).returncode == 0
     saved = linux.install_dir / "settings"
-    with another_program("http200") as held:
+    with another_program(kind) as held:
         saved.write_text(saved.read_text().replace("chrome_port=8791", f"chrome_port={held}"))
         linux.env["REAL_PORTS"] = str(held)
 
@@ -117,14 +118,15 @@ def test_a_rerun_whose_port_a_program_answering_every_request_took_since_moves_t
     assert settings(linux)["chrome_port"] == str(held + 1)
 
 
-def test_a_program_answering_every_request_on_atlas_chromes_port_is_never_taken_for_it(
-    tmp_path: Path,
+@pytest.mark.parametrize("kind", ["http200", "anyauth"])
+def test_a_program_answering_its_key_on_atlas_chromes_port_is_never_taken_for_it(
+    tmp_path: Path, kind: str
 ) -> None:
     """The program takes the port after the installer chose it, before Atlas's Chrome starts."""
     linux = computer(tmp_path)
     a_program(linux, "sleep", '[ "$1" = 1 ] || exec "$(dirname "$FAKES")/host-tools/sleep" "$@"\n')
     key = linux.atlas_home / "credentials" / "atlas-chrome.key"
-    with another_program("http200", listens_once=key) as held:
+    with another_program(kind, listens_once=key) as held:
         linux.install_dir.mkdir(parents=True)
         (linux.install_dir / "settings").write_text(f"chrome_port={held}\n")
         linux.env["REAL_PORTS"] = str(held)
