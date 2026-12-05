@@ -35,11 +35,11 @@ interface Aside {
 
 function useSetAside() {
   const engine = useEngine();
-  const waiting = useStore(useApprovals().$approvals).parts.map((part) => part.card.id);
-  const works = (useExecutionCards().data?.cards ?? []).map((work) => work.id);
+  const waitingIds = useStore(useApprovals().$approvals).parts.map((part) => part.card.id);
+  const workIds = (useExecutionCards().data?.cards ?? []).map((work) => work.id);
   const queries = useQueryClient();
   return useQuery({
-    queryKey: [...SET_ASIDE, waiting.join(","), works.join(",")],
+    queryKey: [...SET_ASIDE, waitingIds.join(","), workIds.join(",")],
     queryFn: async ({ queryKey }): Promise<Aside[]> => {
       const [approvals, works] = await Promise.all([
         engine.request("approval.list", { set_aside: true }),
