@@ -1,15 +1,11 @@
-// The folders Files reads on this Mac (Desktop, Documents, Downloads, iCloud Drive): where each is,
-// and whether macOS lets Atlas into it, found by opening it. On a Mac a folder is opened only once
-// the user's own press asked macOS for it, or with Full Disk Access (`foldersOpen`): the first
-// opening brings up macOS's prompt, which must never come at a moment nobody pressed for. Their
-// names as the user knows them are src/shared/mac-folders.ts.
+// The folders Files reads on this Mac and whether macOS lets Atlas into each: a folder is opened
+// only once the user asked macOS for it, or with Full Disk Access, as the first opening brings up a prompt.
 import { opendirSync } from "node:fs";
 import { opendir } from "node:fs/promises";
 import { join } from "node:path";
 import type { MacFolder } from "../../preload/bridge";
 import { errorCode } from "../../shared/narrow";
 
-/** Each folder, from the user's home folder. */
 export const FOLDER_PATHS: Record<MacFolder, string> = {
   desktop: "Desktop",
   documents: "Documents",

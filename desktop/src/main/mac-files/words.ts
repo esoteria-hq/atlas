@@ -1,7 +1,6 @@
-// The rep's words as Files searches by them: split on anything but letters and digits, with case
-// and accents folded, so "Résumé," finds resume.pdf in Spotlight's query, the walk and the name check.
+// The user's words as Files searches by them: split on anything but letters and digits, with case
+// and accents folded, so "Résumé," finds resume.pdf.
 
-/** `text` in lower case without its accents. */
 export function folded(text: string): string {
   return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 }
