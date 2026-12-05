@@ -32,6 +32,7 @@ from atlas.api.contracts.registry_open_items import OPEN_ITEM_METHODS
 from atlas.api.contracts.registry_pages import PAGE_METHODS
 from atlas.api.contracts.registry_passkeys import PASSKEY_METHODS
 from atlas.api.contracts.registry_permission_levels import PERMISSION_LEVEL_METHODS
+from atlas.api.contracts.registry_prospect_lists import PROSPECT_LIST_METHODS
 from atlas.api.contracts.registry_rep import REP_METHODS
 from atlas.api.contracts.registry_research import RESEARCH_METHODS
 from atlas.api.contracts.registry_revise import REVISE_METHODS
@@ -81,6 +82,7 @@ METHODS = by_name(
     *PAGE_METHODS,
     *PASSKEY_METHODS,
     *PERMISSION_LEVEL_METHODS,
+    *PROSPECT_LIST_METHODS,
     *REP_METHODS,
     *RESEARCH_METHODS,
     *REVISE_METHODS,

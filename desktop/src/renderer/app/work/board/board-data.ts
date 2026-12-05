@@ -7,6 +7,7 @@ import type {
   CampaignView,
   OpenDeal,
   OpenItemView,
+  ProspectListView,
   RolodexPageEntry,
   SessionListEntry,
 } from "../../../../contract/generated";
@@ -114,6 +115,9 @@ export interface BoardReads {
   /** Finance's money picture (`finance.picture`); null where it is not asked: off Finance, or with
    * no money app connected. */
   picture: PictureRead | null;
+  /** The lists Atlas fills, newest first (`prospect_list.list`); null until it answers or when it
+   * fails. */
+  prospectLists: readonly ProspectListView[] | null;
 }
 
 /** One open deal on Sales' Deals table: the deal as `rolodex.pages` sends it, the row of the
@@ -131,6 +135,9 @@ export interface DealRow {
 export interface BoardShelves {
   underWay: AreaChat[];
   campaigns: CampaignView[];
+  /** The lists Atlas fills, drawn first in `Lists`. */
+  prospectLists: ProspectListView[];
+  /** The sheets Atlas published, drawn in `Lists` after the lists it fills. */
   lists: Piece[];
   people: RolodexPageEntry[];
   deals: DealRow[];
@@ -318,6 +325,7 @@ export function boardShelves(reads: BoardReads): BoardShelves {
   return {
     underWay: holds("underWay") ? reads.chats.filter((chat) => reads.working.has(chat.id)) : [],
     campaigns: holds("campaigns") ? campaignsUnderWay(reads.campaigns) : [],
+    prospectLists: holds("lists") ? [...(reads.prospectLists ?? [])] : [],
     lists: holds("lists") ? lists : [],
     people: holds("people") ? peopleOf(reads.pages) : [],
     deals: holds("deals") ? dealsOf(reads.pages, reads.now) : [],

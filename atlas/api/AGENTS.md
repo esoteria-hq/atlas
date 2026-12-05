@@ -79,6 +79,8 @@ page names: `rg -l '<method>' docs/guides/api`, by the method's name or its modu
 - `docs/guides/api/approval-cards.md`: one reply card per thread, review cards and their kinds on
   the wire, Launch and Finance cards, card reliability.
 - `docs/guides/api/money.md`: `worth.tally` and `financial.summary`.
+- `docs/guides/api/prospect-lists.md`: `prospect_list.list` and `prospect_list.rows`, the lists
+  Atlas fills as Sales' list view reads them.
 - `docs/guides/api/atlas-balance.md`: the Atlas balance (Stackless) and `balance.read`, Sales
   quotes, the business address, retained campaigns.
 - `docs/guides/api/connections.md`: sign-ins and keys, the Connectors page, switched-off apps, API

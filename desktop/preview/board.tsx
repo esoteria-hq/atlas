@@ -14,8 +14,8 @@ import { createRoot } from "react-dom/client";
 import { SourcesContext } from "../src/renderer/api/sources";
 import "../src/renderer/app/main-window.css";
 import type { AreaId } from "../src/renderer/app/work/areas";
-import { type BoardReads, boardShelves, BoardView, ListView } from "../src/renderer/app/work/board";
-import { LIST_FIXTURE, LIST_SOURCES } from "../src/renderer/app/work/board/list-fixture";
+import { type BoardReads, boardShelves, BoardView } from "../src/renderer/app/work/board";
+import { ListSheet } from "../src/renderer/app/work/board/ListView";
 import { createNavigator, NavigatorContext } from "../src/renderer/store/nav";
 import type { Person } from "../src/renderer/api/people";
 import type { Routine } from "../src/renderer/api/routines";
@@ -34,6 +34,8 @@ import {
   openDeal,
   openItem,
   page,
+  REVOPS,
+  REVOPS_ROWS,
 } from "../tests/renderer/board-fixtures";
 import { TuneCard } from "../src/renderer/app/work/Noticed";
 import { createJoined, JoinedContext } from "../src/renderer/store/joined";
@@ -73,6 +75,7 @@ const TEXTS: Record<string, string> = {
 const plan = (name: string) => ({ ...campaign("x").plan, name });
 
 const SALES = emptyReads("sales", {
+  prospectLists: [REVOPS],
   campaigns: [
     campaign("c1", {
       plan: plan("Series B RevOps heads"),
@@ -426,16 +429,11 @@ const START_PART = (
   </section>
 );
 
-/** The list view (V66), alone with `?area=list` for its capture. */
+/** The list view's sheet, alone with `?area=list` for its capture. */
 const LIST_PART = (
   <section className="flex flex-col gap-3">
-    <h1 className="m-0 text-page font-medium text-ink">Sales: the list view (V66)</h1>
-    <ListView
-      list={LIST_FIXTURE}
-      sources={LIST_SOURCES}
-      now={(LIST_FIXTURE.updated_at + 3600) * 1000}
-      onWaiting={() => undefined}
-    />
+    <h1 className="m-0 text-page font-medium text-ink">Sales: a list Atlas fills</h1>
+    <ListSheet list={REVOPS} rows={REVOPS_ROWS} now={NOW} />
   </section>
 );
 

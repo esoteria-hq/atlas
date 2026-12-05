@@ -42,6 +42,7 @@ import {
   AreaBoard,
   boardHolds as holdsOf,
   boardShelves,
+  ListOpened,
   RoutinesSide,
   TodaySide,
   UnderWay,
@@ -74,7 +75,6 @@ export function WorkPage({ area: id }: { area: AreaId }) {
 }
 
 function AreaPage({ area }: { area: Area }) {
-  useScreenMeta({ crumbs: [[area.label]] });
   const navigator = useNavigator();
   const queries = useQueryClient();
   const view = useArea(area.id);
@@ -110,6 +110,24 @@ function AreaPage({ area }: { area: Area }) {
   const chats = useStore(useChatStores().sessions.$sessions).sessions;
   const boardReads = useBoardReads({ area, view });
   const boardHolds = holdsOf(boardReads);
+  // A list Atlas fills, opened from `Lists`, is the page's kept place, as Make's open piece is; one
+  // the engine no longer lists leaves the page as it was.
+  const listId = useStore(navigator.$nav).view?.list || null;
+  const openList = listId ? (boardReads.prospectLists?.find((l) => l.id === listId) ?? null) : null;
+  const closeList = () => {
+    navigator.remember({ list: "" });
+    nextFrame(() =>
+      document
+        .querySelector<HTMLElement>(`[data-tile-id="${CSS.escape(listId ?? "")}"]`)
+        ?.focus({ preventScroll: true }),
+    );
+  };
+  // The open list is no step of the history: the bar's Back closes it, as the × does.
+  useScreenMeta(
+    openList
+      ? { crumbs: [[area.label], [openList.name]], back: closeList }
+      : { crumbs: [[area.label]] },
+  );
   // The end review, Finance 1: with the board's `Money` shelf drawn, the account carries no money;
   // the figures are said once, as tiles.
   const shelves = boardShelves(boardReads);
@@ -190,6 +208,17 @@ function AreaPage({ area }: { area: Area }) {
           <p className="m-0 text-body text-ink">{FIRST_RUN}</p>
           <ConnectMail main />
         </div>
+      </Page>
+    );
+  if (openList)
+    return (
+      <Page title={area.label} measure="wide">
+        <ListOpened
+          list={openList}
+          now={boardReads.now}
+          onClose={closeList}
+          onWaiting={(cardId) => navigator.go("approvals", { tab: cardId })}
+        />
       </Page>
     );
   const needs = view.needs.slice(0, MOST_NEEDS);

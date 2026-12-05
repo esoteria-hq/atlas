@@ -137,6 +137,7 @@ def test_campaign_progress_reuses_retained_email_and_research_but_does_not_inven
             database,
             listed.list.id,
             [(1, Research("What does Acme sell?", "Software", "Company site", "https://acme.com"))],
+            now=1.0,
         )
     made = run_tool(
         fake_openai,

@@ -43,6 +43,7 @@ import { FakeRolodex } from "./fake-rolodex";
 import { FakeRolodexPages } from "./fake-rolodex-pages";
 import { FakeTeaching } from "./fake-teaching";
 import { FakeOpenItems } from "./fake-open-items";
+import { salesListHandlers } from "./fake-sales-lists";
 import { FakeSourceSetups } from "./fake-source-setups";
 import { FakeRun } from "./fake-run";
 import { FakePagesChanged } from "./fake-pages-changed";
@@ -470,8 +471,7 @@ export class FakeEngine extends FakeWorkEngine {
     ...this.cardValues.handlers,
     ...this.draftModes.handlers,
     ...this.reader.handlers,
-    "campaign.list": (_, { answer }) => answer({ campaigns: [] }),
-    "campaign.get": (_, { refuse }) => refuse({ code: -32602, message: "No scripted campaign" }),
+    ...salesListHandlers,
     "brief.settings": (_, { answer }) =>
       answer({
         morning: this.morningBrief,

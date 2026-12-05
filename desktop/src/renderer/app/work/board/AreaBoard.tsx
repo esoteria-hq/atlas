@@ -12,6 +12,7 @@ import { useEngine } from "../../../api/engine-context";
 import { useFinancePicture } from "../../../api/finance-picture";
 import { useMeetings } from "../../../api/meetings";
 import { useOpenItems } from "../../../api/open-items";
+import { useProspectLists } from "../../../api/prospect-lists";
 import { allPublishedQuery } from "../../../api/published-files";
 import { useGuestPages, useListRows } from "../../../api/rolodex-pages";
 import { useRoutines } from "../../../api/routines";
@@ -78,6 +79,8 @@ export function useBoardReads({ area, view }: AreaBoardProps): BoardReads {
   const pictureRead = useFinancePicture(
     area.id === "finance" && ofCategory(view.connected, "finance").length > 0,
   );
+  // The lists Atlas fills are Sales' alone; a failed read leaves only the sheets on `Lists`.
+  const prospectLists = useProspectLists(area.id === "sales").data ?? null;
   // The Rolodex's rows the board draws: the pipeline, the vendors, whoever waits on the user (a
   // start's faces) and the people today's meetings are, each list's first rows and its count.
   const pipeline = useListRows("pipeline", BOARD_ROWS).data;
@@ -112,6 +115,7 @@ export function useBoardReads({ area, view }: AreaBoardProps): BoardReads {
     going: goingOutOf(view.needs, area.id),
     open: openRead ?? null,
     picture: pictureOf(pictureRead),
+    prospectLists,
   };
 }
 
