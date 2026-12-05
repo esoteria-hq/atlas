@@ -280,6 +280,70 @@ def test_each_amount_names_the_apps_that_gave_its_currency(
     assert [a["apps"] for a in picture["cash"]["amounts"]] == [["Stripe"], ["Stripe"]]
 
 
+def test_the_books_unpaid_invoices_are_read_page_after_page(
+    rpc: Rpc, fake_quickbooks: FakeQuickBooks
+) -> None:
+    for number in range(250):
+        fake_quickbooks.add(
+            BOOKS.realm, "Invoice", books_invoice(f"2{number:03}", 10, "2026-11-30")
+        )
+
+    picture = rpc.call("finance.picture")
+
+    assert amounts(picture["owed_to_you"]) == {"USD": 250 * 1000 + 150050 + 200000}
+    assert picture["cut"] == []
+
+
+def test_stripes_open_invoices_are_read_page_after_page(rpc: Rpc, fake_stripe: FakeStripe) -> None:
+    switch_finance(stripe=True, quickbooks=False)
+    for number in range(120):
+        fake_stripe.add(
+            ACME.id, "invoices", stripe_invoice(f"in_{number}", "usd", 1000, NEXT_MONTH)
+        )
+
+    picture = rpc.call("finance.picture")
+
+    assert amounts(picture["owed_to_you"]) == {"USD": 500000 + 120 * 1000, "JPY": 120000}
+    assert picture["cut"] == []
+
+
+def test_xeros_unpaid_invoices_are_read_page_after_page(
+    rpc: Rpc, browser: TestClient, fake_xero: FakeXero
+) -> None:
+    switch_finance(xero=True)
+    books = Organisation("e5e5e5e5-0000-4000-8000-0000000e5o73", "Esoteria Ltd", currency="NZD")
+    maya = XeroUser("xero-maya", "maya@example.com", "Maya", "Patel")
+    fake_xero.add_organisation(books)
+    fake_xero.add_user(maya, books.tenant_id)
+    for number in range(130):
+        fake_xero.add(books.tenant_id, "Invoices", {
+            "InvoiceID": f"1a1a1a1a-0000-4000-8000-000000000{number:03}",
+            "Type": "ACCREC", "Status": "AUTHORISED", "CurrencyCode": "NZD",
+            "AmountDue": 10, "DueDateString": "2026-11-30T00:00:00",
+        })  # fmt: skip
+    url = rpc.call("connection.start", {"provider": "xero"})["url"]
+    browser.get("/oauth/callback", params=fake_xero.returned(url, maya, books))
+
+    picture = rpc.call("finance.picture")
+
+    assert amounts(picture["owed_to_you"]) == {"NZD": 130 * 1000}
+    assert picture["cut"] == []
+
+
+def test_past_the_bound_the_picture_says_it_read_only_the_newest_invoices(
+    rpc: Rpc, fake_quickbooks: FakeQuickBooks
+) -> None:
+    for number in range(1050):
+        newer = {**books_invoice(f"3{number:04}", 10, "2026-11-30"), "TxnDate": "2026-10-05"}
+        fake_quickbooks.add(BOOKS.realm, "Invoice", newer)
+
+    picture = rpc.call("finance.picture")
+
+    assert amounts(picture["owed_to_you"]) == {"USD": 1000 * 1000}
+    assert picture["cut"] == ["QuickBooks"]
+    assert picture["failed"] == []
+
+
 def test_only_the_users_ask_reaches_the_picture_never_the_engines_own_work() -> None:
     root = Path(atlas.__file__).parent
     reaching = sorted(
