@@ -70,10 +70,21 @@ function Show-NextSteps {
   Say-Next "Run this command again any time to update Atlas; your data stays."
 }
 
+# The administrator's command that lets other computers reach the engine through Windows Firewall.
+# The engine's first listen on every address makes Windows ask whether Python may use the network,
+# and until someone answers Allow it blocks that Python with rules of its own, which win over any
+# rule that allows (seen on the test PC, 2026-12-05). So the command removes those for the
+# install's programs, then lets the engine's port in.
+function Get-FirewallCommand {
+  return "Get-NetFirewallApplicationFilter | Where-Object Program -like '$($script:InstallDir)\*' | " +
+    "Get-NetFirewallRule | Where-Object Action -eq Block | Remove-NetFirewallRule; " +
+    "New-NetFirewallRule -DisplayName 'Atlas engine' -Direction Inbound -Protocol TCP -LocalPort $($script:Port) -Action Allow"
+}
+
 # With -Listen, the connect code the Atlas app on another computer takes (atlas connect). It is the
 # key to this Atlas, so it goes to the terminal alone, never to install.log; a program reading
-# -Machine lines is given the command instead. Windows Firewall stops other computers reaching a
-# program until an administrator lets them, which this installer, without admin rights, can't.
+# -Machine lines is given the command instead. This installer has no administrator rights, so
+# Windows Firewall's answer is the user's (Get-FirewallCommand).
 function Show-ConnectCode {
   if (-not $script:Listen) { return }
   $port = $script:Port
@@ -88,7 +99,7 @@ function Show-ConnectCode {
   $said = Invoke-Atlas @("connect", "--address", $reached) -Secret
   if ($said.Code -eq 0) {
     Write-Host $said.Out.TrimEnd()
-    Write-Host "If that computer can't reach it, let Windows Firewall take connections on port $($port): in PowerShell run as administrator, New-NetFirewallRule -DisplayName 'Atlas engine' -Direction Inbound -Protocol TCP -LocalPort $port -Action Allow"
+    Write-Host "Windows Firewall keeps other computers out until an administrator lets them in: press Allow where Windows asks about Python, or run this in PowerShell as administrator: $(Get-FirewallCommand)"
   } else {
     Say-Next "The connect code for your other computers waits until the app on this computer connects to this engine. Then run in PowerShell: $how"
   }

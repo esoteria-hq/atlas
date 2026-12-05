@@ -28,8 +28,12 @@ def pc(tmp_path: Path, standin: Path) -> Iterator[Computer]:
     yield from computer(tmp_path, standin)
 
 
+# Windows blocks the engine's Python with rules of its own until someone answers its question,
+# and a block wins over an allow, so the administrator's command removes those first.
 FIREWALL = (
-    "New-NetFirewallRule -DisplayName 'Atlas engine' -Direction Inbound -Protocol TCP"
+    "Get-NetFirewallApplicationFilter | Where-Object Program -like '{install_dir}\\*' |"
+    " Get-NetFirewallRule | Where-Object Action -eq Block | Remove-NetFirewallRule;"
+    " New-NetFirewallRule -DisplayName 'Atlas engine' -Direction Inbound -Protocol TCP"
     " -LocalPort {port} -Action Allow"
 )
 
@@ -66,7 +70,7 @@ def test_listen_serves_on_every_address_and_prints_the_connect_code(pc: Computer
         f"The engine answers on 192.168.1.20:{port}, and on this computer at 127.0.0.1:{port}."
         in installed.stdout
     )
-    assert FIREWALL.format(port=port) in installed.stdout
+    assert FIREWALL.format(install_dir=pc.install_dir, port=port) in installed.stdout
     client = json.loads((pc.atlas_home / "client.json").read_text())
     assert client["server_url"] == f"http://127.0.0.1:{port}"
     assert files_holding(pc, code) == []

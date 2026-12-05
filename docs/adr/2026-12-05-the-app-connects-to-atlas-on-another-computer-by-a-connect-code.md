@@ -84,9 +84,11 @@ SSH, Cloud) and never asks at first launch.
   its own installer runs again.
 - **A Docker container names itself by its container id** unless started with `--hostname`, so
   Settings may show that id as the computer's name.
-- **Windows Firewall stands between a PC's engine and other computers.** The installer has no
-  administrator rights, so it can't let the engine through. With `-Listen` it ends with the
-  administrator's command that does (`New-NetFirewallRule` for the engine's port).
+- **Windows Firewall stands between a PC's engine and other computers.** The engine's first listen
+  on every address makes Windows ask whether Python may use the network, and until someone
+  presses Allow it blocks that Python with rules that win over any allow rule. The installer has no
+  administrator rights to answer, so with `-Listen` it ends with the administrator's command that
+  removes those blocks for the install's programs and lets the engine's port in.
 - **Not proven yet:** two real computers over a real network or Tailscale (the proof used a second
-  engine in one container), a Mac's own computer name on `/health`, and the installer's
-  `--listen` with a real service.
+  engine in one container, and a Windows PC in a VM reached through its host's NAT), a Mac's own
+  computer name on `/health`, and install.sh's `--listen` with a real service.
