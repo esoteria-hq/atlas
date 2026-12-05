@@ -398,7 +398,7 @@ def _summary(conversation_id: str, found_newest_first: list[Json]) -> ThreadSumm
         messages=len(newest_first),
         unread=any(not message.get("isRead", True) for message in newest_first),
         snippet=str(newest.get("bodyPreview", "")),
-        received=_millis(received),
+        received=_seconds(received),
     )
 
 
@@ -421,11 +421,11 @@ def _recipients(addresses: list[str]) -> list[Json]:
     return found
 
 
-def _millis(received: str) -> int:
+def _seconds(received: str) -> float:
     try:
-        return int(datetime.fromisoformat(received.replace("Z", "+00:00")).timestamp() * 1000)
+        return datetime.fromisoformat(received).timestamp()
     except ValueError:
-        return 0
+        return 0.0
 
 
 async def _get(
