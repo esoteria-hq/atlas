@@ -10,6 +10,7 @@ import shutil
 from contextlib import closing
 from dataclasses import asdict, replace
 from datetime import UTC, datetime
+from pathlib import Path
 
 import httpx
 import pytest
@@ -279,3 +280,22 @@ def test_forgetting_a_providers_registrations_keeps_every_other_providers() -> N
     mcp_sign_in.forget_registrations("n8n")
 
     assert [path.exists() for path in (own, at_one, at_two, *others)] == [False] * 3 + [True] * 2
+
+
+def test_a_path_outside_the_credentials_folder_is_neither_read_nor_written(tmp_path: Path) -> None:
+    folder = paths.credentials_dir()
+    elsewhere = [
+        folder / ".." / "escaped.json",
+        tmp_path / "elsewhere.json",
+        folder / "a" / "x.json",
+    ]
+    for path in elsewhere:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"access_token": ACCESS}))
+
+    for path in elsewhere:
+        with pytest.raises(ValueError, match="isn't a file in the credentials folder"):
+            read_private(path)
+        with pytest.raises(ValueError, match="isn't a file in the credentials folder"):
+            write_private(path, {"access_token": REFRESH})
+        assert json.loads(path.read_text()) == {"access_token": ACCESS}

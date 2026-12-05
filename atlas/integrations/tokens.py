@@ -229,6 +229,7 @@ def write_private(path: Path, data: object) -> None:
     once never mix: the last to land is what is read. Raises CredentialsShut with no Vault key, so
     nothing is written in plain text, and over a file this key can't open, which the right key
     would still open."""
+    path = _in_credentials_folder(path)
     key = _sealing_key()
     _opens_if_sealed(path)
     nonce = secrets.token_bytes(_NONCE)
@@ -254,12 +255,26 @@ def write_plain(path: Path, data: object) -> None:
 def read_private(path: Path) -> Any:
     """What `write_private` wrote at `path`. A plain file an Atlas from before sealing wrote is
     read as it is, until the engine's start seals it (`prime_credentials`). Raises
-    FileNotFoundError, ValueError for a file that isn't JSON, and CredentialsShut for one that
-    won't open."""
+    FileNotFoundError, ValueError for a path outside the credentials folder or a file that isn't
+    JSON, and CredentialsShut for one that won't open."""
+    path = _in_credentials_folder(path)
     stored: object = json.loads(path.read_text())
     if _is_sealed(stored):
         return _opened(path, cast(dict[str, object], stored))
     return stored
+
+
+def _in_credentials_folder(path: Path) -> Path:
+    """`path` resolved, when it names a file directly in the profile's credentials folder; raises
+    ValueError for any other path, before it is read or written."""
+    folder = os.path.realpath(paths.credentials_dir())
+    real = os.path.realpath(path)
+    outside = ValueError(f"{path} isn't a file in the credentials folder")
+    if not real.startswith(folder + os.sep):
+        raise outside
+    if os.path.dirname(real) != folder:
+        raise outside
+    return Path(real)
 
 
 def check_sealing() -> None:
