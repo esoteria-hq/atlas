@@ -68,10 +68,12 @@ Onboarding, its permissions, Let Atlas back in, Welcome to Atlas and a Mac's fir
   and no sign-in (its lines say Atlas runs on your Mac, PC or this computer, `computerWord`); it
   runs the app's copy of `scripts/install.sh` (`installer.ts`; the
   app's resources once packaged, the repository's in development, `ATLAS_INSTALL_FROM` naming the
-  code's folder in an unpackaged run; on Windows `install.ps1` under Windows PowerShell, carried
-  in main's bundle and written to the app's folder before each run) and Setting up
+  code's folder in an unpackaged run; on Windows `install.ps1` under Windows PowerShell, with its
+  steps in `install-windows/` beside it) and Setting up
   Atlas on this Mac (`SettingUpHere.tsx`) follows its step lines as a checklist (`set-up-words.ts`),
-  says each exit code in plain words with Try again, and shows Next, which opens Atlas again.
+  says each exit code in plain words with Try again (on a PC, exit 4 by the reason its `failed`
+  line names: administrator rights, Windows 10 on ARM, 32-bit Windows, an old PowerShell, no user
+  folder), and shows Next, which opens Atlas again.
   Under its keys, Welcome's quiet link "Atlas already runs on another computer? Connect to it"
   opens Connect to Atlas on another computer (`app/where-atlas-runs/ConnectElsewhere.tsx`), the
   connect code's box Settings › Where Atlas runs shows too; a code it takes opens Atlas again on

@@ -5,17 +5,29 @@ fixes it; on a test PC of stand-ins (install_ps1_harness.py). Windows only (the 
 workflow)."""
 
 import ctypes
+import hashlib
 import json
 import os
+import re
+import shutil
 import subprocess
 import sys
 import xml.etree.ElementTree as ElementTree
+import zipfile
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 
-from tests.scripts.install_ps1_harness import Computer, computer, stand_in
+from tests.scripts.install_ps1_harness import (
+    GIT_VERSION,
+    PARTS,
+    Computer,
+    call,
+    computer,
+    lines,
+    stand_in,
+)
 from tests.waits import HANG_GUARD
 
 pytestmark = pytest.mark.skipif(
@@ -78,10 +90,6 @@ def standin(tmp_path_factory: pytest.TempPathFactory) -> Path:
 @pytest.fixture
 def pc(tmp_path: Path, standin: Path) -> Iterator[Computer]:
     yield from computer(tmp_path, standin)
-
-
-def lines(output: str) -> list[list[str]]:
-    return [line.split("\t") for line in output.splitlines()]
 
 
 def argv(command_line: str) -> list[str]:
@@ -298,7 +306,7 @@ def test_an_arm_pc_on_windows_10_is_refused_before_anything_with_what_to_do(
     refused = pc.install("-From", str(pc.source), "-Machine", PROCESSOR_ARCHITECTURE="ARM64")
 
     assert refused.returncode == 4, refused.stdout + refused.stderr
-    assert lines(refused.stdout) == [["failed", "4", WINDOWS_10_ON_ARM]]
+    assert lines(refused.stdout) == [["failed", "4", WINDOWS_10_ON_ARM, "", "windows-10-on-arm"]]
     assert not (pc.install_dir / ".atlas-install").exists()
     assert pc.log() == []
 
@@ -314,9 +322,32 @@ def test_a_32_bit_pc_is_refused_before_anything(pc: Computer) -> None:
             "4",
             "Atlas runs on 64-bit Windows: an Intel or AMD (x64) PC, or an ARM PC with Windows 11;"
             " this is x86.",
+            "",
+            "not-64-bit",
         ]
     ]
     assert pc.log() == []
+
+
+def test_an_engine_given_atlas_chromes_port_leaves_it_and_atlas_chrome_takes_the_next(
+    pc: Computer,
+) -> None:
+    """-Port 8791 on a first install, where Atlas's Chrome would take 8791 too: here the port it
+    chose before, as the harness can't hold 8791 itself."""
+    (pc.install_dir / "settings").write_bytes(f"chrome_port={pc.engine_port}\n".encode())
+
+    installed = pc.install("-From", str(pc.source), "-Port", str(pc.engine_port), "-Machine")
+
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+    said = lines(installed.stdout)
+    moved = (
+        f"Atlas's engine has port {pc.engine_port}, so Atlas's Chrome listens on {pc.chrome_port}."
+    )
+    assert ["note", moved] in said
+    assert said[-1] == ["done", f"http://127.0.0.1:{pc.engine_port}"]
+    assert pc.settings()["chrome_port"] == str(pc.chrome_port)
+    service = runs(task(pc, "chrome"))
+    assert service[service.index("--port") + 1] == str(pc.chrome_port)
 
 
 def test_a_second_install_while_one_runs_exits_5_and_a_stale_lock_is_taken(pc: Computer) -> None:
@@ -455,8 +486,6 @@ def test_uninstall_with_remove_data_deletes_the_profile_too(pc: Computer) -> Non
         (["-Port", "eighty"], 2),
         (["-Port"], 2),
         (["-RemoveData"], 2),
-        (["-CloudComputer", "docker"], 4),
-        (["--cloud-computer", "docker"], 4),
     ],
 )
 def test_a_flag_it_cant_take_ends_before_anything_is_installed(
@@ -467,6 +496,128 @@ def test_a_flag_it_cant_take_ends_before_anything_is_installed(
     assert refused.returncode == code, refused.stdout + refused.stderr
     assert refused.stderr
     assert pc.log() == []
+
+
+@pytest.mark.parametrize("flag", ["-CloudComputer", "--cloud-computer"])
+def test_the_cloud_computer_in_docker_is_refused_with_its_reason(pc: Computer, flag: str) -> None:
+    refused = pc.install(flag, "docker", "-Machine")
+
+    assert refused.returncode == 4, refused.stdout + refused.stderr
+    assert lines(refused.stdout) == [
+        [
+            "failed",
+            "4",
+            "the cloud computer runs in Docker on a Mac or Linux only; on Windows, Atlas browses"
+            " with its own Chrome.",
+            "",
+            "cloud-computer",
+        ]
+    ]
+    assert pc.log() == []
+
+
+@pytest.mark.parametrize("folder", ["USERPROFILE", "LOCALAPPDATA"])
+def test_a_pc_that_names_no_user_folder_is_refused_before_anything(
+    pc: Computer, folder: str
+) -> None:
+    refused = pc.install("-From", str(pc.source), "-Machine", **{folder: ""})
+
+    assert refused.returncode == 4, refused.stdout + refused.stderr
+    assert lines(refused.stdout) == [
+        ["failed", "4", "USERPROFILE or LOCALAPPDATA is not set.", "", "no-user-folder"]
+    ]
+    assert not (pc.install_dir / ".atlas-install").exists()
+    assert pc.log() == []
+
+
+def test_a_computer_that_isnt_windows_is_told_to_run_install_sh(pc: Computer) -> None:
+    refused = pc.install("-From", str(pc.source), "-Machine", OS="Darwin")
+
+    assert refused.returncode == 4, refused.stdout + refused.stderr
+    assert lines(refused.stdout) == [
+        [
+            "failed",
+            "4",
+            "install.ps1 installs on Windows; on a Mac or Linux, run install.sh.",
+            "",
+            "not-windows",
+        ]
+    ]
+    assert pc.log() == []
+
+
+def steps_fetching_git_from(folder: Path, url: str, sha256: str | None = None) -> Path:
+    """This checkout's steps with git's download at `url`, and its SHA-256 `sha256` when given:
+    a PC whose git download serves other bytes than Atlas pins."""
+    shutil.copytree(PARTS, folder)
+    code = folder / "code.ps1"
+    text = re.sub(r'(?m)^\$GitUrl = ".*"$', f'$GitUrl = "{url}"', code.read_text())
+    if sha256:
+        text = re.sub(r'(?m)^\$GitSha256 = ".*"$', f'$GitSha256 = "{sha256}"', text)
+    code.write_text(text)
+    return folder
+
+
+def test_a_download_whose_sha256_isnt_the_pinned_one_is_refused_and_nothing_kept(
+    pc: Computer, tmp_path: Path
+) -> None:
+    served = tmp_path / "MinGit.zip"
+    with zipfile.ZipFile(served, "w") as made:
+        made.writestr("cmd/git.exe", "another program")
+    shutil.rmtree(pc.git.parent)
+    steps = steps_fetching_git_from(tmp_path / "steps", served.as_uri())
+
+    refused = pc.install("-From", str(pc.source), "-Machine", ATLAS_INSTALL_PARTS=str(steps))
+
+    assert refused.returncode == 7, refused.stdout + refused.stderr
+    assert lines(refused.stdout)[-1] == [
+        "failed",
+        "7",
+        f"couldn't get git: what {served.as_uri()} served isn't the one Atlas pins, so none of it"
+        " was kept.",
+    ]
+    assert list((pc.install_dir / "git").iterdir()) == []
+
+
+def test_a_download_whose_sha256_is_the_pinned_one_is_unpacked_in_place(
+    pc: Computer, tmp_path: Path
+) -> None:
+    served = tmp_path / "MinGit.zip"
+    with zipfile.ZipFile(served, "w") as made:
+        made.writestr("cmd/git.exe", "git")
+    shutil.rmtree(pc.git.parent)
+    sha256 = hashlib.sha256(served.read_bytes()).hexdigest()
+    steps = steps_fetching_git_from(tmp_path / "steps", served.as_uri(), sha256)
+
+    installed = pc.install("-From", str(pc.source), ATLAS_INSTALL_PARTS=str(steps))
+
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+    assert (pc.git / "git.exe").read_text() == "git"
+    assert [p.name for p in (pc.install_dir / "git").iterdir()] == [GIT_VERSION]
+
+
+# An old PowerShell and Windows 10 on ARM can't be staged on a test PC, so these two ask the check
+# itself.
+def test_an_old_powershell_is_refused_with_its_reason() -> None:
+    said = call("system", "(Get-CantRunHere 'Windows_NT' 'AMD64' 22631 ([version]'4.0')) -join '|'")
+
+    assert said.split("|") == [
+        "old-powershell",
+        "Atlas's installer needs Windows PowerShell 5.1, which Windows 10 and 11 have;"
+        " this is 4.0.",
+    ]
+    assert (
+        call("system", "(Get-CantRunHere 'Windows_NT' 'AMD64' 22631 $PSVersionTable.PSVersion)")
+        == ""
+    )
+
+
+def test_an_arm_pc_on_windows_10_is_refused_with_its_reason_on_any_test_pc() -> None:
+    """An ARM PC on Windows 10 as the check sees it, where this test PC runs Windows 11."""
+    said = call("system", "(Get-CantRunHere 'Windows_NT' 'ARM64' 19045 ([version]'5.1')) -join '|'")
+
+    assert said.split("|") == ["windows-10-on-arm", WINDOWS_10_ON_ARM]
+    assert call("system", "(Get-CantRunHere 'Windows_NT' 'ARM64' 22631 ([version]'5.1'))") == ""
 
 
 def refused_as_administrator() -> bool:
@@ -518,6 +669,8 @@ def test_an_install_from_powershell_run_as_administrator_is_refused_before_anyth
             "this PowerShell runs with administrator rights, and Atlas installs for you alone. Open"
             " PowerShell without Run as administrator and run the command again: Atlas runs with"
             " your own rights, which can't read what an administrator's PowerShell makes.",
+            "",
+            "administrator",
         ]
     ]
     assert not (pc.install_dir / ".atlas-install").exists()

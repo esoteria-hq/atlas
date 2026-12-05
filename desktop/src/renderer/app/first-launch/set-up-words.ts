@@ -2,7 +2,7 @@
 // by a step of the installer (scripts/install.sh, its `--machine` step ids, in the order it runs
 // them), and plain words for each way it can fail, by its exit code; the installer's own words go
 // to the log.
-import type { SetUp } from "../../../shared/self-hosting";
+import type { CantRunHere, SetUp } from "../../../shared/self-hosting";
 import type { ComputerWord } from "../../lib/platform";
 
 /** The checklist, in order, with this computer as the copy calls it. */
@@ -54,9 +54,26 @@ export interface Failure {
   readonly appleTools?: true;
 }
 
+/** Why Atlas can't run on a PC, in the user's words (install.ps1's exit 4 and its reason). */
+const CANT_RUN_ON_A_PC: Readonly<Record<CantRunHere, string>> = {
+  administrator:
+    "Atlas can't set itself up with administrator rights. If you opened Atlas with Run as administrator, close it and open it the usual way, then Try again.",
+  "windows-10-on-arm":
+    "Atlas needs Windows 11 on a PC with an ARM processor. Update this PC to Windows 11, then Try again.",
+  "not-64-bit":
+    "Atlas needs 64-bit Windows, and this PC runs 32-bit Windows, so Atlas can't run on it.",
+  "old-powershell":
+    "Atlas needs Windows PowerShell 5.1, which comes with Windows 10 and 11. Update Windows, then Try again.",
+  "no-user-folder":
+    "Windows didn't tell Atlas where your user folder is, so nothing was installed. Restart your PC, then Try again.",
+};
+
 /** The installer's exit codes (scripts/install.sh's head, which install.ps1 keeps) in the user's
- * words, on each computer that sets Atlas up on itself. */
-export function failureOf(code: number | null, computer: ComputerWord): Failure {
+ * words, on each computer that sets Atlas up on itself; a PC's exit 4 by its reason. */
+export function failureOf(
+  { code, reason }: Extract<SetUp, { phase: "failed" }>,
+  computer: ComputerWord,
+): Failure {
   switch (code) {
     case 3:
       return computer === "Mac"
@@ -65,14 +82,13 @@ export function failureOf(code: number | null, computer: ComputerWord): Failure 
             appleTools: true,
           }
         : { says: "This computer is missing a program Atlas needs, so nothing was installed." };
-    // install.ps1 can't tell the app which: an app opened as administrator, or an ARM PC on
-    // Windows 10, which can't run the x64 engine.
     case 4:
-      return computer === "PC"
-        ? {
-            says: "Atlas can't set itself up with administrator rights. If you opened Atlas with Run as administrator, close it and open it the usual way, then Try again. On a PC with an ARM processor, Atlas needs Windows 11.",
-          }
-        : { says: "Atlas couldn't finish setting up. Try again." };
+      if (computer !== "PC") return { says: "Atlas couldn't finish setting up. Try again." };
+      return {
+        says: reason
+          ? CANT_RUN_ON_A_PC[reason]
+          : "Atlas can't run on this PC, so nothing was installed.",
+      };
     case 5:
       return {
         says: `Atlas is already being set up on this ${computer}. Try again in a minute.`,

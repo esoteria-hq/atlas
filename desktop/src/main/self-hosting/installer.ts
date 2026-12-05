@@ -1,7 +1,7 @@
 // Setting Atlas up on this computer: the app's own copy of scripts/install.sh (install.ps1 on
 // Windows), run as a person would paste it but with `--no-app` (the app is here already) and
 // `--machine`, whose tab-separated lines (`step <id> <words>`, `note`, `next`, `done`,
-// `failed <code> <words>`) say how far it got
+// `failed <code> <words> [<command> [<reason>]]`) say how far it got
 // (docs/adr/2026-11-29-a-self-hosted-atlas-installs-with-one-command.md). One run at a time: a
 // second ask joins the one going. While it runs the app counts as busy, so an update never
 // installs over it, and quitting stops it; the installer takes its lock back from a run that was
@@ -9,7 +9,12 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
-import type { NoBrowser, SetUp } from "../../shared/self-hosting";
+import {
+  type CantRunHere,
+  cantRunHere,
+  type NoBrowser,
+  type SetUp,
+} from "../../shared/self-hosting";
 import type { Environment } from "../login-environment";
 import type { EsoteriaApps } from "./esoteria-apps";
 import { killTreeNow } from "../mac-commands/shell";
@@ -19,6 +24,8 @@ import { killTreeNow } from "../mac-commands/shell";
  * `failed` line) for the screen to show beside Next; holding the user here over the browser alone
  * would keep them from the rest of Atlas. */
 const CHROME_DIDNT_START = 10;
+/** The installer's exit code for a computer Atlas can't run on; a PC's `failed` line says why. */
+const CANT_RUN_HERE = 4;
 const NO_BROWSER_WORDS = "Atlas's Chrome didn't start, so Atlas can't browse the web yet.";
 
 /** Where the installer gets Atlas's code: a developer's source, or a packaged app's release tag. */
@@ -123,7 +130,13 @@ export function installer(ports: InstallerPorts): Installer {
       from: ports.from,
       ref: ports.releaseVersion && `refs/tags/desktop-v${ports.releaseVersion}`,
     });
-    const env: Environment = { ...(await ports.environment()), ...ports.apps };
+    // ATLAS_INSTALL_PARTS would have install.ps1 run steps from elsewhere than the ones the app
+    // carries beside it; Windows reads a name in any case.
+    const env: Environment = Object.fromEntries(
+      Object.entries({ ...(await ports.environment()), ...ports.apps }).filter(
+        ([name]) => name.toUpperCase() !== "ATLAS_INSTALL_PARTS",
+      ),
+    );
     return new Promise<SetUp>((resolve) => {
       const running = spawn(program, args, {
         env,
@@ -136,13 +149,15 @@ export function installer(ports: InstallerPorts): Installer {
       });
       child = running;
       let browser: NoBrowser = { says: NO_BROWSER_WORDS, command: null };
+      let reason: CantRunHere | undefined;
       const lines = createInterface({ input: running.stdout });
       lines.on("line", (line) => {
-        const [kind, first, words, command] = line.split("\t");
+        const [kind, first, words, command, why] = line.split("\t");
         if (kind === "step" && first) move({ phase: "running", step: first });
         else ports.log(`[self-hosting] installer: ${line}`);
         if (kind === "failed" && first === String(CHROME_DIDNT_START) && words)
           browser = { says: words, command: command || null };
+        if (kind === "failed" && first === String(CANT_RUN_HERE)) reason = cantRunHere(why);
       });
       running.stderr.on("data", (chunk: Buffer) =>
         ports.log(`[self-hosting] installer: ${chunk.toString().trimEnd()}`),
@@ -163,7 +178,7 @@ export function installer(ports: InstallerPorts): Installer {
             ? { phase: "done" }
             : code === CHROME_DIDNT_START
               ? { phase: "done", browser }
-              : { phase: "failed", code },
+              : { phase: "failed", code, ...(code === CANT_RUN_HERE && reason && { reason }) },
         );
       });
     });

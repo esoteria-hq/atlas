@@ -1,0 +1,67 @@
+# Whether install.ps1 can install on this computer, and its lock: one install at a time.
+
+# What a PowerShell with administrator rights makes belongs to the Administrators group, and Python
+# gives a private folder (the profile's credentials) only SYSTEM, Administrators and its owner.
+# Where UAC is on, the tasks run with the user's normal rights, in which Administrators counts for
+# nothing, so the engine could read none of it. With UAC off, or as the built-in Administrator
+# (whose rights UAC leaves whole by default), the tasks run with the same rights as the install.
+function Test-NotElevated {
+  $me = [Security.Principal.WindowsIdentity]::GetCurrent()
+  if (-not ([Security.Principal.WindowsPrincipal]$me).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { return }
+  $uac = Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" -ErrorAction SilentlyContinue
+  if (-not $uac -or $uac.EnableLUA -eq 0) { return }
+  if ($me.User.Value.EndsWith("-500") -and $uac.FilterAdministratorToken -ne 1) { return }
+  Fail 4 "this PowerShell runs with administrator rights, and Atlas installs for you alone. Open PowerShell without Run as administrator and run the command again: Atlas runs with your own rights, which can't read what an administrator's PowerShell makes." "administrator"
+}
+
+# Why a computer can't run Atlas, as its reason and words, or nothing when it can: $Os is
+# Windows's name for itself, $Arch the PC's own processor, $Build Windows's build (Windows 11 is
+# 22000 and later) and $PowerShell this PowerShell's version.
+function Get-CantRunHere([string]$Os, [string]$Arch, [int]$Build, [version]$PowerShell) {
+  if ($Os -ne "Windows_NT") { return "not-windows", "install.ps1 installs on Windows; on a Mac or Linux, run install.sh." }
+  if ($Arch -eq "ARM64" -and $Build -lt 22000) {
+    return "windows-10-on-arm", "Atlas needs Windows 11 on a PC with an ARM processor: its engine is an x64 program, which Windows 10 can't run on ARM. Update this PC to Windows 11, then run this again."
+  }
+  if ($Arch -notin @("ARM64", "AMD64")) {
+    return "not-64-bit", "Atlas runs on 64-bit Windows: an Intel or AMD (x64) PC, or an ARM PC with Windows 11; this is $Arch."
+  }
+  if ($PowerShell.Major -lt 5) {
+    return "old-powershell", "Atlas's installer needs Windows PowerShell 5.1, which Windows 10 and 11 have; this is $PowerShell."
+  }
+}
+
+function Test-System {
+  # A 32-bit PowerShell (the uninstaller's) reads x86, with the PC's own processor beside it.
+  $arch = $env:PROCESSOR_ARCHITEW6432
+  if (-not $arch) { $arch = $env:PROCESSOR_ARCHITECTURE }
+  $script:OnArm = $arch -eq "ARM64"
+  $cant = Get-CantRunHere $env:OS $arch ([Environment]::OSVersion.Version.Build) $PSVersionTable.PSVersion
+  if ($cant) { Fail 4 $cant[1] $cant[0] }
+  if (-not (Get-Command schtasks -ErrorAction SilentlyContinue)) {
+    Fail 3 "Atlas needs Windows's Task Scheduler (schtasks), which this PC doesn't have."
+  }
+}
+
+function Take-Lock {
+  $lock = "$($script:InstallDir)\.lock"
+  try {
+    New-Item -ItemType Directory -Path $lock -ErrorAction Stop | Out-Null
+  } catch {
+    $other = Get-Content "$lock\pid" -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($other -and (Get-Process -Id $other -ErrorAction SilentlyContinue)) {
+      Fail 5 "another Atlas install is running (process $other); try again when it ends."
+    }
+    Remove-Folder $lock
+    try { New-Item -ItemType Directory -Path $lock -ErrorAction Stop | Out-Null }
+    catch { Fail 1 "couldn't lock $($script:InstallDir)." }
+  }
+  $script:LockDir = $lock
+  Write-Text "$lock\pid" "$PID"
+}
+
+function Release-Lock {
+  if ($script:LockDir) {
+    Remove-Folder $script:LockDir
+    $script:LockDir = $null
+  }
+}

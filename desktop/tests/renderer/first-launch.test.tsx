@@ -124,10 +124,7 @@ describe("Welcome on a Mac that can run Atlas itself", () => {
 
   it.each([
     [3, "This computer is missing a program Atlas needs, so nothing was installed."],
-    [
-      4,
-      "Atlas can't set itself up with administrator rights. If you opened Atlas with Run as administrator, close it and open it the usual way, then Try again. On a PC with an ARM processor, Atlas needs Windows 11.",
-    ],
+    [4, "Atlas can't run on this PC, so nothing was installed."],
     [5, "Atlas is already being set up on this PC. Try again in a minute."],
     [6, "Atlas couldn't download its code. Check you're online, then Try again."],
     [8, "Atlas was set up but didn't start. Try again."],
@@ -140,6 +137,53 @@ describe("Welcome on a Mac that can run Atlas itself", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(says);
     expect(screen.queryByRole("button", { name: "Get Apple's tools" })).toBeNull();
   });
+});
+
+describe("Setting up Atlas on a PC it can't run on", () => {
+  it.each([
+    [
+      "administrator",
+      "Atlas can't set itself up with administrator rights. If you opened Atlas with Run as administrator, close it and open it the usual way, then Try again.",
+    ],
+    [
+      "windows-10-on-arm",
+      "Atlas needs Windows 11 on a PC with an ARM processor. Update this PC to Windows 11, then Try again.",
+    ],
+    [
+      "not-64-bit",
+      "Atlas needs 64-bit Windows, and this PC runs 32-bit Windows, so Atlas can't run on it.",
+    ],
+    [
+      "old-powershell",
+      "Atlas needs Windows PowerShell 5.1, which comes with Windows 10 and 11. Update Windows, then Try again.",
+    ],
+    [
+      "no-user-folder",
+      "Windows didn't tell Atlas where your user folder is, so nothing was installed. Restart your PC, then Try again.",
+    ],
+  ] as const)("says why for %s", async (reason, says) => {
+    const { user, fake } = await welcome({ platform: "win32" });
+    await user.click(screen.getByRole("button", { name: "Get started" }));
+
+    await tell(fake, { phase: "failed", code: 4, reason });
+
+    expect(screen.getByRole("alert")).toHaveTextContent(says);
+    expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
+  });
+
+  it.each(["darwin", "linux"] as const)(
+    "on %s, an exit 4 keeps its words, whatever the reason",
+    async (platform) => {
+      const { user, fake } = await welcome({ platform });
+      await user.click(screen.getByRole("button", { name: "Get started" }));
+
+      await tell(fake, { phase: "failed", code: 4, reason: "administrator" });
+
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Atlas couldn't finish setting up. Try again.",
+      );
+    },
+  );
 });
 
 describe("Setting up Atlas on this Mac", () => {
