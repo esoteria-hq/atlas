@@ -92,26 +92,25 @@ export function dayName(at: string, now: Date): string {
 
 /** How each kind of source is said: a chat by its title, the user's email by whom it went to and
  * its subject, their Slack message by its channel or whom its DM is with, what they wrote on their
- * `computer` (a Glance, `deviceWord`) by its app and window, else the user's own word. */
-const KIND_WORDS: Record<LineSource["kind"], (source: LineSource, computer: DeviceWord) => string> =
-  {
-    chat: ({ title }) => (title?.trim() ? `your ask “${title.trim()}”` : "a conversation with you"),
-    told: () => "you told Atlas",
-    corrected: () => "you corrected it",
-    kept: () => "you kept what Atlas heard",
-    email: ({ title, to }) =>
-      `your email${to?.trim() ? ` to ${to.trim()}` : ""}${title?.trim() ? ` “${title.trim()}”` : ""}`,
-    slack: ({ channel, to }) =>
-      `your Slack message${channel?.trim() ? ` in ${channel.trim()}` : to?.trim() ? ` to ${to.trim()}` : ""}`,
-    glance: ({ channel, title }, computer) =>
-      `what you wrote on your ${computer}${channel?.trim() ? ` in ${channel.trim()}` : ""}${title?.trim() ? ` “${title.trim()}”` : ""}`,
-  };
+ * computer (a Glance) by the computer the engine names, its app and window, else the user's own
+ * word; an engine from before it named the computer said Mac. */
+const KIND_WORDS: Record<LineSource["kind"], (source: LineSource) => string> = {
+  chat: ({ title }) => (title?.trim() ? `your ask “${title.trim()}”` : "a conversation with you"),
+  told: () => "you told Atlas",
+  corrected: () => "you corrected it",
+  kept: () => "you kept what Atlas heard",
+  email: ({ title, to }) =>
+    `your email${to?.trim() ? ` to ${to.trim()}` : ""}${title?.trim() ? ` “${title.trim()}”` : ""}`,
+  slack: ({ channel, to }) =>
+    `your Slack message${channel?.trim() ? ` in ${channel.trim()}` : to?.trim() ? ` to ${to.trim()}` : ""}`,
+  glance: ({ channel, title, computer }) =>
+    `what you wrote on your ${computer ?? "Mac"}${channel?.trim() ? ` in ${channel.trim()}` : ""}${title?.trim() ? ` “${title.trim()}”` : ""}`,
+};
 
 /** What a line came from: "your ask “Book Ola”", "you told Atlas", "your email to Priya Shah
  * “Re: Pricing”", "your Slack message in #deals", "what you wrote on your Mac in WhatsApp “Dana
  * Reyes”". */
-export const sourceWords = (source: LineSource, computer: DeviceWord): string =>
-  KIND_WORDS[source.kind](source, computer);
+export const sourceWords = (source: LineSource): string => KIND_WORDS[source.kind](source);
 
 /** A line's cite: "you told Atlas, Sep 10", "your ask “Territory”, today"; null when Atlas doesn't
  * know where it came from (never a guess). */
@@ -119,11 +118,10 @@ export function citeOf(
   source: LineSource | null | undefined,
   at: string | null | undefined,
   now: Date,
-  computer: DeviceWord,
 ): string | null {
   if (!source) return null;
   const day = at ? dayWords(at, now) : "";
-  return `${sourceWords(source, computer)}${day ? `, ${day}` : ""}`;
+  return `${sourceWords(source)}${day ? `, ${day}` : ""}`;
 }
 
 /** Facts' header, the hourly memory upkeep's last look and its next: "Rewritten 9:30 am · next
@@ -165,12 +163,12 @@ export function droppedWhy(dropped: DroppedLine, now: Date): string {
 }
 
 /** Where a learned line came from: its source, else the reader that learned it. */
-export const learnedFrom = (line: LearnedLine, computer: DeviceWord) =>
-  line.source ? sourceWords(line.source, computer) : (line.reader ?? "a conversation with you");
+export const learnedFrom = (line: LearnedLine) =>
+  line.source ? sourceWords(line.source) : (line.reader ?? "a conversation with you");
 
 /** A learned line's cite: "your ask “Territory”, 9:58 am · Today". */
-export function learnedCite(line: LearnedLine, now: Date, computer: DeviceWord): string {
-  const from = learnedFrom(line, computer);
+export function learnedCite(line: LearnedLine, now: Date): string {
+  const from = learnedFrom(line);
   if (!line.at) return from;
   return `${from}, ${clockOf(new Date(line.at))} · ${cap(dayName(line.at, now))}`;
 }

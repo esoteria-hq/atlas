@@ -16,8 +16,10 @@ from typing import Literal
 
 # The machineId of the engine's own Device (`devices.ENGINE_DEVICE_ID`), the computer Atlas runs on.
 ENGINE_MACHINE_ID = "engine"
+# What a computer is called, as "your …" names it.
+type Word = Literal["Mac", "PC", "computer"]
 # What a computer is called, by its platform as the device line names it (`DevicePlatform`).
-WORDS: Mapping[str, str] = {"macos": "Mac", "windows": "PC", "linux": "computer"}
+WORDS: Mapping[str, Word] = {"macos": "Mac", "windows": "PC", "linux": "computer"}
 
 
 @dataclass(frozen=True)
@@ -75,7 +77,7 @@ def an_app_records_glances() -> bool:
     return _computers.mac or _computers.commands or _computers.windows_app
 
 
-def apps_computer() -> Literal["Mac", "PC", "computer"] | None:
+def apps_computer() -> Word | None:
     """The computer whose apps Apps drives, as "your …" names it: "Mac" while a Mac app is the
     user's, "PC" while a Windows app is, "computer" while both are; None while neither is (Linux),
     where Apps drives no app."""
@@ -85,7 +87,7 @@ def apps_computer() -> Literal["Mac", "PC", "computer"] | None:
     return "computer" if a_mac else "PC"
 
 
-def apps_word() -> str:
+def apps_word() -> Word:
     """The computer whose apps Apps drives (`apps_computer`), "Mac" while no app is the user's."""
     return apps_computer() or "Mac"
 
@@ -154,7 +156,7 @@ def named(machine_id: str | None) -> str:
     return engine_word() if machine_id == ENGINE_MACHINE_ID else word()
 
 
-def of(platform: str) -> str:
+def of(platform: str) -> Word:
     """What a computer on `platform` (as the device line names it) is called."""
     return WORDS.get(platform, "computer")
 

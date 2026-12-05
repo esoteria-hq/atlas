@@ -5308,6 +5308,8 @@ export interface MeetingCaptureState {
 export type MemorySourceKind =
   "chat" | "told" | "corrected" | "kept" | "email" | "slack" | "glance";
 
+export type GlanceComputer = "Mac" | "PC" | "computer";
+
 export type MemoryPointKind =
   | "about"
   | "context"
@@ -5330,6 +5332,7 @@ export interface MemorySource {
   title?: string | null;
   to?: string | null;
   channel?: string | null;
+  computer?: GlanceComputer | null;
 }
 
 /** One memory in the overview, named in its file by `id` (`about:<hash>`, `selling:<key>`, */

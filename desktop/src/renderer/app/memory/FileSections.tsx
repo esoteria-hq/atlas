@@ -12,7 +12,6 @@ import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { Textarea } from "../../components/ui/textarea";
-import { deviceWord } from "../../lib/platform";
 import { cn } from "../../lib/utils";
 import { useOffline } from "../../store/reach";
 import { ForgetLine } from "./ForgetLine";
@@ -258,7 +257,7 @@ function BusinessLine({
   onCorrect: () => void;
 }) {
   const offline = useOffline();
-  const cite = citeOf(line.source, line.at, now, deviceWord());
+  const cite = citeOf(line.source, line.at, now);
   return (
     <li className={LINE}>
       <span className="col-start-1">{line.shown}</span>

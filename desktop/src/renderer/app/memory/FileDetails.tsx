@@ -9,7 +9,6 @@ import { Icon } from "../../components/icon";
 import { usePassingStatus } from "../../components/toast";
 import { AtlasLine, type LineExample, Page, type Stat } from "../../components/page";
 import { useLineExample } from "../page-ask/use-line-example";
-import { deviceWord } from "../../lib/platform";
 import { whenOf } from "../../lib/time";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
@@ -202,8 +201,8 @@ function Section({
  * user's own word as it happened ("when you corrected it", "when you kept what Atlas heard"). */
 const newestFrom = (line: NewLine) =>
   line.source && USERS_OWN_WORD.has(line.source.kind)
-    ? `when ${learnedFrom(line, deviceWord())}`
-    : `from ${learnedFrom(line, deviceWord())}`;
+    ? `when ${learnedFrom(line)}`
+    : `from ${learnedFrom(line)}`;
 const USERS_OWN_WORD = new Set(["told", "corrected", "kept"]);
 
 /** What Atlas learned this week, most recently from where, with See them, and the page's top

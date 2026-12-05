@@ -32,8 +32,6 @@ _READERS = {
 class Origin:
     source: MemorySource | None
     reader: str | None
-    # The computer a Glance was taken on, as "your …" names it.
-    computer: str = "computer"
 
     def words(self) -> str | None:
         """The origin as What Atlas did's row says it: "From your chat “Territory”"."""
@@ -52,7 +50,7 @@ class Origin:
         if self.source.kind == "slack":
             return "From your Slack message" + _slack_place(self.source)
         if self.source.kind == "glance":
-            return f"From what you wrote on your {self.computer}" + (
+            return f"From what you wrote on your {self.source.computer}" + (
                 f" in {self.source.channel}" if self.source.channel else ""
             )
         return f"From your chat “{self.source.title}”" if self.source.title else "From a chat"
@@ -83,15 +81,18 @@ class Origins:
         from, else its run."""
         said = learning.said
         if _in_the_users_own_message(learning) and said.where == "glance":
-            source = MemorySource(kind="glance", title=said.title, channel=said.app)
-            return Origin(source, None, self._computer_of(said.message_id))
+            computer = self._computer_of(said.message_id)
+            source = MemorySource(
+                kind="glance", title=said.title, channel=said.app, computer=computer
+            )
+            return Origin(source, None)
         if _in_the_users_own_message(learning) and said.where == "email":
             return Origin(MemorySource(kind="email", title=said.subject, to=said.to), None)
         if _in_the_users_own_message(learning):
             return Origin(MemorySource(kind="slack", to=said.to, channel=said.channel), None)
         return self.of_session(said.session_id)
 
-    def _computer_of(self, glance_id: str | None) -> str:
+    def _computer_of(self, glance_id: str | None) -> files_computer.Word:
         """The computer the Glance `glance_id` was taken on, by its Device's platform; once the
         Glance or its Device is gone, the computer whose app records Glances, as a memory read
         names it to the model (`files_computer.apps_word`)."""
