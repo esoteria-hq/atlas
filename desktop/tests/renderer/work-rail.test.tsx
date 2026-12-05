@@ -659,6 +659,19 @@ describe("the fold (10.21 G1 to G6)", () => {
     expect(shield()).toBeNull();
   });
 
+  it("a second press in the key's old box presses nothing: the rail stays folded and focus stays", async () => {
+    const { user } = await openMainWindow({ engine: new FakeEngine() });
+    await user.click(within(rail()).getByRole("button", { name: "Collapse sidebar" }));
+    const focused = document.activeElement;
+    const kept = shield();
+    expect(kept).not.toBeNull();
+
+    await user.click(kept as Element);
+
+    expect(within(rail()).getByRole("button", { name: "Expand sidebar" })).toBeTruthy();
+    expect(document.activeElement).toBe(focused);
+  });
+
   it("drops the shield once the pointer moves outside its box, though it never came over it", async () => {
     await openMainWindow({ engine: new FakeEngine() });
     vi.spyOn(foldKey() as HTMLElement, "getBoundingClientRect").mockReturnValue(rect(615, 643));
