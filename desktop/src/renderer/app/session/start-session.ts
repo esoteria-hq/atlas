@@ -7,25 +7,26 @@ import { useEngine } from "../../api/engine-context";
 import { submitOnce } from "../../store/sent-once";
 import { toast } from "../../components/toast";
 import { attempt } from "../../lib/attempt";
-import type { Chat } from "../../store/chat";
+import type { Chat, StartedFrom } from "../../store/chat";
 import { type Navigator, useNavigator } from "../../store/nav";
 import type { SessionList } from "../../store/sessions";
 import { useChatStores } from "./chat-context";
 
 /** Asks Atlas `text` in a new session and opens the Session page on it, Back returning to the
  * page the rep was on. While Atlas can't be reached nothing is sent, a toast says why, and false
- * keeps the words where the rep typed them. `onScreen` goes with words said over the window. */
+ * keeps the words where the rep typed them. `onScreen` goes with words said over the window;
+ * `from`, the area page the chat is started from, goes with the session. */
 export function startSession(
   chat: Chat,
   navigator: Navigator,
   text: string,
-  onScreen?: OnScreen,
+  { onScreen, from }: { onScreen?: OnScreen; from?: StartedFrom } = {},
 ): boolean {
   if (chat.$chat.get().connection !== "open") {
     toast("Atlas hasn't answered yet, so it can't answer yet. Ask again when it's back.");
     return false;
   }
-  chat.startNew();
+  chat.startNew(from);
   if (!chat.send(text, { onScreen })) return false;
   navigator.go("session");
   return true;

@@ -8,7 +8,7 @@ import { useNavigator } from "../../store/nav";
 import { nextFrame } from "../../lib/timers";
 import { startSession, useChatStores } from "../session";
 import { focusFree, notePress, type PressNote } from "../shell/keep-place";
-import type { ListedStarter } from "./areas";
+import type { AreaId, ListedStarter } from "./areas";
 
 /** How many frames the new chat's box is looked for before giving up. */
 const BOX_FRAMES = 30;
@@ -31,14 +31,17 @@ function caretToEnd(press: PressNote, frames = BOX_FRAMES): void {
   });
 }
 
-export function useStartStarter(): (starter: ListedStarter) => boolean {
+/** Starts `starter`, one of `area`'s, telling Atlas the area and the starter either way: a chat
+ * left waiting for the rest of the sentence tells it with its first message. */
+export function useStartStarter(): (starter: ListedStarter, area: AreaId) => boolean {
   const { chat, unsent } = useChatStores();
   const navigator = useNavigator();
-  return (starter) => {
+  return (starter, area) => {
     if (!starter.canRun) return false;
-    if (starter.whole && !starter.acts) return startSession(chat, navigator, starter.say);
+    const from = { area, starter: starter.id };
+    if (starter.whole && !starter.acts) return startSession(chat, navigator, starter.say, { from });
     const press = notePress();
-    chat.startNew();
+    chat.startNew(from);
     unsent.set(null, starter.say);
     navigator.go("session");
     caretToEnd(press);
