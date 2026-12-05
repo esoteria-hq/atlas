@@ -87,10 +87,10 @@ def charge_of(kind: CardKind, payload: JsonObject) -> Charge | None:
 def refusal(kind: CardKind, payload: JsonObject) -> str | None:
     """Why a yes is refused whoever presses it, for the card to say before any press; None when
     it can go."""
-    return UNREAD if _unread(kind, payload) else None
+    return UNREAD if _pays_no_amount_shown(kind, payload) else None
 
 
-def _unread(kind: CardKind, payload: JsonObject) -> bool:
+def _pays_no_amount_shown(kind: CardKind, payload: JsonObject) -> bool:
     return kind == "browser.send" and site_amount(payload) is None and not site_cancels(payload)
 
 
@@ -125,7 +125,7 @@ def challenge(
     charge = charge_of(card.kind, payload)
     if charge is None:
         raise CardRefused("This card doesn't pay for anything.")
-    if _unread(card.kind, payload):
+    if _pays_no_amount_shown(card.kind, payload):
         raise CardRefused(UNREAD)
     if passkeys.passkey_of(database, device_id) is None:
         raise NoPasskey()
@@ -164,7 +164,7 @@ def check(
     charge = charge_of(card.kind, payload)
     if charge is None:
         return
-    if _unread(card.kind, payload):
+    if _pays_no_amount_shown(card.kind, payload):
         raise CardRefused(UNREAD)
     if by != "pressed":
         raise CardRefused(ONLY_YOURS)
