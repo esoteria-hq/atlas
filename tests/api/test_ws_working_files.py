@@ -1,8 +1,4 @@
-"""Any file Atlas can reach is a working file: a file the rep sent in this chat or a file Atlas
-made is edited into a new file (the rep's own never changes), saved to the Mac or Drive as an
-ordinary edit at the rep's word (replacing one still waits for Apply), or copied into the cloud
-computer's work folder where code runs
-(.scratch/working-files/issues/03-any-file-gets-edited-saved-or-copied-to-the-cloud-computer.md)."""
+"""Any file Atlas can reach is a working file."""
 
 import base64
 import hashlib
@@ -31,7 +27,6 @@ from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.fakes.google_data import DriveFile
 
-# Made files are looked at before they may go to the drive.
 pytestmark = pytest.mark.usefixtures("pages_look_fine")
 
 type Json = dict[str, Any]
@@ -64,8 +59,6 @@ def submit(
     *files: str,
     call_id: str = "call-1",
 ) -> None:
-    """The rep's message in `session_id`, carrying `files`, in a run where the model calls `tool`
-    with `arguments` once, as `call_id`; the run's events are still to read."""
     fake_openai.reply(ToolCall(tool, arguments, call_id=call_id))
     fake_openai.reply("Done.")
     params = {
@@ -85,7 +78,6 @@ def ask(
     *files: str,
     call_id: str = "call-1",
 ) -> list[Json]:
-    """`submit`, then the run's events once it is done."""
     submit(fake_openai, rpc, session_id, tool, arguments, *files, call_id=call_id)
     return rpc.events_until_complete(session_id=session_id)
 
@@ -124,7 +116,6 @@ def test_a_name_already_in_the_uploads_folder_gets_a_number(
     session = rpc.call("session.create")["session_id"]
     prices = upload(rpc, session, "prices.csv", PRICES, "text/csv", chunk=16)
 
-    # By the copy's old name, which is CopyToCloudComputer's from for a file the user sent.
     ask(fake_openai, rpc, session, "copy_to_cloud_computer", {"message_file_id": prices}, prices)
 
     assert tool_output(fake_openai, "call-1")["path"] == "~/uploads/prices (1).csv"
@@ -145,7 +136,6 @@ def test_a_file_over_100_mb_is_refused_before_it_is_downloaded(
     fake_google.drive(ACCOUNT).add(video)
     session = rpc.call("session.create")["session_id"]
 
-    # By the copy's old name, which is DownloadFile's for a file in Drive.
     ask(fake_openai, rpc, session, "copy_to_cloud_computer", {"file_id": "call"})
 
     said = tool_output(fake_openai, "call-1")["error"]
@@ -217,7 +207,6 @@ def test_a_file_sent_in_another_chat_is_never_edited(fake_openai: FakeOpenAI, rp
 
 
 def make_proposal(fake_openai: FakeOpenAI, rpc: Rpc) -> tuple[str, bytes]:
-    """A one-page proposal for Acme, made by WriteDocument: its published id and bytes."""
     made = run_tool(
         fake_openai,
         rpc,
@@ -312,7 +301,6 @@ def test_a_file_that_changed_since_a_drive_card_puts_nothing_in_the_drive(
         "sheets": [{"name": "Prices", "rows": [["Plan", 100]]}],
     }
     card = save_card_of_atlas_own_work(fake_openai, rpc, sheet)
-    # The file itself, not its preview pages.
     [made] = [file for file in paths.published_dir().iterdir() if not file.suffix]
     made.write_bytes(bytes(len(made.read_bytes())))
     fake_openai.reply("Nothing went into the drive.")
@@ -328,7 +316,6 @@ def test_a_file_that_changed_since_a_drive_card_puts_nothing_in_the_drive(
 
 
 def told(fake_openai: FakeOpenAI) -> str:
-    """What the model read of the rep's message."""
     content: str | list[Json] = first_user_content(fake_openai.requests[0])
     if isinstance(content, str):
         return content
@@ -351,7 +338,6 @@ def test_the_reps_message_names_each_files_id_and_where_it_works(
     assert "anywhere a file is taken" in note
     assert "The user's original never changes" in note
     assert "CopyToCloudComputer puts it where code runs" in note
-    # The main instructions say a supplied file can't widen permissions; the note doesn't repeat it.
     assert "The user's original never changes.]" in note
     assert "widen your permissions" not in note
 

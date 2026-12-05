@@ -1,9 +1,5 @@
 """A Check-in (Hermes's iteration budget wrap-up, `agent/context_compressor.py`
-`MAX_ITERATIONS_SUMMARY_REQUEST`, commit 517b5e1): after the execution quantum that passes
-`check_in_calls` main model calls since the rep last spoke or pressed Continue, the quantum's
-closing call asks Atlas to tell the rep what it has done and what is left, and the Task waits on
-the rep (docs/adr/2026-10-14-long-tasks-are-guarded-as-hermes-guards-them.md). Hermes's
-`tests/agent/test_iteration_budget_warning.py` wrap-up case, as socket scenarios."""
+`MAX_ITERATIONS_SUMMARY_REQUEST`, commit 517b5e1)."""
 
 import time
 from collections.abc import Callable
@@ -29,7 +25,6 @@ CHECK_IN = (
 
 @pytest.fixture(autouse=True)
 def short(isolated_home: Path) -> None:
-    """Quanta of two calls, and a Check-in once three calls have passed."""
     (isolated_home / "config.yaml").write_text("execution:\n  iterations: 2\n  check_in_calls: 3\n")
 
 
@@ -39,7 +34,6 @@ def _searches(fake_openai: FakeOpenAI, *queries: str) -> None:
 
 
 def _last_said(request: dict[str, Any]) -> str:
-    """What the call was last asked: its Task note's closing words, else its last message."""
     note = task_note(request)
     if note:
         return note.rsplit("\n\n", 1)[-1]
@@ -53,7 +47,6 @@ def _task(rpc: Rpc, session_id: str) -> Json:
 
 
 def _check_in(fake_openai: FakeOpenAI, rpc: Rpc) -> tuple[str, list[Json]]:
-    """A Task that checks in at the end of its second quantum: four calls, past three."""
     _searches(fake_openai, "acme 1", "acme 2")
     fake_openai.reply("Checkpoint: two searches on Acme, nothing yet.")
     _searches(fake_openai, "acme 3", "acme 4")
@@ -91,8 +84,6 @@ def test_a_check_in_repeating_a_message_sent_before_the_checkpoint_is_not_sent_a
 def test_a_check_in_repeating_a_message_sent_before_atlas_lost_its_place_is_not_sent_again(
     fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock
 ) -> None:
-    # The first Check-in came back empty, so Atlas lost its place and picks the work up itself
-    # (`resumes`), asking for the Check-in again.
     fake_openai.reply(ToolCall("SendToUser", {"content": CHECK_IN}))
     _searches(fake_openai, "acme 1")
     fake_openai.reply("Checkpoint: one search on Acme, nothing yet.")
@@ -183,7 +174,6 @@ def test_continue_carries_on_from_the_check_in_and_starts_the_count_again(
     events = rpc.events_until_complete(session_id=session_id)
 
     assert accepted["accepted"]
-    # Continue answers the Check-in's question, as Hermes's rep sends "continue".
     resumed = conversation(fake_openai.requests[6])
     assert resumed[-1] == {"type": "message", "role": "user", "content": "Keep going."}
     assert resumed[-2]["role"] == "assistant" and CHECK_IN in str(resumed[-2])
@@ -234,7 +224,6 @@ def test_a_task_below_its_check_in_count_keeps_checkpointing_quietly(
 
 
 def _poll(rpc: Rpc, done: Callable[[Json], bool]) -> Json:
-    """The routine's execution card once `done` holds of it, within `HANG_GUARD`."""
     deadline = time.monotonic() + HANG_GUARD
     while True:
         cards = rpc.call("execution.list")["cards"]

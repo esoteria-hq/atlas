@@ -1,7 +1,5 @@
 """Every message the user sees that talks about a coding job carries the job's card, whichever
-path delivers it: words a turn ends on without a SendToUser are sent for it only when they could
-go as a send, so words about a job make the run send them with the job listed (ticket 33, cloud
-run 2026-11-12-19-59-41-9036: "what did it change?" was answered as plain words with no card)."""
+path delivers it."""
 
 import json
 
@@ -40,7 +38,6 @@ def _sent(events: list[Json]) -> list[tuple[str, list[str]]]:
 
 
 def _launched(fake_openai: FakeOpenAI, rpc: Rpc) -> tuple[str, str]:
-    """A chat that launched a coding job and told the user so with its card."""
     fake_openai.reply(coding_agent(LAUNCH), when=_chat)
     fake_openai.reply(
         ToolCall(
@@ -59,7 +56,6 @@ def _launched(fake_openai: FakeOpenAI, rpc: Rpc) -> tuple[str, str]:
 
 
 def output_of(body: Json, call_id: str) -> Json:
-    """What the call `call_id` returned, as the model request `body` carries it."""
     [item] = [
         item
         for item in conversation(body)
@@ -102,8 +98,6 @@ def test_how_its_going_answered_as_words_about_the_job_goes_with_its_card(
 
 
 def _shown(rpc: Rpc, session: str) -> list[tuple[str, list[str]]]:
-    """The chat's messages as a reopened chat shows them, each with the jobs whose cards it
-    carries."""
     history = rpc.call("session.history", {"session_id": session})["messages"]
     return [
         (part["content"], part["coding_jobs"])
@@ -116,8 +110,6 @@ def _shown(rpc: Rpc, session: str) -> list[tuple[str, list[str]]]:
 def test_closing_words_after_a_reply_to_the_job_go_with_its_card(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    # Live run 2026-11-12-21-41-51-87752, case 4, rows 215-223: the words never said "job", so
-    # they went with no card.
     session, job_id = _launched(fake_openai, rpc)
     running = "Running the suite now, I'll send you the pass/fail line."
     still = (
@@ -146,8 +138,6 @@ def test_a_send_beside_a_call_on_the_job_and_after_it_goes_with_its_card(
     rpc: Rpc,
     fake_cloud_computer: FakeCloudComputer,
 ) -> None:
-    # Live run 2026-11-12-23-39-36-5395, rows 199 and 216: "run its tests" sent "Running the test
-    # suite now." in the same model step as CodingAgent reply on the job, listing no job.
     session, job_id = _launched(fake_openai, rpc)
     running = "Running the test suite now."
     later = "I'll send you the pass/fail line once it reports."
@@ -197,12 +187,10 @@ def test_closing_words_go_with_the_card_of_each_job_the_turn_worked_on(
 @pytest.mark.parametrize(
     ("question", "answer"),
     [
-        # Live run 2026-11-12-21-41-51-87752, case 4, rows 213-214 (the Mac).
         (
             "what files did it make?",
             "Two files: the script itself, marked executable, and a README on how to run it.",
         ),
-        # Live run 2026-11-12-21-48-16-18994, c2a-what-changed (the cloud computer).
         ("What did it change?", "Just two commits, +633 lines across 10 files."),
     ],
 )

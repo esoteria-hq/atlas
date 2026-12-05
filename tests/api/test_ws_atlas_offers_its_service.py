@@ -1,9 +1,4 @@
-"""What Atlas is told of its own service, at the engine's socket: a Profile with Atlas's lookups
-switched on is offered the tools and using-guides that do it, and no line of its prompt speaks of
-the service or of Atlas mailboxes, with or without its Atlas-supplied workspace; one without them
-hears nothing of the service and is offered none of it. A request naming the user's own tools
-runs on them, Stacked, as before. Discovery links each new tool to its using-guide. A Subagent's
-instructions say nothing of the service: its assignment says what its task's quote covers."""
+"""What Atlas is told of its own service, at the engine's socket."""
 
 from contextlib import closing
 from typing import Any
@@ -51,9 +46,6 @@ GUIDES = {
 def switch_on(
     monkeypatch: pytest.MonkeyPatch, fake_instantly: FakeInstantly, *, mailboxes: bool
 ) -> None:
-    """The server holds Esoteria's Blitz key and a price list, the Profile its Blitz share; with
-    `mailboxes`, the price list prices Atlas mailboxes and the Profile has its Atlas-supplied
-    workspace."""
     monkeypatch.setenv(KEY_NAME, BLITZ_KEY)
     price_list(mailboxes=mailboxes)
     if mailboxes:
@@ -61,7 +53,6 @@ def switch_on(
 
 
 def told(fake_openai: FakeOpenAI, rpc: Rpc) -> tuple[str, set[str]]:
-    """A new chat's system prompt and the tools it is offered."""
     fake_openai.reply("Hi.")
     session_id = rpc.call("session.create")["session_id"]
     rpc.submit(session_id, "Hi")
@@ -71,12 +62,10 @@ def told(fake_openai: FakeOpenAI, rpc: Rpc) -> tuple[str, set[str]]:
 
 
 def catalog(prompt: str) -> str:
-    """The chat's <dynamic_tool_catalog>, where its tools beyond the 21 always sent are listed."""
     return prompt[prompt.index("<dynamic_tool_catalog>") : prompt.index("</dynamic_tool_catalog>")]
 
 
 def listed_skills(prompt: str) -> set[str]:
-    """The names the prompt's skill list gives, one line each."""
     return set(skill_names(skill_list(prompt)))
 
 
@@ -90,15 +79,10 @@ def test_a_chat_with_atlas_lookups_finds_the_service_in_its_catalog_and_hears_no
 
     prompt, offered = told(fake_openai, rpc)
 
-    # v2 leaves the paid service's lines out until the service ships
-    # (.scratch/atlas-harness-v2/spec.md, Out of Scope); its tools are in the chat's catalog.
     said = prompt.replace(skill_list(prompt), "")
     assert PAID_SERVICE not in said and "Atlas mailboxes" not in said
     assert "ProposeSalesQuote" in catalog(prompt)
     assert offered >= TOOLS
-    # Atlas's own service needs no connection of the user's, so its guides are listed with none
-    # connected; its Instantly workspace isn't the user's, so using-instantly isn't, and nor is
-    # using-connected-apps, which comes with the user's first app.
     assert {name for name in listed_skills(prompt) if name.startswith("using-")} == GUIDES
 
 
@@ -202,7 +186,6 @@ def test_a_request_naming_the_reps_own_tool_runs_on_it_with_no_quote(
 
     [card] = rpc.call("approval.list")["cards"]
     assert card["id"] == tool_output(fake_openai, "start")["approval_id"]
-    # Only the free read that names the sequence on its launch card runs before the yes.
     read = [("Get-Sequence", {"id": "42"})]
     assert fake_hunter.tool_calls == read
     decide(rpc, card, "approve")

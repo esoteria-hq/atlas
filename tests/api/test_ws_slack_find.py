@@ -1,6 +1,4 @@
-"""Chat finds people and channels in Slack: FindSlackPeopleAndChannels looks in every connected
-workspace for a person by name, email or member id, and a channel by name, saying whether it is
-private, whether it is shared with another company and how many people are in it."""
+"""Chat finds people and channels in Slack."""
 
 import pytest
 from fastapi.testclient import TestClient

@@ -1,8 +1,7 @@
-"""Archived memory over /ws (.scratch/atlas-memory/spec.md, rule 6 and Memory upkeep): a line
-moved out of a full MEMORY.md is under Facts' Dropped with an Undo that brings it back, room made
-again for it; a Preference never moves out; RecallMemory finds a moved line; and the
-memory upkeep, shown the archived lines closest to the new messages, updates one back into memory
-instead of adding it twice."""
+"""Archived memory over /ws: a line moved out of a full MEMORY.md is under Facts' Dropped with an
+Undo that brings it back, room made again for it; a Preference never moves out; RecallMemory
+finds a moved line; and the memory upkeep, shown the archived lines closest to the new messages,
+updates one back into memory instead of adding it twice."""
 
 import json
 import time
@@ -26,12 +25,10 @@ from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.side_calls import is_memory_upkeep_call
 from tests.waits import HANG_GUARD
 
-# 64 lines of these fill 3,968 of MEMORY.md's 4,000 characters.
 FACTS = [f"Account {n:03} renews in March of next year, worth about $40k." for n in range(64)]
 KIDS = "Has two kids, Mira and Leo, who both start at the Oslo international school next autumn."
 GLOBEX = "Globex renewed for three years at $90k a year, with a price review each spring."
 NEW_FACT = "Northwind signed a two-year deal worth $120k in October."
-# 59 lines of these fill 3,953 of MEMORY.md's 4,000 characters.
 BOARD_RULES = [
     f"Never email account {n:03}'s board; I write to them myself, always." for n in range(59)
 ]
@@ -138,8 +135,6 @@ def _until(happened: Callable[[], bool], what: str) -> None:
 
 
 def _checked(clock: MovableClock) -> None:
-    """Wait for the upkeep's check at the clock's time."""
-
     def checked() -> bool:
         with closing(connect()) as database:
             return memory_upkeep.checked_at(database) == clock.now.timestamp()

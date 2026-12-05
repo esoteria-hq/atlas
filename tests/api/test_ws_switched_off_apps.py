@@ -1,6 +1,5 @@
-"""An app of the apps table switched off, built but not offered until its vendor permits apps like
-Atlas: missing from the Connectors page, refused by Connect and by a key in plain words, and never
-reached, not even through a connection the rep made before it was switched off."""
+"""An app of the apps table switched off, built but not offered until its vendor permits apps
+like Atlas."""
 
 from dataclasses import replace
 from typing import Any
@@ -23,7 +22,6 @@ type Json = dict[str, Any]
 
 PRIYA = VendorUser("priya@acme.com", name="Priya Rao", team="1001")
 
-# Why the fake entry is switched off, as an entry of the twelve says it.
 WHY = "Hunter's terms don't allow outside apps (Esoteria's terms review, 2026-10-11)."
 REFUSED = "Atlas can't connect Hunter until Hunter allows apps like Atlas to use it."
 

@@ -1,13 +1,4 @@
-"""Buying with the rep's Link wallet: once Atlas has filled a checkout on its cloud computer,
-`RequestCardPurchase` records the pay button's evidence, makes Link's spend request at once and
-proposes a purchase card (`finance.buy`) showing the item, merchant, amount and the Link card
-paying, waiting for the rep in Link. The engine's `link.purchases` job follows Link every look: the
-rep's Allow fetches the one-time card into memory and the cloud computer fills the checkout and
-pays, once; Deny or 30 minutes' silence charges nothing and says so; a purchase over a Link limit is
-refused before anyone is asked; a checkout Atlas can't fill asks the rep to take over; a restart in
-the middle of paying ends it unknown, never paid twice. No card number or security code reaches the
-model, the database, a log or the wire
-(docs/adr/2026-10-12-card-numbers-go-from-the-server-to-the-checkout-never-to-the-model.md)."""
+"""Buying with the user's Link wallet."""
 
 import json
 import logging
@@ -68,7 +59,6 @@ LOOK = timedelta(seconds=5)
 
 @pytest.fixture
 def app_options() -> dict[str, Any]:
-    # The engine looks for its due jobs every hundredth of a second; the clock says when.
     return {"look_every": 0.01}
 
 
@@ -89,9 +79,6 @@ def wallet(
 
 
 def propose(fake_openai: FakeOpenAI, rpc: Rpc, **given: Any) -> tuple[str, list[Json]]:
-    """A chat run in which the model has its computerUse Subagent open the checkout in the chat's
-    browser, then calls RequestCardPurchase once."""
-
     def chat(body: Json) -> bool:
         return not in_computer_use(body) and not is_side_call(body)
 
@@ -120,7 +107,6 @@ def tool_output(fake_openai: FakeOpenAI) -> Json:
 
 
 def look(clock: MovableClock) -> None:
-    """The next look of the engine's jobs comes due."""
     clock.now += LOOK
 
 
@@ -205,7 +191,6 @@ def test_allowed_in_link_fills_the_checkout_once_and_the_card_shows_the_confirma
         " 1984: the site confirmed the order."
     )
     assert paid["purchase"]["confirmation"] == "Total $399.00\n[7] Pay now"
-    # The page names no order, so the receipt names none.
     assert paid["purchase"]["receipt"] == {
         "paid_with": "Link ·· 1984",
         "order": None,
@@ -411,8 +396,6 @@ def test_a_restart_while_the_purchase_waits_in_link_keeps_the_card_waiting(
     fake_cloud_computer: FakeCloudComputer,
     clock: MovableClock,
 ) -> None:
-    """The engine starting again follows a waiting purchase at once (`EngineJobs.wake`): Link
-    still waits for the user, so the card waits too, until Link's own answer settles it."""
     _, events = propose(fake_openai, rpc)
     card_id = card_of(events)["id"]
     request = wallet.only_spend_request().id
@@ -438,8 +421,6 @@ def test_a_restart_while_the_purchase_waits_in_link_keeps_the_card_waiting(
 
         wallet.deny(request)
         look(clock)
-        # Both engines follow the purchase on one profile, so either may settle it: read the
-        # card, not the restarted engine's own update.
         denied = until(
             lambda: next(
                 (
@@ -465,9 +446,7 @@ def test_forget_everything_in_the_middle_of_paying_ends_it_unknown_and_never_pay
     fake_cloud_computer: FakeCloudComputer,
     clock: MovableClock,
 ) -> None:
-    """Forget everything stops the engine's loops, the purchases job's among them, as a restart
-    does: the run paying is cut off, the card goes with its chat, and the next run pays nothing
-    again (docs/adr/2026-11-09-forget-everything-holds-new-work.md)."""
+    """As a restart does (docs/adr/2026-11-09-forget-everything-holds-new-work.md)."""
     propose(fake_openai, rpc)
     hold = fake_cloud_computer.checkout_hold = Hold()
     wallet.allow(wallet.only_spend_request().id)
@@ -488,7 +467,6 @@ def test_forget_everything_in_the_middle_of_paying_ends_it_unknown_and_never_pay
         runs = until(past_the_cut_off)
         left = database.execute("SELECT status FROM approvals WHERE kind = 'finance.buy'")
         cards = left.fetchall()
-    # Cut off as Forget everything began; the next run, with the card forgotten, pays nothing.
     assert runs[runs.index("cut_off") + 1] == "ok"
     assert cards == []
     assert len(fills(fake_cloud_computer)) == 1
@@ -501,8 +479,6 @@ def test_a_checkout_that_takes_minutes_is_paid_once_and_recorded(
     fake_cloud_computer: FakeCloudComputer,
     clock: MovableClock,
 ) -> None:
-    """A checkout can outrun any lease picked for it. While it goes on, the job
-    stays the engine's, and the purchase ends paid, not cut off and unknown."""
     propose(fake_openai, rpc)
     hold = fake_cloud_computer.checkout_hold = Hold()
     wallet.allow(wallet.only_spend_request().id)
@@ -510,10 +486,9 @@ def test_a_checkout_that_takes_minutes_is_paid_once_and_recorded(
     hold.wait_reached()
 
     with closing(connect()) as database:
-        for _ in range(15):  # five minutes, in steps of 20 seconds
+        for _ in range(15):
             clock.now += timedelta(seconds=20)
             deadline = time.monotonic() + HANG_GUARD
-            # Held for longer than the engine's loop may be blocked for a while (a slow step).
             while (find_job(database, purchases.JOB).lease_until or 0) <= clock().timestamp() + 120:
                 assert time.monotonic() < deadline, "the purchases job may lose its lease"
                 time.sleep(0.01)
@@ -533,9 +508,6 @@ def test_a_checkout_that_hangs_is_cut_off_ends_unknown_and_is_never_paid_twice(
     fake_cloud_computer: FakeCloudComputer,
     clock: MovableClock,
 ) -> None:
-    """A checkout that never answers doesn't hold the purchases job forever: past the longest a
-    run of it may take, the run is cut off and recorded, and the next run ends the purchase
-    unknown (it may have been paid), never paying it again."""
     propose(fake_openai, rpc)
     hold = fake_cloud_computer.checkout_hold = Hold()
     wallet.allow(wallet.only_spend_request().id)
@@ -548,12 +520,12 @@ def test_a_checkout_that_hangs_is_cut_off_ends_unknown_and_is_never_paid_twice(
             assert time.monotonic() < deadline, "the hung checkout was never cut off"
             clock.now += timedelta(minutes=1)
             time.sleep(0.05)
-        clock.now += timedelta(hours=1)  # past the cut-off run's backoff
+        clock.now += timedelta(hours=1)
         updates = updates_until_settled(rpc)
         runs = [(r.status, r.error) for r in job_runs(database) if r.job_id == purchases.JOB]
     hold.release()
 
-    assert runs[0] == ("ok", None)  # the run that sent the spend request's card to wait
+    assert runs[0] == ("ok", None)
     assert ("cut_off", "cut off after 30 minutes, the longest a run of it may take") in runs
     assert updates[-1]["status"] == "unknown"
     assert len(fills(fake_cloud_computer)) == 1

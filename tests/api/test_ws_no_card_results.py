@@ -1,10 +1,4 @@
-"""Work that ran with no card says what allowed it (.scratch/approvals-auto-review/issues/07),
-over /ws with a scripted reviewer: a send Auto Review let go under the user's rule names that
-rule on its What Atlas did receipt, an action it allowed with no rule names Auto Review, an
-account's Always allow names the account, and each is marked as having gone without a card, which
-is what puts it in Home's Results. A blocked action waits on its card (Approvals, Needs you) and
-is no result; once the user clicks or says yes, its receipt names that, and an Auto Review card's
-Allow once is one receipt on the user's yes, never "you asked"."""
+"""Work that ran with no card says what allowed it, over /ws with a scripted reviewer."""
 
 from datetime import UTC, datetime
 from typing import Any
@@ -64,7 +58,6 @@ def _send_now(call_id: str = "call-1") -> ToolCall:
 
 
 def _did(rpc: Rpc) -> list[Json]:
-    """What Atlas did with cards behind it, newest first, as What Atlas did lists it."""
     records = rpc.call("trail.list", {"kind": "did"})["records"]
     return [record for record in records if record["id"].startswith("card:")]
 

@@ -14,8 +14,7 @@ from tests.api.rpc import Rpc
 from tests.api.tool_runs import run_tool
 from tests.fakes.fake_openai import FakeOpenAI
 
-# Observed through the step events a run without SendToUser streams; a chat's own run never
-# sends them (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 
@@ -174,8 +173,6 @@ def test_a_malformed_source_url_remains_text_in_the_downloadable_workbook(
 def test_a_long_link_the_page_wraps_still_passes_the_text_check(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # Sweep prompt L25 (2026-10-21): a briefing's source list wrapped a Reuters link mid-word,
-    # the reader put a space there, and the check called the PDF wrong.
     link = (
         "https://www.reuters.com/business/paypal-shares-fall-after-report-advent-stripe-"
         "consortium-abandons-takeover-2026-08-28"

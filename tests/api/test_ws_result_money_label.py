@@ -1,9 +1,4 @@
-"""A Result gets its Grow, Save or Answer once it shows on Home
-(.scratch/home-today-output/issues/03-results-get-their-money-label.md), over /ws: an action
-Atlas's card carried out with nobody deciding it is researched only once Home says it drew it
-(`trail.shown`), once however often it says so; reading it (`trail.list`, `unseen_results` too)
-starts nothing, and once the research finishes `trail.list` carries its `financial` view; a
-Result with no card record carries none."""
+"""A Result gets its Grow, Save or Answer once it shows on Home, over /ws."""
 
 import time
 from collections.abc import Callable
@@ -83,8 +78,6 @@ def test_a_result_is_researched_once_home_draws_it_and_its_read_then_returns_its
     fake_openai.reply("Sent.")
     rpc.submit(rpc.call("session.create")["session_id"], "Send Sam the renewal note")
 
-    # What Atlas did lists it, and Home reads it (it reads ahead too), without drawing it: nothing
-    # researches it.
     _until(lambda: _did(rpc)[0]["financial"]["status"] == "ignored")
     [unshown] = _did(rpc, unseen_results=True)
     assert unshown["financial"]["status"] == "ignored"
@@ -106,8 +99,6 @@ def test_a_result_is_researched_once_home_draws_it_and_its_read_then_returns_its
 def test_a_result_with_no_card_record_carries_no_figure(
     fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    # Typing and clicking on a website with nobody deciding it is a Result with no card record
-    # (`store.trail_reviewed`); a routine Atlas saved isn't one since 2026-11-07.
     clock.now = datetime.now(UTC)
     name_cloud_computer()
     fake_cloud_computer.page(LEADS, title="Edit Priya", snapshot=LEADS_PAGE)

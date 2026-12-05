@@ -98,7 +98,6 @@ def test_private_checkout_publish_pr_update_and_selection_revocation(
         writes = len(
             [r for r in github.requests if r.method == "PATCH" and r.url.path == branch_path]
         )
-        # The unconfirmed push pauses its task; the user stops it and asks again in the same chat.
         paused = next(
             t["id"]
             for t in rpc.call("task.list", {"session_id": session})["tasks"]

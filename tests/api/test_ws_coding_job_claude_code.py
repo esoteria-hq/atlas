@@ -1,11 +1,4 @@
-"""The user's Claude Code doing a coding job, through the chat socket: the first time a job names
-it, Atlas asks in the chat where it should run (the cloud computer, or the Mac, which
-`test_ws_coding_job_on_the_mac` covers) and remembers the answer; on the cloud computer the user's
-Claude API key comes through the private form for secrets and goes to the job as a command
-secret, never reaching the model.
-"Use my Claude Code" is that job's alone; "always use my Claude Code" makes it the default until
-the user says otherwise. Claude Code that can't work (a refused key, no sign-in, no install)
-fails its job in words that offer Atlas's coding agent, and its card says "Claude Code"."""
+"""The user's Claude Code doing a coding job, through the chat socket."""
 
 import base64
 import json
@@ -48,8 +41,6 @@ def _starts(fake_cloud_computer: FakeCloudComputer) -> list[Json]:
 
 
 def _launch(fake_openai: FakeOpenAI, rpc: Rpc, arguments: Json, said: str) -> tuple[str, Json]:
-    """A chat whose run launches with `arguments` and answers; its session and the launch's
-    output."""
     fake_openai.reply(coding_agent(arguments))
     fake_openai.reply("Done.")
     session = rpc.call("session.create")["session_id"]
@@ -76,7 +67,6 @@ def test_the_first_job_asks_where_then_takes_the_key_through_the_private_form(
     assert asked[-1]["payload"]["text"].startswith("Should your Claude Code run")
     assert _starts(fake_cloud_computer) == []
 
-    # The answer: the cloud computer. Without the key saved, the run asks for it on the form.
     fake_openai.reply(coding_agent({**CLAUDE, "where": "cloud_computer"}, call_id="where"))
     fake_openai.reply(
         ToolCall(
@@ -100,14 +90,12 @@ def test_the_first_job_asks_where_then_takes_the_key_through_the_private_form(
     [start] = _starts(fake_cloud_computer)
     assert start["agent"] == "claude_code"
     assert start["secrets"]["ANTHROPIC_API_KEY"] == KEY
-    # Its model calls are Anthropic's under the user's key, never the relay's.
     assert "model_relay" not in start
     [card] = rpc.call("coding_job.list", {"session_id": session})["cards"]
     assert (card["agent"], card["where"]) == ("Claude Code", "cloud_computer")
     for seen in (fake_openai.requests, events, carried, rpc.received()):
         assert KEY not in json.dumps(seen)
 
-    # Remembered: the next job with the user's Claude Code goes straight there.
     _, again = _launch(fake_openai, rpc, CLAUDE, "Use my Claude Code to add a footer")
     assert again["agent"] == "Claude Code"
     assert len(_starts(fake_cloud_computer)) == 2
@@ -191,7 +179,6 @@ def test_a_follow_up_to_claude_code_carries_the_users_key_again_out_of_the_model
 
     [reply] = [r.body for r in fake_cloud_computer.requests if r.path == "/coding/reply"]
     assert reply["secrets"]["ANTHROPIC_API_KEY"] == KEY
-    # Only Atlas's coding agent's model calls go through the relay: no token for this follow-up.
     assert "model_relay" not in reply
     assert output(fake_openai, "more")["agent"] == "Claude Code"
     for seen in (fake_openai.requests, events, rpc.received()):
@@ -218,6 +205,5 @@ def test_a_claude_code_job_done_pushes_its_work_branch_as_atlass_coding_agents_d
     note = task_note(fake_openai.requests[-1])
     assert "Fix the loop" in note
     assert "https://github.com/acme/private/pull/" in note
-    # Its pull request credits the user's Claude Code, which did the work.
     assert github.pr is not None
     assert github.pr["body"].endswith(f"Made by Claude Code (coding job {job_id}).")

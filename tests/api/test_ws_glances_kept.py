@@ -1,9 +1,4 @@
-"""How long Glances are kept and how they are forgotten, over /ws
-(.scratch/glances/issues/07-glances-are-kept-90-days-and-forgotten-when-asked.md): a daily prune
-deletes those older than 90 days; Forget (`memory.forget`) takes a topic out of them; Forget
-everything (`rep.forget`) deletes every one; export (`rep.export`) holds them, by the user's day.
-Each leaves search finding only what is kept
-(docs/adr/2026-11-05-glances-are-kept-on-the-users-server.md)."""
+"""How long Glances are kept and how they are forgotten, over /ws."""
 
 import sqlite3
 import time
@@ -30,7 +25,6 @@ def _found(fake_openai: FakeOpenAI, rpc: Rpc, query: str) -> list[str]:
 
 
 def _indexed(database: sqlite3.Connection, word: str) -> list[int]:
-    """The Glances the full-text index still names for `word`."""
     return [
         row[0]
         for row in database.execute(
@@ -96,7 +90,6 @@ def test_forget_takes_the_topic_out_of_glances_and_leaves_the_rest(
     with closing(connect()) as database:
         assert _kept(database) == ["g-2"]
         assert _indexed(database, "team") == []
-        # The "don't relearn" marker keeps the topic's label alone.
         assert rows_holding(database, "a seat per month") == {}
     assert _found(fake_openai, rpc, "globex") == ["g-2"]
 
@@ -186,7 +179,6 @@ def test_a_glance_on_a_forgotten_topic_that_arrives_after_the_forget_is_not_kept
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
     rpc.call("memory.forget", {"text": "Dana"})
-    # Taken before the Forget, waiting in the Mac's outbox until now.
     on_the_way = {**WHATSAPP, "id": "g-call", "title": "Calendar", "text": "call with DANA"}
 
     with mac_on_the_line(client, "mac_glances"):
@@ -199,4 +191,4 @@ def test_a_glance_on_a_forgotten_topic_that_arrives_after_the_forget_is_not_kept
 
     rpc.call("memory.remove_marker", {"id": rpc.call("memory.markers")["markers"][0]["id"]})
     with mac_on_the_line(client, "mac_glances"):
-        assert send(rpc, on_the_way) == {"kept": 1}  # brought back, so kept again
+        assert send(rpc, on_the_way) == {"kept": 1}

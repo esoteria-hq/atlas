@@ -1,9 +1,4 @@
-"""Atlas finds companies and people itself, inside a Sales quote: the quote prices Find companies,
-Find people, Find work emails and (when asked) Find phones lines, with Research and writing free;
-after Pay and start Atlas searches companies (by industry, size, place, funding, keywords, or who
-is hiring), finds the right people at them by title, level and department, gets their work emails
-and US phones, each search and lookup charged the records found and an empty one nothing; the
-people land on a prospect list as Apollo's do; the receipt shows found of quoted for every line."""
+"""Atlas finds companies and people itself, inside a Sales quote."""
 
 import json
 from contextlib import closing
@@ -65,7 +60,6 @@ HEADS_OF_SALES: Json = {
 
 @pytest.fixture(autouse=True)
 def switched_on(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The server holds Esoteria's Blitz key and its price list."""
     monkeypatch.setenv(KEY_NAME, KEY)
     price_list()
 
@@ -122,8 +116,6 @@ def test_research_and_writing_alone_is_free_so_there_is_nothing_to_quote(
 
 
 def paid(fake_openai: FakeOpenAI, rpc: Rpc, *calls: ToolCall, plan: Json = PLAN) -> str:
-    """The rep asks, Atlas quotes `plan`, the rep presses Pay and start and the task carries on
-    making `calls`; the Quote card's id once the task has replied."""
     session_id, card = propose(fake_openai, rpc, plan, ASK)
     for call in calls:
         fake_openai.reply(call)
@@ -134,7 +126,6 @@ def paid(fake_openai: FakeOpenAI, rpc: Rpc, *calls: ToolCall, plan: Json = PLAN)
 
 
 def charges(rpc: Rpc) -> list[int]:
-    """Each charge on the Atlas balance, oldest first."""
     entries = rpc.call("balance.read")["entries"]
     return [e["amount_micro_usd"] for e in reversed(entries) if e["kind"] == "charge"]
 
@@ -243,7 +234,6 @@ def test_a_hiring_search_takes_no_funding_and_asks_nothing(
 
 
 def staffed(fake_blitz: FakeBlitz) -> None:
-    """Blitz finds the 60 fintechs, a head of sales at each and a sales VP at the first two."""
     fake_blitz.companies(*FINTECHS)
     for n, each in enumerate(FINTECHS, 1):
         fake_blitz.employees(each, person(f"Seller Number{n}", "Head of Sales", each))

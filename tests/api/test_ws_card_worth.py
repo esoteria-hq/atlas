@@ -1,7 +1,4 @@
-"""What a card and a meeting are worth on the engine: a card that reaches someone on an open deal
-carries that deal's value from the moment it is proposed (Grow or Save, how it was worked out and
-where the amount was read), one that reaches nobody on a deal carries none, and a meeting carries
-no money even with someone on an open deal."""
+"""What a card and a meeting are worth on the engine."""
 
 import json
 from datetime import UTC, datetime
@@ -27,8 +24,6 @@ ACCOUNT = "rowan@example.com"
 
 @pytest.fixture(autouse=True)
 def nobody_asked(fake_openai: FakeOpenAI) -> None:
-    """Auto Review holds each invitation and comment here on its card, which these tests read
-    (`test_ws_sends_now.py`: one the user asked for goes after review)."""
     hold_what_reaches_people(fake_openai)
 
 
@@ -51,12 +46,10 @@ def connected(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> str:
 
 @pytest.fixture
 def pilot() -> str:
-    """Priya at Acme, on Acme's open pilot deal of $40,000 read from HubSpot; the deal's key."""
     return write_pilot()
 
 
 def proposed(fake_openai: FakeOpenAI, rpc: Rpc, tool: str, arguments: Json) -> Json:
-    """The card a chat run's one call of `tool` proposed, as approval.request carried it."""
     fake_openai.reply(ToolCall(tool, arguments, call_id="call-1"))
     fake_openai.reply("Done.")
     session_id = rpc.call("session.create")["session_id"]

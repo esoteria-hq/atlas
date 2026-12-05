@@ -1,8 +1,4 @@
-"""Website sends from the computerUse Subagent that drives the browser: one the user
-asked for goes now through Auto Review, one nobody asked for is let go for Atlas to ask the user,
-and one that pays, buys, deletes or changes access waits on its card in the user's chat, pressed in
-the browser of the task that parked it. An unknown outcome is settled by looking at the page, never
-by sending twice."""
+"""Website sends from the computerUse Subagent that drives the browser."""
 
 import time
 from typing import Any
@@ -21,8 +17,7 @@ from tests.fakes.reviewer import allowed, hold_what_reaches_people, review
 from tests.fakes.side_calls import is_side_call
 from tests.waits import HANG_GUARD
 
-# Observed through the step events a run without SendToUser streams; a chat's own run never
-# sends them (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 
@@ -36,15 +31,10 @@ REMOVAL = "Remove Rosa Lima from your LinkedIn connections"
 
 @pytest.fixture(autouse=True)
 def nobody_asked(fake_openai: FakeOpenAI) -> None:
-    """Auto Review holds every website send nobody asked for; a test of one the user asked for
-    scripts its ALLOW (`user_asked`)."""
     hold_what_reaches_people(fake_openai)
 
 
 def user_asked(fake_openai: FakeOpenAI) -> None:
-    """The next reviews, of starting the computerUse Subagent, of the page it opens and then of
-    its website send, find the user asked for them. (Only replies routed by `is_auto_review_call`
-    itself reach a review, in order.)"""
     review(fake_openai, allowed(), allowed(), allowed("The user asked for this message."))
 
 
@@ -85,8 +75,6 @@ def test_only_the_computer_use_subagent_is_offered_browser_review_preparation(
 
 
 def _rosas_profile(fake_cloud_computer: FakeCloudComputer) -> None:
-    """Rosa's LinkedIn profile, whose Remove connection button the cloud computer parks: a
-    delete, which the floor keeps on its card."""
     name_cloud_computer()
     fake_cloud_computer.page(
         ROSAS_PROFILE, title="Rosa Lima", snapshot="[21]<button />Remove connection"
@@ -110,8 +98,6 @@ def rosas_removal(
     fake_cloud_computer: FakeCloudComputer,
     proposal: Json | None = None,
 ) -> tuple[str, list[Json]]:
-    """The user asks Atlas to remove Rosa as a connection; its computerUse Subagent proposes
-    pressing Remove connection. The chat's session and every event it heard."""
     _rosas_profile(fake_cloud_computer)
     return browse_heard(
         fake_openai,
@@ -131,7 +117,6 @@ def rosas_card(
     fake_cloud_computer: FakeCloudComputer,
     proposal: Json | None = None,
 ) -> Json:
-    """The card for removing Rosa as a connection, waiting for the user."""
     rosas_removal(fake_openai, rpc, fake_cloud_computer, proposal)
     [card] = rpc.call("approval.list")["cards"]
     return card
@@ -149,10 +134,8 @@ def test_a_floor_website_card_waits_for_the_user_in_their_chat(
         session,
     )
     assert card["browser"]["button"] == "Remove connection"
-    # The user hears of it as it is proposed, wherever they are.
     shown = [e["payload"]["card"] for e in heard if e["type"] == "approval.request"]
     assert [c["id"] for c in shown] == [card["id"]]
-    # The Subagent is told it waits on the user's card, and nothing was pressed.
     told = tool_output(fake_openai, "propose")
     assert told["waiting"] is True
     assert not any(r.path == "/parked/send" for r in fake_cloud_computer.requests)
@@ -173,12 +156,10 @@ def test_approving_a_website_send_clicks_it_in_the_browser_of_the_task_that_park
     done = updates_until_settled(rpc)[-1]
 
     assert done["status"] == "sent"
-    # The user sees the website's own button gone through, never a bare Sent.
     assert (card["yes_word"], done["outcome"]["word"]) == (
         "Remove connection",
         "Removed connection",
     )
-    # The page waits in the browser the Subagent drove: its chat task's.
     assert parked_by == chat_task(rpc, session)["id"]
     (send,) = [r for r in fake_cloud_computer.requests if r.path == "/parked/send"]
     assert send.body == {"parked_id": "parked-1", "edits": {}, "task_id": parked_by}
@@ -285,8 +266,6 @@ def _page_sends(
     *,
     after: str,
 ) -> None:
-    """A page whose `button` the cloud computer parks with `field` filled, its click's outcome
-    unknown; once clicked, reopening the page shows `after`."""
     name_cloud_computer()
     fake_cloud_computer.page(url, title="The page", snapshot=f"[21]<button />{button}")
     fake_cloud_computer.parks(
@@ -315,10 +294,6 @@ def _page_sends(
 def _cancelled_unknown(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer, *, after: str
 ) -> str:
-    """The user asks Atlas to cancel the subscription giving REASON; its computerUse Subagent
-    fills it in and proposes Cancel subscription, which waits on its card (the floor), and the
-    user approves it, the click's outcome unknown; reopening the page then shows `after`. The
-    chat's session."""
     from tests.api.test_ws_approvals import decide
 
     _page_sends(
@@ -343,8 +318,6 @@ def _cancelled_unknown(
 
 
 def _cards_until(rpc: Rpc, last: str) -> list[Json]:
-    """The website send's card as each approval.update shows it, up to the one whose status is
-    `last`, or those heard before `HANG_GUARD` passed."""
     cards: list[Json] = []
     deadline = time.monotonic() + HANG_GUARD
     while (not cards or cards[-1]["status"] != last) and time.monotonic() < deadline:
@@ -359,7 +332,6 @@ def _cards_until(rpc: Rpc, last: str) -> list[Json]:
 
 
 def _looked(fake_cloud_computer: FakeCloudComputer, url: str) -> bool:
-    """Whether Atlas reopened `url` after its button was clicked."""
     paths = [(r.path, r.body.get("url")) for r in fake_cloud_computer.requests]
     if ("/parked/send", None) not in paths:
         return False
@@ -367,7 +339,6 @@ def _looked(fake_cloud_computer: FakeCloudComputer, url: str) -> bool:
 
 
 def _settled(rpc: Rpc) -> list[Json]:
-    """Every task, once none is still to run or running."""
     deadline = time.monotonic() + HANG_GUARD
     listed = rpc.call("task.list")["tasks"]
     while any(t["status"] in {"ready", "running"} for t in listed):
@@ -390,9 +361,7 @@ def test_a_website_send_left_unknown_is_found_on_the_page_and_never_sent_twice(
     cards = _cards_until(rpc, "sent")
     assert _looked(fake_cloud_computer, BILLING)
     assert [c["status"] for c in cards][-2:] == ["unknown", "sent"]
-    # Nothing left for the user to check: the task carries on.
     assert all(t["wait_reason"] != "reconciliation" for t in _settled(rpc))
-    # It only looked: one click, the user's approved one, and nothing typed or clicked since.
     paths = [r.path for r in fake_cloud_computer.requests]
     assert paths.count("/parked/send") == 1
     assert "/browser/click" not in paths and "/browser/type" not in paths
@@ -414,7 +383,6 @@ def test_an_unsent_draft_on_the_page_never_counts_as_sent(
         assert time.monotonic() < deadline, "Atlas never looked"
         time.sleep(0.02)
     time.sleep(0.2)
-    # The card is the computerUse Subagent's own, so its task waits to reconcile it.
     *_, child = (t for t in rpc.call("task.list")["tasks"] if t["parent_id"])
     assert child["wait_reason"] == "reconciliation"
 
@@ -422,8 +390,6 @@ def test_an_unsent_draft_on_the_page_never_counts_as_sent(
 def _rosas_page_reads_as_sending(
     fake_cloud_computer: FakeCloudComputer, where: int | tuple[int, int] | str
 ) -> None:
-    """Rosa's message page, where the input at `where` (an element's number, a pixel or a key)
-    presses a button the cloud computer reads as a send, and parking by it holds the page."""
     name_cloud_computer()
     fake_cloud_computer.page(
         ROSA,
@@ -447,8 +413,6 @@ def _rosas_page_reads_as_sending(
 def _rosa_messaged(
     fake_openai: FakeOpenAI, rpc: Rpc, asked: str, *calls: ToolCall
 ) -> tuple[str, list[Json]]:
-    """The user asks `asked`; the chat's computerUse Subagent opens Rosa's page and makes `calls`,
-    the last one `input`. The chat's session and every event it heard."""
     return browse_heard(
         fake_openai,
         rpc,
@@ -460,8 +424,6 @@ def _rosa_messaged(
 
 
 def _let_go(fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer) -> Json:
-    """What the Subagent was told of a website send nobody asked for: nothing pressed, its exact
-    draft to report, no card for the user."""
     told = tool_output(fake_openai, "input")
     assert told["not_run"] is True, told
     assert told["draft"]["kind"] == "browser.send"
@@ -493,7 +455,6 @@ def test_a_website_send_nobody_asked_for_is_let_go_for_atlas_to_ask_the_user(
 
     draft = _let_go(fake_openai, rpc, fake_cloud_computer)
     assert [f["value"] for f in draft["payload"]["fields"]] == [SAID]
-    # The user never sees a card for it: Atlas asks them in chat instead.
     assert not any(e["type"] == "approval.request" for e in heard)
 
 
@@ -598,7 +559,6 @@ def test_a_pixel_click_that_would_send_parks_the_button_at_that_point(
 def test_typing_a_line_break_that_would_send_parks_the_typed_words(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    # browser-use types a line break as Enter, which sends in a chat box.
     _rosas_page_reads_as_sending(fake_cloud_computer, 7)
 
     _rosa_messaged(

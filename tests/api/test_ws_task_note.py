@@ -1,7 +1,4 @@
-"""The Task note is a short status card (.scratch/context-and-cache/spec.md, The Task note): a step
-still in the history is named by its call, tool and status; a step a summary covers keeps one line
-and where its whole outcome is saved; the rep's directions are never cut silently; the whole note
-stays under 12,000 characters."""
+"""The Task note is a short status card."""
 
 import re
 
@@ -20,7 +17,6 @@ NOTE_LIMIT = 12_000
 def test_forty_steps_in_the_history_are_named_without_their_outcomes(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # The note written when the task resumes after the user's answer names its steps so far.
     fake_openai.reply(
         *(
             ToolCall("SearchPastChats", {"query": f"Account {n}"}, call_id=f"look-{n}")
@@ -101,8 +97,6 @@ def test_long_directions_keep_the_newest_words_and_say_where_the_rest_is(
 def test_each_call_is_the_one_before_plus_what_happened_since_with_the_note_once(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # Live 2026-10-21 a note rebuilt after the history on every call kept OpenAI from caching
-    # past the first reasoning item: 13K of up to 132K tokens read from the cache.
     fake_openai.reply(ToolCall("SearchPastChats", {"query": "Acme"}, call_id="look"))
     fake_openai.reply("Acme renews in March.")
     session_id = rpc.call("session.create")["session_id"]
@@ -115,7 +109,6 @@ def test_each_call_is_the_one_before_plus_what_happened_since_with_the_note_once
         "function_call",
         "function_call_output",
     ]
-    # The session context first; then the Task note, once.
     assert second[0]["content"].startswith(session_context.OPEN)
     notes = [item for item in second[1:] if item.get("role") == "developer"]
     assert len(notes) == 1 and notes[0]["content"].startswith("[CURRENT TASK]")

@@ -1,6 +1,5 @@
-"""The user's own coding agent on the cloud computer is given only its own secrets: its key and the
-base address it reads, with the start and with each follow-up. Every other secret the user saved
-for their commands (a GitHub token among them) stays on the server."""
+"""The user's own coding agent on the cloud computer is given only its own secrets: its key and
+the base address it reads, with the start and with each follow-up."""
 
 import base64
 from typing import Any

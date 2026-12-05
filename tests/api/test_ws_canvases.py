@@ -1,6 +1,5 @@
 """Canvases: a module of Atlas's kit, type-checked and compiled on the server, shown in the chat
-as its card, the side pane reading its newest version
-(.scratch/files-and-documents/issues/16 and 17)."""
+as its card, the side pane reading its newest version."""
 
 import hashlib
 import shutil
@@ -148,7 +147,6 @@ def test_a_follow_up_edits_the_canvas_it_made_and_its_card_shows_the_new_version
     assert (edited["canvas_id"], edited["version"]) == (made["canvas_id"], 2)
     listed = run_tool(fake_openai, rpc, "ListCanvases", {}).result["canvases"]
     assert [(c["canvas_id"], c["version"]) for c in listed] == [(made["canvas_id"], 2)]
-    # The first version's card opens the newest.
     shown = rpc.call("canvas.get", {"file_id": made["file"]["id"]})["canvas"]
     assert shown["version"] == 2 and "$212,000" in shown["module"]
 

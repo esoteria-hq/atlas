@@ -1,11 +1,5 @@
-"""Buying with the rep's Ramp Agent Card: with Ramp connected, `RequestCardPurchase` pays with the
-Agent Card unless asked for a Link card, Link's cards listed after it under Pay with. Ramp doesn't
-ask the rep itself, so the purchase card waits for the rep's Buy in Atlas; Buy has Ramp's
-integration fetch the Agent Card's details into memory, and the cloud computer fills the checkout
-and pays, once. A purchase over the fund's limits is refused before the card, and Ramp refusing
-the card is said in Ramp's words. A restart in the middle of paying ends it unknown, never paid
-twice. No card number or security code reaches the model, the database, a log or the wire
-(docs/adr/2026-10-12-card-numbers-go-from-the-server-to-the-checkout-never-to-the-model.md)."""
+"""Buying with the user's Ramp Agent Card: with Ramp connected, `RequestCardPurchase` pays with
+the Agent Card unless asked for a Link card, Link's cards listed after it under Pay with."""
 
 import json
 import logging
@@ -90,7 +84,6 @@ def connect_link(rpc: Rpc, browser: TestClient, fake_link: FakeLink) -> None:
 
 
 def propose(fake_openai: FakeOpenAI, rpc: Rpc, **given: Any) -> tuple[str, list[Json]]:
-    """A chat run in which the model opens the checkout and calls RequestCardPurchase once."""
     fake_openai.reply(ToolCall("OpenUrl", {"url": CHECKOUT}, call_id="call-0"))
     fake_openai.reply(ToolCall("RequestCardPurchase", {**BUY, **given}, call_id="call-1"))
     fake_openai.reply("It's waiting for your Buy.")
@@ -179,8 +172,6 @@ def test_paying_with_the_ramp_agent_card_waits_for_approve_then_fills_the_checko
     clock.now += timedelta(seconds=30)
     rpc.call("approval.list")
     assert len(fills(fake_cloud_computer)) == 1
-    # A chat card that spends: its outcome woke Atlas (`api/chat_wakes.py`), queued before
-    # "Paid" went out; the woken turn is let finish before reading what it was told.
     rpc.settle_review_turns()
     told = woken_told(fake_openai.requests)
     assert "with your Ramp Agent Card ending 5678" in told

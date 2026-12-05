@@ -36,7 +36,6 @@ def test_frontend_design_guidance_loads_with_its_license(rpc: Rpc, fake_openai: 
     loaded = run_tool(fake_openai, rpc, "Skill", {"name": "frontend-design"}).result
     assert loaded["id"] == "bundled:frontend-design"
     assert "## Restraint and self-critique" in loaded["content"]
-    # The licence ships in the package beside the skill; the model is never sent to read it.
     assert "licenses/anthropics-skills-Apache-2.0.txt" not in loaded["files"]
     licence = paths.bundled_skills_dir() / "frontend-design" / "licenses"
     assert (licence / "anthropics-skills-Apache-2.0.txt").is_file()
@@ -63,7 +62,6 @@ def test_each_managed_skill_loads_in_a_real_run(
 
     assert loaded["id"] == f"bundled:{name}"
     assert opening in loaded["content"]
-    # The import records are the developer's, not the skill (2026-11-03 verification, issue 62).
     assert {"SOURCE.json", "CHANGES.md"}.isdisjoint(loaded["files"])
 
 
@@ -427,7 +425,6 @@ def test_windows_line_endings_import_as_a_normal_skill(rpc: Rpc, fake_openai: Fa
         "skill.import", {"files": {"SKILL.md": base64.b64encode(content.encode()).decode()}}
     )["id"]
     loaded = run_tool(fake_openai, rpc, "Skill", {"name": identity})
-    # Its body, without the frontmatter, as Skill returns it.
     assert loaded.result["content"] == "Use the saved procedure."
 
 

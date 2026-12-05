@@ -1,11 +1,5 @@
-"""Smartlead, on the Outreach shelf through its API with a key the rep pastes, and switched off
-until Smartlead permits apps like Atlas: missing from the Connectors page and its key refused with
-nothing sent. Once on, Atlas tests a key by listing the rep's campaigns before keeping it only in
-the key file; the key travels as Smartlead's `api_key` query parameter and never reaches a log; a
-key Smartlead refuses is refused in its words; mailbox reads come back without their SMTP and IMAP
-passwords; starting a campaign, or adding leads to one that is sending, waits on a launch card,
-while adding leads to a draft runs at once; deletes, adding mailboxes and warm-up switches are
-refused by name with nothing sent."""
+"""Smartlead, on the Outreach shelf through its API with a key the user pastes, and switched off
+until Smartlead permits apps like Atlas."""
 
 import json
 import logging
@@ -32,7 +26,6 @@ PRIYA = VendorUser("priya@acme.com", name="Priya Rao", team="4242")
 
 @pytest.fixture
 def smartlead(fake_api_apps: dict[str, FakeRestVendor]) -> FakeRestVendor:
-    """Smartlead's API, taking Priya's key."""
     fake = fake_api_apps["smartlead"]
     fake.give_key(KEY, PRIYA)
     return fake
@@ -40,7 +33,6 @@ def smartlead(fake_api_apps: dict[str, FakeRestVendor]) -> FakeRestVendor:
 
 @pytest.fixture
 def switched_on(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Smartlead's entry as it will be once Smartlead permits apps like Atlas."""
     switched_on = tuple(
         replace(app, switched_off=None) if app.id == "smartlead" else app for app in apps.APPS
     )
@@ -48,12 +40,10 @@ def switched_on(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def add_key(rpc: Rpc, key: str) -> Json:
-    """Paste `key` in Smartlead's drawer and press Connect."""
     return rpc.call("connection.add_key", {"connector": "smartlead", "key": key, "settings": {}})
 
 
 def tile(rpc: Rpc) -> Json | None:
-    """Smartlead's tile as the Connectors list has it; None when it isn't there."""
     connectors = rpc.call("connector.list")["connectors"]
     return next((c for c in connectors if c["id"] == "smartlead"), None)
 
@@ -152,8 +142,6 @@ def test_a_key_smartlead_refuses_is_refused_in_its_words_kept_nowhere_and_never_
 
 @pytest.fixture
 def connected(rpc: Rpc, smartlead: FakeRestVendor, switched_on: None) -> FakeRestVendor:
-    """Priya's Smartlead, switched on and connected with her key; its requests start empty
-    after."""
     assert add_key(rpc, KEY)["refused"] is None
     smartlead.requests.clear()
     smartlead.calls.clear()
@@ -161,7 +149,6 @@ def connected(rpc: Rpc, smartlead: FakeRestVendor, switched_on: None) -> FakeRes
 
 
 def call(fake_openai: FakeOpenAI, rpc: Rpc, action: str, arguments: Json) -> Json:
-    """What RunAppAction gave back to the model when it called `action` of Smartlead."""
     result, _ = run_tool(
         fake_openai,
         rpc,
@@ -172,8 +159,6 @@ def call(fake_openai: FakeOpenAI, rpc: Rpc, action: str, arguments: Json) -> Jso
 
 
 def mailbox(mailbox_id: int, address: str) -> Json:
-    """A mailbox as Smartlead's mailbox reads answer it: its SMTP and IMAP logins with their
-    passwords, and an OAuth mailbox's tokens."""
     return {
         "id": mailbox_id,
         "from_email": address,
@@ -218,8 +203,6 @@ def test_a_mailbox_read_comes_back_without_its_smtp_and_imap_passwords_or_tokens
 
 
 def proposed(fake_openai: FakeOpenAI, rpc: Rpc, action: str, arguments: Json) -> Json:
-    """The card a chat run proposes when the model calls `action` of Smartlead with
-    `arguments`."""
     called = {"app": "smartlead", "action": action, "arguments": arguments}
     fake_openai.reply(ToolCall("RunAppAction", called, call_id="call-1"))
     fake_openai.reply("It's waiting for your approval.")
@@ -243,7 +226,6 @@ def test_starting_a_campaign_waits_on_a_launch_card_whose_approve_sends_its_star
         "app": "Smartlead",
         "action": "startCampaign",
         "called": "campaign",
-        # Its name, looked up once when the card was proposed; the call keeps its id.
         "campaign": "Q4 founders",
         "people": None,
         "runs_on": [],
@@ -314,10 +296,8 @@ def test_adding_people_to_a_campaign_that_is_sending_waits_on_a_launch_card_coun
     assert card["summary"] == f"Run {action_words(action)} in Smartlead for {people} " + (
         "person" if people == 1 else "people"
     )
-    # The campaign by its name; a subsequence, which the campaign's read doesn't name, by its id.
     named = "3021" if action == "pushLeadToSubsequence" else "Q4 founders"
     assert (card["app_launch"]["campaign"], card["app_launch"]["people"]) == (named, people)
-    # Only the campaign was read, once: its status and its name.
     assert connected.calls == [ApiCall("getCampaign", {"campaign_id": "3021"}, {}, {})]
 
 
@@ -369,7 +349,6 @@ def test_deletes_adding_mailboxes_warm_up_switches_and_orders_are_refused_by_nam
 
 
 def search(fake_openai: FakeOpenAI, rpc: Rpc, query: str) -> dict[str, str]:
-    """How each action SearchAppActions offers for `query` in Smartlead runs, by its id."""
     result, _ = run_tool(fake_openai, rpc, "SearchAppActions", {"query": query, "app": "smartlead"})
     return {found["action"]: found["runs"] for found in result["actions"]}
 

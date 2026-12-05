@@ -1,8 +1,4 @@
-"""Connector custom instructions over /ws: SetConnectorInstructions saves the user's standing note
-for a connector, which the chat follows from its next turn (in the Task note while the chat's
-frozen prompt holds what was there before, in the prompt of a chat begun after), clears it with an
-empty string, and is refused in work the user's own words didn't start. A Compose press and a
-routine run follow the notes as a chat does."""
+"""Connector custom instructions over /ws."""
 
 from contextlib import closing
 
@@ -76,10 +72,8 @@ def test_a_saved_note_holds_from_the_next_turn_and_in_every_chat_after(
         "instructions": OWNER,
     }
     assert "## Connector custom instructions" not in prompt_of(first)
-    # The frozen prompt stays as it was; the next turn's Task note carries the note.
     assert prompt_of(next_turn) == prompt_of(first)
     assert f"{SECTION}{OWNER_LINE}" in task_note(next_turn)
-    # A new chat reads it in its session context, as its own.
     assert f"{SECTION}{OWNER_LINE}\n\n" in session_context.split(later_chat)[1]
     assert "Connector custom instructions changed" not in task_note(fake_openai.requests[-1])
 
@@ -92,7 +86,6 @@ def test_clearing_a_note_takes_it_out_of_the_section(fake_openai: FakeOpenAI, rp
     fake_openai.reply(set_instructions("", "clear"))
     fake_openai.reply("Cleared.")
     fake_openai.reply("Done.")
-    # A chat begun after the save, so its frozen prompt holds the note the clear takes away.
     session_id = rpc.call("session.create")["session_id"]
     rpc.submit(session_id, "Forget that HubSpot rule")
     rpc.submit(session_id, "Make a deal for Globex")
@@ -136,13 +129,11 @@ def test_a_run_the_users_words_didnt_start_cant_set_a_note(
 
 
 def save_note(instructions: str) -> None:
-    """The note as the Connectors page saves it, outside any run."""
     with closing(connect()) as database:
         connector_instructions.save(database, "hubspot", instructions, now=0)
 
 
 def press(fake_openai: FakeOpenAI, rpc: Rpc, instruction: str) -> dict[str, object]:
-    """One Compose press over HubSpot, and the request it made."""
     fake_openai.reply("Done.")
     screen = {"app": "Google Chrome", "title": "HubSpot", "url": "https://app.hubspot.com"}
     rpc.call("compose.submit", {"instruction": instruction, "screen": screen})
@@ -191,7 +182,6 @@ def test_a_note_saved_then_cleared_mid_chat_is_said_cleared(
     cleared = fake_openai.requests[-1]
 
     assert f"{SECTION}{OWNER_LINE}" in task_note(saved)
-    # As the chat began, but an earlier turn's note told the model of the note.
     assert (
         "[Connector custom instructions changed since this chat began: none are set now. "
         "Disregard the section in your instructions.]"

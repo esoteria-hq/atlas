@@ -1,6 +1,4 @@
-"""The rep's own figure on a card (`approval.value`): it replaces Atlas's worth, marked as the rep's
-word, every client hears the card with it, the month counts it, and clearing it brings Atlas's
-figure back."""
+"""The user's own figure on a card (`approval.value`)."""
 
 import json
 from contextlib import closing
@@ -48,12 +46,10 @@ def connected(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> str:
 
 @pytest.fixture
 def pilot() -> str:
-    """Priya at Acme, on Acme's open pilot deal of $40,000 read from HubSpot; the deal's key."""
     return write_pilot()
 
 
 def emailed(fake_openai: FakeOpenAI, rpc: Rpc, to: str) -> Json:
-    """The email card a chat run proposed to `to`."""
     arguments = {"to": [to], "subject": "Pilot", "body": "Thursday works."}
     fake_openai.reply(ToolCall("email_send", arguments, call_id="call-1"))
     fake_openai.reply("Drafted it for your yes.")
@@ -63,7 +59,6 @@ def emailed(fake_openai: FakeOpenAI, rpc: Rpc, to: str) -> Json:
 
 
 def updated(rpc: Rpc, card_id: str) -> Json:
-    """The card as the next approval.update for it carried it."""
     while True:
         event = rpc.event()
         if event["type"] == "approval.update" and event["payload"]["card"]["id"] == card_id:
@@ -73,7 +68,6 @@ def updated(rpc: Rpc, card_id: str) -> Json:
 def test_a_keyed_figure_is_answered_before_the_cards_update(
     fake_openai: FakeOpenAI, rpc: Rpc, pilot: str
 ) -> None:
-    # Fix brief 2026-11-16 (item 6): under its request key the card's update went out first.
     card = emailed(fake_openai, rpc, "priya@acme.com")
     rpc.received()
 
@@ -205,7 +199,6 @@ def test_a_figure_with_no_currency_and_no_deal_asks_which_and_keeps_none(
 
 
 def acme_pilot(rpc: Rpc) -> Json:
-    """The Acme pilot as Acme's Rolodex page lists it."""
     page = rpc.call("rolodex.page", {"path": "companies/acme.md"})["page"]
     return next(deal for deal in page["deals"] if deal["name"] == "Acme pilot")
 
@@ -221,7 +214,6 @@ def test_the_users_figure_on_a_deals_card_is_the_deals_amount_in_the_rolodex_as_
     assert (deal["amount"], deal["currency"]) == (30_000, "USD")
     [change, *_] = rpc.call("rolodex.history", {"path": "companies/acme.md"})["changes"]
     assert (change["by"], change["why"]) == ("user", "You said the Acme pilot is worth $30,000")
-    # The user's History undoes it like any change.
     rpc.call("rolodex.undo", {"change": change["id"]})
     assert acme_pilot(rpc)["amount"] == 40_000
 
@@ -230,8 +222,6 @@ ACME_SAYS = "The Acme pilot is for US${}, {} at Proposal. Acme has 40000 staff."
 
 
 def money(rpc: Rpc, card_id: str) -> tuple[Json, ...]:
-    """Every place the card's deal is said: its Deals line and words on Acme's page, the card's
-    figure and its tag's on Needs you, and Home's In play."""
     page = rpc.call("rolodex.page", {"path": "companies/acme.md"})["page"]
     pilot = next(deal for deal in page["deals"] if deal["name"] == "Acme pilot")
     card = next(c for c in rpc.call("approval.list")["cards"] if c["id"] == card_id)
@@ -248,9 +238,6 @@ def money(rpc: Rpc, card_id: str) -> tuple[Json, ...]:
 def test_the_users_figure_and_its_undo_reach_every_place_the_deal_is_said(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # Live 2026-11-07 (K case 6) after "it's worth 30k" Acme's Deals read $30,000 while its words
-    # said "for US$40,000"; after Undo in History the page read $40,000 again while the card and
-    # Home kept Grow $30,000.
     write_pilot(body=ACME_SAYS.format("40,000", "40k"))
     researched_as_an_answer(fake_openai)
     card = emailed(fake_openai, rpc, "priya@acme.com")
@@ -276,7 +263,6 @@ def test_the_users_figure_and_its_undo_reach_every_place_the_deal_is_said(
         {"tag": ("answer", None)},
         {"home": []},
     )
-    # Every client hears the card back at the deal's figure, after hearing it at the user's.
     heard = updated(rpc, card["id"])
     while heard["value"]["by"] == "rep":
         heard = updated(rpc, card["id"])
@@ -324,7 +310,6 @@ INDEX_SAYS = (
 
 
 def repeated(rpc: Rpc) -> tuple[str, str]:
-    """The pilot's figure as Priya's page's words and the Rolodex index say it."""
     priya = rpc.call("rolodex.page", {"path": "people/priya-shah.md"})["page"]["body"]
     index = read(INDEX)
     assert index is not None
@@ -334,8 +319,6 @@ def repeated(rpc: Rpc) -> tuple[str, str]:
 def test_the_users_figure_and_its_undo_reach_the_deals_people_and_the_index(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # Live 2026-11-07 (L case 2) while the pilot was the user's $30,000, Priya's page said
-    # "Deal: \"Acme pilot\", 40,000 USD" and the index "the 40,000 USD pilot".
     write_pilot()
     page(
         "people/priya-shah.md",
@@ -357,9 +340,6 @@ def test_the_users_figure_and_its_undo_reach_the_deals_people_and_the_index(
 
 
 def researched_as_an_answer(fake_openai: FakeOpenAI) -> None:
-    """The engine's own money research finds the card carries no money of its own, as K's did
-    for Acme's cards. The engine claims a card's research as soon as it shows, so a test that
-    claimed it by hand would race it."""
     fake_openai.reply(
         ToolCall(
             "SubmitFinancialFindings",
@@ -377,7 +357,6 @@ def researched_as_an_answer(fake_openai: FakeOpenAI) -> None:
 
 
 def assessed(rpc: Rpc, card_id: str) -> None:
-    """Until the card's research has ended assessed."""
     until(
         lambda: (
             next(c for c in rpc.call("approval.list")["cards"] if c["id"] == card_id)["financial"][

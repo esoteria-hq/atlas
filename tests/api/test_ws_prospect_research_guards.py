@@ -1,7 +1,4 @@
-"""A research spends only on what its card showed: people the rep left out are dropped from the
-list before the card and again before Clay is asked, the card's research function is the one
-run even when the connection's setting changes meanwhile, and Clay failing on its side while a
-run starts ends the card unknown, never failed."""
+"""A research spends only on what its card showed."""
 
 from contextlib import closing
 

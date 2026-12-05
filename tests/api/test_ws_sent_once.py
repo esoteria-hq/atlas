@@ -29,7 +29,6 @@ def _status(rpc: Rpc, session_id: str, client_message_id: str) -> Json:
 
 
 def _asked(rpc: Rpc, session_id: str) -> list[str]:
-    """What the user said in the session, in order: their messages and their corrections."""
     history = rpc.call("session.history", {"session_id": session_id})["messages"]
     return [
         said["text"]
@@ -90,7 +89,6 @@ def test_a_correction_whose_socket_dropped_while_it_waited_lands_once_and_status
         rpc = Rpc(socket)
         rpc.call("session.resume", {"session_id": session_id})
         asked = rpc.send("prompt.status", {"session_id": session_id, "client_message_id": "m-2"})
-        # The correction still waits for the compression, and so does the answer.
         assert rpc.call("ping") == {}
         summarizing.release()
         landed = rpc.answer(asked)
@@ -125,8 +123,6 @@ def test_after_a_restart_a_message_sent_again_under_its_id_does_not_run_again(
 def test_a_background_ask_sent_again_after_a_restart_goes_on_in_its_chat_and_says_it_once(
     fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
-    # A background ask makes its chat and sends its message under the ask's key; the engine
-    # restarted before the desktop had the answers, so the ask goes again under the same key.
     fake_openai.reply("Drafted.")
     with _engine(fake_openai, clock) as rpc:
         made = rpc.call("session.create", {"request_key": "k-1"})["session_id"]
@@ -146,7 +142,6 @@ def test_a_background_ask_sent_again_after_a_restart_goes_on_in_its_chat_and_say
 def test_a_chat_made_under_a_key_before_a_restart_is_made_again_for_its_message(
     fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
-    # The chat was made, but the restart came before its answer, so no message went.
     fake_openai.reply("Drafted.")
     with _engine(fake_openai, clock) as rpc:
         rpc.call("session.create", {"request_key": "k-1"})
@@ -166,7 +161,6 @@ def test_nothing_landed_in_a_session_the_engine_never_stored(rpc: Rpc) -> None:
 
 @contextmanager
 def _engine(fake_openai: FakeOpenAI, clock: MovableClock) -> Generator[Rpc]:
-    """One run of the engine on the test's ATLAS_HOME, with one client socket."""
     with (
         rep_client(create_app(openai=fake_openai.client(), clock=clock)) as client,
         client.websocket_connect("/ws") as socket,

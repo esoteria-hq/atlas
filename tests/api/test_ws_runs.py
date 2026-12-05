@@ -51,7 +51,6 @@ def test_a_chat_run_that_answers_leaves_one_run_saying_so(
     assert (run.model, run.prompt_version) == ("gpt-6-luna", fingerprint())
     assert (run.started_at, run.ended_at) == (NOW.timestamp(), NOW.timestamp())
     assert (run.ending, run.detail) == ("answered", None)
-    # 1,000 × $0.10/M + 50 × $0.50/M = $0.000125
     assert run.usage == StoredUsage(input_tokens=1_000, output_tokens=50, cost_usd=0.000125)
     assert run.task_id is not None
 

@@ -1,6 +1,5 @@
-"""Prompt cache keys over /ws (.scratch/context-and-cache/spec.md, Cache key and prefix
-stability): a session's run calls share `<profile>:<session id>`, a side call carries
-`<profile>:<kind>`, so one user's many tasks don't crowd one cache route."""
+"""Prompt cache keys over /ws: a session's run calls share `<profile>:<session id>`, a side call
+carries `<profile>:<kind>`, so one user's many tasks don't crowd one cache route."""
 
 import time
 from collections.abc import Callable

@@ -46,10 +46,7 @@ def test_message_complete_carries_the_runs_tokens_with_input_split_and_its_cost(
 
     events = rpc.submit(rpc.call("session.create")["session_id"], "Hi")
 
-    # 3,000 × $0.10/M + 6,000 × $0.01/M + 1,000 × $0.125/M + 800 × $0.50/M
-    #   = $0.000300 + $0.000060 + $0.000125 + $0.000400 = $0.000885
     assert events[-1]["payload"]["usage"] == {
-        # 10,000 sent - 6,000 read from the cache - 1,000 written to it.
         "input_tokens": 3_000,
         "cached_tokens": 6_000,
         "cache_write_tokens": 1_000,
@@ -75,12 +72,7 @@ def test_a_request_over_272k_input_tokens_bills_input_double_and_output_one_and_
 
     events = rpc.submit(rpc.call("session.create")["session_id"], "Hi")
 
-    # 300,000 input tokens is over 272K, so input-side rates ×2 and output ×1.5:
-    #  50,000 uncached × $0.20/M  = $0.0100
-    # 200,000 cached   × $0.02/M  = $0.0040
-    #  50,000 written  × $0.25/M  = $0.0125
-    #  10,000 output   × $0.75/M  = $0.0075
-    #                         total $0.0340
+    # Past 272K input tokens OpenAI bills input-side rates ×2 and output ×1.5.
     assert events[-1]["payload"]["usage"]["cost_usd"] == pytest.approx(0.034)
 
 
@@ -91,7 +83,6 @@ def test_a_request_of_exactly_272k_input_tokens_bills_list_rates(
 
     events = rpc.submit(rpc.call("session.create")["session_id"], "Hi")
 
-    # 272,000 × $0.10/M + 1,000 × $0.50/M = $0.0272 + $0.0005 = $0.0277
     assert events[-1]["payload"]["usage"]["cost_usd"] == pytest.approx(0.0277)
 
 
@@ -115,7 +106,6 @@ def test_each_model_call_is_recorded_with_its_task_model_tokens_and_cost(
     with closing(connect()) as db:
         [call] = model_calls(db, session_id)
     assert (call.task, call.model, call.at) == ("run", "gpt-6-luna", NOW.timestamp())
-    # The same call as the first test: $0.000885.
     assert asdict(call.usage) == {
         "input_tokens": 3_000,
         "cached_tokens": 6_000,
@@ -150,8 +140,6 @@ def test_the_sessions_counters_add_up_its_calls(fake_openai: FakeOpenAI, rpc: Rp
 
     with closing(connect()) as db:
         totals = session_usage(db, session_id)
-    # First call $0.000885 (as above). Second: 4,000 uncached × $0.10/M + 16,000 cached ×
-    # $0.01/M + 400 output × $0.50/M = $0.000400 + $0.000160 + $0.000200 = $0.000760.
     assert asdict(totals) == {
         "input_tokens": 7_000,
         "cached_tokens": 22_000,
@@ -221,6 +209,4 @@ def test_the_rollback_model_starts_and_is_billed_at_its_own_rates(
         rpc = Rpc(socket)
         events = rpc.submit(rpc.call("session.create")["session_id"], "Hi")
 
-    # 3,000 × $0.20/M + 6,000 × $0.02/M + 1,000 × $0.25/M + 800 × $1.20/M
-    #   = $0.000600 + $0.000120 + $0.000250 + $0.000960 = $0.001930
     assert events[-1]["payload"]["usage"]["cost_usd"] == pytest.approx(0.001930)

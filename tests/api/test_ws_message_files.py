@@ -1,4 +1,4 @@
-"""Files the rep sends with a chat message: kept with the session, named to the model with the
+"""Files the user sends with a chat message: kept with the session, named to the model with the
 message, pictures shown with it, and read again later with ReadMessageFile."""
 
 import asyncio
@@ -210,9 +210,6 @@ def test_files_sent_with_an_answer_to_atlas_are_named_to_the_model(
 def test_a_subagent_reads_a_file_the_user_sent_in_its_chat(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # The user's template deck, sent in the chat, was out of reach of the knowledgeWork Subagent
-    # building the deck on it: "No file … belongs to this chat or card" (PR #262, run
-    # 2026-11-09-21-47-12-12532).
     from tests.fakes.fake_openai import prompt_sent
 
     def subagent(body: Json) -> bool:
@@ -243,8 +240,6 @@ def test_a_subagent_reads_a_file_the_user_sent_in_its_chat(
 def test_a_subagent_never_reads_a_file_sent_in_another_chat(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # A Subagent reads the files of the chat it works for, and no other chat's (PR #262's
-    # re-review: the desktop's own read never reached the Subagent's rule).
     from tests.fakes.fake_openai import prompt_sent
 
     def subagent(body: Json) -> bool:
@@ -349,7 +344,6 @@ def test_a_send_cut_off_carries_on_from_what_arrived(rpc: Rpc) -> None:
         {"file_id": file_id, "offset": 0, "data": base64.b64encode(content[:8]).decode()},
     )
 
-    # The connection dropped; the desktop asks how much arrived and sends the rest from there.
     received = rpc.call("message_file.received", {"file_id": file_id})["received"]
     rest = base64.b64encode(content[received:]).decode()
     rpc.call("message_file.write", {"file_id": file_id, "offset": received, "data": rest})
@@ -389,7 +383,6 @@ def test_a_picture_message_and_later_text_are_taken_in_the_order_sent(
     preparing.release()
 
     assert rpc.answer(first)["status"] == "streaming"
-    # The call reading the picture finishes before the run takes the later message.
     assert handed.wait_for(1), "the run was never handed the later message"
     answering.release()
     assert rpc.answer(second)["status"] == "steered"
@@ -410,7 +403,6 @@ def test_a_picture_message_and_later_text_are_taken_in_the_order_sent(
 def test_finishing_an_upload_checks_its_digest_off_the_event_loop(
     rpc: Rpc, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Hashing up to 200 MB on the loop would stall every chat meanwhile."""
     on_loop: list[bool] = []
     real_sha256 = hashlib.sha256
 

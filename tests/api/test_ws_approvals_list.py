@@ -32,7 +32,6 @@ def historical_card(
             kind="email.send",
             payload={
                 "to": ["priya@acme.com"],
-                # The user copied in on their own email: the key still names Priya alone.
                 "cc": [ACCOUNT],
                 "bcc": [],
                 "subject": "Contract",
@@ -48,7 +47,6 @@ def historical_card(
 def test_saved_card_can_be_listed_and_dismissed(rpc: Rpc, historical_card: str) -> None:
     [card] = rpc.call("approval.list")["cards"]
     assert card["id"] == historical_card
-    # The key names who it reaches; what is said to approve it stays the yes word.
     assert (card["yes_word"], card["yes_key"]) == ("Send", "Send to priya@acme.com")
     answer = rpc.call("approval.decide", {"approval_id": historical_card, "decision": "dismiss"})
     assert answer["card"]["status"] == "dismissed"
@@ -69,7 +67,6 @@ def test_saved_card_can_be_executed_once_with_the_reps_edits(
         },
     )
     assert answer["card"]["status"] == "sending"
-    # The key the card comes back with names the people the edit sends to, not the draft's.
     assert answer["card"]["yes_key"] == "Send to legal@acme.com"
     while True:
         event = rpc.event()

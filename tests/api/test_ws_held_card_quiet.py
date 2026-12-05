@@ -1,8 +1,4 @@
-"""A turn held on a card says nothing more: the card is the ask ("send no message
-describing the card"), so words the run ends on after a call whose card waits on the user are its
-own, never sent for it, and it is not reminded that they reached nobody. On the Mac, a coding job
-launched under Ask every time showed "The launch is waiting on the user's approval card; nothing to
-deliver yet" as a chat message (ticket 31, run 2026-11-12-03-33-25-71829)."""
+"""A turn held on a card says nothing more."""
 
 import json
 
@@ -63,7 +59,6 @@ def test_words_after_a_launch_held_on_its_card_are_not_sent(
 @pytest.mark.parametrize(
     "about_the_card",
     [
-        # Mac run 2026-11-12-19-49-46-84518, case 3, rows 420 and 425 of the same turn.
         "The job for your login fix is set up and waits on your OK to run.",
         "The job's still waiting on your approval card. Approve it whenever you're ready.",
     ],
@@ -89,8 +84,6 @@ def test_a_message_about_the_card_while_it_waits_is_not_sent(
     assert _sent(events) == [ON_IT]
 
 
-# Live run 2026-11-12-21-41-51-87752, case 1, try 1, rows 57-62: the message about the card was
-# refused, and the words the run then ended on reached the user under the waiting card.
 ABOUT_THE_CARD = ToolCall(
     "SendToUser",
     {

@@ -1,6 +1,7 @@
-"""Connecting Pipedrive: Pipedrive's page, the sign-in's return finding the rep's own Pipedrive user
-in their company's account at the API address the token came with, one connection per account and
-user, listing it with its account, and removing it (Atlas signed out at Pipedrive first)."""
+"""Connecting Pipedrive: Pipedrive's page, the sign-in's return finding the user's own Pipedrive
+user in their company's account at the API address the token came with, one connection per
+account and user, listing it with its account, and removing it (Atlas signed out at Pipedrive
+first)."""
 
 import base64
 import json
@@ -18,13 +19,11 @@ from tests.fakes.fake_pipedrive import CLIENT_ID, CLIENT_SECRET, FakePipedrive, 
 
 MAYA = PipedriveUser(9101, "Maya@Northwind.io", "Maya Chen")
 JORDAN = PipedriveUser(9102, "jordan@northwind.io", "Jordan Lee")
-# Unix seconds of the test clock (2026-10-09 15:00 UTC).
 NOW = 1_791_558_000.0
 BASIC = "Basic " + base64.b64encode(f"{CLIENT_ID}:{CLIENT_SECRET}".encode()).decode()
 
 
 def pipedrive_query(rpc: Rpc) -> dict[str, str]:
-    """Press Connect Pipedrive: the query on Pipedrive's page's link."""
     url: str = rpc.call("connection.start", {"provider": "pipedrive"})["url"]
     return dict(parse_qsl(urlsplit(url).query))
 
@@ -32,7 +31,6 @@ def pipedrive_query(rpc: Rpc) -> dict[str, str]:
 def connect_pipedrive(
     rpc: Rpc, browser: TestClient, fake: FakePipedrive, user: PipedriveUser
 ) -> str:
-    """Connect Pipedrive as `user` through Pipedrive's page; the page's text."""
     code = f"code-{user.id}-{len(fake.requests)}"
     fake.accept_code(code, user)
     state = pipedrive_query(rpc)["state"]
@@ -79,7 +77,6 @@ def test_coming_back_from_pipedrive_connects_the_reps_own_pipedrive_user(
         "code": "code-1",
         "redirect_uri": "http://testserver/oauth/callback",
     }
-    # Who signed in is asked where the token said the account's API is.
     assert str(me.url) == "https://northwind.pipedrive.com/api/v1/users/me"
     assert me.headers["authorization"] == "Bearer pipedrive-access-1"
     [connection] = rpc.call("connection.list")["connections"]

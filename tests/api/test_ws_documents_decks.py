@@ -12,16 +12,13 @@ from tests.api.tool_runs import run_tool
 from tests.api.ws_document_cases import deck_words, masters
 from tests.fakes.fake_openai import FakeOpenAI
 
-# Observed through the step events a run without SendToUser streams; a chat's own run never
-# sends them (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 
 def test_a_decks_result_lists_the_layouts_its_slides_can_go_on(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # The storyboard picks each slide's layout from the start deck's own ("The storyboard
-    # phase"); a replacement reaches a slide's placeholders and notes.
     deck = run_tool(
         fake_openai,
         rpc,
@@ -43,7 +40,6 @@ def test_a_decks_result_lists_the_layouts_its_slides_can_go_on(
     assert {"name": "Two Content", "placeholders": ["left body", "right body"]} in deck.result[
         "layouts"
     ], deck.result
-    # Only a layout with a picture placeholder says so, the one a slide's picture goes on.
     assert {"name": "Picture with Caption", "placeholders": ["body"], "picture": True} in (
         deck.result["layouts"]
     ), deck.result
@@ -73,9 +69,6 @@ def test_a_decks_result_lists_the_layouts_its_slides_can_go_on(
 def test_an_edit_of_a_deck_built_from_a_deck_keeps_that_decks_look(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # A deck built from another deck (the user's template, or its own earlier version) kept no
-    # start file, so a later edit rebuilt it on python-pptx's blank deck: its masters, colours
-    # and logos gone (PR #262's review).
     def read(result: dict[str, Any]) -> bytes:
         return base64.b64decode(rpc.call("artifact.read", {"id": result["file"]["id"]})["data"])
 
@@ -126,7 +119,6 @@ def test_an_edit_of_a_deck_built_from_a_deck_keeps_that_decks_look(
 
 
 def test_a_decks_title_is_written_to_the_deck(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
-    # Sweep prompt L11: the deck's title was dropped, so its own check failed every time.
     from pptx import Presentation
 
     deck = run_tool(

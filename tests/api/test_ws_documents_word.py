@@ -1,7 +1,4 @@
-"""Editing and converting a Word document natively: an edit keeps the original and what it didn't
-touch, changes every place or is refused, reaches the header and keeps bold and formatting,
-overwrites from the current version; a skill's template keeps its styling, Markdown characters pass
-the check, and a conversion makes a real PDF."""
+"""Editing and converting a Word document natively."""
 
 import base64
 import io
@@ -16,8 +13,7 @@ from tests.api.ws_document_cases import terms_with_a_split_price
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI
 
-# Observed through the step events a run without SendToUser streams; a chat's own run never
-# sends them (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 
@@ -235,8 +231,6 @@ def test_skill_word_template_preserves_styling(
 def test_text_with_markdown_characters_passes_a_word_documents_check(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # Sweep prompt B05: a link with gh_jid in it read back as gh\_jid (a Markdown rendering),
-    # so the Word document failed its own check twice.
     called = run_tool(
         fake_openai,
         rpc,

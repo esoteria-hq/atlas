@@ -1,4 +1,4 @@
-"""The rep selects existing GitHub repositories through the public wire without tokens, and a
+"""The user selects existing GitHub repositories through the public wire without tokens, and a
 GitHub rate limit is waited out or said plainly."""
 
 import asyncio
@@ -89,7 +89,6 @@ def test_a_github_rate_limit_is_waited_out(
 
     async def wait(seconds: float) -> None:
         waits.append(seconds)
-        # In ticks a run's lease outlives, as tests/api/conftest.py's waits move the clock.
         for tick in (20.0,) * int(seconds // 20) + (seconds % 20,):
             clock.now += timedelta(seconds=tick)
             await asyncio.sleep(0.55)
@@ -133,7 +132,6 @@ def _connected(
     clock: MovableClock,
     wait: Callable[[float], Awaitable[None]],
 ) -> Generator[Rpc]:
-    """The engine with GitHub connected and acme/private selected."""
     app = create_app(
         openai=fake_openai.client(),
         providers=Providers(github.provider(), wait=wait),

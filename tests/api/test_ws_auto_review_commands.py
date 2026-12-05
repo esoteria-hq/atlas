@@ -1,11 +1,5 @@
-"""Auto Review checks the cloud computer's commands as they run, every Shell
-call, over /ws with a scripted reviewer: a Shell command is reviewed with the command, its
-folder and its surface (`isolated_box`, the cloud computer) and, allowed, runs as Atlas's own
-working, no line on What Atlas did; a block runs nothing and goes back to Atlas with its
-reminder, and its retry asking for approval makes the Auto Review card, whose Allow once runs
-exactly that command; reading a background command's output is never reviewed; and a skill's
-helper (`RunSkillHelper`) is reviewed once, with its script, never again for the command it runs
-inside."""
+"""Auto Review checks the cloud computer's commands as they run, every Shell call, over /ws with
+a scripted reviewer."""
 
 import json
 import time
@@ -88,7 +82,6 @@ def test_a_command_is_reviewed_with_its_command_folder_and_surface_and_runs_allo
     assert call["command"]["folder"] == "~/chats/List the names in leads.csv"
     assert _output(fake_openai, "call-1")["exit_code"] == 0
     assert _cards(events) == []
-    # A command on Atlas's own computer is its working, never a line on What Atlas did.
     assert [r for r in rpc.call("trail.list", {"kind": "did"})["records"] if not r["answer"]] == []
 
 
@@ -139,8 +132,6 @@ def test_reading_a_background_commands_output_is_never_reviewed(
 def test_a_command_on_the_users_mac_is_never_reviewed_and_waits_on_their_allow(
     client: TestClient, fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    # A machineId takes Shell to the user's Mac, where it goes as the Mac's command tool always
-    # has: read-only in its sealed box, behind the user's own Allow on their computer.
     with mac_on_the_line(client, "mac_commands") as mac:
         events = _chat(
             fake_openai,
@@ -171,8 +162,6 @@ def test_a_command_whose_machine_id_names_no_computer_is_checked_as_the_cloud_co
     rpc: Rpc,
     fake_cloud_computer: FakeCloudComputer,
 ) -> None:
-    # The Shell handler runs a call whose machineId is blank or not text on the cloud computer,
-    # so the scope check, Auto Review and the pending card's lock check it as one.
     scoped: list[str] = []
     checked = request_scope.check
 
@@ -242,9 +231,6 @@ def _parent(body: Json) -> bool:
 def test_a_subagents_blocked_command_reaches_the_user_and_allow_runs_it_in_the_subagent(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    """Helpers raise approval cards: the Subagent's retry makes an Auto Review card on
-    Approvals in the user's chat, and Allow once wakes the Subagent to make that exact call,
-    which then runs with no second review."""
     review(fake_openai, allowed(), blocked(REASON, None))
     fake_cloud_computer.command(UPLOAD, exit_code=0, output="uploaded\n")
     retry = {"command": UPLOAD, "request_approval": True, "block_reason": REASON}
@@ -261,7 +247,6 @@ def test_a_subagents_blocked_command_reaches_the_user_and_allow_runs_it_in_the_s
     assert (card["kind"], card["session_id"]) == ("auto_review.action", session)
     assert card["auto_review"]["reason"] == REASON
     assert _commands(fake_cloud_computer) == []
-    # It shows in the chat, with the reply whose Task started the Subagent.
     [reply] = [
         m
         for m in rpc.call("session.history", {"session_id": session})["messages"]
@@ -275,12 +260,10 @@ def test_a_subagents_blocked_command_reaches_the_user_and_allow_runs_it_in_the_s
     decide(rpc, card, "approve")
     _until(lambda: _commands(fake_cloud_computer) == [UPLOAD])
 
-    # The launch, then the command once; the Subagent's call after Allow went unreviewed.
     assert [proposed(body)["tool"] for body in reviewed(fake_openai)] == [
         "Task",
         "Shell",
     ]
-    # The Subagent was told the user allowed exactly that call; Atlas's own chat never was.
     assert any(
         "allowed this exact Shell call" in json.dumps(body)
         for body in fake_openai.requests
@@ -322,8 +305,6 @@ def test_the_script_a_command_names_is_read_from_the_chats_task_folder_for_its_c
 def test_allow_once_on_a_subagents_command_covers_its_next_command_that_turn(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    """Allow once lasts the turn for the same tool, account and effect, including a Subagent's
-    later command (.scratch/approvals-auto-review/spec.md, Q15)."""
     cleanup = "rm -rf exports"
     review(fake_openai, allowed(), blocked(REASON, None))
     fake_cloud_computer.command(UPLOAD, exit_code=0, output="uploaded\n")

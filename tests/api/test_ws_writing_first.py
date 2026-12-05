@@ -1,7 +1,6 @@
 """SetWritingFirst over /ws: what the user says in their chat about Atlas writing to them first
 ("you check in too much", "not before 9am") is saved as config.yaml's `writing_first:` and kept
-there; a field left out keeps what was saved and null clears it. A run the user's words didn't
-start is refused: tests/tools/test_writing_first.py."""
+there; a field left out keeps what was saved and null clears it."""
 
 from atlas import bringing, config
 from tests.api.rpc import Rpc
@@ -24,7 +23,6 @@ def say(fake_openai: FakeOpenAI, rpc: Rpc, words: str, arguments: dict[str, obje
 
 
 def saved(fake_openai: FakeOpenAI, words: str) -> dict[str, object]:
-    """The reply's saved values, without the lines it has Atlas say (tests/tools)."""
     output = tool_output(fake_openai, words)
     return {
         name: output[name]

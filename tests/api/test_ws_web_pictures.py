@@ -22,7 +22,6 @@ JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 64
 
 @pytest.fixture(autouse=True)
 def pictures(monkeypatch: pytest.MonkeyPatch, fake_tavily: FakeTavily) -> list[httpx.Request]:
-    """Tavily finds two pictures of the bridge, one on a result's page; the web serves them."""
     monkeypatch.setenv(KEY_NAME, KEY)
     fake_tavily.found(
         "golden gate bridge", Found("Golden Gate Bridge", PAGE, "A suspension bridge")

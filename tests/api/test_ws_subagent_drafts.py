@@ -38,7 +38,6 @@ def _parent(body: Json) -> bool:
 
 
 def _assign(tools: list[str]) -> ToolCall:
-    """A Subagent for `tools`' work: computerUse for the browser, else an executor."""
     browses = any(tool in browser_tools() for tool in tools)
     return ToolCall(
         "Task",
@@ -62,8 +61,6 @@ def _child_output(fake_openai: FakeOpenAI, call_id: str) -> Json:
 
 
 def _delegate(fake_openai: FakeOpenAI, rpc: Rpc, tools: list[str], call: ToolCall) -> list[Json]:
-    """Atlas hands one action to a Subagent; every event the rep's client heard until the
-    batch's message arrives."""
     fake_openai.reply(_assign(tools), when=_parent)
     fake_openai.reply("A subagent is on it.", when=_parent)
     fake_openai.reply(call, when=_child)
@@ -156,7 +153,6 @@ def test_requested_sales_work_still_runs_from_a_subagent(
 def _message_rosa(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer, asked: str
 ) -> list[Json]:
-    """The user asks `asked`; a computerUse Subagent opens Rosa's thread and proposes Send."""
     from atlas.integrations.cloud_computer_types import Parked, ParkedField
 
     name_cloud_computer()
@@ -212,7 +208,6 @@ def test_a_website_send_the_user_named_goes_from_computeruse_once_auto_review_le
 def test_a_website_send_auto_review_blocks_is_brought_back_with_no_card_and_its_page_let_go(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    # Starting the Subagent and opening Rosa's page pass; the send is blocked.
     review(
         fake_openai, allowed(), allowed(), blocked("The user never said what to send Rosa.", None)
     )

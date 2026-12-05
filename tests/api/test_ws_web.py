@@ -1,6 +1,4 @@
-"""Chat searches the web and reads pages through Tavily: `WebSearch` finds results, `WebFetch`
-reads pages, a long page comes back as its start and end and is saved whole; answers are reused for
-20 minutes, and Tavily's refusals reach the model in words."""
+"""Chat searches the web and reads pages through Tavily."""
 
 import json
 from contextlib import closing
@@ -25,13 +23,10 @@ TEAM = "https://acme.com/team"
 
 @pytest.fixture(autouse=True)
 def key(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The server holds a Tavily key, as an admin sets it with set-key: chat offers the web
-    tools."""
     monkeypatch.setenv(KEY_NAME, KEY)
 
 
 def run_tools(fake_openai: FakeOpenAI, rpc: Rpc, *calls: tuple[str, Json]) -> list[Json]:
-    """A chat run in which the model makes `calls` one after another; what each gave back."""
     for number, (name, arguments) in enumerate(calls):
         fake_openai.reply(ToolCall(name, arguments, call_id=f"call-{number}"))
     fake_openai.reply("Done.")
@@ -41,7 +36,6 @@ def run_tools(fake_openai: FakeOpenAI, rpc: Rpc, *calls: tuple[str, Json]) -> li
 
 
 def without_evidence(value: object) -> object:
-    """Old behavior assertions stay exact; new tests assert the added evidence separately."""
     from typing import Any, cast
 
     if isinstance(value, list):
@@ -249,7 +243,6 @@ def test_a_long_page_comes_back_as_its_start_and_end_and_is_saved_whole(
 
 
 def ask(fake_openai: FakeOpenAI, rpc: Rpc, session_id: str, name: str, arguments: Json) -> Json:
-    """One run in `session_id` in which the model calls `name` once; what it gave back."""
     call_id = f"call-{len(fake_openai.requests)}"
     fake_openai.reply(ToolCall(name, arguments, call_id=call_id))
     fake_openai.reply("Done.")
@@ -331,8 +324,6 @@ def test_max_chars_sets_how_much_of_each_page_comes_back_within_bounds(
 def test_the_pages_of_one_call_share_what_reaches_the_model_whole(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_tavily: FakeTavily
 ) -> None:
-    # Each page cut and saved on its own, the call within the 40,000 bytes a result reaches the
-    # model whole; before, five pages shared 100,000 and the whole result was cut instead.
     urls = [f"https://acme.com/report-{n}" for n in range(5)]
     for url in urls:
         fake_tavily.page(url, _report(4_000))

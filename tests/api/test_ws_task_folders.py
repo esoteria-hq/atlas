@@ -82,8 +82,6 @@ def test_a_file_named_by_the_home_folders_machine_path_is_asked_for_by_its_tilde
 def test_an_old_tasks_full_path_is_asked_for_as_its_work_path(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    # Old transcripts spell a task's own files by the folder it had before the home folder; the
-    # cloud computer finds `work/` in that task's old folder, wherever moving in put it.
     name_cloud_computer()
     fake_cloud_computer.file("work/report.csv", b"name\nAcme\n")
     fake_cloud_computer.file("work/notes.txt", b"Acme\n")
@@ -99,7 +97,6 @@ def test_an_old_tasks_full_path_is_asked_for_as_its_work_path(
     fake_openai.reply("Read.")
     rpc.submit(rpc.call("session.create")["session_id"], "Read the report")
 
-    # Another task's old folder is none of this task's files, so nothing is asked for it.
     asked = [r.body["path"] for r in fake_cloud_computer.requests if r.path == "/files/lines"]
     assert asked == ["work/notes.txt", "work/report.csv"]
 

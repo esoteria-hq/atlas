@@ -1,6 +1,6 @@
-"""The on-screen record: words said over Atlas's window carry the page the rep was on and the lit
-card into a chat, a page ask or a meeting's ask, which the model reads as data before the words.
-The rep's message stays their words alone, and typed words carry no record."""
+"""The on-screen record: words said over Atlas's window carry the page the user was on and the
+lit card into a chat, a page ask or a meeting's ask, which the model reads as data before the
+words."""
 
 from contextlib import closing
 from typing import Any
@@ -28,7 +28,6 @@ ON_APPROVALS: Json = {
 
 
 def _rep_said(fake_openai: FakeOpenAI) -> str:
-    """What the model read of the rep's last message on the last call."""
     said = [
         item["content"]
         for item in conversation(fake_openai.requests[-1])
@@ -150,7 +149,6 @@ def test_a_spoken_correction_reaches_the_run_with_the_page_and_shows_as_the_word
     history = rpc.call("session.history", {"session_id": session_id})["messages"]
     parts = [part for entry in history for part in entry.get("parts", [])]
     assert [part["text"] for part in parts if part["kind"] == "correction"] == ["just Friday"]
-    # The call the words waited for ran in full, and the model reads it before them.
     told = [
         (item.get("role"), item.get("content")) for item in conversation(fake_openai.requests[-1])
     ]

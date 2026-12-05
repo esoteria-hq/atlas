@@ -32,7 +32,6 @@ def test_the_starting_tool_asks_for_a_title_a_prompt_and_a_type(
     assert {"executor", "computerUse"} <= set(parameters["properties"]["subagent_type"]["enum"])
     assert not {"job", "bring_back", "tools"} & set(parameters["properties"])
     assert "It cannot see this conversation or the user." in start["description"]
-    # A chat describes the types once, in its <available_subagent_types>.
     assert "- executor: Your workhorse" not in start["description"]
     assert "listed in <available_subagent_types>" in start["description"]
     assert "- executor: Your workhorse" in prompt_sent(fake_openai.requests[-1])
@@ -109,7 +108,6 @@ def test_a_readonly_executor_gets_no_changing_tool_and_is_told_so(
     from atlas.store import devices
     from atlas.store.db import connect
 
-    # A computer with Commands on, so the executor gets Shell (issue 74).
     with closing(connect()) as database:
         devices.seen(
             database,
@@ -157,10 +155,8 @@ def test_a_readonly_executor_gets_no_changing_tool_and_is_told_so(
     names = {tool["name"] for tool in child["tools"]}
     assert "SearchEmailThreads" in names
     assert not names & {"EditCrmRecord", "EditCalendarEvent", "SaveEmailDraft"}
-    # The readonly executor keeps Shell, told to modify nothing.
     assert "Shell" in names
     assert "Operate in readonly mode: do not modify anything." in prompt_sent(child)
-    # The readonly executor keeps the irreversible actions; Atlas's ordinary edits go.
     assert "## Irreversible and externally visible actions" in prompt_sent(child)
     assert "An ordinary edit the user asked for" not in prompt_sent(child)
     refused = next(
@@ -185,7 +181,6 @@ def _result(fake_openai: FakeOpenAI, call_id: str) -> Json:
 def test_an_assignment_naming_a_tool_the_subagent_lacks_tells_atlas_to_do_that_step_itself(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # The dispatch notice: a tool the parent has, named in the prompt, that the type lacks.
     fake_openai.reply(
         ToolCall(
             "Task",
@@ -207,8 +202,6 @@ def test_an_assignment_naming_a_tool_the_subagent_lacks_tells_atlas_to_do_that_s
         ),
     )
     fake_openai.reply("Working on both.")
-    # Each Subagent reports after Atlas's turn ended, one at a time, so each wakes one report:
-    # one that ends before Atlas's next call is told in that call instead.
     first, second = Hold(), Hold()
     fake_openai.reply(first, "Done.", when=_child)
     fake_openai.reply(second, "Done.", when=_child)
@@ -228,5 +221,4 @@ def test_an_assignment_naming_a_tool_the_subagent_lacks_tells_atlas_to_do_that_s
     )
     assert "\n- SendEmail: Messages under the user's name need the approval" in notice
     assert notice.endswith("The Subagent still runs and reports back on the rest.")
-    # "Read" is a word, not a tool's name: only names shaped like SendEmail count.
     assert "notice" not in _result(fake_openai, "names-none")

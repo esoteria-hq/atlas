@@ -21,8 +21,6 @@ STARTED = "Conversation started: Friday, October 09, 2026 (UTC; the user's timez
 
 
 class Models:
-    """config/models.yaml for the next engine the test starts."""
-
     def __init__(self, path: Path) -> None:
         self._path = path
 
@@ -46,7 +44,6 @@ def models(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Models]:
 
 @contextmanager
 def _engine(fake_openai: FakeOpenAI, clock: MovableClock) -> Generator[Rpc]:
-    """One run of the engine on the test's ATLAS_HOME and models.yaml, with one client socket."""
     with (
         rep_client(create_app(openai=fake_openai.client(), clock=clock)) as client,
         client.websocket_connect("/ws") as socket,
@@ -76,13 +73,11 @@ def test_after_a_model_switch_the_session_prompt_is_rebuilt_and_keeps_its_start_
     with _engine(fake_openai, clock) as rpc:
         rpc.call("session.resume", {"session_id": session_id})
         rpc.submit(session_id, "Did it move?")
-        # Rebuilt once: a memory written now reaches the next session, not this one.
         write_entries(isolated_home, "MEMORY.md", "Globex's buyer left in September.")
         rpc.submit(session_id, "And Globex?")
 
     first, switched, after = fake_openai.requests
     assert prompt_sent(first).split("\n\n[CURRENT TASK]")[0].count(f"\n{STARTED}\n") == 1
-    # The prompt names no model.
     assert "Model:" not in prompt_sent(first)
     assert switched["model"] == "gpt-5.6-luna"
     assert prompt_sent(switched).split("\n\n[CURRENT TASK]")[0].count(f"\n{STARTED}\n") == 1
@@ -142,8 +137,6 @@ def test_an_engine_given_a_language_model_runs_on_it_instead_of_models_yaml(
 def test_a_turn_begun_on_luna_finishes_on_deepseek_after_the_switch(
     fake_openai: FakeOpenAI, clock: MovableClock, models: Models
 ) -> None:
-    # DeepSeek refuses calls sent back without its reasoning before them; Luna's go with a
-    # placeholder thought, so work in flight at the switch carries on.
     models.use("gpt-6-luna")
     fake_openai.reply(
         Reasoning("enc-luna"), ToolCall("SearchPastChats", {"query": "Acme"}, call_id="look")

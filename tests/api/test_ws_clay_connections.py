@@ -1,9 +1,4 @@
-"""Connecting Clay with a key: the Connectors list says where the key is, how to build the Atlas
-research function and what Atlas asks beside the key; Atlas tests the key with one read of who it
-is and keeps it only when it works, refusing a wrong key in plain words; the Clay workspace and
-user are the account; the research function's id and credits per company are the connection's
-settings, and a function Clay can't find is said on the tile without refusing the key; and
-removing it forgets the key."""
+"""Connecting Clay with a key."""
 
 from pathlib import Path
 from typing import Any
@@ -21,7 +16,6 @@ FUNCTION = "t_atlas_research"
 
 @pytest.fixture
 def acme(fake_clay: FakeClay) -> FakeClay:
-    """Priya's Clay workspace, Acme Research, with her key and the research function she built."""
     fake_clay.add_workspace("ws-acme", "Acme Research", key=KEY, user="u-priya")
     fake_clay.add_function("ws-acme", FUNCTION)
     return fake_clay
@@ -94,7 +88,6 @@ def test_a_good_key_connects_the_workspace_after_one_read_of_who_it_is(
     first, *_ = acme.requests
     assert (first.method, first.path, first.key) == ("GET", "/me", KEY)
     assert {request.key for request in acme.requests} == {KEY}
-    # Nothing was run, so nothing was spent.
     assert acme.runs == {}
     assert clay(rpc)["connections"] == [connection]
 

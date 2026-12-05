@@ -1,7 +1,4 @@
-"""A chat's turn state (`turn.state`): the engine says what the chat's newest turn is doing (idle
-and how it ended, working, stopping, or waiting on the user and for what) whenever it changes,
-built from the task, its run and its cards, and afresh to a client that (re)attaches
-(.scratch/state-machines/issues/12-one-turn-state.md)."""
+"""A chat's turn state (`turn.state`)."""
 
 import time
 from collections.abc import Iterator
@@ -29,7 +26,6 @@ REASON = "This moves the Acme pilot to Contract sent. Nobody asked for that chan
 
 @pytest.fixture
 def chat(client: TestClient) -> Iterator[Rpc]:
-    """A window following its chats' turn states."""
     with client.websocket_connect("/ws") as socket:
         yield Rpc(socket, turn_states=True)
 
@@ -40,7 +36,6 @@ def app_options() -> dict[str, Any]:
 
 
 def _said(events: list[Json], session: str) -> list[Json]:
-    """The turn states among `events` for the chat `session`, oldest first."""
     return [
         event["payload"]
         for event in events
@@ -53,7 +48,6 @@ def _turns(said: list[Json]) -> list[Json]:
 
 
 def _until(rpc: Rpc, session: str, turn: Json, seen: list[Json] | None = None) -> list[Json]:
-    """Every turn state of `session` heard (after `seen`) until one says `turn`."""
     said = list(seen or [])
     deadline = time.monotonic() + HANG_GUARD
     while not said or said[-1]["turn"] != turn:
@@ -107,7 +101,6 @@ def test_a_turn_waiting_on_an_approval_card_says_so_and_works_again_once_allowed
 
     waiting = {"state": "waiting", "on": "card"}
     said = _until(chat, session, waiting, _said(events, session))
-    # Its reply reached the user, and the turn waits on the card, never over.
     assert {"state": "working"} in _turns(said)
     assert IDLE_ANSWERED not in _turns(said)
 
@@ -122,8 +115,6 @@ def test_a_turn_waiting_on_an_approval_card_says_so_and_works_again_once_allowed
 def test_a_turn_woken_by_one_of_two_cards_still_waits_on_the_other(
     fake_openai: FakeOpenAI, chat: Rpc, fake_hubspot: FakeHubSpot, clock: MovableClock
 ) -> None:
-    """Deciding one card wakes Atlas in a new task; once it answers, the turn still waits on the
-    card the user hasn't decided, whichever task raised it."""
     fake_hubspot.crm.add(*MAYAS_RECORDS)
     hubspot = crm_cards.seed_pages(fake_hubspot)
     chat.call(
@@ -137,7 +128,6 @@ def test_a_turn_woken_by_one_of_two_cards_still_waits_on_the_other(
     [card] = [e["payload"]["card"] for e in events if e["type"] == "approval.request"]
     waiting = {"state": "waiting", "on": "card"}
     raised_in = _until(chat, session, waiting, _said(events, session))[-1]["turn_id"]
-    # A second card waiting beside it, as another of the chat's runs would leave it.
     with closing(db.connect()) as database:
         first = approvals.find_card(database, card["id"])
         assert first is not None
@@ -163,8 +153,6 @@ def test_a_turn_woken_by_one_of_two_cards_still_waits_on_the_other(
 
 
 def _left(rpc: Rpc, session: str, turn: Json) -> tuple[Json, Json]:
-    """The first turn state of `session` heard that says `turn`, and the first after it that says
-    something else. Both may arrive in one read when the turn leaves `turn` quickly."""
     said: list[Json] = []
     deadline = time.monotonic() + HANG_GUARD
     while True:
@@ -190,7 +178,6 @@ def test_a_stop_ends_the_turn_stopped(fake_openai: FakeOpenAI, chat: Rpc) -> Non
     chat.call("session.interrupt", {"session_id": session})
 
     said = _until(chat, session, {"state": "idle", "ended": "stopped"})
-    # A newer snapshot takes the place of one the socket hadn't written yet: stopping may be gone.
     assert {state["state"] for state in _turns(said)} <= {"stopping", "idle"}
 
 

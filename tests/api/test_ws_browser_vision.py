@@ -1,6 +1,4 @@
-"""Atlas looks at a picture of the page in front: LookAtPage, which its computerUse Subagent
-calls, shows the model one picture with the question, in a side call, and only the answer goes
-back into the run."""
+"""Atlas looks at a picture of the page in front."""
 
 import base64
 import io
@@ -24,14 +22,11 @@ from tests.fakes.side_calls import is_vision_call
 
 
 def page_picture(kind: str = "JPEG") -> str:
-    """A picture of the page, base64, saved as `kind` (a Pillow format name)."""
     saved = io.BytesIO()
     Image.new("RGB", (64, 40), (240, 240, 240)).save(saved, kind)
     return base64.b64encode(saved.getvalue()).decode()
 
 
-# The page in front, as the cloud computer's Chrome pictures it: a JPEG, base64, small enough that
-# it goes to the model as it is.
 JPEG = page_picture()
 QUESTION = "How many seats does the chart show for March?"
 ANSWER = "The chart shows 42 seats in March."
@@ -43,8 +38,6 @@ def looked(
     fake_cloud_computer: FakeCloudComputer,
     picture: str = JPEG,
 ) -> Called:
-    """A run that opens the pricing page, then looks at it (a picture saved as `picture`) with
-    QUESTION, in the chat's computerUse Subagent: its call, step and session."""
     name_cloud_computer()
     fake_cloud_computer.page(PRICING, title="Acme pricing", snapshot=PRICING_SNAPSHOT)
     fake_cloud_computer.picture = picture
@@ -72,7 +65,6 @@ def test_browser_vision_shows_the_model_one_picture_of_the_page_with_the_questio
             "type": "message",
             "role": "user",
             "content": [
-                # The picture has browser-use's numbered boxes; the answer can name one as [N].
                 {"type": "input_text", "text": NUMBERED + QUESTION},
                 {
                     "type": "input_image",
@@ -100,7 +92,6 @@ def test_the_picture_never_reaches_the_sessions_history_or_the_run(
 ) -> None:
     looked(fake_openai, rpc, fake_cloud_computer)
 
-    # The conversation the rep reads is the chat's; its Subagent's run is in the requests.
     [chat] = [task for task in rpc.call("task.list")["tasks"] if not task["parent_id"]]
     history = rpc.call("session.history", {"session_id": chat["session_id"]})
     assert JPEG not in json.dumps(history)

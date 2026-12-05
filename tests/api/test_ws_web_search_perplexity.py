@@ -22,13 +22,11 @@ PRICING = "https://acme.com/pricing"
 
 @pytest.fixture(autouse=True)
 def key(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The server holds a Tavily key, so chat offers the web tools."""
     monkeypatch.setenv(KEY_NAME, KEY)
 
 
 @pytest.fixture
 def fake_tavily(fake_perplexity: FakePerplexity) -> FakeTavily:
-    """Tavily with Perplexity's search beside it, as on a server holding both keys."""
     return FakeTavily(searcher=fake_perplexity.searcher())
 
 

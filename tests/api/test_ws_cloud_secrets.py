@@ -1,7 +1,4 @@
-"""The user's secrets for the cloud computer's commands, through the engine: Settings saves, lists
-(names only) and deletes them; every command carries every saved secret to the cloud computer; a
-secret a command prints reaches no model request and no stored row
-(docs/adr/2026-11-02-the-cloud-computers-commands-get-the-users-secrets.md)."""
+"""The user's secrets for the cloud computer's commands, through the engine."""
 
 import base64
 import json

@@ -1,8 +1,5 @@
-"""Each connected account's actions and their permission levels over /ws, and what each level does
-to a call: every action starts on, on Auto-review, drafts on; Off refuses saying the user switched
-it off; Needs approval keeps the change on its card; Always allow runs it with no card, but the
-floor keeps a meeting telling many people, and a purchase, on theirs. A money app's purchase and
-changes always ask, so their rows offer only On and Off."""
+"""Each connected account's actions and their permission levels over /ws, and what each level
+does to a call."""
 
 import json
 from typing import Any
@@ -76,8 +73,6 @@ def test_a_gmail_accounts_actions_each_start_on_and_on_auto_review(
     )
     search = _row(view, "SearchEmailThreads")
     assert (search["leveled"], search["makes_drafts"]) == (False, False)
-    # Saving a draft writes to the account, but nobody else sees it: it says so, and waits for
-    # no review.
     draft = _row(view, "SaveEmailDraft")
     assert (draft["effect"], draft["leveled"]) == ("drafts", False)
     assert [r["id"] for r in view["actions"] if r["makes_drafts"]] == ["SendEmail"]
@@ -157,7 +152,6 @@ def test_needs_approval_keeps_a_change_that_would_run_on_its_card(
 
 
 def _invite(fake_openai: FakeOpenAI, rpc: Rpc, guests: list[str]) -> list[Json]:
-    """A chat run in which the model books a meeting with `guests`: the run's events."""
     arguments = {
         "action": "create",
         "title": "Acme pricing",

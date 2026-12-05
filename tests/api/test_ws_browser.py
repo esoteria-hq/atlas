@@ -1,5 +1,5 @@
-"""Chat reads web pages on the rep's cloud computer: OpenUrl opens one, ReadPageElements
-reads the page in front again."""
+"""Chat reads web pages on the user's cloud computer: OpenUrl opens one, ReadPageElements reads
+the page in front again."""
 
 from atlas import paths
 from atlas.tools.untrusted import FROM_THE_WEB
@@ -25,7 +25,6 @@ PRICING_SNAPSHOT = (
 def test_chat_looks_at_the_browser_once_the_profile_names_its_cloud_computer(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    """Chat only looks; its computerUse Subagent drives the browser."""
     name_cloud_computer()
 
     offered = set(permitted_capabilities(fake_openai, rpc))
@@ -64,7 +63,6 @@ def test_browser_navigate_opens_the_page_on_the_cloud_computer_and_reads_it(
     assert request.path == "/browser/navigate"
     assert request.key == KEY
     assert request.body["url"] == PRICING
-    # The chat's computerUse Subagent drove it, asking in the chat's own session.
     chat = next(t for t in rpc.call("task.list")["tasks"] if not t["parent_id"])
     assert request.body["trigger"] == "job"
     assert request.body["session_id"] == chat["session_id"] != called.session_id
@@ -73,8 +71,6 @@ def test_browser_navigate_opens_the_page_on_the_cloud_computer_and_reads_it(
 def test_browser_navigate_can_open_the_page_in_a_new_tab(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    # Sweep prompt A14, 2026-10-21: asked for two sites in two tabs, Atlas had no way to open
-    # a second tab and said so.
     name_cloud_computer()
     fake_cloud_computer.page(PRICING, title="Acme pricing", snapshot=PRICING_SNAPSHOT)
 
@@ -96,7 +92,6 @@ def test_a_long_page_comes_back_as_its_start_and_end_and_is_saved_whole(
     result = run_tool(fake_openai, rpc, "OpenUrl", {"url": "https://acme.com/customers"}).result
 
     start, end = result["snapshot"].split("\n\n[… lines ")
-    # Whole lines only, so no element's number is cut in half.
     assert long_page.startswith(start + "\n")
     assert long_page.endswith(end.split(" are left out here …]\n\n")[1] + "\n")
     assert 11_000 < len(result["snapshot"]) <= 12_100
@@ -190,7 +185,6 @@ def test_the_prompt_puts_connections_before_the_browser_and_the_browser_before_t
 
     permitted_capabilities(fake_openai, rpc)
 
-    # v2's escalation order.
     prompt = prompt_sent(fake_openai.requests[0])
     assert (
         "Escalate in this order: context and files, connector, connector catalog, web, your "

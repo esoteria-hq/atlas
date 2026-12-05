@@ -33,7 +33,6 @@ def connected(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> str:
 def propose(
     fake_openai: FakeOpenAI, rpc: Rpc, arguments: Json, *, tool: str = "email_send"
 ) -> tuple[str, list[Json]]:
-    """A chat run in which the model calls `tool` once; the session and the run's events."""
     fake_openai.reply(ToolCall(tool, arguments, call_id="call-1"))
     fake_openai.reply("Done.")
     session_id = rpc.call("session.create")["session_id"]
@@ -67,8 +66,6 @@ def decide(rpc: Rpc, card: Json, decision: str, edits: Json | None = None) -> Js
 
 
 def updates_until_settled(rpc: Rpc) -> list[Json]:
-    """The approval.update events up to the one with a final status: one Atlas is still checking
-    (whether a stamped send went) isn't final yet."""
     updates: list[Json] = []
     while (
         not updates
@@ -127,7 +124,6 @@ def test_reply_uses_the_selected_account_and_original_thread(
 def test_a_reply_answers_the_newest_email_received_not_the_reps_draft_after_it(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
 ) -> None:
-    # Gmail's thread holds the rep's unsent draft as its newest message, labelled DRAFT.
     fake_google.mailbox(ACCOUNT).add(
         Mail("t9", "Priya Rao <priya@acme.com>", "Contract", text="Signed?"),
         Mail("t9", "Rowan <rowan@example.com>", "Re: Contract", to="", labels=("DRAFT",)),
@@ -180,8 +176,6 @@ def test_the_email_a_reply_answers_is_dated_on_the_users_clock(
 ) -> None:
     from atlas import config
 
-    # The draft's tool result shows the model this card, whose time it wrote as "07:41 UTC" to a
-    # user in Kolkata on 2026-11-03.
     config.save_rep_timezone("Asia/Kolkata")
     fake_google.mailbox(ACCOUNT).add(
         Mail(
@@ -203,7 +197,6 @@ def test_disconnected_account_cannot_send(
 ) -> None:
     rpc.call("connection.remove", {"connection_id": connected})
     propose(fake_openai, rpc, TO_PRIYA)
-    # No mailbox: the draft asks to connect one (Google or Microsoft here), and nothing is sent.
     assert "can connect" in tool_output(fake_openai)["message"]
     assert fake_google.sent(ACCOUNT) == []
 
@@ -225,7 +218,6 @@ def test_gmail_failing_on_its_own_side_may_have_sent_it(
     _, events = propose(fake_openai, rpc, TO_PRIYA)
     decide(rpc, card_of(events), "approve")
     settled = updates_until_settled(rpc)[-1]
-    # A 5xx came after Gmail took it: it may have gone, so the card says where to check.
     assert (settled["status"], settled["problem"]) == (
         "unknown",
         "Atlas can't tell whether it went: check your Sent folder.",
@@ -259,10 +251,8 @@ def test_draft_saves_without_sending(
     [draft] = fake_google.drafts(ACCOUNT)
     assert (draft.message["To"], draft.message["Subject"]) == ("priya@acme.com", "Contract")
     assert fake_google.sent(ACCOUNT) == []
-    # What Atlas did keeps it (live 2026-10-20 a saved draft left no record).
     [record] = rpc.call("trail.list", {"words": "draft", "limit": 5})["records"]
     assert record["text"] == "Saved a draft to priya@acme.com: Contract"
-    # Something Atlas wrote for the rep: never folded away as housekeeping.
     assert record["kind"] == "made"
 
 
@@ -284,7 +274,6 @@ def test_sent_action_receipt_is_in_task_history(
     from tests.api.action_decisions import commit
 
     done = commit(fake_openai, rpc, events)
-    # The turn that drafted it; Send then woke Atlas in a turn of its own.
     task = next(
         t
         for t in rpc.call("task.list", {"session_id": session})["tasks"]
@@ -348,7 +337,6 @@ def test_a_reply_card_shows_the_email_it_answers_and_opens_it_whole(
     assert answered["subject"] == "SaaStr Annual 2027"
     assert answered["preview"].startswith("Early-bird tickets end Friday")
 
-    # Whole, its pictures left out until asked, and nothing of it runs.
     whole = rpc.call("approval.original", {"approval_id": card["id"]})
     assert "Early-bird tickets end <b>Friday</b>" in whole["page"]
     assert "<script>" not in whole["page"]
@@ -371,7 +359,6 @@ def test_a_reply_card_shows_the_email_it_answers_and_opens_it_whole(
     )
     shown = rpc.call("approval.original", {"approval_id": card["id"], "pictures": True})
     assert f"data:image/png;base64,{base64.b64encode(banner).decode()}" in shown["page"]
-    # An address inside a private network is never fetched.
     assert asked == ["https://cdn.saastr.example/banner.png"]
     assert shown["pictures_left_out"] == 1
 
@@ -394,7 +381,6 @@ def test_a_reply_card_reads_its_whole_thread_each_message_without_what_it_quotes
     assert [m["mine"] for m in listed] == [False, True, False, True, False, False]
     assert listed[0]["preview"].startswith("Hi Rowan, Our security team")
 
-    # The newest answers the first, which it quotes under it: folded away until asked.
     newest = rpc.call("approval.original", {"approval_id": card["id"]})
     assert "can Raj join" in newest["page"]
     assert "Our security team" not in newest["page"]
@@ -419,7 +405,6 @@ def test_their_email_shows_its_logo_and_its_links_open_in_the_browser(
 
     shown = rpc.call("approval.original", {"approval_id": card["id"]})
     page = shown["page"]
-    # The signature's logo comes with the email: in the page from the start, as data.
     assert "cid:" not in page
     assert "data:image/png;base64," in page
     assert shown["pictures_left_out"] == 0
@@ -463,7 +448,6 @@ def test_a_card_leads_with_the_heading_atlas_wrote_of_what_it_does_and_why(
     card = card_of(events)
 
     assert card["heading"] == "Send Priya the $30k pilot to sign"
-    # The heading is the card's, never the email's.
     assert "heading" not in json.dumps(card["email"])
     stored = rpc.call("session.history", {"session_id": card["session_id"]})
     assert "Send Priya the $30k pilot to sign" in json.dumps(stored)
@@ -497,7 +481,6 @@ def test_a_reply_without_a_heading_says_whom_it_answers(
 def test_a_follow_up_on_the_users_own_email_names_whom_it_goes_to(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
 ) -> None:
-    # The user sent Priya a quote and she never answered: the thread's only email is their own.
     fake_google.mailbox(ACCOUNT).add(
         Mail(
             "t4",
@@ -516,7 +499,6 @@ def test_a_follow_up_on_the_users_own_email_names_whom_it_goes_to(
     card = card_of(events)
 
     assert card["email"]["replying_to"]["sender"] == ACCOUNT
-    # The card says it follows up on the user's own email, not that it replies to them (ESO-287).
     assert card["email"]["replying_to"]["mine"] is True
     assert card["heading"] == card["row_title"] == "Reply to Priya Shah"
 

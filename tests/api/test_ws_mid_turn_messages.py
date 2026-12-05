@@ -25,7 +25,6 @@ def send(content: str, **more: object) -> ToolCall:
 
 
 def user_words(request: Json) -> list[str]:
-    """Each user message the model read, as its text (a message with pictures carries parts)."""
     said: list[str] = []
     for item in conversation(request):
         if item.get("role") != "user":
@@ -77,8 +76,6 @@ def test_three_quick_messages_mid_turn_all_reach_it_in_the_order_sent(
         words = " ".join(user_words(body))
         return all(text in words for text in sent)
 
-    # The turn's call waits mid-reply until the run has all three; nothing cuts it short, so it
-    # finishes and the run reads the three before its next call.
     waiting = Hold()
     fake_openai.fallback_reply(
         "Looking ",
@@ -92,7 +89,6 @@ def test_three_quick_messages_mid_turn_all_reach_it_in_the_order_sent(
     rpc.call("prompt.submit", {"session_id": session, "text": "What's new?"})
     waiting.wait_reached()
 
-    # The first carries a picture, which takes the engine longest to prepare.
     before = handed.count
     ids = [
         rpc.send("prompt.submit", {"session_id": session, "text": sent[0], "file_ids": [card]}),
@@ -114,7 +110,6 @@ def test_three_quick_messages_mid_turn_all_reach_it_in_the_order_sent(
         len(said) - 1,
     ]
     assert card in said[-3]
-    # The call the three waited for finished, and the model reads its words.
     told = [
         (item.get("role"), item.get("content")) for item in conversation(fake_openai.requests[-1])
     ]
@@ -134,8 +129,6 @@ def test_a_message_still_preparing_its_picture_as_the_turn_ends_starts_the_next_
 
     hold = Hold()
     fake_openai.reply(hold, send("Acme renews in March.", end_turn=True))
-    # The next turn's call waits mid-reply until the run has the later message, then finishes, and
-    # the run reads the later message before its next call.
     waiting = Hold()
     fake_openai.fallback_reply(
         "Looking ",
@@ -170,7 +163,6 @@ def test_a_message_still_preparing_its_picture_as_the_turn_ends_starts_the_next_
     second = rpc.send("prompt.submit", {"session_id": session, "text": "And Globex?"})
     prepare.set()
 
-    # The turn ended before it read the first: it starts the next turn, which the later joins.
     started = rpc.answer(first)
     assert handed.wait_for(before + 1), "the next turn was never handed the later message"
     waiting.release()
@@ -215,7 +207,6 @@ def test_words_answering_a_message_taken_after_an_end_turn_send_reach_the_user(
 def test_a_message_sent_while_atlas_works_is_acknowledged_first_then_the_work_carries_on(
     fake_openai: FakeOpenAI, rpc: Rpc, handed: Handed
 ) -> None:
-    # v2's "How a turn works": a ping while Atlas works opens with a short SendToUser.
     hold = Hold()
     fake_openai.reply(
         send("Checking Acme now."), ToolCall("SearchPastChats", {"query": "Acme"}), hold
@@ -228,8 +219,6 @@ def test_a_message_sent_while_atlas_works_is_acknowledged_first_then_the_work_ca
     rpc.call("prompt.submit", {"session_id": session, "text": "When does Acme renew?"})
     hold.wait_reached()
 
-    # Sent while the model's call is still held: the run takes it once that call and its search
-    # have finished.
     answer = correct_while_held(rpc, session, "Check Globex too", hold, handed)
     events = rpc.events_until_complete(session_id=session)
 
@@ -241,7 +230,6 @@ def test_a_message_sent_while_atlas_works_is_acknowledged_first_then_the_work_ca
         for event in events
         if event["type"] in {"message.sent", "message.complete"}
     ]
-    # The acknowledgement goes out first, then the work it names, then the answer.
     assert shown[-3:] == [
         ("message.sent", "Got it, adding Globex."),
         ("message.sent", "Acme renews in March and Globex in May."),

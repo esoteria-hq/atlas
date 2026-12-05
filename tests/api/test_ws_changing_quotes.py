@@ -1,8 +1,4 @@
-"""A Sales quote changed, and a quote gone stale, over /ws: Change in words ("make it 200 people")
-revises a waiting Quote card into a new revision the engine prices afresh, the model giving only
-the plan; a quote a day old, or one priced before the price list changed, has gone stale, so Pay
-is held back with that reason and refused, and the card says so as it happens; Change in words
-renews a stale quote at today's prices. A revision is still paid only by a click."""
+"""A Sales quote changed, and a quote gone stale, over /ws."""
 
 import json
 from datetime import timedelta
@@ -31,7 +27,6 @@ from tests.fakes.side_calls import revised_draft
 
 QUOTE = {"who": "The 25 people you listed", "lines": [{"step": "work_emails", "most": 25}]}
 ASK = "Find the work emails of the 25 heads of sales I listed."
-# The quote's plan as Change in words shows it to the model: who, and how many at most each step.
 PLAN = {
     "who": "The 25 people you listed",
     "companies": 0,
@@ -52,13 +47,11 @@ PRICES_CHANGED = (
 
 @pytest.fixture(autouse=True)
 def switched_on(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The server holds Esoteria's Blitz key and its price list."""
     monkeypatch.setenv(KEY_NAME, KEY)
     price_list()
 
 
 def prices_change(rep_price: str, dated: str = "2026-10-09") -> None:
-    """The server's price list gains a newer price for a Blitz result, from `dated`."""
     paths.config_file().write_text(
         "price_list:\n"
         "  blitz_result:\n"
@@ -99,7 +92,6 @@ def test_change_in_words_revises_the_quote_priced_afresh_by_the_engine(
 
     asked = json.loads(conversation(fake_openai.side_requests[-1])[-1]["content"])
     assert asked["draft"] == PLAN
-    # Atlas priced it again: a Quote card takes no edits.
     assert (revised["status"], revised["edited"], revised["click_only"]) == ("pending", False, True)
     assert revised["summary"] == "Find work emails, up to 200"
     assert revised["quote"] == {
@@ -130,7 +122,6 @@ def test_change_in_words_revises_the_quote_priced_afresh_by_the_engine(
 
 
 def pay_refused(rpc: Rpc, card: Json) -> str:
-    """Why Pay and start was refused; nothing was set aside."""
     with pytest.raises(RpcError) as refused:
         decide(rpc, card, "approve")
     assert rpc.call("balance.read")["held_micro_usd"] == 0
@@ -176,7 +167,6 @@ def test_a_newer_price_not_yet_in_effect_leaves_the_quote_payable(
 
 
 def next_update_of(rpc: Rpc, card_id: str) -> Json:
-    """The card the next approval.update for `card_id` carries."""
     while True:
         event = rpc.event()
         card = event["payload"].get("card") if event["type"] == "approval.update" else None
@@ -185,8 +175,6 @@ def next_update_of(rpc: Rpc, card_id: str) -> Json:
 
 
 def next_held_back_of(rpc: Rpc, card_id: str, other_than: str | None) -> str | None:
-    """Why the next approval.update for `card_id` that says something else holds Pay back: the
-    engine's own pass may yet repeat what the card last said."""
     while (held := next_update_of(rpc, card_id)["quote"]["held_back"]) == other_than:
         pass
     return held
@@ -209,10 +197,6 @@ def test_a_waiting_quote_says_it_has_gone_stale_as_it_happens(
 
 
 def test_a_message_after_the_quote_leaves_it_payable(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
-    """Live 2026-11-03 "yes, pay it" in the chat after the quote stopped its Pay and start ("This
-    card's task was stopped or changed") while Atlas said to press it: a new message decides
-    nothing about the quote waiting on the card, which still pays as shown
-    (`.scratch/ci-runs-per-pr/issues/20-a-message-keeps-a-waiting-card.md`)."""
     session_id, _ = propose(fake_openai, rpc, QUOTE, ASK)
     fake_openai.reply("Press Pay and start on the card when you're ready.")
     rpc.submit(session_id, "yes, pay it")
@@ -269,7 +253,6 @@ def test_a_fresh_quote_the_words_dont_change_says_so(fake_openai: FakeOpenAI, rp
             {**PLAN, "work_emails": 0, "research_and_writing": 25},
             "Research and writing is free, so it needs no quote: quote the steps Atlas looks up.",
         ),
-        # A figure the model writes never reaches a quote.
         (
             {**PLAN, "work_emails": 200, "price_each": 1},
             "Atlas couldn't make that change. The draft is as it was: try saying it another way.",

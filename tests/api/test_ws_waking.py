@@ -1,6 +1,4 @@
-"""A sleeping cloud computer wakes when Atlas's computerUse Subagent needs it: the machine broker
-starts it, the chat's orb hears "starting" then "ready", and a cloud computer that can't wake
-(out of hours, unavailable) says why. Stop ends a wait for it at once."""
+"""A sleeping cloud computer wakes when Atlas's computerUse Subagent needs it."""
 
 import time
 
@@ -46,7 +44,6 @@ def named(fake_cloud_computer: FakeCloudComputer) -> None:
 
 
 def open_pricing(fake_openai: FakeOpenAI, rpc: Rpc) -> list[Json]:
-    """The chat's computerUse Subagent opens Acme's pricing; what the chat heard."""
     return browse_heard(
         fake_openai,
         rpc,
@@ -56,7 +53,6 @@ def open_pricing(fake_openai: FakeOpenAI, rpc: Rpc) -> list[Json]:
 
 
 def step_of(rpc: Rpc) -> Json:
-    """The computerUse Subagent's first step, as the Task panel shows it, and whether it worked."""
     step = subagent_steps(rpc)[0]
     return {
         **step,
@@ -149,7 +145,7 @@ def test_a_cloud_computer_that_fell_asleep_meanwhile_is_woken_and_asked_again(
     open_pricing(fake_openai, rpc)
 
     assert step_of(rpc)["ok"] is True
-    assert fake_cloud_computer.broker.wakes == 3  # at first, then again once it didn't answer
+    assert fake_cloud_computer.broker.wakes == 3
     assert fake_cloud_computer.paths() == ["/browser/navigate"]
 
 
@@ -170,7 +166,6 @@ def test_stop_ends_a_wait_for_the_cloud_computer_to_wake(
     rpc.call("prompt.submit", {"session_id": session_id, "text": "Open Acme's pricing"})
     fake_cloud_computer.wait_hold.wait_reached()
 
-    # The chat's turn has ended; its Stop stops the Subagent still waiting.
     rpc.call("session.interrupt", {"session_id": session_id})
 
     deadline = time.monotonic() + HANG_GUARD

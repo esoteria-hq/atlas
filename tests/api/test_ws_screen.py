@@ -1,6 +1,4 @@
-"""The Screen through the engine: `screen.open` asks the rep's cloud computer for a ticket, and the
-desktop's `/screen` socket (the rep's own token, through the gateway) is relayed both ways to the
-cloud computer's Screen with that ticket."""
+"""The Screen through the engine."""
 
 import pytest
 from fastapi.testclient import TestClient

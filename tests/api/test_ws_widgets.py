@@ -1,8 +1,5 @@
-"""A question in a chat is a SendToUser widget: one question with its options, the last thing Atlas
-sends, and it ends the turn. The user's pick (read as the option's value) or their own words come
-as their next message; a dismissed widget is a decline, and one that goes when the user moves on
-is dismissed by their next message (docs/adr/2026-11-02-a-question-goes-last-and-ends-the-turn.md).
-"""
+"""A question in a chat is a SendToUser widget: one question with its options, the last thing
+Atlas sends, and it ends the turn."""
 
 import json
 from typing import Any
@@ -30,7 +27,6 @@ def send(content: str, **more: Any) -> ToolCall:
 
 
 def asked(rpc: Rpc, fake: FakeOpenAI, **more: Any) -> tuple[str, str, list[Json]]:
-    """A chat whose turn ended on the widget: its session, its task and the turn's events."""
     fake.reply(send("I found the product story, but no target segment."), widget(**more))
     session = rpc.call("session.create")["session_id"]
     events = rpc.submit(session, "Run outreach for me")
@@ -71,11 +67,9 @@ def test_a_widget_shows_as_a_question_card_and_ends_the_turn(
             "presentation": "widget",
         }
     ]
-    # The words before it are a message; the widget is no bubble of its own.
     assert [e["payload"]["content"] for e in events if e["type"] == "message.sent"] == [
         "I found the product story, but no target segment."
     ]
-    # It ended the turn: one model call, and the task waits on the user's answer.
     assert len(fake_openai.requests) == 1
     [view] = rpc.call("task.list", {"task_id": task})["tasks"]
     assert (view["status"], view["wait_reason"]) == ("waiting", "answer")

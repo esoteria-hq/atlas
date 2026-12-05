@@ -183,9 +183,6 @@ def test_a_message_to_a_person_goes_in_the_dm_the_rep_has_with_them(
 def test_allowing_a_new_dms_people_still_covers_that_dm_once_it_is_open(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_slack: FakeSlack, people: list[str]
 ) -> None:
-    """Review of PR #475: Allow these recipients on the first message to Priya saved the rule for
-    her member id, and that message opened the DM, so the next card, naming the DM's id, read as
-    a conversation no rule covered: the user's yes stopped applying once it was used."""
     _, first = propose(fake_openai, rpc, {"people": people, "text": "Thursday works."})
     rpc.call("approval.save_send_rule", {"approval_id": card_of(first)["id"]})
     assert len(fake_slack.calls("conversations.open")) == 1
@@ -207,7 +204,6 @@ def test_a_dm_answers_the_newest_message_atlas_heard_from_the_other_person_not_t
         [account] = [c.id for c in connections.list_connections(database) if c.provider == "slack"]
         for ts, from_user in (("1791554400.000100", False), ("1791554500.000100", False)):
             _heard(database, account, f"D0PRIYA:{ts}", from_user=from_user)
-        # The user's own message after them, as a send of Atlas's own reads once it went.
         _heard(database, account, "D0PRIYA:1791554600.000100", from_user=True)
 
     _, _events = propose(fake_openai, rpc, {"people": ["Priya Rao"], "text": "Thanks!"})
@@ -227,7 +223,6 @@ def test_a_dm_answers_the_newest_message_by_its_own_time_not_an_edit_heard_after
         [account] = [c.id for c in connections.list_connections(database) if c.provider == "slack"]
         _heard(database, account, "D0PRIYA:1791554400.000100", from_user=False)
         _heard(database, account, "D0PRIYA:1791554500.000100", from_user=False)
-        # Priya edits her first message, heard last.
         _heard(
             database,
             account,
@@ -267,8 +262,6 @@ def _heard(
     heard_at: float | None = None,
     subtype: str | None = None,
 ) -> None:
-    """A Slack message's change Atlas was told of in `resource`, its conversation and ts, when
-    Slack said so (`heard_at`, else its ts)."""
     channel, ts = resource.split(":")
     at = heard_at or float(ts)
     observations.receive(
@@ -389,7 +382,6 @@ PRIYA_AT_ACME = SlackMember("U0PRIYAA", "priya@acme.com", real_name="Priya Rao",
 
 @pytest.fixture
 def acme(rpc: Rpc, browser: TestClient, fake_slack: FakeSlack) -> None:
-    """Rowan is also a guest in Acme's own workspace, connected second."""
     connect_slack(rpc, browser, fake_slack, ACME, ROWAN_AT_ACME)
     fake_slack.content(ACME).add(
         PRIYA_AT_ACME,

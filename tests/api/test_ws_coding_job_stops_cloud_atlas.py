@@ -1,6 +1,6 @@
 """Every way a coding job's task stops ends Atlas's own coding agent's job on the cloud computer:
-the chat's Stop, the card's Stop, "stop" in words, the task's Stop and the engine's own (recovery).
-The cloud computer is told to cancel the job directly (`/coding/cancel`), as its own task, once."""
+the chat's Stop, the card's Stop, "stop" in words, the task's Stop and the engine's own
+(recovery)."""
 
 import pytest
 from fastapi.testclient import TestClient

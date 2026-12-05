@@ -25,7 +25,6 @@ def test_atlas_is_told_when_to_use_subagents_and_how_to_hand_work_off(
     rpc.submit(rpc.call("session.create")["session_id"], "Hi")
 
     request = fake_openai.requests[-1]
-    # v2's "Delegating and multitasking", and its Subagent types block.
     for rule in (
         "## Delegating and multitasking",
         "if an ask would take more than two rounds of tool calls, it must go to an executor",
@@ -37,20 +36,14 @@ def test_atlas_is_told_when_to_use_subagents_and_how_to_hand_work_off(
         "\n- executor: Your workhorse: a background Subagent",
         "Reuse or resume an idle executor for new work in the same workstream",
         "four is a soft maximum",
-        # The executor line: it reports to Atlas.
         "cannot talk to the user; it reports its result back to you, and you deliver it.",
-        # What knowledgeWork makes, and that document work goes to it.
         "Send document and deck work here, not to executor.",
-        # A blocked helper's report is the answer (`delegating_prompt`, issue 60).
         "When a Subagent reports it was blocked or failed, that is the answer",
-        # The Nike chat (2026-11-09 10:09): asked "what's happening?", Atlas started a "no-op"
-        # helper to check on its research.
         "when the user asks how the work is going (answer from it what each worker has done",
         "never start a Subagent to check on another",
     ):
         assert rule in prompt_sent(request), rule
     spawn = next(t for t in request["tools"] if t["name"] == "Task")
-    # The `Task` description; a chat lists the types once, in its block.
     for rule in (
         "It cannot see this conversation or the user. Its prompt must be self-contained",
         "Its final message comes back to you, not the user. Trust it.",
@@ -60,7 +53,6 @@ def test_atlas_is_told_when_to_use_subagents_and_how_to_hand_work_off(
     ):
         assert rule in spawn["description"], rule
     assert "four is a soft maximum" not in spawn["description"]
-    # The arguments.
     assert set(spawn["parameters"]["properties"]) >= {
         *("description", "prompt", "subagent_type", "resume", "run_in_background"),
         *("file_attachments", "readonly"),
@@ -78,7 +70,6 @@ def test_each_subagent_is_told_to_report_rather_than_act_or_ask(
         when=_parent,
     )
     fake_openai.reply("A subagent is researching Acme.", when=_parent)
-    # The Subagent answers once Atlas's turn has ended, so its report wakes a turn of its own.
     answered = Hold()
     fake_openai.reply(answered, "Acme sells widgets.", when=_child)
     fake_openai.reply("Acme sells widgets.", when=_parent)
@@ -88,7 +79,6 @@ def test_each_subagent_is_told_to_report_rather_than_act_or_ask(
     rpc.events_until_complete(session_id=session)
 
     told = prompt_sent(next(r for r in fake_openai.requests if _child(r)))
-    # The executor prompt word for word, and none of the main instructions.
     assert told.startswith("You are Atlas running as the executor Subagent.\n")
     for section in (
         "Only that final assistant message is relayed back to the parent agent as your result",
@@ -105,13 +95,11 @@ def test_each_subagent_is_told_to_report_rather_than_act_or_ask(
         "speak as them and never refer to them in the third person",
         "## Time",
         "## Your cloud computer",
-        # This profile has no cloud computer, so the helper is told it has none.
         "This Atlas has no cloud computer yet",
         "Your assignment: Research Acme",
         "Where this comes from: The user asked:",
     ):
         assert section in told, section
-    # A Subagent isn't told what it can't change: it lacks the tools.
     assert "You cannot change memory" not in told
     assert outside_words(told) == []
     main = prompt_sent(next(r for r in fake_openai.requests if _parent(r)))
@@ -120,7 +108,6 @@ def test_each_subagent_is_told_to_report_rather_than_act_or_ask(
 
 
 def _told(body: Json, note: str) -> bool:
-    """Whether `body`'s conversation carries `note`."""
     return note in json.dumps(body["input"])
 
 
@@ -140,7 +127,6 @@ def test_past_two_rounds_of_its_own_atlas_is_told_once_to_hand_the_rest_off(
 
     calls = [body for body in fake_openai.requests if _parent(body)]
     told = [_told(body, DELEGATE_NOW) for body in calls]
-    # Told after its second round, on that round's result, which every later call still carries.
     assert told == [False, False, True, True]
     assert json.dumps(calls[-1]["input"]).count(DELEGATE_NOW) == 1
 
@@ -152,7 +138,6 @@ def test_once_a_subagent_is_doing_the_work_atlas_is_told_not_to_do_it_too(
     fake_openai.reply(_read("one"), when=_parent)
     fake_openai.reply(ToolCall("Task", start), when=_parent)
     fake_openai.reply("I'm on it.", when=_parent)
-    # The Subagent answers once Atlas's turn has ended, so its report wakes a turn of its own.
     answered = Hold()
     fake_openai.reply(answered, "Acme is fine.", when=_child)
     fake_openai.fallback_reply("Acme is fine.", when=_parent)
@@ -169,6 +154,4 @@ def test_once_a_subagent_is_doing_the_work_atlas_is_told_not_to_do_it_too(
 
 
 def test_the_hand_off_note_asks_for_one_holding_line() -> None:
-    # "After dispatching, tell the user you started", once: a turn that already said it
-    # is on it doesn't send a second holding message.
     assert "If you haven't told the user this turn that you're on it" in HANDED_OFF

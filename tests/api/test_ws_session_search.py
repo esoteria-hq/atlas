@@ -1,4 +1,4 @@
-"""Searching the rep's sessions over /ws: matching chat sessions, best first, with snippets."""
+"""Searching the user's sessions over /ws: matching chat sessions, best first, with snippets."""
 
 from contextlib import closing
 from typing import Any
@@ -25,7 +25,6 @@ def _search(rpc: Rpc, query: str) -> list[dict[str, Any]]:
 
 
 def _marked(snippet: list[dict[str, Any]]) -> str:
-    """The snippet with its matches in brackets."""
     return "".join(f"[{part['text']}]" if part["match"] else part["text"] for part in snippet)
 
 
@@ -43,7 +42,6 @@ def test_search_returns_matching_chat_sessions_best_match_first_each_with_a_snip
 
     found = rpc.call("session.search", {"query": "acme renewal"})["sessions"]
 
-    # Not named yet (no model name has landed): no title, found by its first message.
     assert [(hit["id"], hit["title"], hit["preview"]) for hit in found] == [
         (acme, "", "How is the Acme renewal going?"),
         (globex, "", "Draft the Globex follow-up"),
@@ -110,7 +108,6 @@ def test_tool_output_is_searched_in_its_first_8k_characters_only(
     session_id = _new_session(fake_openai, rpc, "Look up our deals", "Here they are.")
     output = "Initech: stage Contract Sent. " + "x" * 8_200 + " Umbrella: stage Lost."
     with closing(connect()) as db:
-        # A result no chat tool can produce yet: no tool's output is over 8K characters so far.
         tool_result = Message("tool", output, tool_call_id="call-1", tool_name="crm_deals")
         add_message(db, session_id, tool_result, now=NOW)
 

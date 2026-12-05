@@ -1,6 +1,4 @@
-"""Memory in the system prompt over /ws: the USER.md and MEMORY.md blocks, each labelled as
-background about the user and not instructions, frozen when a session starts, and memory changed
-since then in the Task note."""
+"""Memory in the system prompt over /ws."""
 
 import json
 from pathlib import Path
@@ -36,7 +34,6 @@ MEMORY_GUIDANCE = (
 
 
 def new_session_prompt(fake_openai: FakeOpenAI, rpc: Rpc) -> str:
-    """Send one message in a new session and return the system prompt OpenAI received."""
     fake_openai.reply("Hello")
     rpc.submit(rpc.call("session.create")["session_id"], "Hi")
     return prompt_sent(fake_openai.requests[-1]).split(TASK_CONTEXT_MARKER)[0]
@@ -69,7 +66,6 @@ def test_a_memory_write_reaches_the_next_call_without_changing_the_frozen_prefix
     )
     assert "Covers the Nordics." not in first
     assert after_the_write == first and later_run == first
-    # The call after the write reads it in the memory step's result; the next run's note has it.
     assert "Covers the Nordics." in str(fake_openai.requests[1]["input"])
     assert CHANGED in task_note(fake_openai.requests[2])
     assert "Covers the Nordics." in task_note(fake_openai.requests[2])
@@ -126,7 +122,6 @@ def test_the_memory_section_keeps_its_wording_and_names_no_skill_writing(
 ) -> None:
     prompt = discussion_prompt(fake_openai, rpc).split(TASK_CONTEXT_MARKER)[0]
     memory = prompt.split("# Where things go\n", 1)[1].split("\n\n#", 1)[0]
-    # The wording, written once in chat_sections and read here word for word.
     from atlas.harness import chat_sections as v2
 
     for rule in (
@@ -201,7 +196,6 @@ def test_another_session_sees_a_correction_and_final_removal_without_old_overrid
 
 
 def later_turn(fake_openai: FakeOpenAI, rpc: Rpc, session_id: str, said: str) -> dict[str, Any]:
-    """One more turn of the chat; the request its run sent."""
     fake_openai.reply("Ok.")
     rpc.submit(session_id, said)
     return fake_openai.requests[-1]
@@ -222,7 +216,6 @@ def test_memory_changed_since_the_chat_began_is_told_once_not_on_every_turn(
     assert "- Pricing starts at $40 a seat." in task_note(told)
     assert CHANGED not in task_note(last)
     assert json.dumps(last["input"], ensure_ascii=False).count(CHANGED) == 1
-    # A later change is told again, as memory stands then.
     MemoryStore().add("memory", "Drafts under 120 words.", "Preferences")
     again = task_note(later_turn(fake_openai, rpc, session_id, "Four"))
     assert "- Pricing starts at $40 a seat." in again and "- Drafts under 120 words." in again
@@ -262,7 +255,6 @@ def test_a_chat_told_a_line_in_a_task_note_no_longer_reads_it_once_forgotten(
     assert f"- {PRIYA}" in task_note(shown)
     sent = json.dumps(after["input"], ensure_ascii=False)
     assert "Lisbon" not in sent
-    # The rest of the note it was told stays, and the store is told again as it is now.
     assert sent.count("- Drafts under 120 words.") == 2
     assert "- Drafts under 120 words." in task_note(after)
 
@@ -270,7 +262,6 @@ def test_a_chat_told_a_line_in_a_task_note_no_longer_reads_it_once_forgotten(
 def test_a_chat_is_never_told_its_own_instructions_were_forgotten(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # The chat's instructions have a heading in these words; memory never held them in this chat.
     rpc.call("memory.add_line", {"file": "preferences", "text": UNASKED})
     assert rpc.call("memory.forget", {"text": UNASKED})["still_in"] == []
 
@@ -285,8 +276,6 @@ def test_a_chat_is_never_told_its_own_instructions_were_forgotten(
 def test_a_subagent_whose_prompt_holds_no_memory_is_never_handed_it_as_changed(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # A Subagent's prompt carries no memory (subagent_prompt): memory that's simply there isn't
-    # news to it, so its Task note never brings USER.md and MEMORY.md as "changed".
     MemoryStore().add("user", "Covers the Nordics.", "Notes")
     research = {"subagent_type": "executor", "description": "Acme", "prompt": "Research Acme"}
     fake_openai.reply(ToolCall("Task", research))

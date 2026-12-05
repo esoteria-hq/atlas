@@ -1,14 +1,6 @@
 """A chat that sent a progress update, kept working and wrote its result as plain words is told
-once that nobody saw them, and sends the result; words it still ends on are
-sent for it, so a result is never lost
-(docs/adr/2026-11-07-an-undelivered-result-is-reminded-once.md). A click on a
-chat card that wakes Atlas, which then writes its reply as plain words, is told the same way.
-Words written straight after a message are told too, and so are words a turn ends on while its
-helpers work; after those reminders only a send reaches the user, so a correction does and a
-waiting line or a closing note doesn't
-(docs/adr/2026-11-11-a-chat-tells-every-update-and-never-narrates-a-wait.md). A run a helper's
-report woke is told too, whether or not it sent anything, and after that only its send reaches the
-user (docs/adr/2026-11-16-a-woken-runs-words-reach-the-user-only-through-send-to-user.md)."""
+once that nobody saw them, and sends the result; words it still ends on are sent for it, so a
+result is never lost (docs/adr/2026-11-07-an-undelivered-result-is-reminded-once.md)."""
 
 import json
 import time
@@ -67,7 +59,6 @@ OPEN_ITEMS = ToolCall(
 def test_a_result_written_as_words_after_a_progress_update_is_sent_once_reminded(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # E011: the teaser went beside an Open items write, the scores as plain words after it.
     fake_openai.reply(send("Two of the four deals have real movement."), OPEN_ITEMS, when=_chat)
     fake_openai.reply(SCORES, when=_chat)
     fake_openai.reply(send(SCORES, end_turn=True), when=_chat)
@@ -131,7 +122,6 @@ DELETED = "Done: Sam Cole's page is gone from your Rolodex."
 
 
 def _woken_reply(rpc: Rpc, session: str) -> list[Json]:
-    """Every event until the woken run's reply in `session` completes."""
     events: list[Json] = []
     deadline = time.monotonic() + HANG_GUARD
     while time.monotonic() < deadline:
@@ -145,8 +135,6 @@ def _woken_reply(rpc: Rpc, session: str) -> list[Json]:
 def test_a_cards_wake_that_writes_its_reply_as_words_is_reminded_and_sends_it(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # L-03 (run 2026-11-07-15-44-33-60327): woken by Allow on a Rolodex delete, Atlas wrote
-    # "Done — Sam Cole's page is gone…" as plain words, delivered only by the fallback.
     write([Change("people/sam-cole.md", SAM)], by="atlas", why="reading")
     forget = {
         "action": "forget",
@@ -175,8 +163,6 @@ def test_a_cards_wake_that_writes_its_reply_as_words_is_reminded_and_sends_it(
     assert read("people/sam-cole.md") is None
 
 
-# The F1 chat (run 72d03f1c, 2026-11-07): the race time went out without end_turn, then the
-# correction was written as plain words straight after it, with no work between.
 FIRST_TIME = "It's the São Paulo Grand Prix: lights out at 5:00 PM IST today."
 CORRECTION = "Quick correction on that time: lights out is 2:00 PM local, which is 22:30 IST."
 
@@ -258,9 +244,6 @@ def _waits_on_helpers(rpc: Rpc, session: str) -> bool:
 def test_a_turn_that_ends_on_its_helpers_says_nothing_about_waiting(
     fake_openai: FakeOpenAI, rpc: Rpc, looked_up: bool, then: str
 ) -> None:
-    # The Nike chat (2026-11-09 10:05) and the live server's research chat: told their words
-    # reached nobody, Atlas wrote "Waiting on the price research — nothing to report yet." and
-    # "Waiting on the research run to come back.", and each went out.
     researching = Hold()
     fake_openai.reply(researching, FOUND, when=_child)
     fake_openai.reply(send(STARTED), RESEARCH, when=_parent)
@@ -284,7 +267,6 @@ def test_a_turn_that_ends_on_its_helpers_says_nothing_about_waiting(
 
 
 def _started(rpc: Rpc, fake_openai: FakeOpenAI, researching: Hold) -> str:
-    """A chat whose turn started Acme's research, told the user and ended on it."""
     fake_openai.reply(researching, FOUND, when=_child)
     fake_openai.reply(send(STARTED), RESEARCH, when=_parent)
     fake_openai.reply(send("I'll send it once it's in.", end_turn=True), when=_parent)
@@ -296,7 +278,6 @@ def _started(rpc: Rpc, fake_openai: FakeOpenAI, researching: Hold) -> str:
 def test_a_result_a_wake_wrote_as_words_is_reminded_and_sent_once(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # The Nike chat's answer came as plain words in the run its helper's report woke.
     researching = Hold()
     session = _started(rpc, fake_openai, researching)
     asked = len(fake_openai.requests)
@@ -320,8 +301,6 @@ STAYS_QUIET = "Nothing further to add, so I'll stay quiet."
 def test_a_note_a_woken_run_writes_to_itself_never_reaches_the_user(
     fake_openai: FakeOpenAI, rpc: Rpc, then: str
 ) -> None:
-    # Verify runs 2026-11-16-10-22-33-50641 and 2026-11-11-05-58-10-22847: the run a helper's
-    # report woke wrote it would stay quiet, and the user saw it.
     researching = Hold()
     session = _started(rpc, fake_openai, researching)
     fake_openai.reply(STAYS_QUIET, when=_parent)
@@ -334,13 +313,7 @@ def test_a_note_a_woken_run_writes_to_itself_never_reaches_the_user(
     assert _every_message(rpc, session) == [STARTED, "I'll send it once it's in."]
 
 
-# Words a turn ends on while its helpers work stay private only when nothing but the helpers came
-# after its latest message: an answer from other work, an answer to a message the user sent into
-# the run, a correction, and a woken run's result sent once it is told all still reach the user.
-
-
 def _ends_the_wait(fake_openai: FakeOpenAI, rpc: Rpc, session: str, researching: Hold) -> None:
-    """Let the held research finish and its report wake the chat, which sends it."""
     fake_openai.fallback_reply(send(FOUND, end_turn=True), when=_parent)
     researching.release()
     _woken_reply(rpc, session)

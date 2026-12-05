@@ -25,8 +25,6 @@ PAGE = "<!doctype html><html><body><div id='contact'></div></body></html>"
 
 
 class AppServer(Server):
-    """The CRM server, its find_contact showing its answers in an MCP App."""
-
     def __init__(self) -> None:
         super().__init__()
         self.tools[0]["_meta"] = {"ui": {"resourceUri": APP}}
@@ -93,7 +91,6 @@ def _effect(fake: FakeOpenAI, kind: str) -> None:
 
 
 def _find_priya(rpc: Rpc, fake: FakeOpenAI, saved: Json) -> tuple[str, list[Json]]:
-    """A chat whose run reads Priya with find_contact: its session and its events."""
     rpc.settle_review_turns()
     _effect(fake, "read")
     fake.reply(
@@ -131,11 +128,9 @@ def test_an_mcp_step_whose_tool_has_an_app_shows_it_under_the_reply(
     )
     assert listed["page_id"] == page["id"]
     assert page["html"] == PAGE
-    # Only https origins the app named reach its page's policy.
     assert page["connect_domains"] == ["https://api.crm.example"]
     assert page["resource_domains"] == ["https://cdn.crm.example"]
     assert listed["tool_input"] == {"name": "Priya"}
-    # What the server answered, as it answered it: the app reads its own result.
     assert listed["tool_result"] == {"content": [{"type": "text", "text": '{"name":"Priya"}'}]}
 
 
@@ -197,7 +192,6 @@ def test_the_apps_own_calls_run_reads_after_a_click_and_send_changes_to_the_chat
         for r in server.requests
         if json.loads(r.content)["method"] == "tools/call"
     ]
-    # The run's read, then the app's one read: nothing else reached the server.
     assert called == ["find_contact", "find_contact"]
 
 
@@ -221,7 +215,6 @@ def test_an_app_that_keeps_asking_is_held_to_a_few_calls_a_minute(
     with pytest.raises(RpcError, match="too many"):
         rpc.call("mcp_app.call_tool", ask)
 
-    # Refused before Atlas's effect check or the server: nothing was spent on it.
     assert len(fake_openai.requests) == checks
     called = [r for r in server.requests if json.loads(r.content)["method"] == "tools/call"]
     assert len(called) == 1 + MOST_CALLS

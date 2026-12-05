@@ -26,8 +26,6 @@ def named(fake_cloud_computer: FakeCloudComputer) -> None:
 
 
 def used_it(fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer) -> str:
-    """A chat whose Subagent browsed on the cloud computer a while ago, long enough that the
-    engine no longer knows it awake."""
     session, _ = browse_heard(
         fake_openai,
         rpc,
@@ -59,7 +57,6 @@ def test_typing_in_a_chat_that_used_the_cloud_computer_wakes_it_early(
 def test_a_cloud_computer_already_awake_is_left_as_it_is(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    """The broker answers ready to the wake: nothing was started."""
     session = used_it(fake_openai, rpc, fake_cloud_computer)
 
     assert typing(rpc, session) == {"action": "none", "reason": "awake"}
@@ -69,7 +66,7 @@ def test_a_cloud_computer_the_engine_knows_awake_isnt_asked_to_wake(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
     session = used_it(fake_openai, rpc, fake_cloud_computer)
-    fake_cloud_computer.now -= 61  # it answered work just now
+    fake_cloud_computer.now -= 61
     woken = fake_cloud_computer.broker.wakes
 
     assert typing(rpc, session) == {"action": "none", "reason": "awake"}
@@ -88,8 +85,6 @@ def test_a_chat_that_never_used_the_cloud_computer_wakes_nothing(
 def test_a_report_within_a_minute_of_the_last_asks_nothing_again(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    """A report lasts a minute (a typing lifetime), so another window's report inside it
-    leaves the broker alone; one after it asks again."""
     session = used_it(fake_openai, rpc, fake_cloud_computer)
     typing(rpc, session)
     woken = fake_cloud_computer.broker.wakes
@@ -106,8 +101,6 @@ def test_a_report_within_a_minute_of_the_last_asks_nothing_again(
 def test_a_report_within_a_minute_of_a_refusal_says_the_refusal_again(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    """The computer still isn't awake, and still can't be woken: "too soon" would hide that. The
-    broker isn't asked again inside the minute."""
     session = used_it(fake_openai, rpc, fake_cloud_computer)
     fake_cloud_computer.broker.meter = ComputerUsage(
         "local-test-computer", 720_000, 0.1, True, out_of_hours=True
@@ -134,7 +127,6 @@ def test_a_report_within_a_minute_of_a_wake_that_broke_says_it_is_unavailable(
 def test_a_report_within_a_minute_of_a_start_that_failed_says_it_is_unavailable(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    """The last report woke it, but that start ended without the computer awake."""
     session = used_it(fake_openai, rpc, fake_cloud_computer)
     fake_cloud_computer.broker.answers(Waking("starting"))
     fake_cloud_computer.broker.state = Waking("unavailable", "AWS refused.")
@@ -231,8 +223,6 @@ def test_a_wake_that_breaks_is_refused_and_fails_nothing(
 def test_a_wake_ahead_that_starts_the_cloud_computer_tells_the_chats_window_at_once(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    """Its window shows the start from the early wake, not once a step's own wake asks, and
-    hears it ready as the start ends."""
     session = used_it(fake_openai, rpc, fake_cloud_computer)
     fake_cloud_computer.broker.answers(Waking("starting"))
 
