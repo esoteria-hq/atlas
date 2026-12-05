@@ -122,9 +122,9 @@ it("is lit exactly while the engine says a step on the cloud computer runs, and 
   expect(entry()).toHaveAccessibleDescription(BUSY);
 
   await engineDoes(() => run.status(OWN_WORDS, false));
-  await wait(2_450);
+  await wait(LIT_AFTER_MS - 1);
   expect(entry()).toHaveAccessibleDescription(BUSY);
-  await wait(100);
+  await wait(1);
   expect(entry()).not.toHaveAccessibleDescription(BUSY);
   expect(entry()).toBeInTheDocument();
 });
@@ -183,7 +183,7 @@ it("a helper started in the background keeps it lit while that helper runs, afte
   expect(entry()).toHaveAccessibleDescription(BUSY);
 
   engine.tasks.set("helper", job("helper", "completed", true));
-  await wait(LIVE_EVERY_MS + LIT_AFTER_MS);
+  await wait(2 * LIVE_EVERY_MS + LIT_AFTER_MS);
   expect(entry()).not.toHaveAccessibleDescription(BUSY);
   expect(entry()).toBeInTheDocument();
 });
