@@ -578,6 +578,14 @@ def test_an_old_powershell_is_refused_with_its_reason() -> None:
     )
 
 
+def test_an_arm_pc_on_windows_10_is_refused_with_its_reason_on_any_test_pc() -> None:
+    """An ARM PC on Windows 10 as the check sees it, where this test PC runs Windows 11."""
+    said = call("system", "(Get-CantRunHere 'Windows_NT' 'ARM64' 19045 ([version]'5.1')) -join '|'")
+
+    assert said.split("|") == ["windows-10-on-arm", WINDOWS_10_ON_ARM]
+    assert call("system", "(Get-CantRunHere 'Windows_NT' 'ARM64' 22631 ([version]'5.1'))") == ""
+
+
 def test_a_pinned_download_is_unpacked_only_when_its_sha256_matches(tmp_path: Path) -> None:
     served = tmp_path / "served.zip"
     with zipfile.ZipFile(served, "w") as made:
