@@ -218,6 +218,24 @@ describe("the desktop's own state", () => {
         }
       });
 
+      it("a save of the defaults a read held past 5 s gave keeps onboarding finished and the folders asked for", async () => {
+        const path = fresh();
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, JSON.stringify({ ...KEPT, folders_asked: ["downloads"] }));
+        const held = await hold(path, 60_000);
+        vi.spyOn(console, "warn").mockImplementation(() => {});
+        const read = await readDesktopState(path);
+        const asked = readFoldersAsked(path);
+        expect([read, asked]).toEqual([{ onboarded: false, grantsSeen: [] }, []]);
+        await held.release();
+
+        writeDesktopState(read, path);
+        writeFoldersAsked([...asked, "desktop"], path);
+
+        expect((await readDesktopState(path)).onboarded).toBe(true);
+        expect(readFoldersAsked(path)).toEqual(["desktop", "downloads"]);
+      });
+
       it("a read of the keys gives none while held since launch, then what this launch read", async () => {
         const saved = fresh();
         writeKeyChoices({ ...THIS_COMPUTERS_KEYS, composeMode: "tap" }, saved);
@@ -330,6 +348,32 @@ describe("the desktop's own state", () => {
     expect(await readDesktopState(path)).toEqual({ onboarded: false, grantsSeen: ["mic"] });
     writeFileSync(path, "{ not json");
     expect(await readDesktopState(path)).toEqual({ onboarded: false, grantsSeen: [] });
+  });
+
+  it("a file with a field named unreadable answers what it keeps", async () => {
+    const path = fresh();
+    mkdirSync(dirname(path), { recursive: true });
+    const keys = { ...THIS_COMPUTERS_KEYS, composeMode: "tap" } as const;
+    writeKeyChoices(keys, path);
+    const withKeys = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
+    writeFileSync(path, JSON.stringify({ ...withKeys, ...KEPT, unreadable: "EBUSY" }));
+
+    expect(await readsOfKept(path)).toEqual(KEPT_READ);
+    expect(readKeyChoices(path)).toEqual(keys);
+  });
+
+  // Live on the Windows dev VM 2026-12-05: a hold ended just after a launch's read gave up, and
+  // onboarding's save of the defaults it read wrote onboarded false over the user's true.
+  it("a save of the defaults keeps onboarding finished and the folders already asked for", async () => {
+    const path = fresh();
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, JSON.stringify({ ...KEPT, folders_asked: ["downloads"] }));
+
+    writeDesktopState({ onboarded: false, grantsSeen: [] }, path);
+    writeFoldersAsked(["desktop"], path);
+
+    expect((await readDesktopState(path)).onboarded).toBe(true);
+    expect(readFoldersAsked(path)).toEqual(["desktop", "downloads"]);
   });
 
   it("a file that is not an object of fields counts for nothing, and the next write replaces it", async () => {
