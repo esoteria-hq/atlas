@@ -274,21 +274,8 @@ function Expand-RuntimeFiles([string]$Bundle, [string]$Folder) {
   $package = Split-Path $msi[0].FilePath
   $cab = @($payloads | Where-Object { (Split-Path $_.FilePath) -eq $package -and $_.FilePath -like "*.cab" })
   if ($cab.Count -ne 1) { return "Microsoft's x64 runtime package has no single cabinet" }
-  $keys = @{}
-  try {
-    $installer = New-Object -ComObject WindowsInstaller.Installer
-    $database = $installer.GetType().InvokeMember("OpenDatabase", "InvokeMethod", $null, $installer, @("$Bundle\attached\$($msi[0].SourcePath)", 0))
-    $view = $database.GetType().InvokeMember("OpenView", "InvokeMethod", $null, $database, @("SELECT ``File``, ``FileName`` FROM ``File``"))
-    [void]$view.GetType().InvokeMember("Execute", "InvokeMethod", $null, $view, $null)
-    while ($row = $view.GetType().InvokeMember("Fetch", "InvokeMethod", $null, $view, $null)) {
-      $name = ($row.GetType().InvokeMember("StringData", "GetProperty", $null, $row, 2) -split '\|')[-1]
-      $keys[$name] = $row.GetType().InvokeMember("StringData", "GetProperty", $null, $row, 1)
-    }
-    [void]$view.GetType().InvokeMember("Close", "InvokeMethod", $null, $view, $null)
-  } catch {
-    Add-Log "couldn't read Microsoft's runtime package: $($_.Exception.Message)`n"
-    return "Windows Installer couldn't read Microsoft's runtime package"
-  }
+  $keys = Get-MsiFileKeys "$Bundle\attached\$($msi[0].SourcePath)"
+  if (-not $keys) { return "Windows Installer couldn't read Microsoft's runtime package" }
   New-Folder $Folder
   foreach ($name in $RuntimeFiles) {
     if (-not $keys[$name]) { return "Microsoft's x64 runtime package has no $name" }
@@ -299,6 +286,37 @@ function Expand-RuntimeFiles([string]$Bundle, [string]$Folder) {
     Move-Item -LiteralPath "$Folder\$($keys[$name])" "$Folder\$name"
   }
   return ""
+}
+
+# Each file's long name to its key in an MSI's File table, read through Windows Installer's COM
+# object, or nothing when it can't be read. Every COM object is released before it returns: until
+# then the database holds the MSI open, and its folder can't be removed.
+function Get-MsiFileKeys([string]$Msi) {
+  $keys = @{}
+  $held = New-Object Collections.ArrayList
+  try {
+    $installer = New-Object -ComObject WindowsInstaller.Installer
+    [void]$held.Add($installer)
+    $database = $installer.GetType().InvokeMember("OpenDatabase", "InvokeMethod", $null, $installer, @($Msi, 0))
+    [void]$held.Add($database)
+    $view = $database.GetType().InvokeMember("OpenView", "InvokeMethod", $null, $database, @("SELECT ``File``, ``FileName`` FROM ``File``"))
+    [void]$held.Add($view)
+    [void]$view.GetType().InvokeMember("Execute", "InvokeMethod", $null, $view, $null)
+    while ($row = $view.GetType().InvokeMember("Fetch", "InvokeMethod", $null, $view, $null)) {
+      [void]$held.Add($row)
+      $name = ($row.GetType().InvokeMember("StringData", "GetProperty", $null, $row, 2) -split '\|')[-1]
+      $keys[$name] = $row.GetType().InvokeMember("StringData", "GetProperty", $null, $row, 1)
+    }
+    [void]$view.GetType().InvokeMember("Close", "InvokeMethod", $null, $view, $null)
+  } catch {
+    Add-Log "couldn't read $($Msi): $($_.Exception.Message)`n"
+    $keys = $null
+  } finally {
+    for ($i = $held.Count - 1; $i -ge 0; $i--) { [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($held[$i]) }
+    [GC]::Collect()
+    [GC]::WaitForPendingFinalizers()
+  }
+  return $keys
 }
 
 # MinGit in Atlas's own folder, fetched once and checked by SHA-256. Windows finds a program the
