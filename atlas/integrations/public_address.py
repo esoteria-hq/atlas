@@ -1,17 +1,10 @@
-"""Where Atlas sends a request on the rep's word: an app at the rep's own address (n8n,
-ActiveCampaign) is reached at the address the rep typed, and at whatever that server's sign-in
-metadata names, so neither may be inside a network the server sits in (its own loopback, the
-cloud's metadata address, another rep's engine). An address the rep types must be https, carry no
-name or password and nothing after a `?` or `#`, and its host must be a public name or address:
-never `localhost`, a name of one label, or an address in a private, loopback, link-local, shared
-or reserved range (`address_refusal`, said in the rep's words before anything is sent). Every
-request such an app's HTTP client makes goes through `PublicOnly`, which asks the same of its
-host and looks the name up first, refusing it when any address it answers is not public, so a
-name the rep or a server gives can't point inside either.
-
-Production connections use public_network.PublicTransport, which preserves the original host
-for pooling and TLS and connects its socket to a validated literal IP, closing the DNS-rebinding
-window. Injected transports serve boundary tests without real sockets."""
+"""Where Atlas sends a request on the user's word: an app at the user's own address (n8n,
+ActiveCampaign) is reached at the address the user typed, and at whatever that server's sign-in
+metadata names, so neither may be inside a network the server sits in. An address the user types
+must be https on a public host (`address_refusal`), and every request such an app's client makes
+goes through `PublicOnly`, which looks the name up and refuses any address that isn't public;
+production pins the validated address (public_network.PublicTransport), closing the DNS-rebinding
+window."""
 
 import asyncio
 import ipaddress
@@ -32,7 +25,7 @@ class NotPublic(httpx.TransportError):
 
 
 def address_refusal(address: str) -> str | None:
-    """Why Atlas won't sign in or call at `address`, which the rep typed, in their words; None when
+    """Why Atlas won't sign in or call at `address`, which the user typed, in their words; None when
     it is an https address on a public host with no name, password, `?` or `#` in it."""
     parts = urlsplit(address)
     if parts.scheme != "https":
@@ -52,7 +45,7 @@ def address_refusal(address: str) -> str | None:
 
 
 def host_refusal(host: str) -> str | None:
-    """Why `host` is not one Atlas reaches on the rep's word, in their words; None when it is a
+    """Why `host` is not one Atlas reaches on the user's word, in their words; None when it is a
     public name (of two labels or more, not `localhost`) or a public address."""
     named = host.strip("[]").rstrip(".").lower()
     try:

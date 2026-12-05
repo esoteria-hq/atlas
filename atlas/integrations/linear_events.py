@@ -1,6 +1,6 @@
 """Protected profile-local Linear webhook bindings, never chosen by content: a team webhook an
-admin made for a routine, or the Linear app's own webhook for the rep's whole organization
-(`member_id`, the rep, whose issues alone are kept; no team)."""
+admin made for a routine, or the Linear app's own webhook for the user's whole organization
+(`member_id`, the user, whose issues alone are kept; no team)."""
 
 import json
 from dataclasses import dataclass

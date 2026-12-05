@@ -1,8 +1,8 @@
 """What a Finance card shows of each QuickBooks change (`quickbooks_actions`): the record as its
 guard read it now (the customers already named so, the customer an invoice is for, the invoice to
-email) in a few words and labelled lines, the change, the money involved and what the rep should
-know before approving; and what the rep is told once QuickBooks made it. QuickBooks' amounts arrive
-as Atlas's money (`quickbooks.in_money`); the rep's arguments give theirs as `{amount_minor,
+email) in a few words and labelled lines, the change, the money involved and what the user should
+know before approving; and what the user is told once QuickBooks made it. QuickBooks' amounts arrive
+as Atlas's money (`quickbooks.in_money`); the user's arguments give theirs as `{amount_minor,
 currency}`."""
 
 from typing import Any, cast
@@ -135,7 +135,6 @@ def _shown(amount: object) -> str:
 
 
 def _sum(amounts: list[Json]) -> Json | None:
-    """The amounts' total, when they share one currency; None otherwise."""
     currencies = {str(a["currency"]) for a in amounts}
     if len(currencies) != 1:
         return None

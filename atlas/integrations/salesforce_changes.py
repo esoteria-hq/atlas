@@ -1,4 +1,4 @@
-"""What Atlas may change on a Salesforce record when the rep approves it, and how: an opportunity's
+"""What Atlas may change on a Salesforce record when the user approves it, and how: an opportunity's
 stage (`StageName`, by the stage's API name among the CRM account's active opportunity stages),
 amount, close date and next step (`NextStep`); a contact's or lead's title and phone, and a lead's
 company (a contact's company is its Account, which Atlas doesn't move); and a note (a Note on the

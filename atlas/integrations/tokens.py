@@ -1,10 +1,7 @@
-"""A connection's secret, its OAuth tokens or the key the rep pasted: one JSON file per connection
-in the profile's credentials folder, and the lock beside it that one process at a time holds to
-refresh them.
-
-Each file is written whole and replaced atomically, created 0600 inside a 0700 folder, so only
-the profile's own user can read it (`write_private`, which a profile's own sign-in registrations
-are kept by too). Secrets are never put in the database, logs or the wire.
+"""A connection's secret, its OAuth tokens or the key the user pasted: one JSON file per connection
+in the profile's credentials folder, written whole and replaced atomically, 0600 inside a 0700
+folder, and the lock beside it that one process at a time holds to refresh them. Secrets are never
+put in the database, logs or the wire.
 """
 
 import json

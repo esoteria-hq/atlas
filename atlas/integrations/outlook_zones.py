@@ -1,15 +1,14 @@
-"""The IANA timezones Microsoft Graph takes for an event's times, and the one that keeps the rep's
-clock: the rep's own when Graph lists it, else one whose offsets from UTC match the rep's in winter
-and summer, from the rep's part of the world first; None when none does."""
+"""The IANA timezones Microsoft Graph takes for an event's times, and the one that keeps the user's
+clock: the user's own when Graph lists it, else one whose offsets from UTC match the user's in
+winter and summer, from the user's part of the world first; None when none does."""
 
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from atlas.integrations.zone_lists import listed_zone
 
-# Graph's "Additional time zones" beside Windows' names, in its order (learn.microsoft.com/en-us/
-# graph/api/resources/datetimetimezone, read 2026-10-12). Three it lists with a second name in
-# brackets (Tashkent, Almaty, Rangoon) are left out, as it doesn't say which spelling it takes.
+# Graph's "Additional time zones" beside Windows' names, in its order; three it lists with a second
+# name in brackets (Tashkent, Almaty, Rangoon) are left out.
 ZONES = (
     "Etc/GMT+12",
     "Etc/GMT+11",

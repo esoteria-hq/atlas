@@ -196,8 +196,6 @@ class WebMonitors:
         params: dict[str, Any] | None = None,
         guarded: bool = True,
     ) -> dict[str, Any]:
-        """The request's answer, sent again after the wait Perplexity asks while it says the
-        request came too soon (429, which did nothing), at most `_TOO_SOON_TRIES` times."""
         for tried in range(1, _TOO_SOON_TRIES + 1):
             try:
                 return await self._send_once(
@@ -262,10 +260,6 @@ class MonitorGone(WebError):
 
 
 class _Refused(WebError):
-    """Perplexity's refusal, in words for the run, with its status and what it said: its reason
-    (`invalid_state`, `run_in_progress`, `quota_exceeded`) is the error's `type`, and its `code`
-    is the status again."""
-
     def __init__(self, words: str, status: int, said: dict[str, Any], *, retryable: bool) -> None:
         super().__init__(words, retryable=retryable)
         self.status = status

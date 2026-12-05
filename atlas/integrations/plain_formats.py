@@ -1,7 +1,7 @@
 """The words of the formats people still send that need no converter: RTF, OpenDocument text,
-presentations and spreadsheets, calendar invites (.ics) and contact cards (.vcf), and a zip's
-list of files (.scratch/files-and-documents/issues/06-read-old-and-unusual-formats.md). Run only
-inside the disposable parser process (`file_parse`), on bytes already within its limits."""
+presentations and spreadsheets, calendar invites (.ics) and contact cards (.vcf), and a zip's list
+of files. Run only inside the disposable parser process (`file_parse`), on bytes already within its
+limits."""
 
 import io
 import re

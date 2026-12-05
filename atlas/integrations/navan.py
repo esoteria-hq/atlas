@@ -1,14 +1,8 @@
-"""Navan, through its own MCP server, signing in as the rep (`finance_mcp`): Atlas's catalogue of
-Navan's tools, the allow-list (`.scratch/finance-connections/catalogue.md`, Navan), who signed in,
-and how Navan refuses a company whose admin hasn't switched MCP on.
-
-Navan's tool list can't be read without signing in, and its docs name one tool,
-`summarize_spend`: `list_expenses` and `list_trips`, and every argument here, are Atlas's best
-reading of Navan's docs, which ticket 14's live test checks against a signed-in `tools/list`. No
-rep-level change is confirmed, so the catalogue holds reads only and a change is refused until one
-is. Navan's sign-in is Auth0's: Atlas asks for OpenID Connect's scopes so Navan's userinfo names
-who signed in, keyed by its `sub`. A company on single sign-on must have its Navan admin switch MCP
-on first; Navan then refuses the sign-in, in words naming MCP (`needs_admin`).
+"""Navan, through its own MCP server, signing in as the user (`finance_mcp`): Atlas's catalogue of
+Navan's tools, the allow-list, who signed in, and how Navan refuses a company whose admin hasn't
+switched MCP on. Navan's tool list can't be read without signing in and its docs name one tool,
+`summarize_spend`, so the catalogue holds reads only. Navan's sign-in is Auth0's, keyed by its
+`sub`.
 """
 
 from typing import Any
@@ -81,7 +75,6 @@ def needs_admin(error: str, description: str) -> bool:
 
 
 async def _who(navan: FinanceMcp, http: httpx.AsyncClient, access_token: str) -> Account:
-    """Who signed in, from Navan's userinfo: keyed by their `sub`. Raises OAuthError."""
     try:
         response = await http.get(USERINFO_URL, headers={"Authorization": f"Bearer {access_token}"})
         user = json_object(response.json())

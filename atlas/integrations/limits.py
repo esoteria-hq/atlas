@@ -40,7 +40,6 @@ class Sent:
                 if limit.counts(sent) and now - at < limit.seconds
             )
             over = sum(cost for _, cost in within) + units - limit.requests
-            # The oldest requests must leave the window until this one fits.
             for at, cost in within:
                 if over <= 0:
                     break
