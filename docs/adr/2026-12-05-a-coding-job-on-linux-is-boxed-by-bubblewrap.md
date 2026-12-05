@@ -1,0 +1,180 @@
+# A coding job on Linux is boxed by bubblewrap
+
+Status: accepted (2026-12-05).
+
+Extends `docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md` and
+`docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md` to the
+Linux app (`docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md`). A coding job on the Mac runs
+inside a sandbox-exec profile (`box.ts`). Linux has no sandbox-exec. Its counterpart is
+bubblewrap, which the cloud computer already boxes its commands with
+(`cloud_computer/cloud_computer/terminal_sandbox.py`). Bubblewrap mounts folders; it has no rules
+by file name, so it can't hide "any file named `.env` or `id_rsa` anywhere" as the Mac's regex
+rules do. The Linux box is shaped around that.
+
+## Decision
+
+- **The home folder is hidden, and only what the job needs is bound back.** The box shows the
+  system read-only (`--ro-bind / /`), then an empty throwaway folder over the home folder, then
+  binds back (`linux-box.ts`, `linuxBoxArgs`):
+  - the job's folder read-only, its `repo` and `state` writable, as on the Mac;
+  - Atlas's coding agent's program read-only;
+  - the user's tools read-only: every folder of the job's PATH that is in the home folder, and the
+    language managers' folders when there (`~/.nvm`, `~/.pyenv`, `~/.rustup`, `~/.cargo/bin`,
+    `~/go/bin`, `~/.bun/bin`, `~/.deno`, `~/.volta`, `~/.asdf`, `~/.local/share/mise`,
+    `~/.sdkman`, `~/miniconda3`, `~/anaconda3`, `~/.nix-profile`). Each exact folder, never the one
+    it is in: `~/.local` holds the desktop's keyrings. A PATH folder that is a link is bound both
+    where it leads and where the PATH names it;
+  - the build tools' caches writable when there (`~/.cache`, `~/.npm`, `~/.bun/install/cache`,
+    `~/.yarn/berry/cache`, `~/.local/share/pnpm`, `~/.cargo/registry`, `~/.cargo/git`,
+    `~/go/pkg/mod`, `~/.gradle/caches`, `~/.m2/repository`);
+  - the user's own coding agent's state writable, for that agent alone: Claude Code's `~/.claude`,
+    `~/.local/state/claude`, `~/.local/share/claude` and `~/.claude.json*`, Codex's `~/.codex`.
+    Atlas's coding agent gets none of them. It keeps its state in the job's folder, and so never
+    sees the user's personal skills in `~/.claude/skills`. The Mac lets every agent write them.
+
+  No folder is bound back that is off-limits or holds an off-limits place (`offLimitsOn`,
+  Atlas's own folders and the coding jobs' folder among them), or is the home folder or above it.
+  A secret place just inside a folder bound back (`~/.cache/.aws`) is hidden again: a folder by an
+  empty throwaway folder, a file by `/dev/null`. Linux's own secret places, which the shared list
+  names only by their Mac places, keep a tool or cache folder from bringing one in:
+  `~/.local/share/keyrings`, `~/.mozilla`, `~/.config/google-chrome`, `~/.config/chromium`,
+  `~/.config/BraveSoftware`, `~/.config/microsoft-edge`, `~/.config/1Password`,
+  `~/.config/Bitwarden`, `~/.pki`.
+- **The system's shared places are hidden too.** `/tmp` and `/var/tmp` are fresh throwaway folders
+  with the job's own temporary folder bound back writable. `/run` is a throwaway folder, which
+  hides the user's session in `/run/user/<uid>` (an SSH or GPG agent's socket, D-Bus, rootless
+  Docker and Podman, the desktop's display) and `/run/docker.sock`. Name lookups need
+  systemd-resolved's `/run/systemd/resolve`, where Ubuntu's `/etc/resolv.conf` leads, so it is
+  bound back read-only, as is whatever folder in `/run` that file really is in (NetworkManager's
+  on some systems). This is the Mac's one allowed socket, its name resolver. `/media`, `/mnt` and
+  `/run/media` (mounted drives) are hidden. `/dev` is bubblewrap's own small one, `/proc` the box's
+  own. The network stays: a job downloads packages and reaches GitHub and the model relay.
+- **The flags, each for a reason.**
+  - `--unshare-pid`: the job sees only its own processes. Without it, it could read another
+    process's `/proc/<pid>/environ`, where the user's exported keys are, reach any folder through
+    `/proc/<pid>/root` or `cwd`, and signal the user's programs. And killing bubblewrap ends every
+    process in the box, since the kernel ends a pid namespace with its first process.
+  - `--die-with-parent`: Atlas quitting or crashing ends the box.
+  - `--new-session`: nothing in the box can push keystrokes into a terminal it inherited
+    (`TIOCSTI`), which bubblewrap's manual names as what the flag is for.
+  - `--unshare-ipc`: the user's programs' shared memory, semaphores and message queues stay out of
+    reach.
+  - `--cap-drop ALL`: nothing in the box holds a capability, so nothing in it can unmount or
+    remount what hides the home folder.
+  - No `--unshare-net`, above. bubblewrap makes a user namespace on its own when run as the user.
+- **No stray hunt.** The Mac finds what a job left running outside its process group by its working
+  folder and parent (`strays.ts`). On Linux the pid namespace holds everything the job started,
+  a process that left its session too, so stopping the box ends it. The job box says so
+  (`JobBox.holdsAll`), and the job runner skips the stray hunt for it. Proven by
+  `tests/main/coding-jobs-linux-box-real.test.ts`: a job's process that left its group and
+  parent is gone once the job's Stop returns.
+- **A Project folder's git folder is a throwaway folder with its contents bound back.** The user's
+  checkout stays hidden with the home folder; only its git folder (C) is shown (`projectGit`). C
+  itself is an empty throwaway folder, and each thing in it is bound back: `objects`, `refs` and
+  `logs` writable, everything else read-only (`config`, `HEAD`, `index`, `hooks`, `info`,
+  `packed-refs`, the other worktrees' folders under `worktrees`). `objects/info` is read-only
+  (`alternates`, `http-alternates`), made an empty read-only folder if C has none. The side copy's
+  own folder `worktrees/<name>` is writable, but for its `gitdir` and `commondir`, read-only.
+  Its `config.worktree` is read-only, or an empty file that keeps nothing written to it
+  (`/dev/null`) when it has none. Where C has no `packed-refs` or `shallow`, the same empty file
+  stands in: in the throwaway folder git would write one that vanishes with the box, and `git
+  pack-refs` would then delete the loose refs it had packed, or a shallow fetch leave objects
+  whose parents the project lacks.
+
+  Anything git makes in C itself lands in the throwaway folder and is gone with the box: a lock
+  file, `gc.pid`, and anything that git outside the box would read as code or follow
+  (`commondir`, `config.worktree`, `modules/`, `branches/`, `remotes/`). That is the guard the Mac
+  keeps with its rules: nothing a job sets runs a program or points git elsewhere once git
+  outside the box reads it. It is a list of what may be written rather than of what may not, so a
+  name git reads that nobody listed stays unwritable too.
+- **Bubblewrap missing or blocked refuses the job.** A job never runs unboxed. The box is the
+  system's bubblewrap, `/usr/bin/bwrap` first, then the PATH, never one Atlas carries: Ubuntu 24.04
+  and later (`kernel.apparmor_restrict_unprivileged_userns=1`) let only programs with an AppArmor
+  profile make a user namespace, and the distribution's `/usr/bin/bwrap` has one. It is
+  test-started once with the box's own flags before a job (`bubblewrap.ts`), and trusted once it
+  started; a refusal is looked at again at the next job, so one installed meanwhile is found. A
+  refusal ends `coding.start` with `DeviceRefused` (`failed`) before anything is made. Its words,
+  for a missing one: "Coding jobs on Linux run inside bubblewrap, which isn't installed on this
+  computer, so the job didn't start. Install it with `sudo apt install bubblewrap`, then try
+  again." The command is the one for the family `/etc/os-release` names in `ID` or `ID_LIKE`: apt
+  (Debian, Ubuntu), dnf (Fedora, RHEL, CentOS), pacman (Arch), zypper (openSUSE, SUSE); else
+  "Install bubblewrap with your package manager". For one installed but refused: "This computer
+  has bubblewrap, but the system wouldn't let it make the box a coding job runs in (<what
+  bubblewrap said>), so the job didn't start."
+- **The box port is a boxed command or a refusal** (`JobBox` in `jobs.ts`). Before, a port that
+  returned nothing ran the job unboxed, which on the Mac happened with no sandbox-exec. Now the
+  Mac with no sandbox-exec refuses the job too: "This Mac has no sandbox-exec to seal a coding job
+  in, so the job didn't start." Only a test leaves the port out. A follow-up that starts an ended
+  job again is checked only at its first boxed command, where a refusal fails the run (not
+  measured).
+
+### What git does in the box, measured
+
+Measured on 5 Dec 2026 with git 2.43.0 and bubblewrap 0.9.0 on Ubuntu 24.04 (kernel 6.8), in a
+side copy of a project with a packed branch and tag, the user's own linked worktree beside it, and
+the job's environment (`boxEnvironment`'s git settings):
+
+- **Works:** `commit`, `commit --amend`, `branch <new>`, `checkout -b`, `switch`, `stash push`,
+  `pop` and `drop` (with `-u` too), `tag` (light and annotated), `rebase main`, `fetch origin`,
+  `cherry-pick`, `reset --hard`, `merge`, `notes add`, `update-ref` (made and deleted), `branch -f`
+  on the user's branch, `git config` (into the job's own settings file).
+- **Fails:**
+  - `branch -D` and `tag -d`, of any ref (exit 1): git 2.43 rewrites `packed-refs` for every such
+    deletion, even of a ref that was never packed, and replacing a file bound in fails with
+    "Device or resource busy". `update-ref -d` and a stash's drop skip that rewrite and work.
+  - `branch -m` (exit 128): the ref is renamed, then git fails to move its settings in `config`.
+    The same as on the Mac.
+  - `pack-refs --all` and `gc` (exit 128), at the `packed-refs` rewrite.
+  - `commit-graph write` (exit 128): `objects/info` is read-only. `repack -a -d` succeeds but says
+    it couldn't update `info/refs` and `objects/info/packs`.
+  - `reflog expire --all` (exit 255): the other worktrees' folders are read-only.
+  - `worktree add` (exit 128), as on the Mac.
+  - `fetch --depth=1` in a project that isn't shallow (exit 128): the empty stand-in `shallow`
+    can't be replaced.
+- **First tried, read-only at C's top as the Mac's rules have it:** git takes
+  `packed-refs.lock` in C on every ref deletion, so `stash pop` left the stash in place, and
+  `tag -d`, `branch -D`, `branch -m`, `rebase` and `reset --hard` printed errors or failed. The
+  throwaway folder lets those locks be made.
+
+## Considered options
+
+- **The home folder read-only, secrets hidden one by one** (the Mac's shape): bubblewrap hides only
+  places that exist when the box is made, by path. A `.env` in any project, a key a tool wrote
+  since, a secret in a folder nobody listed would all be readable.
+- **The project's git folder read-only at its top, as the developer first planned:** above. Every
+  ref deletion fails, a stash pop among them.
+- **The git folder's top writable, with stand-ins over each dangerous name:** a stand-in for a name
+  that isn't there is made on the user's disk (an empty `commondir` in their `.git`), and a name
+  nobody listed would be writable.
+- **Atlas carrying its own bubblewrap:** Ubuntu 24.04 refuses it a user namespace.
+- **Landlock instead of bubblewrap:** rules by path, no per-name rules either, and abstract-socket
+  scoping needs kernel 6.12.
+- **The user's own coding agents' folders for every agent, as on the Mac:** Atlas's coding agent
+  would see the user's personal skills, which the Mac denies by name.
+
+## Consequences
+
+- **Abstract Unix sockets stay reachable.** Without a network namespace a job can connect to an
+  abstract socket, such as X11's `@/tmp/.X11-unix/X0`, which lets it reach the user's display.
+  Landlock can scope abstract sockets from kernel 6.12 on. Not fixed here.
+- **A file named as a secret inside a folder bound back is readable.** Only the known secret places
+  just inside such a folder are hidden again; a `.env` deep in `~/.cache` or a `.pem` in a PATH
+  folder are not. The home folder at large, where the user's projects and keys are, stays hidden.
+- **The system outside the home folder is readable**, as on the Mac: data on another drive mounted
+  outside `/media` and `/mnt` (a `/data` or `/srv`) included. Other users' home folders are as
+  readable as their permissions make them.
+- **Writes outside the bound places vanish.** A tool writing `~/.npmrc` or `~/.config/x` writes a
+  throwaway folder, gone when that command's box ends. Each of the app's git reads runs in a box of
+  its own; the coding agent's whole turn is one box.
+- **A job can lock its own side copy** (`worktrees/<name>/locked`), which keeps `git worktree
+  prune` from clearing it away. The Mac denies that file. Its `config.worktree` is guarded, but
+  git outside the box reads it only for git run in the side copy itself, whose `.git` file the job
+  can rewrite anyway.
+- **Some git commands fail in a side copy** (measured above): deleting a branch or tag, renaming a
+  branch, `gc`. A job can still make, move and reset branches and stash.
+- **Not measured:** Claude Code rewriting `~/.claude.json` by renaming a file over it, which a
+  file bound in refuses ("Device or resource busy"); tools installed as snaps, which need
+  `/run/snapd.socket`. Both are guesses at what may break, for the real-app pass.
+- Proven on Linux by `tests/main/coding-jobs-linux-box-real.test.ts` (with this computer's
+  bubblewrap) and anywhere by `tests/main/coding-jobs-linux-box.test.ts` and
+  `tests/main/coding-jobs-bubblewrap.test.ts`.

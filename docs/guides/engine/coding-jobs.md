@@ -326,6 +326,24 @@ of Atlas's coding agent can't read the skills folders above its job's folder eit
 (`skillsAbove`), the user's `~/.claude/skills` among them; the user's own coding agents keep
 theirs.
 
+**Files and network on the user's Linux computer.** A job runs inside the system's bubblewrap
+(`desktop/src/main/coding-jobs/linux-box.ts`, `linuxBoxArgs`;
+`docs/adr/2026-12-05-a-coding-job-on-linux-is-boxed-by-bubblewrap.md`), which can't hide a file by
+its name, so the box shows the system read-only and the home folder empty, then binds back only
+what the job needs: its folder read-only with `repo` and `state` writable, Atlas's coding agent's
+program, the PATH's folders in the home folder and the language managers' folders read-only, the
+build tools' caches (`CACHES`) writable, and the user's own coding agent's state (`AGENTS_OWN`)
+writable for that agent alone, never for Atlas's coding agent. Nothing off-limits is bound back,
+and a secret place just inside a folder that is gets hidden again. `/tmp`, `/var/tmp`, `/run`
+(the user's session, its SSH and GPG agents and D-Bus, and Docker's socket), `/media` and `/mnt`
+are throwaway folders, with the job's temporary folder and systemd-resolved's folder bound back.
+The network stays. A Project folder's git folder is a throwaway folder with `objects`, `refs` and
+`logs` bound back writable and the rest read-only (`projectGit`), so nothing git outside the box
+runs or follows can be written there; deleting a branch or tag, renaming a branch and `gc` fail in
+the box. A pid namespace holds everything the job starts, so its Stop needs no stray hunt
+(`JobBox.holdsAll`). No bubblewrap, or one the system won't let make a box (`bubblewrap.ts`),
+refuses the job before anything is made, naming the install command for the user's Linux.
+
 **Secrets.** A saved secret reaches a job only by name: `secret_names` on the launch, for
 Atlas's coding agent alone, looked up in the Vault-sealed store (`tools/coding_job_launch.py`,
 `_named_secrets`; `store/cloud_secrets.py`) and sent with the start and each follow-up
