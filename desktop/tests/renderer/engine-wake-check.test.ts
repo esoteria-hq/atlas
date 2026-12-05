@@ -3,7 +3,8 @@
 // After sleep the OS may kill the socket without a close, and the heartbeat would wait 60 s.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RpcRequest } from "../../src/contract/generated";
-import { EngineClient } from "../../src/shared/engine-client";
+import { CHECK_DEADLINE_MS, EngineClient } from "../../src/shared/engine-client";
+import { FIRST_WAIT_MS, LONGEST_WAIT_MS } from "../../src/shared/redial";
 import { checkOnWake } from "../../src/renderer/api/wake-checks";
 import { FakeSocket, type SocketPeer } from "./fake-socket";
 
@@ -62,13 +63,13 @@ describe("a check of the socket", () => {
     peer.answering = false;
 
     client.checkNow();
-    await vi.advanceTimersByTimeAsync(1_000);
+    await vi.advanceTimersByTimeAsync(CHECK_DEADLINE_MS / 3);
     busy?.deliver({
       jsonrpc: "2.0",
       method: "event",
       params: { type: "pages.changed", payload: { pages: ["cards"] } },
     });
-    await vi.advanceTimersByTimeAsync(3_000);
+    await vi.advanceTimersByTimeAsync(CHECK_DEADLINE_MS);
 
     expect(peer.sockets).toHaveLength(1);
     expect(busy?.readyState).toBe(FakeSocket.OPEN);
@@ -83,7 +84,7 @@ describe("a check of the socket", () => {
     }
     const dialled = peer.sockets.length;
 
-    await vi.advanceTimersByTimeAsync(1_000);
+    await vi.advanceTimersByTimeAsync(FIRST_WAIT_MS);
     expect(peer.sockets.length).toBe(dialled);
   });
 
@@ -93,12 +94,12 @@ describe("a check of the socket", () => {
     peer.answering = false;
 
     client.checkNow();
-    await vi.advanceTimersByTimeAsync(2_900);
+    await vi.advanceTimersByTimeAsync(CHECK_DEADLINE_MS - 1);
     expect(peer.sockets).toHaveLength(1);
     expect(client.state).toBe("open");
 
     peer.answering = true;
-    await vi.advanceTimersByTimeAsync(100);
+    await vi.advanceTimersByTimeAsync(1);
     expect(slept?.readyState).toBe(FakeSocket.CLOSED);
     expect(peer.sockets).toHaveLength(2);
     expect(client.state).toBe("open");
@@ -107,7 +108,7 @@ describe("a check of the socket", () => {
   it("keeps a socket that answers", async () => {
     const socket = peer.newest;
     client.checkNow();
-    await vi.advanceTimersByTimeAsync(10_000);
+    await vi.advanceTimersByTimeAsync(CHECK_DEADLINE_MS);
     expect(peer.sockets).toEqual([socket]);
     expect(client.state).toBe("open");
   });
@@ -116,17 +117,17 @@ describe("a check of the socket", () => {
     peer.answering = false;
     client.checkNow();
     client.checkNow();
-    await vi.advanceTimersByTimeAsync(1_000);
+    await vi.advanceTimersByTimeAsync(CHECK_DEADLINE_MS / 3);
     client.checkNow();
     expect(peer.pings).toHaveLength(1);
-    await vi.advanceTimersByTimeAsync(2_000);
+    await vi.advanceTimersByTimeAsync(CHECK_DEADLINE_MS - CHECK_DEADLINE_MS / 3);
     expect(peer.sockets).toHaveLength(2);
   });
 
   it("wakes a redial waiting through its backoff", async () => {
     peer.refusing = true;
     peer.newest?.lose();
-    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.advanceTimersByTimeAsync(5 * FIRST_WAIT_MS);
     const tried = peer.sockets.length;
     peer.refusing = false;
 
@@ -139,7 +140,7 @@ describe("a check of the socket", () => {
   it("does nothing once the client is closed", async () => {
     client.close();
     client.checkNow();
-    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.advanceTimersByTimeAsync(LONGEST_WAIT_MS);
     expect(peer.sockets).toHaveLength(1);
   });
 });
