@@ -403,10 +403,7 @@ class ApprovalDesk:
                 self._settle_rule(card)
 
     async def _recover_send(self, card: Card) -> None:
-        looked = await self._look_again(card)
-        if self._settle_rule(looked):
-            self.published(looked)
-        self._wake(looked)
+        self._looked(await self._look_again(card))
 
     def turn_ended(self, session_id: str) -> None:
         """A run in `session_id` ended (`Agent`'s `turn_ended`, as its task left running): an
@@ -507,9 +504,7 @@ class ApprovalDesk:
                     database, card_id, "approval", heading, now=now, with_card=with_card
                 )
         loop = asyncio.get_running_loop()
-        if by is not None:
-            loop.call_soon(self._wake, card)
-        loop.call_soon(self.published, card)
+        loop.call_soon(self.published if by is None else self._settled, card)
         loop.call_soon(self._in_background, self._release, card)
         return card
 
@@ -557,15 +552,13 @@ class ApprovalDesk:
         try:
             inner = auto_review_cards.held(self._using.database, card)
             done = await (self._carry_out_held(card, inner) if inner else self._carry_out(card))
-            if done.status != "unknown":
-                self._settle_rule(done)
-                self._wake(done)
-            self.published(done)
-            looked = await self._look_again(done)
             if done.status == "unknown":
-                if self._settle_rule(looked):
-                    self.published(looked)
-                self._wake(looked)
+                self.published(done)
+                self._looked(await self._look_again(done))
+            else:
+                self._settle_rule(done)
+                self._settled(done)
+                await self._look_again(done)
             if "crm.change" in (done.kind, inner.kind if inner else None):
                 self._rolodex_written()
         except CardForgotten:
@@ -586,6 +579,19 @@ class ApprovalDesk:
             logger.exception("executing approval card %s failed", card.id)
             await self._broke(card)
             self._ended_quietly(card)
+
+    def _settled(self, card: Card) -> None:
+        """`card` has its final outcome: Atlas hears it in its chat (`chat_wakes`) before any
+        window does, so nothing the user does next lands between the two."""
+        self._wake(card)
+        self.published(card)
+
+    def _looked(self, card: Card) -> None:
+        """The look for a send that ended unknown is over, and showed `card` as it found it: the
+        rule its Send carried settles, and only then does Atlas hear the outcome in its chat."""
+        if self._settle_rule(card):
+            self.published(card)
+        self._wake(card)
 
     def _ended_quietly(self, card: Card) -> None:
         self.presses.settled(find_card(self._using.database, card.id) or card, wakes=False)
