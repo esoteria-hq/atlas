@@ -6,7 +6,12 @@
 // What Atlas knows), what Atlas noticed from what they did with its cards (each line with its
 // record, Correct and Remove), and this week (the number in one sentence, each change with Undo).
 import { type FormEvent, useState } from "react";
-import type { BringingLesson, BringingPage, LessonChange } from "../../../contract/generated";
+import type {
+  BringingLesson,
+  BringingPage,
+  LessonChange,
+  StandingCheck,
+} from "../../../contract/generated";
 import {
   type BringingLevel,
   useBringing,
@@ -20,6 +25,7 @@ import { attempt } from "../../lib/attempt";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { useOffline } from "../../store/reach";
+import { areaLabel } from "../work";
 import { SettingsFrame } from "./SettingsPage";
 import { Group, NOTE, NotReady, notSaved, OffNote, Row, ROWS, VALUE } from "./settings-parts";
 
@@ -276,7 +282,7 @@ function StandingChecks({
   locked,
   run,
 }: {
-  checks: readonly string[];
+  checks: readonly StandingCheck[];
   locked: boolean;
   run: Change;
 }) {
@@ -294,19 +300,25 @@ function StandingChecks({
         <p className={NOTE}>Nothing yet.</p>
       ) : (
         <ul aria-label="What Atlas watches for you" className={ROWS}>
-          {checks.map((check) => (
-            <Row key={check} title={check}>
-              <Button
-                size="sm"
-                variant="quiet"
-                aria-label={`Remove ${check}`}
-                disabled={locked}
-                onClick={() => void attempt(run("bringing.remove_check", { check }))}
-              >
-                Remove
-              </Button>
-            </Row>
-          ))}
+          {checks.map(({ check, area }) => {
+            // An area's check is what the user asked its page's Tune to bring them.
+            const where = area ? areaLabel(area) : undefined;
+            return (
+              <Row key={`${area ?? ""}:${check}`} title={check} sub={where}>
+                <Button
+                  size="sm"
+                  variant="quiet"
+                  aria-label={where ? `Remove ${check}, in ${where}` : `Remove ${check}`}
+                  disabled={locked}
+                  onClick={() =>
+                    void attempt(run("bringing.remove_check", area ? { check, area } : { check }))
+                  }
+                >
+                  Remove
+                </Button>
+              </Row>
+            );
+          })}
         </ul>
       )}
       <form onSubmit={(event) => void add(event)} className="flex flex-wrap items-center gap-2.5">
