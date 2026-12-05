@@ -1,12 +1,8 @@
 #!/usr/bin/env bash
 # Provisions a stand-in cloud computer in Docker (Debian 13, systemd) from this checkout and runs
-# the conformance suite in it. Needs Docker; the container runs privileged, for systemd and
-# nftables. Leaves nothing behind, unless KEEP=1 (the container stays for a look inside).
+# the conformance suite in it. KEEP=1 keeps the container for a look inside.
 #
 #   in-docker.sh [--use-built-image] [--system | --only <script> [its options]]
-#
-# `--only coding_job.py --agent atlas` runs that one script of the suite instead of all of it, as
-# the nightly try of OpenCode's next build does (.github/workflows/opencode-next.yml).
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 
@@ -35,8 +31,7 @@ docker run -d --name "$name" --privileged --cgroupns=host \
   -v /sys/fs/cgroup:/sys/fs/cgroup:rw --tmpfs /run --tmpfs /run/lock "$image" >/dev/null
 [ "${KEEP:-}" = 1 ] && echo "keeping container $name" || trap 'docker rm -f "$name" >/dev/null' EXIT
 
-# A container can't load kernel modules, so on Debian 13 systemd-modules-load fails and the system
-# reads "degraded", for which is-system-running exits non-zero: test its words, not its status.
+# A container can't load kernel modules, so systemd reads "degraded" there: test the words.
 until [[ "$(docker exec "$name" systemctl is-system-running 2>/dev/null || true)" =~ ^(running|degraded)$ ]]; do
   sleep 1
 done
@@ -60,10 +55,8 @@ fi
 docker exec "$name" python3 /src/infra/cloud-computer/conformance/startup.py --key="$key"
 docker exec "$name" python3 /src/infra/cloud-computer/conformance/network.py --key="$key"
 docker exec "$name" python3 /src/infra/cloud-computer/conformance/browsing.py --key="$key"
-# The Mac route's suite runs with the service's own environment (websockets, the tunnel frames).
 docker exec "$name" /opt/cloud-computer/current/.venv/bin/python \
   /src/infra/cloud-computer/conformance/mac_route.py --key="$key"
-# The password managers' suite imports the service's Chrome launcher, so it runs in its environment.
 docker exec "$name" /opt/cloud-computer/current/.venv/bin/python \
   /src/infra/cloud-computer/conformance/password_managers.py --key="$key"
 docker exec "$name" python3 /src/infra/cloud-computer/conformance/boot.py --key="$key"

@@ -3,13 +3,6 @@
 environment (it imports `cloud_computer.chrome`):
 
     password_managers.py --key <the key the user's profile sends>
-
-Each is unpacked under /opt/cloud-computer/extensions with its publisher's key, so Chrome names it
-by its Chrome Web Store ID; the image's Chrome loads both under those IDs; the service reports both
-installed and neither connected before the user connects one; and no command, nor the terminal's
-user, sees the managers' saved state
-(docs/adr/2026-10-29-password-managers-are-signed-in-once-for-every-task.md,
-docs/adr/2026-11-15-commands-never-read-the-saved-sign-ins.md).
 """
 
 import argparse
@@ -30,7 +23,6 @@ PYTHON = "/opt/cloud-computer/current/.venv/bin/python"
 SERVICE = "http://127.0.0.1:8790"
 ASKER = {"session_id": "password-managers", "task_id": "password-managers", "trigger": "chat"}
 
-# Run as Chrome's user: the image's Chrome on a new profile, and the extensions it loaded.
 _LOADED = """
 import asyncio, json, sys, tempfile
 from pathlib import Path

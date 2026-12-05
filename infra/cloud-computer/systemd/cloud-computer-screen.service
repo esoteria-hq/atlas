@@ -6,8 +6,7 @@ User=cc-browser
 Group=cc-browser
 RuntimeDirectory=cloud-computer-screen
 RuntimeDirectoryMode=0700
-# A fresh cookie each start: the display answers only those who hold it (Chrome's user), so no
-# other local user (the terminal) can draw on it or type into Chrome through X.
+# A fresh cookie each start: only Chrome's user may draw on the display or type into it via X.
 ExecStartPre=/bin/sh -c 'xauth -q -f /run/cloud-computer-screen/Xauthority add :1 . "$(mcookie)"'
 ExecStart=/usr/bin/Xvnc :1 -auth /run/cloud-computer-screen/Xauthority -nolisten tcp -rfbport -1 -rfbunixpath /run/cloud-computer-screen/screen.sock -rfbunixmode 0600 -SecurityTypes None -geometry 1920x1200 -depth 24 -AlwaysShared -AcceptSetDesktopSize=0 -SendCutText=0 -AcceptCutText=0 -MaxCutText=262144
 Restart=always

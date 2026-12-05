@@ -59,7 +59,6 @@ def run(*arguments: str, text: str | None = None, capture: bool = False) -> str:
 
 
 def verify(key: str) -> None:
-    """Temporarily select a synthetic private peer, then restore policy and remove its links."""
     assert os.getuid() == 0 and Path("/etc/cloud-computer/conformance").is_file()
     assert not json.loads(run("ip", "-j", "route", "show", "10.253.67.0/30", capture=True))
     suffix = secrets.token_hex(4)

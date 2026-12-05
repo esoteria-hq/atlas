@@ -1,5 +1,4 @@
-# A stand-in cloud computer for the conformance suite: Debian 13 with systemd as PID 1, as on the
-# real machine. Run it privileged (nftables, systemd); `conformance/in-docker.sh` does it all.
+# A stand-in cloud computer for the conformance suite: Debian 13 with systemd as PID 1.
 FROM debian:13
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update \

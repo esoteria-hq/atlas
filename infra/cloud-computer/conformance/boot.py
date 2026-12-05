@@ -40,7 +40,6 @@ def verify(key: str) -> None:
         "cloud-computer-data",
     )
     run("umount", "/data/projects")
-    # The tasks' folders (their browsers) live on the bounded disk, reached through a link.
     assert Path("/data/tasks").is_symlink() and not Path("/data/tasks").exists()
     run(
         "systemctl",
@@ -56,7 +55,6 @@ def verify(key: str) -> None:
         "Saved before a cold boot"
     ]
     ask("/tasks/delete", owner, key, expect=200)
-    # A deleted chat's files stay in the home folder; this check's own go with it.
     file.unlink()
     file.parent.rmdir()
     print(

@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
-# Runs as root while the cloud computer boots (cloud-computer-release.service), before its service
-# starts: asks the server's release endpoint for this machine's key hash and the server's release, and installs
-# that release's service when it differs from the one here
-# (docs/adr/2026-10-10-a-cloud-computer-takes-its-release-from-the-server.md). An endpoint that
-# doesn't answer leaves the machine as it was; a machine with no server named (a test bed) asks none.
+# Runs as root while the cloud computer boots, before its service starts: takes the server's release
+# (docs/adr/2026-10-10-a-cloud-computer-takes-its-release-from-the-server.md).
 set -euo pipefail
 
 ETC=/etc/cloud-computer
@@ -29,10 +26,7 @@ if [[ "$hash" =~ ^[0-9a-f]{64}$ ]] && [ "$(cat "$ETC/key.sha256" 2>/dev/null)" !
   printf '%s\n' "$hash" >"$ETC/key.sha256"
 fi
 
-# Atlas's Web Bot Auth key and key directory while the server switches signing on, read by the
-# service as it starts (cloud_computer/web_bot_auth.py); Chrome's user may read it, since the
-# service that signs is that user too, the terminal's may not. Switched off, the machine keeps none
-# (docs/adr/2026-10-29-the-cloud-browser-signs-its-requests-with-atlass-key.md).
+# Web Bot Auth (docs/adr/2026-10-29-the-cloud-browser-signs-its-requests-with-atlass-key.md).
 signing="$(jq -c '.web_bot_auth // empty' <<<"$answer")"
 if [ -n "$signing" ]; then
   install -m 0640 -g cc-browser /dev/null "$ETC/web-bot-auth.json.next"
@@ -54,8 +48,6 @@ if [ "$release" != "$here" ]; then
   echo "took release $release (was $here)"
 fi
 
-# A staged replacement gets a root-authored cold-restore plan from the same private endpoint.
-# It is applied once before either guest UID starts; resumed existing machines skip it.
 if jq -e '.restore_plan != null' <<<"$answer" >/dev/null; then
   plan="$(mktemp)"
   trap 'rm -f "$plan"' EXIT

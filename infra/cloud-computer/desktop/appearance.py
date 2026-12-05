@@ -10,7 +10,6 @@ ET.register_namespace("", NS)
 
 
 def configure(folder: Path) -> None:
-    """Preserve native window controls; desktop apps launch only through Atlas's guarded dock."""
     tree = ET.parse("/etc/xdg/openbox/rc.xml")
     root = tree.getroot()
     theme = root.find(f"{{{NS}}}theme/{{{NS}}}name")
