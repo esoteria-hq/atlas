@@ -45,7 +45,8 @@ A chat's session on the socket: the turn state, live and stored sessions, messag
   relationship of the first person it reaches (a client or prospect: Sales, a vendor:
   Operations). Each places the chat the work is for, a Subagent's its chat's, through the same
   set-once move (`chat_areas.place`), so the first rule to answer keeps it. The Trail's routine
-  runs, Atlas's own results and briefs read the area of their task's session.
+  runs, Atlas's own results and briefs read the area of their task's session, and what Auto
+  Review let go (a routine saved, a Subagent started) its call's.
 
 - Stored sessions travel on the same socket, read through `atlas.store.sessions`: `session.list`
   (chat sessions only, most recently active first, each with a preview of its first message) and

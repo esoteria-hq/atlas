@@ -114,10 +114,12 @@ def test_a_routine_made_in_an_area_chat_runs_in_that_area(
     task_id = _run(rpc, routine["id"])
 
     run = rpc.call("execution.get", {"task_id": task_id})["card"]
-    records = [r for r in rpc.call("trail.list")["records"] if r["id"] == f"run:{task_id}"]
+    records = rpc.call("trail.list")["records"]
+    ran = [r["area"] for r in records if r["id"] == f"run:{task_id}"]
+    saved = [r["area"] for r in records if r.get("origin") == "routine_saved"]
     assert routine["area"] == "sales"
     assert run["area"] == run["task"]["area"] == "sales"
-    assert [record["area"] for record in records] == ["sales"]
+    assert ran == saved == ["sales"]
 
 
 def test_a_routine_made_anywhere_else_runs_in_no_area(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
