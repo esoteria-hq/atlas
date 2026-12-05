@@ -70,13 +70,14 @@ const notes = existsSync(notesFile) ? JSON.parse(readFileSync(notesFile, "utf8")
 // builtAt: when this build was made, so it knows when it is past the most a build may age
 // (MAX_BUILD_AGE_DAYS in src/shared/client-version.ts).
 // release: a build a release may carry, never a smoke build; signed: code-signed, which Linux isn't
-// and Windows is once its signing settings are given.
-const stamp = { version, commit, platform, arch, release: !smoke, signed: signing.signed, builtAt: new Date().toISOString(), notes };
+// and Windows is once its signing settings are given. appId: the id Windows knows the app by, which
+// main gives its process, so its notifications and windows are the installer's shortcut's.
+const identity = desktopIdentity(!smoke);
+const stamp = { version, commit, platform, arch, release: !smoke, signed: signing.signed, builtAt: new Date().toISOString(), notes, appId: identity.appId };
 writeFileSync(join(resources, "atlas-release.json"), JSON.stringify(stamp));
 writeFileSync(join(resources, "esoteria-apps.json"), JSON.stringify(esoteriaApps(process.env)));
 const nsisInclude = join(resources, "installer.nsh");
 writeFileSync(nsisInclude, installerInclude({ version, commit }));
-const identity = desktopIdentity(!smoke);
 const names = artifactNames({ version, commit, platform, arch });
 const config = {
   ...identity,

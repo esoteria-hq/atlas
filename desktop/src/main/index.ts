@@ -87,7 +87,7 @@ import { createTray, type TrayPorts, type TrayState, voiceItems } from "./tray";
 import { pressesTaught, readKeyChoices, readSounds, writeKeyChoices } from "./desktop-state";
 import type { Teaching } from "./listening";
 import { packageSmoke } from "./package-smoke";
-import { startUpdates } from "./update-runtime";
+import { installedStamp, startUpdates } from "./update-runtime";
 import { writeStoredOnQuit } from "./stored-on-quit";
 import { guardStartup } from "./startup-window";
 import { tellOnWake } from "./wake";
@@ -139,6 +139,11 @@ if (!packageSmoke()) {
 
 /** Everything a running Atlas is, from before Electron is ready. */
 function startAtlas(): void {
+  // Windows names Atlas's notifications, groups its windows on the taskbar and names open at
+  // login's value by this id, the one the installer gives its Start-menu shortcut. Unpackaged,
+  // Atlas keeps Electron's, and Windows says "Electron".
+  const appId = process.platform === "win32" ? installedStamp()?.appId : null;
+  if (appId) app.setAppUserModelId(appId);
   keepCrashDumps();
   unpackHelperAt(helperUnpacksTo(process.platform, app.isPackaged, process.resourcesPath));
   // Before ready: a standard scheme, so each sealed page is an origin of its own.
