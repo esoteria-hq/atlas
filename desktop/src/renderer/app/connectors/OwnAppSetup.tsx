@@ -1,11 +1,4 @@
-// A sign-in through the user's own app with the provider, on an Atlas with no app of Esoteria's
-// there (a Self-hosted Atlas): before the first Connect, the provider's steps for making the app,
-// a link to its page, the return address and scopes to copy into it, and its client ID and secret
-// to save; once saved, which app the sign-in goes through, with Change while nothing is connected.
-// Where Esoteria's desktop app signs in (the Mac download), the same setup folded under "Use your
-// own … app instead", and Change hands back to Atlas's app; for an app that also takes a pasted
-// key (Linear), folded the same way under the key. The secret is masked as it is typed and never
-// shown again.
+// A sign-in through the user's own app with the provider, on an Atlas with no app of Esoteria's there.
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { reason } from "../../api";
@@ -26,8 +19,6 @@ import { TypedField } from "./TypedField";
 const CLIENT_ID: KeyField = { id: "client_id", label: "Client ID" };
 const CLIENT_SECRET: KeyField = { id: "client_secret", label: "Client secret", secret: true };
 
-/** The own app's setup: the whole drawer where it is the only way in, else (`folded`) an
- * alternative under the Connect or the key that already works. */
 export function OwnAppSetup({
   c,
   app,
@@ -120,9 +111,6 @@ export function OwnAppSetup({
   );
 }
 
-/** The own app's steps, folded away under what already connects: the Connect where Esoteria's
- * desktop app signs in, for a user Atlas's app can't take (Google's cap on an unverified app) or
- * whose company wants its own; or the key, where only the user's own app could sign in. */
 export function OwnAppInstead({ c, app }: { c: Connector; app: OwnClientApp }) {
   return (
     <details className="text-meta text-ink-2">
@@ -134,8 +122,6 @@ export function OwnAppInstead({ c, app }: { c: Connector; app: OwnClientApp }) {
   );
 }
 
-/** Which of the user's apps the sign-in goes through; Change forgets it, so another can be saved,
- * while no account is connected through it. */
 export function OwnAppSaved({ c, app }: { c: Connector; app: OwnClientApp }) {
   const sources = useSources();
   const queries = useQueryClient();
@@ -175,7 +161,6 @@ export function OwnAppSaved({ c, app }: { c: Connector; app: OwnClientApp }) {
   );
 }
 
-/** Words the user copies into the provider's page, exactly as written. */
 function Copyable({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false);
   return (

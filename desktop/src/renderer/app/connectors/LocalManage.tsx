@@ -1,13 +1,5 @@
-// The Manage panel of a connector Atlas reaches without a sign-in or key (old Atlas apps/desktop/
-// src/renderer/views/atlas/ConnectorsSheet.tsx's Mac bridge panel; old Atlas ADR-2156): the
-// built-in apps' panel (`manage-panel.tsx`), as an app on this Mac's (`MacManage`) and a custom
-// connector's wear it. Its head: the mark, the name and its status (`localStatus`). Then What Atlas
-// can do there, its own settings in their group, and What Atlas reads. Browsing through this Mac
-// is one switch beside what the user lends; the Obsidian vault is chosen, changed or disconnected
-// (a red Disconnect that asks first); a public research source turns on or off; public feeds are
-// added and removed. Turning a source on or off, choosing a first vault and disconnecting it close
-// the panel with a toast, as connecting does; Browsing's switch, Change vault and the feeds keep it
-// open. The same panel is its Connect from Add an app.
+// The Manage panel of a connector Atlas reaches without a sign-in or key.
+// Ported from old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsSheet.tsx's Mac bridge panel.
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useState } from "react";
 import type { ObsidianConnectionState } from "../../../contract/generated";
@@ -65,8 +57,6 @@ export function LocalManage({
   }
 }
 
-/** The panel each of them wears: its head, What Atlas can do, its own groups (`children`), What
- * Atlas reads, what went wrong, and its foot. */
 function LocalPanel({
   c,
   problem,
@@ -106,7 +96,6 @@ function LocalPanel({
   );
 }
 
-/** A note of what holds it back, in the third ink. */
 function Note({ children }: { children: ReactNode }) {
   return (
     <p role="status" className="m-0 flex items-start gap-1.5 text-faint text-ink-3">
@@ -115,7 +104,6 @@ function Note({ children }: { children: ReactNode }) {
   );
 }
 
-/** Routing the cloud computer's browsing through this Mac: one switch, and what the user lends. */
 function RouteManage({ c, on, onClose }: { c: Connector; on: boolean; onClose: () => void }) {
   const queries = useQueryClient();
   const { busy, problem, run } = useChange("Atlas couldn't change that on this Mac. Try again.");
@@ -150,7 +138,6 @@ function RouteManage({ c, on, onClose }: { c: Connector; on: boolean; onClose: (
 
 const ROUTE_SWITCH = "Route the cloud computer's browsing through this Mac";
 
-/** The Obsidian vault on this computer, chosen in the system's folder picker. */
 function VaultManage({
   c,
   state,
@@ -176,7 +163,6 @@ function VaultManage({
           onClose();
         } else if (next.connected && !next.problem) {
           toast(`Atlas reaches ${next.vault ?? "your vault"}.`);
-          // A changed vault shows in its group; a first one closes the panel, as connecting does.
           if (!on) onClose();
         }
       },
@@ -238,7 +224,6 @@ function VaultManage({
   );
 }
 
-/** A public research source: no account or key, switched for this Profile. */
 function PublicManage({
   c,
   why,
@@ -291,7 +276,6 @@ function PublicManage({
   );
 }
 
-/** The public RSS and Atom feeds the user adds, each read on their cloud computer. */
 function FeedsManage({
   c,
   read,

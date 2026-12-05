@@ -1,6 +1,4 @@
-// A sign-in by a code the user types on the provider's page (GitHub's, through Esoteria's desktop
-// app): the code, large to read and to copy, and the provider's page opened only when the user
-// asks; the drawer closes by itself once the connection lands.
+// A sign-in by a code the user types on the provider's page: the code, large to read and to copy.
 import { useState } from "react";
 import type { SignInCode } from "../../api/connectors";
 import { Icon } from "../../components/icon";

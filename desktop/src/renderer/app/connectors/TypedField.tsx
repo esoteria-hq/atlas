@@ -1,6 +1,4 @@
-// One thing the user types or pastes in a connector's drawer, its help under it: a key, what a
-// connector asks beside it or before its sign-in, or their own app's client ID and secret. A
-// secret is masked as it is typed.
+// One thing the user types or pastes in a connector's drawer, its help under it; a secret is masked.
 import type { KeyField } from "../../api/connectors";
 import { Icon } from "../../components/icon";
 

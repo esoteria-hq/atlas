@@ -4,7 +4,6 @@ import { DrawerField } from "../../components/drawer";
 import { Button } from "../../components/ui/button";
 import type { useMcpSetup } from "./use-mcp-setup";
 
-/** The ways a server can ask Atlas to sign in, in the order the menu offers them. */
 const AUTHS = [
   ["anonymous", "No authentication"],
   ["oauth", "Sign in with the provider"],

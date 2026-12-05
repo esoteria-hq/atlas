@@ -1,6 +1,5 @@
-// A disconnect, held thirty seconds with Undo (old Atlas apps/desktop/src/renderer/views/atlas/
-// ConnectorsSheet.tsx `DisconnectSheet`'s press, ConnectorsConnected.tsx's Undo; old Atlas
-// ADR-1782): nothing reaches Atlas until the window runs out, and each step says what happened.
+// A disconnect, held thirty seconds with Undo: nothing reaches Atlas until the window runs out.
+// Ported from old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsSheet.tsx `DisconnectSheet`.
 import { useQueryClient } from "@tanstack/react-query";
 import { type Connector, CONNECTORS_KEY } from "../../api/connectors";
 import { useSources } from "../../api/sources";
@@ -17,7 +16,6 @@ export function useDisconnect() {
     if (held.undo(c.id)) toast(`${c.name} stays connected. Nothing was deleted.`);
   };
   return {
-    /** Holds the disconnect; when it goes, `again` is the toast's way back to connecting it. */
     disconnect: (c: Connector, again: () => void) => {
       const fire = async () => {
         const gone = await attempt(sources.disconnect(c.id));
