@@ -489,13 +489,16 @@ def test_a_command_or_coding_job_card_names_the_computer_it_runs_on() -> None:
     assert cloud_command.heading == "Allow Atlas to run a command on your cloud computer?"
 
 
-def test_a_coding_job_card_held_for_a_linux_computer_names_it_so() -> None:
+def test_a_coding_job_or_command_card_held_for_a_linux_computer_names_it_so() -> None:
     launch = {"action": "launch", "where": "mac", "prompt": "Build a tool"}
 
     on_linux = card_view(_card("CodingAgent", launch, {"platform": "linux"}))
+    command = card_view(_card("RunComputerCommand", {"command": "ls"}, {"platform": "linux"}))
 
-    assert on_linux.tool_action is not None and on_linux.tool_action.app == "computer"
+    assert on_linux.tool_action is not None and on_linux.tool_action.app == "Computer"
     assert on_linux.heading == "Allow Atlas to start a coding job on your computer?"
+    assert command.tool_action is not None and command.tool_action.app == "Computer"
+    assert command.heading == "Allow Atlas to run a command on your computer?"
 
 
 def test_a_website_send_is_always_named_by_its_site() -> None:
