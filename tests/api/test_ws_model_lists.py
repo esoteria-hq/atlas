@@ -340,3 +340,105 @@ def test_a_refusal_of_the_key_at_the_try_logs_none_of_the_providers_words(
 
     assert "sk-proj-" not in caplog.text
     assert "Incorrect API key" not in caplog.text
+
+
+def _save(rpc: Rpc, provider: str, model: str) -> None:
+    rpc.call("model_key.save", {"provider": provider, "model": model, "key": KEYS[provider]})
+
+
+@pytest.mark.parametrize(
+    ("provider", "model"),
+    [("openai", "gpt-6.2-astra"), ("gemini", "gemini-4-hydrogen"), ("kimi", "kimi-k3")],
+)
+def test_a_listed_model_save_found_takes_no_tools_is_left_out_of_the_list_after(
+    rpc: Rpc, providers: FakeProviders, provider: str, model: str
+) -> None:
+    providers.toolless.add(model)
+    before = _names(_listed(rpc, provider, KEYS[provider]))
+
+    with pytest.raises(RpcError, match="can't call tools"):
+        _save(rpc, provider, model)
+    after = _names(_listed(rpc, provider, KEYS[provider]))
+
+    assert model in before
+    assert after == [each for each in before if each != model]
+    assert len(providers.tries) == 1, "reading the list tries no model"
+
+
+def test_a_listed_model_openais_responses_api_doesnt_serve_is_left_out_after_save(
+    rpc: Rpc, providers: FakeProviders
+) -> None:
+    providers.refusals["gpt-5.6-luna"] = httpx2.Response(
+        400,
+        json={
+            "error": {
+                "message": "The requested model 'gpt-5.6-luna' is not supported with the"
+                " Responses API.",
+                "type": "invalid_request_error",
+                "param": "model",
+                "code": None,
+            }
+        },
+    )
+
+    with pytest.raises(RpcError, match="won't run gpt-5.6-luna"):
+        _save(rpc, "openai", "gpt-5.6-luna")
+
+    assert _names(_listed(rpc, "openai", KEYS["openai"])) == ["gpt-6.2-astra", "gpt-6-luna"]
+
+
+@pytest.mark.parametrize(
+    ("provider", "model", "refusal"),
+    [
+        ("openai", "gpt-6-luna", httpx2.Response(429, json={"error": {"message": "Rate limit"}})),
+        ("gemini", "gemini-3.8-flash", Quota("none").answer()),
+        (
+            "openai",
+            "gpt-6-luna",
+            httpx2.Response(
+                404,
+                json={
+                    "error": {
+                        "message": "Your organization must be verified to use the model"
+                        " `gpt-6-luna`.",
+                        "type": "invalid_request_error",
+                    }
+                },
+            ),
+        ),
+    ],
+)
+def test_a_refusal_for_the_key_or_the_moment_leaves_the_list_as_it_was(
+    rpc: Rpc, providers: FakeProviders, provider: str, model: str, refusal: httpx2.Response
+) -> None:
+    providers.refusals[model] = refusal
+    before = _names(_listed(rpc, provider, KEYS[provider]))
+
+    with pytest.raises(RpcError):
+        _save(rpc, provider, model)
+
+    assert _names(_listed(rpc, provider, KEYS[provider])) == before
+
+
+def test_a_model_the_name_rules_leave_out_that_save_kept_is_listed_after(
+    rpc: Rpc, providers: FakeProviders
+) -> None:
+    _save(rpc, "openai", "gpt-4o-search-preview")
+
+    assert _names(_listed(rpc, "openai", KEYS["openai"])) == [
+        *lists.OPENAI_CHOICES,
+        "gpt-4o-search-preview",
+    ]
+
+
+def test_the_latest_try_of_a_model_decides_whether_it_is_listed(
+    rpc: Rpc, providers: FakeProviders
+) -> None:
+    providers.toolless.add("gpt-6.2-astra")
+    with pytest.raises(RpcError, match="can't call tools"):
+        _save(rpc, "openai", "gpt-6.2-astra")
+    providers.toolless.clear()
+
+    _save(rpc, "openai", "gpt-6.2-astra")
+
+    assert _names(_listed(rpc, "openai", KEYS["openai"])) == lists.OPENAI_CHOICES

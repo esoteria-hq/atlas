@@ -55,6 +55,12 @@ class ModelUnfit(ValueError):
     do, in the user's words."""
 
 
+class ModelCantRun(ModelUnfit):
+    """The provider said the model itself can't run a chat's call: it takes no tools, or the API
+    Atlas calls on that provider doesn't serve it. Unlike any other refusal, this holds for every
+    key, so Settings › Model's list leaves the model out after (`store.tried_models`)."""
+
+
 class ModelUnreached(ValueError):
     """The provider couldn't be asked, was too busy or failed on its side; the message says to
     try again."""
@@ -136,7 +142,7 @@ def _refusal(chosen: Provider, model: str, status: int, said: str) -> ModelUnfit
     # OpenRouter answers a model with no provider that takes tools with a 404 "No endpoints found
     # that support tool use"; OpenAI and Google a 400 naming tools or function calling.
     if status in (400, 404) and ("tool" in lowered or "function" in lowered):
-        return ModelUnfit(
+        return ModelCantRun(
             f"{model} can't call tools, and Atlas needs them to work for you. Choose another model."
         )
     if status == 404 or (status == 400 and any(each in lowered for each in _NO_SUCH)):
@@ -145,6 +151,8 @@ def _refusal(chosen: Provider, model: str, status: int, said: str) -> ModelUnfit
             " or check the name."
         )
     words = f" It said: {said[:_MOST_SAID]}" if said else ""
+    if status == 400 and _NOT_SERVED in lowered:
+        return ModelCantRun(f"{chosen.shown} won't run {model} for Atlas.{words}")
     return ModelUnfit(f"{chosen.shown} won't run {model} for Atlas.{words}")
 
 
@@ -152,6 +160,9 @@ def _refusal(chosen: Provider, model: str, status: int, said: str) -> ModelUnfit
 # valid model ID". OpenAI's 400 for a model it has that the Responses API doesn't serve ("is not
 # supported with the Responses API", live 2026-12-05) names the model too, so it isn't one.
 _NO_SUCH = ("not exist", "not a valid model", "not found")
+# OpenAI's 400 for a model it lists that its Responses API doesn't serve (its audio, search,
+# transcription and realtime families, live 2026-12-05).
+_NOT_SERVED = "not supported with the responses api"
 
 
 def _said(answer: httpx2.Response) -> str:
