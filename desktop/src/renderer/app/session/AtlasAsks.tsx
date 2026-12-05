@@ -41,13 +41,13 @@ function useDismissed() {
   return dismissed;
 }
 
-const answeredKey = (sessionId: string | null) => ["answered-questions", sessionId];
+const answeredKey = (sessionId: string | null) => ["answered-questions", sessionId] as const;
 
 function useAnswered(sessionId: string | null): readonly ChatQuestionAnswer[] {
   const engine = useEngine();
   const queries = useQueryClient();
   const read = useQuery({
-    queryKey: ["answered-questions", sessionId],
+    queryKey: answeredKey(sessionId),
     enabled: !!sessionId,
     queryFn: async () =>
       (await engine.request("task.answered", { session_id: sessionId ?? "" })).answered,

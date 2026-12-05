@@ -1,6 +1,6 @@
 // Atlas's questions as one card inside its answer, answered as the user's next message or through
 // task.answer.
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { TaskView } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
@@ -585,3 +585,19 @@ it.each(["letter keys", "spoken options"])(
       ]);
   },
 );
+
+it("reads the chat's answered questions again when Atlas answers after a drop", async () => {
+  const engine = new FakeEngine();
+  await openAcme(engine);
+  const reads = () =>
+    engine.requests.filter(
+      (r) =>
+        r.method === "task.answered" && (r.params as { session_id: string }).session_id === "acme",
+    ).length;
+  await waitFor(() => expect(reads()).toBe(1));
+
+  await act(async () => engine.drop());
+  act(() => void window.dispatchEvent(new Event("online")));
+
+  await waitFor(() => expect(reads()).toBeGreaterThan(1));
+});
