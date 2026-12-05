@@ -137,6 +137,7 @@ def test_a_first_install_says_each_step_and_ends_done_at_the_engines_address(pc:
         "ref": "",
         "port": str(pc.engine_port),
         "browser": "yes",
+        "listen": "",
         "chrome_port": str(pc.chrome_port),
     }
     client = json.loads((pc.atlas_home / "client.json").read_text())
