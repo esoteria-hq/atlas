@@ -113,7 +113,8 @@ the job's card in its chat (`api/coding_job_cards.py`). The user's Claude Code a
 second driver (`integrations/coding_agents.UsersCodingAgent`): no relay and no token (on a reply
 too), the user's command secrets with its start and follow-ups, its trouble told in words offering
 Atlas's coding agent (and, for Codex, its sign-in on the cloud computer,
-`tools/coding_agent_sign_in.py`); which
+`tools/coding_agent_sign_in.py`; on a Mac, the command that signs it in there, and the cloud
+computer only when the profile has one); which
 coding agent a job goes to, and where the user's own runs, is the user's word kept in
 `store/coding_agent_choices.py` (`tools/coding_agent_choice.py`).
 

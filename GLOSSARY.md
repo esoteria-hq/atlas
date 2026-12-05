@@ -1479,7 +1479,7 @@ One piece of repository work Atlas hands a coding agent, in a Repository, a new 
 _Avoid_: cloud agent run, task (a task is Atlas's own), coding session
 
 **New project**:
-A coding job started from scratch, in a repository of its own that is on no GitHub account until the user names it and picks private or public in a question card; publishing it then makes that Repository on their GitHub and pushes its work, and its later work comes as pull requests there.
+A coding job started from scratch, in a repository of its own that is on no GitHub account until the user names it in a question card; publishing it then makes that Repository, private, on their GitHub and pushes its work, and its later work comes as pull requests there. A new project on a Mac stays in its folder there and isn't published.
 _Avoid_: draft repository, greenfield repo, Origin draft
 
 **Watching a coding job**:

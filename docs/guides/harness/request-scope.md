@@ -68,8 +68,9 @@ not a do-not-wake instruction. Before that, `run_turns` starts an early wake
 (`early_wake.begin`, for a cloud computer that is `early_wake.WakesSoon`) when the run is
 offered a tool registered to run on the cloud computer (`device="cloud computer"`) and the routine
 saved a need for it, the user's request (a routine's saved instructions) has a link or browsing,
-sign-in, download or command words, or the chat (the routine's earlier runs) used it and the
-request isn't about email or the calendar. A request about email or the calendar wakes it only for
+sign-in, download or command words, or the chat (the routine's earlier runs) used it (a step on
+it, or a coding job launched there; a job on a Mac doesn't count) and the request isn't about email
+or the calendar. A request about email or the calendar wakes it only for
 plain machine words (a sign-in, a download, the terminal, a browser or website, opening an
 address), never for a site or link it names to look for. The guess is made only as the run takes
 in new words (the session's newest message is a user one), not on its later quanta; never on
