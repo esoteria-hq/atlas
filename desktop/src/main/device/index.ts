@@ -107,12 +107,12 @@ export async function startDeviceLine({
     [app.getPath("userData"), atlasHome(), join(home, CODING_JOBS_FOLDER)],
     accountHome,
   );
-  // Coding jobs, on a Mac only: each one long-running job in an Atlas folder of its own
+  // Coding jobs, on a Mac and on Linux: each one long-running job in an Atlas folder of its own
   // (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md), a Project folder's in a
   // side copy of it.
   const openCodeFolder = join(app.getPath("userData"), "coding-agent");
   const codingJobs =
-    process.platform === "darwin"
+    process.platform === "darwin" || process.platform === "linux"
       ? macCodingJobs({
           home,
           shell: shellOf(process.platform),
@@ -162,11 +162,15 @@ export async function startDeviceLine({
   const clearing = codingJobs ? setInterval(clearAway, CLEAR_AWAY_EVERY_MS) : undefined;
   // The user's Project folders, which a coding job here starts from.
   const projects =
-    process.platform === "darwin"
+    process.platform === "darwin" || process.platform === "linux"
       ? projectFolders({
           home,
           offLimits: offLimitsToJobs,
-          access: (folder) => folderAccess({ home, folder, mayOpen: foldersOpen }),
+          // Linux keeps none of the home folder's folders from Atlas, as macOS does.
+          access: (folder) =>
+            process.platform === "darwin"
+              ? folderAccess({ home, folder, mayOpen: foldersOpen })
+              : Promise.resolve("allowed"),
           now: () => Date.now(),
         })
       : undefined;
