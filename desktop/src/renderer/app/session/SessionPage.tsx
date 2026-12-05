@@ -120,11 +120,9 @@ export function SessionPage() {
     });
   };
   useConversationTarget("chat", (words, onScreen) => chat.send(words, { onScreen }));
-  const sessionId = state.sessionId;
-  const [pickedIn, setPickedIn] = useState<{ in: string | null; at: CanvasSelection } | null>(null);
-  const picked = pickedIn?.in === sessionId ? pickedIn.at : null;
+  const [picked, setPicked] = useState<CanvasSelection | null>(null);
   const canvasHost: CanvasHost = {
-    pick: (at) => setPickedIn({ in: sessionId, at }),
+    pick: setPicked,
     reply: (text) => {
       if (!chat.send(text)) toast("Atlas can't take that yet. Press it again in a moment.");
     },
@@ -163,7 +161,7 @@ export function SessionPage() {
       onSendFiles={chat.sendFiles}
       onStop={stopWork}
       picked={picked}
-      onUnpick={() => setPickedIn(null)}
+      onUnpick={() => setPicked(null)}
       quiet={chatHidden && waiting > 0}
       placeholder={holdsWork ? SAY_WHAT_TO_CHANGE : undefined}
     />
