@@ -17,10 +17,24 @@ where the engine never looks.
 - **The engine says what is on its own computer.** `model_key.programs` answers, for each plan,
   whether its program is missing, installed but not signed in to the plan, or signed in, as the
   program itself says: `claude auth status --json` for Claude Code, and Codex's own `account/read`
-  for Codex, the check `model_key.use_subscription` already makes. No turn is spent. It also gives
+  for Codex, the check `model_key.use_subscription` already makes. No turn is spent. Claude Code
+  is asked with the token the user pasted, when there is one; it calls that sign-in
+  `oauth_token`, and it counts as signed in like its own `claude.ai`. It also gives
   the command that installs the program on that computer and the one that signs it in there with
   no browser: `claude setup-token` and `codex login --device-auth` (Codex 0.172.0's own help lists
-  it). Both commands come from the engine, so they are the ones its computer runs.
+  it). Both commands come from the engine, so they are the ones its computer runs, in its own
+  shell: PowerShell on a PC, a POSIX shell on a Mac or Linux.
+- **The installs are pinned as the desktop's are.** Claude Code's command downloads the build of
+  `plan-installs.ts`'s version for that computer, checks it against the same SHA-256 and runs its
+  own `claude install <version>`, as the desktop does. Anthropic's install.sh can't stand in: given
+  a version it still downloads and runs the latest build, which then installs the version asked
+  for. On a PC, Codex's command does what the desktop does there: the pinned Windows build,
+  checked, put at `~\.local\bin\codex.exe`; Codex's own install.ps1 puts it in a folder the engine
+  doesn't look in. On a Mac or Linux, Codex's own install.sh takes the pinned version and checks
+  its download against that release's digest. The engine keeps its own copy of the version and
+  sums (`plan_installs`), and a desktop test holds it equal to `plan-installs.ts`. The sign-in
+  command names the program where the engine found it, or where the install put it: neither
+  installer puts it on the PATH of the shell it ran in.
 - **Only for Atlas on another computer.** With the engine at this computer's own address, Which
   AI asks main as before, and Set it up installs and signs in here. Nothing changes there.
 - **Elsewhere, the app shows the steps to run there.** The rows read the engine's answer and name
@@ -46,9 +60,9 @@ where the engine never looks.
 
 ## Consequences
 
-- **The commands are a Mac's or Linux's.** Only those serve another computer (install.ps1 has no
-  `--listen` yet); a Windows engine would need PowerShell's.
-- **Claude Code's install command is its vendor's latest**, as install.sh's own closing words
-  give it; Codex's is pinned at `codex_program.KNOWN_GOOD`.
+- **A PC serving another computer gets PowerShell.** install.ps1's `-Listen` lets a Windows engine
+  serve the app elsewhere, and the engine picks the commands by its own computer.
+- **A new pin is made in two places,** `plan-installs.ts` and `plan_installs`; the desktop test
+  fails until both agree.
 - **Not proven yet:** a real sign-in on another computer. The proof used a second engine in one
   container with no Claude or ChatGPT account.

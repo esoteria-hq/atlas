@@ -1,19 +1,36 @@
 """Which AI's plan rows while the app uses Atlas on another computer: the engine says whether the
 user's own Claude Code and Codex are installed and signed in on its own computer, as each program
-says it, and gives the commands that install and sign in each there with no browser
+says it, and gives the commands that install each there at the version the desktop pins and sign
+it in with no browser, in that computer's own shell
 (docs/adr/2026-12-05-a-plan-for-atlas-on-another-computer-is-set-up-there.md)."""
 
+import base64
 import json
+import time
 from collections.abc import Iterator, Mapping
+from contextlib import closing
 from pathlib import Path
 
 import pytest
+from pydantic import SecretStr
 
-from atlas.harness import claude_subscription, codex_app_server, codex_program, codex_subscription
+from atlas.harness import (
+    claude_subscription,
+    codex_app_server,
+    codex_program,
+    codex_subscription,
+    plan_installs,
+)
+from atlas.store import model_keys
+from atlas.store.db import connect
 from tests.api.rpc import Rpc
 from tests.fakes.fake_codex import FakeCodex
 
 SIGNED_IN = {"loggedIn": True, "authMethod": "claude.ai", "apiProvider": "firstParty"}
+# What Claude Code 2.1.332 says when CLAUDE_CODE_OAUTH_TOKEN signs it in, as with the token
+# `claude setup-token` gives.
+SIGNED_IN_BY_TOKEN = {"loggedIn": True, "authMethod": "oauth_token", "apiProvider": "firstParty"}
+TOKEN = "sk-ant-oat01-the-users-own-setup-token"
 
 
 @pytest.fixture
@@ -23,6 +40,7 @@ def bin_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     folder = tmp_path / "bin"
     folder.mkdir()
     monkeypatch.setenv("PATH", f"{folder}:/usr/bin:/bin")
+    monkeypatch.delenv("CLAUDE_CODE_OAUTH_TOKEN", raising=False)
     home = tmp_path / "home"
     home.mkdir()
     monkeypatch.setenv("HOME", str(home))
@@ -40,13 +58,24 @@ def fake_codex() -> Iterator[FakeCodex]:
     codex_app_server.use_server(None)
 
 
-def _claude_says(folder: Path, status: Mapping[str, object], seen: Path | None = None) -> None:
-    """Claude Code on the PATH, answering `claude auth status --json` with `status`; it writes
-    what it was started with to `seen`."""
+def _claude_says(
+    folder: Path,
+    status: Mapping[str, object],
+    seen: Path | None = None,
+    with_token: Mapping[str, object] | None = None,
+) -> None:
+    """Claude Code on the PATH, answering `claude auth status --json` with `status`, or with
+    `with_token` when started with CLAUDE_CODE_OAUTH_TOKEN; it writes what it was started with to
+    `seen`."""
     keep = f'env > "{seen}"\n' if seen else ""
+    by_token = (
+        f"[ -n \"$CLAUDE_CODE_OAUTH_TOKEN\" ] && echo '{json.dumps(with_token)}' && exit 0\n"
+        if with_token
+        else ""
+    )
     program = folder / "claude"
     program.write_text(
-        f"#!/bin/sh\n{keep}[ \"$*\" = 'auth status --json' ] || exit 2\n"
+        f"#!/bin/sh\n{keep}[ \"$*\" = 'auth status --json' ] || exit 2\n{by_token}"
         f"echo '{json.dumps(status)}'\n",
         encoding="utf-8",
     )
@@ -63,6 +92,11 @@ def _programs(rpc: Rpc) -> dict[str, dict[str, str]]:
     return rpc.call("model_key.programs", {})
 
 
+def _on(monkeypatch: pytest.MonkeyPatch, computer: str) -> None:
+    """The engine's computer, as Node names it."""
+    monkeypatch.setattr(plan_installs, "computer", lambda: computer)
+
+
 def test_both_signed_in_on_the_engines_computer(
     rpc: Rpc, bin_folder: Path, fake_codex: FakeCodex
 ) -> None:
@@ -76,15 +110,22 @@ def test_both_signed_in_on_the_engines_computer(
     assert check.thread is None, "asking Codex who it is signed in as spends no turn"
 
 
-def test_neither_installed_says_missing_with_the_commands_that_install_them_there(
-    rpc: Rpc, bin_folder: Path, fake_codex: FakeCodex
+def test_neither_installed_on_linux_says_missing_with_the_pinned_installs_there(
+    rpc: Rpc, bin_folder: Path, fake_codex: FakeCodex, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    _on(monkeypatch, "linux-x64")
+
     found = _programs(rpc)
 
     assert found["claude"] == {
         "state": "missing",
-        "install": "curl -fsSL https://claude.ai/install.sh | bash",
-        "sign_in": "claude setup-token",
+        "install": (
+            'f=$(mktemp) && curl -fsSL -o "$f"'
+            " https://downloads.claude.ai/claude-code-releases/2.1.332/linux-x64/claude"
+            ' && echo "a2df1f41bb00250992926420d0063f89b127cb81abdd284dbefb80c50ff1d026  $f"'
+            ' | sha256sum -c && chmod +x "$f" && "$f" install 2.1.332; rm -f "$f"'
+        ),
+        "sign_in": "~/.local/bin/claude setup-token",
     }
     assert found["chatgpt"] == {
         "state": "missing",
@@ -92,9 +133,100 @@ def test_neither_installed_says_missing_with_the_commands_that_install_them_ther
             "curl -fsSL https://chatgpt.com/codex/install.sh | sh -s -- --release"
             f" {codex_program.KNOWN_GOOD}"
         ),
-        "sign_in": "codex login --device-auth",
+        "sign_in": "~/.local/bin/codex login --device-auth",
     }
     assert fake_codex.started == []
+
+
+def test_a_mac_checks_claude_codes_download_with_its_own_shasum(
+    rpc: Rpc, bin_folder: Path, fake_codex: FakeCodex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _on(monkeypatch, "darwin-arm64")
+
+    assert _programs(rpc)["claude"]["install"] == (
+        'f=$(mktemp) && curl -fsSL -o "$f"'
+        " https://downloads.claude.ai/claude-code-releases/2.1.332/darwin-arm64/claude"
+        ' && echo "5b8214f8f082f3187420b27b4063b9b4f4d9412cd66ea436d6d1966ad582700f  $f"'
+        ' | shasum -a 256 -c && chmod +x "$f" && "$f" install 2.1.332; rm -f "$f"'
+    )
+
+
+def test_a_pc_is_given_powershell_that_installs_the_pinned_windows_builds(
+    rpc: Rpc, bin_folder: Path, fake_codex: FakeCodex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _on(monkeypatch, "win32-x64")
+
+    found = _programs(rpc)
+
+    assert found["claude"]["install"] == (
+        "& { $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue';"
+        " $d = Join-Path $env:TEMP ([guid]::NewGuid()); New-Item -ItemType Directory $d | Out-Null;"
+        " try { $f = Join-Path $d 'claude.exe'; Invoke-WebRequest -UseBasicParsing -OutFile $f"
+        " -Uri 'https://downloads.claude.ai/claude-code-releases/2.1.332/win32-x64/claude.exe';"
+        " if ((Get-FileHash $f -Algorithm SHA256).Hash -ne"
+        " 'e6652f9170a07df45f1db3e0520f1df0f7b385181ff74f70f49398a67b5fd320')"
+        " { throw 'The download did not match its pinned SHA-256.' };"
+        " & $f install 2.1.332 }"
+        " finally { Remove-Item -Recurse -Force $d -ErrorAction SilentlyContinue } }"
+    )
+    assert found["claude"]["sign_in"] == '& "$HOME\\.local\\bin\\claude.exe" setup-token'
+    assert found["chatgpt"]["install"] == (
+        "& { $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue';"
+        " $d = Join-Path $env:TEMP ([guid]::NewGuid()); New-Item -ItemType Directory $d | Out-Null;"
+        " try { $f = Join-Path $d 'codex.tar.gz'; Invoke-WebRequest -UseBasicParsing -OutFile $f"
+        " -Uri 'https://github.com/openai/codex/releases/download/rust-v0.172.0/"
+        "codex-x86_64-pc-windows-msvc.exe.tar.gz';"
+        " if ((Get-FileHash $f -Algorithm SHA256).Hash -ne"
+        " '95400b6b3f43f32ebdef9f02b444cc3fe7a9a16d10ce7db1dd8df7a7f5d584a4')"
+        " { throw 'The download did not match its pinned SHA-256.' };"
+        " tar -xzf $f -C $d; $b = Join-Path $HOME '.local\\bin';"
+        " New-Item -ItemType Directory -Force $b | Out-Null;"
+        " Copy-Item -Force (Join-Path $d 'codex-x86_64-pc-windows-msvc.exe')"
+        " (Join-Path $b 'codex.exe') }"
+        " finally { Remove-Item -Recurse -Force $d -ErrorAction SilentlyContinue } }"
+    )
+    assert found["chatgpt"]["sign_in"] == '& "$HOME\\.local\\bin\\codex.exe" login --device-auth'
+
+
+def test_an_installed_program_signs_in_from_where_the_engine_found_it(
+    rpc: Rpc, bin_folder: Path, fake_codex: FakeCodex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _on(monkeypatch, "linux-x64")
+    _claude_says(bin_folder, {"loggedIn": False})
+    _codex_installed(bin_folder)
+    fake_codex.account = None
+
+    found = _programs(rpc)
+
+    assert found["claude"]["sign_in"] == f"{bin_folder}/claude setup-token"
+    assert found["chatgpt"]["sign_in"] == f"{bin_folder}/codex login --device-auth"
+
+
+def test_a_pc_quotes_the_place_it_found_the_program_for_powershell() -> None:
+    found = Path("C:/Users/O'Brien/.local/bin/claude.exe")
+    quoted = str(found).replace("'", "''")
+
+    assert plan_installs.sign_in("claude", found, "win32-x64") == f"& '{quoted}' setup-token"
+
+
+def test_a_saved_sign_in_token_counts_as_signed_in(
+    rpc: Rpc, bin_folder: Path, fake_codex: FakeCodex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ATLAS_VAULT_KEY", base64.urlsafe_b64encode(bytes(range(32))).decode())
+    _claude_says(bin_folder, {"loggedIn": False}, with_token=SIGNED_IN_BY_TOKEN)
+    with closing(connect()) as database:
+        model_keys.choose_subscription(database, "claude", SecretStr(TOKEN), now=time.time())
+
+    assert _programs(rpc)["claude"]["state"] == "signed-in"
+
+
+def test_a_token_in_the_engines_environment_counts_as_signed_in(
+    rpc: Rpc, bin_folder: Path, fake_codex: FakeCodex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", TOKEN)
+    _claude_says(bin_folder, {"loggedIn": False}, with_token=SIGNED_IN_BY_TOKEN)
+
+    assert _programs(rpc)["claude"]["state"] == "signed-in"
 
 
 @pytest.mark.parametrize(

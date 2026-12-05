@@ -48,6 +48,7 @@ from atlas.harness import (
     model_server,
     model_tries,
     own_model,
+    plan_installs,
     subscription_choice,
 )
 from atlas.harness.model_server import ServerUnfit, ServerUnreached
@@ -277,23 +278,26 @@ async def leave_subscription(
     return view(connection)
 
 
-async def programs(_: RpcConnection, __: ModelKeyProgramsParams) -> ModelKeyProgramsView:
-    """Claude Code and Codex on the engine's computer, each as it says itself, and the commands
-    that install and sign in each there
-    (docs/adr/2026-12-05-a-plan-for-atlas-on-another-computer-is-set-up-there.md)."""
+async def programs(connection: RpcConnection, _: ModelKeyProgramsParams) -> ModelKeyProgramsView:
+    """Claude Code and Codex on the engine's computer, each as it says itself (Claude Code signed
+    in with the token the user pasted, when there is one), and the commands that install and sign
+    in each there, in its own shell (`plan_installs`,
+    docs/adr/2026-12-05-a-plan-for-atlas-on-another-computer-is-set-up-there.md)."""
+    token = claude_subscription.sign_in_token(connection.database)
     claude, chatgpt = await asyncio.gather(
-        claude_subscription.program(), codex_subscription.program()
+        claude_subscription.program(token), codex_subscription.program()
     )
+    on = plan_installs.computer()
     return ModelKeyProgramsView(
         claude=SubscriptionProgramView(
             state=claude,
-            install=claude_subscription.INSTALL,
-            sign_in=claude_subscription.SIGN_IN,
+            install=plan_installs.install("claude", on),
+            sign_in=plan_installs.sign_in("claude", claude_subscription.users_claude(), on),
         ),
         chatgpt=SubscriptionProgramView(
             state=chatgpt,
-            install=codex_subscription.INSTALL,
-            sign_in=codex_subscription.SIGN_IN,
+            install=plan_installs.install("chatgpt", on),
+            sign_in=plan_installs.sign_in("chatgpt", codex_subscription.users_codex(), on),
         ),
     )
 

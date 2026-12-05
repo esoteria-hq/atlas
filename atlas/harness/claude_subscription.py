@@ -38,10 +38,6 @@ NOT_INSTALLED = (
     "Atlas can't use your Claude subscription: Claude Code isn't on this computer. Install it and"
     " run `claude` once to sign in, or choose another in Settings › Model."
 )
-# Claude Code's own installer, as install.sh's closing words give it, and its sign-in with no
-# browser on that computer: a token to paste into Atlas.
-INSTALL = "curl -fsSL https://claude.ai/install.sh | bash"
-SIGN_IN = "claude setup-token"
 # Starting Claude Code to read its sign-in takes about a second; a slow machine gets far longer.
 _STATUS_SECONDS = 20.0
 # The engine was installed without its `claude` extra, the Agent SDK a turn runs through.
@@ -224,9 +220,11 @@ def users_claude() -> Path | None:
     return next((place for place in places if place.is_file() and os.access(place, os.X_OK)), None)
 
 
-async def program() -> subscription_choice.Program:
+async def program(token: SecretStr | None) -> subscription_choice.Program:
     """Whether the user's own Claude Code is installed and signed in to a Claude plan, as
-    `claude auth status --json` says. No turn is spent; Atlas never reads Claude Code's login."""
+    `claude auth status --json` says, signed in with `token` when the user pasted one: the plan's
+    own sign-in, or a token from `claude setup-token`. No turn is spent; Atlas never reads Claude
+    Code's login."""
     claude = users_claude()
     if claude is None:
         return "missing"
@@ -239,7 +237,7 @@ async def program() -> subscription_choice.Program:
             stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL,
-            env=_own_environment(),
+            env=_own_environment(token),
             cwd=Path.home(),
         )
     except OSError:
@@ -259,20 +257,26 @@ async def program() -> subscription_choice.Program:
     if not isinstance(found, dict):
         return "signed-out"
     status = cast(dict[str, object], found)
-    on_the_plan = status.get("loggedIn") is True and status.get("authMethod") == "claude.ai"
+    on_the_plan = status.get("loggedIn") is True and status.get("authMethod") in _ON_THE_PLAN
     return "signed-in" if on_the_plan else "signed-out"
 
 
-def _own_environment() -> dict[str, str]:
+# How `claude auth status` names a sign-in to a Claude plan: its own, or CLAUDE_CODE_OAUTH_TOKEN's.
+_ON_THE_PLAN = ("claude.ai", "oauth_token")
+
+
+def _own_environment(token: SecretStr | None) -> dict[str, str]:
     """The whole environment Claude Code starts with when the engine starts it itself, not through
     the Agent SDK: what `_CLAUDE_SEES` names of the engine's, and on a PC Windows's own folders,
-    with no Anthropic key."""
+    with no Anthropic key; signed in with `token` when the user pasted one."""
     sees = _CLAUDE_SEES.union(paths.windows_own()).difference(_NEVER)
-    return {
+    own = {
         name: value
         for name, value in os.environ.items()
         if name in sees or name.startswith(_CLAUDE_SEES_ALL_OF)
     }
+    signed = {"CLAUDE_CODE_OAUTH_TOKEN": token.get_secret_value()} if token else {}
+    return {**own, **signed}
 
 
 def environment(token: SecretStr | None = None) -> dict[str, str]:

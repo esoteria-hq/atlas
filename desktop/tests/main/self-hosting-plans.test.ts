@@ -422,6 +422,25 @@ ln -sf "$HOME/.local/share/claude/versions/$2" "$HOME/.local/bin/claude"
     expect(engine).toContain(`KNOWN_GOOD = "${PINS.chatgpt.version}"`);
   });
 
+  it("pins the same builds as the engine's commands for Atlas on another computer", () => {
+    const engine = readFileSync(join(__dirname, "../../../atlas/harness/plan_installs.py"), "utf8");
+    expect(engine).toContain(`CLAUDE_VERSION = "${PINS.claude.version}"`);
+    const sums = (name: string) => {
+      const table = new RegExp(`^${name} = \\{\\n([^}]*)\\}`, "m").exec(engine)?.[1] ?? "";
+      return Object.fromEntries(
+        [...table.matchAll(/"([\w-]+)": "([0-9a-f]{64})"/g)].map(([, at, sum]) => [at, sum]),
+      );
+    };
+    const desktop = (name: "claude" | "chatgpt", only: (at: string) => boolean) =>
+      Object.fromEntries(
+        Object.entries(PINS[name].builds)
+          .filter(([at]) => only(at))
+          .map(([at, build]) => [at, build.sha256]),
+      );
+    expect(sums("CLAUDE_SUMS")).toEqual(desktop("claude", () => true));
+    expect(sums("CODEX_WINDOWS_SUMS")).toEqual(desktop("chatgpt", (at) => at.startsWith("win32")));
+  });
+
   it("has a build of each program for every Mac, Linux and Windows computer Atlas runs on", () => {
     for (const name of ["claude", "chatgpt"] as const) {
       expect(Object.keys(PINS[name].builds).sort()).toEqual([
