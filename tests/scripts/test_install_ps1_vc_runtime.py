@@ -182,7 +182,7 @@ def catalog_signed_third_party_driver() -> tuple[Path, str, str]:
         "common",
         '$d = Get-ChildItem "$env:SystemRoot\\System32\\DriverStore\\FileRepository\\*\\*.sys" |'
         " Sort-Object FullName |"
-        " Where-Object { $_.VersionInfo.CompanyName -and"
+        " Where-Object { $_.VersionInfo.OriginalFilename -and $_.VersionInfo.CompanyName -and"
         " $_.VersionInfo.CompanyName -ne 'Microsoft Corporation' } |"
         " Where-Object { $s = Get-AuthenticodeSignature -LiteralPath $_.FullName;"
         " $s.Status -eq 'Valid' -and $s.SignatureType -eq 'Catalog' } |"
