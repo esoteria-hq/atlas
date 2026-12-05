@@ -39,6 +39,6 @@ sha256_of() {
 # is $2. Ends 1 when it didn't download and 2 when it isn't the one Atlas pins, for the caller to
 # say with what it was getting.
 fetch_pinned() {
-  quietly curl -fsSL --retry 3 -o "$3" "$1" || return 1
+  quietly download -fsSL --retry 3 -o "$3" "$1" || return 1
   [ "$(sha256_of "$3")" = "$2" ] || return 2
 }

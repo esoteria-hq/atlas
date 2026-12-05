@@ -49,13 +49,17 @@ parts_failed() {
   exit 6
 }
 
+# curl for every download, its steps' too: over https alone, so no redirect can send it to plain
+# http, where anything on the way could change what it gets.
+download() { curl --proto =https --proto-redir =https "$@"; }
+
 # What address $1 serves, in parts_text with each NUL a newline, or why not in parts_problem.
 parts_fetch() {
   parts_said=$(mktemp "${TMPDIR:-/tmp}/atlas-install.XXXXXX") || {
     parts_problem="couldn't make a temporary file"
     return 1
   }
-  parts_text=$(set -o pipefail; curl -fsSL --show-error --retry 3 "$1" 2>"$parts_said" | tr '\000' '\n')
+  parts_text=$(set -o pipefail; download -fsSL --show-error --retry 3 "$1" 2>"$parts_said" | tr '\000' '\n')
   parts_got=$?
   parts_problem=$(tail -n 1 "$parts_said")
   parts_problem=${parts_problem%.}

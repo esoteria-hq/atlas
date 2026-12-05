@@ -32,7 +32,7 @@ get_mac_app() {
   target=/Applications
   [ -w "$target" ] || target="$HOME/Applications"
   mkdir -p "$target"
-  if quietly curl -fL --retry 3 -o "$scratch/Atlas.dmg" "$MAC_APP_URL" &&
+  if quietly download -fL --retry 3 -o "$scratch/Atlas.dmg" "$MAC_APP_URL" &&
     quietly hdiutil attach -nobrowse -readonly -mountpoint "$scratch/mounted" "$scratch/Atlas.dmg"; then
     if quietly codesign --verify --deep --strict "$scratch/mounted/Atlas.app" &&
       quietly ditto "$scratch/mounted/Atlas.app" "$target/Atlas.app"; then
@@ -86,10 +86,10 @@ get_linux_app() {
   feed=latest-linux.yml
   [ "$chip" = arm64 ] && feed=latest-linux-arm64.yml
   scratch=$(mktemp -d "${TMPDIR:-/tmp}/atlas-app.XXXXXX") || return 0
-  if quietly curl -fL --retry 3 -o "$scratch/feed.yml" "$LINUX_APP_FEEDS/$chip/$feed"; then
+  if quietly download -fL --retry 3 -o "$scratch/feed.yml" "$LINUX_APP_FEEDS/$chip/$feed"; then
     # A release from before Linux feeds were signed has no signature beside its feed: Atlas is
     # installed and the app waits for a signed release.
-    if ! quietly curl -fL --retry 3 -o "$scratch/feed.yml.sig" "$LINUX_APP_FEEDS/$chip/$feed.sig"; then
+    if ! quietly download -fL --retry 3 -o "$scratch/feed.yml.sig" "$LINUX_APP_FEEDS/$chip/$feed.sig"; then
       rm -rf "$scratch"
       say_note "The newest Atlas app for Linux isn't signed yet, so it wasn't installed. Run this installer again after the next release to get it."
       return 0
@@ -103,7 +103,7 @@ get_linux_app() {
     # A file beside the feed, never a path elsewhere.
     case "$name" in */* | .* | "") name="" ;; esac
     if [ -n "$name" ] && [ -n "$sum" ] &&
-      quietly curl -fL --retry 3 -o "$scratch/Atlas.AppImage" "$LINUX_APP_FEEDS/$chip/$name"; then
+      quietly download -fL --retry 3 -o "$scratch/Atlas.AppImage" "$LINUX_APP_FEEDS/$chip/$name"; then
       if [ "$(sha512_base64 "$scratch/Atlas.AppImage")" != "$sum" ]; then
         rm -rf "$scratch"
         fail 1 "the Atlas app downloaded from $LINUX_APP_FEEDS/$chip/$name isn't one Esoteria published (it isn't the file its signed feed names), so it wasn't installed. The engine is installed; try again later."
