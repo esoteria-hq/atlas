@@ -70,6 +70,16 @@ prints a connect code. Running the installer again keeps `--listen`;
 `--no-listen` serves this computer alone again. For the code later, or for
 another address, run `atlas connect --address http://192.168.1.20:8700` there.
 
+On a Windows PC, pass `-Listen` the same way, and `-NoListen` to undo it:
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/esoteria-hq/atlas/main/scripts/install.ps1))) -Listen 192.168.1.20
+```
+
+Windows Firewall keeps other computers out until an administrator lets the
+engine's port through; the installer ends with the command that does it, to run
+in PowerShell as administrator.
+
 The code holds the address and the key to your Atlas. Paste it only in your own
 Atlas app, and share it with no one. Over plain http, the key and everything
 Atlas shows cross the network unencrypted: use it only on your own private

@@ -81,6 +81,8 @@ computer, install with `--listen` and its address on your network or Tailscale:
 curl -fsSL https://raw.githubusercontent.com/esoteria-hq/atlas/main/scripts/install.sh | bash -s -- --listen 192.168.1.20
 ```
 
+On a Windows PC, pass `-Listen 192.168.1.20` to its installer ([self-hosting](docs/self-hosting.md)).
+
 It prints a connect code. In the Atlas app on your laptop, paste it in **Settings → Where Atlas
 runs**, or on Welcome under "Atlas already runs on another computer?". The code is the key to your
 Atlas: keep it to yourself.

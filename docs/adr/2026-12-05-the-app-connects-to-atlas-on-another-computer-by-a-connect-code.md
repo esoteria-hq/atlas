@@ -27,7 +27,9 @@ SSH, Cloud) and never asks at first launch.
 - **The installer can serve other computers.** `--listen <address>` serves the engine on every
   address of the computer and prints the code for `<address>`, this computer's address on the
   user's network or Tailscale. It is remembered like `--port`, and `--no-listen` undoes it. The app
-  on the same computer still connects at 127.0.0.1. The default stays 127.0.0.1 alone.
+  on the same computer still connects at 127.0.0.1. The default stays 127.0.0.1 alone. The Windows
+  installer takes the same flags (`-Listen`, `-NoListen`, or install.sh's spelling) with the same
+  meanings, and treats client.json and `client-here.json` by the same rule.
 - **The app checks a code before it switches** (`desktop/src/main/where-atlas-runs.ts`). The
   Atlas the code names must answer `/health` with the code's token and take this app's version
   (`/client/compatibility`). Only then does main write client.json (0600) and Atlas open again on
@@ -82,8 +84,9 @@ SSH, Cloud) and never asks at first launch.
   its own installer runs again.
 - **A Docker container names itself by its container id** unless started with `--hostname`, so
   Settings may show that id as the computer's name.
-- **install.ps1 has no `--listen` yet.** Its tests run only under Windows PowerShell, so a Windows
-  PC serves its engine on 127.0.0.1 alone.
+- **Windows Firewall stands between a PC's engine and other computers.** The installer has no
+  administrator rights, so it can't let the engine through. With `-Listen` it ends with the
+  administrator's command that does (`New-NetFirewallRule` for the engine's port).
 - **Not proven yet:** two real computers over a real network or Tailscale (the proof used a second
   engine in one container), a Mac's own computer name on `/health`, and the installer's
   `--listen` with a real service.
