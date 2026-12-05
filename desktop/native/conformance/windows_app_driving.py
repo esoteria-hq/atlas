@@ -33,8 +33,7 @@ NOTEPAD = "notepad.exe"
 NOTEPAD_NAME = "Notepad"
 SETTLE_SECONDS = 2.0
 # How long the freshly built fixture may take to show its window: on GitHub's windows-11-arm image
-# 20261127.230.1 it took longer than REPLY_SECONDS (helpers run 47358351429), as Notepad's first
-# launch there did.
+# it took longer than REPLY_SECONDS, as Notepad's first launch there did.
 STARTS_SECONDS = 60
 EVENTS = {"ok": True, "via": "events"}
 AX = {"ok": True, "via": "ax"}

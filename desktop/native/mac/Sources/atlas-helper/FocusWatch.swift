@@ -16,8 +16,7 @@ private func focusCallback(
 final class FocusWatch {
     static let shared = FocusWatch()
 
-    /// Reads made here run on the main thread, which delivers the key tap's events: a hung app
-    /// may hold them this long, not Accessibility's 6 s default.
+    // A hung app may hold a read made here this long, not Accessibility's 6 s default.
     private static let readTimeout: Float = 0.25
 
     private var activation: NSObjectProtocol?
@@ -81,8 +80,6 @@ final class FocusWatch {
         Output.line(event)
     }
 
-    /// Moves the observer to `pid`'s app, listening for its focused window changing and for the
-    /// focused window's title.
     private func follow(_ pid: pid_t) {
         detach()
         self.pid = pid

@@ -5,15 +5,11 @@ import AppKit
 import ApplicationServices
 
 enum Browsers {
-    /// Each app's answer to `isWebBrowser`, by its bundle's path: an app's claims change only when
-    /// it is reinstalled, and a browser installed later is a new path, asked afresh.
     private static var webBrowsers: [String: Bool] = [:]
 
-    /// Whether the app is a web browser: Launch Services lists it among the apps that open an
-    /// https address. A general rule, so Firefox, Zen, Orion or one no list names is a browser
-    /// too; an Electron app (Slack, Notion, VS Code) claims only its own scheme and isn't. A few
-    /// other apps claim https too (iTerm, ChatGPT), and are treated as browsers: leaning to refusing.
-    /// Asked on `window-text`'s one queue only.
+    /// Whether the app is a web browser: Launch Services lists it among the apps that open an https
+    /// address. Electron apps claim only their own scheme; a few others (iTerm, ChatGPT) claim https and
+    /// are treated as browsers, leaning to refusing. Asked on `window-text`'s one queue only.
     static func isWebBrowser(_ app: NSRunningApplication) -> Bool {
         guard let bundle = app.bundleURL?.resolvingSymlinksInPath().path else { return false }
         if let known = webBrowsers[bundle] { return known }
@@ -27,8 +23,8 @@ enum Browsers {
         return browser
     }
 
-    /// Chromium-based: their page text appears in Accessibility only once `AXEnhancedUserInterface`
-    /// is set on the app (Dia, Arc and Comet are Chromium too).
+    // Chromium-based (Dia, Arc and Comet too): page text appears in Accessibility only once
+    // `AXEnhancedUserInterface` is set on the app.
     private static let chromium: Set<String> = [
         "com.google.Chrome", "com.google.Chrome.canary", "org.chromium.Chromium",
         "com.brave.Browser", "com.microsoft.edgemac", "company.thebrowser.Browser",
@@ -48,8 +44,7 @@ enum Browsers {
         bundleId.map(chromium.contains) ?? false
     }
 
-    /// Keep this list current as unsupported browsers appear. HTTPS handlers are not enough:
-    /// iTerm and ChatGPT register for HTTPS too, but Compose must still see their ordinary windows.
+    // iTerm and ChatGPT register for HTTPS too, but Compose must still see their ordinary windows.
     private static let uncheckableBrowsers: Set<String> = [
         "org.mozilla.firefox", "org.mozilla.firefoxdeveloperedition", "org.mozilla.nightly",
         "com.kagi.kagimacos", "com.kagi.kagimacos.rc",
@@ -69,13 +64,12 @@ enum Browsers {
         return nil
     }
 
-    /// What a browser's own controls (never the page) are called in a private window: Chrome,
-    /// Arc, Dia and Comet label the profile button "Incognito", Edge "InPrivate", Brave, Opera and
-    /// Vivaldi "Private". Best effort: a bookmark named "Private" refuses a normal window too.
+    // What browsers' own controls are called in a private window: "Incognito" (Chrome, Arc, Dia,
+    // Comet), "InPrivate" (Edge), "Private" (Brave, Opera, Vivaldi).
     private static let privateLabels: Set<String> = [
         "incognito", "inprivate", "private", "private browsing", "private window",
     ]
-    /// Window title endings some browsers add in a private window.
+    // Window title endings some browsers add in a private window.
     private static let privateTitleEndings = [
         " - incognito", " — incognito", " (incognito)", " - inprivate", " — inprivate",
         " (inprivate)", " - private browsing", " — private browsing", " - private", " — private",

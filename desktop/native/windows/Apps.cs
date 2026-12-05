@@ -1,9 +1,5 @@
 // `app-list` and `app-resolve`: the user's apps an app-* command can drive, and opening one without activating it.
-//
-// An app is a process with a taskbar button. Its `bundle_id` is its executable's file name
-// ("notepad.exe"); its name is a Store app's Start menu name, else the executable's description
-// ("Notepad"), as `frontmost` gives it. Installed apps are found by name in the Start menu's Apps
-// folder (desktop and Store apps alike), and by executable through App Paths and the search path.
+// An app is a process with a taskbar button; its `bundle_id` is its executable's file name ("notepad.exe").
 using System.Diagnostics;
 using System.IO;
 using System.Text;
@@ -12,8 +8,7 @@ using Microsoft.Win32;
 
 internal static class Apps
 {
-    // A Store app's first launch after Windows starts took 4.3-5.6 s to its window on GitHub's ARM
-    // runners, after a lookup of 0.6 s (2026-12-04).
+    // A Store app's first launch after Windows starts took 4.3-5.6 s to its window on GitHub's ARM runners.
     private static readonly TimeSpan LaunchTimeout = TimeSpan.FromSeconds(10);
     private const string AppsFolder = "shell:::{4234d49b-0245-4df3-b780-3893943456e1}";
     private const string AppPaths = @"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\";
@@ -45,7 +40,6 @@ internal static class Apps
     private static JsonObject Resolved(Process app, bool launched) =>
         new() { ["ok"] = true, ["app"] = AppTarget.Describe(app), ["launched"] = launched };
 
-    /// Every process with a taskbar button, frontmost first.
     private static List<Process> Running()
     {
         var seen = new HashSet<int>();
@@ -108,16 +102,10 @@ internal static class Apps
         return finished ? installed : throw new Refusal("automation_failed");
     }
 
-    /// Opens it without activating it, then waits for its taskbar window: the process it started,
-    /// or a running app that matches the request or the Store app's id.
     private static Process? Open(Installed installed, string? name, string? bundleId, DateTime deadline)
     {
-        // A process started by the front app may take the foreground, and so may whatever it starts:
-        // the helper is Atlas's, so an app it opened came to the front whatever nShow said. The lock
-        // holds while it opens; it only takes when the helper could have handed the front on. It
-        // holds until the app's window shows: let go as ShellExecuteEx returns, or once the new
-        // process is input-idle, System Information and Notepad still came to the front when
-        // their window showed (measured 2026-12-04, a key just pressed in the helper's parent).
+        // The lock holds until the app's window shows: a process the helper starts may take the foreground
+        // whatever nShow says, and let go earlier, apps still came to the front as their window showed.
         AppWin32.LockSetForegroundWindow(AppWin32.LSFW_LOCK);
         try { return Started(installed, name, bundleId, deadline); }
         finally { AppWin32.LockSetForegroundWindow(AppWin32.LSFW_UNLOCK); }
