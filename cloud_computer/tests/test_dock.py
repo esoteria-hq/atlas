@@ -1,5 +1,5 @@
 """The dock's buttons ask the service over the display's private launch socket, and the service
-opens an app only while the rep holds the cloud computer."""
+opens an app only while the user holds the cloud computer."""
 
 import asyncio
 import os
@@ -115,6 +115,5 @@ def test_only_the_rep_holding_the_computer_opens_an_app() -> None:
     asyncio.run(exercise("rep", "terminal"))
     asyncio.run(exercise("rep", "chrome"))
 
-    # In the task folder the task last asked in.
     assert terminal.opened == [("session-1", "task-1", 101, "terminal", None, "chats/Lead list")]
     assert fronted == [101]

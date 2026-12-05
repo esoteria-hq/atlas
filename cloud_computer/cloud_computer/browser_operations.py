@@ -31,12 +31,10 @@ async def perform(
     read: Callable[[ReadySession, Edit | None], Awaitable[Page]],
     signals: Signals | None = None,
 ) -> Page:
-    """Run once inside the original budget, wait for the page to settle after it, then return
-    protected page or modal evidence, with what the action changed (`browser_settle`).
+    """Run once inside the original budget, wait for the page to settle, then return protected
+    page or modal evidence with what the action changed (`browser_settle`).
 
-    A pending modal blocks input and recovery; one opening while the page settles belongs to
-    the action. Cancellation drains owned action/privacy work; uncertain effects propagate for
-    observation, never automatic replay.
+    Uncertain effects propagate for observation, never automatic replay.
     """
     pending = session.dialogs.observation()
     if pending is not None:
@@ -50,11 +48,6 @@ async def perform(
             await prepare(session)
             notice = await answering(session)
             if action is not None:
-                # The only audit before input sent with no evidence digest (a scroll, a key, a
-                # click without one), and before a modal's observation releases this page's
-                # address and title. Native dialog messages get a fresh audit at their call; this
-                # protected identity is retained only to identify a modal that prevents the
-                # post-action page read.
                 current = await session.must_get_current_page()
                 await refuse_filled_credentials(
                     current, give_up_after=seconds, admit_own_fills=True
@@ -118,8 +111,7 @@ async def answering_tab(
     reopened = last_url or "about:blank"
     await fresh_tab(session, dispatch)
     if stuck is not None:
-        # A crashed tab may already be gone, and closing it then fails: whether it is gone is
-        # what the wait below confirms.
+        # A crashed tab may already be gone, so closing it can fail; the wait below confirms.
         with contextlib.suppress(Exception):
             await dispatch(session, CloseTabEvent(target_id=stuck))
         await session.wait_until_closed(stuck, deadline=time.monotonic() + seconds)

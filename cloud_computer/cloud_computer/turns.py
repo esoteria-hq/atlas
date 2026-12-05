@@ -1,11 +1,4 @@
-"""Whose turn it is on the browser: one of Atlas's sessions holds it at a time.
-
-A session that asks while another holds it waits, at most `wait_at_most` seconds per request,
-then is told to ask again; its place in line is kept between asks. When the holder lets go, a
-waiting chat run goes ahead of any waiting job or event run, and runs of a kind go in the order
-they first asked. A holder that hasn't asked for `quiet_after` seconds lets go by itself, so an
-engine that died mid-run can't keep the browser.
-"""
+"""Whose turn it is on the browser: one of Atlas's sessions holds it at a time."""
 
 import asyncio
 import contextlib
@@ -38,7 +31,6 @@ class Turns:
         self._clock = clock
         self._holder: str | None = None
         self._holder_asked = 0.0
-        # The run that last took the browser, until it lets go: one gone quiet still is.
         self._run: str | None = None
         self._waiting: dict[str, _Waiter] = {}
         self._changed = asyncio.Condition()
@@ -52,7 +44,6 @@ class Turns:
             waiter = self._waiting.setdefault(session_id, _Waiter(trigger, now, now))
             waiter.last_asked = now
             deadline = now + self._wait_at_most
-            # Woken when someone lets go, and every second besides, to see a holder gone quiet.
             while not self._may_take(session_id):
                 remaining = deadline - self._clock()
                 if remaining <= 0:
@@ -100,7 +91,6 @@ class Turns:
             return True
         if self._holder is not None:
             return False
-        # Someone who stopped asking (its run gave up waiting) holds no place in line.
         stale = [
             other
             for other, waiter in self._waiting.items()

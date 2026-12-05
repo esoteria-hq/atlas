@@ -61,7 +61,6 @@ async def send_on(
             each.value = edits[each.label]
     ends = asyncio.get_running_loop().time() + give_up_after
     try:
-        # Nothing is clicked in here, so whatever stops it leaves the page not sent, and kept.
         async with within(give_up_after):
             button = await _not_as_parked(parked, page, epoch, control_epoch) or await _reach_send(
                 parked, page, session, epoch, control_epoch
@@ -76,7 +75,6 @@ async def send_on(
     try:
         async with within(left):
             if isinstance(button, Pointer):
-                # Pressed where the last check found Send, uncovered, a moment ago.
                 async with button.held("left"):
                     pass
             else:
@@ -99,12 +97,6 @@ async def _reach_send(
     epoch: int,
     control_epoch: Callable[[], int],
 ) -> Pointer | Element | SendOutcome:
-    """Bring the parked page to the front and glide the pointer onto its Send, as a hand does,
-    rest a beat, then check it all again: reaching Send may change the page (a hover card over a
-    field, a menu over Send, one opening a moment later). The pointer on Send, checked just now,
-    to press it; Send itself in a same-site frame, where there is no point, to click as before;
-    or why it may not be pressed now."""
-    # In front, where a click is drawn (and the user watching sees it go).
     await session.cdp_client.send.Target.activateTarget(params={"targetId": parked.target_id})
     found = await _marked_button(page, session, parked.parked_id)
     if found is None:
@@ -125,8 +117,6 @@ async def _reach_send(
 async def _not_as_parked(
     parked: ParkedPage, page: TargetPage, epoch: int, control_epoch: Callable[[], int]
 ) -> SendOutcome | None:
-    """Why the parked page may not be sent now (it reloaded, its fields changed, or the user
-    took over); None when it is as the user approved it."""
     try:
         changed = what_changed(parked, await evaluate(page, READ_FIELDS, parked.parked_id))
     except Reloaded:
@@ -142,8 +132,6 @@ async def _not_as_parked(
 async def _marked_button(
     page: TargetPage, session: BrowserSession, parked_id: str
 ) -> tuple[Element, str] | None:
-    """The parked page's marked button, wherever in the page it is (`parking.FIND`: in a shadow
-    root or a frame from the same site too), and its object id there; None when it is gone."""
     on = await page.session_id
     selector = json.dumps(f'[data-atlas-button="{parked_id}"]')
     found = await session.cdp_client.send.Runtime.evaluate(

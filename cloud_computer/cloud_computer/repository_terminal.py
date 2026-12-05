@@ -30,8 +30,6 @@ async def work(
     output = f"repo-{request.checkout_id}.json"
     body = request.model_dump()
     if request.folder is not None:
-        # In the task folder, so every task of the chat reaches it; the sandbox shows the home
-        # folder at its own path.
         if request.path != expected:
             raise FileRefusal("Use this checkout's path in the task folder.")
         downloads, _ = terminal.workspaces.downloads()

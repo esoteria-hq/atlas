@@ -34,8 +34,7 @@ def delay_attachment(monkeypatch: pytest.MonkeyPatch, delay: AttachmentDelay) ->
     ) -> dict[str, Any]:
         if delay.active and method == "Target.setAutoAttach" and session_id:
             delay.sessions.append(session_id)
-            # The event has arrived, but browser-use does not publish the target until this
-            # per-session command completes. Chrome can answer other root commands meanwhile.
+            # browser-use publishes the target only once this per-session command completes.
             await asyncio.sleep(delay.seconds)
         return await send(client, method, params, session_id)
 
@@ -121,8 +120,6 @@ def test_unpublished_target_times_out_without_retry_and_cleans_its_transport(
             task = asyncio.current_task()
             assert task is not None
             attached.append(task)
-            # Model a silent per-session command using the client's real outstanding-response
-            # pool: stop() must release the wait just as it does for a lost Chrome response.
             request = -len(attached)
             response: asyncio.Future[Any] = asyncio.get_running_loop().create_future()
             responses = cast(dict[int, asyncio.Future[Any]], cast(Any, client).pending_requests)

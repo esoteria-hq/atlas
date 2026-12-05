@@ -11,7 +11,6 @@ from pathlib import Path
 
 
 def verify_dock_notice(root: Path, environment: dict[str, str]) -> None:
-    """Use the display's actual private socket while Atlas holds control, then close the notice."""
     environment = {**environment, "CLOUD_COMPUTER_LAUNCH_SOCKET": str(root / "launch.sock")}
     assignments = [
         f"{key}={environment[key]}"
@@ -73,7 +72,6 @@ def verify_dock_notice(root: Path, environment: dict[str, str]) -> None:
 
 
 def press_dock(root: Path, app: str) -> str:
-    """What the service answers the dock's button for `app` (as the dock's launcher asks)."""
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
         connection.settimeout(60)
         connection.connect(str(root / "launch.sock"))
@@ -84,7 +82,6 @@ def press_dock(root: Path, app: str) -> str:
 def wait_for_front_window(
     environment: dict[str, str], expected_classes: tuple[str, ...] = ("google-chrome", "chromium")
 ) -> str:
-    """A dock receipt must name an app that actually becomes the active managed window."""
     deadline = time.monotonic() + 10
     while time.monotonic() < deadline:
         window = subprocess.check_output(

@@ -1,17 +1,7 @@
 """The values private fills typed that one Chrome's pages may still hold, and the elements they
 typed them in: one record per page (Chrome target), owned by that Chrome's session.
 
-A page with a record may hold a private value, so three things follow from it together. Chrome's
-protocol is logged frame by frame at debug level, and any later frame reading the page's fields
-could carry the value: while any page has a record, or a fill is typing, those log records are
-dropped. Every answer the service gives hides the values (`answer_hiding`). And the privacy check
-admits the elements the fill typed in (`credentials`), recorded by Chrome target and backend
-node, which no page script can set or move, never by an attribute the page could write. A record
-goes when a privacy check finds the page clear: no protected field holding a value, and no secret
-the record holds anywhere in the page's address, markup, text or fields, since a form sent by GET
-puts it in the next address and a page may echo it (`cleared`); or when Chrome closes (`close`).
-Take over disowns the elements (`disown`), so a field the user types in is never admitted, while
-the values stay hidden until the page is clear
+While a page has a record its values are hidden and Chrome's protocol frames go unlogged
 (docs/adr/2026-10-29-a-page-holding-only-atlas-fills-can-be-read-hidden-and-submitted.md).
 """
 
@@ -23,15 +13,11 @@ from typing import Protocol, runtime_checkable
 
 from pydantic import SecretStr
 
-# The loggers that write Chrome's protocol frames.
 _PROTOCOL_LOGGERS = ("websockets.client", "cdp_use.client")
 
 
 @dataclass
 class _FilledPage:
-    """The elements of one page a fill typed in and still owns, every element it typed in, and
-    every value it typed there, with the secret ones (not a username or plain words) apart."""
-
     elements: set[int] = field(default_factory=set[int])
     typed_in: set[int] = field(default_factory=set[int])
     values: list[SecretStr] = field(default_factory=list[SecretStr])
@@ -112,16 +98,13 @@ class HeldFills:
             page.elements.clear()
 
     def close(self) -> None:
-        """Chrome is closing: no page of it holds a value any more."""
         self._pages.clear()
         self._hush()
 
     def values(self) -> set[str]:
-        """Every value a page may still hold."""
         return {value.get_secret_value() for page in self._pages.values() for value in page.values}
 
     def _hush(self) -> None:
-        """Drop protocol records exactly while a fill types or a page may hold a value."""
         hushed = self._typing > 0 or bool(self._pages)
         if hushed == self._hushed:
             return

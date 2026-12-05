@@ -1,7 +1,6 @@
 """Who holds a task's mouse and keyboard changes only by Take over and Hand back, and where the
 service takes it for the user by itself (a demonstration starting, a recording pausing) the answer
-of the call says who holds it now, so the engine hears it at once
-(.scratch/state-machines/issues/14-cloud-computer-state.md)."""
+of the call says who holds it now, so the engine hears it at once."""
 
 import asyncio
 import json
@@ -18,7 +17,6 @@ if TYPE_CHECKING:
     from cloud_computer.workspaces import Workspaces
 
 TASK = "task-a"
-# The cloud computer's own word for the user.
 USER = "rep"  # allow-word: rep - the cloud computer's word
 
 
@@ -53,7 +51,6 @@ def test_a_demonstrations_answer_says_the_user_holds_its_task(tmp_path: Path) ->
             }
         )
     )
-    # A demonstration starting gives the screen to the user, as `Teaching.start` does.
     asyncio.run(browsers.control(TASK).take_over_safely())
 
     answer = teaching.status(TeachingRequest(id="demo", task_id=TASK, epoch=1))
@@ -82,7 +79,6 @@ def test_a_recordings_answer_says_who_holds_its_task(tmp_path: Path) -> None:
             }
         ),
     )
-    # A frame refused mid-recording gives the screen to the user, as `Captures` does.
     asyncio.run(browsers.control(TASK).take_over_safely())
 
     answer = captures.status(
@@ -115,5 +111,4 @@ def test_forgetting_a_task_leaves_who_holds_it_as_it_was(tmp_path: Path) -> None
     asyncio.run(forget())
 
     assert closed == [TASK]
-    # Read again from what the service keeps, as after a restart.
     assert _browsers(tmp_path).control(TASK).holder == "atlas"

@@ -72,7 +72,6 @@ def test_downloads_during_private_takeover_are_not_observed_or_kept(
         status = service.post("/downloads/status", json=owner)
         assert status.status_code == 200, status.text
         assert status.json()["downloads"] == [], status.text
-        # The user's private file must not stay where the task's commands can read it.
         task = data_dir / "tasks" / hashlib.sha256(b"private-download").hexdigest()
         time.sleep(1)
         deadline = time.monotonic() + 5

@@ -1,7 +1,4 @@
-"""`cloud-computer serve`: the service on a cloud computer, listening for its profile, or with
-`--this-computer` Atlas's Chrome on the user's own computer, browser only;
-`cloud-computer terminal-runner`, the terminal user's process that runs Atlas's commands; and
-`cloud-computer launch <app>`, what a dock button runs to ask the service for an app."""
+"""The `cloud-computer` command: `serve`, `terminal-runner` and `launch <app>`."""
 
 import argparse
 import contextlib
@@ -14,14 +11,11 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from cloud_computer.this_computer import ThisComputer
 
-# The project's own folder: the release the server gave the machine is stamped there.
 RELEASE_FILE = Path(__file__).resolve().parent.parent / "RELEASE"
-# Where provisioning puts the desktop (wallpaper, dock config and launchers).
 DESKTOP = Path("/opt/cloud-computer/infra/desktop")
 
 
-# Measured on the initial 4 GB machine: four browsers ran it out of memory, two left about
-# 2.5 GB free (docs/adr/2026-10-21-browser-capacity-follows-the-machines-memory.md).
+# Measured on a 4 GB machine (docs/adr/2026-10-21-browser-capacity-follows-the-machines-memory.md).
 _KEPT_FOR_THE_REST = 1024**3
 _EACH_BROWSER = 1.5 * 1024**3
 
@@ -132,7 +126,6 @@ def main(argv: list[str] | None = None) -> None:
         signer=Signer.from_file(arguments.web_bot_auth_file)
         if arguments.web_bot_auth_file
         else None,
-        # On the user's own computer, Chrome keeps the user's clock: it browses from where they are.
         cloud_exit=None if here else CloudExit(),
         this_computer=here,
     )
@@ -142,7 +135,6 @@ def main(argv: list[str] | None = None) -> None:
 def _this_computer(
     parser: argparse.ArgumentParser, arguments: argparse.Namespace
 ) -> "ThisComputer | None":
-    """How `serve` runs on the user's own computer, or None on a cloud computer."""
     from cloud_computer.this_computer import ThisComputer
 
     if not arguments.this_computer:
@@ -155,7 +147,6 @@ def _this_computer(
 
 
 def _launch(app: str) -> None:
-    """Asks the display's launch socket, which the dock names in its environment, for `app`."""
     from cloud_computer.dock import LAUNCH_SOCKET, ask_launch
 
     socket = os.environ.get(LAUNCH_SOCKET)

@@ -1,17 +1,6 @@
 """Atlas's coding agent: OpenCode 2's server (`opencode serve`, its `/api` routes and its event
 stream) at the version `coding_agent/package-lock.json` pins, how it is started for a coding job
 and how the service drives it over loopback.
-
-It runs as a terminal command in the job's task folder, so it works in the home folder's sandbox
-like any command, with one OpenAI-compatible provider, the engine's model relay, keyed by the job's
-token from its environment (`TOKEN_VARIABLE`), never a model key. Its sessions run the primary
-agent `atlas` its configuration defines, whose system text is Atlas's (the job's brief), so
-OpenCode's own prompt never reaches the model. It runs unattended: every permission allowed but a
-question, a folder outside its repository, a loop it can't break and the secrets a .env file
-holds, each refused rather than asked, since nobody is there to answer; no web search, no sharing
-or updating itself (.scratch/coding-agents/issues/18-…), and none of its built-in skills that work
-outside the job (`BUILT_IN_SKILLS_OFF`, issue 21). Its basic auth (user `opencode`) takes a
-password made for each start, so nothing else on the machine drives it.
 """
 
 import asyncio
@@ -24,23 +13,16 @@ import aiohttp
 
 from cloud_computer.contracts_coding import ModelRelay
 
-# The installed release, a copy of this project (`provision.sh`, `service`).
 RELEASE = Path("/opt/cloud-computer/current")
-# Where the image installs it (`provision.sh`, from `coding_agent/package-lock.json`).
 BINARY = RELEASE / "coding_agent/node_modules/.bin/opencode"
-# The coding skills every job is given (`coding_agent/skills/`), outside the repository, so they
-# are never the repository's own and a checkout's skills folders never carry them into Atlas's.
 SKILLS = RELEASE / "coding_agent/skills"
 TOKEN_VARIABLE = "CODING_JOB_TOKEN"
 PASSWORD_VARIABLE = "OPENCODE_SERVER_PASSWORD"
-# The provider and model names OpenCode knows the relay by; the relay calls Atlas's own model.
 PROVIDER = "atlas"
 MODEL = "coding"
-# The agent a job's session runs, and what its system text starts with before the job's brief.
 AGENT = "atlas"
 IDENTITY = "You are Atlas's coding agent."
-# OpenCode's built-in subagents, which the `atlas` agent may hand part of its work to, each told
-# who it works for in place of OpenCode's own prompt (their descriptions stay OpenCode's).
+# OpenCode's built-in subagents, each told who it works for in place of OpenCode's own prompt.
 SUBAGENTS = {
     "general": "You are a helper of Atlas's coding agent, working in the job's repository. Do the"
     " task you are given, then say plainly what you did or found.",
@@ -48,11 +30,9 @@ SUBAGENTS = {
     " files and code the task asks about, as thoroughly as it says, without changing anything,"
     " then say plainly what you found and where.",
 }
-# What OpenCode is told the model holds; the relay's model takes at least this much.
 CONTEXT_TOKENS = 128_000
 OUTPUT_TOKENS = 32_000
-# OpenCode's own rules come first and the last rule that matches wins: everything is allowed,
-# then what would ask a person is refused, since nobody answers a coding job.
+# OpenCode's own rules come first and the last rule that matches wins.
 PERMISSIONS = [
     {"action": "*", "resource": "*", "effect": "allow"},
     {"action": "question", "resource": "*", "effect": "deny"},
@@ -62,39 +42,27 @@ PERMISSIONS = [
     {"action": "read", "resource": "*.env.*", "effect": "deny"},
     {"action": "read", "resource": "*.env.example", "effect": "allow"},
 ]
-# OpenCode's built-in skills that work outside the job, turned off by its policies: `report` files
-# an issue on OpenCode's GitHub with `gh`, `opencode` is about setting OpenCode itself up, and
-# `browser` drives the in-app browser of OpenCode's desktop app, which a job doesn't have. Atlas's
-# coding skills and the repository's own stay.
+# OpenCode's built-in skills that work outside the job: filing its issues, its own setup, its app.
 BUILT_IN_SKILLS_OFF = ("report", "opencode", "browser")
 _ASKED = 30.0
 _PAGE = 200
-# The events that end a session's turn (`session.execution.<outcome>`).
 _TURN_ENDS = frozenset(
     f"session.execution.{outcome}" for outcome in ("succeeded", "failed", "interrupted")
 )
 
-# How a session's turn (OpenCode's execution) settled.
 type Outcome = Literal["succeeded", "failed", "interrupted"]
 # How a reply reaches a running turn: at its next step (steer) or after its reply (queue).
 type Delivery = Literal["steer", "queue"]
-# What waiting on a session brings: its outcome once it settled, a step of its that ended, or
-# nothing within the time waited.
 type News = Outcome | Literal["stepped"] | None
 
 
 def system(brief: str) -> str:
-    """The `atlas` agent's system text: who it is, then the job's brief."""
     return f"{IDENTITY}\n\n{brief}" if brief else IDENTITY
 
 
 def config(relay: ModelRelay, brief: str) -> dict[str, Any]:
     """OpenCode's configuration for one job: the relay as its one provider, on the Responses wire
-    (`@ai-sdk/openai`), as Atlas's own calls are
-    (docs/adr/2026-10-24-models-run-on-any-responses-api.md), the `atlas` agent as its default,
-    and the coding skills, which the model sees by name and description and loads with OpenCode's
-    `skill` tool. OpenCode's subagents are told who they work for too, so none of its own prompts
-    reaches the model."""
+    (docs/adr/2026-10-24-models-run-on-any-responses-api.md)."""
     return {
         "$schema": "https://opencode.ai/config.json",
         "model": f"{PROVIDER}/{MODEL}",
@@ -116,7 +84,6 @@ def config(relay: ModelRelay, brief: str) -> dict[str, Any]:
                 "models": {
                     MODEL: {
                         "name": "Atlas's model",
-                        # Atlas's model sees pictures, so a job's images reach it as images.
                         "capabilities": {
                             "tools": True,
                             "input": ["text", "image"],
@@ -165,7 +132,6 @@ class OpenCode:
         return True
 
     async def new_session(self, title: str) -> str:
-        """A session of the `atlas` agent in the repository."""
         body = {"title": title, "agent": AGENT, "location": {"directory": self._directory}}
         made = cast(dict[str, Any], await self._ask("POST", "/api/session", body))
         return str(made["data"]["id"])
@@ -268,7 +234,6 @@ class OpenCode:
 
 
 def _event_of(line: bytes, session: str) -> str | None:
-    """The type of the event a `data:` line of the stream carries when it is about `session`."""
     if not line.startswith(b"data:"):
         return None
     try:
@@ -337,7 +302,6 @@ def _error(error: object) -> dict[str, Any] | None:
 
 
 def _file_name(file: dict[str, Any]) -> str:
-    """A prompt file's name: as it was given, else the last part of its URI."""
     source: dict[str, Any] = file.get("source") or {}
     uri = str(file.get("uri") or source.get("uri") or "")
     return str(file.get("name") or uri.rsplit("/", 1)[-1])

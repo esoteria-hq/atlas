@@ -81,8 +81,7 @@ name = "Only the browser driver's modules import browser-use: a new driver modul
 type = "forbidden"
 source_modules = ["cloud_computer"]
 forbidden_modules = ["browser_use"]
-# The driver: its observation, input, lifecycle and SDK adapter modules (cloud_computer/AGENTS.md).
-# A line here that no longer matches an import fails, so the list stays the driver as it is.
+# The driver's modules (cloud_computer/AGENTS.md); a line matching no import fails.
 ignore_imports = [
     "cloud_computer.browser -> browser_use",
     "cloud_computer.browser_dialogs -> browser_use",

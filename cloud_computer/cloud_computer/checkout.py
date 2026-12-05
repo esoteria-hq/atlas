@@ -1,16 +1,6 @@
 """Fill and pay: type a one-time card into a checkout's card fields, click pay, read the outcome.
-
-The card is typed through the private fill's path (`private_fill.type_in`), so its number goes
-only to Chrome, with the protocol's logging hushed, and only to its field on the checkout's own
-site: every step until pay is clicked checks the page is still on the site it was on as payment
-began, and one that left it gets nothing more typed and nothing paid
+The card goes only to Chrome and only to the checkout's own site
 (docs/adr/2026-10-12-card-numbers-go-from-the-server-to-the-checkout-never-to-the-model.md).
-Unlike a password, which stays in its field for the site's own submit, every card field Atlas
-filled is emptied again once pay was clicked and before anything reads the page: the model never
-submits a card, so nothing after the click needs it there. The fields are found in the page, its
-open shadow roots and its same-origin frames. A checkout whose card fields live in a cross-origin
-frame is left to the user without typing or paying. This module drives the page only through the
-callables `browser_private_input.py` hands it.
 """
 
 import asyncio
@@ -53,10 +43,8 @@ _ECHOED = (
     "Atlas clicked pay, but the page shows the card's number, so Atlas won't read it: take over "
     "to see how it went."
 )
-# How long the page has to say how it went once the card fields are gone and it has loaded.
 _SETTLED_SECONDS = 2.0
 _POLL_SECONDS = 0.25
-# What `_FIND` answers for a list (a <select>) in place of its longest value.
 _LIST = -2
 _FIELD_NAMES = {
     "number": "card number",
@@ -68,8 +56,6 @@ _FIELD_NAMES = {
 }
 
 
-# Marks each card field found with its role and answers {role: its longest value}: -2 for a list,
-# -1 for any length. Billing address fields count only when empty and not a shipping address's.
 _FIND = (
     "(billing) => {"
     + FIELD_HELPERS
@@ -126,7 +112,6 @@ _FIND = (
 }"""
 )
 
-# Chooses the option of the list playing `role` whose value or words are one of `wanted` (JSON).
 _CHOOSE = (
     "(role, wanted) => {"
     + FIELD_HELPERS
@@ -143,7 +128,6 @@ _CHOOSE = (
 }"""
 )
 
-# What a site says when it refuses a card, and when it took the order.
 _REFUSAL = (
     "declin|fail|error|invalid|incorrect|insufficient|unable|denied|rejected|expired|"
     "not.{0,20}(processed|authori[sz]ed|accepted)"
@@ -154,8 +138,6 @@ _DONE = (
     "payment (successful|received|complete|confirmed)|purchase (complete|confirmed|successful)|"
     "receipt"
 )
-# How the checkout stands after pay was clicked: whether its card number field is still shown, the
-# site's words of refusal, and whether it says it took the order.
 _OUTCOME = (
     "() => {"
     + FIELD_HELPERS
@@ -183,8 +165,6 @@ _OUTCOME = (
 }"""
 )
 
-# Empties every field Atlas filled, and any other that holds the card's number (`number`), as a
-# page that moved the focus mid-typing would leave it; then forgets which fields were the card's.
 _CLEAR = (
     "(number) => {"
     + FIELD_HELPERS
@@ -216,18 +196,14 @@ async def pay(
     give_up_after: float,
     approach: Callable[[], Awaitable[None]] | None = None,
 ) -> CheckoutOutcome:
-    """Type `card` into the card fields of the checkout in `chrome` inside `hushed` (the page's
-    `HeldFills.typing`), then `approach` pay (the pointer glides onto it), check the page is
-    still on the checkout's site, `click` pay and wait up to `give_up_after` seconds for the site
-    to say how it went. Take over, with nothing paid, when the fields can't be found or won't take
-    the card. Whatever happens, no field Atlas filled holds any of the card when this returns or
-    raises."""
+    """Type `card` into the checkout's card fields in `chrome` inside `hushed`, then `click` pay and
+    wait up to `give_up_after` seconds for the site's word. Take over, nothing paid, when the fields
+    can't take the card; no field Atlas filled holds any of the card when this returns or raises."""
     with hushed:
         try:
             try:
                 refused = await _typed_card(card, chrome)
                 if refused is None and approach is not None:
-                    # Only a pointer move: one that fails leaves the click to go as it would.
                     with contextlib.suppress(Exception):
                         await approach()
                     await chrome.evaluate("() => ''")
@@ -239,7 +215,6 @@ async def pay(
                 await click()
             except Exception:  # noqa: BLE001 - the click may have landed before it failed
                 return CheckoutOutcome(outcome="unknown", detail=_UNKNOWN)
-            # The site may confirm on a page of another site; reading it carries no card.
             outcome, detail = await _outcome(chrome.anywhere(), give_up_after)
             last4 = card.number.get_secret_value()[-4:]
             if outcome == "confirmed":
@@ -256,9 +231,8 @@ async def pay(
 def shown(
     paid: CheckoutOutcome, page: Page, jpeg: str | None, card: CheckoutCard
 ) -> CheckoutOutcome:
-    """`paid` with the page afterwards and a picture of it (`jpeg`, None when the page failed the
-    strict picture check); with neither, and in plain words, if any of it shows the card's
-    number (a site that echoes it back)."""
+    """`paid` with the page afterwards and its picture (`jpeg`); with neither, in plain words, if
+    any of it shows the card's number."""
     answer = paid.model_copy(update={"page": page, "picture": jpeg})
     if _shows_number(answer.model_dump_json(), card):
         return CheckoutOutcome(outcome=paid.outcome, detail=_ECHOED)
@@ -274,9 +248,6 @@ def _split_expiry(found: dict[str, int]) -> bool:
 
 
 async def _typed_card(card: CheckoutCard, chrome: UnloggedPage) -> str | None:
-    """Find the card fields and fill each; why the user must pay instead (no card fields, or one
-    that won't hold its value), or None once every field holds the card. LeftSite when the page
-    leaves the checkout's site."""
     billing = "yes" if card.billing_address else ""
     found: dict[str, int] = json.loads(await chrome.evaluate(_FIND, billing) or "{}")
     if "number" not in found or not ({"exp"} <= found.keys() or _split_expiry(found)):
@@ -302,8 +273,6 @@ def _refused_card(role: str) -> str:
 def _typing(
     card: CheckoutCard, role: str, longest: int
 ) -> tuple[str, Literal["digits", "exact"], list[str]]:
-    """What to type in the field playing `role`, how to compare what it then holds ("digits" or
-    "exact"), and each value it may hold once it took the card."""
     month, year = f"{card.expiry_month:02d}", str(card.expiry_year)
     match role:
         case "number" | "cvc":
@@ -325,7 +294,6 @@ def _typing(
 
 
 def _options(card: CheckoutCard, role: str) -> list[str]:
-    """The values or words of a list's option that would choose what the card says."""
     month, year = card.expiry_month, card.expiry_year
     if role == "exp_month":
         name = _MONTHS[month - 1]
@@ -336,8 +304,6 @@ def _options(card: CheckoutCard, role: str) -> list[str]:
 
 
 async def _outcome(chrome: UnloggedPage, give_up_after: float) -> tuple[Outcome, str]:
-    """Watch the page until it confirms, refuses, or settles without a word; unknown if the
-    page says nothing within `give_up_after` seconds."""
     deadline = time.monotonic() + give_up_after
     settled_at: float | None = None
     while time.monotonic() < deadline:

@@ -68,7 +68,6 @@ class Dialogs:
         await cdp.cdp_client.send.Page.enable(session_id=cdp.session_id)
 
     def _opening(self, event: JavascriptDialogOpeningEvent, session_id: str | None = None) -> None:
-        # No raw message logging or SDK popup history. Unverified/background messages stay private.
         proof = self._proof
         if session_id is None or self._pending is not None or proof is None:
             return
@@ -87,7 +86,6 @@ class Dialogs:
         self._opened.set()
 
     def _closed(self, event: JavascriptDialogClosedEvent, session_id: str | None = None) -> None:
-        # Never read userInput or attribute a human response to Atlas.
         self._closed_count[session_id] = self._closed_count.get(session_id, 0) + 1
         if self._pending is not None and self._pending.session_id == session_id:
             self._pending = None
@@ -120,8 +118,7 @@ class Dialogs:
     ) -> Page | None:
         """Race one action against its modal using the original deadline and authority.
 
-        A modal cancels and drains the action without replay, returning a blocked observation
-        until checked scope resolves it. Cancellation drains every child and privacy adapter.
+        A modal cancels the action without replay and returns a blocked observation.
         """
         target = self._session.agent_focus_target_id
         assert target is not None

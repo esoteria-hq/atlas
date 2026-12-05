@@ -1,20 +1,4 @@
-"""The files a coding job is handed and the files it leaves for Atlas, in the home folder.
-
-Handed: files already in the home folder, checked
-against the size limits (25 MB each, a video 15 MB, 46 MB on one launch or reply; documents and
-text only, images as images; .env-style files refused) before anything is copied, then copied into
-the job's repository under `uploads/`, which the repository's git is told to leave out, and listed
-in the prompt; an image is also shown to the coding agent as one (an OpenCode file part).
-
-Left: its full transcript (`~/coding-jobs/<job id>.transcript.jsonl`), one
-message per line, oldest first, with its words, its reasoning and each tool the coding agent ran
-with what it was given and what came back; the final report is the last line. And its artifacts:
-the screenshots and recordings it saved in the repository's
-`atlas-artifacts/` (left out of commits as `uploads/` is) that its summary names (`artifacts`),
-which the engine shows the user and links in the job's pull request.
-
-Written by the service through folders opened without following a link, as the file routes
-write."""
+"""The files a coding job is handed and the files it leaves for Atlas, in the home folder."""
 
 import json
 import os
@@ -27,14 +11,10 @@ from typing import Any
 from cloud_computer.file_flags import NOFOLLOW
 from cloud_computer.files import FileRefusal, Files, NoSuchFile, opened_folder
 
-# The home folder's folder a job's files are kept in, beside its repository.
 FOLDER = "coding-jobs"
-# Where in its repository a job's attachments are put, and where it saves what it shows Atlas.
 UPLOADS = "uploads"
 ARTIFACTS = "atlas-artifacts"
-# The most artifacts a receipt carries (.scratch/coding-agents/round-2.md, decision 8).
 MOST_ARTIFACTS = 12
-# The limits on attachments: each, a video, and all of one launch or reply together.
 EACH_BYTES = 25_000_000
 VIDEO_BYTES = 15_000_000
 CALL_BYTES = 46_000_000
@@ -46,7 +26,6 @@ _IMAGES = {
     ".webp": "image/webp",
 }
 _VIDEOS = frozenset({".mp4", ".mov", ".webm", ".m4v", ".mkv", ".avi"})
-# Documents taken whatever their bytes; any other file only when it is text.
 _DOCUMENTS = frozenset(
     {
         *(".pdf", ".txt", ".md", ".csv", ".tsv", ".json", ".yaml", ".yml", ".xml", ".html"),
@@ -54,16 +33,12 @@ _DOCUMENTS = frozenset(
         *_IMAGES,
     }
 )
-# The most of any one text a transcript line keeps.
 _MOST_CHARS = 20_000
 _NOT_FOLLOWED = NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
 
 
 @dataclass(frozen=True)
 class Attachment:
-    """A file checked to hand over: its name, its bytes, and its type when it is shown as an
-    image."""
-
     name: str
     content: bytes
     image: str | None
@@ -71,9 +46,6 @@ class Attachment:
 
 @dataclass(frozen=True)
 class Delivered:
-    """An attachment in the job's repository: its path there, its full path, and its type when it
-    is shown as an image."""
-
     path: str
     full: Path
     image: str | None
@@ -112,9 +84,6 @@ def deliver(home: Path, repository: Path, attached: list[Attachment]) -> list[De
 
 @dataclass(frozen=True)
 class Saved:
-    """A screenshot or recording the coding agent saved: its home folder path (`~/…`), whether
-    it is an image or a video, and its size."""
-
     path: str
     kind: str
     bytes: int
@@ -145,7 +114,6 @@ def artifacts(home: Path, repository: Path, summary: str | None) -> list[Saved]:
 
 
 def told(text: str, delivered: list[Delivered]) -> str:
-    """`text` with the attachments it came with listed for the coding agent."""
     if not delivered:
         return text
     listed = "\n".join(
@@ -159,7 +127,6 @@ def told(text: str, delivered: list[Delivered]) -> str:
 
 
 def shown(delivered: list[Delivered]) -> list[dict[str, Any]]:
-    """The images among them as OpenCode's prompt files, read from their copies."""
     return [{"uri": each.full.as_uri(), "name": each.full.name} for each in delivered if each.image]
 
 
@@ -199,7 +166,6 @@ def _text(content: bytes) -> bool:
 
 
 def _new_file(folder: int, name: str, content: bytes) -> str:
-    """`content` as a new file in `folder`, named `name` or, when that is taken, `name-2` on."""
     stem, suffix = PurePosixPath(name).stem, PurePosixPath(name).suffix
     for number in range(1, 1000):
         chosen = name if number == 1 else f"{stem}-{number}{suffix}"
@@ -216,8 +182,6 @@ def _new_file(folder: int, name: str, content: bytes) -> str:
 
 
 def _leave_out(home: Path, info: tuple[str, ...]) -> None:
-    """Have the repository's git leave `uploads/` and `atlas-artifacts/` out
-    (`.git/info/exclude`)."""
     refused = NoSuchFile("The repository's git folder can't be opened.")
     with opened_folder(home, info, refused, make=True) as folder:
         fd = os.open(
@@ -231,15 +195,12 @@ def _leave_out(home: Path, info: tuple[str, ...]) -> None:
 
 
 def transcript_path(job_id: str) -> str:
-    """Where the job's transcript is, as Atlas names it."""
     return f"~/{FOLDER}/{job_id}.transcript.jsonl"
 
 
 def with_temporary_folder(job_id: str, command: str) -> str:
-    """`command` with the job's temporary files kept beside its others
-    (`~/coding-jobs/<job id>.tmp`, made first), not the sandbox's /tmp: OpenCode tells its model
-    to prefer `$TMPDIR/opencode` over /tmp, so the paths a job prints and shows are its own
-    folder's. The job id is the contract's, letters, digits, dots, dashes and underscores."""
+    """`command` with `TMPDIR` in the job's own folder: OpenCode tells its model to prefer
+    `$TMPDIR/opencode` over /tmp."""
     temporary = f'"$HOME/{FOLDER}/{job_id}.tmp"'
     return f"mkdir -p {temporary} && export TMPDIR={temporary} && {command}"
 
@@ -299,8 +260,6 @@ def _clipped(text: str) -> str:
 
 
 def _replace_at(folder: int, name: str, data: bytes) -> None:
-    """`data` as `name` in `folder`, through a new file nobody could have made first, renamed
-    over it."""
     staged = f".atlas-{secrets.token_hex(8)}"
     fd = os.open(staged, os.O_WRONLY | os.O_CREAT | os.O_EXCL | _NOT_FOLLOWED, 0o660, dir_fd=folder)
     try:

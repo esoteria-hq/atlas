@@ -54,14 +54,9 @@ class OwnedBrowser:
     screen_socket: Path | None = None
     requests: int = 0
     session_id: str | None = None
-    # Its pages frozen while nothing uses it (`Browsers.freeze_idle`); `frost` orders freezing
-    # against thawing.
     frozen: bool = False
     frost: asyncio.Lock = field(default_factory=asyncio.Lock)
-    # On the user's own computer, its Chrome runs in a window while the user holds Take over.
     shown: bool = False
-    # A Secure Form waits on its page until then (`form_asked`), unless a fill or the task's
-    # next run comes first.
     form_waits_until: float = 0.0
 
 
@@ -96,28 +91,17 @@ class Browsers:
         self._shows_held = this_computer is not None
         self._this_computer = this_computer
         self._user_agent = reduced_user_agent(find_chrome(chrome)) if this_computer else None
-        # Signs every task Chrome's page loads and API calls (Web Bot Auth); none, none are.
         self._signer = signer
-        # The user's saved sign-ins, which every task browser loads and writes back to.
         self.sign_ins = SignIns(data)
-        # The user's password managers' own state, which every task browser loads and writes.
         self.manager_states = ManagerStates(data)
         self._save_every = save_sign_ins_every
-        # Every Chrome browses through it (the service starts it before any Chrome); with none,
-        # Chrome reaches sites itself.
         self.proxy = proxy
-        # A task browser nothing has used for this long has its pages frozen until next used.
         self._freeze_after = freeze_after
-        # Whether pages may be frozen now: never while the Screen is recorded or taught.
         self.may_freeze: Callable[[], bool] = lambda: True
-        # When an idle task browser is closed, and how long it has been idle by `clock`.
         self._idle_closing = idle_closing or IdleClosing()
         self._clock = clock or (lambda: asyncio.get_running_loop().time())
-        # Whether a task's command, app, capture or teaching is running, which the service sets.
         self.in_use: Callable[[str], Awaitable[bool]] = _never
         self._invalidate_new = (data / "machine-recovery.json").is_file()
-        # A Chrome keeps the clock and languages of where its browsing comes out as it starts:
-        # the user's own zone on the Mac route, the Cloud route's exit's (none: the user's).
         self._rep_clock = rep_clock or RepClock()
         self.cloud_exit = cloud_exit
         self.leases = Leases(data / "task-leases")
@@ -126,10 +110,8 @@ class Browsers:
         self._quiet, self._parked, self._limit = holder_quiet_after, parked_for, limit
         self._legacy_screen = screen_socket
         self._desktop = desktop
-        # What a dock button asks for, which the service sets once it is assembled.
         self.launcher: Callable[[str, DockApp], Awaitable[None]] | None = None
         self._controls: dict[str | None, Control] = {}
-        # Each task's downloads folder and Atlas's name for it, once a request named one.
         self._downloads: dict[str | None, tuple[Path, str]] = {}
         self._owned: dict[str | None, OwnedBrowser] = {}
         self._lock = asyncio.Lock()
@@ -163,10 +145,8 @@ class Browsers:
         downloads: tuple[Path, str] | None = None,
         session_id: str | None = None,
     ) -> AsyncGenerator[OwnedBrowser]:
-        """The task's browser, started when `create`; given `downloads` (a folder and Atlas's
-        name for it), a browser started for the task from then on saves its downloads there.
-        `session_id` is the run asking, whose first request may start a Chrome on another clock
-        again (`_on_another_clock`)."""
+        """The task's browser, started when `create`; given `downloads` (a folder and Atlas's name
+        for it), a browser started for the task from then on saves its downloads there."""
         if downloads is not None:
             self._downloads[task_id] = downloads
         if create:
@@ -211,8 +191,6 @@ class Browsers:
             if create and entry.turns.starts_run(session_id):
                 entry.form_waits_until = 0.0
         if create:
-            # Through the freeze lock even when not frozen: a freeze already under way finishes
-            # first, so the request never runs on pages frozen beneath it.
             try:
                 await self._thaw(entry)
             except BaseException:
@@ -226,26 +204,16 @@ class Browsers:
             entry.requests -= 1
 
     async def _settle_exit(self, task_id: str | None) -> None:
-        """Wait, outside the lock, for a lookup of where the Cloud route comes out that is under
-        way, when this task's request may start a Chrome on it; other tasks go on meanwhile."""
         entry = self._owned.get(task_id)
         if self.cloud_exit and self._route() == "cloud" and not (entry and entry.browser.running):
             await self.cloud_exit.place()
 
     async def _settle_sign_ins(self, task_id: str | None) -> None:
-        """Wait, outside the lock, for the other browsers' writes back still landing, when this
-        task's request may start its Chrome, so it starts from what their requests changed;
-        other tasks go on meanwhile (`SignIns.landed`)."""
         entry = self._owned.get(task_id)
         if not (entry and entry.browser.running):
             await self.sign_ins.landed()
 
     async def _on_another_clock(self, entry: OwnedBrowser, session_id: str | None) -> bool:
-        """Whether a running Chrome keeps another place's clock than one started now would (the
-        route changed, or the cloud's exit came to be known), and may start again on it: as a run
-        begins (`session_id`'s first request, `Turns.starts_run`), with no turn held, nothing
-        parked, nothing else of its task running (a download among it). Its next start reopens
-        its last page, as after an idle close."""
         return (
             entry.browser.place != self._place()
             and entry.turns.starts_run(session_id)
@@ -256,8 +224,6 @@ class Browsers:
         )
 
     async def _restart(self, task_id: str | None, entry: OwnedBrowser) -> OwnedBrowser:
-        """Close the task's Chrome (one that exited, or one on another place's clock) and start
-        it again on the place browsing comes out of now, on its last page."""
         async with entry.control.automation(), entry.mutex:
             await finish_cleanup(entry.browser.close())
             if entry.control.holder != "atlas":
@@ -274,9 +240,8 @@ class Browsers:
             return entry
 
     async def show(self, task_id: str | None) -> None:
-        """On the user's own computer, once the user took the task over: its
-        Chrome starts again in a window, on the same profile and the page its tab in front
-        showed. A task with no Chrome open gets one, on its last page."""
+        """On the user's own computer, once the user took the task over: its Chrome starts again in
+        a window, on the same profile and page."""
         if not self._shows_held:
             return
         async with self._lock:
@@ -289,7 +254,6 @@ class Browsers:
                 return
             if entry.shown and entry.browser.running:
                 return
-            # Thawed first, so its pages' sign-ins are read from running pages as it closes.
             with contextlib.suppress(Exception):
                 await self._thaw(entry)
             async with entry.mutex:
@@ -305,9 +269,8 @@ class Browsers:
                     raise
 
     async def hide(self, task_id: str | None) -> None:
-        """On the user's own computer, as the user hands the task back: its window closes,
-        writing back its sign-ins and noting the page its tab in front shows, and the task's
-        next browser request starts its Chrome headless there."""
+        """On the user's own computer, as the user hands the task back: its window closes, and the
+        task's next browser request starts its Chrome headless."""
         entry = self._owned.get(task_id)
         if entry is None or not entry.shown:
             return
@@ -318,17 +281,14 @@ class Browsers:
                 entry.shown = False
 
     async def _close_on_its_page(self, entry: OwnedBrowser, task_id: str | None) -> None:
-        """Close the task's Chrome, noting the page its tab in front shows (one the user opened
-        included, where a close notes the last page Atlas read) for its next start to reopen."""
         in_front = entry.browser.live_url
         await finish_cleanup(entry.browser.close())
         if in_front.startswith(("http://", "https://")):
             checkpoint(page_note(self.root(task_id)), in_front)
 
     async def freeze_idle(self) -> None:
-        """Freeze the pages of each task browser nothing has used for `freeze_after` seconds:
-        no request, no turn held, not in the user's hands. Measured 2026-10-21: two idle tabs on
-        marketing pages kept Chrome at about four CPU cores; frozen, about 2% of one."""
+        """Freeze the pages of each task browser nothing has used for `freeze_after` seconds: no
+        request, no turn held, not in the user's hands."""
         if not self.may_freeze():
             return
         now = self._clock()
@@ -348,19 +308,15 @@ class Browsers:
                 await self.freeze_idle()
 
     async def close_idle(self) -> None:
-        """Close each task browser idle past `IdleClosing`'s time (its shorter time while memory
-        runs low), or whose run let go of it when `when_its_run_ends`, to its page note,
-        oldest-idle first and at most `at_most` a check, writing back its sign-ins and password
-        managers as any close does; the task's next browser request reopens it on its last page.
-        Idle means no request, no turn held, Atlas in control, no parked page and nothing
-        `in_use`. Each close and its reason go to the service log."""
+        """Close each task browser idle past `IdleClosing`'s time, or whose run let go of it when
+        `when_its_run_ends`, oldest-idle first and at most `at_most` a check; its next request
+        reopens it on its last page."""
         rule = self._idle_closing
         low = rule.memory_low()
         after = rule.after_when_low if low else rule.after
         now = self._clock()
 
         def used_before(entry: OwnedBrowser) -> float:
-            # A browser whose run let go of it closes however recently that run used it.
             return now if rule.when_its_run_ends and not entry.turns.run_going() else now - after
 
         oldest_first = sorted(
@@ -371,7 +327,6 @@ class Browsers:
         for entry in oldest_first:
             if closed >= rule.at_most:
                 return
-            # One close at a time under the lock, so other tasks' requests go between them.
             async with self._lock:
                 if self._owned.get(entry.task_id) is not entry or not await self._closable(
                     entry, used_before(entry)
@@ -396,9 +351,8 @@ class Browsers:
                 _LOG.warning("Closing idle browsers failed", exc_info=True)
 
     def form_asked(self) -> None:
-        """A Secure Form is asked of the user on the selected browser's page: where a run's end
-        closes its Chrome, the Chrome is kept for the user's answer as a parked page is, until a
-        fill or the task's next run (a Dismiss resumes it), or for as long as a parked page."""
+        """A Secure Form is asked of the user on the selected browser's page: a run's end then keeps
+        its Chrome, until a fill or the task's next run, or for as long as a parked page."""
         if self._idle_closing.when_its_run_ends:
             self.current.form_waits_until = self._clock() + self._parked
 
@@ -418,7 +372,6 @@ class Browsers:
         )
 
     async def _close_idle(self, entry: OwnedBrowser) -> None:
-        # Thawed first, so its pages' sign-ins are read from running pages.
         with contextlib.suppress(Exception):
             await self._thaw(entry)
         try:
@@ -445,8 +398,7 @@ class Browsers:
 
     async def keep_saving_sign_ins(self) -> None:
         """Write each running, unfrozen browser's sign-in changes every few seconds, for the
-        service's life: a site's own scripts and the user's sign-in during Take over change
-        them between Atlas's requests. A frozen page changes nothing."""
+        service's life."""
         while True:
             await asyncio.sleep(self._save_every)
             for entry in list(self._owned.values()):
@@ -474,7 +426,6 @@ class Browsers:
             e
             for e in self._owned.values()
             if not e.requests
-            # A window the user is working in stays open, and a page a Secure Form waits on.
             and not e.shown
             and e.form_waits_until <= self._clock()
             and (
@@ -545,7 +496,6 @@ class Browsers:
                 desktop=self._desktop,
                 launch=lambda app: self._launch(owner, app),
             )
-        # A task the user holds (they took it over, or held it as the service last stopped).
         shown = self._shows_held and control.holder == "rep"
         browser = self._browser(task_id, display, self._place(), shown=shown)
         try:
@@ -575,14 +525,10 @@ class Browsers:
         return self.proxy.route.name if self.proxy else "cloud"
 
     def _place(self) -> Place:
-        """Where a Chrome started now browses from, as far as is known (`_settle_exit` waited
-        for a lookup under way before the lock)."""
         known = self.cloud_exit.known if self.cloud_exit else None
         return where(self._route(), self._rep_clock.zone, known)
 
     async def _start(self, browser: Browser) -> None:
-        """Start `browser`'s Chrome. On the user's own computer, a Chrome that can't start is
-        refused in words for the user, who can fix it there (`chrome_cant_start`)."""
         try:
             await browser.start()
         except ChromeError as error:
@@ -672,7 +618,6 @@ class Browsers:
                         if entry.display:
                             await entry.display.close()
                 except Exception as error:  # noqa: BLE001 - finish cleanup, then propagate the failure
-                    # Saving one task can fail; still release the remaining Chrome processes.
                     if failure is None:
                         failure = error
                 finally:

@@ -19,10 +19,6 @@ type Ask = Callable[..., tuple[int, dict[str, Any]]]
 
 
 def verify_release_taken(ask: Ask, key: str, wait_for_service: Callable[[str], None]) -> None:
-    """As at boot, from a stand-in for the server's release endpoint on loopback: the release
-    is installed and the service runs it. While the server switches Web Bot Auth on, the machine
-    keeps Atlas's signing key where Chrome's user reads it and the terminal's can't; switched
-    off, it keeps none."""
     stamp = f"conformance-{int(time.time())}"
     bundle = io.BytesIO()
     with tarfile.open(fileobj=bundle, mode="w:gz") as archive:
@@ -81,7 +77,7 @@ def verify_release_taken(ask: Ask, key: str, wait_for_service: Callable[[str], N
         peek = ["runuser", "-u", "cc-terminal", "--", "cat", str(signing_file)]
         assert subprocess.run(peek, capture_output=True, check=False).returncode != 0
         subprocess.run(["systemctl", "restart", "cloud-computer"], check=True)
-        wait_for_service(key)  # it starts with signing on
+        wait_for_service(key)
         activity = ask("/activity", None, key, expect=200)[1]
         assert activity["release"] == stamp, activity
         answering[0] = "off"

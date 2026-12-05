@@ -57,7 +57,6 @@ async def drag_onto(
     page = await session.must_get_current_page()
 
     async def unmoved() -> None:
-        # The pointer reaching the source may open something over either end, as before a click.
         if await call_on(session, source.backend_node_id, CENTRE, "") != start:
             raise NotAllowed("The drag's start moved or became covered; observe it again.")
         if await call_on(session, onto.backend_node_id, CENTRE, "") != end:
@@ -100,10 +99,9 @@ async def drag(
     end: list[float],
     arrived: Callable[[], Awaitable[None]],
 ) -> None:
-    """Glide to `start`, run `arrived` (which raises to stop before any press), press there,
-    move to `end` in ten steps holding the left button, release. Each move names the held button
-    as well as the mask: Chrome starts an HTML5 drag only then (browser-use's own Mouse.move
-    sends only the mask, so its drag_to never starts one)."""
+    """Glide to `start`, run `arrived` (which raises to stop before any press), press, move to
+    `end` holding the left button and release. Chrome starts an HTML5 drag only when each move
+    names the held button as well as the mask, which browser-use's Mouse.move doesn't."""
     pointer = Pointer(page._client, await page.session_id, start[0], start[1])  # pyright: ignore[reportPrivateUsage] - browser_use's page keeps its CDP client private
     await pointer.glide(*start)
     await arrived()
@@ -120,17 +118,13 @@ async def drag(
 # its centre was covered, framed or off screen before it).
 Reach = Literal["reached", "lost", "unreachable"]
 COVERED = "The pointer target moved or became covered; observe it again."
-# Seconds the pointer rests on its target before the check that lets the press go, as a person's
-# hand does: a menu that opens on hover a moment later (many sites wait 100-300 ms) shows by then.
+# Sites open a hover menu 100-300 ms after the pointer arrives; resting this long shows it.
 REST_BEFORE_PRESS = (0.2, 0.3)
 
 
 async def _glide_to_centre(
     centre: Callable[[str], Awaitable[str]], client: CDPClient, on: str, *, follow: int
 ) -> Reach:
-    """Glide onto the centre `centre("")` gives, rest a beat, then ask for it again: the pointer
-    passing over or resting on the page may have opened something over it or moved it. A moved
-    target is followed `follow` times at most, as a person's eye follows it."""
     point = await centre("")
     if not point:
         return "unreachable"
@@ -150,11 +144,9 @@ async def _glide_to_centre(
 
 
 async def glide_onto(session: ReadySession, node: EnhancedDOMTreeNode) -> Reach:
-    """Glide the pointer onto `node`'s centre before an ordinary click, scrolled into view as the
-    click itself would scroll it. "lost" means the click would land on something else, or be a
-    script's click on a covered target, so the caller refuses it (`COVERED`): a target covered
-    before the glide too. Only one in a frame, where `CENTRE` has no point, is "unreachable" (its
-    click goes as browser-use clicks it)."""
+    """Glide the pointer onto `node`'s centre before an ordinary click. "lost": the click would
+    land elsewhere, so the caller refuses it (`COVERED`); "unreachable": a framed target, clicked
+    as browser-use clicks it."""
     cdp = await session.cdp_client_for_node(node)
     with contextlib.suppress(Exception):
         await cdp.cdp_client.send.DOM.scrollIntoViewIfNeeded(
@@ -170,13 +162,10 @@ async def glide_onto(session: ReadySession, node: EnhancedDOMTreeNode) -> Reach:
     return reach
 
 
-# Whether the element is in a frame, where `CENTRE` has no point for it.
 _FRAMED = "function() { return window !== window.top ? 'framed' : ''; }"
 
 
 def _on_object(client: CDPClient, on: str, object_id: str) -> Callable[[str, str], Awaitable[str]]:
-    """Runs a function declaration, given one argument, on the element `object_id` of `on`."""
-
     async def call(declaration: str, argument: str) -> str:
         called = await client.send.Runtime.callFunctionOn(
             params={
@@ -193,11 +182,8 @@ def _on_object(client: CDPClient, on: str, object_id: str) -> Callable[[str, str
 
 
 async def glide_onto_object(client: CDPClient, on: str, object_id: str) -> Reach:
-    """Glide the pointer onto the centre of the element `object_id` of session `on` (a parked
-    page's Send), scrolled to the middle of the screen, and rest there a beat. Never followed: a
-    Send that moved or got covered as the pointer reached it is "lost", and isn't clicked. One in
-    a frame of the same site has no point here: "unreachable", and only then (its click goes as
-    before)."""
+    """Glide the pointer onto the centre of element `object_id` of session `on` (a parked page's
+    Send) and rest there; never followed: a Send that moved or got covered is "lost"."""
     call = _on_object(client, on, object_id)
     await call(CENTRE, "scroll")
     reach = await _glide_to_centre(lambda scroll: call(CENTRE, scroll), client, on, follow=0)
@@ -207,9 +193,8 @@ async def glide_onto_object(client: CDPClient, on: str, object_id: str) -> Reach
 
 
 async def aimed_at_object(client: CDPClient, on: str, object_id: str) -> Pointer | None:
-    """The pointer resting on the uncovered centre of the element `object_id` of session `on`,
-    where `glide_onto_object` left it, to press there at once; None when the element moved or
-    something covers it now. The last check before the button goes down."""
+    """The pointer resting on the uncovered centre of element `object_id` of session `on`; None
+    when the element moved or something covers it now."""
     point = await _on_object(client, on, object_id)(CENTRE, "")
     if not point:
         return None
@@ -249,8 +234,6 @@ async def pointer(
         await check()
 
     async def aim() -> tuple[float, float] | None:
-        # Where the target went while the pointer glided to it, uncovered; None when it stayed
-        # or is covered now (the press checks refuse that).
         nonlocal point
         now = await call_on(session, node.backend_node_id, CENTRE, "")
         if not now or now == point:

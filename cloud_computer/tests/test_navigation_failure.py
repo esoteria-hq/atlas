@@ -16,8 +16,7 @@ from tests.conftest import ASKER, service_on
 
 @pytest.fixture
 def service(data_dir: Path) -> Iterator[TestClient]:
-    """Chrome's own refusal: the cloud computer's proxy as it runs there, which Chrome sends no
-    loopback address through."""
+    """The machine's own proxy, which Chrome sends no loopback address through."""
     with service_on(data_dir, proxy=BrowserProxy()) as client:
         yield client
 
@@ -38,8 +37,6 @@ def test_known_navigation_refusal_is_not_hidden_by_debugger_resume(
         nonlocal refused, held
         if refused and method == "Runtime.runIfWaitingForDebugger":
             held += 1
-            # The network result is already known. A renderer's optional resume answer must
-            # not replace that error with the service fixture's normal three-second timeout.
             await asyncio.sleep(4)
         result = await send(client, method, params, session_id)
         if method == "Page.navigate" and result.get("errorText") == "net::ERR_CONNECTION_REFUSED":
@@ -57,5 +54,4 @@ def test_known_navigation_refusal_is_not_hidden_by_debugger_resume(
     assert refused
     assert response.status_code == 502, response.json()
     assert response.json() == {"error": f"Couldn't open {url}: net::ERR_CONNECTION_REFUSED"}
-    # The fixed driver omits this unconditional no-op rather than waiting longer or retrying.
     assert held == 0

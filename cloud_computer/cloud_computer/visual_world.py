@@ -158,11 +158,8 @@ class VisualWorld:
 async def visual_world(
     session: ReadySession, *, target: str | None = None, frame: str | None = None
 ) -> AsyncGenerator[VisualWorld]:
-    """Own native DOM handles until bounded, cancellation-shielded object-group release.
-
-    Target/frame IDs must come from an owned observed node; frame reads never change focus.
-    Callers retain responsibility for credential/privacy and task/control audits.
-    """
+    """Own native DOM handles until a bounded, cancellation-shielded object-group release. Frame
+    reads never change focus; callers keep the credential, privacy and control audits."""
     cdp = await session.get_or_create_cdp_session(target_id=target, focus=False)
     tree = await cdp.cdp_client.send.Page.getFrameTree(session_id=cdp.session_id)
     frame = frame or tree["frameTree"]["frame"]["id"]
@@ -187,9 +184,7 @@ async def visual_world(
 
 
 async def visual_call(session: ReadySession, backend: int, script: str, *args: str) -> str:
-    """Read native DOM facts in an owned isolated realm, after the caller's privacy audit.
-
-    Refuse unverifiable objects; release all handles through cancellation before returning.
-    """
+    """Read native DOM facts in an owned isolated realm, after the caller's privacy audit;
+    refuses unverifiable objects."""
     async with visual_world(session) as world:
         return await world.call(backend, script, *args)

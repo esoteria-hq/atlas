@@ -1,6 +1,5 @@
 """A task browser nothing has used for 30 minutes, or for 5 while the machine runs low on memory,
-is closed to its page note, so new tasks don't queue behind idle ones; its task's next browser
-request reopens it on its last page. A busy browser is never closed
+is closed to its page note; its task's next browser request reopens it on its last page
 (`docs/specs/2026-10-29-park-idle-browsers.md`)."""
 
 import asyncio
@@ -23,9 +22,6 @@ MINUTE = 60.0
 
 
 class Checks:
-    """Runs the service's idle check one at a time, when the test says, and returns once it is
-    done: the service waits on `between` before each check."""
-
     def __init__(self) -> None:
         self._go: queue.Queue[None] = queue.Queue()
         self._waiting: queue.Queue[None] = queue.Queue()
@@ -41,14 +37,11 @@ class Checks:
     def run(self) -> None:
         self._waiting.get(timeout=30)
         self._go.put(None)
-        # Waiting again: the check has finished.
         self._waiting.get(timeout=120)
         self._waiting.put(None)
 
 
 class Machine:
-    """The time the service reads and whether its memory reads as low, both set by the test."""
-
     def __init__(self) -> None:
         self.now = 1000.0
         self.low = False
@@ -64,7 +57,6 @@ def serving(
     browser_limit: int = 4,
     holder_quiet_after: float = 120.0,
 ) -> Generator[TestClient]:
-    """The service on the test's clock and memory reading."""
     app = create_app(
         data_dir=tmp_path,
         key_hash=hash_of("k"),
@@ -85,7 +77,6 @@ def task(name: str) -> dict[str, object]:
 
 
 def closed(caplog: pytest.LogCaptureFixture) -> list[str]:
-    """The tasks whose browsers the service log says were closed idle, in order."""
     return [
         found.group(1)
         for record in caplog.records
@@ -150,7 +141,7 @@ def test_low_memory_closes_after_5_idle_minutes_oldest_first_up_to_the_most_a_ch
 
         machine.now += 6 * MINUTE
         checks.run()
-        assert closed(caplog) == []  # memory is fine: 30 minutes
+        assert closed(caplog) == []
 
         machine.low = True
         checks.run()
@@ -203,7 +194,6 @@ def test_a_queued_task_starts_once_an_idle_browser_closes(
     first = {**task("first"), "epoch": 1}
     queued = {**task("queued"), "epoch": 1}
     with serving(tmp_path, machine, checks, browser_limit=1, holder_quiet_after=0) as client:
-        # The first task's run goes on (its lease is live) but stops using the browser.
         assert client.post("/tasks/claim", json=first).status_code == 200
         opened = client.post("/browser/navigate", json={**first, "url": f"{pages}/form.html"})
         assert opened.status_code == 200
@@ -237,7 +227,7 @@ def test_memory_reads_low_under_15_percent_available_or_under_pressure(tmp_path:
         return memory_is_low(meminfo, pressure)
 
     assert reads(2_000_000) is False
-    assert reads(1_100_000) is True  # 13.75% available
+    assert reads(1_100_000) is True
     assert reads(2_000_000, stalled=2.5) is False
     assert reads(2_000_000, stalled=25.0) is True
     assert memory_is_low(tmp_path / "absent", tmp_path / "absent") is False

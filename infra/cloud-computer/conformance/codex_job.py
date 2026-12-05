@@ -1,19 +1,7 @@
 """The user's Codex taking coding jobs on a provisioned cloud computer (`coding_job.py --agent
 codex`): installed on first use from the release's lockfile, run as one live session per job
 (`codex app-server`) in the terminal's sandbox behind the real firewall against a stub of OpenAI's
-Responses API on a public-looking loopback address.
-
-With no sign-in and no key a job fails as not signed in; a key the stub refuses fails one as a bad
-key; the user's OpenAI API key from their secrets does a job that commits, with the brief and the
-coding skills reaching the model and no sign-in kept, and its follow-up takes the same thread up
-again. A job on the model the user named, shown an image, has every call on that model with the
-image as an image. While a job's slow command runs, a steer joins its turn at the next step, after
-the slow command's result; another job's slow command is stopped by an interrupt and the same
-thread takes the follow-up. A cancelled job leaves no command of Codex's running. Then an API-key
-login is kept in Codex's own folder with the command-line logins (as the device sign-in keeps its
-sign-in there), and the next job uses it over the key in its secrets. With `--device-sign-in`, the
-device sign-in is started and shows OpenAI's link and a one-time code (this asks OpenAI for a real
-code, so it is not run by default), then stopped."""
+Responses API on a public-looking loopback address."""
 
 import base64
 import json
@@ -41,12 +29,11 @@ KEPT_KEY = "sk-proj-conformance-kept-login-key-0123456789"
 BRIEF_MARK = "ATLAS-BRIEF-MARK: commit on your Work branch."
 SLOW_MARK = "atlas-codex-slow-mark"
 STEER = "ATLAS-STEER-MARK: also commit steered.txt."
-# A slow step a steer lands after: long enough to steer it, short enough to wait for.
 STEP = "ATLAS-SLOW-STEP"
 INTERRUPT = "ATLAS-INTERRUPT-MARK: stop that and commit interrupted.txt."
 # A model Codex knows takes images, so it sends them as images.
 IMAGE_MODEL = "gpt-5.5"
-# An 8x8 red PNG, the image a job is shown: one Codex can decode (it leaves out one it can't).
+# An 8x8 red PNG: Codex leaves out an image it can't decode.
 PNG = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEklEQVR4nGP4z8CAFWEXHbQSACj/P8Fu7N9hAAAAAElFTkSuQmCC"
 )
@@ -54,8 +41,6 @@ FINAL = "I committed checked.txt on the Work branch with Codex."
 LOADED_SKILL = "systematic-debugging"
 REPOSITORYS = "ATLAS-REPOSITORY-INSTRUCTIONS-MARK"
 USERS = "ATLAS-USERS-OWN-SETTINGS-MARK"
-# Codex's own folder in the home folder, kept with the command-line logins
-# (`cloud_computer/cloud_computer/codex.py`), and the binary the first job installs.
 CODEX_HOME = "$HOME/.local/share/atlas-codex/home"
 _LOCK = json.loads((RELEASE / "codex" / "package-lock.json").read_text())
 CODEX = (
@@ -73,12 +58,7 @@ def _commit(turn: str, name: str = "checked") -> str:
 
 
 class _OpenAI(Relay):
-    """A stub of OpenAI's Responses API, streamed. With a shell offered it answers what was said
-    since its last call: an interrupt's or a steer's mark with a shell call committing a file of
-    that name, the slow job's mark with a slow shell call, a call's output with the final text, and
-    a first message with a shell call that commits. 401 to any key but the two it knows. Its
-    WebSocket transport is answered 404, so Codex falls back to HTTPS. Every call is kept with its
-    key."""
+    """A stub of OpenAI's Responses API; its WebSocket answers 404, so Codex falls back to HTTPS."""
 
     calls: list[dict[str, Any]] = []
 
@@ -98,7 +78,6 @@ class _OpenAI(Relay):
         items = objects_in(body.get("input"))
         called = [i for i, item in enumerate(items) if item.get("type") == "function_call"]
         told = [i for i, item in enumerate(items) if item.get("role") == "user"]
-        # What was said since its last call, and whether a call came since the user last spoke.
         since = json.dumps(items[called[-1] + 1 :] if called else items)
         answered = bool(told) and "function_call_output" in json.dumps(items[told[-1] + 1 :])
         shell = next(
@@ -134,7 +113,6 @@ class _OpenAI(Relay):
 
 
 def _shell(shell: dict[str, Any], command: str) -> dict[str, Any]:
-    """A call of the shell tool Codex offered, running `command`."""
     parameters = cast(dict[str, Any], shell.get("parameters") or {})
     properties = cast(dict[str, Any], parameters.get("properties") or {})
     given: dict[str, Any] = {"cmd": command} if "cmd" in properties else {}
@@ -145,7 +123,6 @@ def _shell(shell: dict[str, Any], command: str) -> dict[str, Any]:
 
 
 def verify_codex_job(ask: Ask, key: str, *, device_sign_in: bool = False) -> None:
-    # About 412 MB most users never run: installed only for a user who picks it.
     not_in_the_image("codex", "codex")
     identity = f"codex-job-{time.time_ns()}"
     task = {"session_id": identity, "task_id": identity, "epoch": 1, "trigger": "chat"}
@@ -158,7 +135,6 @@ def verify_codex_job(ask: Ask, key: str, *, device_sign_in: bool = False) -> Non
         "rm -rf site && mkdir site && cd site && git init -q -b main && "
         f"echo {REPOSITORYS} > AGENTS.md && git add AGENTS.md && "
         "git -c user.email=dana@example.com -c user.name=Dana commit -q -m First"
-        # The user's own Codex settings, which a job never loads on the cloud computer.
         f" && mkdir -p ~/.codex && echo {USERS} > ~/.codex/AGENTS.md"
         # The model a stub serves: one Codex has no metadata for, so it offers its plain tools.
         f' && mkdir -p "{CODEX_HOME}" && printf \'model = "stub-model"\\n\' >'
@@ -182,13 +158,11 @@ def verify_codex_job(ask: Ask, key: str, *, device_sign_in: bool = False) -> Non
             assert keyed["branch"] == "atlas/" + jobs[2], keyed
             assert [c["subject"] for c in keyed["commits"]][:1] and FINAL in str(keyed["summary"])
             assert keyed["work"], keyed
-            # Signed in with the key for the job alone: no sign-in was kept.
             assert not KEPT_LOGIN.exists(), "the key was kept as a sign-in"
             calls = _answered(USERS_KEY)
             asked = json.dumps([call["body"] for call in calls])
             assert BRIEF_MARK in asked, asked[:4000]
             assert LOADED_SKILL in asked, asked[:4000]
-            # The repository's own instructions load; the user's own settings stay hidden.
             assert REPOSITORYS in asked and USERS not in asked, asked[:4000]
             transcript = ask("/coding/transcript", {**owner, "job_id": jobs[2]}, key)
             assert transcript[0] == 200 and transcript[1]["entries"], transcript
@@ -202,7 +176,6 @@ def verify_codex_job(ask: Ask, key: str, *, device_sign_in: bool = False) -> Non
             again = _until_ended(ask, key, {**owner, "job_id": jobs[2]}, within=300)
             assert again["state"] == "done", again
             assert len(again["commits"]) == len(keyed["commits"]) + 1, again
-            # Taken up again: the follow-up's first call carries the first turn's words.
             assert FINAL in json.dumps(_OpenAI.calls[before:][-1]["body"]), "not resumed"
 
             users = {**base, "OPENAI_API_KEY": USERS_KEY}
@@ -228,7 +201,6 @@ def verify_codex_job(ask: Ask, key: str, *, device_sign_in: bool = False) -> Non
                 f' "{CODEX}" login --with-api-key && test -s "$CODEX_HOME/auth.json"',
             )
             assert login.get("exit_code") == 0, login
-            # Kept on the data disk with the command-line logins, out of the home folder itself.
             assert KEPT_LOGIN.is_file() and KEPT_LOGIN.stat().st_mode & 0o077 == 0, KEPT_LOGIN
             kept = _job(ask, key, owner, jobs[4], {**base, "OPENAI_API_KEY": USERS_KEY})
             assert kept["state"] == "done", kept
@@ -240,7 +212,6 @@ def verify_codex_job(ask: Ask, key: str, *, device_sign_in: bool = False) -> Non
 
 
 def _answered(key: str) -> list[dict[str, Any]]:
-    """The Responses calls the stub answered for `key`."""
     return [
         call
         for call in _OpenAI.calls
@@ -249,7 +220,6 @@ def _answered(key: str) -> list[dict[str, Any]]:
 
 
 def _cancelled(ask: Ask, key: str, owner: dict[str, Any], job_id: str, secrets: Any) -> None:
-    """A job cancelled while its command runs leaves nothing of Codex's running."""
     job = {**owner, "job_id": job_id}
     started = _started(ask, key, owner, job_id, secrets, prompt="Do it slowly: ATLAS-SLOW-JOB.")
     assert started[0] == 200, started
@@ -265,7 +235,6 @@ def _cancelled(ask: Ask, key: str, owner: dict[str, Any], job_id: str, secrets: 
 
 
 def _steered(ask: Ask, key: str, owner: dict[str, Any], job_id: str, secrets: Any) -> None:
-    """A steer told while the slow command runs joins the same turn at its next step."""
     job = {**owner, "job_id": job_id}
     before = len(_OpenAI.calls)
     _slow_started(ask, key, owner, job_id, secrets, f"Do it slowly: {STEP}.")
@@ -276,16 +245,14 @@ def _steered(ask: Ask, key: str, owner: dict[str, Any], job_id: str, secrets: An
     assert [c["subject"].split()[1] for c in ended["commits"]] == ["steered"], ended
     steering = [c for c in _OpenAI.calls[before:] if STEER in json.dumps(c["body"])]
     first = objects_in(steering[0]["body"].get("input"))
-    # Taken in the running turn after the slow command's output: the work in flight was kept.
     kinds = [item.get("type") or item.get("role") for item in first]
     assert kinds[-2:] == ["function_call_output", "message"], kinds
-    # Its output is the slow step's (Codex hands a command still running back after 10 s).
+    # Codex hands a command still running back after 10 s.
     slow = [i for i in first if i.get("call_id") == first[-2].get("call_id") and i is not first[-2]]
     assert slow and SLOW_MARK in json.dumps(slow[0]), first[-3:]
 
 
 def _interrupted(ask: Ask, key: str, owner: dict[str, Any], job_id: str, secrets: Any) -> None:
-    """An interrupt stops the slow command and the same thread takes the follow-up."""
     job = {**owner, "job_id": job_id}
     before = len(_OpenAI.calls)
     _slow_started(ask, key, owner, job_id, secrets, "Do it slowly: ATLAS-SLOW-JOB.")
@@ -396,7 +363,5 @@ def _until_ended(ask: Ask, key: str, job: dict[str, Any], within: float) -> Any:
 
 
 def _renewed(ask: Ask, key: str, job: dict[str, Any]) -> None:
-    """The task's lease renewed, as the engine's heartbeat renews it while its task runs: it
-    lapses 90 s after its last renewal, and later starts need it."""
     lease = {"task_id": job["task_id"], "epoch": job["epoch"]}
     assert ask("/tasks/heartbeat", {"tasks": [lease]}, key)[0] == 200

@@ -1,6 +1,5 @@
 """LinkedIn at a person's pace: its pages open at least the pace apart, at most so many a day,
-and only for chat runs. `localhost` stands in for LinkedIn's sites here; other pages, on
-127.0.0.1, aren't slowed."""
+and only for chat runs."""
 
 import time
 from collections.abc import Iterator
@@ -13,7 +12,6 @@ from cloud_computer.app import create_app
 from cloud_computer.keys import hash_of
 from tests.conftest import KEY
 
-# Wide enough that two ordinary pages, even on a busy machine, open well inside it.
 PACE = (2.0, 2.5)
 DAILY_PAGES = 3
 
@@ -47,7 +45,6 @@ def open_page(service: TestClient, url: str, trigger: str = "chat") -> int:
 
 def test_linkedin_pages_open_at_least_the_pace_apart(service: TestClient, pages: str) -> None:
     assert open_page(service, f"{pages}/pricing.html") == 200
-    # Pace applies between action admissions, including time the first page spends loading.
     started = time.monotonic()
     assert open_page(service, on_linkedin(pages, "/pricing.html")) == 200
     assert open_page(service, on_linkedin(pages, "/next.html")) == 200

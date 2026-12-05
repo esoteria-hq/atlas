@@ -2,9 +2,7 @@
 the machine runs low on memory, at most 5 a check. It is the rule for idle screens
 (`docs/specs/2026-10-29-park-idle-browsers.md`).
 
-On the user's own computer (`ON_THIS_COMPUTER`) Atlas's Chrome gives back more: a task's Chrome
-closes at the first check after its run lets go of the browser, any other after 10 idle minutes,
-and a closed one's caches go with it; its profile, and so what sites keep there, stays
+On the user's own computer Atlas's Chrome closes sooner and drops its caches
 (docs/adr/2026-12-01-atlas-chrome-gives-its-memory-back-when-its-work-ends.md)."""
 
 import asyncio
@@ -14,8 +12,6 @@ from pathlib import Path
 
 MEMINFO = Path("/proc/meminfo")
 PRESSURE = Path("/proc/pressure/memory")
-# Low memory: under this share of memory available, or tasks stalled waiting for memory for over
-# this share of the last ten seconds.
 _AVAILABLE_UNDER = 0.15
 _STALLED_OVER = 10.0
 
@@ -54,12 +50,9 @@ class IdleClosing:
     after: float = 30 * 60
     after_when_low: float = 5 * 60
     at_most: int = 5
-    # A task browser whose run let go of it closes at the next check, however recently used.
     when_its_run_ends: bool = False
-    # A closed task browser's caches are deleted at once, not when its Chrome next starts.
     drops_caches: bool = False
     memory_low: Callable[[], bool] = field(default=memory_is_low)
-    # Awaited before each check.
     between_checks: Callable[[], Awaitable[None]] = field(default=_a_minute)
 
 

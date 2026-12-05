@@ -11,8 +11,6 @@ from typing import Any
 
 type Json = dict[str, Any]
 
-# The calls that open a piece of evidence: an email thread, or a Rolodex source note (raw/…),
-# which names the thread it was taken from.
 READ_THREAD = "ReadEmailThread"
 READ_ROLODEX = "ReadRolodexFile"
 ROLODEX_CALLS = {
@@ -23,25 +21,19 @@ ROLODEX_CALLS = {
     "FindRolodexRoutes",
     "ListRolodexHistory",
 }
-# The calls that show a past chat's messages: one read by its session_id, or a search's matches.
 PAST_CHAT_CALLS = {"SearchPastChats", "ReadTranscript"}
-# What a chat calls that isn't a lookup: telling the user, and its Status line.
 NOT_LOOKUPS = {"SendToUser", "SetStatus"}
 _DIGIT_COMMA = re.compile(r"(?<=\d),(?=\d{3}\b)")
 _SPACES = re.compile(r"\s+")
 
 
 def normal(text: str) -> str:
-    """Lowercase, with numbers' thousands commas and doubled spaces taken out: "$48,000" reads as
-    "$48000", so a fact's spelling needs one alternative, not one per way to write a number."""
+    """Lowercase, without thousands commas or doubled spaces: "$48,000" reads as "$48000"."""
     return _SPACES.sub(" ", _DIGIT_COMMA.sub("", text.lower()))
 
 
 @dataclass(frozen=True)
 class Asked:
-    """One question's chat: what Atlas told the user, the steps it took (each with its name,
-    arguments, status and output), how long it took and what it used."""
-
     messages: list[str]
     steps: list[Json]
     seconds: float
@@ -56,21 +48,16 @@ class Asked:
 
 
 def facts_missing(question: Json, answer: str) -> list[list[str]]:
-    """The facts the answer leaves out: each is a list of ways to say it, any one enough."""
     said = normal(answer)
     return [ways for ways in question["must"] if not any(normal(way) in said for way in ways)]
 
 
 def stale_said(question: Json, answer: str) -> list[str]:
-    """The out-of-date values the answer gives, which a right answer never does."""
     said = normal(answer)
     return [way for way in question.get("must_not", []) if normal(way) in said]
 
 
 def chats_opened(asked: Asked) -> set[str]:
-    """The sessions of the past chats the chat read: one it asked for by its session_id, or a
-    search's top result, which comes with the messages around its match. A search's other results
-    carry one matching message each and browsing lists chats with none, so neither opens one."""
     opened: set[str] = set()
     for step in asked.steps:
         if step["name"] not in PAST_CHAT_CALLS:
@@ -89,9 +76,6 @@ def chats_opened(asked: Asked) -> set[str]:
 
 
 def evidence_opened(question: Json, asked: Asked, chats: Mapping[str, str]) -> list[str]:
-    """The question's evidence the chat opened: a thread read whole, or through a Rolodex source
-    note that names it; a past chat (`chats` holds each one's session) read, or a search's top
-    result."""
     threads = {str(step["arguments"].get("thread_id", "")) for step in asked.calls(READ_THREAD)}
     notes = " ".join(
         str(step.get("output") or "")
@@ -107,8 +91,6 @@ def evidence_opened(question: Json, asked: Asked, chats: Mapping[str, str]) -> l
 
 
 def page_read(asked: Asked, pages: list[str], about: list[str]) -> bool:
-    """Whether the chat read a page about the question's subject: by its path, or by one of the
-    subject's addresses (ReadRolodexFile opens the page holding one)."""
     wanted = {page.removesuffix(".md") for page in pages} | {each.lower() for each in about}
     read = {
         str(step["arguments"].get("path", "")).strip().lower().removesuffix(".md")
@@ -118,8 +100,7 @@ def page_read(asked: Asked, pages: list[str], about: list[str]) -> bool:
 
 
 def verdict(question: Json, asked: Asked, pages: list[str], chats: Mapping[str, str]) -> Json:
-    """A question's score. `passed` is the answer being right: every fact named and no
-    stale value given. `chats` holds the session of each of the user's past chats."""
+    """A question's score; `passed` means every fact named and no stale value given."""
     answer = asked.answer
     missing = facts_missing(question, answer)
     stale = stale_said(question, answer)
@@ -166,7 +147,6 @@ def _sums(results: list[Json]) -> Json:
 
 
 def summary(results: list[Json]) -> Json:
-    """The sums over every question, and by kind of question."""
     kinds: dict[str, list[Json]] = defaultdict(list)
     for each in results:
         kinds[each["kind"]].append(each)
@@ -174,7 +154,6 @@ def summary(results: list[Json]) -> Json:
 
 
 def summary_lines(sums: Json) -> str:
-    """The sums as the run prints them."""
     every = sums["all"]
     lines = [
         f"correct {every['correct']:.0%}, evidence recall {every['evidence_recall']:.0%},"

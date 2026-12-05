@@ -106,14 +106,11 @@ def test_the_move_list_puts_each_kind_of_folder_in_its_place(data_dir: Path) -> 
 
     assert moved.status_code == 200
     assert _home(data_dir) == MOVED
-    # The listed tasks whose old folders moved, so the engine knows which tasks' work/ moved.
     assert moved.json()["tasks"] == [MONDAY, TUESDAY]
-    # Where each Project went, so the engine gives a routine with one Project its folder.
     assert moved.json()["projects"] == {
         "p-acme": "Acme pilot",
         "p-nightly": "Nightly",
         "p-chats": "chats (1)",
-        # Named like a Mac folder, it would make the Mac's ~/Documents read as this computer's.
         "p-docs": "Documents (1)",
     }
     monday = _task(data_dir, MONDAY)
@@ -226,8 +223,7 @@ def test_a_move_list_naming_a_folder_outside_the_home_folder_is_refused(
 def test_a_folder_on_another_disk_is_carried_across(
     data_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The Project disk is its own file system (`infra/cloud-computer/project_storage.py`), so a
-    rename from it into the home folder fails and each file is copied, then removed."""
+    """Renaming across file systems fails, so each file on the Project disk is copied."""
     _old_folders(data_dir)
     rename = os.rename
 
@@ -247,7 +243,6 @@ def test_a_folder_on_another_disk_is_carried_across(
 def _rename_failing(
     broken: Path, error: int = errno.EIO, tries: list[Path] | None = None
 ) -> Callable[[str | Path, str | Path], None]:
-    """`os.rename`, failing with `error` for `broken` (a disk error), each try noted in `tries`."""
     rename = os.rename
 
     def failing(source: str | Path, target: str | Path) -> None:
@@ -264,8 +259,6 @@ def _rename_failing(
 def test_a_folder_that_fails_to_move_is_left_where_it_is_and_the_rest_moves(
     data_dir: Path, monkeypatch: pytest.MonkeyPatch, error: int
 ) -> None:
-    """A disk error on one folder (or a file that vanished, a name too long, a call a signal
-    interrupted) leaves it, rather than stopping every move-in there."""
     _old_folders(data_dir)
     broken = _task(data_dir, TUESDAY) / "work" / "notes"
     monkeypatch.setattr(os, "rename", _rename_failing(broken, error))
@@ -284,8 +277,6 @@ def test_a_folder_that_fails_to_move_is_left_where_it_is_and_the_rest_moves(
 def test_a_folder_a_passing_error_left_moves_when_the_service_next_starts(
     data_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The engine sends the move list once, so what a passing error left is tried again at each
-    start, and the task's old `work/` path then finds it where the rest of its work went."""
     _old_folders(data_dir)
     broken = _task(data_dir, TUESDAY) / "work" / "notes"
     with monkeypatch.context() as patched:
@@ -313,7 +304,6 @@ def test_a_folder_a_passing_error_left_moves_when_the_service_next_starts(
 
 
 def _retried(data_dir: Path) -> None:
-    """Wait for the retry a start runs beside the service to leave nothing behind."""
     for _ in range(200):
         if json.loads((data_dir / "moved-in.json").read_text())["left"] == []:
             return
@@ -324,8 +314,6 @@ def _retried(data_dir: Path) -> None:
 def test_the_retry_of_what_the_move_in_left_doesnt_hold_up_the_start(
     data_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A big folder left behind can take minutes to carry across disks; the service answers
-    meanwhile, so a wake isn't held up by it."""
     going, release, returned = threading.Event(), threading.Event(), threading.Event()
 
     def slow(_: MovingIn) -> None:
@@ -347,7 +335,6 @@ def test_the_retry_of_what_the_move_in_left_doesnt_hold_up_the_start(
 def test_what_keeps_failing_is_tried_at_three_starts_and_then_left(
     data_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """An entry that fails every time (a damaged file) isn't carried at every start forever."""
     _old_folders(data_dir)
     broken = _task(data_dir, TUESDAY) / "work" / "notes"
     tries: list[Path] = []
@@ -391,7 +378,6 @@ def test_a_retry_that_fails_outright_still_lets_the_service_start(
 def test_a_folder_the_service_cant_read_is_left_where_it_is_and_the_rest_moves(
     data_dir: Path,
 ) -> None:
-    """A command's private folder (its user's, mode 0700) can't be read by the service."""
     _old_folders(data_dir)
     _write(_task(data_dir, MONDAY) / "work" / "private" / "mine.txt", "Mine")
     private = _task(data_dir, TUESDAY) / "work" / "private"
@@ -414,8 +400,6 @@ def test_a_folder_the_service_cant_read_is_left_where_it_is_and_the_rest_moves(
 def test_the_old_folders_the_provisioner_linked_to_the_capped_disk_move_and_the_links_stay(
     data_dir: Path,
 ) -> None:
-    """Provisioning moves `/data/work` and `/data/downloads` onto the size-capped disk and
-    leaves links to them (`infra/cloud-computer/project_storage.py`)."""
     profile = data_dir.resolve() / "projects" / ".profile"
     _write(profile / "work" / "before.txt", "Before")
     _write(profile / "downloads" / "old.pdf", "Old")
@@ -439,7 +423,6 @@ def test_the_old_folders_the_provisioner_linked_to_the_capped_disk_move_and_the_
 def test_an_old_task_with_nothing_to_move_keeps_its_downloads_in_the_home_folder(
     data_dir: Path,
 ) -> None:
-    """A chat that only browsed had no work, downloads or shared folder to move."""
     _old_folders(data_dir)
     browsing = "a-browsing-task"
     _write(_task(data_dir, browsing) / "browser-profile" / "Cookies", "kept")
@@ -466,8 +449,6 @@ def test_an_old_task_with_nothing_to_move_keeps_its_downloads_in_the_home_folder
 
 
 def test_the_terminal_sees_the_move_the_service_recorded_after_it_started(data_dir: Path) -> None:
-    """The terminal runs as its own user with its own `Workspaces`: it reads the record, which
-    its group may read, whenever the record changes."""
     _old_folders(data_dir)
     terminal = Workspaces(data_dir)
     assert terminal.old_folders(MONDAY) == (
@@ -483,10 +464,6 @@ def test_the_terminal_sees_the_move_the_service_recorded_after_it_started(data_d
 
 
 def test_a_starts_retry_that_moves_nothing_keeps_what_each_session_read(data_dir: Path) -> None:
-    """The service starts its move-in retry beside it, never awaited (app.py), so on a slow start
-    the retry ends after a session's first reads. Ending with nothing moved, it kept nothing of
-    them: the session's patch didn't count as its own write, and its write over the file it had
-    just read was refused (CI's cloud-computer service (3/3), run 44965777914: 409)."""
     (data_dir / "home").mkdir(parents=True)
     workspaces = Workspaces(data_dir)
     (workspaces.folder(MONDAY, "work") / "draft.md").write_text("v1")

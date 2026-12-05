@@ -14,15 +14,13 @@ from cdp_use.cdp.page import CaptureScreenshotParameters
 from cloud_computer.browser_startup import ReadySession as BrowserSession
 from cloud_computer.contracts import CropBounds
 
-# Words and charts remain readable at a fraction of a PNG's size.
 JPEG_QUALITY = 70
 # Chrome draws at most 16384 pixels in one capture.
 _TALLEST = 16384
 
 
 async def whole_page_image(page: TargetPage) -> str:
-    """The page in front, all of it, as a base64 JPEG: its full laid-out size, captured beyond
-    the window the way browser-use and Playwright take a full-page screenshot."""
+    """The page in front, all of it, as a base64 JPEG, captured beyond the window."""
     session_id = await page.session_id
     client = page._client  # pyright: ignore[reportPrivateUsage] - browser_use's page keeps its CDP client private
     size = (await client.send.Page.getLayoutMetrics(session_id=session_id))["cssContentSize"]

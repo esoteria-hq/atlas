@@ -125,8 +125,6 @@ def sources(case: str) -> list[tuple[str, str, str]]:
 
 
 class Research(FakeTavily):
-    """Finite search catalogue, identical across variants; all extracts are synthetic."""
-
     def __init__(self, case: str) -> None:
         super().__init__()
         self.catalogue = sources(case)

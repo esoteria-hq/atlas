@@ -79,7 +79,6 @@ def test_a_request_left_open_holds_the_read_only_briefly(service: TestClient, pa
     page = open_page(service, f"{pages}/settling.html")
     started = time.monotonic()
     click(service, page, "button", "Start a long poll")
-    # The click itself glides and rests about a second; the open request may hold it 0.8 s more.
     assert time.monotonic() - started < 6
 
 

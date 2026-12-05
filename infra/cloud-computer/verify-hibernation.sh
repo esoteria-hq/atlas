@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
-# Retired: the hibernation image is no longer built and hibernation stays off
-# (docs/adr/2026-10-29-fast-wake-is-a-firecracker-trial-not-ec2-hibernation.md). Without the marker below
-# (no image has it now) it does nothing.
 # A hibernation image must prove the local kernel/agent prerequisites before serving work.
+# Retired (docs/adr/2026-10-29-fast-wake-is-a-firecracker-trial-not-ec2-hibernation.md).
 set -euo pipefail
 [ -f /opt/cloud-computer/hibernation ] || exit 0
 . /etc/os-release

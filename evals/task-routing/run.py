@@ -29,7 +29,6 @@ HERE = Path(__file__).parent
 
 
 def run_case(model: str, case: dict[str, Any], *, openai: AsyncOpenAI | None = None) -> Press:
-    """Fresh synthetic connections; only the model is billed. The task has finite limits."""
     from atlas import config, paths
     from atlas.api.app import create_app
     from atlas.integrations.providers import Providers
@@ -51,8 +50,6 @@ def run_case(model: str, case: dict[str, Any], *, openai: AsyncOpenAI | None = N
             if memory := case.get("memory"):
                 MemoryStore().add("memory", memory)
             if wiki := case.get("wiki"):
-                # Migrated as the engine's start would, since writing a page reads what the user
-                # said to forget.
                 connect().close()
                 slug = "-".join(wiki["name"].lower().split())
                 page = (
@@ -93,9 +90,6 @@ def run_case(model: str, case: dict[str, Any], *, openai: AsyncOpenAI | None = N
 
 
 def _reported(rpc: Rpc, session: str, heard: str, *, batches: int = 6) -> list[dict[str, Any]]:
-    """The messages Subagent batches bring back: read until the rep's task no longer waits on
-    them and its answer is the last reply heard. A finished task records its answer a moment
-    before the reply's event arrives, so a settled task is rechecked briefly."""
     events: list[dict[str, Any]] = []
     for _ in range(batches):
         if not _more_to_hear(rpc, session, heard):

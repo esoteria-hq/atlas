@@ -11,7 +11,6 @@ type Json = dict[str, Any]
 
 
 def score(case: Json, observation: Json) -> Json:
-    """Score observed successful loads, provider evidence and the final answer independently."""
     events = observation["events"]
     starts = {
         event["payload"]["tool_call_id"]: (index, event["payload"])

@@ -1,15 +1,7 @@
-"""Fetch the Chrome extensions the cloud computer's Chrome runs: two that browser-use runs by
-default (its BrowserProfile's enable_default_extensions), uBlock Origin Lite, so ad frames and
-trackers don't slow pages or stand in the way, and I still don't care about cookies, so consent
-banners don't cover them; and the password managers 1Password and Bitwarden, which the user signs
-in to once. Each is unpacked into <folder>/<name> from Google's own update service, as
-browser-use fetches them; one already there is kept. A failed fetch leaves Chrome without that
-one, never broken.
+"""Fetch the Chrome extensions the cloud computer's Chrome runs: browser-use's two defaults,
+uBlock Origin Lite, I still don't care about cookies, 1Password and Bitwarden.
 
-A package is unpacked only when its publisher's signature over it checks out and that publisher's
-key is the one its store ID names, and the key is written into its manifest: Chrome names an
-unpacked extension by that key, so it keeps its store ID (and with it its storage, and what its own
-website knows it by) wherever its folder is.
+Chrome names an unpacked extension by the key in its manifest, so it keeps its store ID.
 
 usage: extensions.py <folder>
 """
@@ -38,8 +30,7 @@ _URL = (
     "https://clients2.google.com/service/update2/crx?response=redirect&prodversion={chrome}"
     "&acceptformat=crx3&x=id%3D{id}%26uc"
 )
-# The update service answers nothing for an extension newer than the Chrome asking (1Password
-# needs Chrome 140), so it is asked as the installed Chrome; as this one where none answers.
+# Google's update service answers nothing for an extension newer than the Chrome asking.
 _CHROME = "156"
 # What a CRX3 publisher signs: these words, the signed header's length and bytes, then the zip.
 _SIGNED = b"CRX3 SignedData\x00"
@@ -118,7 +109,6 @@ def _id(named: bytes) -> str:
 
 
 def _fields(message: bytes) -> list[tuple[int, bytes]]:
-    """A protocol-buffer message's length-delimited fields, in order (all a CRX3 header holds)."""
     found: list[tuple[int, bytes]] = []
     at = 0
     while at < len(message):
@@ -145,8 +135,7 @@ def _varint(data: bytes, at: int) -> tuple[int, int]:
 
 
 def _verified(public_key: bytes, signature: bytes, signed: bytes) -> bool:
-    """Whether `signature` is RSA PKCS #1 v1.5 with SHA-256 over `signed` by `public_key` (DER
-    SubjectPublicKeyInfo), checked with the standard library alone: the machine's own Python."""
+    """RSA PKCS #1 v1.5 over SHA-256, with the standard library alone: the machine's own Python."""
     try:
         modulus, exponent = _rsa_numbers(public_key)
     except (ValueError, IndexError):
@@ -160,7 +149,6 @@ def _verified(public_key: bytes, signature: bytes, signed: bytes) -> bool:
 
 
 def _rsa_numbers(spki: bytes) -> tuple[int, int]:
-    """The modulus and exponent of an RSA SubjectPublicKeyInfo."""
     outer, _ = _der(spki, 0, 0x30)
     _, at = _der(outer, 0, 0x30)  # the algorithm
     bits, _ = _der(outer, at, 0x03)
@@ -171,7 +159,6 @@ def _rsa_numbers(spki: bytes) -> tuple[int, int]:
 
 
 def _der(data: bytes, at: int, tag: int) -> tuple[bytes, int]:
-    """The DER element at `at`, which must have `tag`: its contents and where the next begins."""
     if data[at] != tag:
         raise ValueError("unexpected DER element")
     size, at = data[at + 1], at + 2

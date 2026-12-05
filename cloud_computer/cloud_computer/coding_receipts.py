@@ -1,29 +1,8 @@
 """What every coding agent's jobs share (Atlas's coding agent's, `coding_jobs.py`; the user's own
-coding agents', `own_agent_jobs.py`), used by each as a part of its own, never as a base class:
-each job's receipt on the data disk and its transcript beside it, the jobs being watched, a
-start's checks and attachments, and the job's steps in its repository, each a terminal command of
-the job's task (git runs in its sandbox, never as the service): putting it on its Work branch, and
-at its end reading its commits, bundling its work and writing how it ended.
-
-A receipt is saved as a command's is (one file per job, 0600, swapped in whole) and outlives the
-service: a restart watches again the jobs still working (`recover`), and one left starting, which
-never got its turn going, ends `unknown`, as does one left waiting, saying it never started. Each
-coding agent keeps its own receipts and runs at most `MOST_RUNNING` jobs at once: a run past that
-(a start, or a follow-up starting an ended job again) is taken and waits its turn (`waiting`),
-first come first served, and starts on its own once a running one ends (`take_turn`); one stopped
-while it waits never starts. A watch that breaks on an error nobody foresaw ends its job `failed`
-(its coding agent's own end, else the receipt alone), never leaving it working. The job's
-repository counts as its work only once it was put on its Work branch (`prepared`), so a job that
-ended before shows none of the repository's own history. What the job saves (its transcripts, its
-last words, error and commit subjects) hides the values of the secrets its coding agent was given
-(`hide`), as a command's saved output does (`command_secrets.hidden`); they are held only in
-memory, so a restart forgets them.
-
-Every command of a job, its coding agent's and these steps alike, is a coding job's command
-(`coding_job=True`): it sees none of the user's logins but its coding agents' own folders
-(`terminal_sandbox.seen_logins`), so neither the coding agent nor a git hook it left in the
-repository finds a gh login or git credential to push with; its pushes go through the server
-(`docs/adr/2026-11-07-a-coding-jobs-pushes-go-through-the-server-and-its-pull-request-needs-no-card.md`)."""
+coding agents', `own_agent_jobs.py`), used by each as a part of its own, never as a base class.
+A job's commands see no login, so its pushes go through the server:
+docs/adr/2026-11-07-a-coding-jobs-pushes-go-through-the-server-and-its-pull-request-needs-no-card.md
+"""
 
 import asyncio
 import hashlib
@@ -67,23 +46,16 @@ from cloud_computer.files import Artifact, Conflict, FileRefusal, NoSuchFile
 from cloud_computer.terminal import Terminal
 from cloud_computer.workspaces import Workspaces
 
-# Coding jobs one coding agent runs at once on this computer, beside Chrome and the user's
-# commands.
 MOST_RUNNING = 2
-# The newest messages a transcript keeps, and the most of one message's words.
 MOST_ENTRIES = 400
 MOST_WORDS = 20_000
 ENDED = frozenset({"done", "failed", "stopped", "unknown"})
-# The home folder's folder each job's work is bundled in, `<job id>.work.bundle`.
 WORK_FOLDER = FOLDER
-# Why a job ends unknown: the service lost sight of its coding agent.
 LOST = "The coding agent stopped answering; how far it got is in the transcript."
-# Why a job left waiting its turn ends unknown when the service starts again.
 NEVER_STARTED = (
     "The cloud computer restarted while the job waited for another to finish, so it never"
     " started; launch it again."
 )
-# Why a job ends failed when its watch broke on an error nobody foresaw.
 UNEXPECTED = (
     "Something went wrong on the cloud computer while the coding job ran; how far it got is in"
     " its transcript."
@@ -111,7 +83,6 @@ class Receipts:
         self._records = records
         self._failed = failed
         self._driving: dict[str, asyncio.Task[None]] = {}
-        # The jobs waiting their turn, oldest first, each let in through its future.
         self._waiting: dict[str, asyncio.Future[None]] = {}
         self._hidden: dict[str, set[str]] = {}
 
@@ -121,9 +92,8 @@ class Receipts:
         fields: dict[str, Any],
         first: Callable[[dict[str, Any], list[Delivered]], Work],
     ) -> CodingJob:
-        """Start the job, its receipt holding the coding agent's own `fields` too, and drive
-        `first` on it with the attachments handed over once its turn comes; or answer its receipt
-        when this very start came before."""
+        """Start the job, its receipt holding the coding agent's own `fields`, and drive `first` on
+        it once its turn comes; or answer its receipt when this very start came before."""
         asked = _digest(request.prompt)
         if (earlier := self.read(request.job_id)) is not None:
             if _owner(earlier) != _owner(request.model_dump()) or earlier["asked"] != asked:
@@ -174,7 +144,6 @@ class Receipts:
         try:
             await turn
         finally:
-            # A job stopped while it waits leaves its place to the next.
             self._waiting.pop(job_id, None)
         record = self.loaded(job_id)
         record["state"] = "starting"
@@ -187,7 +156,6 @@ class Receipts:
         )
 
     def _let_in(self) -> None:
-        """Let the oldest waiting jobs take their turn while fewer than `MOST_RUNNING` run."""
         for job_id, turn in list(self._waiting.items()):
             if self._running() >= MOST_RUNNING:
                 return
@@ -209,7 +177,6 @@ class Receipts:
         return CodingTranscript(job_id=request.job_id, entries=found, cut=cut)
 
     def dump(self, request: CodingJobRequest, messages: list[dict[str, Any]]) -> CodingDump:
-        """Write the job's full transcript as it stands to the home folder."""
         said = self._hiding(request.job_id, messages)
         written = write_transcript(self._workspaces.home(), request.job_id, said)
         return CodingDump(
@@ -285,9 +252,8 @@ class Receipts:
         *,
         error: str | None = None,
     ) -> None:
-        """Write the job's receipt as it ended: its branch and commits, its last words, its work,
-        the screenshots and recordings those words name, and its transcript beside it, each with
-        the values of the job's secrets hidden, which are then forgotten."""
+        """Write the job's receipt as it ended, and its transcript beside it, each with the job's
+        secrets hidden, which are then forgotten."""
         messages = self._hiding(record["job_id"], messages)
         error = self._hiding(record["job_id"], error)
         if messages:
@@ -316,8 +282,6 @@ class Receipts:
         self._hidden.pop(record["job_id"], None)
 
     async def progress(self, record: dict[str, Any]) -> None:
-        """Take how far the working job got into its receipt: its change counts so far and every
-        artifact it saved."""
         record.update(
             changes=await self._changes(record) or record.get("changes"),
             artifacts=self._artifacts(record, None),
@@ -325,7 +289,6 @@ class Receipts:
         self.save(record)
 
     def kept_transcript(self, job_id: str) -> list[dict[str, Any]]:
-        """The messages kept when the job last ended; none before."""
         kept = self._transcript_path(job_id)
         return cast(list[dict[str, Any]], json.loads(kept.read_text()) if kept.is_file() else [])
 
@@ -356,7 +319,6 @@ class Receipts:
     async def command(
         self, record: dict[str, Any], command_id: str | None
     ) -> ManagedCommand | None:
-        """The receipt of the job's command `command_id`; None when the terminal has none."""
         if command_id is None:
             return None
         try:
@@ -421,8 +383,6 @@ class Receipts:
         return record
 
     async def _commits(self, record: dict[str, Any]) -> tuple[str | None, list[dict[str, str]]]:
-        """The branch the repository is on, and the commits on it since the job started; none
-        before it was prepared."""
         if not _prepared(record):
             return None, []
         since = f"{record['before']}..HEAD" if record["before"] else "HEAD"
@@ -446,8 +406,6 @@ class Receipts:
         return branch.strip() or None, commits
 
     async def _work(self, record: dict[str, Any]) -> dict[str, str] | None:
-        """The Work branch since the job started, bundled in the home folder by a command of the
-        job's task; None when it didn't move."""
         branch, before = record["work_branch"], record["before"]
         if not branch or not _prepared(record):
             return None
@@ -476,10 +434,6 @@ class Receipts:
         return {"path": path, "digest": kept.digest, "tip": tip}
 
     async def _changes(self, record: dict[str, Any]) -> dict[str, int] | None:
-        """Lines added and removed and files changed since the job started, by a command of the
-        job's task: its commits and its edits git tracks, against the commit it started at (the
-        empty tree in a repository with none yet). None when git can't say, or before the job was
-        prepared."""
         if not _prepared(record):
             return None
         since = record["before"] or _EMPTY_TREE
@@ -501,8 +455,6 @@ class Receipts:
         }
 
     def _artifacts(self, record: dict[str, Any], summary: str | None) -> list[dict[str, Any]]:
-        """The screenshots and recordings `summary` names (every one saved, without one), each
-        pinned by its digest."""
         files = self._workspaces.files(record["task_id"], record["folder"])
         found: list[dict[str, Any]] = []
         for saved in artifacts(self._workspaces.home(), Path(record["directory"]), summary):
@@ -516,7 +468,6 @@ class Receipts:
         return found
 
     def _directory(self, request: CodingJobStart) -> Path:
-        """The job's repository: a folder with git's own in the home folder."""
         refused = NoSuchFile(f"{request.directory} isn't a repository in the home folder.")
         if request.folder is None:
             raise refused
@@ -537,7 +488,6 @@ class Receipts:
 
 
 def answer(record: dict[str, Any]) -> CodingJob:
-    """The job's receipt as its record holds it."""
     return CodingJob(
         job_id=record["job_id"],
         state=record["state"],
@@ -558,7 +508,6 @@ def answer(record: dict[str, Any]) -> CodingJob:
 
 
 def said(message: dict[str, Any]) -> str:
-    """A message's words: its text parts."""
     return "\n".join(
         str(part.get("text", "")) for part in message.get("parts", []) if part.get("type") == "text"
     ).strip()
@@ -586,9 +535,7 @@ def entries(messages: list[dict[str, Any]], repository: str) -> tuple[list[Trans
     return found[-MOST_ENTRIES:], len(found) > MOST_ENTRIES
 
 
-# A step's inputs that say what it acted on, the most telling first: its command, its file, its
-# search, the page it read, the skill it used, then what it was for (a helper's errand).
-# OpenCode's, Claude Code's and Codex's names alike.
+# A step's inputs that say what it acted on, most telling first, in every coding agent's names.
 _TARGETS = (
     "command",
     "file_path",
@@ -617,7 +564,6 @@ def target(state: dict[str, Any], repository: str) -> str:
 
 
 def _write(file: Path, value: object) -> None:
-    """`value` saved private to the service's user, swapped in whole."""
     file.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     temporary = file.with_suffix(".tmp")
     descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
@@ -627,13 +573,10 @@ def _write(file: Path, value: object) -> None:
 
 
 def _prepared(record: dict[str, Any]) -> bool:
-    """Whether the job's repository was put on its Work branch (`before` is where it stood then);
-    a receipt kept before `prepared` was is taken as prepared."""
     return bool(record.get("prepared", True))
 
 
 def _hidden_in(said: object, values: set[str]) -> object:
-    """`said` (text, or lists and objects of it) with each of `values` hidden."""
     if not values:
         return said
     if isinstance(said, str):

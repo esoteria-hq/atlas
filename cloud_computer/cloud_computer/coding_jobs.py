@@ -1,37 +1,6 @@
 """Coding jobs: Atlas's coding agent (OpenCode 2, `opencode.py`) working in a repository in the
 home folder, outside the terminal's hour, and the receipt each job keeps (`coding_receipts.py`,
-which every coding agent's jobs share).
-
-A job starts at once (`starting`), or waits its turn (`waiting`) while its coding agent already runs
-as many jobs as it may (`coding_receipts.MOST_RUNNING`), and goes on in the service: its repository
-is put on its Work branch, OpenCode is served as a terminal command of the job's task (so it runs
-in the task's sandbox, and is killed after a day, `terminal.LONGEST`) with the job's brief as its
-`atlas` agent's system text, told the prompt in a session of that agent, and watched through its
-event stream until the turn settles; after each of its steps the receipt takes the job's change
-counts and the artifacts it saved so far, and after `quiet` seconds with no news the server's
-command is checked on. Then the receipt says how it ended (done, stopped, or failed with
-OpenCode's error), its branch, the commits made there since the job started, its change counts
-and the coding agent's last words; the transcript is kept beside it and written whole to the home
-folder for Atlas to read (`coding_files.py`, also on asking: `dump`), and the server stops.
-
-A follow-up told while it works goes into OpenCode's own inbox: taken after the current reply
-(`queue`), or at its next step so the turn changes course without starting again (`steer`); one
-that interrupts stops the turn and is told next. One told before the server answers (the job
-waiting its turn included) waits in memory and is queued once it does. One told after the end
-serves OpenCode again on the same session, once its turn comes, and may come from a later task of
-the job's chat, which takes the job over. A start or a
-follow-up may hand over images and files from the home folder, checked and copied into the
-repository's `uploads/` (`coding_files.py`) before anything else happens. Cancel interrupts the
-turn and stops the server. A restart watches the jobs still working again, and one whose server
-went meanwhile ends `unknown`. The task's Stop or deletion stops the server as it stops any
-command, and the job then ends `stopped`.
-
-Each job's end happens once: one lock per job holds a follow-up, a cancel and the watch's last
-look and end apart, so a follow-up told as the turn settles is either in the turn the watch then
-sees running, or told after the end, serving OpenCode again; and a cancel that waited on an end
-answers that end. What the user and Atlas read of a failure says what happened in plain words;
-OpenCode's own words go to the service's log.
-"""
+which every coding agent's jobs share)."""
 
 import asyncio
 import contextlib
@@ -68,15 +37,11 @@ from cloud_computer.opencode import (
 from cloud_computer.terminal import LONGEST, Terminal
 from cloud_computer.workspaces import Workspaces
 
-# How each way a turn settles ends the job.
 _ENDS: dict[Outcome, str] = {"succeeded": "done", "failed": "failed", "interrupted": "stopped"}
-# How long the watch waits again after the server didn't answer, or while a reply interrupts.
 _AGAIN = 0.2
-# What a job's failure says when its coding agent didn't start or stopped answering.
 COULDNT_START = "Atlas's coding agent couldn't start on the cloud computer."
 NOT_TAKEN = "Atlas's coding agent stopped answering before it took the work."
 NO_FOLLOW_UP = "Atlas's coding agent didn't take the follow-up. Send it again in a moment."
-# Said of follow-ups that waited for a turn that never started.
 UNTOLD = " The follow-up sent meanwhile wasn't told to it: send it again."
 
 logger = logging.getLogger(__name__)
@@ -100,8 +65,6 @@ class CodingJobs:
         self._binary = binary
         self._quiet = quiet
         self._ready_within = ready_within
-        # Follow-ups told before a job's server answered, and the jobs whose turn a reply is
-        # interrupting: both only while the service runs.
         self._waiting: dict[str, list[dict[str, Any]]] = {}
         self._interrupting: set[str] = set()
         self._locks: dict[str, asyncio.Lock] = {}
@@ -132,12 +95,10 @@ class CodingJobs:
         return self._receipts.transcript(request, messages)
 
     async def dump(self, request: CodingJobRequest) -> CodingDump:
-        """Write the job's full transcript as it stands to the home folder."""
         messages = await self._messages(self._receipts.owned(request))
         return self._receipts.dump(request, messages)
 
     async def _messages(self, record: dict[str, Any]) -> list[dict[str, Any]]:
-        """What was said in the job: its server's messages while it works, else those kept."""
         if record["state"] not in ENDED and record["session"] and (server := _server(record)):
             with contextlib.suppress(OpenCodeDown):
                 return await server.messages(str(record["session"]))
@@ -197,7 +158,6 @@ class CodingJobs:
             return answer(record)
 
     async def _stopped(self, record: dict[str, Any]) -> None:
-        """End the job stopped, its turn interrupted and what was said in it kept."""
         messages: list[dict[str, Any]] = []
         if (server := _server(record)) is not None and record["session"]:
             try:
@@ -216,7 +176,6 @@ class CodingJobs:
         await self._receipts.aclose()
 
     async def _failed(self, job_id: str) -> None:
-        """End the job failed, its watch having broken on an error nobody foresaw."""
         async with self._lock(job_id):
             record = self._receipts.loaded(job_id)
             if record["state"] not in ENDED:
@@ -234,7 +193,7 @@ class CodingJobs:
         async with self._lock(request.job_id):
             record.update(before=before, prepared=True)
             self._receipts.save(record)
-        assert request.model_relay is not None  # the contract holds it for Atlas's coding agent
+        assert request.model_relay is not None
         await self._turn(request.job_id, message, request.model_relay, request.secrets)
 
     async def _turn(
@@ -244,9 +203,6 @@ class CodingJobs:
         relay: ModelRelay,
         named_secrets: dict[str, str] | None = None,
     ) -> None:
-        """Serve OpenCode, with the user's `named_secrets` the launch or follow-up named set for its
-        commands, tell it `message` (its text and files) and the follow-ups that waited for it, and
-        watch the turn to its end."""
         record = self._receipts.loaded(job_id)
         try:
             server = await self._serve(record, relay, named_secrets or {})
@@ -309,8 +265,6 @@ class CodingJobs:
         return server
 
     async def _watched(self, job_id: str) -> None:
-        """Watch the job's turn until it settles, taking its progress after each step; its last
-        look and its end hold the job's lock, so no follow-up or cancel comes between them."""
         while True:
             record = self._receipts.loaded(job_id)
             if record["state"] in ENDED:
@@ -341,15 +295,12 @@ class CodingJobs:
                 return
 
     async def _settled(self, job_id: str, news: Outcome) -> bool:
-        """End the job as its turn settled (`news`), unless a follow-up started the next turn
-        meanwhile; whether it ended."""
         async with self._lock(job_id):
             record = self._receipts.loaded(job_id)
             if record["state"] in ENDED:
                 return True
             server = _server(record)
             assert server is not None
-            # The outcome may predate a follow-up told since: the turn it started is no end.
             settled: Outcome | None = news
             with contextlib.suppress(OpenCodeDown):
                 settled = await server.settled(str(record["session"]))
@@ -371,19 +322,15 @@ class CodingJobs:
         *,
         error: str | None = None,
     ) -> None:
-        """Write the job's receipt as it ended (`Receipts.end`), saying so of follow-ups that waited
-        for a turn that never started; then stop its server. Called holding the job's lock."""
         if self._waiting.pop(record["job_id"], None) and state != "done":
             error = f"{error or ''}{UNTOLD}".strip()
         await self._receipts.end(record, state, messages, error=error)
         if (server := record.get("server")) is not None:
             await self._terminal.stop(record["session_id"], server["command"])
-            # The server is gone; its password is kept nowhere after it.
             record["server"] = {**server, "password": ""}
             self._receipts.save(record)
 
     async def _command(self, record: dict[str, Any]) -> ManagedCommand | None:
-        """The job's server's command receipt; None when the terminal has none."""
         server = record.get("server")
         return await self._receipts.command(record, None if server is None else server["command"])
 
@@ -391,8 +338,7 @@ class CodingJobs:
         return self._locks.setdefault(job_id, asyncio.Lock())
 
 
-class _NotStarted(OpenCodeDown):
-    """OpenCode's server ended, or never answered, before it took the job's work."""
+class _NotStarted(OpenCodeDown): ...
 
 
 def _command_id(record: dict[str, Any]) -> str:
@@ -413,7 +359,6 @@ def _free_port() -> int:
 
 
 def _error(messages: list[dict[str, Any]]) -> str:
-    """Why OpenCode said the turn failed: the last error its messages carry."""
     for message in reversed(messages):
         if error := cast(dict[str, Any], message["info"].get("error") or {}):
             return str(error.get("data", {}).get("message") or error.get("name"))

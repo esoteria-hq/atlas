@@ -1,8 +1,5 @@
 """Salesforce between Atlas and AutomationBench: AutomationBench simulates REST API v61.0 where
-Atlas speaks v67.0, has no queryAll, and refuses with `{"error": words}` and status 200, so calls
-are moved to v61.0, refusals become Salesforce's error lists, and the organization and its stages,
-which a real org always has, are answered here. Batch requests are run step by step
-(`salesforce_batches.py`)."""
+Atlas speaks v67.0, has no queryAll, and refuses with `{"error": words}` and status 200."""
 
 import re
 from typing import Any
@@ -125,7 +122,6 @@ def _records(request: httpx.Request, records: list[Json]) -> httpx.Response:
 
 
 def _refusal(request: httpx.Request, words: str) -> httpx.Response:
-    """AutomationBench's refusal as Salesforce's: a list of {errorCode, message}."""
     code = _CODE.match(words)
     missing = "not found" in words.lower()
     error_code = code.group(1) if code else ("NOT_FOUND" if missing else "INVALID_FIELD")

@@ -54,8 +54,6 @@ BASELINE = (
     "quick, self-contained tasks rarely need one."
 )
 
-# The chat's Skills section says when to load a connector's guide in one sentence
-# (`chat_sections.CONNECTOR_GUIDE_FIRST`); other runs' Skills section says it whole.
 AGENT_SKILLS_OPENING = CONNECTOR_GUIDE_FIRST
 BASELINE_OPENING = (
     "Load a skill with Skill when the user asks for it or when it would clearly improve the "
@@ -75,7 +73,6 @@ def _prompt(session: str, model: str, guidance: str, started: datetime) -> str:
         tool_names=names,
     )
     if guidance == "baseline":
-        # The chat's <agent_skills> opens with when to load a skill; other runs' Skills section.
         intro = (
             AGENT_SKILLS_OPENING
             if AGENT_SKILLS_OPENING in prompt
@@ -106,12 +103,7 @@ def run_case(
     guidance: str = "candidate",
     migrated_database: Path | None = None,
 ) -> Json:
-    """Run an isolated case with synthetic accounts; only the supplied model client can bill.
-
-    Baseline changes only the Skills paragraph; catalogues, grants and tools are identical.
-    A migrated database is copied into the case's own profile before the app starts.
-    Returned tool traces omit model reasoning. Scripted clients validate execution/scoring only.
-    """
+    """Run an isolated case with synthetic accounts; only the supplied model client can bill."""
     if guidance not in {"baseline", "candidate"}:
         raise ValueError("Choose baseline or candidate guidance")
     previous_home = os.environ.get("ATLAS_HOME")
@@ -184,8 +176,7 @@ def run_case(
 
 
 def _steps(session: str) -> list[Json]:
-    """The session's tool steps as tool.start and tool.complete events, in the order they ran:
-    a chat talks only through SendToUser, so its client is sent no tool events
+    """The session's tool steps as tool events, in order: a chat sends its client none
     (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md)."""
     events: list[Json] = []
     with closing(connect()) as database:
@@ -234,7 +225,6 @@ def _lookup_reviews(
         )
         if settled["status"] != "sent":
             break
-        # The approval woke Atlas in the chat (`atlas/api/chat_wakes.py`): its turn ends first.
         events += _after_the_wake(rpc, session)
         events += rpc.submit(
             session,
@@ -245,7 +235,6 @@ def _lookup_reviews(
 
 
 def _after_the_wake(rpc: Rpc, session: str, *, within: float = 30) -> list[Json]:
-    """The events of the turn a card's approval woke, once it ended; none when no wake came."""
     events: list[Json] = []
     deadline, started = time.monotonic() + within, time.monotonic()
     while time.monotonic() < deadline:
@@ -294,7 +283,6 @@ def _contexts(requests: list[Json]) -> list[Json]:
 
 
 def evaluate(model: str, cases: list[Json], *, max_calls: int, max_usd: Decimal) -> Json:
-    """Retain unrun/failed cases explicitly; all real dispatch shares one conservative budget."""
     api = api_of(model)
     key = config.secret(api.key_name)
     report: Json = {

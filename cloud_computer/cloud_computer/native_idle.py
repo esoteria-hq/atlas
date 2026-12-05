@@ -26,11 +26,7 @@ def _sample(pids: set[int]) -> dict[int, tuple[str, ...]] | None:
 
 
 async def drained(pids: set[int]) -> bool:
-    """Unknown, runnable or changing CPU/disk activity holds awake; liveness alone grants none.
-
-    File-manager transfers and terminal sessions are excluded by the caller. Admission/input
-    generations still cancel preparation after this bounded one-second observation.
-    """
+    """Unknown, runnable or changing CPU/disk activity holds awake; liveness alone grants none."""
     if not pids:
         return True
     before = await asyncio.to_thread(_sample, pids)

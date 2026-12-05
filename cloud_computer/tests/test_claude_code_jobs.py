@@ -1,10 +1,5 @@
 """Coding jobs done by the user's Claude Code through the service's routes (a stand-in for Claude
-Code, `tests/fake_claude_code.py`, installed by a stand-in for npm, `tests/fake_npm.py`): installed
-on first use from the release's lockfile at the version it pins, run as one live session in the
-job's repository with the user's Claude API key from their secrets, steered, interrupted and
-queued while it works, shown images, on the model the user named, followed up on the same
-session after it ended, stopped, and its trouble (no key, a refused key, no install) said plainly
-in the receipt."""
+Code, `tests/fake_claude_code.py`, installed by a stand-in for npm, `tests/fake_npm.py`)."""
 
 import json
 import os
@@ -27,7 +22,6 @@ TESTS = Path(__file__).parent
 OWNER = {"session_id": "chat-1", "trigger": "chat", "task_id": "task-1", "folder": "chats/Site"}
 API_KEY = "sk-ant-api03-users-own-key-0123456789"
 BRIEF = "Commit your work on your Work branch."
-# A one-pixel PNG.
 PNG = bytes.fromhex(
     "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
     "1f15c4890000000d49444154789c6360f8cfc0f01f0005000201e2213bc80000000049454e44ae426082"
@@ -49,7 +43,6 @@ def install(tmp_path: Path) -> Install:
 
 
 def _lockfile(*, unreachable: bool = False) -> dict[str, Any]:
-    """A lockfile pinning a stand-in version, which the install takes its folder's name from."""
     pinned = {"@anthropic-ai/claude-code": "9.9.9"}
     packages = {
         "": {"dependencies": pinned},
@@ -76,8 +69,7 @@ def repository(data_dir: Path) -> Path:
     folder = data_dir / "home" / "chats" / "Site" / "site"
     folder.mkdir(parents=True)
     _git(folder, "init", "-q", "-b", "main")
-    # The engine names who commits in every repository it gives a job; without that, git guesses
-    # from the host's name, which a Mac's `.local` passes and a Linux host's doesn't.
+    # git guesses who commits from the host's name, which a Linux host's name doesn't pass.
     _git(folder, "config", "user.name", "Dana")
     _git(folder, "config", "user.email", "dana@example.com")
     (folder / "README.md").write_text("# Site\n")
@@ -161,11 +153,8 @@ def test_claude_code_is_installed_on_first_use_and_comes_back_with_its_commits(
     assert job["branch"] == "atlas/job-1"
     assert [commit["subject"] for commit in job["commits"]] == ["Fix the login bug"]
     assert job["work"] is not None
-    # The user's key reached it, the brief came as its system prompt and no CLAUDE.md was written
-    # into the repository; the coding skills are its user skills.
     assert "key yes; brief True" in job["summary"]
     assert "skills systematic-debugging; CLAUDE.md False" in job["summary"]
-    # Its temporary files live in the job's own folder, not the sandbox's /tmp.
     assert "/coding-jobs/job-1.tmp (made)." in job["summary"]
     assert not (repository / "CLAUDE.md").exists()
     assert (data_dir / "home" / HOME_FOLDER / "9.9.9" / "node_modules/.bin/claude").exists()
@@ -211,12 +200,10 @@ def test_an_interrupt_stops_the_turn_and_the_same_process_takes_the_follow_up(
     job = _ended(service, "job-4")
     assert job["state"] == "done", job["error"]
     assert job["summary"].startswith("Committed Stop that and just fix the footer")
-    # The session went on in the same process: nothing was resumed.
     assert "resumed False" in job["summary"]
     transcript = service.post("/coding/transcript", json={**OWNER, "job_id": "job-4"}).json()
     told = [entry["text"] for entry in transcript["entries"] if entry["role"] == "user"]
     assert told == ["SLOW rewrite everything", "Stop that and just fix the footer"]
-    # Each step says what it acted on, from its own input: the command, not its description.
     steps = [(tool["tool"], tool["title"]) for e in transcript["entries"] for tool in e["tools"]]
     committed = "git commit -qm 'Stop that and just fix the footer'"
     assert ("Bash", f"echo 0 >> work.txt && git add work.txt && {committed}") in steps
@@ -252,7 +239,6 @@ def test_claude_code_dying_during_a_follow_up_is_no_done(
 
     job = _ended(service, "job-19")
 
-    # The steered turn's result came before the follow-up it died on: the job didn't finish.
     assert job["state"] == "failed"
     assert job["error"] and "Committed Just fix the login" not in job["summary"]
 
@@ -319,9 +305,6 @@ def test_cancelling_stops_claude_code(service: TestClient) -> None:
 def test_a_job_is_cancelled_whatever_its_tasks_lease(
     service: TestClient, lease: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The engine's Stop ends a job whatever its task's lease: lapsed (the task answered),
-    stopped, or behind the execution asking (a later message to the chat, not yet on the cloud
-    computer). The job runs on its own past its task's turn, and nothing else stops it."""
     assert _start(service, "job-14", "SLOW rewrite everything").status_code == 200
     _working(service, "job-14")
     task = {"session_id": "chat-1", "trigger": "chat", "task_id": "task-1", "epoch": 1}
@@ -411,14 +394,10 @@ def test_the_release_pins_claude_code() -> None:
     for each in installed.values():
         assert each["version"] == version
         assert each["integrity"].startswith("sha512-")
-    # That no image installs it is checked on a provisioned machine
-    # (`infra/cloud-computer/conformance/claude_code_job.py`, `not_in_the_image`).
 
 
 def test_only_the_repositorys_own_claude_md_loads_none_from_a_folder_above_it() -> None:
-    """Claude Code loads the CLAUDE.md of every folder above its working folder as project
-    instructions, the home folder's `.claude/CLAUDE.md` (the user's own) among them; on the cloud
-    computer only the repository's own load."""
+    """Claude Code loads the CLAUDE.md of every folder above its working folder as instructions."""
     excluded = outside_the_repository("/data/home/chats/Site (draft)/site")
 
     assert "/data/home/.claude/CLAUDE.md" in excluded

@@ -8,9 +8,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 type Trigger = Literal["chat", "compose", "job", "event"]
 
-# The home folder's name in paths, and its own folders, which no task folder of a top-level name
-# takes: the chats' and routines' task folders, the user's uploads, every browser download and
-# the old folders moved in once.
+# The home folder's name in paths and its own folders, names no top-level task folder takes.
 HOME = "~"
 CHATS = "chats"
 ROUTINES = "routines"

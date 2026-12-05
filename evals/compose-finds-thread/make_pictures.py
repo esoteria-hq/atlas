@@ -11,7 +11,6 @@ from PIL import Image, ImageDraw, ImageFont
 HERE = Path(__file__).parent
 WIDTH, HEIGHT = 1400, 820
 
-# One open email per picture: subject, sender, date, body.
 PICTURES = {
     "initech-renewal.png": (
         "Renewal timeline",

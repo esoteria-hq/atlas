@@ -21,7 +21,6 @@ def thread(id: str, subject: str, *messages: Json, labels: tuple[str, ...] = ())
 
 
 def exchange(id: str, subject: str, them: str, days: int, said: str, reply: str) -> Json:
-    """A thread of two: their message, and Noor's reply a day later."""
     return thread(
         id,
         subject,
@@ -31,7 +30,6 @@ def exchange(id: str, subject: str, them: str, days: int, said: str, reply: str)
 
 
 STORIES = [
-    # The twelve questions' people, each last in touch 150 or more days ago.
     thread(
         "corvane-cert",
         "Ledgerline API certification with Corvane",
@@ -299,7 +297,6 @@ STORIES = [
         "taking Ledgerline to all 31 clinics.\n\nHana",
         "That's great news, Hana. We'll plan the rollout with your team.\n\nNoor",
     ),
-    # People in touch more lately, so the index's top is full of others.
     thread(
         "corvane-launch-plan",
         "Joint launch plan",

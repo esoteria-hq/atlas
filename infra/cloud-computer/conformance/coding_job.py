@@ -60,7 +60,6 @@ RELAY = "11.0.0.90"
 PORT = 8787
 PROFILE = "conformance"
 TOKEN = secrets.token_urlsafe(32)
-# A PNG's signature and a little more, as a screenshot the coding agent saved.
 SHOT = "check.png"
 COMMIT = (
     "sleep 6 && echo checked > checked.txt && git add checked.txt && "
@@ -83,27 +82,21 @@ CODING_SKILLS = (
     "test-driven-development",
 )
 LOADED = "systematic-debugging"
-# A line of the loaded skill's text, which only its SKILL.md holds.
 LOADED_TEXT = "NO FIXES WITHOUT ROOT CAUSE INVESTIGATION FIRST"
 
 type Ask = Callable[[str, Mapping[str, object] | None, str | None], tuple[int, dict[str, object]]]
 
-# The installed release, and the path a command's sandbox searches for programs.
 RELEASE = Path("/opt/cloud-computer/current")
 COMMAND_PATH = "/usr/local/bin:/usr/bin:/bin:/opt/homebrew/bin"
 
 
 def not_in_the_image(folder: str, binary: str) -> None:
-    """The release pins a program in `folder`'s lockfile, but the image installed none of it: not
-    in the release, and no `binary` on a command's path; the first job installs it."""
     assert (RELEASE / folder / "package-lock.json").is_file(), f"no lockfile for {folder}"
     assert not (RELEASE / folder / "node_modules").exists(), f"the image installed {folder}"
     assert shutil.which(binary, path=COMMAND_PATH) is None, f"the image has {binary}"
 
 
 class Relay(BaseHTTPRequestHandler):
-    """The recorded relay: Responses calls, streamed, each kept with its Authorization."""
-
     protocol_version = "HTTP/1.1"
     calls: list[dict[str, Any]] = []
     committing = threading.Event()
@@ -254,12 +247,10 @@ def response_call(name: str, arguments: str) -> dict[str, Any]:
 
 
 def objects_in(value: object) -> list[dict[str, Any]]:
-    """A list of JSON objects in a request's body (`input`, `tools`), or none."""
     return cast(list[dict[str, Any]], value or [])
 
 
 def _working(calls: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The calls of the job's turn: those offering the coding agent its tools (not the title's)."""
     return [
         c
         for c in calls
@@ -268,7 +259,6 @@ def _working(calls: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def _the_atlas_agent_spoke(calls: list[dict[str, Any]]) -> None:
-    """Every call of the turn carried the `atlas` agent's system text, never OpenCode's prompt."""
     working = _working(calls)
     assert working, calls
     for call in working:
@@ -278,8 +268,6 @@ def _the_atlas_agent_spoke(calls: list[dict[str, Any]]) -> None:
 
 
 def _temporary_folder_is_the_jobs(calls: list[dict[str, Any]], job_id: str) -> None:
-    """OpenCode told the model to prefer the job's own temporary folder, never the sandbox's /tmp,
-    so the paths a job prints and shows are its own folder's."""
     working = _working(calls)
     assert working, calls
     for call in working:
@@ -289,7 +277,6 @@ def _temporary_folder_is_the_jobs(calls: list[dict[str, Any]], job_id: str) -> N
 
 
 def _steer_landed(calls: list[dict[str, Any]]) -> None:
-    """The steer reached the model after the commit's result, in the same turn, and was acted on."""
     steered = [c for c in _working(calls) if STEER in json.dumps(c["body"].get("input"))]
     assert steered, [json.dumps(c["body"].get("input"))[-600:] for c in _working(calls)]
     first = json.dumps(steered[0]["body"]["input"])
@@ -298,7 +285,6 @@ def _steer_landed(calls: list[dict[str, Any]]) -> None:
 
 
 def _skills_heard(calls: list[dict[str, Any]]) -> None:
-    """The coding agent's first call listed every coding skill, and the one it loaded came back."""
     working = _working(calls)
     assert working, calls
     listed = json.dumps(working[0]["body"])
@@ -338,8 +324,6 @@ def recorded_relay(
 
 
 def _job_file(job: Mapping[str, object], digest: str, key: str) -> bytes:
-    """`/coding/file`'s bytes: the job's Work branch bundle or an artifact, as the engine reads
-    them at its end."""
     from run import SERVICE
 
     request = urllib.request.Request(
@@ -419,12 +403,9 @@ def verify_coding_job(ask: Ask, key: str) -> None:
         _temporary_folder_is_the_jobs(Relay.calls, identity)
         transcript = ask("/coding/transcript", job, key)
         assert transcript[0] == 200 and transcript[1]["entries"], transcript
-        # Each step says what it acted on, the repository's paths written from it.
         steps = [s for e in objects_in(transcript[1]["entries"]) for s in objects_in(e["tools"])]
         assert steps and all(s["title"] for s in steps), steps
         assert not any("/site/" in s["title"] for s in steps), steps
-        # The engine reads the job's work at its end, by when the chat's next message may have
-        # claimed a later execution of its task: the job's owner is checked, not the lease.
         task = {**task, "epoch": 2}
         assert ask("/tasks/claim", task, key)[0] == 200
         for kept in (cast(dict[str, Any], receipt["work"]), shot):

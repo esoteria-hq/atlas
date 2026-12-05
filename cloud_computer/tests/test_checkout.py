@@ -104,7 +104,6 @@ def test_card_fields_inside_a_same_origin_frame_are_filled(service: TestClient, 
 def test_card_fields_in_a_cross_origin_frame_are_left_to_the_rep(
     service: TestClient, pages: str
 ) -> None:
-    # Reading can inspect this empty frame, but checkout cannot fill cross-origin card fields.
     opened = service.post(
         "/browser/navigate", json={**OWNER, "url": f"{pages}/checkout-cross-origin.html"}
     )
@@ -162,7 +161,6 @@ def test_a_checkout_that_left_its_site_gets_no_card_typed_or_paid(
     pay = ref_of(page, "Pay $20.00")
     digest = recorded(service, pay)
 
-    # The checkout was on another site as payment began, and has loaded this page since.
     def first_look(url: str) -> str:
         return pages.replace("127.0.0.1", "localhost")
 
@@ -236,7 +234,6 @@ def test_the_card_is_in_no_log_answer_evidence_or_file(
     pages: str, data_dir: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     caplog.set_level(logging.DEBUG)
-    # Logging every protocol frame slows Chrome's answers past the tests' usual patience.
     app = create_app(data_dir=data_dir, key_hash=hash_of(KEY), headless=True, give_up_after=20)
     with TestClient(app, headers={"Authorization": f"Bearer {KEY}"}) as service:
         answers = _pay_at_every_checkout(service, pages)
@@ -252,13 +249,10 @@ def test_the_card_is_in_no_log_answer_evidence_or_file(
     for text in [*answers, *logged, *files]:
         for number in ("4242424242424242", "4000000000000002", "4242-not-a-card"):
             assert re.search("[ -]?".join(number), text) is None, text[:500]
-        # A synthetic four-digit code can prefix an opaque hexadecimal Chrome session ID.
-        # Match complete values; the full card-number checks above still scan every character.
         assert re.search(rf"(?<![\w#\[]){CVC}(?![\w\]])", text) is None, text[:500]
 
 
 def _pay_at_every_checkout(service: TestClient, pages: str) -> list[str]:
-    """Every answer of paying at each test checkout, and of reading it afterwards."""
     answers: list[str] = []
     for url, card in [
         ("checkout.html", CARD),

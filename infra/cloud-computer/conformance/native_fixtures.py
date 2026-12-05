@@ -9,7 +9,6 @@ from pathlib import Path
 def fixture_metadata(
     identity: str, app: str, as_user: Callable[..., subprocess.CompletedProcess[str]]
 ) -> dict[str, object]:
-    """Diagnose fixture accessibility without returning entry values or screenshot pixels."""
     root = Path("/data") / "tasks" / hashlib.sha256(identity.encode()).hexdigest() / "display"
     bus = "unix:path=" + str(root / "bus.sock")
     script = (

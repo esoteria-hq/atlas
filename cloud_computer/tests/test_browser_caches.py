@@ -1,7 +1,6 @@
 """Each task's Chrome profile lives on the cloud computer's data disk, so its caches are bounded
 and dropped whenever no Chrome has the profile open: as a Chrome starts on it, and for every
-task as the service starts. Sign-ins and other profile data stay. Seen 2026-10-21: after many
-tasks a machine's data disk reached its reserve and it refused every file and command."""
+task as the service starts."""
 
 import asyncio
 from pathlib import Path
@@ -14,7 +13,6 @@ from cloud_computer.keys import hash_of
 
 
 def cached_profile(profile: Path) -> None:
-    """A profile left with a full cache beside the data a site's sign-in lives in."""
     for name in (
         "Default/Cache/Cache_Data",
         "Default/Code Cache/js",

@@ -1,7 +1,6 @@
 """First messages of a chat, each with whether it has a topic to name the chat for: any question or
 request does, however small or casual; a bare greeting, thanks or a test doesn't (the chat then
-waits for the user's next message). Live 2026-11-07 "What's the time today, Athlete?" was taken
-for a greeting and its chat stayed unnamed."""
+waits for the user's next message)."""
 
 from dataclasses import dataclass
 

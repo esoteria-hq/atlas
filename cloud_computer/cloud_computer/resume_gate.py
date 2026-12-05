@@ -15,10 +15,8 @@ STATE = JOURNAL.with_name("state.json")
 
 
 def update(action: str) -> None:
-    """Root-only hook journal: five attempts per operation per boot, then held until --retry.
-
-    The successful attempt clears failure; changed operations receive a fresh budget.
-    """
+    """Root-only hook journal: five attempts per operation per boot, then held until --retry; a
+    success clears failure, and a changed operation gets a fresh budget."""
     if os.getuid() != 0:
         raise PermissionError("Only root checks resume readiness")
     identity = json.loads(STATE.read_text())["operation_id"]

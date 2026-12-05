@@ -36,7 +36,6 @@ def test_reattaching_does_not_execute_a_command_twice(service: TestClient) -> No
 
 
 def test_stopping_one_background_command_leaves_the_others_running(service: TestClient) -> None:
-    # Review of PR 109: stopping a watcher stopped the dev server beside it too.
     owner = {"session_id": "two", "trigger": "chat", "task_id": "two-task"}
     for name in ("server", "watcher"):
         started = service.post(
