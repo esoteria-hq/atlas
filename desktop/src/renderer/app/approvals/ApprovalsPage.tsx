@@ -137,6 +137,9 @@ function pickedBy(items: readonly Need[], work: string | null, card: string | nu
   return keys.find((key) => items.some((need) => need.key === key)) ?? null;
 }
 
+/** How long a card a notice opened is looked for, to take focus once drawn. */
+export const OPENED_LOOK_MS = 10_000;
+
 function useOpenedCard(card: string | null, visit: number) {
   useEffect(() => {
     if (!card) return;
@@ -152,7 +155,7 @@ function useOpenedCard(card: string | null, visit: number) {
       found?.scrollIntoView?.({ block: "nearest" });
       sheet.focus({ preventScroll: true });
     });
-    const giveUp = after(10_000, look);
+    const giveUp = after(OPENED_LOOK_MS, look);
     return () => {
       look();
       giveUp();

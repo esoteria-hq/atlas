@@ -4,6 +4,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { act } from "react";
 import { expect, it, vi } from "vitest";
+import { FIND_MS } from "../../src/renderer/app/shell/keep-place";
 import type { MenuCommand } from "../../src/renderer/app/shell/use-menu-commands";
 import { AREAS } from "../../src/renderer/app/work/areas";
 import { FakeEngine } from "./fake-engine";
@@ -11,6 +12,9 @@ import { engineSkill } from "./fake-skills";
 import { openMainWindow, railTo } from "./open-main-window";
 
 const frame = () => act(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
+
+const ARRIVED_MS = 40;
+const later = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 const box = () => screen.getByRole("main").querySelector<HTMLTextAreaElement>("[data-area-box]");
 
@@ -53,6 +57,7 @@ it("Sales on its day one, left on a start not its first and come back to with âŒ
 });
 
 async function backWithTheStartLeftGone(moveFirst: boolean) {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
   const engine = new FakeEngine();
   engine.skills.entries = AREAS.flatMap((area) => area.starters.map((s) => engineSkill(s.skill)));
   const { send, menu } = fakeMenu();
@@ -94,8 +99,8 @@ async function backWithTheStartLeftGone(moveFirst: boolean) {
 it("Sales on its day one, come back to after the start left stopped being listed: the box, never the start at the old place", async () => {
   const { at, starts, flagBefore } = await backWithTheStartLeftGone(false);
   const atOldPlace = starts()[at];
-  for (const ms of [40, 2600]) {
-    await act(() => new Promise<void>((done) => setTimeout(done, ms === 40 ? 40 : 2600 - 40)));
+  for (const ms of [ARRIVED_MS, FIND_MS]) {
+    await later(ms);
     expect(document.activeElement).not.toBe(atOldPlace);
     expect(document.activeElement).toBe(box());
   }
@@ -104,11 +109,12 @@ it("Sales on its day one, come back to after the start left stopped being listed
 
 it("the same come-back with focus moved to the rail meanwhile: nothing moves", async () => {
   const { rail } = await backWithTheStartLeftGone(true);
-  await act(() => new Promise<void>((done) => setTimeout(done, 2600)));
+  await later(ARRIVED_MS + FIND_MS);
   expect(document.activeElement).toBe(rail);
 });
 
 it("back pressed before Calendar arrived, focus still on the rail key that opened it: the box takes focus (exception 9)", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
   const engine = new FakeEngine();
   engine.skills.entries = AREAS.flatMap((area) => area.starters.map((s) => engineSkill(s.skill)));
   const { send, menu } = fakeMenu();
@@ -135,6 +141,6 @@ it("back pressed before Calendar arrived, focus still on the rail key that opene
   send("back");
   const again = within(await screen.findByRole("region", { name: "Sales" }));
   await again.findByRole("button", { name: "People to sell to" });
-  await act(() => new Promise<void>((done) => setTimeout(done, 2600)));
+  await later(ARRIVED_MS + FIND_MS);
   expect(document.activeElement).toBe(box());
 });

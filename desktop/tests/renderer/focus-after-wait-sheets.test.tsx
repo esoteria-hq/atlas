@@ -1,8 +1,14 @@
 // Focus after a wait: a sheet or row that takes focus once drawn takes it only when focus is free
 // (`focusFree`).
 import { act, fireEvent, screen, within } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import type { ApprovalCard, NotificationTarget } from "../../src/contract/generated";
+import { OPENED_LOOK_MS } from "../../src/renderer/app/approvals/ApprovalsPage";
+import { CLOSE_MS, FOCUS_WAIT_MS } from "../../src/renderer/app/needs/NeedsList";
+import {
+  CLOSE_MS as SUGGESTION_CLOSE_MS,
+  FOCUS_FRAMES,
+} from "../../src/renderer/app/routines/RoutineSheets";
 import { atlasWork } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
 import { FakeRoutines } from "./fake-routines";
@@ -10,7 +16,7 @@ import { FakeSettings } from "./fake-settings";
 import { cardOf, openCard, openMainWindow, openOffer, railTo } from "./open-main-window";
 import { BUILT_INS, MARKET, openRoutines, PIPELINE } from "./routines-world";
 
-const pause = (ms = 400) => act(() => new Promise<void>((done) => setTimeout(done, ms)));
+const later = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const frame = () => act(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
 
 const railKey = (name: string | RegExp) =>
@@ -55,6 +61,7 @@ const EMAIL: ApprovalCard = {
 };
 
 it("a card a notice opened leaves focus on the rail key the user moved to while it was looked for", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
   const engine = new FakeEngine();
   let open: ((target: NotificationTarget) => void) | undefined;
   atlasWork(
@@ -87,11 +94,12 @@ it("a card a notice opened leaves focus on the rail key the user moved to while 
   const calendar = railKey("Calendar");
   act(() => calendar.focus());
   await screen.findByRole("region", { name: "Atlas can't keep up: second-job" });
-  await pause();
+  await later(OPENED_LOOK_MS);
   expect(document.activeElement).toBe(calendar);
 });
 
 it("a card on Needs you closed by Escape leaves focus on the rail key moved to before its row draws", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
   const engine = new FakeEngine();
   engine.cards.set(EMAIL.id, structuredClone(EMAIL));
   const { user } = await openMainWindow({ engine });
@@ -102,11 +110,12 @@ it("a card on Needs you closed by Escape leaves focus on the rail key moved to b
   const calendar = railKey("Calendar");
   act(() => calendar.focus());
   await screen.findByRole("button", { name: new RegExp(EMAIL.summary) });
-  await pause();
+  await later(CLOSE_MS + FOCUS_WAIT_MS);
   expect(document.activeElement).toBe(calendar);
 });
 
 it("Escape pressed from the rail closes a card on Needs you and puts focus on its row", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
   const engine = new FakeEngine();
   engine.cards.set(EMAIL.id, structuredClone(EMAIL));
   const { user } = await openMainWindow({ engine });
@@ -116,11 +125,12 @@ it("Escape pressed from the rail closes a card on Needs you and puts focus on it
   act(() => calendar.focus());
   fireEvent.keyDown(calendar, { key: "Escape", code: "Escape" });
   const row = await screen.findByRole("button", { name: new RegExp(EMAIL.summary) });
-  await pause();
+  await later(CLOSE_MS + FOCUS_WAIT_MS);
   expect(document.activeElement).toBe(row);
 });
 
 it("a suggestion on Routines closed by Escape leaves focus on the rail key moved to before its row draws", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
   const routines = new FakeRoutines([MARKET, ...BUILT_INS], [PIPELINE]);
   const { user } = await openRoutines(routines);
   const offer = await openOffer(user, "Friday pipeline recap");
@@ -130,7 +140,7 @@ it("a suggestion on Routines closed by Escape leaves focus on the rail key moved
   const calendar = railKey("Calendar");
   act(() => calendar.focus());
   await screen.findByRole("button", { name: "Friday pipeline recap" });
-  await pause();
+  await later(SUGGESTION_CLOSE_MS + (FOCUS_FRAMES + 1) * (1000 / 60));
   expect(document.activeElement).toBe(calendar);
 });
 

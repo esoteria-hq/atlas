@@ -34,7 +34,8 @@ import { after, nextFrame } from "../../lib/timers";
 import { prefersReducedMotion } from "../../lib/reduced-motion";
 import { focusFree, notePress, type PressNote } from "../shell/keep-place";
 
-const CLOSE_MS = 150;
+/** How long an open suggestion takes to close before its row is drawn. */
+export const CLOSE_MS = 150;
 import { WorthLine } from "../approvals";
 import { Facts } from "../person";
 
@@ -401,7 +402,7 @@ function RunsKeys({
   );
 }
 
-const FOCUS_FRAMES = 60;
+export const FOCUS_FRAMES = 60;
 
 /** Focuses what `selector` names once React has drawn it, each frame for about a second: React can
  * draw a change made in a timer after the next frame. */
