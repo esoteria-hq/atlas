@@ -22,7 +22,6 @@ export type LiveMeeting = Pick<RecordingRegisterParams, "recording_id" | "title"
   owner?: string;
 };
 type SpoolRecord = RecordingRegisterParams & Pick<LiveMeeting, "owner">;
-/** An unfinished take's file: the meeting, and what finish already learned when it got that far. */
 type InterruptedTake = LiveMeeting & Partial<RecordingRegisterParams>;
 
 // The spool may hold files an older app wrote, so each is checked before it is replayed.
@@ -40,7 +39,6 @@ const isSpeakerTurnOfNumbers = (value: unknown): value is SpeakerTurn =>
 const listOf = (check: (item: unknown) => boolean) => (value: unknown) =>
   Array.isArray(value) && value.every(check);
 
-/** The fields a take carries besides its meeting, all optional in the register call. */
 function hasValidExtras(take: Record<string, unknown>): boolean {
   return (
     isOptional(take.owner, isString) &&
@@ -107,8 +105,6 @@ const STOPPED_WORDS: Record<Stopped, string> = {
   "no plan":
     "The recording is saved on this computer. Atlas will upload it once your Atlas plan is active again.",
 };
-// Only what is wrong with this one recording keeps it back; any other answer is about the server
-// or the account, and would fail every recording after it too.
 function registered(error: unknown): Sent {
   if (error instanceof EngineError && error.code === RPC_ERROR_CODES.INVALID_PARAMS)
     return "refused";
@@ -164,7 +160,6 @@ export class MeetingOutbox {
     const path = this.audio(live.recording_id);
     const size = (await stat(path)).size;
     if (!size) throw new Error("The recorder produced no audio.");
-    // Mark finished before inference, so a crash during it cannot lose the take.
     await this.atomic(`${live.recording_id}.live.json`, { ...live, ended_at: endedAt, ...caveats });
     const hash = createHash("sha256");
     // Without an encoding a file stream yields only Buffers.
@@ -197,7 +192,6 @@ export class MeetingOutbox {
           throw new Error("The interrupted take's details are unreadable.");
         if (this.active.has(live.recording_id)) continue;
         const info = await stat(this.audio(live.recording_id));
-        // The former parent's recorder may still be finalizing; never upload a file it is writing.
         if (Date.now() - info.mtimeMs < 30_000) continue;
         await this.finish(live, live.ended_at ?? info.mtime.toISOString(), {
           ended_by: "external",
@@ -244,7 +238,6 @@ export class MeetingOutbox {
   private async send(file: string): Promise<Sent> {
     const meta = readJson(await readFile(join(this.directory, file), "utf8").catch(() => ""));
     if (!isSpoolRecord(meta)) return "unreadable";
-    // Refused once: it can't be accepted as it is, so it isn't streamed again until Atlas restarts.
     if (this.refused.has(meta.recording_id)) return "refused";
     const server = this.connection();
     if (!server) return "unreachable";
@@ -261,7 +254,6 @@ export class MeetingOutbox {
       } catch {
         meta.speakers = [];
       }
-      // Cache the timeline before any registration, so every retry sends identical metadata.
       await this.atomic(file, meta);
     }
     const params = { ...meta };

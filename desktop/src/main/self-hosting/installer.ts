@@ -1,11 +1,6 @@
 // Setting Atlas up on this computer: the app's own copy of scripts/install.sh (install.ps1 on
-// Windows), run as a person would paste it but with `--no-app` (the app is here already) and
-// `--machine`, whose tab-separated lines (`step <id> <words>`, `note`, `next`, `done`,
-// `failed <code> <words>`) say how far it got
-// (docs/adr/2026-11-29-a-self-hosted-atlas-installs-with-one-command.md). One run at a time: a
-// second ask joins the one going. While it runs the app counts as busy, so an update never
-// installs over it, and quitting stops it; the installer takes its lock back from a run that was
-// stopped.
+// Windows) run with `--no-app` and `--machine`, whose tab-separated lines say how far it got
+// (docs/adr/2026-11-29-a-self-hosted-atlas-installs-with-one-command.md).
 import { type ChildProcess, spawn } from "node:child_process";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -14,10 +9,7 @@ import type { Environment } from "../login-environment";
 import type { EsoteriaApps } from "./esoteria-apps";
 import { killTreeNow } from "../mac-commands/shell";
 
-/** The installer's exit code for an Atlas installed and running whose own Chrome didn't start
- * (scripts/install.sh, its head): setting up is done, with the installer's words for why (its
- * `failed` line) for the screen to show beside Next; holding the user here over the browser alone
- * would keep them from the rest of Atlas. */
+/** The installer's exit code for an Atlas installed and running whose own Chrome didn't start. */
 const CHROME_DIDNT_START = 10;
 const NO_BROWSER_WORDS = "Atlas's Chrome didn't start, so Atlas can't browse the web yet.";
 
@@ -75,9 +67,7 @@ export interface InstallerPorts {
   /** The IDs of Esoteria's desktop apps the build carries, added to its environment alone (not the
    * plans' programs'), for it to keep in the profile's key file. */
   readonly apps?: EsoteriaApps;
-  /** Source override for development runs. */
   readonly from?: string;
-  /** A packaged app installs the engine from its matching release tag. */
   readonly releaseVersion?: string;
   /** The desktop's log: what the installer said, which the user never reads. */
   log(line: string): void;
@@ -88,11 +78,9 @@ export interface InstallerPorts {
 
 export interface Installer {
   state(): SetUp;
-  /** Each change of `state()`; returns the unsubscribe. */
   onChange(listener: (state: SetUp) => void): () => void;
   /** Starts the installer, or joins the run going; resolves with how it ended. */
   run(): Promise<SetUp>;
-  /** Whether it is running. */
   busy(): boolean;
   /** Stops a run before returning: Atlas quitting. */
   stopAll(): void;

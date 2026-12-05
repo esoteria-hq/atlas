@@ -1,5 +1,5 @@
-// Each meeting owns a native recorder process, separate from the hotkey helper and short takes.
-// Why it couldn't start is said in the rep's words; the recorder's own lines go to the log only.
+// Each meeting owns a native recorder process, separate from the hotkey helper and short takes; why
+// it couldn't start is said in the user's words, and the recorder's own lines go to the log only.
 import { stopRecorder } from "./stop-recorder";
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
@@ -28,8 +28,8 @@ const MISSING =
 const NOT_STARTED = "Atlas couldn't start recording. Try again, or restart Atlas.";
 const NOT_READY = "The recorder didn't start in time. Try again, or restart Atlas.";
 
-/** The recorder's start failures (native/mac MeetingRecorder.swift, MeetingCommands.swift), in
- * the rep's words; anything else is NOT_STARTED. */
+/** The recorder's start failures (native/mac MeetingRecorder.swift, MeetingCommands.swift), in the
+ * user's words; anything else is NOT_STARTED. */
 const STARTS: readonly (readonly [RegExp, string])[] = [
   [
     /requires macOS 14\.2/,
@@ -49,7 +49,6 @@ const STARTS: readonly (readonly [RegExp, string])[] = [
   ],
 ];
 
-/** Why the recorder didn't start, for the rep, from what it wrote on its way out. */
 /** The microphone kept the recorder (or the check before it) from starting: the controller opens
  * its settings and the Record key offers them. */
 export class MicrophoneBlocked extends Error {
@@ -106,7 +105,6 @@ export async function captureMeeting({
       resolveReady();
     }
     if (line === "warning mic_silent") {
-      // Said once a take: the recorder may say it again as the take goes on.
       if (!meter.micSilent) warn("mic_silent");
       meter.micSilent = true;
     }
@@ -122,7 +120,6 @@ export async function captureMeeting({
   });
   const ended = new Promise<number>((resolve) => {
     child.once("error", (error) => {
-      // The recorder couldn't run at all: said for the rep, not as the system's spawn error.
       rejectReady(new Error(cannotRun(error) ? MISSING : NOT_STARTED));
       resolve(2);
     });

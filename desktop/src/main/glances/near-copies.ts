@@ -1,11 +1,7 @@
 // The pages a Glance was lately kept of, so a read adding nothing is dropped on the Mac: the same
-// page (app, title and address) read again within 10 minutes of its last kept read, or a read whose
-// words are at least 98% those of that read (Jaccard over the sets of words).
-// Bounded: the pages kept longest ago are forgotten first.
+// page within 10 minutes, or one whose words are at least 98% the same (Jaccard over sets of words).
 
-/** A page is read at most once in this long. */
 export const SAME_PAGE_MS = 10 * 60_000;
-/** How many pages are remembered. */
 export const MOST_PAGES = 100;
 const NEAR_COPY = 0.98;
 

@@ -1,13 +1,6 @@
-// Sending an approved text from Messages on this Mac, as the rep: fixed AppleScripts, the words, the
-// files' paths and the handle or chat only as arguments. A one-to-one goes to its person over the
-// service it already uses (iMessage, SMS or RCS), a group to its chat by id, and a person with no
-// conversation yet over iMessage. The words go first, then each file staged in Atlas's folder in
-// Messages' attachments (stage.ts) as its own bubble, sent as an alias; a file anywhere else is
-// refused before anything goes. The words and each file are confirmed by the outgoing rows Messages
-// writes for them in chat.db, looked for for about 10 seconds, and a send that went part way, or
-// whose rows don't show, answers unconfirmed rather than refused, since something may have gone.
-// Someone new iMessage can't reach (-1728, -1700) is sent to over SMS by SendIMessage;
-// a conversation keeps the service it uses.
+// Sending an approved text from Messages on this Mac, as the user: fixed AppleScripts, the words, the
+// files' paths and the handle or chat only as arguments. Each part is confirmed by the outgoing row
+// Messages writes in chat.db; one that went part way answers unconfirmed, as something may have gone.
 import { lstat, realpath } from "node:fs/promises";
 import { isAbsolute, join, relative, sep } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
@@ -80,7 +73,6 @@ const EARLIER_MS = 60_000;
 /** The newest message row before a send: only rows after it can be the send's own. */
 const NEWEST_ROW = "SELECT COALESCE(MAX(ROWID), 0) AS id FROM message";
 
-/** The user's outgoing rows written since a send began, each with the conversation it is in. */
 const SENT_WORDS = `
   SELECT m.text AS text, m.attributedBody AS body, c.guid AS guid,
     c.chat_identifier AS identifier
@@ -101,13 +93,12 @@ export interface SendPorts {
   run: ScriptRun;
   /** Atlas's own folder in Messages' attachments, the only place a file is sent from. */
   folder: string;
-  /** The rep's home folder, which Messages writes a file's path from as `~/…`. */
+  /** The user's home folder, which Messages writes a file's path from as `~/…`. */
   home: string;
   now(): Date;
   wait(ms: number): Promise<void>;
 }
 
-/** Who it goes to: a person over a service, or a group by its chat id. */
 type Target =
   | {
       kind: "person";
@@ -186,8 +177,6 @@ function person(handle: string, service: ImessageService = "iMessage"): PersonTa
   return { kind: "person", handle, service, label: handle };
 }
 
-/** Someone with no conversation yet: over iMessage, or over SMS once iMessage couldn't reach
- * them. */
 function newPerson(handle: string, service: ImessageService): PersonTarget {
   return { ...person(handle, service), pinned: false };
 }
@@ -212,8 +201,6 @@ function targetOf(ports: SendPorts, chatId: string): Target {
   return person(handle, chat.service);
 }
 
-/** Each path as given, once it is a regular file inside `folder` (links followed, so none leads
- * out); refused before anything is sent otherwise. */
 async function stagedFiles(folder: string, paths: string[]): Promise<string[]> {
   const root = await realpath(folder).catch(() => null);
   for (const path of paths) {
@@ -230,7 +217,6 @@ async function stagedFiles(folder: string, paths: string[]): Promise<string[]> {
   return paths;
 }
 
-/** The newest message row now; null when chat.db won't open, so nothing can confirm the send. */
 function seenNewest(ports: SendPorts): number | null {
   try {
     return reading(ports, (db) => Number(db.prepare(NEWEST_ROW).get()?.id ?? 0));
@@ -239,8 +225,6 @@ function seenNewest(ports: SendPorts): number | null {
   }
 }
 
-/** Whether `found` sees what was sent in chat.db within CONFIRM_MS of `began`; a database that
- * won't open counts as not shown. */
 async function shown(
   ports: SendPorts,
   began: number,
@@ -262,8 +246,6 @@ function seenIn(ports: SendPorts, found: (db: DatabaseSync) => boolean): boolean
   }
 }
 
-/** Whether an outgoing row written after `newest` holds exactly `words` in the conversation the
- * text went to: the same words sent earlier, or to someone else, never confirm it. */
 function wordsSent(
   db: DatabaseSync,
   { words, target, newest }: { words: string; target: Target; newest: number },
@@ -283,8 +265,6 @@ function wordsSent(
     });
 }
 
-/** Whether Messages wrote an outgoing row for every one of `files` within CONFIRM_MS; a database
- * that won't open counts as not shown. */
 async function shownSent(ports: SendPorts, files: string[], began: number): Promise<boolean> {
   const since = apple(began - EARLIER_MS);
   const deadline = began + CONFIRM_MS;
@@ -306,12 +286,10 @@ function sentAll(ports: SendPorts, files: string[], since: bigint): boolean {
   }
 }
 
-/** `path` as Messages writes it in chat.db, from the home folder: `~/Library/…`. */
 function homeShown(home: string, path: string): string {
   return isWithin(home, path) ? join("~", relative(home, path)) : path;
 }
 
-/** Whether `path` is inside `folder`, never the folder itself. */
 function isWithin(folder: string, path: string): boolean {
   const within = relative(folder, path);
   return !!within && within.split(sep)[0] !== ".." && !isAbsolute(within);

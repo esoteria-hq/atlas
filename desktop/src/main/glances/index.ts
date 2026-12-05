@@ -1,9 +1,5 @@
-// Glances on this Mac or PC, wired to main: the watcher (watcher.ts) over the helper, told each focus
-// event and click and each change of this Device's Glances switch (device/index.ts), its
-// Accessibility read from the helper, and the user's connected accounts read from the engine
-// (app-accounts.ts); the outbox (outbox.ts) in $ATLAS_HOME/glance-outbox, sent
-// over Compose's connection to the engine; and the tally logged as `[glances]` lines in the
-// desktop's log each time the outbox sends.
+// Glances on this Mac or PC, wired to main: the watcher over the helper, the outbox in
+// $ATLAS_HOME/glance-outbox sent over Compose's connection, and the tally in the desktop's log.
 import { randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -20,7 +16,6 @@ import { answer } from "../answer";
 export type { MoveEvent };
 
 export interface Glances {
-  /** This Device's Glances switch changed. */
   switched(on: boolean): void;
   moved(event: MoveEvent): void;
   stop(): void;
@@ -36,7 +31,6 @@ export function startGlances({
 }: {
   helper: Pick<Helper, "request" | "grants">;
   line: GlanceLine & AccountsLine;
-  /** Whether a Compose or Dictate press is under way (GlanceWatcherOptions.pressing). */
   pressing: () => boolean;
 }): Glances {
   const device = readThisDevice();

@@ -1,12 +1,10 @@
-// A conversation read whole: each text's guid, its tapbacks folded onto it
-// (2000–2999 adds one, 3000–3999 takes the matching one back), the text it replies to, its edit and
-// unsend times, the handles it mentions, and a group's events (someone added, removed or leaving,
-// the group renamed) as what happened. Columns an older macOS's Messages lacks read as none.
+// A conversation read whole: each text's guid, its tapbacks folded onto it (2000–2999 adds one,
+// 3000–3999 takes the matching one back), and a group's events; columns an older Messages lacks read
+// as none.
 import type { DatabaseSync } from "node:sqlite";
 import type { Reaction, ReactionKind } from "../../contract/generated";
 import { isStringOrNull } from "../../shared/narrow";
 
-/** The columns a whole read takes beyond a text's own, each NULL where this Messages has none. */
 const COLUMNS = [
   "guid",
   "associated_message_guid",
@@ -64,7 +62,6 @@ export interface Whole {
   unsentMs: number | null;
 }
 
-/** The whole read's columns of a row, or null for a row in another shape. */
 export function wholeOf(row: Record<string, unknown>): Whole | null {
   const text = (column: Column | "other") => {
     const value = row[column];
@@ -93,7 +90,6 @@ const numberOf = (value: unknown): number =>
 
 const APPLE_EPOCH_MS = Date.UTC(2001, 0, 1);
 
-/** A time the query read as ms since 2001, as Unix ms; 0 or none is null. */
 function appleMs(value: unknown): number | null {
   const ms = numberOf(value);
   return ms ? ms + APPLE_EPOCH_MS : null;
@@ -184,6 +180,5 @@ function targetOf(value: unknown): string | null {
   return slash >= 0 ? value.slice(slash + 1) : value.replace(/^bp:/, "");
 }
 
-/** ISO 8601 in UTC for a Unix ms time, or null. */
 export const isoOf = (ms: number | null): string | null =>
   ms === null ? null : new Date(ms).toISOString();
