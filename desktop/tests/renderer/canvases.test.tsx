@@ -8,7 +8,7 @@ import { KEEP_MS, MOST_KEPT, SETTLE_MS } from "../../src/renderer/app/files/kept
 import type { ArtifactView, PromptSubmitParams } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, searchTo } from "./open-main-window";
-import { messageBox, openFromRail } from "./open-session";
+import { messageBox, openFromRail, sessionLog } from "./open-session";
 
 const MODULE = 'const canvas_1 = require("atlas/canvas");';
 
@@ -98,7 +98,7 @@ const CANVAS_IN_ACME: ArtifactView = {
   created_at: 1791696600,
 };
 
-async function canvasBesideAcme() {
+async function canvasBesideAcme(prepare: (engine: FakeEngine) => void = () => {}) {
   const engine = engineWithACanvas();
   engine.publishedFiles.set(CANVAS_IN_ACME.id, CANVAS_IN_ACME);
   engine.seed(
@@ -109,6 +109,7 @@ async function canvasBesideAcme() {
     ],
     "Acme",
   );
+  prepare(engine);
   const page = await openMainWindow({ engine });
   await openFromRail("Acme");
   await page.user.click(await screen.findByRole("button", { name: "Open preview" }));
@@ -187,6 +188,31 @@ it("puts the part the user points at on their next message", async () => {
     }),
   );
   expect(screen.queryByText(/About this part of the Canvas/)).not.toBeInTheDocument();
+});
+
+it("never puts a part pointed at in one chat on another chat's message", async () => {
+  const { user, engine, frameSays } = await canvasBesideAcme((engine) =>
+    engine.seed(
+      "globex",
+      [
+        ["rep", "And Globex?"],
+        ["atlas", "Globex is quiet."],
+      ],
+      "Globex",
+    ),
+  );
+  await user.click(screen.getByRole("button", { name: "Point at a part" }));
+  frameSays({ kind: "selection", at: "14:9", block: "Bars", row: 0, text: "Acme $120,000" });
+  await screen.findByText(/About this part of the Canvas/);
+
+  await openFromRail("Globex");
+  await within(sessionLog()).findByText("Globex is quiet.");
+  expect(screen.queryByText(/About this part of the Canvas/)).toBeNull();
+  await user.type(messageBox(), "Anything new?{Enter}");
+
+  await waitFor(() => expect(submitted(engine)).toHaveLength(1));
+  expect(submitted(engine)[0]).toMatchObject({ session_id: "globex", text: "Anything new?" });
+  expect(submitted(engine)[0]?.canvas_selection).toBeUndefined();
 });
 
 it("cuts a pick's words to the 300 characters the kit sends", async () => {
