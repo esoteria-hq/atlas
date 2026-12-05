@@ -239,7 +239,8 @@ case "$1 $2" in
   "pr create") for word; do [ "$previous" = "--body-file" ] && cat "$word" >> "$FAKE_GH_LOG"; previous=$word; done
     echo "https://github.com/acme/site/pull/7";;
   "pr view") case "$*" in
-      *--jq*) cat "$FAKE_GH_PR_STATE" 2>/dev/null || { echo "no pull requests found" >&2; exit 1; };;
+      *--jq*) cat "$FAKE_GH_PR_STATE" 2>/dev/null \
+        || { echo "no pull requests found" >&2; exit 1; };;
       *) cat "$FAKE_GH_PR_VIEW" 2>/dev/null || { echo "no pull requests found" >&2; exit 1; };;
     esac;;
   "api "*) [ -e "$FAKE_GH_REVIEW_COMMENTS" ] && cat "$FAKE_GH_REVIEW_COMMENTS"; exit 0;;
