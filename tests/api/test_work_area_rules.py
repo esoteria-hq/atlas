@@ -19,6 +19,7 @@ from atlas.store import (
     action_reviews,
     approvals,
     chat_areas,
+    custom_mcp,
     db,
     sessions,
     stuck_cards,
@@ -217,6 +218,44 @@ def test_a_card_takes_the_area_of_its_apps_business_category(
     assert _card_area(rpc, brex) == "finance"
     assert _card_area(rpc, github) is None
     assert _task_areas(rpc, crm) == {"sales"}
+
+
+def _hosted(preset: str, name: str, url: str) -> str:
+    """The user's connection to the hosted app `preset`; its id."""
+    with closing(db.connect()) as database:
+        return custom_mcp.save(
+            database, name=name, url=url, auth="oauth", tools=[], now=1791558000, preset_id=preset
+        ).id
+
+
+def test_a_card_in_a_hosted_app_takes_the_area_of_that_apps_business_category(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    """Marketing's publishing apps are hosted ones: a Buffer post Atlas drafts is Marketing's,
+    and a hosted app no table names takes its catalog category's area (Outreach: Sales)."""
+    apps = {
+        "buffer": _hosted("buffer", "Buffer", "https://mcp.buffer.com/mcp"),
+        "outreach": _hosted("outreach", "Outreach", "https://api.outreach.io/mcp"),
+    }
+    cards: dict[str, str] = {}
+    for app, connection in apps.items():
+        with closing(db.connect()) as database:
+            cards[app] = approvals.create_card(
+                database,
+                session_id=_chat(fake_openai, rpc),
+                tool_call_id=f"call-{app}",
+                connection_id=connection,
+                account=app,
+                kind="tool.action",
+                payload={"tool": "RunAppAction", "arguments": {"app": "custom_mcp"}},
+                summary=f"A {app} card",
+                now=1791558000,
+            ).id
+
+    assert {app: _card_area(rpc, card) for app, card in cards.items()} == {
+        "buffer": "marketing",
+        "outreach": "sales",
+    }
 
 
 def test_a_mail_card_takes_the_area_of_the_person_it_reaches(
