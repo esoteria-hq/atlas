@@ -1,9 +1,4 @@
-// A routine shown as itself (A-R29): a routine the user added from this area's `Atlas noticed`, as a
-// face tile: its name, then the repeat glyph at 13 px and its cadence (DESIGN-ROUND-START-TILES
-// 2.5: no mark leads it, since the shelf's own glyph on every tile only repeats its name), when it
-// runs next in the Routines page's own words, and how many times it ran this week. It opens the Routines page on it. Before this
-// shelf a routine vanished from the page the moment the user added it; routines made elsewhere wait
-// on V71.
+// A routine the user added from this area's `Atlas noticed`, as a tile that opens Routines on it.
 import type { Routine } from "../../../api/routines";
 import { Icon } from "../../../components/icon";
 import { nextWhen } from "../../routines";

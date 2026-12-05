@@ -1,4 +1,4 @@
-// The board of an area page (FIX-SPEC-AREAS 10, Builder B).
+// The board of an area page.
 export {
   AreaBoard,
   type AreaBoardProps,

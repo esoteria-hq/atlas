@@ -1,17 +1,4 @@
-// The work areas (FIX-SPEC-R6 S1): the one table every area name in the desktop comes from. The
-// rail, the pages, the command menu, the phrases, the links and the Go menu read `DRAWN`: an area
-// is drawn only while `rail` is true, which is all five today (R208, reversing R158). Where the
-// engine cannot yet place work in an area (V29), its page says it has nothing to show
-// there, which can never be false (R162).
-// Starters are words a test proves start a kind of work (ruling 1): each `say` is word for word,
-// in order, from a request in evals/skill_picking/cases.json whose expected skills include the
-// starter's skill (tests/renderer/work-starters-proven.test.ts is the gate). When the engine
-// serves areas and starters (engine asks 1 and 2) this table becomes the fallback. FIX-SPEC-AREAS
-// 8.2 grows it to 50 rows on that rule alone, each with its kind (the tabs of `Start something`) and
-// whether it acts in another app (RULINGS-AREAS S-6: such a starter fills the box and waits for
-// Return). The rows themselves are in `area-starters.ts`, split out to keep this file under its
-// limit; every `app` id there is a connector id of the engine's `connector.list`
-// (atlas/api/connectors.py), checked 2026-11-13.
+// The work areas: the one table every area name in the desktop comes from.
 import type { SkillView } from "../../../contract/generated";
 import type { Connector } from "../../api/connectors";
 import type { IconName } from "../../components/icon";
@@ -25,37 +12,32 @@ import {
 
 export type AreaId = "make" | "sales" | "marketing" | "finance" | "operations";
 
-/** Words a test proves start a kind of work Atlas does (GLOSSARY, proposed: Starter). */
+/** Words a test proves start a kind of work Atlas does. */
 export interface Starter {
   /** Stable: the id of the skill it rests on. */
   id: string;
   /** Must be in `skill.list`, enabled, with no problem, or it is not drawn. */
   skill: string;
-  /** What the user gets, a few words. */
   title: string;
   /** A whole sentence, or the first words of one ending in a space. */
   say: string;
   /** True: `say` starts at once. False: it waits for the user to finish it. */
   whole: boolean;
-  /** Where a whole `say` may stop on a key when it does not fit, longest first: each the row's own
-   * words from the first, stopped where a phrase closes (DESIGN-ROUND-START-TILES 7.1, ruling 3). */
+  /** Where a whole `say` may stop on a key when it doesn't fit: prefixes of it, longest first. */
   ends?: readonly string[];
   /** Drawn as "Needs <app>" unless an app of this category is connected. */
   needs?: Category;
   /** A single connector id it needs, when one app and no other will do. */
   app?: string;
-  /** Its own glyph from the app's icon set (DESIGN-ROUND-START-TILES 2.6, as 7.3 restates it); a
-   * start without one wears its kind's. */
+  /** Its own glyph; a start without one wears its kind's. */
   mark?: IconName;
-  /** Its kind, one of its area's `kinds` (FIX-SPEC-AREAS 8.2). */
+  /** One of its area's `kinds`. */
   kind: string;
-  /** It acts in another app (adds, sends, writes, makes files there): pressed, it fills the box
-   * and waits for Return, never starting on the press (RULINGS-AREAS S-6). */
+  /** Acts in another app: a press fills the box and waits for Return, never starting at once. */
   acts: boolean;
 }
 
-/** A kind of starter on an area's page: a tab of `Start something`, and the mark a start of it
- * wears when it has none of its own (DESIGN-ROUND-START-TILES 2.2, 7.3). */
+/** A kind of starter: a tab of `Start something`, and the mark for a start with none of its own. */
 export interface StarterKind {
   id: string;
   word: string;
@@ -66,10 +48,10 @@ export interface Area {
   id: AreaId;
   /** The rail's one word, also the page's h1. */
   label: string;
-  /** Drawn on the rail and reachable by every door (R208). False: built, drawn nowhere. */
+  /** Drawn on the rail and reachable by every door; false: built, drawn nowhere. */
   rail: boolean;
   icon: IconName;
-  /** "in sales": the fold row and the map file only (R162: the account says "here"). */
+  /** "in sales": the fold row and the map file only. */
   inWords: string;
   /** Other names the command menu finds it by. */
   also: readonly string[];
@@ -77,7 +59,6 @@ export interface Area {
   apps: readonly Category[];
   /** Routine suggestion ids that belong here (atlas/store/routine_suggestions.py). */
   suggestions: readonly string[];
-  /** The page's one fixed sentence, or null. Null on every area since FIX-SPEC-AREAS A-R3. */
   ask: string | null;
   /** The kinds its starters are of, in tab order. */
   kinds: readonly StarterKind[];
@@ -95,7 +76,6 @@ export const AREAS: readonly Area[] = [
     apps: ["design"],
     suggestions: [],
     ask: null,
-    // Make's kinds are its starters (S11).
     kinds: [],
     starters: [],
   },
@@ -115,7 +95,6 @@ export const AREAS: readonly Area[] = [
       "account-news",
       "companies-to-contact",
     ],
-    // The page prints no example sentence beside the keys (A-R3): the box and the tiles invite.
     ask: null,
     kinds: [
       { id: "people", word: "People", mark: "people" },
@@ -134,7 +113,6 @@ export const AREAS: readonly Area[] = [
     also: ["ads", "content", "social", "launch", "competitors", "seo"],
     apps: ["marketing"],
     suggestions: [],
-    // The page prints no example sentence beside the keys (A-R3): the box and the tiles invite.
     ask: null,
     kinds: [
       { id: "plans", word: "Plans", mark: "flag" },
@@ -152,7 +130,6 @@ export const AREAS: readonly Area[] = [
     also: ["invoices", "cash", "spend", "payments", "subscriptions", "books"],
     apps: ["finance"],
     suggestions: ["renewals-closing-soon", "weekly-money-read"],
-    // The page prints no example sentence beside the keys (A-R3): the box and the tiles invite.
     ask: null,
     kinds: [
       { id: "cash", word: "Cash", mark: "trend" },
@@ -170,7 +147,6 @@ export const AREAS: readonly Area[] = [
     also: ["ops", "contracts", "vendors", "hiring", "events", "tasks", "scheduling"],
     apps: ["productivity", "operations", "support", "hr"],
     suggestions: ["brief-before-meetings", "manager-one-on-one-prep"],
-    // The page prints no example sentence beside the keys (A-R3): the box and the tiles invite.
     ask: null,
     kinds: [
       { id: "time", word: "Time", mark: "cal" },
@@ -181,12 +157,10 @@ export const AREAS: readonly Area[] = [
   },
 ];
 
-/** The areas drawn on the rail and reachable by any door, in table order (R208). Every surface
- * that lists areas reads this, never `AREAS`. */
+/** The areas on the rail, in table order; every list of areas reads this, not `AREAS`. */
 export const DRAWN: readonly Area[] = AREAS.filter((area) => area.rail);
 
-/** The rail's row to the page of every area, drawn only once a sixth area is drawn (S2). It is
- * not a sidebar row in the app map until then; the day it is drawn, it needs one. */
+/** The rail's row to the page of every area, drawn only once a sixth area is drawn. */
 export const MORE_ROW = { label: "More", icon: "more" } as const satisfies {
   label: string;
   icon: IconName;
@@ -204,34 +178,26 @@ export function areaLabel(id: AreaId): string {
   return areaById(id)?.label ?? id;
 }
 
-/** A starter the profile can list: whether it can run now, and if not, the app it waits on. */
 export interface ListedStarter extends Starter {
   canRun: boolean;
   /** The app it waits on, by name, when it cannot run; null when it can. */
   needsName: string | null;
 }
 
-/** The glyph `Anything` wears in the start key's menu, and a starter of no known kind. */
 export const ANYTHING_MARK: IconName = "spark";
 
-/** The glyph a starter wears on its tile, its chip and its row in the start key's menu: its own,
- * else its kind's (DESIGN-ROUND-START-TILES 2.2). */
 export const starterMark = (area: Pick<Area, "kinds">, starter: Starter): IconName =>
   starter.mark ?? area.kinds.find((kind) => kind.id === starter.kind)?.mark ?? ANYTHING_MARK;
 
 type SkillState = Pick<SkillView, "id" | "name" | "enabled" | "problem">;
 
-/** The name a starter's `skill` matches: the skill's own name. The engine's id is
- * `<origin>:<path>` (`bundled:sales-inbox`, atlas/skills/catalog.py), never the bare name. */
+/** The engine's skill id is `<origin>:<path>` (`bundled:sales-inbox`), never the bare name. */
 export const skillName = (skill: Pick<SkillView, "name">) => skill.name;
 
 const connectorId = (c: Connector) => c.connector ?? c.id;
 
-/** The area's starters this profile can list, in table order: only those whose skill is in
- * `skills`, enabled and with no problem. One that needs an app of a category no connected app is
- * of cannot run; its `needsName` is the first app of that category the profile can connect, else
- * the category's name. One that needs a single app cannot run until that app is connected; one
- * whose app the profile does not offer at all is not listed. */
+/** The area's starters this profile can list, in table order: only those whose skill is enabled
+ * with no problem, and none whose single app the profile doesn't offer. */
 export function startersFor(
   area: Area,
   skills: readonly SkillState[],

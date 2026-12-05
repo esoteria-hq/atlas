@@ -1,8 +1,4 @@
-// What areas ask 4 (V66) asks the engine for (FIX-SPEC-AREAS 9, list 4): a list as Atlas's own
-// object, its columns that Atlas fills from sources tried in order, and its signals. Typed here and
-// fed nothing: the list view is drawn from this fixture only in its own test and the preview, never
-// in the product, until `list.get` answers (RULINGS-AREAS S-5). Demo data only: the demo world's
-// companies and `.example` addresses, never an invented person at a real company (S-30).
+// The list Atlas keeps as its own object, typed here, fed only to its test and the preview.
 
 /** One column of a list. `given`: the user's own; `filled`: Atlas fills it; `signal`: what Atlas
  * found on a row. */
@@ -14,7 +10,6 @@ export interface ListColumn {
   total: number;
   /** Connector ids, in the order Atlas tried them. */
   sources_tried: string[];
-  /** Atlas is filling it now. */
   working: boolean;
 }
 
@@ -30,7 +25,6 @@ export interface AtlasList {
   row_count: number;
   updated_at: number;
   session_id: string;
-  /** Cards of this list's waiting on the user (a spend to fill a column, A-R14). */
   waiting_card_ids: string[];
   columns: ListColumn[];
   /** Cell text by row, in the columns' order; a signal column's cell is empty. */
@@ -39,7 +33,6 @@ export interface AtlasList {
   signals: Record<number, ListSignal>;
 }
 
-/** A connector as the list view names it: its id and name, for the sources a column tried. */
 export interface ListSource {
   id: string;
   name: string;

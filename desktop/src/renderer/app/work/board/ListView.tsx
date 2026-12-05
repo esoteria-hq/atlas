@@ -1,11 +1,4 @@
-// The list view (FIX-SPEC-AREAS 6, A-R13, A-R14): Atlas's own list, opened in the page's place the
-// way Make opens a piece. The head: the list's name at the page title's size, `N rows`, and, while a
-// card of its waits, the pause mark and `Waiting on your yes`, whose words open that card on Needs
-// you. The grid is the sheet grid's own look with a head cell per column: its name, and for a
-// column Atlas fills, `F of T filled` and, raised, `Tried <a>, then <b>` with each source's mark. A
-// column Atlas is filling wears the plum dot light and says `Filling in`. A row's signal sits in the
-// `Signal` column: the engine's sentence and its age. Nothing here buys, sends or writes to a CRM:
-// each of those is a card. Built from a typed fixture; reached by no door until areas ask 4 (V66).
+// The list view: Atlas's own list, opened in the page's place the way Make opens a piece.
 import { useState } from "react";
 import { Icon } from "../../../components/icon";
 import { agoOf } from "../../../lib/time";
@@ -21,10 +14,8 @@ export function ListView({
   onWaiting,
 }: {
   list: AtlasList;
-  /** The connectors a column may name as tried. */
   sources: readonly ListSource[];
   now: number;
-  /** Opens the list's waiting card on Needs you. */
   onWaiting: (cardId: string) => void;
 }) {
   const waiting = list.waiting_card_ids[0];
@@ -117,7 +108,6 @@ function HeadCell({ column, sources }: { column: ListColumn; sources: readonly L
         column.working && "dotlight dotlight-working",
       )}
     >
-      {/* Its own paper, so a column's light shows as dots around its words, never over them. */}
       <span className="relative block rounded-[4px] bg-paper-3">
         <span className="block font-medium text-ink">{column.name}</span>
         {fills && (

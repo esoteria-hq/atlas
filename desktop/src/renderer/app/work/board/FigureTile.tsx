@@ -1,9 +1,4 @@
-// Money shown as itself (FIX-SPEC-AREAS 4.2, A-R16): one figure a tile, at the page title's size,
-// medium and tabular. A figure Atlas found (Grow or Save) wears its book's dot and word and its
-// book's colour, one tile a book and a currency, never added across currencies; its foot says
-// `in play` or `realized this month`, as the account does, and it opens What Atlas did. A balance
-// (`Owed to you`, `Due from you`, `Cash`, from areas ask 6 (V34)'s `finance.picture`) is ink, says
-// `as of <time>` and opens nothing. Hours are never money; no price of Atlas is ever shown.
+// Money shown as itself: one figure a tile, a book's figure in one currency or a balance.
 import type { ReactNode } from "react";
 import { preciseMoney } from "../../../../shared/money";
 import { BOOK, type Book, BookMark } from "../../../components/book-mark";
@@ -13,7 +8,6 @@ import type { AreaMoney } from "../area-money";
 import { FIGURE } from "./board-words";
 import { BoardTile } from "./Tile";
 
-/** What areas ask 6 (`finance.picture`) is asked to return (round 6's Now, kept). */
 export interface FinancePicture {
   owed_to_you: number;
   due_from_you: number;
@@ -23,7 +17,6 @@ export interface FinancePicture {
   as_of: number;
 }
 
-/** One figure tile: a book's figure in one currency, or a balance. */
 export type Figure =
   | { id: string; book: Book; cents: number; currency: string; realized: boolean }
   | { id: string; balance: "owed" | "due" | "cash"; cents: number; currency: string; asOf: number };
@@ -44,7 +37,6 @@ export function figuresOf(money: AreaMoney | null): Figure[] {
   );
 }
 
-/** The three balances from the money picture; none until it is sent. */
 export function balancesOf(picture: FinancePicture | null): Figure[] {
   if (!picture) return [];
   const asOf = picture.as_of;
@@ -89,7 +81,6 @@ export function FigureTile({ figure, onOpen }: { figure: Figure; onOpen?: () => 
     >
       <span className="flex size-full flex-col p-4">
         <span className="flex-none text-meta text-ink-3">{label}</span>
-        {/* One display step larger (V-R8); the figure's own text box is the drawn thing. */}
         <span className="mt-auto truncate">
           <span
             data-figure=""

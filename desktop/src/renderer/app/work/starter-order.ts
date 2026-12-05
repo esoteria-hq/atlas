@@ -1,24 +1,16 @@
-// The order of `Start something` (FIX-SPEC-AREAS A-R12): pinned (in the order pinned), then new,
-// then used (the newest result first), then table order; a starter that needs an app the user has
-// not connected comes last whatever else holds. "Used" is a start made from this page with it
-// (started-here.ts) or a document its skill wrote (`last made`). The documents' `skillId` arrives
-// with Builder B's mapping of `document.list`'s `skill_id` (api/engine-documents.ts); until then it
-// is read defensively and none is found. With areas ask 2 (V30) `can.list`'s `last_used_at` and
-// `pinned` replace these local reads.
+// The order of `Start something`: pinned, new, used, then table order; one needing an app last.
 import type { ArtifactView } from "../../../contract/generated";
 import type { DocSummary } from "../../api/documents";
 import { chatOf } from "../../api/published-files";
 import type { ListedStarter } from "./areas";
 import type { StartedHere } from "./started-here";
 
-/** A document as ordering reads it. */
 export interface MadeDoc {
   /** When Atlas wrote it (ISO). */
   at: string;
 }
 
-/** The skill that wrote `doc`, `bundled:<name>` or the bare name, as its name; null when the
- * document says none. */
+/** The skill that wrote `doc`, without its `bundled:` prefix; null when the document says none. */
 export function skillOfDoc(doc: object): string | null {
   const id: unknown = Reflect.get(doc, "skillId");
   if (typeof id !== "string" || !id) return null;
@@ -37,7 +29,6 @@ export function lastMadeAt(skill: string, documents: readonly (MadeDoc & object)
   return newest;
 }
 
-/** When the user last used `starter`: a start made with it here, or a document its skill wrote. */
 export function lastUsedAt(
   starter: Pick<ListedStarter, "id" | "skill">,
   started: readonly StartedHere[],
@@ -78,9 +69,6 @@ export function orderStarters<T extends ListedStarter>(
   });
 }
 
-/** What a start made the last time the user used it here (FIX-SPEC-VISUAL V-R5): the newest
- * document or published file whose chat a `started-here` record of this starter opened. A picture
- * leads its tile; a document leads with its first lines. */
 export type LastMade =
   | { kind: "picture"; file: { id: string; name: string; media_type: string }; at: number }
   | { kind: "lines"; lines: readonly string[]; at: number };

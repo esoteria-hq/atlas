@@ -1,8 +1,4 @@
-// Finance's board (FIX-SPEC-AREAS 6; RULINGS-AREAS S-9): money. `Under way`, then the money as
-// figures in their books' colours (and the three balances once `finance.picture` answers, areas
-// ask 6, V34), the money apps as their own marks (connect tiles lead when none is connected, so
-// the page needs no connect sentence), what was made, and the reads Finance's skills wrote. Round
-// 6's money app rows and its Now figures became the app and figure tiles.
+// Finance's board: money.
 import { useNavigator } from "../../../store/nav";
 import type { BoardProps } from "./board-data";
 import { AppTile } from "./AppTile";
@@ -22,7 +18,6 @@ export function FinanceBoard({ reads, shelves, offline, arrived }: BoardProps) {
         {(figure) => (
           <FigureTile
             figure={figure}
-            // Grow and Save open What Atlas did; a balance opens nothing.
             {...("book" in figure ? { onOpen: () => navigator.go("trail") } : {})}
           />
         )}

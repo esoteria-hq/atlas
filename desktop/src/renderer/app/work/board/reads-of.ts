@@ -1,12 +1,4 @@
-// An area's reads (FIX-SPEC-AREAS 6; RULINGS-AREAS S-10): the documents Atlas wrote in a chat
-// started on this area's page (or, on Sales, a campaign's chat), as `Lists` and `Made` are placed.
-// A document from a chat another area started is that area's alone, never shown twice. The third
-// rule, kept for areas ask 1 (V29): a document whose `skill_id` names a skill the area's own
-// starters rest on (`bundled:<skill>` or the bare name). A brief is never placed by its skill: it
-// is about a meeting or the day, not an area's work, and a write-up's skill is also Sales' "A call
-// written up". Today the engine sets a skill id only on briefs, so the rule feeds nothing yet.
-// Never by words in a title. Operations' meeting briefs for today are added by the board
-// (`board-data.ts`). Newest first; among documents written at the same moment, an unread one first.
+// An area's reads: the documents Atlas wrote in a chat started on this area's page.
 import type { DocSummary } from "../../../api/documents";
 import type { Area } from "../areas";
 
@@ -21,22 +13,18 @@ export function skillOf(skillId: string | undefined | null): string | null {
   return bare || null;
 }
 
-/** The skills `area`'s starters rest on. */
 export const skillsOf = (area: Pick<Area, "starters">): ReadonlySet<string> =>
   new Set(area.starters.map((starter) => starter.skill));
 
-/** Newest first, then unread first among equals. */
 export const newestUnreadFirst = (a: DocSummary, b: DocSummary) =>
   Date.parse(b.at) - Date.parse(a.at) || Number(a.readAt !== null) - Number(b.readAt !== null);
 
-/** Where the area's work was started: its own chats, and the chats every other area started. */
 export interface ChatsByArea {
   here: ReadonlySet<string>;
   elsewhere: ReadonlySet<string>;
 }
 
-/** Whether `doc` is this area's: from one of its chats; else, from no other area's chat and not a
- * brief, by the skill that wrote it. */
+/** From one of the area's chats; else, from no other area's chat and not a brief, by its skill. */
 export function isAreaRead(
   area: Pick<Area, "starters">,
   doc: Pick<DocSummary, "kind" | "session" | "skillId">,
