@@ -1,11 +1,11 @@
-// The Connectors page's sources the engine serves: its connectors and the rep's connections under
-// each (connector.list) as the page's tiles, with the last sign-in that didn't connect
+// The Connectors page's sources the engine serves: its connectors and the user's connections
+// under each (connector.list) as the page's tiles, with the last sign-in that didn't connect
 // (connection.list's sign_in_problem); a sign-in started by the engine (connection.start, given
-// what its drawer asks first: an app at the rep's own address, that address, and, while Atlas
-// runs on another computer, the port of main's sign-in relay), opened in the rep's
-// browser through the bridge (at the one host the engine named, for an app at the rep's own
-// address), or for a sign-in by a code to type on the provider's page (GitHub's) that code handed
-// to the drawer, and watched until it lands or comes back unconnected; a
+// what its drawer asks first: an app at the user's own address, that address, and, while Atlas
+// runs on another computer, the port of main's sign-in relay), opened in the user's browser
+// through the bridge (at the one host the engine named, for an app at the user's own address),
+// or for a sign-in by a code to type on the provider's page (GitHub's) that code handed to the
+// drawer, and watched until it lands or comes back unconnected; a
 // key the engine tests and keeps (connection.add_key) and the answers a connection asks for
 // (connection.update); a link for the rep's admin to sign in with instead (connection.invite);
 // the user's own app with a provider, for an Atlas with no app of Esoteria's there, saved or

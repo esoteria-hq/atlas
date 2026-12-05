@@ -269,7 +269,7 @@ export async function opensAsSignIn(
 }
 
 /** Open `url` in the default browser; refuses any page but a provider's sign-in (`own`: the app at
- * the rep's own address it is for, and the host the engine named). `relay` hears of a page it
+ * the user's own address it is for, and the host the engine named). `relay` hears of a page it
  * opens before the browser does, so its return can come back through the sign-in relay. */
 export async function openSignIn(
   url: string,

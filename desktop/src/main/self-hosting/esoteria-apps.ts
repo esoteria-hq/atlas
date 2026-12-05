@@ -1,8 +1,9 @@
 // The IDs of Esoteria's desktop apps for Google, Microsoft, Slack, Linear and GitHub this build
 // carries (esoteria-apps.json, which scripts/package-desktop.mjs writes from the release's
 // secrets), for the installer to keep in the profile's key file so the engine on this computer
-// signs in through them (docs/adr/2026-12-04-the-signed-mac-app-carries-esoterias-desktop-app-ids.md),
-// and offered to the Self-hosted Atlas the app connects to, which keeps those it holds none of
+// signs in through them
+// (docs/adr/2026-12-04-the-signed-mac-app-carries-esoterias-desktop-app-ids.md), and offered to
+// the Self-hosted Atlas the app connects to, which keeps those it holds none of
 // (docs/adr/2026-12-05-the-app-hands-a-sign-ins-return-on-to-atlas-on-another-computer.md).
 // Nothing here logs one.
 import { readFileSync } from "node:fs";
