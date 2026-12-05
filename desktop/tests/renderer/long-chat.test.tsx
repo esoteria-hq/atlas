@@ -308,4 +308,37 @@ describe("a long chat", () => {
       "Question 99 And Globex?",
     );
   });
+
+  it("keeps a message the user pressed in as they left it, however far the chat scrolls", async () => {
+    const card: ApprovalCard = {
+      ...structuredClone(PRICING_DRAFT),
+      id: "card-sent",
+      session_id: "acme",
+      status: "sent",
+      summary: "Email to dana@acme.com: Renewal terms",
+    };
+    const said = chat(100).map(([role, words]): Said =>
+      words === "Answer 98"
+        ? [
+            role,
+            words,
+            [
+              { kind: "approval", card },
+              { kind: "text", text: words },
+            ],
+          ]
+        : [role, words],
+    );
+    const { user } = await openLongChat(said, (engine) => engine.cards.set(card.id, card));
+    const answered = await message("Answer 98");
+    await user.click(within(answered).getByRole("button", { name: "Show the card" }));
+    const end = page().scrollTop;
+
+    await scrollToRead(0, "Question 0");
+    await scrollPageTo(end);
+
+    expect(
+      within(await message("Answer 98")).getByRole("button", { name: "Hide the card" }),
+    ).toHaveAttribute("aria-expanded", "true");
+  });
 });
