@@ -44,6 +44,13 @@ def kind_of_run(database: sqlite3.Connection, task_id: str) -> str | None:
     return str(row[0]) if row else None
 
 
+def meeting_title(database: sqlite3.Connection, identity: str) -> str | None:
+    """The name of the meeting the brief is about, as its title gives it; None for a morning brief
+    and one written without a meeting."""
+    row = database.execute("SELECT meeting_title FROM briefs WHERE id=?", (identity,)).fetchone()
+    return row[0] if row else None
+
+
 def title_by_headline(database: sqlite3.Connection, task_id: str, headline: str) -> None:
     """A meeting's brief keeps its meeting's name."""
     with transaction(database):

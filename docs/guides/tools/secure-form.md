@@ -58,8 +58,8 @@ withdrawing it) holds off a new one, for `DISMISS_HOLDS` (a day) or until the ro
 changes. A new card's own work is a task (trigger `event`, toolset `sign_in`: the browser,
 `ListVaultEntries`, `FillVaultLogin`, `RequestUserForm`, `RemapSecureFormFields`,
 `RequestTakeOver` and `ReportSignedIn`, all defined up front) waiting
-`login-card` (a stuck wait) until the user's Continue on the card, which `task.continue` keeps as
-the work's direction (`login_cards.CONTINUED`); it then opens the page (the address's plain form,
+`login-card` (a stuck wait) until the user's Continue on the card, which `task.continue` keeps on
+the card (`login_cards.continued`) and gives the work as its direction (`CONTINUED`); it then opens the page (the address's plain form,
 `web_origins.web_address`: origin and path only), fills the login the Vault holds for the site
 (`FillVaultLogin` goes ahead only after that Continue: `users_chat.user_is_there`; a page the login
 isn't saved for gets nothing typed and points at the Secure Form), else asks for the login with

@@ -36,9 +36,10 @@ with its page tools (`brief_execution.SOURCE_TOOLS`: a skill's `crm` and `wiki` 
 and a body that cites a page or source note by its path is kept with the page's name instead
 (`store/briefs.py`).
 Every document reads as one card (.scratch/home-today-output/issues/04): its `title` is a real
-heading and its `preview` the line under it. A brief's title drops the kind its card's top line
-says (`Post-meeting brief: Globex renewal call` lists as `Globex renewal call`; the stored title is
-kept, and one that is only its kind stays for the card to head by its day). A morning brief is
+heading and its `preview` the line under it. A meeting's brief lists by its meeting's name, kept
+apart from its kind (`briefs.meeting_title`): `Post-meeting brief: Globex renewal call` lists as
+`Globex renewal call`. Its whole title is still stored (`store/brief_titles.py`), as Atlas 0.1.10
+reads it, and one that is only its kind stays for the card to head by its day. A morning brief is
 titled by its headline, one line on what the day is about that its run gives in `SetBriefCategory`
 (`headline`, asked in `brief_execution.MORNING_HEADLINE`, kept by `briefs.title_by_headline`; refused for a
 meeting's brief, which keeps its meeting's name); one written before, or without it, is titled

@@ -132,7 +132,7 @@ def test_a_briefs_heading_drops_the_kind_its_top_line_already_says(
         "post",
         for_date="2026-11-04",
         at=MADE,
-        title="Post-meeting brief: Globex renewal call",
+        meeting_title="Globex renewal call",
         body="Globex wants the multi-year price in writing by Friday.",
     )
     morning = brief(

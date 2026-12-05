@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import Any
 
 from atlas.api import document_words
-from atlas.api.brief_execution import TITLES
 from atlas.api.contracts.briefs import Document, DocumentSummary
 from atlas.store import (
     brief_sources,
@@ -34,7 +33,7 @@ def listed(database: sqlite3.Connection, today: date, zone: tzinfo | None) -> li
         DocumentSummary.model_validate(
             {
                 **(summary := briefs.summary(doc)),
-                "title": _brief_heading(doc),
+                "title": _brief_heading(database, doc),
                 "preview": document_words.card_line(summary["preview"]),
                 **_sources(database, doc, zone, most=_LISTED_SOURCES),
             }
@@ -56,7 +55,7 @@ def find(database: sqlite3.Connection, identity: str, zone: tzinfo | None) -> Do
     if doc:
         return (
             Document.model_validate(
-                {**doc, "title": _brief_heading(doc), **_sources(database, doc, zone)}
+                {**doc, "title": _brief_heading(database, doc), **_sources(database, doc, zone)}
             )
             if doc["body"]
             else None
@@ -93,11 +92,8 @@ def _sources(
     }
 
 
-def _brief_heading(doc: dict[str, Any]) -> str:
-    title = str(doc["title"])
-    kind = TITLES.get(doc["kind"], "")
-    rest = title[len(kind) :].lstrip(" :") if kind and title.startswith(kind + ":") else ""
-    return rest or title
+def _brief_heading(database: sqlite3.Connection, doc: dict[str, Any]) -> str:
+    return briefs.meeting_title(database, doc["id"]) or str(doc["title"])
 
 
 def _kept_back(database: sqlite3.Connection, doc: dict[str, Any]) -> bool:

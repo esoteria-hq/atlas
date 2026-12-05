@@ -15,6 +15,7 @@ from atlas.harness.agent import Agent
 from atlas.skills.catalog import load
 from atlas.store import (
     brief_notes,
+    brief_titles,
     briefs,
     meetings,
     rolodex_people,
@@ -24,6 +25,7 @@ from atlas.store import (
     watched_stuck_cards,
     write_ups,
 )
+from atlas.store.brief_titles import TITLES
 from atlas.store.db import transaction
 from atlas.store.lifecycles import TASKS
 from atlas.tools import write_up_crm
@@ -34,7 +36,6 @@ SKILLS: dict[BriefKind, str] = {
     "pre": "meeting-brief",
     "post": "meeting-write-up",
 }
-TITLES = {"morning": "Morning brief", "pre": "Pre-meeting brief", "post": "Post-meeting brief"}
 NO_SPEECH = "No speech was captured in this recording, so there is nothing to write up."
 
 
@@ -423,12 +424,13 @@ def retain(
     skill: dict[str, Any],
 ) -> BriefRunResult:
     identity = uuid.uuid4().hex
-    title = TITLES[kind] + (": " + meeting["title"] if meeting else "")
+    meeting_title = meeting["title"] if meeting else None
+    title = brief_titles.title(kind, meeting_title)
     database.execute(
         (
             "INSERT INTO "
-            "briefs(id,kind,occurrence,meeting_id,starts_at,for_date,title,created_at,task_id,skill_id,skill_version)"
-            " VALUES(?,?,?,?,?,?,?,?,?,?,?)"
+            "briefs(id,kind,occurrence,meeting_id,starts_at,for_date,title,meeting_title,"
+            "created_at,task_id,skill_id,skill_version) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)"
         ),
         (
             identity,
@@ -438,6 +440,7 @@ def retain(
             meeting.get("start") if meeting else None,
             day,
             title,
+            meeting_title,
             now.timestamp(),
             task.id,
             skill["id"],
@@ -541,7 +544,7 @@ def context(
             if d["skill_id"] == skill["id"] and d["skill_version"] == skill["version"]
         ],
     }
-    title = TITLES[kind] + (": " + meeting["title"] if meeting else "")
+    title = brief_titles.title(kind, meeting["title"] if meeting else None)
     instruction = (
         BRIEF_INSTRUCTIONS
         + (MORNING_HEADLINE if kind == "morning" else "")
