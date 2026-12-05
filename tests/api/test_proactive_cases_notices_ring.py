@@ -1,8 +1,6 @@
-"""Proof suite, notices and when a card leaves (docs/guides/engine/proactive-work.md, "Notices for
-cards Atlas brought unasked" and "Every card leaves on its own"), which cards ring at all, and once.
-Each row is data: what Atlas brings, each through a Linear change's Wake-up on the whole engine, the
-clock's moves, and what a Device's claim, Home and What Atlas did then show
-(`tests/api/proactive_cases_notices.py`)."""
+"""Proof suite, notices and when a card leaves (docs/guides/engine/proactive-work.md, "Notices
+for cards Atlas brought unasked" and "Every card leaves on its own"), which cards ring at all,
+and once."""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -25,7 +23,6 @@ from tests.api.test_ws_linear import linear as linear
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI
 
-# Which cards ring at all, and once.
 RINGS = [
     Row("a-question-rings", (Card("a"), Claim(("a",)))),
     Row("a-stuck-card-rings", (Card("a", "stuck"), Claim(("a",)))),

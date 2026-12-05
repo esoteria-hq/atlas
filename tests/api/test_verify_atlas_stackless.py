@@ -1,9 +1,5 @@
 """The verify-atlas skill's Stackless fixture (`stackless-engine.py`) runs its scripted campaign
-through the engine as `up --fixture stackless` does: the user's ask gets the Quote card, and Pay
-and start carries the task on to find the companies, people and work emails the fixture's fake
-suppliers hold, then plan, write and launch, so the receipt counts what was found. The quote's
-turn ends on SendToUser (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md), so the
-paid run starts after that call's output."""
+through the engine as `up --fixture stackless` does."""
 
 import importlib.util
 import sys
@@ -27,7 +23,6 @@ ASK = "Find heads of sales at US Series A fintechs and email them"
 
 
 def stackless_engine() -> ModuleType:
-    """The fixture engine as a module, its `fixture_model` beside it importable."""
     specification = importlib.util.spec_from_file_location(
         "stackless_engine", SKILL / "stackless-engine.py"
     )
@@ -48,7 +43,6 @@ def engine() -> ModuleType:
 
 @pytest.fixture
 def stackless(engine: ModuleType, monkeypatch: pytest.MonkeyPatch) -> Any:
-    """The fixture's scripted model and fake suppliers; the Blitz key it sets is undone after."""
     monkeypatch.setenv(KEY_NAME, BLITZ_KEY)
     return engine.Fixture()
 

@@ -1,7 +1,5 @@
-"""A Comeback that failed, or was let go, before it showed the user anything leaves its chat as it
-was: no reply and no "Didn't finish" job, since nobody asked for that turn and its retry or the
-item's stuck card carries the failure; a click's wake that failed still shows
-(docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
+"""A Comeback that failed, or was let go, before it showed the user anything leaves its chat as
+it was."""
 
 from datetime import datetime
 from typing import Any
@@ -29,7 +27,6 @@ def clock() -> MovableClock:
 
 
 def _chat(rpc: Rpc, session: str) -> tuple[list[dict[str, Any]], list[tuple[str, str]]]:
-    """The chat as the desktop reads it: its history, and its job (each task's id and status)."""
     shown = rpc.call("session.history", {"session_id": session})["messages"]
     job = rpc.call("task.list", {"session_id": session, "latest": True})["tasks"]
     return shown, [(task["id"], task["status"]) for task in job]

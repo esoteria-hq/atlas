@@ -1,6 +1,5 @@
-"""What Atlas writes on its cards (heading, message, Grow/Save/Answer, an estimated worth, a stuck
-reason with its fix) and what the engine refuses of it: a fix it can't carry out, a result saying
-nothing waits while its work's approval waits, a heading the heading check refuses."""
+"""What Atlas writes on its cards (heading, message, Grow/Save/Answer, an estimated worth, a
+stuck reason with its fix) and what the engine refuses of it."""
 
 import json
 import time
@@ -39,8 +38,6 @@ def routine_run(rpc: Rpc, name: str = "Weekly prospects", *, trigger: Json | Non
 
 
 def checked_run(rpc: Rpc) -> str:
-    """A run of Atlas's own work, an Open item's check, whose stuck card is its own (a routine
-    the user set up shows as stuck on Routines instead)."""
     routine = rpc.call(
         "routine.save",
         {
@@ -54,7 +51,6 @@ def checked_run(rpc: Rpc) -> str:
 
 
 def one_off(clock: MovableClock) -> Json:
-    """A one-off check tomorrow: nothing runs again after a failed run of it, so it is shown."""
     return {"kind": "once", "at": clock().timestamp() + 86400}
 
 
@@ -217,7 +213,6 @@ def test_a_result_saying_nothing_waits_is_refused_while_its_approval_waits(
 def test_a_card_saying_something_posts_when_approved_is_refused_with_no_approval_card(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    # D2 proactivity-live-cross-thread: "It posts when you approve" with no comment card.
     told = {
         **RESULT,
         "intent": "prepared_action",
@@ -237,7 +232,6 @@ def test_a_card_saying_something_posts_when_approved_is_refused_with_no_approval
 def test_an_approval_card_says_where_it_came_from_and_a_chats_says_nothing(
     rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI, fake_google: FakeGoogle
 ) -> None:
-    """Its own about line, which holds while the work's result is set aside."""
     mailbox = "rep@acme.com"
     connect_google(rpc, browser, fake_google, mailbox)
     draft = {"account": mailbox, "to": ["priya@acme.com"], "subject": "Pilot", "body": "Hi."}
@@ -259,8 +253,6 @@ def test_an_approval_card_says_where_it_came_from_and_a_chats_says_nothing(
 def test_every_client_hears_a_waiting_approval_card_take_the_category_its_work_chose(
     rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI, fake_google: FakeGoogle
 ) -> None:
-    """The draft is announced before Atlas chooses the work's Grow, Save or Answer; once it
-    does, the open windows hear the draft again with it, not only a later approval.list."""
     mailbox = "rep@acme.com"
     connect_google(rpc, browser, fake_google, mailbox)
     fake_openai.reply(
@@ -310,8 +302,6 @@ def test_in_a_chat_the_answer_to_atlas_question_leaves_the_draft_sendable(
 
 
 def _own_work(rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock) -> None:
-    """Atlas's own work that may ask: an Open item's check, whose turn comes at `_check_runs`
-    (a first look at a new connection never asks). The replies it takes are scripted after."""
     from tests.api.test_open_items import (
         _tracked,  # pyright: ignore[reportPrivateUsage] - the other test's helper, reused
     )
@@ -351,7 +341,6 @@ def test_a_question_on_atlas_own_card_carries_what_happened_above_it(
         time.sleep(0.02)
     [work] = cards
     assert rpc.call("task.questions", {"task_id": work["id"]})["happened"] == happened
-    # It belongs to the question: the card's own words stay as Atlas last wrote them.
     assert (work["communication"], work["your_move"]) == (None, "")
     assert work["title"] == "Which tier should Priya's quote use?"
 
@@ -363,8 +352,6 @@ def test_a_question_asked_after_preparing_a_draft_waits_for_the_answer_beside_th
     fake_google: FakeGoogle,
     clock: MovableClock,
 ) -> None:
-    """Atlas's own work drafts an email, then asks: the work waits on the user's answer (its
-    question card), and the draft waits on Approvals as its own card. Neither hides the other."""
     from tests.api.model_calls import wait_calls
 
     mailbox = "rep@acme.com"

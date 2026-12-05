@@ -1,7 +1,4 @@
-"""A Comeback is one run on its Open item: it waits for a Wake-up at work on that item, and once
-that is done, a Comeback whose Next check moved meanwhile is let go and its chat shows nothing;
-one that ran ends its check as a check's Wake-up does
-(docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
+"""A Comeback is one run on its Open item."""
 
 from contextlib import closing
 
@@ -107,7 +104,6 @@ def test_a_silent_comebacks_end_says_it_told_the_user_nothing(
     config.save_rep_timezone("UTC")
     session, item = chat_with_item(fake_openai, rpc, at(9).timestamp())
     before = rpc.call("session.history", {"session_id": session})["messages"]
-    # Words alone are told once they reached nobody; words it still ends on stay its own.
     reminded = len(fake_openai.requests)
     fake_openai.reply(
         "Nothing new on either hotel; staying quiet.",

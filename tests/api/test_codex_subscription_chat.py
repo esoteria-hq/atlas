@@ -135,11 +135,9 @@ def test_codex_is_offered_atlass_tools_alone_with_every_tool_of_its_own_off(
     assert _switched_off(codex.argv) >= {"shell_tool", "unified_exec", "code_mode_host", "apps"}
     assert _switched_off(codex.argv) == set(codex_program.SWITCHED_OFF)
     assert 'web_search="disabled"' in codex.argv
-    # Nothing of Codex's own can run: read-only, nothing asked, nothing kept.
     assert (codex.thread["sandbox"], codex.thread["approvalPolicy"]) == ("read-only", "never")
     assert codex.thread["ephemeral"] is True
     assert codex.thread["cwd"] == str(codex.cwd)
-    # Its model is offered the tools as plain functions: no shell, code mode or search.
     assert codex.models is not None
     [model] = codex.models["models"]
     assert model["slug"] == codex_program.MODEL
@@ -267,7 +265,6 @@ def test_a_question_ends_codexs_turn_there(rpc: Rpc, fake_codex: FakeCodex) -> N
     events = rpc.submit(session, "Email Dana")
 
     [codex] = fake_codex.runs
-    # Codex's turn was interrupted at the question: no answer went back, no later step ran.
     assert codex.interrupted and codex.closed and codex.played == 0
     assert "call_ask" not in codex.answers
     assert not any("Never said" in json.dumps(event) for event in events)
@@ -378,7 +375,6 @@ def test_with_no_codex_installed_the_turn_never_starts(
 ) -> None:
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     monkeypatch.setenv("PATH", str(tmp_path / "empty"))
-    # This machine's own /usr/local/bin or /opt/homebrew/bin may hold a real one.
     monkeypatch.setattr(
         codex_subscription,
         "INSTALL_PLACES",

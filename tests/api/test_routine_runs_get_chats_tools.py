@@ -1,8 +1,7 @@
-"""A saved routine's run gets chat's tools, loaded the same way, minus the ones that need the user
-there at that moment, proposing a rule, reading a chat's work to repeat it and changing Rolodex
-pages, plus its own run controls; no routine is narrowed to the tools or accounts it listed when it
-was saved. An Open item's check still asks (docs/adr/2026-10-29-routine-runs-get-chats-tools.md,
-docs/adr/2026-10-30-only-the-users-own-runs-and-the-reading-write-rolodex-pages.md)."""
+"""A saved routine's run gets chat's tools, loaded the same way, minus the ones that need the
+user there at that moment, proposing a rule, reading a chat's work to repeat it and changing
+Rolodex pages, plus its own run controls; no routine is narrowed to the tools or accounts it
+listed when it was saved."""
 
 from contextlib import closing
 from typing import Any
@@ -25,8 +24,6 @@ from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 
 NEEDS_THE_USER = {
-    # A chat's one way to speak, and its Status line; a routine's run reports on Approvals
-    # instead.
     "SendToUser",
     "ReactToMessage",
     "SetStatus",
@@ -37,12 +34,9 @@ NEEDS_THE_USER = {
     "EnterSignInCode",
     "UsePasswordManager",
     "FillSentValue",
-    # Handing the user the Screen: the chat's, the main agent's; a run leaves a login
-    # card (docs/adr/2026-11-19-the-chat-hands-the-user-the-screen.md).
+    # The chat's own (docs/adr/2026-11-19-the-chat-hands-the-user-the-screen.md).
     "RequestTakeOver",
 }
-# Reading a chat's finished work, proposing a rule and saving a skill from the user's own words.
-# A standing check is added at the user's word in their chat, never by a routine's run.
 CHATS_OWN = {
     "ReadRoutineSource",
     "ProposeRuleChange",
@@ -50,13 +44,10 @@ CHATS_OWN = {
     "UpdateStandingChecks",
     "UpdateLessons",
     "UpdateSkill",
-    # When and how often Atlas writes first is the user's word in their own chat.
     "SetWritingFirst",
-    # Reading the user's Claude Code or Codex setup only when they ask in their chat
-    # (docs/adr/2026-11-12-atlas-reads-the-users-coding-tool-setup-after-its-card.md).
+    # Chat only (docs/adr/2026-11-12-atlas-reads-the-users-coding-tool-setup-after-its-card.md).
     "FetchConnectedActivity",
 }
-# Changing Rolodex pages: a routine run leaves a Rolodex note for the reading instead.
 ROLODEX_CHANGES = {"UpdateRolodex", "ListRolodexHistory"}
 RUN_CONTROLS = {"UpdateRoutineProgress", "PublishResultCard", "LeaveLoginCard"}
 
@@ -67,7 +58,6 @@ def app_options() -> dict[str, Any]:
 
 
 def offered(session_id: str) -> set[str]:
-    """Every tool the session's runs may use: those defined and those found through discovery."""
     with closing(connect()) as database:
         pinned = frozen_tools(database, session_id) + frozen_tool_catalog(database, session_id)
     return {tool["name"] for tool in pinned}
@@ -104,7 +94,6 @@ def test_a_routine_run_gets_chats_tools_but_those_that_need_the_user_there(
     fake_cloud_computer: FakeCloudComputer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # Everything chat may be offered: the cloud computer's tools and Atlas's paid service.
     monkeypatch.setenv(KEY_NAME, KEY)
     price_list()
     name_cloud_computer()

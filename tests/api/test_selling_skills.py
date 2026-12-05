@@ -1,6 +1,4 @@
-"""New selling and finance skills replace Atlas's (ticket 12 in .scratch/skills-upgrade/issues/):
-in a real run `business-finance` loads by name, and a replaced skill's old name, which an older
-chat, routine or personal skill may still give, points at the skill that replaced it."""
+"""New selling and finance skills replace Atlas's."""
 
 import json
 

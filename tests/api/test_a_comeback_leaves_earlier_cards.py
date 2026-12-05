@@ -1,7 +1,4 @@
-"""A Comeback in a chat whose earlier turn left a draft waiting leaves that card as it was: still
-waiting, the chat still marked as needing the user, decided in that chat, and Send still wakes
-Atlas there (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md, "It
-waits for a quiet chat": an undecided card doesn't hold a Comeback)."""
+"""A Comeback in a chat whose earlier turn left a draft waiting leaves that card as it was."""
 
 import json
 from contextlib import closing
@@ -34,7 +31,6 @@ def clock() -> MovableClock:
 
 
 def _item_of(session: str) -> str:
-    """The Open item the chat's turn opened."""
     with closing(connect()) as database:
         [(item,)] = database.execute(
             "SELECT i.id FROM open_items i JOIN tasks t ON t.id=i.check_continues_task_id "
@@ -45,7 +41,6 @@ def _item_of(session: str) -> str:
 
 
 def _pending(rpc: Rpc, card_id: str) -> dict[str, Any]:
-    """The card as Approvals lists it, but its valuation, which goes on by itself."""
     [card] = [c for c in rpc.call("approval.list", {})["cards"] if c["id"] == card_id]
     assert card["status"] == "pending"
     return {key: value for key, value in card.items() if key != "financial"}

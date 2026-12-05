@@ -1,7 +1,4 @@
-"""Accepted event routines own matching observations once under their saved scope: one routine owns
-a matching Slack change once, compatible routines with the same goal share one investigation, a
-routine can't start on a change in an app that never tells Atlas, and Atlas can save an exact-goal
-event continuation without a poll time."""
+"""Accepted event routines own matching observations once under their saved scope."""
 
 from datetime import timedelta
 
@@ -135,7 +132,6 @@ def test_compatible_same_goal_event_routines_share_one_investigation(
 ) -> None:
     account = warm(rpc, browser, fake_slack, fake_openai, clock)
     session = rpc.call("session.create")["session_id"]
-    # Atlas schedules the same goal twice, to different end dates: two routines, one goal.
     for days, name in ((2, "First invoice"), (3, "Second invoice")):
         creates(
             fake_openai,
@@ -166,7 +162,6 @@ def test_compatible_same_goal_event_routines_share_one_investigation(
         )
     )
     assert deliver(browser, clock, payload()).status_code == 202
-    # Two chats of three model calls each (the skill, the save, the reply) and one run.
     wait_calls(rpc, fake_openai, 9)
     cards = rpc.call("execution.list")["cards"]
     assert len(cards) == 1 and cards[0]["routine_id"] in {first["id"], second["id"]}

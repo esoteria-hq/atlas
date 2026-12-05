@@ -1,7 +1,5 @@
-"""Proof suite, sources: every way Microsoft Graph tells Atlas of a change, and every way a delivery
-is refused, kept once or held (docs/specs/2026-10-15-atlas-event-workflows.md). Each row is what is
-delivered, what Graph hears, the rows the Wake-up inbox keeps, how many Wake-ups ran and what the
-first was told."""
+"""Proof suite, sources: every way Microsoft Graph tells Atlas of a change, and every way a
+delivery is refused, kept once or held (docs/specs/2026-10-15-atlas-event-workflows.md)."""
 
 import pytest
 from fastapi.testclient import TestClient

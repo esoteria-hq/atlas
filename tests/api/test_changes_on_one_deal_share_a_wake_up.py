@@ -1,8 +1,5 @@
 """Changes on one deal that arrive before its Wake-up starts share that Wake-up
-(docs/adr/2026-11-15-one-run-per-open-item.md): a change on the thread, or on a source of the Open
-item, of a Wake-up still waiting to start joins it instead of starting a run of its own, and that
-Wake-up's Task note says every change that came with it. Before, three emails on one thread ran
-three Wake-ups one after another, the later ones finding nothing new."""
+(docs/adr/2026-11-15-one-run-per-open-item.md)."""
 
 import json
 from contextlib import closing
@@ -36,7 +33,6 @@ KICKOFF = "Kickoff for the pilot"
 
 
 def wake_ups(*threads: str) -> list[str]:
-    """The task each email on `threads` belongs to, oldest email first."""
     marks = ",".join("?" * len(threads))
     with closing(connect()) as database:
         return [

@@ -1,10 +1,5 @@
 """Every email the model reads says whether the receiving mail server confirmed who sent it (its
-sender_check), and the run's instructions say what that settles: a service's notice that passed
-for its own domain is the service's record, and one that failed or was never checked is not.
-Live, a Wake-up read DocuSign's "Completed" notice, dmarc=pass for docusign.net in its raw
-header, and still kept the draft promising the signed form "by Friday", calling the notice a
-possible lure because Dana had asked for the form a minute earlier (run
-2026-11-15-22-41-22-33155)."""
+sender_check), and the run's instructions say what that settles."""
 
 import json
 import time
@@ -98,7 +93,6 @@ def test_reading_a_thread_shows_each_messages_sender_check(
 
 
 def wake_up_request(fake_openai: FakeOpenAI, thread_id: str) -> dict[str, Any]:
-    """The first model request of the Wake-up the email in `thread_id` started."""
     deadline = time.monotonic() + HANG_GUARD
     while time.monotonic() < deadline:
         for request in list(fake_openai.requests):
@@ -137,8 +131,6 @@ def test_a_wake_up_reads_the_notices_sender_check_and_what_it_settles(
         [message] = preview["current_thread"]["messages"]
         assert message["sender_check"] == check, thread_id
         assert "authentication" not in message
-        # Said again under the change, where the run weighs it (live run
-        # 2026-11-16-06-42-51-95365 read the preview's check and argued it away).
         assert f"\nThe changed email's sender check: {check}." in trigger, thread_id
         instructions = str(request["instructions"])
         assert "whose sender_check passed for that service's own domain" in instructions

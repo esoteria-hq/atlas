@@ -1,9 +1,4 @@
-"""Every kind of run on the user's ChatGPT subscription, not only their chat: a routine's run, a
-Subagent and a Compose press each run their turn on Codex, with their own tools and prompt, every
-call through Atlas's one tool path, and each kind's own endings kept: a background run brings no
-card to the chat, a parent waits on its Subagent or reads its report, and a quantum whose steps
-are spent ends with the loop's closing call (a checkpoint, or a Subagent's report at its limit)
-(docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-chatgpt-subscription.md)."""
+"""Every kind of run on the user's ChatGPT subscription, not only their chat."""
 
 import time
 from pathlib import Path
@@ -37,7 +32,6 @@ def _reported(started: Started) -> bool:
 
 
 def _runs(fake_openai: FakeOpenAI) -> list[Json]:
-    """The run calls that went to the key: none, on the subscription."""
     return [body for body in fake_openai.requests if not is_side_call(body)]
 
 
@@ -97,7 +91,6 @@ def test_a_subagent_runs_on_codex_and_its_report_wakes_its_parent(
     ]
     parent, child, woken = fake_codex.runs
     assert _child(child) and "Research Acme" in child.prompt
-    # A Subagent talks to its parent, never the user, and starts none of its own.
     assert "SendToUser" in parent.tools and "SendToUser" not in child.tools
     assert "Task" not in child.tools
     assert REPORT in woken.prompt
@@ -116,7 +109,6 @@ def test_a_parent_on_codex_waits_for_its_subagent_inside_the_call(
 
     events = rpc.submit(session, "Find out when Acme renews")
 
-    # The Task call answered Codex only once the Subagent had finished, with its report.
     answered = str(fake_codex.runs[0].answers["call_task"]["contentItems"][0]["text"])
     assert '"status": "completed"' in answered and REPORT in answered
     assert events[-1]["payload"]["status"] == "complete"
@@ -124,8 +116,6 @@ def test_a_parent_on_codex_waits_for_its_subagent_inside_the_call(
 
 @pytest.fixture
 def short(isolated_home: Path) -> None:
-    """Quanta of three steps and a Subagent limit of four: the Subagent reaches it in its second
-    quantum, while Atlas itself never ends a quantum."""
     (isolated_home / "config.yaml").write_text(
         "model: chatgpt-subscription\n"
         "execution:\n  iterations: 3\n  subagent_calls: 4\n  check_in_calls: 40\n"
@@ -154,8 +144,6 @@ def test_a_subagent_on_codex_checkpoints_then_reports_at_its_limit(
     rpc.events_until_complete(session_id=session)
 
     first, second = [s for s in fake_codex.runs if _child(s)]
-    # Each quantum's Codex turn ends at its three steps, the fourth never run; the next reads
-    # the checkpoint.
     assert first.played == second.played == 3
     assert first.interrupted and len(first.answers) == 3
     assert "Checkpoint: three searches on Acme." in second.prompt

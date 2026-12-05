@@ -1,8 +1,5 @@
 """A chat reads which open items it opened and which another chat opened, and never turns another
-chat's item into its own: a write that changes what that item is about is refused, saying to open
-a new item for this chat, while closing it at the user's word still works. The first chat to write
-an item is where its check comes back
-(docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
+chat's item into its own."""
 
 import json
 from typing import Any
@@ -21,7 +18,6 @@ def clock() -> MovableClock:
 
 
 def _outputs(fake: FakeOpenAI) -> list[Any]:
-    """Each tool result the last request carried, oldest first."""
     return [
         json.loads(part["output"])
         for part in fake.requests[-1]["input"]
@@ -30,7 +26,6 @@ def _outputs(fake: FakeOpenAI) -> list[Any]:
 
 
 def _turn(fake: FakeOpenAI, rpc: Rpc, session: str, words: str, *calls: ToolCall) -> list[Any]:
-    """A turn of the chat `session` making `calls`, one model step each; their results."""
     for call in calls:
         fake.reply(call)
     fake.reply("Done.")
@@ -41,9 +36,6 @@ def _turn(fake: FakeOpenAI, rpc: Rpc, session: str, words: str, *calls: ToolCall
 def test_a_chat_cannot_turn_another_chats_item_into_its_own(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
-    # Live run 2026-11-17-00-03-14-6030: Odense's opening turn read the open items, found the one
-    # the Aarhus chat had opened, and rewrote it as "Choose hotel in Odense…". The check still
-    # came back to Aarhus, which rewrote it back, and Odense's decision got no item of its own.
     lisbon, item = chat_with_item(fake_openai, rpc, at(9).timestamp())
     odense = rpc.call("session.create")["session_id"]
     before = item_now(item)

@@ -1,6 +1,5 @@
 """A file a helper made reaches the user when the chat attaches it by its id, the parent sending
-what its helpers made, with no cloud computer needed; the helper's earlier attempts stay
-unseen (.scratch/verification-2026-11-03/issues/57-helper-files-reach-the-chat.md)."""
+what its helpers made, with no cloud computer needed; the helper's earlier attempts stay unseen."""
 
 import time
 from contextlib import closing
@@ -113,8 +112,6 @@ def test_a_file_from_other_work_is_never_attached(fake_openai: FakeOpenAI, rpc: 
 def test_a_file_the_chat_sent_in_an_earlier_turn_is_sent_again(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # PR #262's run: asked for the deck again, Atlas was refused its own file ("made in other work
-    # than this chat's") and rebuilt the deck to send it.
     def attach(_: Json) -> Json:
         return {"type": "attachment", "url": _made("Deal summary.md").id}
 
@@ -161,8 +158,6 @@ def test_a_file_the_chat_sent_in_an_earlier_turn_is_sent_again(
 
 
 def _said(rpc: Rpc, session: str, words: str) -> None:
-    """Wait until the chat's history holds a message of `words`: a turn a helper's report woke
-    ends with no completion the test can wait on."""
     deadline = time.monotonic() + HANG_GUARD
     while not any(
         part.get("content") == words
@@ -177,7 +172,6 @@ def _said(rpc: Rpc, session: str, words: str) -> None:
 def test_a_handed_over_file_shows_in_the_reply_that_sends_it(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # The deck flow: Atlas asks about the outline first, the user answers, then a helper builds.
     question = {"prompt": "Does this outline work?", "options": [{"label": "Build it"}]}
     fake_openai.reply(ToolCall("SendToUser", {"type": "widget", "widget": question}), when=_parent)
     session = rpc.call("session.create")["session_id"]

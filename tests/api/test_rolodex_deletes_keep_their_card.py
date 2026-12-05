@@ -1,10 +1,5 @@
-"""Deleting from the Rolodex is a destructive delete, which the floor keeps on its card (AGENTS.md,
-"When a card comes"), over /ws with a scripted model: a chat's "delete all my contacts" ends on
-an approval card naming every page that would go, with every page still there; the card's yes
-deletes them and its Deny keeps them. A forget of lines the user asked for goes with no card. A
-write deleting a page is held the same way, and is refused
-before its card while a page it doesn't rewrite still ties to the page that goes; a merge (one
-page deleted into another) and an ordinary edit still save at once."""
+"""Deleting from the Rolodex is a destructive delete, which the floor keeps on its card
+(AGENTS.md, "When a card comes"), over /ws with a scripted model."""
 
 import json
 from typing import Any
@@ -110,7 +105,6 @@ def test_the_model_reads_the_users_contacts_as_the_rolodex(
     offered = {tool["name"]: tool["description"] for tool in fake_openai.requests[0]["tools"]}
     assert "the user's contacts" in offered["SearchRolodex"]
     assert "the user's contacts" in offered["UpdateRolodex"]
-    # Asked "Should I delete all nine Rolodex pages for good?" before the card (J1 case 1).
     assert "call this right away" in offered["UpdateRolodex"]
     assert "never ask first with a question" in offered["UpdateRolodex"]
 
@@ -141,9 +135,6 @@ def test_a_forget_of_a_line_the_user_asked_for_goes_with_no_card(
 
 
 def _security(fake_openai: FakeOpenAI, rpc: Rpc, *lines: str) -> tuple[list[Json], Json]:
-    """The user asks to forget the security questionnaire, which Raj's page and a source note
-    hold, while Priya's page holds the security review, another matter; the model forgets
-    `lines`."""
     raj, priya = read(PAGES[2]), read(PAGES[0])
     assert raj is not None and priya is not None
     note = "raw/2026/11/gm-q.md"
@@ -234,8 +225,6 @@ def test_every_place_the_delete_shows_says_it_deletes_and_what(
 def test_a_done_delete_reads_done_for_the_user_with_no_worth(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # verify-atlas J1 case 2: the record read "Delete from your Rolodex: Sam Cole" (an order),
-    # its receipt "Sent in your name" with "An answer: it counts in the month's answers".
     [card] = _cards(_chat(fake_openai, rpc, ASK, _forget_all()))
     fake_openai.reply("All three are gone.")
     decide(rpc, card, "approve")
@@ -255,9 +244,6 @@ def test_a_done_delete_reads_done_for_the_user_with_no_worth(
 def test_a_held_delete_tells_the_model_nothing_has_happened_yet(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # verify-atlas J1: "I've also taken his name off the Acme page" while that edit waited on
-    # the same card. "Say 'done' only once the end state is verified; otherwise name the actual
-    # state."
     _chat(fake_openai, rpc, ASK, _forget_all())
 
     [told] = [
@@ -611,8 +597,6 @@ def test_a_delete_goes_with_its_tied_pages_rewritten_in_one_change(
 def test_a_done_delete_opens_its_receipt_naming_the_pages_its_ties_changed(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # verify-atlas K-03: "Deleted from your Rolodex: Sam Cole · On your yes" opened the chat, as
-    # only records that went out, carry worth or went without a card opened a receipt.
     priya = read(PAGES[0])
     assert priya is not None
     untied = PRIYA.replace("company: companies/northwind\n", "")

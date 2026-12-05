@@ -1,9 +1,4 @@
-"""A watch that ends is its Open item: asked in chat to watch a pull request through GitHub's mail,
-Atlas keeps the item, and no routine polls for it beside the item, whichever of the two the run
-saves first, on a schedule or on mail's events, with an end or without one; the item's news still
-wakes it. A recurring report the same turn asks for is saved beside it, a report on the item's own
-deal included
-(docs/adr/2026-11-15-a-due-next-check-starts-a-wake-up.md, `api/one_watch.py`)."""
+"""A watch that ends is its Open item."""
 
 import json
 from datetime import timedelta
@@ -40,15 +35,12 @@ app_options = test_automated_mail.app_options
 
 
 def _saved_routine(request: dict[str, Any]) -> str:
-    """The id of the routine an earlier UpdateRoutine call in this request's run saved."""
     for part in request["input"]:
         if part.get("type") == "function_call_output" and '"routine": {' in str(part["output"]):
             return str(json.loads(part["output"])["routine"]["id"])
     raise AssertionError("No routine was saved in this run.")
 
 
-# A mail event routine saved first is refused for Gmail not watching yet in this world, before
-# any item exists, so that case runs the item first only.
 @pytest.mark.parametrize(
     ("routine_first", "routine"),
     [
@@ -76,12 +68,6 @@ def test_a_pr_watched_through_its_mail_is_its_open_item_and_no_routine_polls_for
     routine_first: bool,
     routine: str,
 ) -> None:
-    # Live, the chat kept the PR's item and also saved a routine polling the mailbox for
-    # GitHub's mail every 30 minutes until mid-December, the item first (run
-    # 2026-11-15-18-21-08-71400) or the routine first (run 2026-11-15-19-02-32-67334), or a
-    # two-hourly one with no end at all (run 2026-11-15-19-58-14-51208), or waiting on GitHub's
-    # mail with no end (run 2026-11-16-06-12-59-75899): the item's sources already wake it on
-    # that mail, and its Next check is its timer.
     account = connected(rpc, browser, fake_google, fake_openai)
     decision_model.by_words = {
         "PR run failed: ci - One writer per stored desktop value": {
@@ -164,7 +150,6 @@ _REPORTS = {
         "description": "A pipeline summary every Monday at 9.",
         "schedule": "0 9 * * 1",
     },
-    # About the very deal the item follows up: a report, not a watch, though it names Acme.
     "same-deal": {
         "name": "Acme renewal status",
         "prompt": "Write me where the Acme renewal stands: the latest from Acme, the quote, and "
@@ -172,7 +157,6 @@ _REPORTS = {
         "description": "Where the Acme renewal stands, every Monday at 9.",
         "schedule": "0 9 * * 1",
     },
-    # A watch, but of another deal: it repeats nothing of the Acme item.
     "other-deal-watch": {
         "name": "Globex reply watch",
         "prompt": "Look whether Globex has answered our demo offer and tell me when they have.",
@@ -187,9 +171,6 @@ _REPORTS = {
 def test_a_recurring_report_asked_for_beside_an_open_item_is_saved(
     rpc: Rpc, fake_openai: FakeOpenAI, routine_first: bool, about: str
 ) -> None:
-    # One chat turn asks for both: the follow-up is an Open item, and the Monday report is a
-    # routine the user asked for. Live, "send me where Acme stands every Monday" beside the Acme
-    # item was refused for naming Acme.
     follow_up = "Follow up with Acme on the renewal quote"
     item = ToolCall(
         "UpdateOpenItems",

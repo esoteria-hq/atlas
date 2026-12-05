@@ -1,7 +1,4 @@
-"""A Mac tool macOS keeps Atlas out of waits for the user's permission: its step says
-"Waiting for permission on <Mac>" (the card's Open settings), Atlas asks
-the Mac again now and then, and the call carries on once it is allowed, or tells the model the
-Mac "has not granted" it (`.scratch/chat-cards/issues/12-mac-cards.md`)."""
+"""A Mac tool macOS keeps Atlas out of waits for the user's permission."""
 
 from typing import Any
 
@@ -14,8 +11,7 @@ from tests.api.fake_mac import mac_on_the_line, start_run, tool_output
 from tests.api.rpc import Rpc
 from tests.fakes.fake_openai import FakeOpenAI, Hold
 
-# Observed through the step events a run without SendToUser streams; a chat's own run never
-# sends them (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 

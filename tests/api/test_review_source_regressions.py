@@ -45,7 +45,6 @@ def test_whole_drive_coverage_accepts_an_exact_file_change_routine(
         "GET", "www.googleapis.com", "/drive/v3/changes", {"changes": [], "newStartPageToken": "1"}
     )
     account = google_configured(rpc, browser, fake_google, fake_openai, "drive", ["my-drive"])
-    # Google tells Atlas of the drive's changes: its binding has a callback and a live channel.
     bound = paths.credentials_dir() / ("google-event-" + GOOGLE_ROUTE + ".json")
     binding = json.loads(bound.read_text())
     binding["callback_url"] = "https://atlas.example.com/events/google/" + GOOGLE_ROUTE

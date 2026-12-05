@@ -1,8 +1,5 @@
 """A Rolodex reading's changes are held apart from the Rolodex until a check run confirms them
-against their sources, then land together (.scratch/rolodex-wiki/spec.md, Checking a reading):
-a chat meanwhile sees none of them, the check works in the reading's held copy, what it removes
-never reaches a page, a reading stopped at its limit is checked too, and a check its limit can't
-pay for lets the changes land unchecked, saying so in log.md."""
+against their sources, then land together."""
 
 import threading
 from contextlib import closing
@@ -255,7 +252,6 @@ def test_a_reading_that_changed_no_page_lands_with_no_check(
 def _priya_changed_meanwhile(
     rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, fake_openai: FakeOpenAI
 ) -> None:
-    """A first fill rewrites Priya's page while the user changes the same line of it."""
     write([Change(P, PRIYA_PAGE)], by="user", why="before the reading")
     mail_from_priya(fake_google)
     meanwhile = Hold()

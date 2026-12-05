@@ -72,9 +72,6 @@ def _titles(events: list[EventParams] | None) -> list[tuple[int, str]]:
 def test_a_database_held_by_another_process_delays_events_in_order_and_never_raises(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Reserving numbers writes to the profile's database, which another process (the worker, a
-    deploy's copy) may hold past the wait: publishing in the middle of a run never raises for it.
-    Events go out on the numbers already reserved, then wait, in order, until more can be."""
     monkeypatch.setattr(event_numbers, "RESERVED_AHEAD", 4)
     monkeypatch.setattr(live_sessions, "RESERVE_AGAIN_AFTER", 0.05)
 
@@ -99,12 +96,10 @@ def test_a_database_held_by_another_process_delays_events_in_order_and_never_rai
 
     assert while_held == list(enumerate(TITLES[:4], start=1))
     assert after == list(enumerate(TITLES, start=1))
-    assert restarted_from >= 7  # a crash now never numbers back over what went out
+    assert restarted_from >= 7
 
 
 def test_closing_a_dropped_sessions_numbering_while_the_database_is_held_never_raises() -> None:
-    """A publish past the replay buffers' bytes drops an idle session, which writes where its
-    numbering stopped; a database held past the wait leaves the reservation instead."""
     with closing(connect()) as database:
         database.execute("PRAGMA busy_timeout=20")
         sessions = LiveSessions(numbers=StoredEventNumbers(database))
@@ -115,7 +110,7 @@ def test_closing_a_dropped_sessions_numbering_while_the_database_is_held_never_r
         sessions.buffers = replace(sessions.buffers, replay_total_bytes=held)
         with closing(sqlite3.connect(paths.database(), isolation_level=None)) as other:
             other.execute("BEGIN IMMEDIATE")
-            globex.publish(SessionTitlePayload(title="Globex renewal"))  # drops Acme's
+            globex.publish(SessionTitlePayload(title="Globex renewal"))
             other.execute("ROLLBACK")
 
         reopened = LiveSessions(numbers=StoredEventNumbers(database)).open("acme")

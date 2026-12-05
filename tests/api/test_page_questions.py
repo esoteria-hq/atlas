@@ -1,6 +1,4 @@
-"""What the model reads with a question on a page (page.ask, meeting.ask): one shared set of
-instructions with the line for that kind of page, and the page's contents headed with the kind,
-when it was read and what was cut for length, then the user's question."""
+"""What the model reads with a question on a page (page.ask, meeting.ask)."""
 
 import uuid
 from contextlib import closing
@@ -18,15 +16,12 @@ from tests.fakes.fake_openai import FakeOpenAI, conversation, prompt_sent
 
 type Json = dict[str, Any]
 
-# A line only each kind's instructions carry.
 PERSON = "This is a page of the user's Rolodex"
 DOCUMENT = "This is a document Atlas wrote for the user."
 MEETING = "where they differ, go by the transcript"
 
 
 def _asked(fake_openai: FakeOpenAI) -> tuple[str, str]:
-    """The instructions the page's question was sent with, and the question as the model read
-    it."""
     request = fake_openai.requests[-1]
     said = [item for item in conversation(request) if item.get("role") == "user"]
     return str(prompt_sent(request)), str(said[-1]["content"])
@@ -84,7 +79,6 @@ def test_a_question_on_a_rolodex_page_carries_the_rolodex_line_and_when_the_page
     instructions, read = _asked(fake_openai)
     assert PERSON in instructions
     assert DOCUMENT not in instructions and MEETING not in instructions
-    # Follow-ups may go further; the main instructions already set where to look.
     assert "Stay on this page's subject unless the user moves on." in instructions
     assert "Keep the conversation on this page" not in instructions
     assert "(mail, calendar, CRM, documents)" not in instructions

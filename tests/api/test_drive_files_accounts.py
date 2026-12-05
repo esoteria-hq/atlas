@@ -1,8 +1,4 @@
-"""Which drive a Drive file goes to, and when it can't go: the first connected drive that lets
-Atlas save there, unless the request names one; a connection that needs reconnecting, none
-connected, a file too big or one the drive refuses leave a chat file, the published file
-recording why, the tool result saying so and, for a broken connection, a Connect card, the work
-carrying on (.scratch/drive-files/issues/04-which-account-and-failed-placement.md)."""
+"""Which drive a Drive file goes to, and when it can't go."""
 
 import base64
 from typing import Any
@@ -19,7 +15,6 @@ from tests.fakes.fake_microsoft import FakeMicrosoft
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.fakes.google_data import GOOGLE_SHEET
 
-# Made files are looked at before they may go to the drive.
 pytestmark = pytest.mark.usefixtures("pages_look_fine")
 
 GOOGLE_REP = "rep@example.com"
@@ -140,7 +135,6 @@ def test_a_connection_that_needs_reconnecting_leaves_a_chat_file_and_a_connect_c
     [card] = rpc.call("connect_card.list", {"session_id": session_id})["cards"]
     assert (card["connector"], card["state"]) == ("google", "waiting")
     assert result["connect_card"] == card["id"]
-    # The model is told the card it made and its id, as every card's tool says it.
     assert result["card"] == f"Reconnecting Google is now a card in the chat (id: {card['id']})."
     assert [e["payload"]["card"]["id"] for e in events if e["type"] == "connect.card"] == [
         card["id"]
@@ -149,7 +143,6 @@ def test_a_connection_that_needs_reconnecting_leaves_a_chat_file_and_a_connect_c
     assert (file["drive_file"], file["drive_problem"]) == (None, "needs_reconnect")
     made = rpc.call("artifact.read", {"id": file["id"]})["data"]
     assert base64.b64decode(made).startswith(b"PK")
-    # The work isn't held: the run went on to its answer.
     assert events[-1]["payload"]["text"].startswith("It's here in the chat")
 
 
@@ -179,7 +172,6 @@ def test_a_file_too_big_for_the_drive_stays_a_chat_file_with_a_plain_reason(
     fake_google: FakeGoogle,
 ) -> None:
     connect_google(rpc, browser, fake_google, GOOGLE_REP)
-    # Drive converts spreadsheets up to a size; here, one smaller than this workbook.
     monkeypatch.setitem(google.MOST_CONVERTED, "spreadsheet", 1000)
 
     called = run_tool(fake_openai, rpc, "WriteDocument", PIPELINE)

@@ -1,15 +1,12 @@
 """Mail no person wrote to the user (a CI run, a bot's report, a no-reply sender) leaves Atlas
-asleep unless the user asked Atlas to watch that thing or it is surely about a buyer or the user's
-money, while a person's email still wakes it; the stop is asked only of email and chat, so a
-calendar or CRM change still wakes Atlas; a machine's routine report on an open item (a passed
+asleep unless the user asked Atlas to watch that thing or it is surely about a buyer or the
+user's money, while a person's email still wakes it; the stop is asked only of email and chat, so
+a calendar or CRM change still wakes Atlas; a machine's routine report on an open item (a passed
 check) holds nothing to act on, unless the item is one the user asked Atlas to watch, while one
 surely about a buyer (a signed contract) doesn't; the mail's own marks of a list or a machine
 reach the Decision model; and the merge email of a pull request Atlas tracks wakes it to end the
 tracking (docs/adr/2026-11-11-automated-mail-wakes-atlas-only-when-asked.md,
-docs/adr/2026-11-18-what-the-user-asked-atlas-to-watch-always-wakes-it.md). The scores are the
-shape the live server's Decision model gave this mail (2026-11-09): CI failures scored "problem"
-about 0.85, "money" about 0.38 (at most 0.55) and "buyer" at most 0.22, and merge emails "nothing
-new" about 0.71."""
+docs/adr/2026-11-18-what-the-user-asked-atlas-to-watch-always-wakes-it.md)."""
 
 import json
 import time
@@ -39,7 +36,6 @@ from tests.waits import HANG_GUARD
 
 ME = "sam@acme.com"
 REPO = "acme/storefront"
-# What GitHub's notification mail carries: a list of its own, and a way off it.
 GITHUB = {
     "List-ID": f"{REPO} <storefront.acme.github.com>",
     "List-Unsubscribe": "<https://github.com/notifications/unsubscribe/AAB7>",
@@ -85,7 +81,6 @@ MERGED = Mail(
     to=f'"{REPO}" <storefront@noreply.github.com>',
     headers={**GITHUB, "X-GitHub-Reason": "state_change"},
 )
-# What a salesperson's tools send on their own, about a buyer or the user's money.
 LEAD_FORM = Mail(
     "lead-form",
     sender="HubSpot <noreply@notifications.hubspot.com>",
@@ -135,7 +130,6 @@ CHECK_PASSED = Mail(
     to=f'"{REPO}" <storefront@noreply.github.com>',
     headers={**GITHUB, "X-GitHub-Reason": "ci_activity"},
 )
-# CI mail as the live Decision model scored it, with the stop question it now also answers.
 CI_SCORES = {
     "open_item": 0.53,
     "ask_or_promise": 0.63,
@@ -189,8 +183,6 @@ def decided(decision_model: FakeTypeSafe, count: int) -> None:
 
 
 def outcome(subject: str) -> str:
-    """ "woke" once the email with this subject started a Wake-up, else why it was left asleep;
-    it waits while the email is decided but not yet admitted or dropped."""
     deadline = time.monotonic() + HANG_GUARD
     while time.monotonic() < deadline:
         with closing(connect()) as database:
@@ -206,8 +198,6 @@ def outcome(subject: str) -> str:
 
 
 def asked_by_the_user(goal: str, text: str, said: str | None = None) -> str:
-    """An open item the user asked Atlas to follow, from their own chat, by its id: the chat said
-    `said` (else `text`), and Atlas kept the item as `text`."""
     from atlas.store import open_items
 
     now = time.time()
@@ -251,7 +241,6 @@ def test_ci_bot_and_no_reply_mail_leave_atlas_asleep_while_a_persons_email_wakes
     decision_model: FakeTypeSafe,
 ) -> None:
     account = connected(rpc, browser, fake_google, fake_openai)
-    # Atlas's own item from an earlier CI email: the one that kept every later CI email awake.
     an_open_item("pr-248-ci", "PR #248 (one-writer-per-stored-desktop-value): get its CI green")
     decision_model.by_words = {
         "notifications@github.com": CI_SCORES,
@@ -281,9 +270,6 @@ def test_a_service_saying_its_own_ci_sent_the_mail_settles_that_no_person_wrote_
     clock: MovableClock,
     decision_model: FakeTypeSafe,
 ) -> None:
-    # Live 2026-11-16 (evals/noise): the Decision model scored GitHub's CI mail "automated"
-    # 0.29-0.80, so an unwatched failure woke Atlas 4 times in 10 and a passed check on a
-    # watched PR read as a person's mail about the item. GitHub says it sent it for CI activity.
     account = connected(rpc, browser, fake_google, fake_openai)
     decision_model.by_words = {
         "notifications@github.com": {"problem": 0.9, "automated": 0.55, "asked_to_watch": 0.04}
@@ -300,8 +286,6 @@ def test_a_service_saying_its_own_ci_sent_the_mail_settles_that_no_person_wrote_
 
 
 def test_another_failed_run_of_a_watched_pr_is_not_asked_as_nothing_new() -> None:
-    # Live, the stand-in held a new commit's CI failure as "nothing new" 0.80 because the PR's
-    # item had already told the user of an earlier failure (run 2026-11-11-11-28-08-50670).
     from atlas.integrations.typesafe import Noul
 
     asked = ambient_decision.questions("mail.changed", [])["nothing_new"]
@@ -401,10 +385,6 @@ def test_the_next_failed_run_of_a_pr_watched_through_its_mail_wakes_atlas(
     clock: MovableClock,
     decision_model: FakeTypeSafe,
 ) -> None:
-    # With GitHub not connectable, a PR's CI reaches Atlas only as GitHub's mail, each run's email
-    # on a thread of its own naming the PR by its title in its subject alone. Live, the next red
-    # run of the PR the user asked to watch stayed asleep (asked_to_watch 0.10, run
-    # 2026-11-15-00-00-34-6419): the Decision model read the email without its subject.
     from tests.fakes.fake_openai import ToolCall
 
     account = connected(rpc, browser, fake_google, fake_openai)
@@ -447,7 +427,6 @@ def test_leads_signed_contracts_bookings_and_customer_payment_failures_still_wak
     decision_model.by_words = {
         "notifications@github.com": {**CI_SCORES, "money": 0.55, "buyer": 0.22},
         "hubspot.com": {"buyer": 0.92, "ask_or_promise": 0.6, "automated": 0.96},
-        # A signed contract no item tracks, as the live stand-in scored DocuSign's.
         "docusign.net": {"buyer": 0.98, "money": 0.1, "automated": 0.99, "nothing_to_act_on": 0.8},
         "pandadoc.net": {"buyer": 0.95, "money": 0.2, "automated": 0.98, "nothing_to_act_on": 0.85},
         "calendly.com": {"date": 0.95, "buyer": 0.88, "automated": 0.96},
@@ -475,11 +454,7 @@ def test_a_check_passed_email_about_a_pr_the_user_asked_to_watch_in_chat_wakes_a
     clock: MovableClock,
     decision_model: FakeTypeSafe,
 ) -> None:
-    # Atlas, not the Decision model, decides whether a passed check on what the user asked it to
-    # watch is worth telling them.
     account = connected(rpc, browser, fake_google, fake_openai)
-    # Jev's scores for a passed check on a PR the user follows to hear of its failures: its stops
-    # would leave it asleep, but it is about what the user asked Atlas to watch.
     decision_model.item = asked_by_the_user(
         "watch-pr-248", "Watch PR #248's CI for me: tell me when it fails, until it merges."
     )
@@ -532,8 +507,6 @@ def test_an_item_atlas_opened_from_a_wake_up_is_not_marked_as_the_users(
 
 
 def an_item_on(text: str, *threads: str) -> Any:
-    """UpdateOpenItems's call adding an item whose Sources name these email threads, as the live
-    model wrote them (kind · account · thread id)."""
     from tests.api.open_item_writes import file_call
 
     return file_call(
@@ -571,9 +544,6 @@ def test_a_wake_up_opens_no_item_on_mail_no_person_wrote_that_was_left_asleep(
     clock: MovableClock,
     decision_model: FakeTypeSafe,
 ) -> None:
-    # Live, the watched PR's merge email woke Atlas, and that Wake-up opened "main red after #512
-    # merged, documents.keep erroring in prod" on the Sentry alert the stop had dropped, beside
-    # the PR's own threads (runs 2026-11-11-11-09-33-19497, 2026-11-11-11-59-48-10869).
     from tests.fakes.fake_openai import ToolCall
 
     account = connected(rpc, browser, fake_google, fake_openai)

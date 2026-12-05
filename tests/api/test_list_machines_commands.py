@@ -1,7 +1,4 @@
-"""What ListMachines tells the model of Commands: Shell's machineId runs only on a Mac with
-Commands switched on, so the words that Shell needs Commands come only where a Mac is listed, or
-say it is a Mac's (live DeepSeek run on a Self-hosted Atlas on Linux told the user browser history
-"needs Commands switched on for that computer", where Linux has no Commands)."""
+"""What ListMachines tells the model of Commands."""
 
 import re
 
@@ -22,7 +19,6 @@ _MAC_ALONE = (
 
 
 def _claims_without_a_mac(words: str) -> list[str]:
-    """Each clause of `words` that says Shell needs Commands and names no Mac."""
     return [
         clause
         for clause in re.split(r"[.:]\s", words)
@@ -46,7 +42,6 @@ def test_on_linux_alone_the_message_says_nothing_of_commands(
 
 
 def _shell_without_a_mac(words: str) -> list[str]:
-    """Each clause of `words` that tells of Shell and names no Mac."""
     return [
         clause
         for clause in re.split(r"[.:;]\s", words)
@@ -72,8 +67,6 @@ def test_a_mac_beside_the_engines_own_device_still_needs_commands_for_shell(
 def test_a_windows_pc_with_commands_beside_a_mac_is_never_offered_shell(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    # Live 2026-12-04 (run 2026-12-04-13-02-42-3361040) DeepSeek passed the PC's machineId to
-    # Shell when this said "Shell needs Commands switched on there" beside a PC with Commands on.
     with (
         mac_on_the_line(client, "mac_files"),
         mac_on_the_line(client, "mac_commands", device_id="pc-1", name="PC", platform="windows"),
@@ -102,8 +95,6 @@ def test_a_computer_that_is_no_mac_is_never_told_shell_needs_commands(
 
 
 def _read_needs_files(words: str) -> bool:
-    """Whether `words` say Read needs Files in a clause of its own, said of any computer, never of
-    a Mac alone."""
     read = [
         clause
         for clause in re.split(r"[.;]\s", words)

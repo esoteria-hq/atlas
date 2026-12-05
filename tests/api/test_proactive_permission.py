@@ -1,4 +1,4 @@
-"""Work Atlas starts itself waits for the rep's click on every external effect it prepares."""
+"""Work Atlas starts itself waits for the user's click on every external effect it prepares."""
 
 import time
 from typing import Any
@@ -137,7 +137,6 @@ def test_a_connection_review_reads_a_web_page_without_asking_the_user(
     )
     fake_openai.reply("Read the current pricing page privately.")
     connect_google(rpc, browser, fake_google, "rep@acme.com")
-    # The page is fetched before its result is stored, so wait for the result itself.
     deadline = time.monotonic() + HANG_GUARD
     while True:
         try:

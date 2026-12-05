@@ -1,6 +1,4 @@
-"""A recalculated copy is not the saved workbook: an inspection doesn't certify one as it, a
-conversion returns a genuinely calculated copy and keeps the source, and a conversion never runs a
-spreadsheet source that wasn't validated."""
+"""A recalculated copy is not the saved workbook."""
 
 import base64
 import io

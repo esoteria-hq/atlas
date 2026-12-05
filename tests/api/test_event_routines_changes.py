@@ -1,7 +1,4 @@
-"""An event routine's owner when workflows conflict or change: conflicting workflows ask one card,
-whose choices stay unique and answerable across pages, then start only the scope chosen; a retained
-owner never becomes ambient work after its workflow changes, an edit fences a workflow already
-investigating, and a stopped workflow releases later events to Atlas."""
+"""An event routine's owner when workflows conflict or change."""
 
 import pytest
 from fastapi.testclient import TestClient

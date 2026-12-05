@@ -1,8 +1,4 @@
-"""The Mac route through the engine: a Mac's traffic line (`/mac-route`, the user's own token,
-through the gateway) is joined to its cloud computer's tunnel endpoint while that machine is
-awake, and the relay passes every message both ways unread. A sleeping cloud computer is never
-woken for the route alone: the route attaches when work next wakes it. The relay pings both ends
-every minute, which keeps a quiet route open, and ends a route whose end stops answering."""
+"""The Mac route through the engine."""
 
 from typing import Any
 
@@ -20,7 +16,6 @@ from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.fake_tunnel_endpoint import PING, PONG, FakeTunnelEndpoint
 
-# Not tunnel frames: the relay never reads what it carries.
 FROM_THE_CLOUD = b"\x01\x00\x00\x00\x01\x01\xbb\x0bexample.com"
 FROM_THE_MAC = b"\xff anything at all \x00"
 
@@ -30,9 +25,7 @@ def tunnel() -> FakeTunnelEndpoint:
     return FakeTunnelEndpoint()
 
 
-# A minute between pings becomes a moment, with time to answer each.
 QUICK_PINGS = MacRouteTiming(ping_every=0.02, answer_within=5.0)
-# An end that doesn't answer within a moment is gone.
 IMPATIENT = MacRouteTiming(ping_every=0.02, answer_within=0.2)
 
 
@@ -47,8 +40,6 @@ def app_options(tunnel: FakeTunnelEndpoint, timing: MacRouteTiming) -> dict[str,
 
 
 def answer_pings(mac: WebSocketTestSession, rounds: int) -> None:
-    """Answers the relay's pings as the Mac's traffic line does, until `rounds` have come. The
-    cloud computer's pongs reach the Mac too, passed on unread, and need nothing."""
     pinged = 0
     while pinged < rounds:
         message = mac.receive_bytes()
@@ -176,7 +167,6 @@ def test_after_its_line_drops_the_macs_next_line_attaches_at_once(
         tunnel.wait_until_attached()
     tunnel.wait_until_detached()
 
-    # The engine restarting or the server deploying drops the line; the Mac dials again.
     with client.websocket_connect("/mac-route") as mac:
         tunnel.wait_until_attached()
         tunnel.sends(FROM_THE_CLOUD)
@@ -238,7 +228,6 @@ def test_a_route_with_no_traffic_for_ten_minutes_of_pings_is_still_open(
         tunnel.sends(FROM_THE_CLOUD)
         assert next_not_pong(mac) == FROM_THE_CLOUD
         assert tunnel.pings >= 10
-        # The Mac's pongs reach the cloud computer like any message, which needs nothing more.
         assert any(data.startswith(PONG) for data in tunnel.received)
 
 

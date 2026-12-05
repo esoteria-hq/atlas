@@ -1,7 +1,7 @@
-"""Proof suite, briefs (.scratch/one-inbox/issues/04-proactivity-proof-suite.md): the morning brief
-is written at its time on the user's clock into Documents, within its two-hour window; a window
-Atlas waited for and missed is one stuck card; a pre-meeting brief comes an hour before an
-accepted meeting and a day before a first meeting with someone outside."""
+"""Proof suite, briefs: the morning brief is written at its time on the user's clock into
+Documents, within its two-hour window; a window Atlas waited for and missed is one stuck card; a
+pre-meeting brief comes an hour before an accepted meeting and a day before a first meeting with
+someone outside."""
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -37,20 +37,13 @@ def app_options(decision_model: FakeTypeSafe) -> dict[str, Any]:
     return {"observe_sources": True, "decider": decision_model, "run_briefs": True}
 
 
-# Briefs: when they are written and where they land.
-
-
 @dataclass(frozen=True)
 class Morning:
     id: str
     zone: str
-    # The user's morning time; None keeps the default, 06:00.
     time: str | None
-    # The clock's moves, each with how many briefs Documents holds once the engine has seen it.
     moves: tuple[tuple[datetime, int], ...]
-    # The local date of each brief written, in Documents.
     written: tuple[str, ...]
-    # Whether a stuck card says the window was missed.
     missed: bool = False
     off: bool = False
     xfail: str = ""
@@ -191,10 +184,8 @@ def test_the_morning_brief_is_written_at_its_time_into_documents(
 @dataclass(frozen=True)
 class PreMeeting:
     id: str
-    # Who comes besides the user, and the user's answer to the invite ("" when they organize it).
     others: tuple[str, ...]
     answer: str
-    # How long before the meeting the clock moves to, in minutes; a brief is expected or not.
     before: tuple[int, ...]
     written: bool
     all_day: bool = False

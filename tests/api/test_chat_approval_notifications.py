@@ -1,5 +1,5 @@
-"""A chat's approval card notifies like any card waiting for the rep's yes, so a chat in the
-background is never silent; while that chat is in front of the rep in a focused window (the
+"""A chat's approval card notifies like any card waiting for the user's yes, so a chat in the
+background is never silent; while that chat is in front of the user in a focused window (the
 Device claims with it as `viewing_session_id`) it tells them nothing."""
 
 import json

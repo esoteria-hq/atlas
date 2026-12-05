@@ -1,8 +1,4 @@
-"""Proof suite, the Wake-up's work: what a Wake-up an email started does with Open items and cards,
-end to end (docs/guides/engine/proactive-work.md, docs/adr/2026-11-01-an-open-item-has-one-card.md):
-news joins an item's card, a draft waits on the user unless an Allow rule covers it, and the run
-is told to act ahead and ask only for what only the user has. The rows:
-tests/api/proactive_cases_work_rows.py."""
+"""Proof suite, the Wake-up's work."""
 
 import pytest
 from fastapi.testclient import TestClient

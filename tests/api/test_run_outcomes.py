@@ -1,6 +1,4 @@
-"""Every proactive run ends with a Run outcome an Admin reads: a card shown, a card held (and which
-hold), a card refused (the last refusal), a quiet finish (with its last private reply), failed or
-stuck. The card tool tells the model when its card was held. Chat runs carry none."""
+"""Every proactive run ends with a Run outcome an Admin reads."""
 
 import asyncio
 import time
@@ -38,8 +36,6 @@ def linear_clock(clock: MovableClock) -> MovableClock:
 def _woken(
     rpc: Rpc, browser: TestClient, clock: MovableClock, delivery: str, *, later: float = 0
 ) -> runs.Run:
-    """A Linear change, `later` seconds on, wakes Atlas; returns the Wake-up's run once its work
-    has settled."""
     before = {run.id for run in _event_runs()}
     sent = body(when=clock.now.timestamp() + later)
     assert post(browser, sent, delivery=delivery).status_code == 200
@@ -168,7 +164,6 @@ def test_a_wake_up_the_model_failed_ends_failed(
 
     run = _woken(rpc, browser, clock, "one")
 
-    # The user's plain words; the model's own ("malformed") stay in the call's Trace.
     assert run.outcome == "failed"
     assert run.outcome_reason == (
         "Atlas's model couldn't take this request. That's on our side, not something you did."
@@ -197,7 +192,6 @@ def test_a_routine_run_that_got_stuck_ends_stuck_with_why(
     fake_openai.reply(ToolCall("PublishResultCard", stuck))
     fake_openai.reply("Stuck until you help.")
     task_id = rpc.call("routine.run", {"routine_id": routine["id"]})["task_id"]
-    # Its run ends, and the Coordinator confirms the routine stuck (shown on Routines).
     wait_for_card(rpc, task_id, "completed")
     deadline = time.monotonic() + HANG_GUARD
     while deciding():

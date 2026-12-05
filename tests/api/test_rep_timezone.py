@@ -1,5 +1,5 @@
-"""The rep's time zone: each computer on the device line says the zone its clock is in, and the
-rep's moves only when one computer's own zone changes
+"""The user's time zone: each computer on the device line says the zone its clock is in, and the
+user's moves only when one computer's own zone changes
 (docs/adr/2026-10-12-the-reps-clock-follows-their-computer.md)."""
 
 from pathlib import Path

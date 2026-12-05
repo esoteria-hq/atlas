@@ -1,10 +1,4 @@
-"""A Rolodex page's overview over /ws: the app reads a page folded into its sections, word for word,
-each with its preview; a page with no overview, or one whose words changed since it was written,
-has Atlas write a fresh one, once, by one small call saved through the page's guarded write (a
-History entry), and the app hears rolodex.changed; an answer over the limits is asked again once,
-naming each limit it broke, a preview still over its limit is left out, and an answer whose other
-lines are still over is never written and that version of the page isn't asked again
-(docs/adr/2026-11-07-a-rolodex-page-leads-with-a-short-overview.md)."""
+"""A Rolodex page's overview over /ws."""
 
 import json
 import time
@@ -128,9 +122,7 @@ def test_opening_a_page_without_one_has_atlas_write_its_overview_once(
         "His review request on PR #94",
         "Whether recent catch-ups happened",
     ]
-    # Saved through the guarded write, as a change History shows.
     assert history(PATH)[0].why == "Wrote the page's overview"
-    # The words sent are the whole page, said to the user.
     [asked] = _overview_calls(answered)
     assert "PR #94 since 19 Oct" in json.dumps(asked["input"])
     _page(rpc)
@@ -140,10 +132,7 @@ def test_opening_a_page_without_one_has_atlas_write_its_overview_once(
 def test_writing_an_overview_keeps_the_pages_other_fields_as_written(
     rpc: Rpc, answered: FakeOpenAI
 ) -> None:
-    # Fix brief 2026-11-16 (item 2): the overview's write read the top block with
-    # yaml.safe_load, so a `+14155550100` handle read as a number and the write was refused.
     phone = "+14155550100"
-    # As the model writes it: the phone unquoted, which the page store reads as text.
     _write(_top(handles=("sasha@example.com", phone)).replace(f"'{phone}'", phone) + WORDS)
 
     _until(rpc, lambda page: page["overview"] is not None)
@@ -186,8 +175,6 @@ def _calls_until(fake_openai: FakeOpenAI, count: int) -> list[Json]:
 def test_an_answer_a_few_words_over_is_asked_again_naming_the_limit_and_the_second_is_written(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    """ESO-529: a standing point of 27 words threw the whole overview away, and the page showed
-    no At a glance until the engine restarted."""
     long_point = {"move": "user", "text": _words(27)}
     fake_openai.reply(json.dumps({**ANSWER, "standing": [long_point]}), when=is_overview_call)
     fake_openai.reply(json.dumps(ANSWER), when=is_overview_call)
@@ -268,9 +255,6 @@ def test_an_answer_still_over_when_asked_again_is_never_written_or_asked_again_f
 def test_an_overviews_next_step_is_not_shown_once_three_quiet_weeks_have_lapsed_it(
     rpc: Rpc, fake_openai: FakeOpenAI, last_touch: str, shown: str | None
 ) -> None:
-    """ESO-177: "Next: name times for a scoping call" stood under At a glance though the last
-    touch was 8 April. The fixtures' clock reads 2026-10-09; the overview stays fresh meanwhile,
-    as it was written from words that haven't changed."""
     text = _top() + WORDS
     fresh: Json = {
         "who": "Sasha co-founded Esoteria with you.",
@@ -373,7 +357,6 @@ def test_a_page_saying_nothing_beyond_its_heading_gets_no_overview_from_one_call
 
     page = rpc.call("rolodex.page", {"path": THIN})["page"]
     assert page["overview"] is None
-    # History said "Wrote the page's overview", with an Undo, on a page showing none.
     changes = rpc.call("rolodex.history", {"path": THIN})["changes"]
     assert [change["why"] for change in changes] == ["read seed-contacts.csv"]
     assert [section["preview"] for section in page["sections"]] == [None]
@@ -420,8 +403,6 @@ def test_an_answer_with_no_who_but_other_lines_is_asked_again_for_its_who(
 def test_an_answer_whose_only_lines_were_previews_over_their_limit_is_not_saved_as_saying_nothing(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    """Leaving out the long previews left nothing, saved as the page saying nothing beyond its
-    heading, though the page has words."""
     over = {**NOTHING, "sections": [{"heading": "About them", "preview": _words(14)}]}
     for _ in range(2):
         fake_openai.reply(json.dumps(over), when=is_overview_call)
@@ -448,8 +429,6 @@ def test_a_page_with_no_words_is_never_sent_for_an_overview(rpc: Rpc, answered: 
 def test_an_answer_with_plain_text_where_a_point_or_section_belongs_is_written_from_the_rest(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    """ESO-359: a model answer once held a string in its sections list, and writing the overview
-    crashed, leaving the page with none."""
     mixed = {
         **ANSWER,
         "standing": [

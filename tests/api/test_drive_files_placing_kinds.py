@@ -1,7 +1,4 @@
-"""Which Google kind a file Atlas makes is placed as (.scratch/drive-files/issues/02-docs-and-
-slides-and-conversion-losses.md): a document or deck becomes a Google Doc or Slides file, a legacy
-Office file its Google kind, a file in Google Drive stays the Office file it is unless a Google one
-was asked for, and a file that is no spreadsheet, document or deck stays a chat file."""
+"""Which Google kind a file Atlas makes is placed as."""
 
 from typing import Any
 
@@ -20,7 +17,6 @@ from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.google_data import GOOGLE_DOC, GOOGLE_SHEET, GOOGLE_SLIDES
 
-# Made files are looked at before they may go to the drive.
 pytestmark = pytest.mark.usefixtures("pages_look_fine")
 
 
@@ -133,7 +129,6 @@ def test_a_legacy_office_file_is_placed_as_its_google_kind(
     async def checked(spec: DocumentSpec, source: bytes, *_: object) -> Generated:
         return Generated(content="", verification=Verification(layout="passed"))
 
-    # The file is a stand-in, not a real old Office file: its checks pass here.
     monkeypatch.setattr(document_runtime, "generate", checked)
     connect_google(rpc, browser, fake_google, USER)
     name_cloud_computer()

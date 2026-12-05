@@ -1,7 +1,5 @@
 """An Open item's check time is a time its block says, to the minute: one that is no time is
-refused with nothing changed, a valid one moves the check, and a paused item's never fires.
-The item's Next check is the one record of it: no routine stands beside it
-(docs/adr/2026-11-15-a-due-next-check-starts-a-wake-up.md)."""
+refused with nothing changed, a valid one moves the check, and a paused item's never fires."""
 
 import json
 import re
@@ -23,7 +21,6 @@ from tests.waits import quiet_for
 
 
 def _written(fake_openai: FakeOpenAI, rpc: Rpc, session: str, text: str) -> dict[str, Any]:
-    """One chat turn that writes `text` as an item's block: what the call gave the model."""
     fake_openai.reply(ToolCall("UpdateOpenItems", raw_write(text, "Track the quote.")))
     fake_openai.reply("Tracked.")
     rpc.submit(session, "Track this.")
@@ -124,14 +121,12 @@ def test_a_check_resumed_with_no_time_runs_once_the_user_gives_it_one(
         assert "item" in perform(fake_openai, rpc, session, changed)
 
     edit(monitoring="paused", inactive_reason="The user paused this.")
-    # Resumed while waiting for news: no Next check yet.
     edit(monitoring="active", check_at=None)
     tomorrow = to_the_minute(clock().timestamp() + 86400)
     edit(check_at=tomorrow)
     fake_openai.reply("Looked.", when=lambda body: CHECK in str(conversation(body)[0]["content"]))
 
     clock.now = datetime.fromtimestamp(tomorrow + 60, UTC)
-    # Its check goes when due, never held as if the item were still paused.
     _wait(lambda: any(item["id"] in check for check in _checks(fake_openai)))
 
 

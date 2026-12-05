@@ -1,4 +1,4 @@
-"""The apps that tell Atlas of a change are set up the moment the rep connects them, through the
+"""The apps that tell Atlas of a change are set up the moment the user connects them, through the
 server's route broker, and taken down when they disconnect: nobody sets anything up by hand."""
 
 import time
@@ -89,7 +89,6 @@ def test_connecting_google_sets_up_gmail_its_calendars_and_drive_to_tell_atlas(
         ],
         bool,
     )[0]
-    # Spam and the bin never wake Atlas; Promotions go to the Decision model.
     assert watch.body == {
         "topicName": "projects/acme/topics/gmail",
         "labelIds": ["SPAM", "TRASH"],
@@ -120,7 +119,6 @@ def test_a_calendar_the_rep_gains_later_tells_atlas_once_google_is_set_up_again(
         },
     )
 
-    # Signing in again (as each engine start does) sets up what changed.
     connect_google(rpc, browser, fake_google, "rep@acme.com")
 
     calendar = eventually(
@@ -260,14 +258,12 @@ def test_connecting_microsoft_subscribes_outlook_onedrive_and_teams_to_tell_atla
         "users/user-rep@contoso.com/onlineMeetings/getAllTranscripts",
         "drives/drive-1/root",
         "chats/19:deal-chat/messages",
-        # The company's admin consented to channel messages for this rep.
         "teams/team-1/channels/19:general/messages",
     }
     assert {request["provider"] for request in route_broker.ops("route")} == {"graph"}
     subscribed = fake_microsoft.calls("/subscriptions")
     assert len(subscribed) == 6
-    # The OneDrive form Graph takes for personal and work accounts alike; Atlas still reads the
-    # drive by its id.
+    # The OneDrive form Graph takes for personal and work accounts alike.
     asked = {call.body["resource"] for call in subscribed if call.body}
     assert "me/drive/root" in asked
     assert not any(resource.startswith("drives/") for resource in asked)

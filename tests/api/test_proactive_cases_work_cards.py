@@ -1,8 +1,4 @@
-"""Proof suite, the Wake-up's work: what a Wake-up an email started does with Open items and cards,
-end to end (docs/guides/engine/proactive-work.md, docs/adr/2026-11-01-an-open-item-has-one-card.md):
-every card of Atlas's own work belongs to one item, an item has one card, a card whose ask is done
-is withdrawn with why, and a card refused says why; its heading never only holds its place and its
-own moment is never already past. The rows: tests/api/proactive_cases_work_rows.py."""
+"""Proof suite, the Wake-up's work."""
 
 import pytest
 from fastapi.testclient import TestClient

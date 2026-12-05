@@ -22,7 +22,6 @@ from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.key_file import hold_clients
 
-# Where a Self-hosted Atlas answers on the user's own computer, as its installer starts it.
 SOCKET = "ws://127.0.0.1:8700/ws"
 RETURN_ADDRESS = "http://localhost:8700/oauth/callback"
 CLIENT_ID = "1234-own.apps.googleusercontent.com"
@@ -35,8 +34,6 @@ def _own_app_http(fake_google: FakeGoogle) -> httpx.AsyncClient:
 
 @pytest.fixture
 def engine(fake_openai: FakeOpenAI, fake_google: FakeGoogle) -> Iterator[TestClient]:
-    """An engine with no client of Esoteria's, reached at its own address on this computer; an own
-    app's requests reach the fake Google."""
     providers = Providers(own_app_http=lambda: _own_app_http(fake_google))
     with _client(create_app(openai=fake_openai.client(), providers=providers)) as client:
         yield client

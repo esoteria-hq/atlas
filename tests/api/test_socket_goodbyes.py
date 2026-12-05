@@ -1,6 +1,5 @@
 """A desktop socket that goes away ends quietly: the chat socket's writer and the Screen's relay
-stop when their window has closed, instead of logging an ASGI error for each closed window (live
-2026-11-06: "Exception in ASGI application" with WebSocketDisconnect on every window closed)."""
+stop when their window has closed, instead of logging an ASGI error for each closed window."""
 
 import asyncio
 import io
@@ -24,8 +23,6 @@ pytestmark = pytest.mark.anyio
 
 
 class _Gone:
-    """A desktop socket whose window has closed: every send finds it gone."""
-
     async def send_text(self, _text: str) -> None:
         raise WebSocketDisconnect(code=1006)
 
@@ -67,8 +64,8 @@ async def test_the_chat_sockets_writer_ends_quietly_once_its_window_has_closed()
 
 
 async def test_a_socket_refused_for_want_of_the_token_is_no_error_in_the_log() -> None:
-    # uvicorn logs "ASGI callable returned without completing handshake." after any HTTP refusal
-    # of a WebSocket; a signed-out window's 401 is expected (live 2026-11-07: 47 in minutes).
+    # uvicorn logs "ASGI callable returned without completing handshake." after any refused
+    # WebSocket.
     stream = io.StringIO()
     handler = log_lines.configure(stream, profile="test")
     uvicorn_errors = logging.getLogger("uvicorn.error")
@@ -93,7 +90,6 @@ async def test_a_socket_refused_for_want_of_the_token_is_no_error_in_the_log() -
         await asyncio.create_task(refused_socket())
         assert sent[0]["status"] == 401
         assert UNFINISHED_HANDSHAKE not in stream.getvalue()
-        # A socket nothing refused that never opens is still an error.
         await asyncio.create_task(broken_socket())
         assert UNFINISHED_HANDSHAKE in stream.getvalue()
     finally:

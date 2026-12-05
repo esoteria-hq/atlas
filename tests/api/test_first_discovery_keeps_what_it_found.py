@@ -1,8 +1,4 @@
-"""First discovery keeps what a batch found: a finding citing a conversation of the mailbox's month
-outside its batch, or quoting its message a little differently, is put right rather than refused,
-a refusal names what the batch holds and why, and a batch whose run waits on the user holds up
-no other (live 2026-11-07 to 11-11: 38 of 43 publish calls refused on two profiles, half of them
-for a conversation outside the batch, and one batch a day while each run's card waited)."""
+"""First discovery keeps what a batch found."""
 
 import json
 from contextlib import closing
@@ -41,13 +37,11 @@ def _mail(clock: MovableClock, thread: str, text: str, days: float, **more: Any)
 
 
 def _four_newer(box: Any, clock: MovableClock) -> None:
-    """Four quiet conversations newer than the rest: the first batch's whole."""
     for number in range(4):
         box.add(_mail(clock, f"quiet-{number}", "Thanks, noted.", 4 + number / 10))
 
 
 def _published(fake: FakeOpenAI) -> list[str]:
-    """What each PublishFirstDiscovery call answered, in order."""
     calls: dict[str, str] = {}
     answers: dict[str, str] = {}
     for body in fake.requests:
@@ -77,7 +71,6 @@ def test_a_finding_in_the_mailboxs_month_but_another_batch_is_kept(
     state = settled_discovery(rpc, count=1)
     (finding,) = state["findings"]
     assert finding["thread_id"] == "pilot"
-    # The first batch's run (the four quiet conversations) found it, its citation kept.
     with closing(connect()) as database:
         (first,) = database.execute("SELECT task_id FROM discovery_batches ORDER BY rowid LIMIT 1")
     assert finding["task_id"] == first[0]
@@ -90,9 +83,6 @@ def test_a_batch_whose_finding_is_elsewhere_is_checked_and_the_next_batch_is_new
     fake_openai: FakeOpenAI,
     clock: MovableClock,
 ) -> None:
-    """Live 2026-11-11 (verify run 2026-11-11-18-05-36-38886) three batches in a row were the same
-    four conversations: the first run's finding cited a conversation outside its batch, so the
-    four it was given stayed unchecked and were handed out again."""
     box = fake_google.mailbox("dana@acme.com")
     _four_newer(box, clock)
     box.add(_mail(clock, "pilot", QUOTE, 6))
@@ -183,8 +173,6 @@ def test_a_deadline_quoted_across_a_line_break_is_its_messages_words(
     fake_openai: FakeOpenAI,
     clock: MovableClock,
 ) -> None:
-    """Live 2026-11-11 (verify run 2026-11-11-15-51-01-87368) a hard-wrapped request was refused
-    twice: its quote, then its deadline, given with a space where the mail broke the line."""
     text = "Could you send the order form by\nMonday, 5 October?"
     fake_google.mailbox("dana@acme.com").add(_mail(clock, "pilot", text, 5))
     script_discovery(
@@ -232,8 +220,6 @@ def test_a_batch_whose_run_waits_on_the_user_holds_up_no_other(
     fake_openai: FakeOpenAI,
     clock: MovableClock,
 ) -> None:
-    """Live 2026-11-07 to 11-11 each batch's run waited a day on its draft card, so one batch ran
-    a day."""
     box = fake_google.mailbox("dana@acme.com")
     _four_newer(box, clock)
     box.add(_mail(clock, "pilot", QUOTE, 6))
@@ -265,8 +251,6 @@ def test_a_batch_whose_run_waits_on_the_model_is_not_checked(
     fake_openai: FakeOpenAI,
     clock: MovableClock,
 ) -> None:
-    """The model held (its account out of credit) is no decision of the user's: the batch it
-    holds stays unlooked-at, and the month isn't marked checked with nothing found."""
     box = fake_google.mailbox("dana@acme.com")
     _four_newer(box, clock)
     box.add(_mail(clock, "pilot", QUOTE, 6))

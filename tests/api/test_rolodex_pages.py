@@ -1,6 +1,4 @@
-"""The Rolodex's pages over /ws as the app reads them: the list with each person's tab, one page
-whole with its links and deals, a source note, History and the user's undo, which their followers
-hear of as rolodex.changed."""
+"""The Rolodex's pages over /ws as the app reads them."""
 
 from contextlib import closing
 from typing import Any, get_args
@@ -135,8 +133,6 @@ def test_a_company_with_no_page_yet_is_named_from_its_path_not_shown_as_one(rpc:
 
 
 def test_a_page_written_about_the_user_is_shown_to_them_as_you(rpc: Rpc) -> None:
-    """Pages stay written about "the user", as the model reads them; the app shows them said to
-    the user (.scratch/verification-2026-11-03/spec.md, decision 7)."""
     about_the_user = PRIYA.replace(
         "Met with",
         "Priya is the user's contact on the pilot. Whose move: the user's. The user promised"
@@ -218,10 +214,6 @@ def test_a_page_reads_whole_with_its_links_both_ways(rpc: Rpc) -> None:
 
 
 def test_a_company_page_says_how_to_reach_it_and_who_works_there(rpc: Rpc) -> None:
-    """A company's page has its website and domains, and its people: those whose page names it as
-    their company, and those on its deals whose page names no company, each with their role and
-    first address written as their own page shows it. Someone on its deal at another company is
-    that company's."""
     contoso = (
         "---\nkind: company\nname: Contoso\nwebsite: https://contoso.example\n"
         "domains: [contoso.example]\ndeals:\n"
@@ -284,8 +276,6 @@ def test_a_company_page_says_how_to_reach_it_and_who_works_there(rpc: Rpc) -> No
 def test_what_is_owed_has_lapsed_after_three_quiet_weeks_unless_its_due_date_is_ahead(
     rpc: Rpc,
 ) -> None:
-    """ESO-177: a vendor last in touch 8 April still had "Next: name times for a scoping call"
-    pushed on their page in November. The fixtures' clock reads 2026-10-09."""
     owes = (
         "owes:\n"
         "  - {who: user, what: name times for a call, source: raw/2026/10/gm-1.md}\n"
@@ -326,8 +316,6 @@ def test_a_source_note_is_shown_without_its_top_block_saying_where_the_item_live
 
 
 def test_the_users_own_word_and_a_senders_words_are_shown_as_they_were_written(rpc: Rpc) -> None:
-    """Seen in the real app 2026-11-16: a page showed the user's word as "Atlas said", and the
-    Source drawer an email's "Could you send" as "Could Atlas send"."""
     said = PRIYA.replace(
         "Met with",
         "The user owes them the pricing.\n\n- **You said** (2026-11-16): she is VP Operations."
@@ -495,8 +483,6 @@ def test_undo_from_history_puts_back_every_page_one_ask_changed_across_its_write
 def test_undo_from_history_closes_the_open_items_that_asks_work_added(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    """Live 2026-11-07 a Fix's Undo put Priya's page back, but the Open items that Fix added
-    ("Priya left Acme") stayed, and Atlas later asked where Priya is now."""
     from atlas.store import open_items
     from tests.api.open_item_writes import file_call
 
@@ -569,8 +555,6 @@ def test_within_reach_is_someone_never_in_touch_tied_to_someone_who_is(rpc: Rpc)
 
 
 def test_a_find_answers_its_pages_without_the_whole_within_reach(rpc: Rpc) -> None:
-    # Audit 2026-11-16 (issue 08): every Find answer carried the whole Within reach, 340 KB of
-    # a 342 KB answer for 5,000 people, which the app's Find never reads.
     lena = (
         "---\nkind: person\nname: Lena Ito\nupdated: 2026-10-23\n---\n\n"
         "Co-founded Fabrikam with [[people/priya-shah]].\n\nUncertainties: none.\n"

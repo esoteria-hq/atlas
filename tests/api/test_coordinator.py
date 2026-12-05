@@ -67,7 +67,6 @@ def test_a_routines_card_reaches_approvals_only_once_the_coordinator_shows_it(
 
 
 def _coordinator_runs(fake_openai: FakeOpenAI) -> list[Json]:
-    """The Coordinator's first request of each of its runs, in order."""
     return [
         body
         for body in fake_openai.side_requests
@@ -167,7 +166,6 @@ def test_reports_a_failed_coordinator_run_held_wait_for_the_next_a_few_minutes_o
 
 
 def _coordinator_status() -> str | None:
-    """How the newest Coordinator run stands: its status, and its wait when it waits."""
     with closing(connect()) as database:
         row = database.execute(
             "SELECT status,wait_reason FROM tasks WHERE toolset='coordinator' "
@@ -197,8 +195,6 @@ def test_a_coordinator_run_waits_out_a_provider_that_stayed_down_then_shows_its_
         )
         clock.now += timedelta(seconds=wait + 1)
 
-    # Past its fast tries Atlas's own work waits the outage out, a minute at first
-    # (`store.task_progress`), rather than failing; once the provider answers, it shows its report.
     _until(lambda: _tries(fake_openai) == 6 and _coordinator_status() == "waiting provider")
     assert _shown(rpc) == []
     clock.now += timedelta(seconds=61)
@@ -284,7 +280,6 @@ def test_a_card_whose_valuation_ends_without_an_assessment_still_reaches_approva
 def _emailing(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
 ) -> str:
-    """A routine whose run drafts an email for the user's yes: its run's id."""
     connect_google(rpc, browser, fake_google, "maya@example.com")
     routine = rpc.call(
         "routine.save",
@@ -401,7 +396,6 @@ def test_a_stuck_routine_shows_on_routines_with_its_reason_and_fix_and_never_on_
     assert _status(rpc, task_id) == "completed"
     assert _shown(rpc) == []
     assert rpc.call("approval.list")["cards"] == []
-    # A stuck routine starts no run until it is fixed.
     assert rpc.call("routine.run", {"routine_id": routine_id})["status"] == "off"
 
 
@@ -439,7 +433,6 @@ def _runs_of(rpc: Rpc, routine_id: str) -> list[Json]:
 
 
 def _asked(fake_openai: FakeOpenAI, rpc: Rpc) -> str:
-    """A routine stuck on a question for the user: its id."""
     routine_id = _routine(rpc, "kofi")
     fake_openai.reply(ToolCall("PublishResultCard", _WHICH_GMAIL))
     rpc.call("routine.run", {"routine_id": routine_id})
@@ -564,12 +557,10 @@ def test_a_routine_that_fails_once_retries_quietly_and_a_repeat_reaches_the_coor
 
 
 def _not_on_routines(rpc: Rpc, routine_id: str) -> bool:
-    """Nothing of Atlas's own check shows on Routines, stuck or not."""
     return routine_id not in [r["id"] for r in rpc.call("routine.list")["routines"]]
 
 
 def _check(rpc: Rpc, name: str) -> str:
-    """A routine that is Atlas's own check of an Open item: its id."""
     routine_id = _routine(rpc, name)
     make_open_item_check(routine_id)
     return routine_id
@@ -676,40 +667,31 @@ def test_the_coordinators_request_carries_its_standing_job_and_v2s_sections_and_
     _until(lambda: bool(_coordinator_runs(fake_openai)))
 
     instructions = prompt_sent(_coordinator_runs(fake_openai)[0])
-    # What the Coordinator does stays its own, first.
     assert instructions.index("## Deciding") < instructions.index("## Your standing job")
-    # The standing job and its examples, judged from reports.
     assert "Keep the user's business moving. In every report," in instructions
     assert "found money, a promise or deadline at risk, a decision only the user can make" in (
         instructions
     )
     assert "Paused is not dismissed" in instructions
     assert "These show the judgment to use, not a shape to copy." in instructions
-    # The full-picture lines.
     assert "## You may not have the full picture" in instructions
     assert "A missing record or an unanswered offer does not, by itself, mean work remains " in (
         instructions
     )
-    # v2's shared sections, the safety preamble word for word.
     assert chat_sections.SAFETY in instructions
     for heading in V2_SECTIONS:
         assert f"\n{heading}\n" in instructions
-    # Memory it reads and can't change.
     assert "You cannot change memory." in instructions
     assert "Tell me about renewals, never newsletters." in instructions
-    # It makes cards; it has no turn to give the user.
     assert "SendToUser" not in instructions and "How a turn works" not in instructions
     assert "end_turn" not in instructions
     assert outside_words(instructions) == []
-    # Issue 67: a run nobody reads tells the user nothing but on a card, takes its reports from
-    # every kind of background work and adds no work a report didn't bring.
     assert "tell the user" not in instructions.lower()
     assert "offer the real path" not in instructions
     assert "the briefs Atlas writes on its own" in instructions
     assert "what naturally follows finished work" not in instructions
 
 
-# v2's sections every Coordinator run reads.
 V2_SECTIONS = (
     "## Never fabricate data",
     "## Never send email or messages unasked",
@@ -726,8 +708,6 @@ V2_SECTIONS = (
 def test_atlas_s_own_work_is_never_said_to_add_to_memory() -> None:
     from atlas.harness import coordinator_prompt
 
-    # What Atlas's own work learns waits in Heard, not yet kept: only the user's words change
-    # memory.
     for said in (coordinator_prompt.WORK_ATLAS_STARTS, coordinator_prompt.ROUND_WORK_ATLAS_STARTS):
         assert "adding to memory" not in said
         assert "Heard, not yet kept" in said

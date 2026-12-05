@@ -50,7 +50,6 @@ def test_child_publication_surfaces_an_empty_parent_answer(
         },
     )["routine"]
     task_id = rpc.call("routine.run", {"routine_id": routine["id"]})["task_id"]
-    # A Subagent's batch wakes the routine once more before it completes.
     wait_for(rpc, task_id, "completed")
     retained = rpc.call("execution.get", {"task_id": task_id})["card"]
     assert retained["files"], rpc.call("task.list", {"task_id": task_id})["tasks"]

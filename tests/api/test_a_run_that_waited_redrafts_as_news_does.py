@@ -1,7 +1,6 @@
-"""A run that waited for other work carries on knowing what changed while it waited, and its reply
-on a thread where other work's draft waits for the user goes as news does
-(docs/adr/2026-11-16-news-never-waits-behind-the-users-decision.md): refused while that card
-waits on the user's decision, saying to withdraw it if what the run found changes it."""
+"""A run that waited for other work carries on knowing what changed while it waited, and its
+reply on a thread where other work's draft waits for the user goes as news does
+(docs/adr/2026-11-16-news-never-waits-behind-the-users-decision.md)."""
 
 import json
 from contextlib import closing
@@ -36,12 +35,10 @@ type Body = dict[str, Any]
 
 
 def carries_on(body: Body) -> bool:
-    """A request of DocuSign's run once it carries on after waiting on Dana's thread."""
     return about(SIGNED)(body) and "working on thread dana-thread" in json.dumps(conversation(body))
 
 
 def a_redraft_on(thread: str) -> ToolCall:
-    """DocuSign's run's own reply to Dana, in words her draft doesn't have."""
     call = a_reply_on(thread, "redraft")
     arguments = cast(Body, call.arguments)
     words = "Hi Dana, DocuSign shows the order form fully signed; I'll send the copy today."
@@ -66,9 +63,6 @@ def test_a_run_that_waited_is_told_what_changed_and_its_redraft_goes_as_news_doe
     fake_openai: FakeOpenAI,
     clock: MovableClock,
 ) -> None:
-    """Live run 2026-11-15-20-02-39-56862: DocuSign's run waited on Dana's thread while her run
-    drafted her reply, which already said the form was signed. Carrying on, it ran its draft
-    again at once, a second reply to Dana beside hers, and then withdrew her card."""
     account = connected(rpc, browser, fake_google, fake_openai)
     on_danas_thread = {
         **ORDER_FORM,

@@ -1,7 +1,5 @@
-"""Info cards in a chat (GLOSSARY: Info card) that Atlas shows with ShowInfoCards: the products and
-shipments it found, shown as cards under its reply with Open to the page it read. Nothing to
-approve; a card with no web page to open is refused, and so is a headline, which shows by the id
-the tool that found the story gave (tests/api/test_info_card_ids.py)."""
+"""Info cards in a chat (GLOSSARY: Info card) that Atlas shows with ShowInfoCards: the products
+and shipments it found, shown as cards under its reply with Open to the page it read."""
 
 import json
 
@@ -47,7 +45,6 @@ def streaming_info_cards(streaming_chat: None, monkeypatch: pytest.MonkeyPatch) 
 
 
 def _shown(rpc: Rpc, fake_openai: FakeOpenAI, cards: list[Json]) -> tuple[str, list[Json]]:
-    """A chat where Atlas showed `cards`: its session and the run's events."""
     fake_openai.reply(ToolCall(SHOW_INFO_CARDS, {"cards": cards}, call_id="show"))
     fake_openai.reply("Here's what I found.")
     session = rpc.call("session.create")["session_id"]
@@ -84,7 +81,6 @@ def test_atlas_shows_a_product_and_a_shipment_under_its_reply(
     live = _step(events)
     assert live["ok"]
     assert live["info_cards"] == shown
-    # Stored with the reply: the chat shows them again when it is opened later.
     assert _stored_step(rpc, session)["info_cards"] == shown
     assert events[-1]["payload"]["text"] == "Here's what I found."
 

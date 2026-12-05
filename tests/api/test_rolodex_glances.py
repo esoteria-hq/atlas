@@ -1,8 +1,4 @@
-"""The Rolodex reading learns from Glances (.scratch/glances/issues/06-the-rolodex-reading-learns-
-from-glances.md): Glances kept in an hour are read at the top of the next, apart from mail and
-outside the day's spending limit, and what they show about other people and companies goes onto
-their pages as seen, with the Glance as evidence; never as anyone's word, and never to memory
-(docs/adr/2026-11-05-both-hourly-jobs-read-glances.md)."""
+"""The Rolodex reading learns from Glances."""
 
 import json
 from collections.abc import Generator
@@ -105,14 +101,12 @@ def app_options() -> dict[str, Any]:
 
 
 def send(client: TestClient, rpc: Rpc, clock: MovableClock, when: datetime, *glances: Json) -> None:
-    """The Mac sends `glances` at `when`, the server keeping them then."""
     clock.now = when
     with mac_on_the_line(client, "mac_glances"):
         rpc.call("desktop.glances", {"device_id": "mac-1", "glances": list(glances)})
 
 
 def outputs(fake: FakeOpenAI, tool: str) -> list[str]:
-    """What each call of `tool` gave back, in the requests the model was sent."""
     calls = {
         item["call_id"]: item["name"]
         for body in fake.requests
@@ -134,7 +128,7 @@ def test_glances_kept_in_an_hour_are_read_at_the_next_and_a_seen_fact_reaches_a_
     config.save_rep_timezone("UTC")
     send(client, rpc, clock, at(10, 15), PRICING)
     quiet()
-    assert readings(fake_openai) == []  # the 10:00 hour had nothing new when it began
+    assert readings(fake_openai) == []
 
     fake_openai.reply(ToolCall("ReadGlance", {"id": "g-1"}))
     fake_openai.reply(write((NOTE, NOTE_TEXT), ("companies/globex.md", globex(SEEN))))
@@ -151,7 +145,7 @@ def test_glances_kept_in_an_hour_are_read_at_the_next_and_a_seen_fact_reaches_a_
     assert SEEN in read("companies/globex.md").text  # pyright: ignore[reportOptionalMemberAccess] - the page was written above
     assert read(NOTE).text == NOTE_TEXT  # pyright: ignore[reportOptionalMemberAccess] - the page was written above
     quiet()
-    assert len(readings(fake_openai)) == 1  # read once, until another hour has new ones
+    assert len(readings(fake_openai)) == 1
 
 
 def test_a_pages_title_and_address_reach_the_reading_as_quoted_data_never_as_atlass_words(
@@ -257,7 +251,6 @@ def test_glances_are_read_with_no_spending_limit(
 
 
 def kept() -> list[tuple[Any, ...]]:
-    """Each person waiting to be read, and when something new of theirs was kept."""
     with closing(connect()) as database:
         return database.execute("SELECT address, kept_at FROM rolodex_to_read").fetchall()
 
@@ -284,8 +277,6 @@ def test_what_glances_cost_leaves_the_days_limit_to_mail(
             (5.0 * 10,),
         )
         database.commit()
-    # Priya's 11:15 email lands only after the 11:00 look at mail. A look still to come would
-    # keep it at 11:00, as new by that hour, and start the 11:00 hour's reading early.
     looked(passes, lambda: looked_at_least(at(11)))
 
     mail_from_priya(fake_google, at(11, 15))
@@ -335,7 +326,6 @@ def test_the_first_fill_gets_its_turn_before_a_reading_of_glances(
 
     fake_openai.reply("Read Priya.")
     fake_openai.reply("Read Globex's pricing page.")
-    # A day on, the first fill may try again, and the Glance waits from before the hour.
     clock.now = at(10, 1) + timedelta(days=1)
 
     wait_until(lambda: len(ended("first_fill")) == 2 and ended("glances") == ["completed"])
@@ -346,7 +336,6 @@ def test_the_first_fill_gets_its_turn_before_a_reading_of_glances(
 
 @contextmanager
 def engine(fake_openai: FakeOpenAI, clock: MovableClock) -> Generator[tuple[TestClient, Rpc]]:
-    """An engine on the test's home that reads the Rolodex, until the block ends."""
     app = create_app(
         openai=fake_openai.client(),
         clock=clock,

@@ -1,8 +1,5 @@
 """Work waiting on the user's card keeps waiting on it when the cloud computer runs out of time,
-so the user's decision carries it on (live 2026-11-10: four email cards' work was relabelled out
-of cloud computer time twenty minutes after each card, and Send woke nothing). Work the decision
-carried on that uses the computer finishes its turn, then pauses for it as any work does; work
-that answered in that turn is done."""
+so the user's decision carries it on."""
 
 import time
 import uuid
@@ -94,8 +91,6 @@ def test_a_helper_paused_with_its_cards_work_carries_on_when_the_card_is_sent(
 ) -> None:
     work, email, _ = prepared(rpc, browser, fake_openai, fake_google)
     with closing(connect()) as database:
-        # A helper works in a session of its own, as Atlas starts every Subagent: one session
-        # runs one run at a time, and the user's Send wakes the helper and its card's work at once.
         own_session, asked = uuid.uuid4().hex, "Find the pricing sheet"
         sessions.create_session(database, own_session, source="job", model="", now=time.time())
         helper = tasks.begin(
@@ -111,7 +106,6 @@ def test_a_helper_paused_with_its_cards_work_carries_on_when_the_card_is_sent(
             now=time.time(),
             parent_id=work["id"],
         )
-        # Between its turns: it lost its place, which Atlas picks up again after a minute.
         database.execute(
             "UPDATE tasks SET status='waiting',wait_reason='checkpoint',owner=NULL,lease_until=0 "
             "WHERE id=?",
@@ -150,8 +144,6 @@ def _carried_on_as_the_hours_run_out(
     fake_cloud_computer: FakeCloudComputer,
     reply: ToolCall | str,
 ) -> tuple[str, int]:
-    """Send on the card's email carries its work on, and the month's hours run out while the
-    run's model call is out: the work's id, and the run's model calls made by its answer."""
     work, email, _ = prepared(rpc, browser, fake_openai, fake_google)
     fake_cloud_computer.broker.meter = _HOURS_USED
     _holds_computer_time(work["id"])

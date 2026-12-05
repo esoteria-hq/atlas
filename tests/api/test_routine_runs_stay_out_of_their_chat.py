@@ -1,6 +1,5 @@
-"""A chat that sets a routine up confirms it, and nothing about the routine's runs comes back to it:
-what a run found reaches Approvals only
-(docs/adr/2026-10-31-background-work-reports-to-a-coordinator.md)."""
+"""A chat that sets a routine up confirms it, and nothing about the routine's runs comes back to
+it."""
 
 import time
 
@@ -13,7 +12,6 @@ _KOFI = "Kofi replied at 2:05 pm and confirmed the 4-5 November visit."
 
 
 def _said_by_atlas(rpc: Rpc, session_id: str) -> list[str]:
-    """Each Atlas reply in the chat, its words joined."""
     messages = rpc.call("session.history", {"session_id": session_id})["messages"]
     return [
         "".join(part.get("text", "") for part in message["parts"] if part["kind"] == "text")
@@ -34,8 +32,6 @@ def _settled(rpc: Rpc, task_id: str) -> Json:
 
 
 def _watch_saved_in_chat(fake_openai: FakeOpenAI, rpc: Rpc) -> tuple[str, str]:
-    """The user asks a chat to tell them when Kofi replies and Atlas saves the routine: the chat
-    and the routine."""
     creates(
         fake_openai,
         {

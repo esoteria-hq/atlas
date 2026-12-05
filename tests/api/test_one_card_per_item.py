@@ -1,6 +1,4 @@
-"""An Open item has one card (.scratch/proactivity/spec.md): a second card for it is refused and
-its news joins the first; every question on Atlas's own card names its item; and the item's block
-in OPEN_ITEMS.md keeps what the user was told and asked."""
+"""An Open item has one card."""
 
 import time
 
@@ -116,9 +114,6 @@ def _tracking(rpc: Rpc, card: str) -> str | None:
 def test_a_card_says_its_items_tracking_and_resume_follows_a_paused_item_again(
     rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI
 ) -> None:
-    """Live 2026-11-03 Pause said "until you resume it" with no Resume anywhere: the card says
-    how its item is tracked, so its keys can follow (Pause and Stop while active, Resume while
-    paused or stopped)."""
     from contextlib import closing
 
     from atlas.store import open_items
@@ -135,7 +130,6 @@ def test_a_card_says_its_items_tracking_and_resume_follows_a_paused_item_again(
     ]
 
     assert _tracking(rpc, card) == "active"
-    # The check Resume starts is told why it runs; once it finishes it replaces the stored reason.
     until(lambda: any("The user resumed tracking it." in str(r) for r in fake_openai.requests))
     with closing(connect()) as database:
         resumed = open_items.get(database, item)
@@ -291,7 +285,6 @@ def test_open_items_md_follows_the_card_off_home_and_back(
 
 
 def an_expired_question(rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI) -> tuple[str, str]:
-    """A question on its item that expired unanswered: (card, item)."""
     from contextlib import closing
 
     from atlas.store import card_expiry
@@ -325,7 +318,6 @@ def test_an_expired_question_stops_its_work_and_bring_back_looks_at_its_item_aga
     with closing(connect()) as database:
         assert tasks.queued_count(database) == 0
 
-    # Nothing comes back to show: Atlas looks at the item again, and the answer says so.
     assert rpc.call("trail.bring_back", {"card": "atlas", "id": card}) == {
         "accepted": True,
         "brought": "check",

@@ -1,8 +1,4 @@
-"""`create_app`'s lifespan only starts and stops the engine's work: a new client is a `Concern`
-in `own_work._services` with what it needs, never a line of its own there (atlas/api/AGENTS.md,
-docs/adr/2026-11-09-engine-services-declare-what-they-need.md). What a caller sees of that: every
-client the app opens is closed once it stops, and none opens while it starts or stops but by the
-engine's work."""
+"""`create_app`'s lifespan only starts and stops the engine's work."""
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -31,8 +27,6 @@ THE_FIX = (
 
 @dataclass
 class Opened:
-    """Each client opened, and whether the engine's work was starting or stopping when it was."""
-
     clients: list[tuple[Client, bool]] = field(default_factory=list[tuple[Client, bool]])
     in_engine_work: int = 0
 
@@ -48,8 +42,6 @@ def _named(client: Client) -> str:
 
 
 def counting_clients(monkeypatch: pytest.MonkeyPatch) -> Opened:
-    """Notes each `httpx` client made from now on, and whether `EngineWork` was starting or
-    stopping then."""
     opened = Opened()
 
     def noting(made: Callable[..., None]) -> Callable[..., None]:

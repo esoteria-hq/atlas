@@ -48,7 +48,6 @@ def test_unavailable_recalculation_does_not_certify_saved_formula_caches(
 ) -> None:
     name_cloud_computer()
     fake_cloud_computer.file("work/revenue.xlsx", workbook(999))
-    # The document worker finds LibreOffice on the engine's own PATH alone.
     monkeypatch.setattr(paths, "PROGRAMS", str(tmp_path))
 
     called = run_tool(fake_openai, rpc, "PublishFile", {"path": "work/revenue.xlsx"})

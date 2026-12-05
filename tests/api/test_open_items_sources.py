@@ -1,8 +1,5 @@
-"""An Open item says what it is about on its Sources line, and every change goes through its block
-(docs/adr/2026-11-03-open-items-are-written-only-as-blocks.md): an email thread the chat read is
-named by its id and kept as the source it was read from, an id no tool result gave is refused, the
-same heading about the same thread lands on the item it already is, a rewrite never takes a
-source off, and a call naming one of the store's old row actions is refused, by either door."""
+"""An Open item says what it is about on its Sources line, and every change goes through its
+block (docs/adr/2026-11-03-open-items-are-written-only-as-blocks.md)."""
 
 import json
 from typing import Any
@@ -43,7 +40,6 @@ def connected(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> str:
 
 
 def _file() -> str:
-    """OPEN_ITEMS.md as it reads now; "" before anything was written."""
     path = paths.open_items_file()
     return path.read_text() if path.exists() else ""
 
@@ -57,7 +53,6 @@ def _outputs(fake_openai: FakeOpenAI) -> list[dict[str, Any]]:
 
 
 def _read_then_write(fake_openai: FakeOpenAI, rpc: Rpc, session: str, block: str) -> Any:
-    """A chat turn that reads Priya's thread, then writes `block`: what the write gave."""
     fake_openai.reply(
         ToolCall("ReadEmailThread", {"account": ACCOUNT, "thread_id": "order-thread"})
     )
@@ -79,7 +74,6 @@ def test_a_thread_the_chat_read_is_named_by_its_id_and_kept_as_its_source(
     assert item["source_refs"] == [
         {"source": "mail.thread", "connection_id": connected, "resource": "order-thread"}
     ]
-    # The file shows it as Atlas copies it back: kind · account · id.
     assert f"- Sources: mail.thread · {connected} · order-thread" in _file()
 
 
@@ -152,8 +146,6 @@ def test_a_call_naming_an_old_row_action_is_refused_by_either_door(
     assert "Old shape." not in _file()
 
 
-# Live run 2026-11-17-01-59-13-1892: 11 of 14 chats wrote their hotel pages this way, were refused
-# ("it needs kind · account · id"), and wrote the item with no sources.
 BERGEN = "rolodex · companies/bergen-grand.md; rolodex · companies/bergen-lofts.md"
 
 
@@ -186,8 +178,6 @@ def test_a_rolodex_page_is_named_as_the_model_writes_it(fake_openai: FakeOpenAI,
 def test_a_rolodex_page_written_with_an_account_is_the_same_page(
     fake_openai: FakeOpenAI, rpc: Rpc, written: str
 ) -> None:
-    # The same run's other forms: "rolodex · companies · bruges-grand.md" (Bruges) and
-    # "rolodex · company · companies/tallinn-grand.md" (Tallinn).
     session = rpc.call("session.create")["session_id"]
     fake_openai.reply(
         ToolCall("UpdateOpenItems", raw_write(BLOCK.format(id="", sources=written), "Asked."))

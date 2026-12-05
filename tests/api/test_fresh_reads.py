@@ -1,6 +1,5 @@
-"""The fresh-read policy, once for every source: what the work does after a read, whatever the read
-gave and whatever changed while it was in flight, with stub adapters and no engine
-(.scratch/fresh-reads/issues/03)."""
+"""The fresh-read policy, once for every source: what the work does after a read, whatever the
+read gave and whatever changed while it was in flight, with stub adapters and no engine."""
 
 import asyncio
 import sqlite3
@@ -66,8 +65,6 @@ def agent(database: sqlite3.Connection, fake_openai: FakeOpenAI) -> Agent:
 
 
 class World:
-    """What the policy reads around the read: whether what admitted the work still holds."""
-
     def __init__(self, connection_id: str) -> None:
         self.connection_id = connection_id
         self.admitted = True
@@ -85,7 +82,6 @@ def world(database: sqlite3.Connection) -> World:
 def _work(
     agent: Agent, database: sqlite3.Connection, world: World, *, toolset: str = ""
 ) -> tasks.Task:
-    """Event work admitted and claimed by this run, as the recovery loop hands it to the read."""
     task_id = events.enqueue(agent, database, _observation(world), NOW)
     assert task_id is not None
     if toolset:
@@ -132,9 +128,6 @@ async def _prepare(
     meanwhile: Meanwhile | None = None,
     **reader: Any,
 ) -> bool:
-    """The policy over a stub adapter that, while it reads, lets `meanwhile` happen, then gives
-    `answer` (a `Fresh`) or raises it."""
-
     async def read(*_args: object) -> Fresh:
         if meanwhile is not None:
             meanwhile(task, world, database)
@@ -160,7 +153,6 @@ async def _prepare(
 
 
 def _state(database: sqlite3.Connection, task_id: str) -> dict[str, Any]:
-    """What the user and Admins can see of the work after the read."""
     found = tasks.find(database, task_id)
     assert found is not None
     stuck = database.execute(
@@ -174,7 +166,6 @@ def _state(database: sqlite3.Connection, task_id: str) -> dict[str, Any]:
     }
 
 
-# Every outcome a read may end in, as the adapter answers it.
 _OUTCOMES: dict[str, Any] = {
     "fresh": Fresh({"current_issue": {"id": "ISSUE-1"}}),
     "settled": Settled(),

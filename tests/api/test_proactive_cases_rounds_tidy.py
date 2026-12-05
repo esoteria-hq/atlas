@@ -36,7 +36,6 @@ from tests.waits import quiet_for, until
 
 @pytest.fixture
 def clock() -> MovableClock:
-    # Night in UTC, so the engine's first pass has no round to do.
     return MovableClock(at(3))
 
 
@@ -47,7 +46,6 @@ def app_options() -> dict[str, Any]:
 
 @pytest.fixture
 def tidy_looks(monkeypatch: pytest.MonkeyPatch) -> list[float]:
-    """When the hourly tidy-up looked, by the engine's clock: each hour's look reports first."""
     looked: list[float] = []
     report = open_items_cleanup.report
 
@@ -62,15 +60,11 @@ def tidy_looks(monkeypatch: pytest.MonkeyPatch) -> list[float]:
 @dataclass(frozen=True)
 class TidyCase:
     id: str
-    # The tidy-up's calls, by kind, on the card's item (or `other`, a second item).
     calls: tuple[tuple[str, str], ...]
     answered: tuple[str, ...]
-    # The card's state before: discussed by the user, or its work waits on a draft.
     card: str = ""
     other: str = ""
-    # What the started Wake-up does: a redone card, or a note joining the old card.
     redo: str = "card"
-    # After: the titles on Home, the old card's withdrawn reason, the item's status.
     titles: tuple[str, ...] = ("PR #94 waits on its review",)
     withdrawn: str | None = None
     status: str = "open"
@@ -189,7 +183,6 @@ def test_the_tidy_up_redoes_withdraws_and_closes(
     tidy_looks: list[float],
 ) -> None:
     clock.now = at(15)
-    # The hour's look at 15:00 finds Home empty, so the one an hour on is the case's alone.
     until(lambda: any(now >= at(15).timestamp() for now in tidy_looks))
     card, item = a_card_on_its_item(clock)
     other = an_item("pr-95", "Review PR #95 for Sasha")
@@ -253,6 +246,3 @@ def test_the_tidy_up_redoes_withdraws_and_closes(
         assert old["open_item_id"] == other, old["open_item_id"]
     else:
         assert found.status == case.status, found.status
-
-
-# The user acts on a check's card.

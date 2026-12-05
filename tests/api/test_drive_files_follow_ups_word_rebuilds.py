@@ -43,7 +43,6 @@ def test_a_weekly_rebuild_of_a_file_in_onedrive_keeps_what_the_user_added_delete
     )
     assert "file" in first, first
     [placed] = office_files(fake_microsoft)
-    # Between runs the user rewords Acme's line, adds one of their own and deletes the notes.
     placed.content = docx_with("Acme: verbal yes", "My call with Dan went well", "Globex: meeting")
 
     second = weekly_run(

@@ -1,7 +1,4 @@
-"""Placing a spreadsheet in Drive (.scratch/drive-files/issues/01-spreadsheet-becomes-a-google-
-sheet.md): a file Atlas makes stays in Atlas unless the user asks for their Drive; then a
-spreadsheet made by the document worker or published from the cloud computer becomes a Google Sheet
-in the Atlas folder, without a card, only once its checks passed."""
+"""Placing a spreadsheet in Drive."""
 
 import base64
 from typing import Any
@@ -28,7 +25,6 @@ from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.side_calls import is_vision_call
 
-# Made files are looked at before they may go to the drive.
 pytestmark = pytest.mark.usefixtures("pages_look_fine")
 
 
@@ -143,7 +139,6 @@ def test_cloud_workbook_checks_control_drive_placement_and_remain_available(
     )
     assert fake_cloud_computer.content("work/territory.xlsx") == original
     if calculation != "passed":
-        # A check that failed or couldn't run leaves it unfinished: never in the drive.
         assert (
             base64.b64decode(rpc.call("artifact.read", {"id": published["id"]})["data"]) == original
         )

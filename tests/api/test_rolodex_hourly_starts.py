@@ -1,6 +1,4 @@
-"""The Rolodex's hourly reading (.scratch/atlas-memory/spec.md, The Rolodex): at the top of each
-hour on the user's clock, a reading starts only when something is new since the last one, mail or
-meetings from someone or a Rolodex note, and not even at the reading time when nothing is."""
+"""The Rolodex's hourly reading."""
 
 from fastapi.testclient import TestClient
 
@@ -35,7 +33,7 @@ def test_an_email_at_ten_fifteen_is_on_the_persons_page_after_the_eleven_oclock_
     clock.now = at(10, 16)
     wait_until(lambda: to_read() == [("priya@northwind.com", None, 0, 0)])
     quiet()
-    assert ended("nightly") == []  # the 10:00 hour had nothing new when it began
+    assert ended("nightly") == []
 
     fake_openai.reply(READ_PRIYA)
     fake_openai.reply(WRITE_PRIYA)

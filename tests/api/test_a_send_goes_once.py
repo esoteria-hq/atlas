@@ -1,9 +1,5 @@
-"""A send goes once (.scratch/one-send-one-key/issues/03): two Wake-ups of Atlas's own, each
-answering Priya's text with the same words under Text anyone without asking, text her once. The
-second reads the conversation with the first's text in it, and still answers Priya's message, so
-its send repeats the first, which the action decision answers when its card is made: it reads as
-already done, naming the text that went, and its card is forgotten unseen. The user's own Run now
-is their ask: pressed twice, it texts her twice."""
+"""A send goes once: two Wake-ups of Atlas's own, each answering Priya's text with the same words
+under Text anyone without asking, text her once."""
 
 import json
 import time
@@ -42,18 +38,15 @@ ASKED = {
     "service": "iMessage",
     "text": "Where are you?",
 }
-# The text that went, the conversation's newest once it did: the user's own.
 WENT = {**ASKED, "sender": "me", "from_me": True, "sent": "2026-10-09T09:01:00.000Z", "text": WORDS}
 
 
 def _texting_priya(fake_openai: FakeOpenAI, call: str) -> None:
-    """The next run's model texts Priya `WORDS`, then ends."""
     fake_openai.reply(ToolCall("SendIMessage", {"person": PRIYA, "body": WORDS}, call_id=call))
     fake_openai.reply("Texted Priya.")
 
 
 def _read_the_conversation(mac: FakeMac, *messages: Json) -> None:
-    """The Mac answers the read with the conversation's newest texts, as many as it asks for."""
     ask = mac.next_ask()
     assert ask["method"] == "imessage.read"
     shown = list(messages)[: ask["params"]["limit"]]
@@ -68,7 +61,6 @@ def _texted(mac: FakeMac) -> None:
 
 
 def _finished(runs: int) -> None:
-    """Once `runs` Wake-ups have ended."""
     deadline = time.monotonic() + HANG_GUARD
     while True:
         with closing(connect()) as database:
@@ -107,9 +99,7 @@ def test_two_wake_ups_answering_priyas_text_text_her_once(
 
         _texting_priya(fake_openai, "call-2")
         assert post(browser, body(when=time.time() + 60), delivery="two").status_code == 200
-        # Its text is the newest now; Priya's question is still what it answers.
         _read_the_conversation(mac, WENT, ASKED)
-        # Nothing more is asked of the Mac: the text went once.
         assert mac.asks_nothing_for(2.0)
         _finished(2)
 

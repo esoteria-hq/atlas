@@ -1,7 +1,4 @@
-"""A check's run that sets its item's Next check keeps it: the check comes due and runs even when
-it came due while that run still went on, and the run itself carries on after it waited, whether
-it moved the check or cleared it (formal/wake_ups: NoCheckDropped, NeverStoppedByItsOwnCheck;
-docs/adr/2026-11-15-a-due-next-check-starts-a-wake-up.md)."""
+"""A check's run that sets its item's Next check keeps it."""
 
 import time
 from contextlib import closing
@@ -48,7 +45,6 @@ def _status(card: execution_cards.Card) -> str:
 
 
 def _sets_check(item: str, when: float) -> ToolCall:
-    """The check's run writes its item's Next check for `when`."""
     return ToolCall(
         "UpdateOpenItems",
         file_call(
@@ -64,7 +60,6 @@ def _sets_check(item: str, when: float) -> ToolCall:
 
 
 def _clears_check(item: str) -> ToolCall:
-    """The check's run leaves its item waiting for news: nothing more to check."""
     return ToolCall(
         "UpdateOpenItems",
         file_call(
@@ -102,7 +97,6 @@ def test_a_check_its_run_set_that_came_due_while_it_ran_still_runs(
     clock.now = at(9, 5)
     slow.wait_reached()
     assert _item(item).check_at == later
-    # The run goes on past its own Next check, the clock moving in steps its lease outlives.
     for seconds in (20, 40, 60, 80):
         time.sleep(0.5)
         clock.now = at(9, 5) + timedelta(seconds=seconds)

@@ -1,7 +1,4 @@
-"""What a conversion to a Google file lost, named in the tool result (.scratch/drive-
-files/issues/02-docs-and-slides-and-conversion-losses.md): nothing when every formula and chart was
-kept, a chart dropped, formulas turned into values by cell, a slide dropped, fewer pages; and a
-document whose pages couldn't be drawn is unfinished and stays out of the Drive."""
+"""What a conversion to a Google file lost, named in the tool result."""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -15,7 +12,6 @@ from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.google_data import GOOGLE_DOC, GOOGLE_SLIDES
 from tests.fakes.side_calls import is_vision_call
 
-# Made files are looked at before they may go to the drive.
 pytestmark = pytest.mark.usefixtures("pages_look_fine")
 
 
