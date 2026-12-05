@@ -290,7 +290,7 @@ export function answerSignOut({
   updates,
   forget,
 }: {
-  deviceLine: Promise<{ stop(): void } | null>;
+  deviceLine: Promise<{ stop(): void }>;
   updates: { state(): { phase: string }; installOnItsOwn(): Promise<string | null> };
   /** Deletes what this computer kept of the user signing out that could reach the next user's
    * server: the desktop's log and crash reports not yet sent. */
@@ -299,7 +299,7 @@ export function answerSignOut({
   answer(signInEdge, {
     signOut: async () => {
       await signOutHere(readConnection());
-      (await deviceLine)?.stop();
+      (await deviceLine).stop();
       forgetToken();
       await forget();
     },

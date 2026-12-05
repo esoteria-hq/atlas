@@ -67,7 +67,7 @@ export async function findProjectFolders(ports: ProjectFolderPorts): Promise<Cod
       if (ports.now() - started >= MOST_MS) return ended(true);
       const entries = await entriesOf(folder);
       const git = entries.find((entry) => entry.name === ".git");
-      if (git && depth > 0) {
+      if (git && folder !== ports.home) {
         const found = await projectAt(folder, git, ports);
         if (found) folders.push(found);
         if (folders.length === MOST_PROJECT_FOLDERS) return ended(true);

@@ -49,6 +49,19 @@ const WITHHELD = new Set<DeviceRefusalCode>([
   "screen_recording_denied",
 ]);
 
+export interface StartedDeviceLine {
+  active(): void;
+  stop(): void;
+  busy(): boolean;
+}
+
+/** The line when it couldn't start (a device.json it can't read): Atlas runs on without it. */
+export const NO_DEVICE_LINE: StartedDeviceLine = {
+  active: () => undefined,
+  stop: () => undefined,
+  busy: () => false,
+};
+
 /** `helper`: the Helper, which Apps drives this computer's apps through; `glancesSwitched`: told
  * each time the user flips this Mac's Glances switch. */
 export async function startDeviceLine({
@@ -57,11 +70,7 @@ export async function startDeviceLine({
 }: {
   helper: AppsHelper;
   glancesSwitched: (on: boolean) => void;
-}): Promise<{
-  active(): void;
-  stop(): void;
-  busy(): boolean;
-}> {
+}): Promise<StartedDeviceLine> {
   let device = readThisDevice();
   const name = await computerName();
   const platform = platformSaid();
