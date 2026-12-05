@@ -1,15 +1,10 @@
-// What Atlas did as one long list (`components/long-list.tsx`), drawn only where the user looks:
-// each day's heading, and each of its rows, "Written for you" label and "Behind the scenes" fold
-// row, flat on the page with the short list's gaps and hairlines (TrailList.tsx, REDESIGN-R5 P2;
-// the FE pass's look, ported at merge B1 from main's sheet).
+// What Atlas did as one long list, drawn only where the user looks.
 import { Children, type ReactNode, useState } from "react";
 import type { TrailRecord } from "../../api/trail";
 import { LongList } from "../../components/long-list";
 import { cn } from "../../lib/utils";
 import { BehindLine, type Day, DayHead, type Weight, WroteHead } from "./trail-rows";
 
-/** A part's place in its day: whether it starts or ends the day, and whether a hairline parts it
- * from the row above (between rows of one weight, as the short list's FLAT_ROWS). */
 interface Slice {
   top: boolean;
   bottom: boolean;
@@ -33,15 +28,11 @@ type SheetPart =
       slice: Slice;
     };
 
-/** A part of a day before its place is known; `line` is the weight of a record's row (a hairline
- * parts a row from a row of its own weight above it, as FLAT_ROWS does), null for a label. */
 interface Unplaced {
   line: Weight | null;
   place: (slice: Slice) => SheetPart;
 }
 
-/** A day's sheet: what Atlas did, then what it wrote under its heading, then its housekeeping's
- * line and, unfolded, its rows. */
 function sheetOf(day: Day, shown: boolean): SheetPart[] {
   const lines = (records: readonly TrailRecord[], weight: Weight) =>
     records.map((record, i): Unplaced => ({
@@ -112,13 +103,10 @@ export function TrailLong({
 }: {
   days: readonly Day[];
   row: (record: TrailRecord, weight: Weight) => ReactNode;
-  /** Whether a day's housekeeping shows whatever its fold says. */
   forceOpen: (quiet: readonly TrailRecord[]) => boolean;
   inView: string | null;
-  /** What the list ends with: Show earlier. */
   children?: ReactNode;
 }) {
-  // The days whose housekeeping the user unfolded, kept here as their lines come and go.
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
   const shownOf = (day: Day) => unfolded.has(day.day) || forceOpen(day.quiet);
   const fold = (day: string, shown: boolean) => {
@@ -130,7 +118,6 @@ export function TrailLong({
   const draw = (part: Part) => {
     if (part.kind === "day")
       return (
-        // The short list's gaps: between days, and under a day's heading.
         <div className={cn(!part.first && "pt-8")}>
           <DayHead day={part.day} />
         </div>
@@ -143,8 +130,6 @@ export function TrailLong({
       );
     const { top, rule } = part.slice;
     return (
-      // As the short list: 12 px from a label to its first row, 32 px above Written for you and
-      // Behind the scenes, and a hairline from the text column between rows (FLAT_ROWS).
       <div
         className={cn(
           "relative",

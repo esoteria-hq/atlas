@@ -1,9 +1,4 @@
-// What Atlas did's Dismissed list (GLOSSARY: Card attention): the cards the rep dismissed, and the
-// Atlas cards Atlas withdrew saying why ("Withdrawn by Atlas: …"), newest first, each its heading,
-// when and Bring back (`trail.bring_back`): an Atlas card returns to Home
-// with the approval cards its Dismiss took along, an approval card waits for a yes again; one
-// whose work its Dismiss stopped has its Open item looked at again, which a toast says. A
-// refusal says the engine's reason on its row, which stays, and so does one it didn't take. Nothing dismissed: nothing is drawn.
+// What Atlas did's Dismissed list: cards the user dismissed or Atlas withdrew, with Bring back.
 import { answerOf } from "../../api";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -56,7 +51,6 @@ function DismissedRow({ card }: { card: DismissedCard }) {
             setProblem(NOT_BROUGHT_BACK);
             return;
           }
-          // Its work was stopped, so nothing comes back to show until Atlas has looked again.
           if (brought === "check")
             toast(
               `Atlas is looking at “${card.heading}” again. You'll get a fresh card if it still needs you.`,
