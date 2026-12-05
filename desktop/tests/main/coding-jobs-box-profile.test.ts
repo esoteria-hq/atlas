@@ -66,6 +66,40 @@ describe("a coding job's box profile", () => {
     }
   });
 
+  it("writes no branch another worktree has checked out, its own Work branch still", () => {
+    const common = `${home}/code/billing/.git`;
+    const lines = jobBoxProfile({
+      folder,
+      home,
+      accountHome: home,
+      atlasFolders: [],
+      programs: [],
+      temp: "/private/var/folders/xy/T",
+      ownTemp: "/private/tmp/atlas-0123456789ab",
+      agent: "atlas",
+      project: {
+        checkout: `${home}/code/billing`,
+        common,
+        admin: `${common}/worktrees/repo`,
+        held: ["main", "fix/login"],
+      },
+    }).split("\n");
+    const lastWrite = (rule: string, filter: string) =>
+      lines.reduce(
+        (last, line, at) =>
+          line.startsWith(`(${rule} file-write* `) && line.includes(filter) ? at : last,
+        -1,
+      );
+
+    const writable = lastWrite("allow", `(subpath "${common}")`);
+
+    for (const branch of ["main", "fix/login"]) {
+      const ref = `(literal "${common}/refs/heads/${branch}")`;
+      expect(lastWrite("deny", ref), branch).toBeGreaterThan(writable);
+    }
+    expect(lines.join("\n")).not.toContain("refs/heads/atlas");
+  });
+
   it("reads the keychain's files at home only for the user's Claude Code", () => {
     const keychain = `${home}/Library/Keychains/login.keychain-db`;
 

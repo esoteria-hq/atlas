@@ -150,6 +150,19 @@ describe.runIf(process.platform === "darwin")(
       expect(git(project, "stash", "list")).toBe("");
     });
 
+    it("moves neither the user's checked-out branch nor another worktree's, and reads both", () => {
+      const before = ["main", "hotfix"].map((name) => git(project, "rev-parse", name));
+
+      for (const name of ["main", "hotfix"]) {
+        const moved = `git update-ref refs/heads/${name} "$(git commit-tree -m Moved HEAD^{tree})"`;
+        expect(boxed(moved).status, name).not.toBe(0);
+      }
+      const read = boxed("git rev-parse main hotfix");
+
+      expect(read.stdout.trim().split("\n")).toEqual(before);
+      expect(["main", "hotfix"].map((name) => git(project, "rev-parse", name))).toEqual(before);
+    });
+
     it("rebases and rewrites its history, then tidies the project's git up", () => {
       const tree = git(project, "rev-parse", "main^{tree}");
       const usersOwn = git(project, "commit-tree", tree, "-p", "main", "-m", "The user's own");
