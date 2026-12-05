@@ -172,7 +172,7 @@ describe("the launch card", () => {
     expect(card()).not.toHaveTextContent(/instantly/i);
   });
 
-  it("for a campaign from the rep's Atlas mailboxes, names no supplier once it went either", async () => {
+  it("for a campaign from the user's Atlas mailboxes, names no supplier once it went either", async () => {
     const engine = new FakeEngine();
     const mailboxes: ApprovalCard = { ...LAUNCH, campaign: { ...GERMANY, atlas_mailboxes: true } };
     const { user } = await proposed(engine, mailboxes);
