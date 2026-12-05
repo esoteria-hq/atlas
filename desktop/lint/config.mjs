@@ -539,7 +539,10 @@ const config = {
     // It runs on Linux alone, which opens no console.
     { files: ["src/main/appimage.ts"], rules: { "hidden-consoles/windows-hide": "off" } },
 
-    { files: ["tests/**/*.{ts,tsx}"], rules: { "tests/wait-reads-at-once": "error" } },
+    {
+      files: ["tests/**/*.{ts,tsx}"],
+      rules: { "tests/wait-reads-at-once": "error", "tests/typing-fakes-the-date": "error" },
+    },
 
     // no-restricted-syntax, built in: the storage selectors on shipped code, the waits in tests.
     { files: ["tests/**/*.tsx"], rules: { "no-restricted-syntax": ["error", ...TEST_WAITS] } },

@@ -673,7 +673,10 @@
       "rules": { "hidden-consoles/windows-hide": "off" }
     },
     { "files": ["src/main/appimage.ts"], "rules": { "hidden-consoles/windows-hide": "off" } },
-    { "files": ["tests/**/*.{ts,tsx}"], "rules": { "tests/wait-reads-at-once": "error" } },
+    {
+      "files": ["tests/**/*.{ts,tsx}"],
+      "rules": { "tests/wait-reads-at-once": "error", "tests/typing-fakes-the-date": "error" }
+    },
     {
       "files": ["tests/**/*.tsx"],
       "rules": {

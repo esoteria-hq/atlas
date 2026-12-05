@@ -664,6 +664,64 @@ describe("waits in tests", () => {
     );
   });
 
+  it("refuse a fully fake clock in a test that types after it, naming toFake Date", async () => {
+    const words = await said(
+      "tests/renderer/probe.test.tsx",
+      'import userEvent from "@testing-library/user-event";\n' +
+        'import { beforeEach, describe, it, vi } from "vitest";\n' +
+        "declare const box: HTMLElement;\n" +
+        'it("types", async () => {\n' +
+        "  vi.useFakeTimers();\n" +
+        "  const user = userEvent.setup();\n" +
+        '  await user.type(box, "Hi");\n' +
+        "});\n" +
+        'describe("clicks", () => {\n' +
+        "  beforeEach(() => vi.useFakeTimers({ now: 0 }));\n" +
+        '  it("clicks", async () => {\n' +
+        "    await userEvent.click(box);\n" +
+        "  });\n" +
+        "});\n",
+    );
+    expect(words).toEqual(
+      Array.from({ length: 2 }, () =>
+        expect.stringMatching(/^tests\/typing-fakes-the-date: .*\{ toFake: \["Date"\] \}/),
+      ),
+    );
+  });
+
+  it("let a test that types fake only the date, and one that doesn't type fake the clock", async () => {
+    expect(
+      await said(
+        "tests/renderer/probe.test.tsx",
+        'import userEvent from "@testing-library/user-event";\n' +
+          'import { it, vi } from "vitest";\n' +
+          "declare const box: HTMLElement;\n" +
+          'it("types on a fake date", async () => {\n' +
+          '  vi.useFakeTimers({ toFake: ["Date"] });\n' +
+          '  await userEvent.type(box, "Hi");\n' +
+          "});\n" +
+          'it("types on a clock that moves", async () => {\n' +
+          "  vi.useFakeTimers({ shouldAdvanceTime: true });\n" +
+          '  await userEvent.type(box, "Hi");\n' +
+          "});\n" +
+          'it("types, then waits on a fake clock", async () => {\n' +
+          "  const user = userEvent.setup();\n" +
+          '  await user.type(box, "Hi");\n' +
+          "  vi.useFakeTimers();\n" +
+          "  vi.advanceTimersByTime(5_000);\n" +
+          "});\n" +
+          'it("fakes the clock and types after a real one is back", async () => {\n' +
+          "  vi.useFakeTimers();\n" +
+          "  vi.useRealTimers();\n" +
+          "  await userEvent.click(box);\n" +
+          "});\n" +
+          'it("never types", () => {\n' +
+          "  vi.useFakeTimers();\n" +
+          "});\n",
+      ),
+    ).toEqual([]);
+  });
+
   it("let a wait read at once, and a function inside it wait", async () => {
     expect(
       await said(
