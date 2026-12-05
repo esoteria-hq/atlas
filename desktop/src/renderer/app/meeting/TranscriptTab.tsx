@@ -1,4 +1,4 @@
-// A meeting's Transcript tab: the holes in the recording, then every turn with its time and speaker.
+// A meeting's Transcript tab: the holes in the recording, then each turn with its time and speaker.
 import { type FormEvent, useState } from "react";
 import type { MeetingRecord } from "../../api/meeting";
 import { useSources } from "../../api/sources";

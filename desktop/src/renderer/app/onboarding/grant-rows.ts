@@ -162,7 +162,7 @@ export function lostRows(windows: boolean, lost: readonly GrantKey[]): readonly 
 
 export const askWord = (row: GrantRow): string => (row.kind === "prompt" ? "Allow" : "Turn on");
 
-/** macOS applies Full Disk Access only when Atlas reopens, and may not list Atlas until it is added. */
+/** macOS applies Full Disk Access only once Atlas reopens, and may not list Atlas until added. */
 export function stuckSwitch(row: GrantRow): { says: string; reopen: boolean } | null {
   if (row.key !== "full_disk_access") return null;
   return {
