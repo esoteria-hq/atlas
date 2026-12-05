@@ -241,16 +241,12 @@ def _tell(
             now,
             int(unasked),
             int(writes_first),
-            now + settle_for() if unasked else 0,
+            now + SETTLE if unasked else 0,
         ),
     )
 
 
 SETTLE = 120.0
-
-
-def settle_for() -> float:
-    return SETTLE
 
 
 def may_ring(database: sqlite3.Connection, owner: str, now: float) -> bool:
@@ -466,7 +462,7 @@ def claim(
             " WHERE delivered=0 AND lease_until<=? "
             "AND (unasked=0 OR settlement_checked=1 OR ?<=0) AND NOT (writes_first=1 AND ?) "
             "ORDER BY created_at,id",
-            (now, settle_for(), held),
+            (now, SETTLE, held),
         ).fetchall()
         fields = ("id", "task_id", "session_id", "kind", "heading", "created_at")
         claimed: list[dict[str, object]] = []
