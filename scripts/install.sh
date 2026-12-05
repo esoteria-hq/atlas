@@ -1547,15 +1547,17 @@ start_chrome_service() {
 
 # What answers on 127.0.0.1:$1: "ours" when this profile's own Atlas's Chrome does, "none" when
 # nothing listens there (curl's 7), else "other". Ours has this profile's key and its /activity
-# answers 200 to that key and 401 to no key, as every Atlas's Chrome refuses a caller without its
-# key. Another user's Atlas's Chrome refuses this key, a program that answers every request with
-# 200 gives no 401, and one that answers no HTTP within 5 s gives 000.
+# answers 200 to that key and 401 to no key and to a wrong one, as every Atlas's Chrome refuses a
+# caller without its key. Another user's Atlas's Chrome refuses this key, a program that answers
+# every request with 200 gives no 401, one that takes any key takes the wrong one, and one that
+# answers no HTTP within 5 s gives 000.
 chrome_at() {
   chrome_key=$(cat "$atlas_home/credentials/atlas-chrome.key" 2>/dev/null)
   chrome_keyed=$(activity_status "$1" -H "Authorization: Bearer $chrome_key")
   if [ $? = 7 ]; then
     echo none
-  elif [ -n "$chrome_key" ] && [ "$chrome_keyed" = 200 ] && [ "$(activity_status "$1")" = 401 ]; then
+  elif [ -n "$chrome_key" ] && [ "$chrome_keyed" = 200 ] && [ "$(activity_status "$1")" = 401 ] &&
+    [ "$(activity_status "$1" -H "Authorization: Bearer not-$chrome_key")" = 401 ]; then
     echo ours
   else
     echo other
