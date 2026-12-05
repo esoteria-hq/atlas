@@ -1,5 +1,5 @@
 // Changing a draft in words.
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
 import { $heard, $target } from "../../src/renderer/store/voice";
@@ -92,6 +92,21 @@ describe("a change in words", () => {
     ]);
     expect(engine.decisions).toMatchObject([]);
     expect(engine.cards.get(EMAIL.id)?.status).toBe("pending");
+  });
+
+  it("a spoken yes while Atlas changes it waits for the change, deciding nothing meanwhile", async () => {
+    const { engine, say, compose, card } = await openWith([EMAIL]);
+    engine.revisions.rewrite = shorterEmail;
+    const release = engine.revisions.holdNext();
+    await say("make it shorter", "make it shorter");
+    await within(card).findByText(/Changing it…/);
+
+    await act(async () => void (await compose.say("send it", {})));
+
+    expect(await within(card).findByText("Wait for the change first.")).toBeInTheDocument();
+    await new Promise((done) => setTimeout(done, 100));
+    expect(engine.decisions).toEqual([]);
+    release();
   });
 
   it("Undo puts back the version before", async () => {
