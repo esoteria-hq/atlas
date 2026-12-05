@@ -10,6 +10,7 @@ from typing import cast
 
 import pytest
 
+from atlas import files_computer
 from atlas.devices.devices import Devices, Line
 from atlas.integrations.providers import Providers
 from atlas.memory.store import MemoryStore
@@ -99,6 +100,17 @@ def test_without_a_run_the_line_names_kinds_of_work_and_what_needs_a_connection(
     assert "Not connected" not in parts
 
 
+def test_where_no_mac_app_runs_commands_the_line_never_offers_a_macs_app_data() -> None:
+    # Shell takes no Mac's machineId there (`files_computer.commands_on_a_mac`), so connecting a
+    # Mac later in the run would reach nothing through it.
+    files_computer.engine_reads_on("linux")
+
+    parts = _parts(capability_line(CHAT))
+
+    assert "any app's data on a Mac" not in {e for entries in parts.values() for e in entries}
+    assert "commands that change the user's computer" in parts["When connected"]
+
+
 def test_a_kind_of_work_shows_only_when_its_tools_are_in_the_run() -> None:
     assert _parts(capability_line({"WebSearch", "memory"})) == {"Available now": ["web research"]}
     assert "cloud browser" not in capability_line({BROWSER_ASK_USER, "OpenUrl"})
@@ -122,7 +134,7 @@ async def test_with_nothing_connected_the_tool_backed_apps_are_not_connected(
         "Notion",
         "Linear",
     } <= set(parts["Not connected"])
-    assert "CRM (HubSpot can be connected)" in parts["Not connected"]
+    assert "CRM (HubSpot or Pipedrive can be connected)" in parts["Not connected"]
     assert "When connected" not in parts
     # Apps reached only through the apps' pair, and the Mac's, are named only when they serve.
     everything = {entry for entries in parts.values() for entry in entries}
@@ -153,7 +165,7 @@ async def test_connected_accounts_name_their_products(
     available = parts["Available now"]
     assert {"email (Gmail)", "calendar (Google Calendar)", "Attio"} <= set(available)
     assert not {"email", "calendar"} & set(parts["Not connected"])
-    assert "CRM (HubSpot can be connected)" in parts["Not connected"]
+    assert "CRM (HubSpot or Pipedrive can be connected)" in parts["Not connected"]
 
 
 @pytest.mark.anyio
@@ -270,18 +282,19 @@ async def test_cloud_tools_need_the_run_to_have_its_cloud_computer(
 
 
 @pytest.mark.anyio
-async def test_a_missing_crm_says_none_can_be_connected_where_none_can(
+async def test_a_missing_crm_names_only_pipedrive_where_no_crm_can_be_signed_in_to(
     database: Connection, fake_google: FakeGoogle
 ) -> None:
     # Live 2026-10-20 Atlas asked "Which CRM should I connect?" offering HubSpot, Salesforce and
     # Pipedrive where none could be connected, and learned so only once the rep picked one.
+    # Pipedrive's pasted key connects it on any Atlas.
     providers = Providers(fake_google.provider())
     try:
         parts = _parts(capability_line(CHAT, _context(database, providers)))
     finally:
         await providers.aclose()
 
-    assert "CRM (none can be connected yet)" in parts["Not connected"]
+    assert "CRM (Pipedrive can be connected)" in parts["Not connected"]
 
 
 @pytest.mark.anyio
@@ -299,5 +312,5 @@ async def test_a_missing_mailbox_and_calendar_say_which_apps_can_connect_them(
     assert {
         "email (Google can be connected)",
         "calendar (Google can be connected)",
-        "CRM (none can be connected yet)",
+        "CRM (Pipedrive can be connected)",
     } <= set(parts["Not connected"])

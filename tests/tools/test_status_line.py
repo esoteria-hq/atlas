@@ -3,7 +3,11 @@
 
 import re
 
+import pytest
+
+from atlas import files_computer
 from atlas.tools.registry import STATUS_PHRASES, status_kind
+from atlas.tools.step_words import step_words
 
 # A tool's name: two or more capitalised words run together.
 TOOL_NAME = re.compile(r"[A-Z][a-z]+[A-Z]")
@@ -50,3 +54,80 @@ def test_a_tool_nothing_registered_has_no_kind() -> None:
     # A connector's own tool runs as RunAppAction and is never registered; the caller shows it
     # as plain working.
     assert status_kind("notion__search") is None
+
+
+def test_work_on_the_users_mac_names_the_mac_and_commands_name_no_computer() -> None:
+    def phrases_of(name: str, args: dict[str, str] | None = None) -> tuple[str, ...]:
+        kind = status_kind(name, args)
+        assert kind is not None
+        return STATUS_PHRASES[kind]
+
+    files_computer.engine_reads_on(None)
+    assert phrases_of("SearchComputerFiles", {"query": "renewal"}) == ("is working on your Mac",)
+    assert phrases_of("ListComputerFolder", {"path": "~/Documents"}) == ("is working on your Mac",)
+    assert phrases_of("ListMacApps") == phrases_of("MacReadNotes") == ("is working on your Mac",)
+    # Commands run on a Mac or a Windows PC alike.
+    assert (
+        phrases_of("RunMacCommand")
+        == phrases_of("CheckMacCommand")
+        == ("is running a few commands",)
+    )
+
+
+def test_obsidian_names_no_computer_as_it_runs_on_a_windows_pc_too() -> None:
+    # On Windows the line read "is working on your Mac".
+    obsidian = ("SearchObsidian", "ReadObsidianNote", "EditObsidianNote")
+    for name in obsidian:
+        kind = status_kind(name, {"machineId": "pc-1", "vault_id": "work"})
+        assert kind is not None
+        assert STATUS_PHRASES[kind] == ("is working in Obsidian",), name
+
+
+def test_files_on_the_computer_atlas_runs_on_name_that_computer() -> None:
+    files_computer.engine_reads_on("linux")
+    try:
+        assert phrases_of_search() == ("is working on your computer",)
+        files_computer.engine_reads_on("linux", beside_a_mac=True)
+        assert phrases_of_search() == ("is working on your computers",)
+        assert phrases_of_search(files_computer.ENGINE_MACHINE_ID) == (
+            "is working on your computer",
+        )
+    finally:
+        files_computer.engine_reads_on(None)
+
+
+def phrases_of_search(machine_id: str | None = None) -> tuple[str, ...]:
+    args = {"query": "renewal", **({"machineId": machine_id} if machine_id else {})}
+    kind = status_kind("SearchComputerFiles", args)
+    assert kind is not None
+    return STATUS_PHRASES[kind]
+
+
+def test_a_step_in_an_app_on_the_users_mac_says_mac() -> None:
+    # Commands also runs on a Windows PC, so its step names no Mac.
+    assert step_words("ListMacApps", {}).doing == "Checking the apps open on your Mac"
+    assert step_words("CheckMacAppPermissions", {}).doing == "Checking what your Mac lets Atlas do"
+    assert (
+        step_words("RunMacCommand", {"command": "ls"}).doing == "Running a command on your computer"
+    )
+
+
+@pytest.mark.parametrize(
+    ("platform", "beside_a_mac", "computer"),
+    [("windows", False, "PC"), (None, False, "PC"), ("windows", True, "computer")],
+    ids=["a PC's own engine", "the server beside only a PC", "a PC and a Mac"],
+)
+def test_a_step_in_an_app_on_a_windows_pc_names_the_pc(
+    platform: str | None, beside_a_mac: bool, computer: str
+) -> None:
+    files_computer.engine_reads_on(platform, beside_a_mac=beside_a_mac, beside_a_windows_app=True)
+    try:
+        assert step_words("ListMacApps", {}).doing == f"Checking the apps open on your {computer}"
+        assert step_words("ClickInMacApp", {"pid": 7}).doing == (
+            f"Clicking in an app on your {computer}"
+        )
+        kind = status_kind("ClickInMacApp", {"pid": 7})
+        assert kind is not None
+        assert STATUS_PHRASES[kind] == (f"is working on your {computer}",)
+    finally:
+        files_computer.engine_reads_on(None)

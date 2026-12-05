@@ -19,7 +19,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ValidationError
 
-from atlas import file_kinds, paths
+from atlas import file_kinds, paths, process_families
 
 PDF = "application/pdf"
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -168,10 +168,17 @@ def is_document(kind: str) -> bool:
     return kind in _DOCUMENTS
 
 
+def office_program() -> str | None:
+    """LibreOffice, where it is on the PATH the programs the engine starts get
+    (`paths.program_environment`), or None."""
+    return shutil.which("libreoffice", path=paths.PROGRAMS) or shutil.which(
+        "soffice", path=paths.PROGRAMS
+    )
+
+
 def converts_office() -> bool:
-    """Whether LibreOffice is here to convert old Office and iWork files, on the PATH the
-    programs the engine starts get (`paths.program_environment`)."""
-    return any(shutil.which(name, path=paths.PROGRAMS) for name in ("libreoffice", "soffice"))
+    """Whether LibreOffice is here to convert old Office and iWork files."""
+    return office_program() is not None
 
 
 def extract(content: bytes, kind: str, *, inside: str | None = None) -> Extraction:
@@ -224,7 +231,10 @@ def _converted(content: bytes, kind: str, suffix: str) -> bytes | Extraction:
         source = Path(folder) / ("file" + ending)
         source.write_bytes(content)
         try:
-            return document_office.convert(source, suffix, Path(folder)).read_bytes()
+            converted = document_office.convert(
+                source, suffix, Path(folder), office=office_program()
+            )
+            return converted.read_bytes()
         except (ValueError, OSError, subprocess.TimeoutExpired):
             return Extraction(
                 status="failed",
@@ -254,14 +264,11 @@ def _extracted(content: bytes, kind: str, *, inside: str | None) -> Extraction:
     }
     request = json.dumps({**asked, "inside": inside} if inside is not None else asked)
     try:
-        result = subprocess.run(
+        result = process_families.run(
             [sys.executable, "-m", "atlas.integrations.file_parse"],
-            input=request.encode(),
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
+            given=request.encode(),
             timeout=settings.timeout_seconds,
-            check=False,
-            env=paths.program_environment(),
+            memory_mb=settings.memory_mb,
         )
         if result.returncode != 0:
             return Extraction(
@@ -329,15 +336,12 @@ def page_picture(content: bytes, page: int) -> bytes:
         {"content": base64.b64encode(content).decode(), "page": page, "settings": vars(settings)}
     )
     try:
-        result = subprocess.run(
+        result = process_families.run(
             [sys.executable, "-m", "atlas.integrations.page_render"],
-            input=request.encode(),
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
+            given=request.encode(),
             # pdftoppm keeps the limit itself; the renderer's own work beside it is quick.
             timeout=settings.timeout_seconds + _RENDER_MARGIN_S,
-            check=False,
-            env=paths.program_environment(),
+            memory_mb=settings.memory_mb,
         )
         if result.returncode != 0:
             raise ValueError("The page renderer stopped before finishing.")

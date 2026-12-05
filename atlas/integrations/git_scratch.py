@@ -6,6 +6,7 @@ its own, and never reaches a remote: everything comes in as a pack or a bundle. 
 ScratchError when git refuses what it was given."""
 
 import asyncio
+import os
 import subprocess
 import tempfile
 from collections.abc import AsyncGenerator
@@ -15,7 +16,7 @@ from pathlib import Path
 from atlas import paths
 
 _SETTINGS = (
-    "core.hooksPath=/dev/null",
+    f"core.hooksPath={os.devnull}",
     "core.fsmonitor=false",
     "protocol.allow=never",
     "protocol.file.allow=always",
@@ -24,7 +25,7 @@ _SETTINGS = (
 _ENVIRONMENT = {
     "PATH": paths.PROGRAMS,
     "GIT_CONFIG_NOSYSTEM": "1",
-    "GIT_CONFIG_GLOBAL": "/dev/null",
+    "GIT_CONFIG_GLOBAL": os.devnull,
     "GIT_TERMINAL_PROMPT": "0",
     "LANG": "C.UTF-8",
 }
@@ -90,7 +91,7 @@ class Scratch:
 
     async def _git(self, *arguments: str, given: bytes | None = None) -> bytes:
         settings = [part for setting in _SETTINGS for part in ("-c", setting)]
-        command = ["git", *settings, "-C", str(self._repository), *arguments]
+        command = [paths.program("git"), *settings, "-C", str(self._repository), *arguments]
 
         def run() -> subprocess.CompletedProcess[bytes]:
             return subprocess.run(

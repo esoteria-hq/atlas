@@ -9,7 +9,7 @@ import { lintProbe } from "./lint-probe";
 
 /** The shape rules: the config's own plugins, and the built-in restricted ones it sets. */
 const OURS =
-  /^((set-aside|effect-reads|page-effects|memos|ui-looks|edges|locales|react-you-might-not-need-an-effect)\/|no-restricted-(globals|properties|imports|syntax)$)/;
+  /^((set-aside|effect-reads|page-effects|memos|ui-looks|edges|locales|hidden-consoles|react-you-might-not-need-an-effect)\/|no-restricted-(globals|properties|imports|syntax)$)/;
 
 /** What the shape rules say of `code` were it the renderer's file at `path`. */
 function said(path: string, code: string): string[] {
@@ -597,6 +597,45 @@ describe("dates and numbers in words", () => {
           'export const a = at.toLocaleDateString("en-US", { month: "short" });\n' +
           'export const b = new Intl.DateTimeFormat("en-US").format(at);\n' +
           "export const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;\n",
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("processes main starts", () => {
+  it("refuse one that would open a console window on Windows, naming windowsHide", async () => {
+    const words = await said(
+      "src/main/Probe.ts",
+      'import { execFile, spawn as start } from "node:child_process";\n' +
+        'import * as children from "child_process";\n' +
+        'import { promisify } from "node:util";\n' +
+        "const run = promisify(execFile);\n" +
+        'export const a = () => start("uv", ["sync"], { stdio: "ignore" });\n' +
+        'export const b = () => execFile("tar", ["-xzf", "x"], () => undefined);\n' +
+        'export const c = () => children.execFileSync("taskkill", [], { windowsHide: false });\n' +
+        'export const d = () => run("powershell.exe", [], { timeout: 5 });\n' +
+        "export const e = (wrap: (f: unknown) => void) => wrap(execFile);\n",
+    );
+    expect(words).toEqual([
+      ...Array.from({ length: 4 }, () =>
+        expect.stringMatching(
+          /^hidden-consoles\/windows-hide: .*console window.*windowsHide: true/,
+        ),
+      ),
+      expect.stringMatching(/^hidden-consoles\/windows-hide: .*passed on/),
+    ]);
+  });
+
+  it("let one that hides its console start, however its options are written", async () => {
+    expect(
+      await said(
+        "src/main/Probe.ts",
+        'import { execFile, spawn } from "node:child_process";\n' +
+          'import { promisify } from "node:util";\n' +
+          "const run = promisify(execFile);\n" +
+          "const options = { timeout: 5 };\n" +
+          'export const a = () => spawn("uv", [], { ...options, windowsHide: true });\n' +
+          'export const b = () => run("powershell.exe", [], { windowsHide: true });\n',
       ),
     ).toEqual([]);
   });

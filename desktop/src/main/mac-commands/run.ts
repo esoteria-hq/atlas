@@ -128,6 +128,7 @@ export const runProcess: ProcessRun = (program, args, { cwd, env, seconds, keepB
       env,
       detached: true,
       stdio: ["ignore", "pipe", "pipe"],
+      windowsHide: true,
     });
     const output = keptOutput(keepBytes);
     child.stdout.on("data", output.add);

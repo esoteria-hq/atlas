@@ -1,0 +1,525 @@
+"""scripts/install.ps1 installs, updates and removes a Self-hosted Atlas on a Windows PC with
+install.sh's contract: its -Machine lines and exit codes, the files the app reads, the two tasks
+that keep the engine and Atlas's Chrome running at sign-in, and exit 10 with the command that
+fixes it; on a test PC of stand-ins (install_ps1_harness.py). Windows only (the windows-engine
+workflow)."""
+
+import ctypes
+import json
+import os
+import subprocess
+import sys
+import xml.etree.ElementTree as ElementTree
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+
+from tests.scripts.install_ps1_harness import Computer, computer, stand_in
+from tests.waits import HANG_GUARD
+
+pytestmark = pytest.mark.skipif(
+    sys.platform != "win32", reason="Windows PowerShell runs on Windows"
+)
+
+TASK = "{http://schemas.microsoft.com/windows/2004/02/mit/task}"
+GOOGLE_CHROME_COMMAND = "winget install --exact --id Google.Chrome"
+X64_PYTHON = "cpython-3.12-windows-x86_64-none"
+ARM_NOTE = (
+    "This PC has an ARM processor, so Atlas's engine runs as an x64 program, which Windows 11"
+    " runs on ARM."
+)
+
+
+PACKAGES_STEP = "Installing Python and Atlas's packages (the first time takes a few minutes)"
+WINDOWS_10_ON_ARM = (
+    "Atlas needs Windows 11 on a PC with an ARM processor: its engine is an x64 program, which"
+    " Windows 10 can't run on ARM. Update this PC to Windows 11, then run this again."
+)
+
+
+def on_windows_11() -> bool:
+    """Windows 11 is build 22000 and later; Windows 10 and Server 2022 come before it."""
+    assert sys.platform == "win32"
+    return sys.getwindowsversion().build >= 22000
+
+
+@pytest.fixture(scope="session")
+def processor_fakes() -> None:
+    """Skips a test that names the PC's processor in install.ps1's environment where Windows names
+    it itself: on an ARM PC every program is told its own (seen on windows-11-arm, 2026-12-04)."""
+    said = subprocess.run(
+        ["powershell.exe", "-NoProfile", "-Command", "$env:PROCESSOR_ARCHITECTURE"],
+        env={**os.environ, "PROCESSOR_ARCHITECTURE": "x86"},
+        capture_output=True,
+        text=True,
+        timeout=HANG_GUARD,
+    ).stdout.strip()
+    if said != "x86":
+        pytest.skip(f"Windows tells PowerShell its processor here ({said}), so it can't be faked")
+
+
+@pytest.fixture(scope="session")
+def no_google_chrome_for_everyone() -> None:
+    """Skips a test of which Chrome install.ps1 picks where Google Chrome is installed for everyone:
+    PowerShell is told the real Program Files whatever the test PC's says (seen 2026-12-04), so
+    the test PC can't hide it. The windows-engine workflow moves the runner's aside."""
+    for folder in filter(None, map(os.environ.get, ("ProgramFiles", "ProgramFiles(x86)"))):
+        chrome = Path(folder, "Google", "Chrome", "Application", "chrome.exe")
+        if chrome.is_file():
+            pytest.skip(f"Google Chrome is installed for everyone here ({chrome})")
+
+
+@pytest.fixture(scope="session")
+def standin(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    return stand_in(tmp_path_factory.mktemp("standin"))
+
+
+@pytest.fixture
+def pc(tmp_path: Path, standin: Path) -> Iterator[Computer]:
+    yield from computer(tmp_path, standin)
+
+
+def lines(output: str) -> list[list[str]]:
+    return [line.split("\t") for line in output.splitlines()]
+
+
+def argv(command_line: str) -> list[str]:
+    """A command line as a Windows program reads it."""
+    assert sys.platform == "win32"
+    count = ctypes.c_int()
+    split = ctypes.windll.shell32.CommandLineToArgvW
+    split.restype = ctypes.POINTER(ctypes.c_wchar_p)
+    words = split(command_line, ctypes.byref(count))
+    return [words[i] for i in range(count.value)]
+
+
+def task(pc: Computer, service: str) -> ElementTree.Element:
+    return ElementTree.fromstring(pc.task_definition(service).split("?>", 1)[1])
+
+
+def runs(definition: ElementTree.Element) -> list[str]:
+    """What a task runs: its program, then its arguments."""
+    action = definition.find(f"{TASK}Actions/{TASK}Exec")
+    assert action is not None
+    return [
+        action.findtext(f"{TASK}Command") or "",
+        *argv(action.findtext(f"{TASK}Arguments") or ""),
+    ]
+
+
+def test_a_first_install_says_each_step_and_ends_done_at_the_engines_address(pc: Computer) -> None:
+    installed = pc.install("-From", str(pc.source), "-Machine")
+
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+    said = lines(installed.stdout)
+    assert all(len(line) > 1 for line in said), installed.stdout
+    assert [line[1] for line in said if line[0] == "step"] == [
+        "code",
+        "packages",
+        "profile",
+        "chrome",
+        "service",
+    ]
+    assert {line[0] for line in said} == {"step", "note", "next", "done"}
+    assert said[-1] == ["done", f"http://127.0.0.1:{pc.engine_port}"]
+    assert (pc.install_dir / ".atlas-install").exists()
+    assert pc.settings() == {
+        "source": str(pc.source),
+        "ref": "",
+        "port": str(pc.engine_port),
+        "browser": "yes",
+        "chrome_port": str(pc.chrome_port),
+    }
+    client = json.loads((pc.atlas_home / "client.json").read_text())
+    assert client["self_hosted"] is True
+    assert client["server_url"] == f"http://127.0.0.1:{pc.engine_port}"
+    assert len(pc.vault_keys()) == 1
+    assert (pc.install_dir / "code" / "VERSION").read_text() == "first\n"
+    assert "uv sync --locked --no-dev --extra claude UV_PYTHON_INSTALL_REGISTRY=0" in pc.log()
+    assert ARM_NOTE not in installed.stdout
+    setup = f"atlas setup --address http://127.0.0.1:{pc.engine_port} ATLAS_HOME={pc.atlas_home}"
+    assert f"{setup} PYTHONUTF8=1" in pc.log()
+    assert f"atlas finds programs first in {pc.git}" in pc.log()
+
+
+def test_the_engines_task_runs_atlas_serve_at_sign_in_with_the_keys_and_keeps_it_running(
+    pc: Computer,
+) -> None:
+    assert pc.install("-From", str(pc.source)).returncode == 0
+
+    engine = task(pc, "engine")
+    code, home = pc.install_dir / "code", str(pc.atlas_home)
+    assert runs(engine) == [
+        str(code / ".venv" / "Scripts" / "pythonw.exe"),
+        str(code / "scripts" / "windows_service.py"),
+        "--log",
+        str(pc.install_dir / "logs" / "engine.log"),
+        "--cwd",
+        home,
+        "--keys",
+        str(pc.keys),
+        "--atlas-home",
+        home,
+        "--path",
+        str(pc.git),
+        "--",
+        str(code / ".venv" / "Scripts" / "atlas.exe"),
+        "serve",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        str(pc.engine_port),
+    ]
+    user = engine.findtext(f"{TASK}Principals/{TASK}Principal/{TASK}UserId") or ""
+    assert user.lower().endswith("\\" + os.environ["USERNAME"].lower())
+    assert engine.findtext(f"{TASK}Triggers/{TASK}LogonTrigger/{TASK}UserId") == user
+    assert (
+        engine.findtext(f"{TASK}Principals/{TASK}Principal/{TASK}LogonType") == "InteractiveToken"
+    )
+    assert engine.findtext(f"{TASK}Principals/{TASK}Principal/{TASK}RunLevel") == "LeastPrivilege"
+    every = f"{TASK}Triggers/{TASK}TimeTrigger/{TASK}Repetition/{TASK}Interval"
+    assert engine.findtext(every) == "PT1M"
+    assert engine.findtext(f"{TASK}Settings/{TASK}MultipleInstancesPolicy") == "IgnoreNew"
+    assert engine.findtext(f"{TASK}Settings/{TASK}ExecutionTimeLimit") == "PT0S"
+    assert pc.task_state("engine") == "running"
+
+
+@pytest.mark.usefixtures("no_google_chrome_for_everyone")
+def test_atlas_chrome_runs_from_the_installed_google_chrome_with_no_download(pc: Computer) -> None:
+    assert pc.install("-From", str(pc.source)).returncode == 0
+
+    data = pc.atlas_home / "atlas-chrome"
+    service = (
+        pc.install_dir / "code" / "cloud_computer" / ".venv" / "Scripts" / "cloud-computer.exe"
+    )
+    assert runs(task(pc, "chrome"))[1:] == [
+        str(pc.install_dir / "code" / "scripts" / "windows_service.py"),
+        "--log",
+        str(pc.install_dir / "logs" / "chrome.log"),
+        "--cwd",
+        str(data),
+        "--",
+        str(service),
+        "serve",
+        "--this-computer",
+        "--data-dir",
+        str(data),
+        "--key-hash-file",
+        str(data / "key.sha256"),
+        "--port",
+        str(pc.chrome_port),
+        "--chrome",
+        str(pc.google_chrome),
+    ]
+    assert pc.task_state("chrome") == "running"
+    assert any(line.startswith("google chrome --headless") for line in pc.log())
+    assert not (pc.install_dir / "chrome").exists()
+
+
+def test_running_it_again_updates_the_code_in_place_and_keeps_the_keys_and_profile(
+    pc: Computer,
+) -> None:
+    assert pc.install("-From", str(pc.source)).returncode == 0
+    keys, client = pc.keys.read_bytes(), (pc.atlas_home / "client.json").read_bytes()
+    (pc.source / "VERSION").write_text("second\n")
+    (pc.source / "gone.txt").write_text("")
+    assert pc.install().returncode == 0
+    (pc.source / "gone.txt").unlink()
+    started = len(pc.log())
+
+    updated = pc.install("-Machine")
+
+    assert updated.returncode == 0, updated.stdout + updated.stderr
+    assert ["step", "code", f"Updating Atlas's code from {pc.source}"] in lines(updated.stdout)
+    code = pc.install_dir / "code"
+    assert (code / "VERSION").read_text() == "second\n"
+    assert not (code / "gone.txt").exists()
+    assert (code / ".venv" / "Scripts" / "atlas.exe").exists()
+    assert pc.keys.read_bytes() == keys
+    assert (pc.atlas_home / "client.json").read_bytes() == client
+    log = pc.log()[started:]
+    stopped = log.index(f"schtasks /End /TN {pc.task('engine')}")
+    assert log.index(f"schtasks /Change /TN {pc.task('engine')} /DISABLE") < stopped
+    assert stopped < next(i for i, line in enumerate(log) if line.startswith("uv sync"))
+    assert pc.task_state("engine") == pc.task_state("chrome") == "running"
+
+
+def test_the_engine_and_atlas_chromes_service_get_the_x64_python_on_every_pc(pc: Computer) -> None:
+    assert pc.install("-From", str(pc.source)).returncode == 0
+
+    assert f"uv sync in code with Python {X64_PYTHON}" in pc.log()
+    assert f"uv sync in cloud_computer with Python {X64_PYTHON}" in pc.log()
+
+
+@pytest.mark.skipif(
+    sys.platform != "win32" or not on_windows_11(), reason="an ARM PC runs x64 on Windows 11"
+)
+@pytest.mark.usefixtures("processor_fakes")
+def test_an_arm_pc_on_windows_11_installs_the_x64_engine_and_says_so(pc: Computer) -> None:
+    installed = pc.install("-From", str(pc.source), "-Machine", PROCESSOR_ARCHITECTURE="ARM64")
+
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+    said = lines(installed.stdout)
+    assert ["note", ARM_NOTE] in said
+    assert said.index(["note", ARM_NOTE]) > said.index(["step", "packages", PACKAGES_STEP]), (
+        installed.stdout
+    )
+    assert said[-1] == ["done", f"http://127.0.0.1:{pc.engine_port}"]
+    assert f"uv sync in code with Python {X64_PYTHON}" in pc.log()
+    assert f"uv sync in cloud_computer with Python {X64_PYTHON}" in pc.log()
+
+
+@pytest.mark.skipif(
+    sys.platform != "win32" or not on_windows_11(), reason="an ARM PC runs x64 on Windows 11"
+)
+@pytest.mark.usefixtures("processor_fakes")
+def test_an_arm_pc_is_known_from_32_bit_powershell_too(pc: Computer) -> None:
+    """The uninstaller runs 32-bit PowerShell, which reads x86 and the PC's processor beside it."""
+    installed = pc.install(
+        "-From",
+        str(pc.source),
+        "-Machine",
+        PROCESSOR_ARCHITECTURE="x86",
+        PROCESSOR_ARCHITEW6432="ARM64",
+    )
+
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+    assert ["note", ARM_NOTE] in lines(installed.stdout)
+
+
+@pytest.mark.skipif(
+    sys.platform != "win32" or on_windows_11(), reason="only Windows 10 can't run x64 on ARM"
+)
+@pytest.mark.usefixtures("processor_fakes")
+def test_an_arm_pc_on_windows_10_is_refused_before_anything_with_what_to_do(
+    pc: Computer,
+) -> None:
+    refused = pc.install("-From", str(pc.source), "-Machine", PROCESSOR_ARCHITECTURE="ARM64")
+
+    assert refused.returncode == 4, refused.stdout + refused.stderr
+    assert lines(refused.stdout) == [["failed", "4", WINDOWS_10_ON_ARM]]
+    assert not (pc.install_dir / ".atlas-install").exists()
+    assert pc.log() == []
+
+
+@pytest.mark.usefixtures("processor_fakes")
+def test_a_32_bit_pc_is_refused_before_anything(pc: Computer) -> None:
+    refused = pc.install("-From", str(pc.source), "-Machine", PROCESSOR_ARCHITECTURE="x86")
+
+    assert refused.returncode == 4, refused.stdout + refused.stderr
+    assert lines(refused.stdout) == [
+        [
+            "failed",
+            "4",
+            "Atlas runs on 64-bit Windows: an Intel or AMD (x64) PC, or an ARM PC with Windows 11;"
+            " this is x86.",
+        ]
+    ]
+    assert pc.log() == []
+
+
+def test_a_second_install_while_one_runs_exits_5_and_a_stale_lock_is_taken(pc: Computer) -> None:
+    lock = pc.install_dir / ".lock"
+    lock.mkdir()
+    (lock / "pid").write_text(str(os.getpid()))
+
+    held = pc.install("-From", str(pc.source), "-Machine")
+
+    assert held.returncode == 5, held.stdout + held.stderr
+    assert lines(held.stdout) == [
+        [
+            "failed",
+            "5",
+            f"another Atlas install is running (process {os.getpid()}); try again when it ends.",
+        ]
+    ]
+    assert not any(line.startswith("uv") for line in pc.log())
+    (lock / "pid").write_text("999999")
+    assert pc.install("-From", str(pc.source)).returncode == 0
+    assert not lock.exists()
+
+
+@pytest.mark.usefixtures("no_google_chrome_for_everyone")
+def test_a_downloaded_chrome_that_cant_start_ends_10_with_the_command_for_google_chrome(
+    pc: Computer,
+) -> None:
+    pc.google_chrome.unlink()
+    pc.place(pc.chrome_for_testing)
+
+    installed = pc.install("-From", str(pc.source), "-Machine", CHROME_FAILS="testing")
+
+    assert installed.returncode == 10, installed.stdout + installed.stderr
+    assert lines(installed.stdout)[-1] == [
+        "failed",
+        "10",
+        "Atlas can't browse the web yet: the Chrome Atlas downloads can't start on this PC."
+        " Install Google Chrome with this command:",
+        GOOGLE_CHROME_COMMAND,
+    ]
+    told = json.loads((pc.atlas_home / "cant-start.json").read_text())
+    assert told["--run"] == GOOGLE_CHROME_COMMAND
+    assert "The sandbox couldn't start." in told["--why"]
+    assert pc.task_state("chrome") is None
+    assert pc.task_state("engine") == "running"
+
+
+@pytest.mark.usefixtures("no_google_chrome_for_everyone")
+def test_an_installed_chrome_that_cant_start_is_passed_over_for_chrome_for_testing(
+    pc: Computer,
+) -> None:
+    pc.place(pc.chrome_for_testing)
+
+    assert pc.install("-From", str(pc.source), CHROME_FAILS="google").returncode == 0
+
+    assert runs(task(pc, "chrome"))[-1] == str(pc.chrome_for_testing)
+
+
+@pytest.mark.usefixtures("no_google_chrome_for_everyone")
+def test_when_no_chrome_can_start_chromes_own_reason_is_given_with_no_command(pc: Computer) -> None:
+    pc.place(pc.chrome_for_testing)
+
+    installed = pc.install("-From", str(pc.source), "-Machine", CHROME_FAILS="google,testing")
+
+    assert installed.returncode == 10
+    assert lines(installed.stdout)[-1] == [
+        "failed",
+        "10",
+        "Atlas can't browse the web yet: Atlas's Chrome can't start on this PC. Chrome said:"
+        " The sandbox couldn't start.",
+    ]
+
+
+def test_no_browser_in_either_spelling_is_remembered_and_points_the_engine_at_no_chrome(
+    pc: Computer,
+) -> None:
+    assert pc.install("-From", str(pc.source)).returncode == 0
+    assert pc.task_state("chrome") == "running"
+
+    assert pc.install("--no-browser").returncode == 0
+    assert pc.install("-Machine").returncode == 0
+
+    assert pc.task_state("chrome") is None
+    assert pc.settings()["browser"] == "no"
+    assert f"atlas chrome off ATLAS_HOME={pc.atlas_home} PYTHONUTF8=1" in pc.log()
+
+
+def test_packages_that_dont_install_exit_7_and_start_the_atlas_from_before_again(
+    pc: Computer,
+) -> None:
+    assert pc.install("-From", str(pc.source)).returncode == 0
+
+    failed = pc.install("-Machine", FAIL_UV="1")
+
+    assert failed.returncode == 7
+    assert lines(failed.stdout)[-1] == ["failed", "7", "couldn't install Atlas's packages."]
+    assert pc.task_state("engine") == pc.task_state("chrome") == "running"
+
+
+def test_uninstall_removes_the_tasks_and_the_code_and_keeps_the_data(pc: Computer) -> None:
+    assert pc.install("-From", str(pc.source)).returncode == 0
+    # The engine's browser settings, which cloud_computer/browser.py keeps in the user's TEMP.
+    temp = pc.home / "AppData" / "Local" / "Temp"
+    browser = temp / "atlas-cloud-computer-0"
+    browser.mkdir(parents=True)
+    (browser / "config.json").write_text("{}")
+
+    removed = pc.install("-Uninstall", "-Machine", TEMP=str(temp))
+
+    assert removed.returncode == 0, removed.stdout + removed.stderr
+    said = lines(removed.stdout)
+    assert [line[1] for line in said if line[0] == "step"] == ["service", "code"]
+    assert said[-1] == ["done", "uninstalled"]
+    assert pc.task_state("engine") is pc.task_state("chrome") is None
+    assert not pc.install_dir.exists()
+    assert not browser.exists()
+    assert temp.exists()
+    assert pc.vault_keys()
+
+
+def test_uninstall_with_remove_data_deletes_the_profile_too(pc: Computer) -> None:
+    assert pc.install("-From", str(pc.source)).returncode == 0
+
+    removed = pc.install("--uninstall", "--remove-data", "--machine")
+
+    assert removed.returncode == 0, removed.stdout + removed.stderr
+    assert ["step", "data", f"Deleting your Atlas data in {pc.atlas_home}"] in lines(removed.stdout)
+    assert not pc.atlas_home.exists()
+    assert not pc.install_dir.exists()
+
+
+@pytest.mark.parametrize(
+    ("flags", "code"),
+    [
+        (["-Bogus"], 2),
+        (["-Port", "eighty"], 2),
+        (["-Port"], 2),
+        (["-RemoveData"], 2),
+        (["-CloudComputer", "docker"], 4),
+        (["--cloud-computer", "docker"], 4),
+    ],
+)
+def test_a_flag_it_cant_take_ends_before_anything_is_installed(
+    pc: Computer, flags: list[str], code: int
+) -> None:
+    refused = pc.install(*flags, "-Machine")
+
+    assert refused.returncode == code, refused.stdout + refused.stderr
+    assert refused.stderr
+    assert pc.log() == []
+
+
+def refused_as_administrator() -> bool:
+    """Whether install.ps1 refuses this process's rights: its user's administrator rights while UAC
+    is on (a PowerShell run as administrator, or an administrator's SSH session), whose tasks run
+    with less. The built-in Administrator's aren't, as UAC leaves them whole unless
+    FilterAdministratorToken says otherwise; GitHub's Windows runners run as it."""
+    assert sys.platform == "win32"
+    import winreg
+
+    with winreg.OpenKey(
+        winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System"
+    ) as policies:
+        uac = winreg.QueryValueEx(policies, "EnableLUA")[0]
+        try:
+            filtered = winreg.QueryValueEx(policies, "FilterAdministratorToken")[0] == 1
+        except FileNotFoundError:
+            filtered = False
+    sid = (
+        subprocess.run(
+            ["whoami", "/user", "/fo", "csv", "/nh"],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=HANG_GUARD,
+        )
+        .stdout.strip()
+        .split(",")[-1]
+        .strip('"')
+    )
+    built_in = sid.endswith("-500") and not filtered
+    return bool(ctypes.windll.shell32.IsUserAnAdmin()) and uac != 0 and not built_in
+
+
+@pytest.mark.skipif(
+    sys.platform != "win32" or not refused_as_administrator(),
+    reason="install.ps1 refuses administrator rights under UAC, not the built-in Administrator's",
+)
+def test_an_install_from_powershell_run_as_administrator_is_refused_before_anything(
+    pc: Computer,
+) -> None:
+    refused = pc.install("-From", str(pc.source), "-Machine")
+
+    assert refused.returncode == 4, refused.stdout + refused.stderr
+    assert lines(refused.stdout) == [
+        [
+            "failed",
+            "4",
+            "this PowerShell runs with administrator rights, and Atlas installs for you alone. Open"
+            " PowerShell without Run as administrator and run the command again: Atlas runs with"
+            " your own rights, which can't read what an administrator's PowerShell makes.",
+        ]
+    ]
+    assert not (pc.install_dir / ".atlas-install").exists()
+    assert pc.log() == []
+    assert pc.install("-Uninstall", "-Machine").returncode == 0

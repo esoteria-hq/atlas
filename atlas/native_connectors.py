@@ -43,6 +43,25 @@ class Tile:
     settings: tuple[AppSetting, ...] = ()
 
 
+@dataclass(frozen=True, kw_only=True)
+class PastedKey:
+    """A key the user makes at the vendor and pastes in place of a sign-in (Linear's personal API
+    key): what the vendor's keys start with, so anything else is refused before it is sent, and
+    how a request carries one, which is not always as the sign-in's token goes (`Bearer`)
+    (docs/adr/2026-12-04-a-self-hosted-atlas-connects-linear-and-github-in-one-click-and-takes-keys.md)."""
+
+    # Empty where the vendor's keys carry no mark of their own (Pipedrive's).
+    prefixes: tuple[str, ...] = ()
+    # The header a request carries the key in, and the word before the key there; "" for the key
+    # alone (Linear takes `Authorization: <key>`).
+    header: str = "Authorization"
+    scheme: str = "Bearer"
+
+    def headers(self, key: str) -> dict[str, str]:
+        """The headers carrying `key` on a request to the vendor."""
+        return {self.header: f"{self.scheme} {key}" if self.scheme else key}
+
+
 @dataclass(frozen=True)
 class Loopback:
     """The vendor takes a desktop app's return at the loopback address: the engine's port on
@@ -61,6 +80,18 @@ class ReturnThrough:
     address: str
 
 
+@dataclass(frozen=True)
+class DeviceFlow:
+    """The vendor's sign-in comes back nowhere: it shows the user a code to type on its page, and
+    the engine asks it until they have (the device flow, RFC 8628). GitHub's OAuth apps sign in so
+    with no secret
+    (docs/adr/2026-12-04-a-self-hosted-atlas-connects-linear-and-github-in-one-click-and-takes-keys.md)."""
+
+    # Where the engine asks the vendor for a code, and the scopes it asks for.
+    code_url: str
+    scopes: tuple[str, ...]
+
+
 @dataclass(frozen=True, kw_only=True)
 class BuiltInApp:
     """Esoteria's desktop app with the vendor, whose client the official Mac download carries in
@@ -71,7 +102,7 @@ class BuiltInApp:
     client_id: str
     # None for a public client, which has no secret and must send none (Microsoft's, Slack's).
     client_secret: str | None
-    returns: Loopback | ReturnThrough
+    returns: Loopback | ReturnThrough | DeviceFlow
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -101,6 +132,9 @@ class NativeConnector:
     # Esoteria's desktop app, used where Esoteria's client isn't set up and the user saved no own
     # app; None where the Mac download carries none.
     built_in: BuiltInApp | None = None
+    # The key the user may paste in place of a sign-in, for one connecting by `sign_in_or_key`;
+    # None for any other, and for Stripe, whose key check says what it takes.
+    pasted_key: PastedKey | None = None
 
     @property
     def signs_in(self) -> bool:
@@ -274,13 +308,20 @@ _CRM: tuple[NativeConnector, ...] = (
     NativeConnector(
         id="pipedrive",
         name="Pipedrive",
-        connects_by="sign_in",
+        connects_by="sign_in_or_key",
         secrets=("ATLAS_PIPEDRIVE_CLIENT_ID", "ATLAS_PIPEDRIVE_CLIENT_SECRET"),
+        # Pipedrive's API token goes in `x-api-token` (pipedrive.readme.io, Authentication).
+        pasted_key=PastedKey(header="x-api-token", scheme=""),
         tile=Tile(
             shelf="crm",
             line="Deals, people, organizations, activity",
             reads="your people, organizations, deals and their activity",
             may_draft="Changes to your own records you ask for",
+            key_help=KeyHelp(
+                words="In Pipedrive, open Personal preferences, then API, and copy your personal"
+                " API token.",
+                link="https://app.pipedrive.com/settings/api",
+            ),
         ),
     ),
 )
@@ -600,53 +641,100 @@ _WORK: tuple[NativeConnector, ...] = (
     NativeConnector(
         id="figma",
         name="Figma",
-        connects_by="sign_in",
+        connects_by="sign_in_or_key",
         secrets=("FIGMA_OAUTH_CLIENT_ID", "FIGMA_OAUTH_CLIENT_SECRET"),
         own_app=OWN_APPS["figma"],
+        # A personal access token goes in `X-Figma-Token`; only OAuth's is a Bearer
+        # (developers.figma.com, Authentication).
+        pasted_key=PastedKey(prefixes=("figd_",), header="X-Figma-Token", scheme=""),
         tile=Tile(
             shelf="docs",
             line="Design files and frames; comments when you ask",
             reads="design files and selected frames when asked",
             may_draft="Comments and replies; native editing is unavailable",
+            key_help=KeyHelp(
+                words="In Figma, open Settings, then Security, and make a personal access token"
+                " that reads files and writes comments.",
+                link="https://www.figma.com/settings",
+            ),
         ),
     ),
     NativeConnector(
         id="notion",
         name="Notion",
-        connects_by="sign_in",
+        connects_by="sign_in_or_key",
         secrets=("NOTION_OAUTH_CLIENT_ID", "NOTION_OAUTH_CLIENT_SECRET"),
         own_app=OWN_APPS["notion"],
+        pasted_key=PastedKey(prefixes=("ntn_", "secret_")),
         tile=Tile(
             shelf="docs",
             line="Only the pages you share",
             reads="the pages you share with Atlas",
             may_draft="Pages and the words added to them",
+            key_help=KeyHelp(
+                words="In Notion, make an internal integration and copy its secret. Atlas sees"
+                " only the pages you share with it: on each page, open the menu, then"
+                " Connections, and add it.",
+                link="https://www.notion.so/profile/integrations",
+            ),
         ),
     ),
     NativeConnector(
         id="linear",
         name="Linear",
-        connects_by="sign_in",
+        connects_by="sign_in_or_key",
         secrets=("LINEAR_OAUTH_CLIENT_ID", "LINEAR_OAUTH_CLIENT_SECRET"),
         own_app=OWN_APPS["linear"],
+        # Esoteria's "Atlas for Mac" app: a public client with PKCE, registered with exactly
+        # `http://localhost:8700` and `http://127.0.0.1:8700`, the installer's engine port, as
+        # Linear may match the port too. It refreshes by the client ID alone.
+        built_in=BuiltInApp(
+            client_id="LINEAR_DESKTOP_CLIENT_ID", client_secret=None, returns=Loopback("localhost")
+        ),
+        # A personal API key goes alone, with no `Bearer`, which only OAuth's token takes
+        # (linear.app/developers, Authentication).
+        pasted_key=PastedKey(prefixes=("lin_api_",), scheme=""),
         tile=Tile(
             shelf="code",
             line="Issues and projects; changes what you ask",
             reads="your issues and projects when asked",
             may_draft="Issues, projects and comments you ask for",
+            key_help=KeyHelp(
+                words="In Linear, open Settings, then Security & access, and make a personal API"
+                " key.",
+                link="https://linear.app/settings/account/security",
+            ),
         ),
     ),
     NativeConnector(
         id="github",
         name="GitHub",
-        connects_by="sign_in",
+        connects_by="sign_in_or_key",
         secrets=("GITHUB_APP_CLIENT_ID", "GITHUB_APP_CLIENT_SECRET"),
+        # Esoteria's "Atlas for Mac" OAuth app (a GitHub secret can't start with GITHUB_), with
+        # the device flow on and tokens that never expire; the GitHub App's routines and events
+        # don't reach a connection made through it.
+        built_in=BuiltInApp(
+            client_id="ATLAS_GITHUB_DESKTOP_CLIENT_ID",
+            client_secret=None,
+            # The least Atlas's GitHub tools need: the user's repositories, private ones too,
+            # with their issues, pull requests and checks, and the organizations they are in.
+            returns=DeviceFlow("https://github.com/login/device/code", ("repo", "read:org")),
+        ),
+        # A fine-grained token, or a classic one.
+        pasted_key=PastedKey(prefixes=("github_pat_", "ghp_")),
         tile=Tile(
             shelf="code",
-            line="Only the repositories you pick",
-            reads="pull requests, issues, code and CI in the repositories you pick",
+            line="Repositories, pull requests and issues",
+            reads="pull requests, issues, code and CI in the repositories you give it",
             may_draft="Issues and labels; pull requests and comments after you approve. Code"
             " changes go to coding jobs",
+            key_help=KeyHelp(
+                words="On GitHub, make a fine-grained personal access token for the repositories"
+                " Atlas may use, with read and write on their contents, issues and pull"
+                " requests.",
+                link="https://github.com/settings/personal-access-tokens/new",
+            ),
         ),
     ),
     # The user's own hosted MCP servers, each added by its address

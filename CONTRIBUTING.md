@@ -1,13 +1,51 @@
-# Building, testing and running Atlas yourself
+# Contributing to Atlas
 
-This page takes you from a fresh clone to a passing `scripts/check` and an Atlas of your own,
-running on your computer with your own keys. You need no Esoteria account, server or key for any
-of it. How a change is made and proven: `AGENTS.md` and `CODING_STANDARDS.md`.
+Thanks for helping. Everyone who takes part follows the [code of conduct](CODE_OF_CONDUCT.md).
+
+## Ways to help
+
+- **Report a bug.** In Atlas, choose **Help → Save a debug report…** (on Linux, in the tray's
+  menu) and attach the file to a [bug report](https://github.com/esoteria-hq/atlas/issues/new?template=bug_report.yml).
+  Issues are public: read the report first and remove anything private.
+- **Suggest a feature.** Open a [feature request](https://github.com/esoteria-hq/atlas/issues/new?template=feature_request.yml)
+  and say what you were trying to get done.
+- **Report a security problem** privately, never in an issue: [SECURITY.md](SECURITY.md).
+- **Send a pull request**: a fix, a connector, a skill, or better docs.
+
+## Sending a pull request
+
+1. **Say what you'll change first** when it's more than a small fix: open an issue, or comment
+   on one, so we can agree on the approach before you put in the time.
+2. **Fork the repository and make a branch** from `main`.
+3. **Build and test** with the steps below. Write the test first: a failing test that shows the
+   bug or the missing behaviour, then the change that makes it pass.
+4. **Read the rules for the part you change.** `AGENTS.md` points to the guide for each part
+   (engine, tools, desktop, API) and `CODING_STANDARDS.md` holds the standards every change
+   keeps. `GLOSSARY.md` has the project's words: use them.
+5. **Run `scripts/check changed`** before you push. It runs what your change can break.
+6. **Open the pull request** and fill in its template: what changed and why, what you tried in
+   the running app (or why nothing could be), and before and after pictures for a screen
+   change.
+7. **Keep it to one change.** A small pull request gets reviewed sooner. CI has to pass before
+   it merges.
+
+A maintainer reviews it, may ask for changes, and merges it once it's ready. What you send comes
+in under Atlas's license (see the end of this page).
+
+Working with an AI coding agent? `AGENTS.md` (and `CLAUDE.md`, which points to it) is written
+for it: point the agent there first.
+
+## Build, test and run your own
+
+The rest of this page takes you from a fresh clone to a passing `scripts/check` and an Atlas of
+your own, running on your computer with your own keys. You need no Esoteria account, server or
+key for any of it.
 
 ## What you need
 
-- macOS, or Linux on x86-64 or ARM64. The desktop app also runs on Windows, but the engine and the
-  checks run on a Mac or Linux.
+- macOS, Linux on x86-64 or ARM64, or Windows 10 or 11. The engine and the desktop app run on all
+  three, but `scripts/check` is bash, so the checks run on a Mac or Linux; on Windows, run pytest
+  directly on the engine tests that hold there (the list in `.github/workflows/windows-engine.yml`).
 - git, [uv](https://docs.astral.sh/uv/) (it installs the Python 3.12 the engine pins) and
   Node 24. The repo pins its own Bun and hk; the steps below install them.
 - For the engine's tests: LibreOffice (Writer, Calc, Impress), poppler, ffmpeg and the DejaVu and
@@ -59,8 +97,8 @@ The driver's commands and each feature's cases are in `.claude/skills/verify-atl
 
 ## Run your own Atlas
 
-A Self-hosted Atlas is the engine on your own Mac or Linux computer, with its profile in
-`~/.atlas`, and the desktop app connected to it with no sign-in.
+A Self-hosted Atlas is the engine on your own Mac, Linux computer or Windows PC, with its profile
+in `~/.atlas`, and the desktop app connected to it with no sign-in.
 
 **With the installer**, from your clone (or any git address) and branch:
 
@@ -74,6 +112,14 @@ opens only with it), and runs the engine on `127.0.0.1:8700`, started at login a
 stops (a launchd agent on a Mac, a systemd user service on Linux). Running it again updates Atlas
 from the same `--from` and `--ref` and keeps your data; `--uninstall` removes it. Every flag:
 `README.md`, Installing with one line.
+
+On a Windows PC, `scripts/install.ps1` does the same in Windows PowerShell, with the same flags,
+with no administrator rights: the code goes to `%LOCALAPPDATA%\atlas`, and the engine and Atlas's
+Chrome run as two Scheduled Tasks of your own, started at sign-in.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\install.ps1 -From $PWD
+```
 
 **By hand**, from the clone:
 
@@ -138,3 +184,10 @@ Atlas browses in its own Chrome on your computer
 Esoteria's hosted service, which runs many users' profiles on its own servers (accounts and
 billing, its public website, the broker that starts cloud computers in its cloud, its deploys and
 monitoring), isn't part of this repository. Everything a Self-hosted Atlas runs is.
+
+## Your contributions' license
+
+Atlas is under the Apache License, Version 2.0 (`LICENSE`). Whatever you send in a pull request
+comes in under the same license, as its section 5 says; there is nothing else to sign. Code you
+didn't write keeps its own license: credit it in `THIRD_PARTY_NOTICES.md` and keep its notice
+with the files.

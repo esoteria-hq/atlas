@@ -11,6 +11,7 @@ from browser_use.dom.views import (  # pyright: ignore[reportMissingTypeStubs] -
 
 from cloud_computer import browser_page_view
 from cloud_computer.browser_errors import ElementGone
+from cloud_computer.file_flags import NOFOLLOW, sync_folder
 
 
 class References:
@@ -80,19 +81,13 @@ class References:
     def _persist(self) -> None:
         self._counter.parent.mkdir(parents=True, exist_ok=True)
         temporary = self._counter.with_suffix(".tmp")
-        descriptor = os.open(
-            temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600
-        )
+        descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | NOFOLLOW, 0o600)
         with os.fdopen(descriptor, "w") as stream:
             json.dump(self._next, stream)
             stream.flush()
             os.fsync(stream.fileno())
         temporary.replace(self._counter)
-        parent = os.open(self._counter.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-        try:
-            os.fsync(parent)
-        finally:
-            os.close(parent)
+        sync_folder(self._counter.parent, follow_link=False)
 
     def clear(self) -> None:
         self._observed.clear()

@@ -64,7 +64,7 @@ folders, because macOS grants folder access to the app.
 
 The model and the user read of the computer whose files Files reads: a Mac where its app answers
 for them, else that computer as the desktop calls it: a computer on Linux and in Docker, a PC
-where the kernel is Microsoft's (WSL, Docker Desktop on Windows). `atlas serve` records which as
+on Windows and where the kernel is Microsoft's (WSL, Docker Desktop on Windows). `atlas serve` records which as
 it attaches the engine's own Device (`atlas/files_computer.py`), and the Files tools, the Rolodex's
 readings, memory's cites and the capability line read it. Beside a Mac app with Files on, both
 answer: the Files tools describe the Mac and, by `machineId` engine, the computer Atlas runs on,
@@ -85,8 +85,14 @@ before this reads its documents back once more.
 ## Consequences
 
 - The engine's own Device is remembered like any other Device, and shows in ListMachines under
-  the computer's host name. The Account's list leaves it out (`rep.get`): it signs in nowhere, so
+  the computer's host name, or "This PC" on Windows, where a host name is one the user never
+  chose (DESKTOP-7H3K2LQ). The Account's list leaves it out (`rep.get`): it signs in nowhere, so
   each computer is listed once, by the app on it, and a headless engine's computer not at all.
+- On Windows (`win32`), the folders are where its known-folder API says (OneDrive's Documents
+  included), the account's own home is its profile folder whatever USERPROFILE says, `AppData`
+  is off-limits whole (browsers' profiles, DPAPI's keys, Credential Manager, password managers,
+  Atlas's install), names ignore case, and a junction, like any link to a folder, is never
+  walked into.
 - A verify run writes `files: false` to its profile, or `files: home: <stand-in>` with
   `--files`, so a Linux run never reads the developer's own home.
 - Not yet: a Settings switch for these folders (config.yaml only), XDG's localized folder names,

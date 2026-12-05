@@ -395,8 +395,8 @@ class Devices:
                     asked=False,
                 )
             raise NotAnswered(
-                f"{app} isn't switched on for any of the user's Macs. They can switch it on in"
-                f" Atlas on their Mac: {mac_app_tile(app)}.",
+                f"{app} isn't switched on for any of the user's computers. They can switch it on"
+                f" in Atlas on their computer: {mac_app_tile(app)}.",
                 asked=False,
             )
         names = " or ".join(dict.fromkeys(device.name for device in remembered))

@@ -15,7 +15,9 @@ HTTP Basic and answers hour-long access tokens with the company's `api_domain`; 
 answers a new refresh token and the one it used stops working (`fake.refreshes`). A code it wasn't
 given, or given twice, is refused (`invalid_grant`), and so is any refresh after
 `fake.refuse_refreshes()`. `POST /oauth/revoke` signs Atlas out (`fake.revoked`).
-`GET /api/v1/users/me` on the company's domain says whose a token is.
+`GET /api/v1/users/me` on the company's domain says whose a token is. A user's personal API token
+(`fake.api_token(user)`) goes in an `x-api-token` header, never as a Bearer, and is asked whose it
+is at `api.pipedrive.com` too.
 
 Any other request is the company's API, answered over `fake.crm` (`tests/fakes/pipedrive_crm.py`):
 v2 lists of organizations, persons, deals (archived ones only in `/api/v2/deals/archived`) and
@@ -111,6 +113,7 @@ class FakePipedrive(httpx.AsyncBaseTransport):
         self._codes: dict[str, PipedriveUser] = {}
         self._tokens: dict[str, tuple[PipedriveUser, datetime]] = {}
         self._refresh_tokens: dict[str, PipedriveUser] = {}
+        self._api_tokens: dict[str, PipedriveUser] = {}
         self._dead: set[str] = set()
         self._refusing_refreshes = False
         self._serial = 0
@@ -148,6 +151,15 @@ class FakePipedrive(httpx.AsyncBaseTransport):
             PIPEDRIVE_SCOPES,
             self.api_domain,
         )
+
+    def api_token(self, user: PipedriveUser) -> str:
+        """The personal API token `user` copies from Pipedrive's settings."""
+        self.user(user)
+        with self._lock:
+            self._serial += 1
+            token = f"{self._serial:040x}"
+            self._api_tokens[token] = user
+            return token
 
     def expire_access(self) -> None:
         """Pipedrive refuses every access token it gave so far."""
@@ -235,7 +247,8 @@ class FakePipedrive(httpx.AsyncBaseTransport):
                     self._refresh_tokens.pop(form.get("token", ""), None)
                 return httpx.Response(200)
             return httpx.Response(404, text="Not found")
-        if host != f"{self.company.domain}.pipedrive.com":
+        anywhere = host == "api.pipedrive.com" and path == "/api/v1/users/me"
+        if host != f"{self.company.domain}.pipedrive.com" and not anywhere:
             return httpx.Response(404, text="Not found")
         user = self._granted(request.headers)
         if user is None:
@@ -350,6 +363,8 @@ class FakePipedrive(httpx.AsyncBaseTransport):
         }
 
     def _granted(self, headers: httpx.Headers) -> PipedriveUser | None:
+        if "x-api-token" in headers:
+            return self._api_tokens.get(headers["x-api-token"])
         token = headers.get("authorization", "").removeprefix("Bearer ")
         with self._lock:
             held = self._tokens.get(token)

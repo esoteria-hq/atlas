@@ -104,6 +104,9 @@ internal static class AppState
                     Visit(child, childParent, depth + 1);
             }
             catch (ElementNotAvailableException) { }
+            // A part whose children UI Automation can't list (E_UNEXPECTED in Windows 11's own
+            // Notepad 11.2501) leaves them out; the rest of the window still reads.
+            catch (System.Runtime.InteropServices.COMException) { }
         }
     }
 

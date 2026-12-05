@@ -28,6 +28,7 @@ import { reason } from "../../../shared/engine-client";
 import { useEngine } from "../../api/engine-context";
 import { MODEL_KEY, modelKeyQuery } from "../../api/model-key";
 import { dayOf } from "../../api/plan";
+import { useEngineComputer } from "../../api/self-hosted";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
@@ -89,6 +90,7 @@ export function ModelTab() {
 /** The one row saying whose key calls go out on now, with Remove key once a key is saved. */
 function UseRow({ shown }: { shown: ModelKeyView }) {
   const engine = useEngine();
+  const computer = useEngineComputer();
   const queries = useQueryClient();
   const offline = useOffline();
   const [busy, setBusy] = useState(false);
@@ -132,7 +134,7 @@ function UseRow({ shown }: { shown: ModelKeyView }) {
       return (
         <Row
           title={on.title}
-          sub={`Your chats and Atlas's work run on your ${on.plan} on this computer${how}. ${other}${note}`}
+          sub={`Your chats and Atlas's work run on your ${on.plan} on ${computer}${how}. ${other}${note}`}
         >
           {!subscription?.in_config && (
             <Button
@@ -214,6 +216,7 @@ function UseRow({ shown }: { shown: ModelKeyView }) {
  * masked, emptied as it goes and never shown again. */
 function ClaudeForm({ shown }: { shown: ModelKeyView }) {
   const engine = useEngine();
+  const computer = useEngineComputer();
   const queries = useQueryClient();
   const offline = useOffline();
   const [token, setToken] = useState("");
@@ -248,7 +251,7 @@ function ClaudeForm({ shown }: { shown: ModelKeyView }) {
         <ul className={ROWS}>
           <Row
             title="Use my Claude subscription"
-            sub="Atlas runs on your Claude Pro or Max plan, through Claude Code on this computer. No key needed."
+            sub={`Atlas runs on your Claude Pro or Max plan, through Claude Code on ${computer}. No key needed.`}
           >
             <Button type="submit" size="sm" variant="primary" disabled={busy || offline}>
               {busy
@@ -294,6 +297,7 @@ function ClaudeForm({ shown }: { shown: ModelKeyView }) {
  * before their chats run on it. Codex signs in only on its own, with `codex login`. */
 function ChatGptForm({ shown }: { shown: ModelKeyView }) {
   const engine = useEngine();
+  const computer = useEngineComputer();
   const queries = useQueryClient();
   const offline = useOffline();
   const [busy, setBusy] = useState(false);
@@ -315,7 +319,7 @@ function ChatGptForm({ shown }: { shown: ModelKeyView }) {
         <ul className={ROWS}>
           <Row
             title="Use my ChatGPT subscription"
-            sub="Atlas runs on your ChatGPT plan, through Codex on this computer. No key needed."
+            sub={`Atlas runs on your ChatGPT plan, through Codex on ${computer}. No key needed.`}
           >
             <Button type="submit" size="sm" variant="primary" disabled={busy || offline}>
               {busy
@@ -358,6 +362,7 @@ export function KeyForm({
   provider?: ModelProviderName;
 }) {
   const engine = useEngine();
+  const computer = useEngineComputer();
   const queries = useQueryClient();
   const offline = useOffline();
   const first =
@@ -437,7 +442,7 @@ export function KeyForm({
           {server && (
             <Row
               title="Address"
-              sub="Where your model server answers: Ollama, LM Studio, llama.cpp or vLLM, on this computer or another on your network."
+              sub={`Where your model server answers: Ollama, LM Studio, llama.cpp or vLLM, on ${computer} or another on your network.`}
             >
               <input
                 aria-label="Address"

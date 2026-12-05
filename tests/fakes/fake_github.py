@@ -22,6 +22,16 @@ listed with acme/private, read at `/repos/<full name>` and served over git (`fak
 each with its `git`). `fake.make(name)` makes one as if the user had; a name already made is
 refused (422), and with `fake.may_create` False every one is refused as GitHub refuses an App
 without the permission (403, "Resource not accessible by integration").
+
+A token of the user's own (`fake.personal_token()`, or the one Esoteria's OAuth app gets through
+the device flow) says whose it is at `/user`, lists the user's repositories at `GET /user/repos`
+and is refused at `/user/installations`, which takes only a GitHub App's token (403); any other
+token `/user` doesn't know is 401. The device flow: `POST /login/device/code` answers a device
+code, the user code `fake.user_code` and `https://github.com/login/device`, and each poll of
+`POST /login/oauth/access_token` with the device code takes the next of `fake.device_answers`: an
+error GitHub answers while it waits (`authorization_pending`, `slow_down`, `expired_token`,
+`access_denied`), or `"token"` for a token that never expires and has no refresh token. Every
+device request is in `fake.device_requests`, with its form.
 """
 
 import base64
@@ -71,7 +81,6 @@ class FakeGitHub(httpx.AsyncBaseTransport):
         self.pr: dict[str, Any] | None = None
         self.commits = 0
         self.lose_next: tuple[str, str] | None = None
-        self.mcp = GitHubMcpServer(lambda: {"server-only-github-token"})
         # acme/private's GitHub Actions workflows, as GitHub lists them.
         self.workflows: list[dict[str, Any]] = []
         # acme/private's pull requests by number, and each commit's check runs by its sha.
@@ -81,6 +90,50 @@ class FakeGitHub(httpx.AsyncBaseTransport):
         self._git: GitHubGit | None = None
         self.made: dict[str, MadeRepository] = {}
         self.may_create = True
+        self.user_tokens: set[str] = set()
+        self.mcp = GitHubMcpServer(lambda: {"server-only-github-token", *self.user_tokens})
+        self.user_code = "WDJB-MJHT"
+        self.device_answers: list[str] = ["authorization_pending", "token"]
+        self.device_requests: list[dict[str, str]] = []
+
+    def personal_token(self) -> str:
+        """A fine-grained personal access token the user made on GitHub."""
+        token = f"github_pat_11AAAAAAA0{len(self.user_tokens)}_{'x' * 59}"
+        self.user_tokens.add(token)
+        return token
+
+    def _device(self, path: str, form: dict[str, str]) -> httpx.Response | None:
+        """GitHub's device flow, for Esoteria's OAuth app; None for any other request."""
+        if path == "/login/device/code":
+            self.device_requests.append(form)
+            return httpx.Response(
+                200,
+                json={
+                    "device_code": "device-code-1",
+                    "user_code": self.user_code,
+                    "verification_uri": "https://github.com/login/device",
+                    "expires_in": 900,
+                    "interval": 5,
+                },
+            )
+        if path != "/login/oauth/access_token" or "device_code" not in form:
+            return None
+        self.device_requests.append(form)
+        said = self.device_answers.pop(0) if self.device_answers else "expired_token"
+        if said != "token":
+            return httpx.Response(200, json={"error": said, "interval": 10})
+        token = f"gho_device{len(self.user_tokens)}"
+        self.user_tokens.add(token)
+        return httpx.Response(
+            200, json={"access_token": token, "token_type": "bearer", "scope": "repo,read:org"}
+        )
+
+    def _repositories(self) -> list[dict[str, Any]]:
+        return [
+            {"id": 1, "full_name": "acme/private", "private": True, "default_branch": "main"},
+            {"id": 2, "full_name": "acme/other", "private": True, "default_branch": "main"},
+            *(made.itself for made in self.made.values()),
+        ]
 
     def make(self, name: str, description: str = "", *, started: bool = True) -> "MadeRepository":
         """A Repository `name` on the user's account, with GitHub's first commit when `started`."""
@@ -197,6 +250,21 @@ class FakeGitHub(httpx.AsyncBaseTransport):
             if len(self.created) >= _CREATING_A_MINUTE:
                 return httpx.Response(403, json={"message": _SECONDARY})
             self.created.append(now)
+        token = request.headers.get("authorization", "").removeprefix("Bearer ")
+        if request.url.host == "github.com" and request.method == "POST":
+            device = self._device(path, dict(parse_qsl(request.content.decode())))
+            if device is not None:
+                return device
+        if path.startswith("/user/installations") and token in self.user_tokens:
+            return httpx.Response(
+                403,
+                json={
+                    "message": "You must authenticate with an access token authorized to a"
+                    " GitHub App in order to list installations"
+                },
+            )
+        if path == "/user/repos" and request.method == "GET":
+            return httpx.Response(200, json=self._repositories())
         if path == "/login/oauth/access_token":
             form = dict(parse_qsl(request.content.decode()))
             return httpx.Response(
@@ -213,6 +281,8 @@ class FakeGitHub(httpx.AsyncBaseTransport):
                 },
             )
         if path == "/user":
+            if token != "server-only-github-token" and token not in self.user_tokens:
+                return httpx.Response(401, json={"message": "Bad credentials"})
             return httpx.Response(200, json={"id": 42, "login": self.login, "name": "Octocat"})
         if path == "/user/installations":
             return httpx.Response(200, json={"installations": [{"id": 7}], "total_count": 1})
@@ -220,21 +290,7 @@ class FakeGitHub(httpx.AsyncBaseTransport):
             return httpx.Response(
                 200,
                 json={
-                    "repositories": [
-                        {
-                            "id": 1,
-                            "full_name": "acme/private",
-                            "private": True,
-                            "default_branch": "main",
-                        },
-                        {
-                            "id": 2,
-                            "full_name": "acme/other",
-                            "private": True,
-                            "default_branch": "main",
-                        },
-                        *(made.itself for made in self.made.values()),
-                    ],
+                    "repositories": self._repositories(),
                     "total_count": 2 + len(self.made),
                 },
             )

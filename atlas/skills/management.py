@@ -1,7 +1,6 @@
 """Atomic personal skill imports and profile-owned enable/disable state."""
 
 import base64
-import fcntl
 import json
 import os
 import re
@@ -12,7 +11,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import cast
 
-from atlas import paths
+from atlas import file_locks, paths
 from atlas.skills.catalog import (
     MAX_FILE,
     MAX_FILES,
@@ -52,8 +51,7 @@ def with_frontmatter_name(skill_md: str, name: str) -> str:
 def lock() -> Generator[None]:
     root = paths.skills_dir()
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
-    with (root / ".lock").open("a") as stream:
-        fcntl.flock(stream, fcntl.LOCK_EX)
+    with file_locks.held(root / ".lock"):
         for backup in root.glob(".old-*"):
             target = root / backup.name.removeprefix(".old-")
             if backup.is_symlink():
@@ -62,10 +60,7 @@ def lock() -> Generator[None]:
                 shutil.rmtree(backup)
             else:
                 os.replace(backup, target)
-        try:
-            yield
-        finally:
-            fcntl.flock(stream, fcntl.LOCK_UN)
+        yield
 
 
 def disabled() -> set[str]:

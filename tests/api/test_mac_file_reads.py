@@ -83,8 +83,8 @@ def test_the_macs_refusal_is_said_in_its_words(client: TestClient, rpc: Rpc) -> 
     assert "isn't on this Mac any more" in refused.value.message
 
 
-def test_with_no_mac_awake_it_says_so(rpc: Rpc) -> None:
+def test_with_no_computer_awake_it_says_so(rpc: Rpc) -> None:
     with pytest.raises(RpcError) as refused:
         rpc.call("mac_file.read", {"path": "~/Work/Acme deck.pdf", "offset": 0})
 
-    assert "Mac" in refused.value.message
+    assert "computer" in refused.value.message

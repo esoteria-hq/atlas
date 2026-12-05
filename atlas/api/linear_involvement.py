@@ -20,7 +20,7 @@ async def current(reach: Reach, identifier: str, member: str) -> bool:
         result = await reach.call(
             lambda token, cursor=cursor: linear.request(
                 reach.http,
-                token,
+                reach.presents(token),
                 QUERY,
                 {"id": identifier, "after": cursor},
             )

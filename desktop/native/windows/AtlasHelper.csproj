@@ -8,6 +8,11 @@
     <DisableWinExeOutputInference>true</DisableWinExeOutputInference>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- The app carries the single-file exe alone. Run from inside the bundle, UI Automation
+         can't find WPF's native PresentationNative_cor3.dll, and with that bundled too its tree
+         walk still fails (E_UNEXPECTED on Paint), so a release unpacks everything to %TEMP%\.net
+         at its first start, as a folder-published helper runs. -->
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
   </PropertyGroup>
   <ItemGroup><PackageReference Include="NAudio" Version="2.2.1" /></ItemGroup>
 </Project>

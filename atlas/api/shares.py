@@ -20,7 +20,7 @@ from urllib.parse import quote
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, Response, StreamingResponse
 
-from atlas import config, paths
+from atlas import config, no_follow, paths
 from atlas.api import canvas_pages
 from atlas.api.contracts.registry_files import SHARE_CREATE, SHARE_LIST, SHARE_REVOKE
 from atlas.api.contracts.rpc import RpcErrorCode
@@ -177,7 +177,7 @@ def add_share_routes(
 def _download(file: published_files.PublishedFile) -> Response:
     """The kept file, opened once without following a link, streamed in chunks."""
     try:
-        descriptor = os.open(paths.published_dir() / file.id, os.O_RDONLY | os.O_NOFOLLOW)
+        descriptor = no_follow.open_file(paths.published_dir() / file.id, os.O_RDONLY)
     except OSError:
         return _gone()
     stream = os.fdopen(descriptor, "rb")

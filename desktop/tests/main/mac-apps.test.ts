@@ -1,6 +1,7 @@
 // Apps on this computer: each ask from the engine is refused while Apps is switched off here, and
 // otherwise becomes one of the Helper's app-* commands, its failures refused in the user's words,
-// a missing Accessibility or Screen Recording by name.
+// a missing Accessibility or Screen Recording by name, and Windows's own failures in Windows's words.
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { DeviceAsk } from "../../src/contract/generated";
 import { answerer, DeviceRefused } from "../../src/main/device/asks";
@@ -206,4 +207,57 @@ describe("Apps on this computer", () => {
     expect([found.code, clicked.code]).toEqual(["off_limits", "off_limits"]);
     expect(asked.map((request) => request.cmd)).toEqual(["app-list", "app-resolve"]);
   });
+
+  it("says every failure the contract lists for an app command in its own words", async () => {
+    let failure = "";
+    const { helper } = aHelper(() => ({ ok: false, error: failure }));
+    const answer = answerer(() => ["mac_apps"], macApps(helper));
+    const codes = appCommandErrors();
+    expect(codes).toContain("elevated_window");
+
+    const generic: string[] = [];
+    for (const code of codes) {
+      failure = code;
+      if ((await refusedWith(answer(CLICK))).message.includes(`(${code})`)) generic.push(code);
+    }
+
+    expect(generic, "add each to REFUSALS in src/main/mac-apps/apps.ts").toEqual([]);
+  });
+
+  it("refuses an administrator's window, a held modifier and a stuck app in Windows's words", async () => {
+    let failure = "elevated_window";
+    const { helper } = aHelper(() => ({ ok: false, error: failure }));
+    const answer = answerer(() => ["mac_apps"], macApps(helper));
+
+    const elevated = await refusedWith(answer(CLICK));
+    failure = "modifiers_unsupported";
+    const modifiers = await refusedWith(
+      answer({ type: "ask", id: "9", method: "apps.key", params: { pid: 412, key: "ctrl+s" } }),
+    );
+    failure = "automation_failed";
+    const stuck = await refusedWith(answer(CLICK));
+
+    expect([elevated.code, modifiers.code, stuck.code]).toEqual([
+      "off_limits",
+      "bad_request",
+      "failed",
+    ]);
+    expect(elevated.message).toContain("as administrator");
+    expect(modifiers.message).toContain("Ctrl");
+    expect(stuck.message).toContain("look before trying again");
+    for (const refused of [elevated, modifiers, stuck])
+      expect(refused.message).not.toContain("System Settings");
+  });
 });
+
+/** Every error code native/contract.md's app-* rows list, Windows's own included. */
+function appCommandErrors(): string[] {
+  const contract = readFileSync(new URL("../../native/contract.md", import.meta.url), "utf8");
+  const rows = contract.split("\n").filter((line) => line.startsWith("| `app-"));
+  const codes = rows.flatMap((row) => {
+    // A note in brackets names an argument, never a code: `app_not_running` (installed, `launch` not set).
+    const errors = (row.split("|").at(-2) ?? "").replaceAll(/\([^)]*\)/g, "");
+    return [...errors.matchAll(/`([a-z_]+)`/g)].map((found) => found[1] ?? "");
+  });
+  return [...new Set(codes)].sort();
+}

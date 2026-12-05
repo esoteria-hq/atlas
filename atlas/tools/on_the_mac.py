@@ -89,7 +89,8 @@ async def ask_mac(
     except NotAnswered as error:
         if changes and error.asked:
             return tool_error(
-                f"{error} It may or may not have happened: look on the Mac before trying again.",
+                f"{error} It may or may not have happened: look on the computer before trying"
+                " again.",
                 uncertain=True,
             )
         return tool_error(str(error), **without_the_mac(error))
@@ -161,8 +162,8 @@ async def _until_allowed(
             except NotAnswered as error:
                 if changes and error.asked:
                     return tool_error(
-                        f"{error} It may or may not have happened: look on the Mac before trying"
-                        " again.",
+                        f"{error} It may or may not have happened: look on the computer before"
+                        " trying again.",
                         uncertain=True,
                     )
 

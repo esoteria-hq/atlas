@@ -27,6 +27,7 @@ export function loginEnvironment(
       cwd: home,
       env: fallback,
       stdio: ["ignore", "pipe", "ignore"],
+      windowsHide: true,
     });
     const chunks: Buffer[] = [];
     child.stdout.on("data", (chunk: Buffer) => chunks.push(chunk));

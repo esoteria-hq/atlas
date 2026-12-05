@@ -27,6 +27,7 @@ import { atlasHome } from "./atlas-home";
 import { answerClipboard } from "./clipboard-text";
 import { clearLogFile, logWindow, startLogFile } from "./log-file";
 import { keepMainAlive } from "./main-faults";
+import { announcer } from "./announcer";
 import { CapsuleWindow } from "./capsule";
 import { answerCapsuleRecordings, capsuleRecordings } from "./capsule-recordings";
 import { type Compose, startCompose } from "./compose";
@@ -47,6 +48,7 @@ import { dictateKeysNow } from "../shared/key-health";
 import { isVerifyRun, ONLY_ON_A_VERIFY_RUN, serveVerifyMenu } from "./verify-run";
 import { answeredAll, tell } from "./answer";
 import { alertsEdge } from "../preload/edges/alerts";
+import { mainWindowEdge } from "../preload/edges/main-window";
 import { keysEdge } from "../preload/edges/keys";
 import { answerAccount } from "./account";
 import { answerConnection, readConnection } from "./connection";
@@ -64,6 +66,7 @@ import { GlobalKey } from "./global-key";
 import { borrowKeys } from "./menu-quiet";
 import { alsoOnKey, runningProcesses } from "./key-neighbours";
 import { Helper, helperPath, startHelper } from "./helper";
+import { helperUnpacksTo, unpackHelperAt } from "./helper/unpacking";
 import { answerPasskey, passkeyPlace } from "./passkey";
 import type { PixelPoints } from "./helper/commands";
 import type { KeyEvent } from "./helper/protocol";
@@ -140,6 +143,7 @@ if (!packageSmoke()) {
 /** Everything a running Atlas is, from before Electron is ready. */
 function startAtlas(): void {
   keepCrashDumps();
+  unpackHelperAt(helperUnpacksTo(process.platform, app.isPackaged, process.resourcesPath));
   // Before ready: a standard scheme, so each sealed page is an origin of its own.
   protocol.registerSchemesAsPrivileged([{ scheme: SEALED_SCHEME, privileges: { standard: true } }]);
   // A GPU or utility process that died is restarted by Chromium; it is only logged.
@@ -459,7 +463,10 @@ function startKeys({
   void helper.syncClock();
   const capsule = new CapsuleWindow({
     marks: isVerifyRun(),
-    announce: (words) => helper.announce(words),
+    announce: announcer(process.platform, {
+      helper: (words) => helper.announce(words),
+      mainWindow: (words) => sendToMainWindow(mainWindowEdge.part.onAnnounce, words),
+    }),
   });
   capsule.setSounds(readSounds());
   startAudioSettings(helper, (on) => capsule.setSounds(on));

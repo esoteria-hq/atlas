@@ -49,6 +49,7 @@ WINDOW_TEXT_REFUSALS = (
     "blocked_host",
     "unknown_page",
     "private_window",
+    "elevated_window",
 )
 
 
@@ -312,55 +313,43 @@ CASES: list[tuple[str, str, Check, tuple[str, ...]]] = [
         "window-text reads the front window or names why not",
         '{"cmd": "window-text", "blocked": {"apps": ["1password"], "hosts": ["1password.com"]}}',
         is_window_text,
-        MAC,
+        ALL,
     ),
     (
         "window-text refuses a blocklist that isn't an object",
         '{"cmd": "window-text", "blocked": ["1password"]}',
         lambda r: r == BAD_REQUEST,
-        MAC,
+        ALL,
     ),
     (
         "window-text's pid is a number",
         '{"cmd": "window-text", "pid": "1"}',
         lambda r: r == BAD_REQUEST,
-        MAC,
+        ALL,
     ),
     (
         "window-text names an app that isn't running",
         '{"cmd": "window-text", "pid": 2147483646}',
         lambda r: r == {"ok": False, "error": "app_not_running"},
-        MAC,
+        ALL,
     ),
     (
         "watch-focus needs a boolean",
         '{"cmd": "watch-focus", "on": 1}',
         lambda r: r == BAD_REQUEST,
-        MAC,
+        ALL,
     ),
     (
         "watch-focus turns on or names the missing grant",
         '{"cmd": "watch-focus", "on": true}',
         lambda r: r == {"ok": True} or r == {"ok": False, "error": "accessibility_denied"},
-        MAC,
+        ALL,
     ),
     (
         "watch-focus turns off",
         '{"cmd": "watch-focus", "on": false}',
         lambda r: r == {"ok": True},
-        MAC,
-    ),
-    (
-        "window-text is not built on Windows yet",
-        '{"cmd": "window-text"}',
-        lambda r: r == {"ok": False, "error": "unknown_command"},
-        ("windows",),
-    ),
-    (
-        "watch-focus is not built on Windows yet",
-        '{"cmd": "watch-focus", "on": true}',
-        lambda r: r == {"ok": False, "error": "unknown_command"},
-        ("windows",),
+        ALL,
     ),
     (
         "paste sends the keystroke or names why it can't",

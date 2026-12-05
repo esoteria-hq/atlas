@@ -1,13 +1,15 @@
-// How the app pushes a coding job's Work branch on this Mac and opens its pull request, with the
-// user's own sign-in, which the job's coding agent never holds (`box.ts`): from a bare copy of the
-// app's own, out of the job's box, into which only the branch is fetched (git's fetch takes
+// How the app pushes the branch a coding job on this Mac ended on and opens its pull request, with
+// the user's own sign-in, which the job's coding agent never holds (`box.ts`): from a bare copy of
+// the app's own, out of the job's box, into which only the branch is fetched (git's fetch takes
 // nothing but objects from the repository it reads: the job's, or a Project folder's own git
 // folder, `side-copy.ts`), so no hook or setting the job put in its repository runs with the
-// sign-in; its pull request opens on GitHub alone. Only the job's own Work branch
-// (`atlas/<job id>`) goes, whatever it changes (.github/ too) and however the job rewrote it:
-// with `--force-with-lease` on the commit Atlas last pushed there, so a rewritten branch goes but
-// a push someone else made to it since is never overwritten. The cloud computer's jobs keep the
-// server's narrower rules (atlas/connections/coding_job_github.py)
+// sign-in; its pull request opens on GitHub alone. The branch is the one the job's copy is on
+// (`ended-on.ts`: its Work branch, `atlas/<job id>`, unless it made or renamed another), whatever
+// it changes (.github/ too) and however the job rewrote it: the branch Atlas pushed last goes with
+// `--force-with-lease` on the commit it pushed, so a rewritten branch goes, and any other as a
+// plain push, which only makes it or moves it forward; so a push someone else made is never
+// overwritten. The cloud computer's jobs keep the server's narrower rules
+// (atlas/connections/coding_job_github.py)
 // (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md,
 // docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
 import { spawn } from "node:child_process";
@@ -29,7 +31,7 @@ export interface PushTo {
   pr: { repo: string; into: string | null } | null;
 }
 
-/** The job's Work branch as it is pushed. */
+/** The branch the job ended on as it is pushed. */
 export interface WorkBranch {
   jobId: string;
   /** Where the branch is fetched from: the job's repository on this Mac, or the git folder of the
@@ -40,7 +42,8 @@ export interface WorkBranch {
   /** The commit it started from; none in a repository with no commit yet. */
   start: string | null;
   /** The commit Atlas last pushed it at, which the origin must still have for the push to go;
-   * none when Atlas never pushed it, so the origin must not have it. */
+   * none when Atlas didn't push it last, so it goes only where the origin hasn't it or has it
+   * behind. */
   lastPushed: string | null;
   title: string;
   draft: boolean;
@@ -63,6 +66,7 @@ export function collected(
       cwd,
       env,
       stdio: ["ignore", "pipe", "pipe"],
+      windowsHide: true,
     });
     let output = "";
     child.stdout.on("data", (chunk: Buffer) => (output += chunk.toString()));
@@ -83,22 +87,14 @@ export function workRange(start: string | null, branch: string): string {
   return start ? `${start}..refs/heads/${branch}` : `refs/heads/${branch}`;
 }
 
-/** Pushes the Work branch from a copy in `copies` and opens (or keeps) its pull request; with
- * no pull request to open (`to.pr`), ends once pushed, saying nothing. */
+/** Pushes the branch from a copy in `copies` and opens (or keeps) its pull request; with no pull
+ * request to open (`to.pr`), ends once pushed, saying nothing. */
 export async function pushWorkBranch(
   run: Run,
   copies: string,
   work: WorkBranch,
   summary: string,
 ): Promise<Pushed> {
-  const own = `atlas/${work.jobId}`;
-  if (work.branch !== own) {
-    return {
-      pr_url: null,
-      not_pushed: `Nothing was pushed: ${work.branch} isn't the job's own Work branch, ${own}.`,
-      pushed: null,
-    };
-  }
   const copy = join(copies, work.jobId);
   rmSync(copy, { recursive: true, force: true });
   mkdirSync(copy, { recursive: true, mode: 0o700 });
@@ -107,6 +103,18 @@ export async function pushWorkBranch(
   } finally {
     rmSync(copy, { recursive: true, force: true });
   }
+}
+
+/** The branches a job's work reaches only through a pull request, each with why: the origin's
+ * default branch, as the origin itself names it (`ls-remote`, with the user's sign-in, outside the
+ * box: the job may move its copy's own `origin/HEAD`), and the branch its pull request goes into. */
+async function guardedOf(run: Run, copy: string, to: PushTo): Promise<Map<string, string>> {
+  const guarded = new Map<string, string>();
+  const named = await run(`git ls-remote --symref ${quoted(to.url)} HEAD`, copy);
+  const main = /^ref: refs\/heads\/(\S+)\s+HEAD$/m.exec(named.output)?.[1];
+  if (named.code === 0 && main) guarded.set(main, "the origin's default branch");
+  if (to.pr?.into) guarded.set(to.pr.into, "the branch its pull request goes into");
+  return guarded;
 }
 
 async function pushFrom(
@@ -135,18 +143,28 @@ async function pushFrom(
       `Atlas couldn't take the Work branch from the job's folder: ${(tip ?? fetched).output.trim().slice(-500)}`,
     );
   }
-  const lease = `--force-with-lease=${ref}:${work.lastPushed ?? ""}`;
+  const guarded =
+    work.lastPushed === null ? await guardedOf(run, copy, work.to) : new Map<string, string>();
+  const why = guarded.get(work.branch);
+  if (why !== undefined) {
+    return notPushed(
+      `${work.branch} is ${why}, which gets a job's work only through a pull request; the job's commits are on ${work.branch} in its folder.`,
+    );
+  }
+  const lease =
+    work.lastPushed === null ? "" : ` ${quoted(`--force-with-lease=${ref}:${work.lastPushed}`)}`;
   const pushed = await run(
-    `git push --quiet ${quoted(lease)} ${quoted(work.to.url)} ${quoted(`${ref}:${ref}`)}`,
+    `git push --quiet${lease} ${quoted(work.to.url)} ${quoted(`${ref}:${ref}`)}`,
     copy,
   );
   if (pushed.code !== 0) {
     const said = withoutSignIns(pushed.output.trim().slice(-500));
-    return notPushed(
-      /\(stale info\)/.test(said)
-        ? `${work.branch} on the origin isn't where Atlas last pushed it: someone else pushed to it since, and Atlas doesn't overwrite that. git said ${said}`
-        : `git said ${said}`,
-    );
+    const why = /\(stale info\)/.test(pushed.output)
+      ? `${work.branch} on the origin isn't where Atlas last pushed it: someone else pushed to it since, and Atlas doesn't overwrite that.`
+      : /\((fetch first|non-fast-forward)\)/.test(pushed.output)
+        ? `${work.branch} on the origin has commits the job's branch doesn't build on: someone else pushed them, and Atlas doesn't overwrite that.`
+        : null;
+    return notPushed(why ? `${why} git said ${said}` : `git said ${said}`);
   }
   const at = tip.output.trim();
   const pr = work.to.pr;

@@ -86,8 +86,9 @@ async def run(*, next_tester: bool, clock: Clock = utc_now) -> Reset:
     the doors that ask the hold (task pickup, a run, a job's claim, Your voice's learning), but
     its background loops would run, since only an engine's own Forget everything pauses them:
     `profilectl reset` keeps the units stopped meanwhile. Raises `forgetting.NotForgotten` when
-    another Forget everything holds the profile or it couldn't forget. Running it again ends the
-    same."""
+    another Forget everything holds the profile or it couldn't forget, and
+    `forgetting.NotFinished` when the forgotten bytes couldn't come off the disk. Running it again
+    ends the same."""
     with forgetting.holding():
         with closing(db.open_database()) as checking:
             if not db.leave_wal(checking):
@@ -135,9 +136,10 @@ def counted(database: sqlite3.Connection) -> Counted:
 
 
 def run_command(*, next_tester: bool) -> None:
-    """Prints what was there before and after; exits 1, saying why, when nothing was forgotten."""
+    """Prints what was there before and after; exits 1, saying why, when nothing was forgotten or
+    it didn't finish."""
     try:
         reset = asyncio.run(run(next_tester=next_tester))
-    except (EngineRunning, forgetting.NotForgotten) as refused:
+    except (EngineRunning, forgetting.NotForgotten, forgetting.NotFinished) as refused:
         sys.exit(f"atlas forget-everything: {refused}")
     print(f"Forgot everything: {reset.before} before, {reset.after} after.")

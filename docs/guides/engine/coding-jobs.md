@@ -148,8 +148,11 @@ A Mac job may work in a Side copy of a Project folder
 `CodingAgent` launch with `folder` (exclusive with `repo` and `new_repo`; a cloud launch with one is
 refused), or with a `repo` the user never picked, which `coding_on_the_mac._where_it_works` turns
 into the one Project folder whose origin names it (`coding.projects`, asked before the card; none
-or several are said, and nothing starts). A picked Repository is cloned as before. `coding.start`
-carries `folder` and `starting_ref`; the job keeps the folder in `coding_jobs.folder` and the
+or several are said, and nothing starts). A picked Repository is cloned as before, its Work
+branch from the launch's `starting_ref` as on the cloud computer (the origin's branch of that name,
+its pull request into it; else a tag or commit the clone has; a ref it hasn't fails the job before
+its coding agent runs; `desktop/src/main/coding-jobs/clone.ts`). `coding.start` carries `folder`
+and `starting_ref`; the job keeps the folder in `coding_jobs.folder` and the
 project's name in `repo`, so `Job.project` names the project and its folder for the model, and its
 card the project's name alone. The approval card has a Folder line. The desktop checks the folder
 and makes the side copy (`desktop/src/main/coding-jobs/side-copy.ts`), its box writes all of the
@@ -164,7 +167,7 @@ stops it if it works, then sends `coding.remove` (`coding_on_the_mac.remove`): t
 the job's folder, a clone's or a new project's too, and a Project folder's git prunes the side
 copy (`desktop/src/main/coding-jobs/clear-away.ts`); a Mac that doesn't answer or refuses leaves
 the job undeleted, saying so. The Work branch stays in the project. The desktop also clears away,
-at its start and hourly, the side copy of each finished job whose Work branch is done (gone, merged,
+at its start and hourly, the side copy of each finished job whose branch is done (the one it ended on: gone, merged,
 its pull request merged or closed, or gone from the origin it was pushed to), keeping the job's
 record and transcript; the engine isn't asked.
 
@@ -342,10 +345,12 @@ a new project a private Repository on the user's account and pushes the job's wo
 (`tools/coding_agent.py`), not a check. The token never leaves the server. On the Mac the app
 clones a picked Repository (`tools/coding_on_the_mac.py`, `_picked_repository`) and pushes with
 the user's own git and `gh` sign-in, outside the job's box, to that Repository or a Project
-folder's origin, and publishes no new project. It pushes only the Work branch, but none of the
-server's other rules hold there: the branch goes whatever it changes (`.github/` too) and however
+folder's origin, and publishes no new project. It pushes the branch the job ended on (its Work
+branch unless the job made or renamed another), and none of the server's rules hold there: the
+branch goes whatever it changes (`.github/` too) and however
 the job rewrote it, leased on the commit Atlas last pushed it at (`--force-with-lease`, kept in
-the job's record), so nobody else's push to it is overwritten
+the job's record), and a branch Atlas didn't push last only made or moved forward, so nobody
+else's push to it is overwritten
 (`desktop/src/main/coding-jobs/push.ts`,
 `docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md`). The
 cloud computer's jobs keep the server's rules. These rules bind Atlas's own pushes, not the job. A job itself can clone any public repository over the

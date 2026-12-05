@@ -9,9 +9,11 @@ access-changing command first in every mode
 
 import json
 
+from atlas import files_computer
 from atlas.connector_tiles import mac_app_tile
 from atlas.devices.devices import Devices
 from atlas.store import mac_execution
+from atlas.tools.action_cards import ActionCard, Call
 from atlas.tools.action_decision.floor import COMPUTER_COMMAND_REFUSED, computer_command_refusal
 from atlas.tools.arguments import count, text
 from atlas.tools.computer_commands import COMMANDS, MAC_SHELL, chosen_computer
@@ -40,11 +42,12 @@ _OUTPUT_CHARS = 12_000
 
 ASKED_IN_A_CHAT = (
     "{mac} asks before each command, and nothing here can ask the user, so nothing ran. Ask in a"
-    " chat, or the user can set Execution on this computer to Always allow."
+    " chat, or the user can set Execution to Always allow in Atlas there, in the Commands drawer"
+    f" ({mac_app_tile('Commands')})."
 )
 NEVER_ALLOWED = (
     "Commands that change {mac} are set to Never allow, so nothing ran. The user can change"
-    " Execution on this computer in Atlas there, in the Commands drawer"
+    " Execution in Atlas there, in the Commands drawer"
     f" ({mac_app_tile('Commands')})."
 )
 
@@ -184,6 +187,21 @@ def _shown(context: ToolContext, label: str, ran: JsonObject) -> JsonObject:
     return shown
 
 
+def _card(call: Call) -> ActionCard:
+    """A command's card names the computer it changes by the platform held with it: a Mac, a PC or
+    a computer. A card held with none (an Auto Review block's) says a Mac while a Mac app runs the
+    commands."""
+    platform = call.target.get("platform")
+    computer = (
+        files_computer.of(platform)
+        if isinstance(platform, str)
+        else "Mac"
+        if files_computer.commands_on_a_mac()
+        else files_computer.word()
+    )
+    return ActionCard(computer, f"Run a command on your {computer}", "Run", no="Deny")
+
+
 def _name(context: ToolContext, device: str) -> str:
     devices = context.devices
     on = devices.switched_on(_CONNECTOR) if isinstance(devices, Devices) else []
@@ -240,7 +258,10 @@ register(
     },
     mac_shell,
     needs=OnTheMac(_CONNECTOR),
+    card=_card,
     namespace="mac",
+    # A Mac or a Windows PC runs them, so its line names no computer.
+    status="commands",
     step=("run", "a command on your computer"),
     # Only where the user's computer is Always allow: Ask every time puts the command before the
     # user on its own card instead (`computer_commands.through_auto_review`).
@@ -276,6 +297,7 @@ register(
     mac_shell_check,
     needs=OnTheMac(_CONNECTOR),
     namespace="mac",
+    status="commands",
     step=("check", "a command on your computer"),
 )
 register(
@@ -294,5 +316,6 @@ register(
     mac_shell_stop,
     needs=OnTheMac(_CONNECTOR),
     namespace="mac",
+    status="commands",
     step=("stop", "a command on your computer"),
 )

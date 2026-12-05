@@ -26,7 +26,7 @@ export function runningProcesses(): Promise<string> {
     execFile(
       "/bin/ps",
       ["-axo", "comm="],
-      { timeout: 3000, maxBuffer: 1024 * 1024 },
+      { timeout: 3000, maxBuffer: 1024 * 1024, windowsHide: true },
       (error, out) => resolve(error ? "" : out),
     ),
   );

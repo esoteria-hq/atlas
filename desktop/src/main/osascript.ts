@@ -21,7 +21,7 @@ export const osascript: ScriptRun = (args) =>
     execFile(
       "/usr/bin/osascript",
       args,
-      { timeout: SCRIPT_MS, maxBuffer: 64 * 1024 * 1024 },
+      { timeout: SCRIPT_MS, maxBuffer: 64 * 1024 * 1024, windowsHide: true },
       (error, stdout, stderr) => {
         const code = error ? (typeof error.code === "number" ? error.code : 1) : 0;
         resolve({ code, stdout, stderr: stderr || (error?.message ?? "") });

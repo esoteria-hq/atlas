@@ -48,16 +48,19 @@ type OneOffKind = Literal[
     "answer_after_run",
     # The day's starters a new chat offers, written by the side model (`api.day_starters`).
     "starters",
+    # A sign-in by code, asked about at the vendor until the user enters it (`api.sign_ins`).
+    "device_sign_in",
 ]
 
 # The kinds Forget everything leaves going. A card's action is what the user decided, and stopping
 # it partway could leave their app half changed or a send unknown; a reply or an answer waits only
 # for a run to end, and the run it starts next waits for Forget everything to finish
 # (`store.forget_hold`); a file's pages are drawn from the user's files and kept with them, which
-# Forget everything keeps. Every other kind reads the user's data, waits, then writes, so it is
+# Forget everything keeps; a sign-in by code is the user's own and writes only a connection,
+# which it keeps too. Every other kind reads the user's data, waits, then writes, so it is
 # stopped.
 GOES_ON_THROUGH_FORGET: frozenset[OneOffKind] = frozenset(
-    {"card_action", "reply_after_run", "answer_after_run", "page_drawing"}
+    {"card_action", "reply_after_run", "answer_after_run", "page_drawing", "device_sign_in"}
 )
 
 

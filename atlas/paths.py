@@ -4,21 +4,59 @@ the server's shared layout (sockets, gateway registry), and where the programs i
 Nothing else in the engine spells out ~/.atlas or a file location.
 """
 
+import errno
 import hashlib
 import os
+import shutil
 import sys
 from contextvars import ContextVar
 from datetime import date
+from functools import cache
 from pathlib import Path
 
+from atlas import install_git
+
+# Windows's own folders, without which a program on a PC can't load the system's libraries or
+# find the user's home, temporary folder and settings.
+WINDOWS_OWN = ("SYSTEMROOT", "TEMP", "TMP", "PATHEXT", "USERPROFILE", "LOCALAPPDATA", "APPDATA")
+
+
+def windows_own() -> tuple[str, ...]:
+    """`WINDOWS_OWN` on a PC, none elsewhere: read when a program starts, not when this loads."""
+    return WINDOWS_OWN if sys.platform == "win32" else ()
+
+
 # The PATH every program the engine starts runs with (git, LibreOffice, Poppler): the engine reads
-# no environment variable but ATLAS_HOME, ATLAS_DOCUMENTS and its secrets. The server's apt
-# packages are in /usr/bin; a developer's Mac has them from Homebrew (/opt/homebrew/bin,
-# /usr/local/bin on Intel).
-PROGRAMS = "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin"
-# What a program the engine starts may see of the engine's environment besides PATH: its language
-# and temporary folder, never the server's keys (the Vault's among them).
-_PROGRAMS_SEE = ("LANG", "LC_ALL", "TMPDIR")
+# no environment variable but ATLAS_HOME, ATLAS_DOCUMENTS and its secrets, and on a PC where
+# Windows keeps its own and the user's programs (SYSTEMROOT, PROGRAMFILES and LOCALAPPDATA, below).
+# The server's apt packages are in /usr/bin; a developer's Mac has them from Homebrew
+# (/opt/homebrew/bin, /usr/local/bin on Intel).
+# On Windows each program has a folder of its own, which LibreOffice's installer leaves off the
+# user's PATH; winget links the programs it installs, ffmpeg among them, into one folder.
+if sys.platform == "win32":
+    _WINDOWS = os.environ.get("SYSTEMROOT", r"C:\Windows")
+    _INSTALLED = os.environ.get("PROGRAMFILES", r"C:\Program Files")
+    # The install's own git first: scripts/install.ps1 keeps MinGit beside the code.
+    PROGRAMS = os.pathsep.join(
+        (
+            *map(str, install_git.folders(Path(__file__).resolve().parents[2] / "git")),
+            rf"{_WINDOWS}\System32",
+            _WINDOWS,
+            rf"{_INSTALLED}\Git\cmd",
+            rf"{_INSTALLED}\LibreOffice\program",
+            rf"{_INSTALLED}\nodejs",
+            rf"{os.environ.get('LOCALAPPDATA', '')}\Microsoft\WinGet\Links",
+        )
+    )
+    # UTF-8 for the engine's Python workers, which would otherwise write in the user's code page.
+    _PROGRAMS_SEE = WINDOWS_OWN
+    _PLATFORM = {"PYTHONUTF8": "1"}
+else:
+    PROGRAMS = "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin"
+    # What a program the engine starts may see of the engine's environment besides PATH: its
+    # language and temporary folder, never the server's keys (the Vault's among them).
+    _PROGRAMS_SEE = ("LANG", "LC_ALL", "TMPDIR")
+    _PLATFORM: dict[str, str] = {}
 # The pools a program the engine starts would size by the machine's cores, held to one size, so a
 # document worker's memory cap holds the same work on 2 cores as on 64 (ESO-298). Unbounded,
 # OpenBLAS (loaded with numpy by the workbook, Word and slide readers) starts a thread per core
@@ -36,7 +74,19 @@ def program_environment() -> dict[str, str]:
         "PATH": PROGRAMS,
         **{name: os.environ[name] for name in _PROGRAMS_SEE if name in os.environ},
         **_ONE_POOL,
+        **_PLATFORM,
     }
+
+
+@cache
+def program(name: str) -> str:
+    """The full path of the program `name` on `PROGRAMS`, which the engine starts it by: Windows
+    looks for a program on the engine's own PATH, never on the PATH it is given. Raises
+    FileNotFoundError when it isn't there."""
+    found = shutil.which(name, path=PROGRAMS)
+    if found is None:
+        raise FileNotFoundError(errno.ENOENT, f"{name} isn't in {PROGRAMS}", name)
+    return found
 
 
 def atlas_home() -> Path:

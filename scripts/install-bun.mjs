@@ -35,6 +35,7 @@ const PACKAGES = {
   "darwin-arm64": ["bun-darwin-aarch64", "sha512-StCbqP9gmgcfL0BFQT0DN063g5exHvmCl6Cugvz3w18LwcLwNDX6y5o6cDu6ok1fzl1VdDmBjqQuS+UWyoqJNA=="],
   "darwin-x64": ["bun-darwin-x64", "sha512-MpLdZBYSwfUK6266sbKLWxd9Pzw2CJjDaGWbBN8g275CGXHLEZCvZq2H+qjhDfde+XixHJ52HQJQdi0t/D5pCA=="],
   "win32-x64": ["bun-windows-x64", "sha512-HGEjgb5jTGHeucWJqlS+KllLUUbSPJG2fXOxqjhKowUbkQSQV9TKSY+9w0S8vt98LW0G/OwAFv3ho53in8iucQ=="],
+  "win32-arm64": ["bun-windows-aarch64", "sha512-unPdRsnI4zZjBgMk5cymWC/1PQnrDFP7olPob/Zi9hoZpjMS4wYYFOaEG0GNgwPMazjrp0b2HO9tJ+FujC+RbA=="],
 };
 
 function installed(bun) {

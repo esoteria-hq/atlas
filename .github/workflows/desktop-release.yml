@@ -3,45 +3,61 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Pushed desktop-vX.Y.Z tag to build and promote
-        required: true
+        description: Pushed desktop-vX.Y.Z tag to build and promote (none for a dry run)
+        required: false
         type: string
+      # Builds this run's own commit, unsigned, and publishes nothing: the packages that need no
+      # signing secret, since a dry run gets none (Linux, and Windows until it has a certificate).
+      dry_run:
+        description: Dry run, building Linux and Windows unsigned from this branch and publishing nothing
+        required: false
+        type: boolean
+        default: false
+# A dry run publishes nothing, so it never waits behind a release, nor holds one up.
 concurrency:
-  group: desktop-release
+  group: desktop-release${{ inputs.dry_run && '-dry-run' || '' }}
   cancel-in-progress: false
 permissions:
   contents: read
 jobs:
+  builds:
+    # What this run builds: one Mac app for Apple chip and Intel alike, and an AppImage and an
+    # installer for each Linux and Windows chip, each built on that chip, where its packaged app
+    # runs in the checks below; a dry run leaves out the Mac, which must be signed and notarized.
+    runs-on: ubuntu-24.04
+    outputs:
+      include: ${{ steps.pick.outputs.include }}
+    steps:
+      - id: pick
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          BUILDS: >-
+            [{"os": "macos-15", "platform": "darwin", "arch": "universal"},
+            {"os": "ubuntu-24.04", "platform": "linux", "arch": "x64"},
+            {"os": "ubuntu-24.04-arm", "platform": "linux", "arch": "arm64"},
+            {"os": "windows-latest", "platform": "win32", "arch": "x64"},
+            {"os": "windows-11-arm", "platform": "win32", "arch": "arm64"}]
+        run: |
+          python3 -c 'import json, os; dry = os.environ["DRY_RUN"] == "true"; print("include=" + json.dumps([b for b in json.loads(os.environ["BUILDS"]) if not (dry and b["platform"] == "darwin")]))' >> "$GITHUB_OUTPUT"
   build:
+    needs: builds
     strategy:
       fail-fast: false
       matrix:
-        # One Mac app for Apple chip and Intel alike, an AppImage for each Linux chip (built on that
-        # chip), and no Windows until there's a Windows signing certificate: then add
-        # `{os: windows-latest, platform: win32, arch: x64}` and `win32-x64` to TARGETS below.
-        include:
-          - os: macos-15
-            platform: darwin
-            arch: universal
-          - os: ubuntu-24.04
-            platform: linux
-            arch: x64
-          - os: ubuntu-24.04-arm
-            platform: linux
-            arch: arm64
+        include: ${{ fromJSON(needs.builds.outputs.include) }}
     runs-on: ${{ matrix.os }}
-    environment: desktop-signing
+    # A dry run takes no environment: it gets no secret and waits for no approval.
+    environment: ${{ !inputs.dry_run && 'desktop-signing' || '' }}
     defaults:
       run:
         shell: bash
     env:
-      ATLAS_DESKTOP_UPDATE_URL: ${{ vars.ATLAS_DESKTOP_UPDATE_URL }}
-      ATLAS_WINDOWS_PUBLISHER: ${{ vars.ATLAS_WINDOWS_PUBLISHER }}
+      ATLAS_DESKTOP_UPDATE_URL: ${{ inputs.dry_run && 'https://dry-run.invalid/atlas' || vars.ATLAS_DESKTOP_UPDATE_URL }}
       RELEASE_TAG: ${{ inputs.tag }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
         with:
-          ref: ${{ inputs.tag }}
+          ref: ${{ inputs.dry_run && github.sha || inputs.tag }}
           fetch-depth: 0 # origin/main's history, to find the tag's commit in
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
@@ -50,10 +66,15 @@ jobs:
         if: matrix.platform == 'win32'
         with:
           dotnet-version: '10.0.x'
+      - name: Name the dry run's version
+        if: ${{ inputs.dry_run }}
+        run: echo "RELEASE_TAG=desktop-v$(node -p 'require("./desktop/package.json").version')" >> "$GITHUB_ENV"
       - name: Validate tag identity
+        if: ${{ !inputs.dry_run }}
         run: |
+          test -n "$RELEASE_TAG" || { echo "::error::Name the desktop-vX.Y.Z tag to release, or choose a dry run"; exit 1; }
           node -e 'const v=require("./desktop/package.json").version; if(process.env.RELEASE_TAG!==`desktop-v${v}`) throw Error("Tag must match package version");'
-          engine_version="$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          engine_version="$("$(command -v python3 || command -v python)" -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
           test "$RELEASE_TAG" = "desktop-v$engine_version" || { echo "::error::Engine version $engine_version does not match $RELEASE_TAG"; exit 1; }
           test "$(git rev-parse HEAD)" = "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")"
           # Only what main holds reaches users; a tag on an unmerged branch is refused.
@@ -65,25 +86,44 @@ jobs:
       # them stops here, saying how to write them (desktop/scripts/check-release-notes.ts).
       - name: Check the release notes
         run: bun desktop/scripts/check-release-notes.ts --release
+      # The desktop's suite is written for POSIX paths and runs in CI on Linux; on Windows 272 of its
+      # tests fail on paths and shells alone (desktop release dry run, 2026-12-04), so a Windows build
+      # checks types and leaves the suite to its Linux and Mac builds of the same commit.
       - name: Check types and run the tests
         run: |
           bun run --cwd desktop typecheck
-          bun run --cwd desktop test
+          if [ "${{ matrix.platform }}" != win32 ]; then bun run --cwd desktop test; fi
       # `package` builds the platform's native helper itself (scripts/package-desktop.mjs).
       # The signing identity reaches this step alone: the others run the packages' code, the
       # tests and outside actions, any of which could carry it off.
-      # Linux has no code signature, so its builds get no signing or notarizing secret.
+      # Linux has no code signature, so its builds get no signing or notarizing secret. Windows is
+      # signed by a certificate or by Azure Trusted Signing once one's settings are given, with the
+      # publisher the updater then checks; with none it builds unsigned
+      # (scripts/windows-release.mjs, docs/specs/2026-10-10-desktop-updates-and-releases.md).
       - name: Build signed packages
+        if: ${{ !inputs.dry_run }}
         env:
           CSC_LINK: ${{ matrix.platform == 'darwin' && secrets.MAC_CSC_LINK || matrix.platform == 'win32' && secrets.WINDOWS_CSC_LINK || '' }}
           CSC_KEY_PASSWORD: ${{ matrix.platform == 'darwin' && secrets.MAC_CSC_KEY_PASSWORD || matrix.platform == 'win32' && secrets.WINDOWS_CSC_KEY_PASSWORD || '' }}
           APPLE_ID: ${{ matrix.platform == 'darwin' && secrets.APPLE_ID || '' }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ matrix.platform == 'darwin' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
           APPLE_TEAM_ID: ${{ matrix.platform == 'darwin' && secrets.APPLE_TEAM_ID || '' }}
+          AZURE_TENANT_ID: ${{ matrix.platform == 'win32' && secrets.AZURE_TENANT_ID || '' }}
+          AZURE_CLIENT_ID: ${{ matrix.platform == 'win32' && secrets.AZURE_CLIENT_ID || '' }}
+          AZURE_CLIENT_SECRET: ${{ matrix.platform == 'win32' && secrets.AZURE_CLIENT_SECRET || '' }}
+          ATLAS_WINDOWS_PUBLISHER: ${{ matrix.platform == 'win32' && vars.ATLAS_WINDOWS_PUBLISHER || '' }}
+          ATLAS_WINDOWS_SIGNING_ENDPOINT: ${{ matrix.platform == 'win32' && vars.ATLAS_WINDOWS_SIGNING_ENDPOINT || '' }}
+          ATLAS_WINDOWS_SIGNING_ACCOUNT: ${{ matrix.platform == 'win32' && vars.ATLAS_WINDOWS_SIGNING_ACCOUNT || '' }}
+          ATLAS_WINDOWS_SIGNING_PROFILE: ${{ matrix.platform == 'win32' && vars.ATLAS_WINDOWS_SIGNING_PROFILE || '' }}
           GOOGLE_DESKTOP_CLIENT_ID: ${{ matrix.platform == 'darwin' && secrets.GOOGLE_DESKTOP_CLIENT_ID || '' }}
           GOOGLE_DESKTOP_CLIENT_SECRET: ${{ matrix.platform == 'darwin' && secrets.GOOGLE_DESKTOP_CLIENT_SECRET || '' }}
           MS_DESKTOP_CLIENT_ID: ${{ matrix.platform == 'darwin' && secrets.MS_DESKTOP_CLIENT_ID || '' }}
           SLACK_DESKTOP_CLIENT_ID: ${{ matrix.platform == 'darwin' && secrets.SLACK_DESKTOP_CLIENT_ID || '' }}
+          LINEAR_DESKTOP_CLIENT_ID: ${{ matrix.platform == 'darwin' && secrets.LINEAR_DESKTOP_CLIENT_ID || '' }}
+          ATLAS_GITHUB_DESKTOP_CLIENT_ID: ${{ matrix.platform == 'darwin' && secrets.ATLAS_GITHUB_DESKTOP_CLIENT_ID || '' }}
+        run: bun run --cwd desktop package
+      - name: Build unsigned packages (dry run)
+        if: ${{ inputs.dry_run }}
         run: bun run --cwd desktop package
       - name: Verify Mac signature and packaged process
         if: matrix.platform == 'darwin'
@@ -106,19 +146,32 @@ jobs:
           spctl --assess --type open --context context:primary-signature "$dmg"
           python3 scripts/verify-desktop-package.py "$app/Contents/MacOS/Atlas" --version "${RELEASE_TAG#desktop-v}" --commit "$(git rev-parse HEAD)"
           python3 desktop/native/conformance/run.py "$app/Contents/Resources/atlas-helper"
-      - name: Verify Windows signature
+      # Signatures only when the build is signed, as its stamp says; the release identity the
+      # updater checks, the fuses a release sets, and the packaged process always. electron-builder
+      # unpacks the x64 build to win-unpacked and another chip's to win-<arch>-unpacked.
+      - name: Verify the Windows package
         if: matrix.platform == 'win32'
         shell: pwsh
         run: |
-          $package = Get-ChildItem desktop/dist/win32-x64/Atlas-*.exe | Select-Object -First 1
-          if ((Get-AuthenticodeSignature $package.FullName).Status -ne 'Valid') { throw 'Installer signature is invalid' }
+          $dist = 'desktop/dist/win32-${{ matrix.arch }}'
+          $unpacked = if ('${{ matrix.arch }}' -eq 'x64') { "$dist/win-unpacked" } else { "$dist/win-${{ matrix.arch }}-unpacked" }
+          $package = Get-ChildItem "$dist/Atlas-*.exe" | Select-Object -First 1
+          $helper = "$unpacked/resources/atlas-helper.exe"
+          $stamp = Get-Content "$dist/release.json" | ConvertFrom-Json
+          if ($stamp.signed) {
+            foreach ($file in $package.FullName, "$unpacked/Atlas.exe", $helper) {
+              if ((Get-AuthenticodeSignature $file).Status -ne 'Valid') { throw "$file's signature is invalid" }
+            }
+          }
           $identity = [Diagnostics.FileVersionInfo]::GetVersionInfo($package.FullName).Comments
           $expectedIdentity = "Atlas:" + $env:RELEASE_TAG.Substring(9) + ":" + (git rev-parse HEAD)
           if ($identity -ne $expectedIdentity) { throw 'Installer release identity is invalid' }
-          $helper = 'desktop/dist/win32-x64/win-unpacked/resources/atlas-helper.exe'
-          if ((Get-AuthenticodeSignature $helper).Status -ne 'Valid') { throw 'Helper signature is invalid' }
-          python scripts/verify-desktop-package.py desktop/dist/win32-x64/win-unpacked/Atlas.exe --version $env:RELEASE_TAG.Substring(9) --commit (git rev-parse HEAD)
+          node scripts/check-desktop-fuses.mjs "$unpacked/Atlas.exe" win32
+          if ($LASTEXITCODE) { throw 'The fuses are not as a release sets them' }
+          python scripts/verify-desktop-package.py "$unpacked/Atlas.exe" --version $env:RELEASE_TAG.Substring(9) --commit (git rev-parse HEAD)
+          if ($LASTEXITCODE) { throw 'The packaged app is not this release' }
           python desktop/native/conformance/run.py $helper
+          if ($LASTEXITCODE) { throw 'The helper fails its conformance' }
       # The AppImage people download, run as they run it: its own start-up, which turns Chromium's
       # sandbox off where Ubuntu's AppArmor refuses it, and unpacked first where there's no FUSE.
       # electron-builder unpacks the x64 build to linux-unpacked and another chip's to
@@ -141,12 +194,18 @@ jobs:
             desktop/dist/${{ matrix.platform }}-${{ matrix.arch }}/*.yml
             desktop/dist/${{ matrix.platform }}-${{ matrix.arch }}/release.json
           if-no-files-found: error
+  # The engine's Windows checks, on x64 and on ARM, which a PR runs on x64 alone.
+  windows-engine:
+    uses: ./.github/workflows/windows-engine.yml
+    with:
+      ref: ${{ inputs.dry_run && github.sha || inputs.tag }}
   promote:
-    needs: build
+    needs: [build, windows-engine]
+    if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-latest
     environment: desktop-release
     env:
-      TARGETS: darwin-universal,linux-x64,linux-arm64
+      TARGETS: darwin-universal,linux-x64,linux-arm64,win32-x64,win32-arm64
     permissions:
       contents: read
       id-token: write
@@ -159,11 +218,16 @@ jobs:
         with:
           pattern: desktop-*
           path: staged
-      - name: Validate the whole release before publishing
+      # Each Linux feed is signed with the release's Linux update key, here alone, and the plan
+      # refuses a signature the keys the apps carry don't verify
+      # (docs/adr/2026-12-04-linux-updates-are-signed-by-esoterias-release-key.md).
+      - name: Sign the Linux feeds and validate the whole release before publishing
+        env:
+          LINUX_UPDATE_SIGNING_KEY: ${{ secrets.LINUX_UPDATE_SIGNING_KEY }}
         run: |
           for built in staged/desktop-*; do mv "$built" "staged/${built#staged/desktop-}"; done
           uv sync --locked
-          uv run python scripts/publish_desktop.py staged --commit "$(git rev-parse HEAD)" --targets "$TARGETS"
+          uv run python scripts/publish_desktop.py staged --commit "$(git rev-parse HEAD)" --targets "$TARGETS" --sign
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.DESKTOP_PUBLISH_ROLE }}

@@ -84,19 +84,31 @@ function clearSwitch(key: ClearableGrant): Promise<void> {
   if (process.platform !== "darwin" || !app.isPackaged) return Promise.resolve();
   const info = join(dirname(process.execPath), "..", "Info.plist");
   return new Promise((resolve) => {
-    execFile("plutil", ["-extract", "CFBundleIdentifier", "raw", "-o", "-", info], (error, id) => {
-      const bundleId = id.trim();
-      if (error || !bundleId) return resolve();
-      execFile("tccutil", ["reset", TCC_SERVICE[key], bundleId], () => resolve());
-    });
+    execFile(
+      "plutil",
+      ["-extract", "CFBundleIdentifier", "raw", "-o", "-", info],
+      { windowsHide: true },
+      (error, id) => {
+        const bundleId = id.trim();
+        if (error || !bundleId) return resolve();
+        execFile("tccutil", ["reset", TCC_SERVICE[key], bundleId], { windowsHide: true }, () =>
+          resolve(),
+        );
+      },
+    );
   });
 }
 
 function startSystemEvents(): Promise<void> {
   return new Promise((resolve) => {
-    execFile("/usr/bin/open", ["-g", "-j", "-b", "com.apple.systemevents"], () => {
-      setTimeout(resolve, SYSTEM_EVENTS_START_MS);
-    });
+    execFile(
+      "/usr/bin/open",
+      ["-g", "-j", "-b", "com.apple.systemevents"],
+      { windowsHide: true },
+      () => {
+        setTimeout(resolve, SYSTEM_EVENTS_START_MS);
+      },
+    );
   });
 }
 
@@ -108,7 +120,12 @@ function askAutomation(bundleId: string): Promise<void> {
       ? `tell application id "${bundleId}" to count processes`
       : `if application id "${bundleId}" is running then tell application id "${bundleId}" to count windows`;
   return new Promise((resolve) => {
-    execFile("/usr/bin/osascript", ["-e", script], { timeout: AUTOMATION_ASK_MS }, () => resolve());
+    execFile(
+      "/usr/bin/osascript",
+      ["-e", script],
+      { timeout: AUTOMATION_ASK_MS, windowsHide: true },
+      () => resolve(),
+    );
   });
 }
 
@@ -119,7 +136,7 @@ const GLOBE_KEY = ["com.apple.HIToolbox", "AppleFnUsageType"];
 export function readGlobeKey(): Promise<number | null> {
   if (process.platform !== "darwin") return Promise.resolve(0);
   return new Promise((resolve) => {
-    execFile("defaults", ["read", ...GLOBE_KEY], (error, stdout) => {
+    execFile("defaults", ["read", ...GLOBE_KEY], { windowsHide: true }, (error, stdout) => {
       const value = /^\s*(\d+)\s*$/.exec(error ? "" : stdout);
       resolve(value ? Number(value[1]) : null);
     });
@@ -129,7 +146,7 @@ export function readGlobeKey(): Promise<number | null> {
 /** Sets "Press 🌐 key to" to Do Nothing, as the rep asked from Settings. */
 export function setGlobeKeyToDoNothing(): Promise<void> {
   return new Promise((resolve, reject) => {
-    execFile("defaults", ["write", ...GLOBE_KEY, "-int", "0"], (error) =>
+    execFile("defaults", ["write", ...GLOBE_KEY, "-int", "0"], { windowsHide: true }, (error) =>
       error ? reject(error) : resolve(),
     );
   });

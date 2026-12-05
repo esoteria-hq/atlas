@@ -158,11 +158,11 @@ The server's only door from the internet: it recognises a user by a Device's key
 _Avoid_: proxy, router
 
 **Self-hosted Atlas**:
-Atlas a user runs on their own computer (a Mac mini) with no Gateway in front: the desktop app connects to it with no Esoteria sign-in, and leaves out what only the Gateway backs (Billing, Invite, Tell us, Sign out). The Mac app sets one up at its first launch when the user chooses On this Mac.
+Atlas a user runs on their own computer (a Mac mini) with no Gateway in front: the desktop app connects to it with no Esoteria sign-in, and leaves out what only the Gateway backs (Billing, Invite, Tell us, Sign out). The app sets one up at its first launch on a Mac or Windows PC.
 _Avoid_: local mode, open-source mode, dev server
 
 **First launch**:
-A Mac app's first opening on a computer never set up: Welcome to Atlas, where the user signs in with Esoteria or presses Run on this Mac. Either runs the installer (Setting up Atlas on this Mac) and opens Atlas again on the engine it set up, whose onboarding asks which AI Atlas uses first. The Linux app does the same and says "this computer" where a Mac says "this Mac". Windows keeps Welcome and its sign-in alone.
+The app's first opening on a Mac, Windows PC or Linux computer never set up: Welcome to Atlas, where the user signs in with Esoteria or presses Run on this Mac (Run on this PC, or Run on this computer on Linux). Either runs the installer (Setting up Atlas on this Mac, PC or computer) and opens Atlas again on the engine it set up, whose onboarding asks which AI Atlas uses first.
 _Avoid_: setup wizard, first run
 
 **Esoteria sign-in**:
@@ -434,7 +434,7 @@ The one key a profile made before Accounts was set up with, which every computer
 _Avoid_: token (in what the user reads), legacy key, master key
 
 **Device**:
-A computer, phone or browser signed in to the user's Account with its own key, listed with when each was last seen and signed out on its own. Atlas can reach Obsidian on a Mac or Windows computer, and iMessage, Apple Notes, Files, Commands and Apps on a Mac, each connected for that Device alone and reached only while it is awake with Atlas running.
+A computer, phone or browser signed in to the user's Account with its own key, listed with when each was last seen and signed out on its own. Atlas can reach Obsidian on a Mac or Windows computer, iMessage, Apple Notes and Files on a Mac, and Commands and Apps on a Mac or Windows computer, each connected for that Device alone and reached only while it is awake with Atlas running.
 _Avoid_: machine, client, seat
 
 **Files**:
@@ -450,19 +450,19 @@ Atlas's map of its own desktop app (`atlas/ui_map.json`): each place in the main
 _Avoid_: UI map, sitemap, help pages
 
 **Execution setting**:
-A computer's "Execution on this computer", the setting for commands that change it (`mac_shell`): Ask every time (the default: the command's card, whose Always allow and Never change the setting), Always allow (Auto Review checks each command) or Never allow. The code floor refuses a command that deletes for good or changes access in every mode.
+A computer's Execution ("Execution on this Mac", on Windows "Execution on this computer"), in the Commands drawer, the setting for commands that change it (`mac_shell`): Ask every time (the default: the command's card, whose Always allow and Never change the setting), Always allow (Auto Review checks each command) or Never allow. The code floor refuses a command that deletes for good or changes access in every mode.
 _Avoid_: shell permission, local tool policy
 
 **Apps**:
-The switch on a Device (`mac_apps`, off until the user turns it on) that lets the userComputerUse Subagent work in that computer's apps from a chat: one app at a time, in the background, through the Helper, without taking the screen or the cursor. It needs Accessibility and Screen Recording for Atlas there.
+The switch on a Device (`mac_apps`, off until the user turns it on) that lets the userComputerUse Subagent work in that computer's apps from a chat: one app at a time, in the background, through the Helper, without taking the screen or the cursor. On a Mac it needs Accessibility and Screen Recording for Atlas there; Windows asks for neither, but keeps Atlas out of an app running as administrator.
 _Avoid_: computer use (in what the user reads), remote control, Mac apps
 
 **Glance**:
-The text in the front window of the user's Mac, read when the user moves to another app, window or page while Glances is on (on unless the user turns it off), and kept by day on the user's server for 90 days. It is never a picture, and it leaves out password fields, private windows and what the built-in list keeps out (password managers, banks, payroll, health, sign-in pages). Glances are never in the prompt: Atlas searches them by keyword, as it does its chats. What Atlas learns from one is seen, never said, with the page or app and when as its evidence; only what the user typed there is their own words.
+The text in the front window of the user's Mac or PC, read when the user moves to another app, window or page while Glances is on (on a Mac unless the user turns it off; on a PC only once they switch it on), and kept by day on the user's server for 90 days. It is never a picture, and it leaves out password fields, private windows and what the built-in list keeps out (password managers, banks, payroll, health, sign-in pages). Glances are never in the prompt: Atlas searches them by keyword, as it does its chats. What Atlas learns from one is seen, never said, with the page or app and when as its evidence; only what the user typed there is their own words.
 _Avoid_: capture, snapshot, screen memory, screen reading, Rewind
 
 **App permission card**:
-The chat card that asks before Atlas first uses an app on the user's Mac in a request: "Let Atlas use Numbers on your Mac?", with Don't allow, Always allow and Allow. Allow lasts for the request; Always allow lasts until the user removes the app in Settings › Auto-review. Auto Review still checks each change Atlas makes in the app.
+The chat card that asks before Atlas first uses an app on the user's computer in a request: "Let Atlas use Numbers on your Mac?" ("on your PC" on Windows), with Don't allow, Always allow and Allow. Allow lasts for the request; Always allow lasts until the user removes the app in Settings › Auto-review. Auto Review still checks each change Atlas makes in the app.
 _Avoid_: use-app permission, Mac permission card (that is macOS's own Accessibility ask)
 
 **Allowed recipients**:
@@ -867,8 +867,16 @@ The OAuth app a user of a Self-hosted Atlas registers with a provider in their o
 _Avoid_: custom OAuth app, BYO client, developer app
 
 **Built-in app**:
-Esoteria's desktop app with Google, Microsoft or Slack, whose client the official Mac download carries, so a Self-hosted Atlas connects them with Connect alone: the sign-in comes back to the engine on the user's own computer, and the token exchange goes from there, never through Esoteria's server. Slack takes only an https return address, so its sign-in passes through Esoteria's return page, which sends the browser on to the engine's port. Used where Esoteria's hosted client isn't set up and the user saved no Own app. Google holds it to 100 users until it verifies the app; Slack lets it read 15 messages a minute of channel history until it lists the app.
+Esoteria's desktop app with Google, Microsoft, Slack, Linear or GitHub, whose client the official Mac download carries, so a Self-hosted Atlas connects them with Connect alone: the sign-in comes back to the engine on the user's own computer, and the token exchange goes from there, never through Esoteria's server. Slack takes only an https return address, so its sign-in passes through Esoteria's return page, which sends the browser on to the engine's port. Used where Esoteria's hosted client isn't set up and the user saved no Own app. Google holds it to 100 users until it verifies the app; Slack lets it read 15 messages a minute of channel history until it lists the app. GitHub's comes back nowhere: it signs in by code (a Sign-in by code).
 _Avoid_: desktop client, embedded client, bundled app
+
+**Sign-in by code**:
+A sign-in that comes back nowhere: the vendor gives a code, the Connectors drawer shows it with a button that opens the vendor's page, the user types it there, and the engine asks the vendor, as often as it says, until they have. Ends connected, with the code run out, or refused, said in plain words. GitHub's Built-in app signs in so.
+_Avoid_: device flow (in what the user reads), pairing code
+
+**Pasted key**:
+A key the user makes at a vendor and pastes in a connector's drawer in place of a sign-in or an Own app (Linear's personal API key, a GitHub personal access token, Figma's, Pipedrive's API token, a Notion internal integration's secret). Atlas refuses one that doesn't start as the vendor's keys do, checks the rest with one read before keeping it, and reaches the account as a sign-in would. It never refreshes; a key the vendor stops taking needs reconnecting. A Notion key reads only the pages shared with its integration.
+_Avoid_: token (alone), API secret, personal token
 
 **Apps table**:
 The one list of the CRMs, prospecting, scheduling, document and project apps Atlas reaches beyond its own connectors (Attio, Hunter, n8n, Calendly, Asana and the rest), an entry each: its shelf, how Atlas reaches it (its MCP server or its API), how the user connects it (a sign-in, or a key Atlas tests with a free read before keeping it), what its tile says, whether it is switched off, the read that says who the user is there, and its sheet: what it never offers, what it reads or changes at no cost, what spends credits and what launches a campaign. Adding an app is adding its entry and naming its provider wherever the wire and the desktop list providers and their sign-ins.
@@ -899,11 +907,11 @@ A git project in the user's home folder on their Mac: its name (the folder's), i
 _Avoid_: project (alone), local repo, checkout, clone
 
 **Side copy**:
-A second working copy of one of the user's Project folders, made for a Coding job on their Mac and sharing the project's history, in which the job works on its Work branch while the user's own copy, its open files and uncommitted changes stay as they were. Atlas clears it away once the job is deleted, or once the job finished and its Work branch is done with (merged, its pull request closed, or deleted); the branch itself stays in the project.
+A second working copy of one of the user's Project folders, made for a Coding job on their Mac and sharing the project's history, in which the job works on its Work branch while the user's own copy, its open files and uncommitted changes stay as they were. Atlas clears it away once the job is deleted, or once the job finished and the branch it ended on is done with (merged, its pull request closed, or deleted); the branch itself stays in the project.
 _Avoid_: worktree (in what the user reads), clone, sandbox copy
 
 **Work branch**:
-A branch Atlas made in a Repository or a Project folder for a Coding job's changes, the one branch Atlas pushes and opens a pull request from. Outside a Project folder the user's other branches change only through a pull request a person merges; in a Project folder they are shared with the job's Side copy, so a job there may also make, move or delete them, though only its Work branch leaves the Mac.
+A branch Atlas made in a Repository or a Project folder for a Coding job's changes, the branch Atlas pushes and opens a pull request from. A job on a Mac may make, rename or switch to another branch, and Atlas pushes the one it ended on instead. Outside a Project folder the user's other branches change only through a pull request a person merges; in a Project folder they are shared with the job's Side copy, so a job there may also make, move or delete them, though only the branch it ended on leaves the Mac.
 _Avoid_: task branch, Atlas branch
 
 **CRM**:
@@ -1463,7 +1471,7 @@ The coding agent Atlas brings itself, so any user can have code written without 
 _Avoid_: default agent, OpenCode (what it runs on, not its name)
 
 **Coding job**:
-One piece of repository work Atlas hands a coding agent, in a Repository, a new project, or a Side copy of one of the user's Project folders: started, checked, followed up and stopped the same way whichever coding agent does it, shown as a card under each message of Atlas's that names it (its state, Repository or project, branch, change counts, pull request and the files it saved; Open shows its own work beside the chat), and ending with Atlas woken to carry on from the branch or pull request it brings.
+One piece of repository work Atlas hands a coding agent, in a Repository, a new project, or a Side copy of one of the user's Project folders: started, checked, followed up and stopped the same way whichever coding agent does it, shown as a card under the latest message of Atlas's that names it (its state, Repository or project, branch, change counts, pull request and the files it saved; Open shows its own work beside the chat), and ending with Atlas woken to carry on from the branch or pull request it brings.
 _Avoid_: cloud agent run, task (a task is Atlas's own), coding session
 
 **New project**:

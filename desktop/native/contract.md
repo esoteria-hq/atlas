@@ -27,8 +27,8 @@ inside one.
 | `secure-input` | **done** | **done** | —                                                                                                                                                           | `enabled`: a password field owns the keyboard; on Mac, `screen_recording`: the current preflight permission observation            | —                                                                                                                                                 |
 | `permissions`  | **done** | **done** | `request`?: `"accessibility"` \| `"input_monitoring"` \| `"screen_recording"` \| `"meeting_audio"` shows that prompt first; `automation`?: bundle ids (Mac) | `accessibility`, `input_monitoring`, `screen_recording`: booleans; on a Mac also `meeting_audio`, `contacts`, `automation` (below) | `bad_request`                                                                                                                                     |
 | `capture`      | **done** | **done** | `blocked`?: where no picture is taken (below); `expected_app`?: Mac press-time app                                                                          | What's in front (below)                                                                                                            | `bad_request`, `no_frontmost_app`, `target_changed` (Mac)                                                                                         |
-| `window-text`  | **done** | —        | `blocked`?: as `capture`'s; `pid`?: read this app instead of the front one                                                                                  | The window's text (below)                                                                                                          | `bad_request`, `no_frontmost_app`, `app_not_running`, the refusals below                                                                          |
-| `watch-focus`  | **done** | —        | `on`: boolean                                                                                                                                               | — (then focus events stream, below)                                                                                                | `bad_request`, `accessibility_denied`                                                                                                             |
+| `window-text`  | **done** | **done** | `blocked`?: as `capture`'s; `pid`?: read this app instead of the front one                                                                                  | The window's text (below)                                                                                                          | `bad_request`, `no_frontmost_app`, `app_not_running`, the refusals below                                                                          |
+| `watch-focus`  | **done** | **done** | `on`: boolean                                                                                                                                               | — (then focus events stream, below)                                                                                                | `bad_request`, `accessibility_denied`                                                                                                             |
 | `activate`     | **done** | —        | `pid`: a running app                                                                                                                                        | `activated`: whether macOS took the request to make that app the active one                                                        | `bad_request`, `app_not_running`                                                                                                                  |
 
 ### The Mac's Contacts
@@ -64,21 +64,21 @@ Actions answer `via`: `ax` (an Accessibility action or attribute), `ax_press`, `
 `ax_menu` (a click done by pressing, focusing or opening the element's menu), or `events`
 (events posted to the app's process: sent, not confirmed).
 
-| `cmd`            | Mac      | Windows | Request                                                                                         | Reply (`ok: true`)                                                                                                 | Errors                                                                                                                                                                                                                     |
-| ---------------- | -------- | ------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `app-list`       | **done** | written | —                                                                                               | `apps`: each `{name, pid, bundle_id?, active, hidden}`, Dock apps only                                             | —                                                                                                                                                                                                                          |
-| `app-resolve`    | **done** | written | `name` or `bundle_id` (exactly one, ignoring case); `launch`?: boolean                          | `app`: as `app-list`; `launched`: whether this opened it                                                           | `bad_request`, `app_not_found`, `app_not_running` (installed, `launch` not set), `launch_failed`                                                                                                                           |
-| `app-state`      | **done** | written | `pid`, `window`?; `menus`?: boolean, the menu bar's items too                                   | `app`, `window`, `scale`, `windows` (every one on screen), `snapshot`, `elements`, `focused`?, `truncated` (below) | `bad_request`, `app_not_running`, `accessibility_denied`, `no_window`, `window_not_found`                                                                                                                                  |
-| `app-screenshot` | **done** | written | `pid`, `window`?                                                                                | `image`: `{media_type: "image/jpeg", data}`, 1280×800; `width`, `height`; `window`, `scale`                        | `bad_request`, `app_not_running`, `accessibility_denied`, `no_window`, `window_not_found`, `screen_recording_denied`, `capture_failed`                                                                                     |
-| `app-click`      | **done** | written | `pid`, `window`?, an aim; `button`?: `left` \| `right` \| `middle`; `clicks`?: 1–3              | `via`                                                                                                              | `bad_request`, `app_not_running`, `accessibility_denied`, `snapshot_expired`, `element_not_found`, `no_window`, `window_not_found`, `element_offscreen`, `outside_window`, `input_failed`, `not_confirmed`, `secure_field` |
-| `app-drag`       | **done** | written | `pid`, `window`?, `from` and `to`: `{x, y}`; `button`?                                          | `via`: `ax` (Windows EDIT selection) or `events`                                                                   | `bad_request`, `app_not_running`, `accessibility_denied`, `no_window`, `window_not_found`, `outside_window`, `input_failed`, `not_confirmed`, `secure_field`                                                               |
-| `app-move`       | **done** | written | `pid`, `window`?, an aim                                                                        | `via`: `events`                                                                                                    | `bad_request`, `app_not_running`, `accessibility_denied`, `no_window`, `window_not_found`, `snapshot_expired`, `element_not_found`, `element_offscreen`, `outside_window`                                                  |
-| `app-scroll`     | **done** | written | `pid`, `window`?, an aim; `direction`: `up` \| `down` \| `left` \| `right`; `amount`?: 1–50 (3) | `via`: `ax` or `events`                                                                                            | `bad_request`, `app_not_running`, `accessibility_denied`, `no_window`, `window_not_found`, `snapshot_expired`, `element_not_found`, `element_offscreen`, `outside_window`, `input_failed`, `not_confirmed`                 |
-| `app-key`        | **done** | written | `pid`; `key`: a key name, modifiers joined by `+` (below)                                       | `via`: `events`                                                                                                    | `bad_request`, `unknown_key`, `app_not_running`, `accessibility_denied`, `input_failed`                                                                                                                                    |
-| `app-type`       | **done** | written | `pid`, `text`: 1–20,000 characters; `element`? with `snapshot`                                  | `via`: `ax`                                                                                                        | `bad_request`, `app_not_running`, `accessibility_denied`, `snapshot_expired`, `element_not_found`, `no_focused_field`, `secure_field`, `not_insertable`, `not_confirmed`                                                   |
-| `app-set-value`  | **done** | written | `pid`, `element`, `snapshot`; `value`: string or number                                         | `via`: `ax`                                                                                                        | `bad_request`, `app_not_running`, `accessibility_denied`, `snapshot_expired`, `element_not_found`, `secure_field`, `not_settable`, `not_confirmed`                                                                         |
-| `app-action`     | **done** | written | `pid`, `element`, `snapshot`; `action`: one the element lists, such as `AXPress`                | `via`: `ax`                                                                                                        | `bad_request`, `app_not_running`, `accessibility_denied`, `snapshot_expired`, `element_not_found`, `action_unsupported`, `action_failed`, `input_failed`, `not_confirmed`                                                  |
-| `app-wait`       | **done** | written | `ms`: 1–3000                                                                                    | — (after the pause)                                                                                                | `bad_request`                                                                                                                                                                                                              |
+| `cmd`            | Mac      | Windows  | Request                                                                                         | Reply (`ok: true`)                                                                                                 | Errors                                                                                                                                                                                                                                                                                                |
+| ---------------- | -------- | -------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app-list`       | **done** | **done** | —                                                                                               | `apps`: each `{name, pid, bundle_id?, active, hidden}`, Dock apps only                                             | —                                                                                                                                                                                                                                                                                                     |
+| `app-resolve`    | **done** | **done** | `name` or `bundle_id` (exactly one, ignoring case); `launch`?: boolean                          | `app`: as `app-list`; `launched`: whether this opened it                                                           | `bad_request`, `app_not_found`, `app_not_running` (installed, `launch` not set), `launch_failed`, `automation_failed` (Windows)                                                                                                                                                                       |
+| `app-state`      | **done** | **done** | `pid`, `window`?; `menus`?: boolean, the menu bar's items too                                   | `app`, `window`, `scale`, `windows` (every one on screen), `snapshot`, `elements`, `focused`?, `truncated` (below) | `bad_request`, `app_not_running`, `accessibility_denied`, `no_window`, `window_not_found`, `app_changed`, `elevated_window` (Windows), `automation_failed` (Windows)                                                                                                                                  |
+| `app-screenshot` | **done** | **done** | `pid`, `window`?                                                                                | `image`: `{media_type: "image/jpeg", data}`, 1280×800; `width`, `height`; `window`, `scale`                        | `bad_request`, `app_not_running`, `accessibility_denied`, `no_window`, `window_not_found`, `screen_recording_denied`, `capture_failed`, `app_changed`, `elevated_window` (Windows), `automation_failed` (Windows)                                                                                     |
+| `app-click`      | **done** | **done** | `pid`, `window`?, an aim; `button`?: `left` \| `right` \| `middle`; `clicks`?: 1–3              | `via`                                                                                                              | `bad_request`, `app_not_running`, `accessibility_denied`, `snapshot_expired`, `element_not_found`, `no_window`, `window_not_found`, `element_offscreen`, `outside_window`, `input_failed`, `not_confirmed`, `secure_field`, `app_changed`, `elevated_window` (Windows), `automation_failed` (Windows) |
+| `app-drag`       | **done** | **done** | `pid`, `window`?, `from` and `to`: `{x, y}`; `button`?                                          | `via`: `ax` (Windows EDIT selection) or `events`                                                                   | `bad_request`, `app_not_running`, `accessibility_denied`, `no_window`, `window_not_found`, `outside_window`, `input_failed`, `not_confirmed`, `secure_field`, `app_changed`, `elevated_window` (Windows), `automation_failed` (Windows)                                                               |
+| `app-move`       | **done** | **done** | `pid`, `window`?, an aim                                                                        | `via`: `events`                                                                                                    | `bad_request`, `app_not_running`, `accessibility_denied`, `no_window`, `window_not_found`, `snapshot_expired`, `element_not_found`, `element_offscreen`, `outside_window`, `app_changed`, `elevated_window` (Windows), `automation_failed` (Windows)                                                  |
+| `app-scroll`     | **done** | **done** | `pid`, `window`?, an aim; `direction`: `up` \| `down` \| `left` \| `right`; `amount`?: 1–50 (3) | `via`: `ax` or `events`                                                                                            | `bad_request`, `app_not_running`, `accessibility_denied`, `no_window`, `window_not_found`, `snapshot_expired`, `element_not_found`, `element_offscreen`, `outside_window`, `input_failed`, `not_confirmed`, `app_changed`, `elevated_window` (Windows), `automation_failed` (Windows)                 |
+| `app-key`        | **done** | **done** | `pid`; `key`: a key name, modifiers joined by `+` (below)                                       | `via`: `events`                                                                                                    | `bad_request`, `unknown_key`, `app_not_running`, `accessibility_denied`, `input_failed`, `app_changed`, `modifiers_unsupported` (Windows), `no_window` (Windows), `elevated_window` (Windows), `automation_failed` (Windows)                                                                          |
+| `app-type`       | **done** | **done** | `pid`, `text`: 1–20,000 characters; `element`? with `snapshot`                                  | `via`: `ax`                                                                                                        | `bad_request`, `app_not_running`, `accessibility_denied`, `snapshot_expired`, `element_not_found`, `no_focused_field`, `secure_field`, `not_insertable`, `not_confirmed`, `app_changed`, `elevated_window` (Windows), `automation_failed` (Windows)                                                   |
+| `app-set-value`  | **done** | **done** | `pid`, `element`, `snapshot`; `value`: string or number                                         | `via`: `ax`                                                                                                        | `bad_request`, `app_not_running`, `accessibility_denied`, `snapshot_expired`, `element_not_found`, `secure_field`, `not_settable`, `not_confirmed`, `app_changed`, `elevated_window` (Windows), `automation_failed` (Windows)                                                                         |
+| `app-action`     | **done** | **done** | `pid`, `element`, `snapshot`; `action`: one the element lists, such as `AXPress`                | `via`: `ax`                                                                                                        | `bad_request`, `app_not_running`, `accessibility_denied`, `snapshot_expired`, `element_not_found`, `action_unsupported`, `action_failed`, `input_failed`, `not_confirmed`, `app_changed`, `elevated_window` (Windows), `automation_failed` (Windows)                                                  |
+| `app-wait`       | **done** | **done** | `ms`: 1–3000                                                                                    | — (after the pause)                                                                                                | `bad_request`                                                                                                                                                                                                                                                                                         |
 
 Request fields are checked first (`bad_request`, `unknown_key`), then that `pid` is a running app
 (`app_not_running`), then Accessibility (`accessibility_denied`), then the snapshot, element and
@@ -144,10 +144,12 @@ On Windows (how it does each: "How Windows does it", below):
 - Points, frames and `window`'s `x`, `y`, `width`, `height` are physical pixels, as `capture`'s
   `bounds` are; `scale` is canvas pixels per physical pixel. A window `id` is its window handle.
 - An app is a process with a taskbar button. `bundle_id` is its executable's file name
-  (`notepad.exe`), which `app-resolve` also takes without `.exe`; `name` is the executable's
-  description ("Notepad"), and `app-resolve`'s `name` also matches the executable's name. An
-  installed app is found by `name` in the Start menu's Apps folder (desktop and Store apps) and
-  by `bundle_id` through App Paths and the search path. `hidden`: no window on this desktop.
+  (`notepad.exe`), which `app-resolve` also takes without `.exe`; `name` is a Store app's Start
+  menu name, else the executable's description ("Notepad"; `frontmost` and `capture` name the app
+  the same way), and `app-resolve`'s `name` also matches the executable's name. An installed app
+  is found by `name` in the Start menu's Apps folder (desktop and Store apps) and by `bundle_id`
+  through App Paths and the search path; a Start menu that doesn't answer within the launch's
+  10 s is `automation_failed`. `hidden`: no window on this desktop.
 - `window`'s `subrole` is `standard`, or `dialog` for an owned window. `no_window` covers a
   window on another virtual desktop as a Space on the Mac.
 - `elements`: `role` is the UI Automation control type (`Button`, `Edit`, `Text`, `Window`, …),
@@ -215,8 +217,10 @@ its own clock's offset from a `clock` round trip and starts a press's timing at 
 
 `announce` posts an accessibility announcement: VoiceOver says the words while focus stays in the
 user's app, as the capsule never takes it. The desktop sends `Listening` once a press listens.
-Windows answers `unknown_command`: a UI Automation notification needs a provider element, which
-the helper has no window to give.
+Windows answers `unknown_command`, and the desktop never sends it there: Narrator speaks only what
+the focused window raises, so a UI Automation notification from the helper, or a live region in the
+capsule, goes unheard. The main window's live region says the words instead, heard while Atlas's
+window has focus (`main/announcer.ts`).
 
 ### Captured destinations (Mac)
 
@@ -293,10 +297,10 @@ The supported browsers are Chrome, Chrome Canary, Chromium, Brave, Edge, Arc, Di
 Technology Preview, matched by bundle id. Dia's id was read from an installed copy; Comet's is its
 published id, not checked against an installed copy.
 
-### `window-text`: the window's text (Mac)
+### `window-text`: the window's text
 
-What a Glance keeps: the text of the front app's window through Accessibility, never a picture.
-Mac first: Windows answers `window-text` and `watch-focus` with `unknown_command` until it is built.
+What a Glance keeps: the text of the front app's window through Accessibility (UI Automation on
+Windows), never a picture.
 `pid` reads that app's window instead (the app a `focus.app` event named, or one in the
 background, as the conformance fixture is); `app_not_running` when no app has it. The window is
 the one `capture` pictures: the focused standard window, else the first, never a minimized one.
@@ -318,7 +322,8 @@ and carries nothing read from the window; they are checked in this order:
 | ---------------------- | -------------------------------------------------------------------------------------------------- |
 | `secure_input`         | A password field owns the keyboard (checked again after the read, which is then dropped).          |
 | `blocked_app`          | The app is in `blocked.apps`, matched as `capture` matches it.                                     |
-| `accessibility_denied` | Accessibility isn't granted.                                                                       |
+| `accessibility_denied` | Accessibility isn't granted (Mac).                                                                 |
+| `elevated_window`      | The app runs as administrator, and Windows keeps its window from Atlas (Windows).                  |
 | `no_window`            | The app shows no window to read on this Space (none open, or all minimized).                       |
 | `blocked_host`         | A page's host in a web browser is in `blocked.hosts`, matched as `capture` matches it.             |
 | `unknown_page`         | A web browser's page can't be placed: an address unread, or whether the window is private unknown. |
@@ -326,7 +331,9 @@ and carries nothing read from the window; they are checked in this order:
 
 A **web browser** is any app Launch Services lists among the apps that open an https address
 (`NSWorkspace.urlsForApplications(toOpen:)`, asked once per app bundle): a general rule, so
-Firefox, Zen, Orion or a browser no list names is one too. An Electron app (Slack, Notion,
+Firefox, Zen, Orion or a browser no list names is one too. On Windows it is any app registered to
+open https addresses (`RegisteredApplications` or `StartMenuInternet`, for the user and the
+machine), or one by a browser's image name (a portable copy). An Electron app (Slack, Notion,
 Cursor) claims only its own scheme and reads as any app; the few others that claim https too
 (iTerm, ChatGPT) are treated as browsers, leaning to refusing. A browser's window is read only
 once its page is placed: its own controls are looked through, breadth-first outside every web area
@@ -343,6 +350,19 @@ own (outside every web area, so never the page) whose title, description or valu
 brackets. It leans to refusing: a bookmark named "Private" refuses a normal window too. None of
 this was seen in a real private window yet (Conformance); a browser that marks its private
 windows some other way is read as a normal window (any other browser is never read).
+
+On Windows a page is a UI Automation document (Chromium's `RootWebArea`; in a browser, every
+document), its address the document's value; one marked off screen (Firefox keeps a preloaded new
+tab's page in the window) is neither placed nor read. The supported browsers are those whose private
+windows were seen saying so (Windows 11, 2026-12-03): Edge (avatar button "InPrivate
+browsing", title "… - [InPrivate] - Microsoft Edge"), Chrome (avatar button "Incognito", its
+frame's name "… - Google Chrome (Incognito)"; Chrome's window title does not say, and an
+Incognito window opened from a normal one shares its process and command line) and Firefox
+("Private browsing info" button, title "… - Mozilla Firefox Private Browsing"). A control's
+name equal to one of the Mac's labels, "InPrivate browsing" or "Private browsing info", or
+ending in "(Incognito)", "(InPrivate)" or "(Private)", says private; so does a title holding
+"[InPrivate]" or ending as the Mac's do or in "Private Browsing". Brave, Vivaldi, Opera and the
+rest are `unknown_page` until their private windows are seen.
 
 ## Key events (after `keys`)
 
@@ -364,7 +384,7 @@ Configured keyboard/mouse trigger downs and their matching ups are consumed. Mod
 flags pass through; unrelated input still reaches the foreground app. Shortcut mouse presses
 do not also emit `click`.
 
-## Focus events (after `watch-focus`, Mac)
+## Focus events (after `watch-focus`)
 
 They come only between `watch-focus` with `on: true` and `on: false`, so `keys` alone streams
 none; a second `on` changes nothing. Like key events, they are lines with `event` and no `ok`.
@@ -534,9 +554,12 @@ none; a second `on` changes nothing. Like key events, they are lines with `event
   minimized, not cloaked (another virtual desktop) and not tool windows, framed as `capture` is,
   the frontmost first. An app is running while it has a taskbar button (an unowned, non-tool
   window, minimized or not). `app-resolve` with `launch` opens it with `ShellExecuteEx` and
-  `SW_SHOWNOACTIVATE`, then waits up to 4.5 s for its taskbar window; Windows lets a new app take
-  the foreground only when the front app started it, which the helper never is, though an app may
-  still bring itself forward.
+  `SW_SHOWNOACTIVATE`, then waits for its taskbar window, holding `LockSetForegroundWindow`
+  meanwhile. Finding and opening it share 10 s, since a Store app's first launch after Windows
+  starts took up to 5.6 s on an ARM PC; an app still opening then is `automation_failed`, as it may
+  yet open. Windows lets a process the front app started take the
+  foreground, and whatever that process starts: Atlas starts the helper, so without the lock an app
+  it opened from Atlas's window, or on a desktop no person has touched, came to the front.
 - `app-state`: UI Automation's control view walked with a cache request, so each element's
   properties come in the same cross-process call; a value is read only once the element is known
   not to be a password field. `focused` is UI Automation's focused element when the app is in
@@ -558,6 +581,22 @@ none; a second `on` changes nothing. Like key events, they are lines with `event
   in the background; an app that checks the live cursor, needs mouse capture or reads the keyboard
   state may ignore them: screenshot to see whether one took. A double click is sent as Windows
   sends one (down, up, double-click, up). A wheel is 120 per step (3 lines by default).
+- `window-text`: the app's frontmost standard window (as app-\* finds it) walked through UI
+  Automation's control view with a cache request, as `app-state` is. A line is a text's or a
+  link's name, or an edit box's, combo box's or (outside a web page) document's value; a document
+  with no value gives its visible text through its text pattern. A value is read only once the
+  element is known not to be a password field. `secure_input` is `secure-input`'s answer before
+  and after the read. Chromium builds a page's tree only once a client asks, about 310 ms after the
+  first ask (measured on Chrome, Wikipedia; asking Chromium's render window through MSAA changed
+  nothing), so a browser's first read waits up to 0.5 s for a page to appear. Its working set
+  grew about 38 MB once it had (measured on that page). Measured on the VM's desktop: a first read
+  of Edge, Chrome or Firefox took 0.3 to 0.9 s (1.8 s for Edge just after Windows started), a
+  later one 0.2 to 0.35 s; a refusal of a private window after the first, under 0.1 s. An Electron app's first read may come
+  back without its page's text for the same reason.
+- `watch-focus`: WinEvent hooks out of context on a thread with its own message loop:
+  `EVENT_SYSTEM_FOREGROUND` for `focus.app` and `focus.window` (a Store app unwrapped from
+  ApplicationFrameHost), and `EVENT_OBJECT_NAMECHANGE` on the foreground window itself for
+  `focus.title`, hooked only in the process that owns that window and moved with it.
 
 ## Error codes (all commands)
 
@@ -612,16 +651,21 @@ refusal; only whether it read shows, never its text. These need a person: a Chro
 app's page text (measured once in Dia, above), a `blocked_host` refusal (a browser in front),
 `unknown_page` in Firefox and on a new-tab page, a private or incognito window in each browser, and
 the focus events themselves (switching apps, windows and tabs; `focus.app` and `focus.title` were
-seen once while a person used Dia and Cursor). Windows answers both commands `unknown_command`,
-which `run.py` checks there.
+seen once while a person used Dia and Cursor).
 
 On Windows, `conformance/windows_app_driving.py` (run by `run.py`) does the same with
 `windows-app-fixture/`, a WinForms app it builds with `dotnet build`, whose window opens without
 activating at the bottom of the z-order and shows the long text's first visible line in a label, so
 scrolling is read from the app itself. Posted keys and clicks land after the reply, so their effects
 are read back for up to 2 s. It also checks `modifiers_unsupported`, and launches and closes Notepad
-through `app-resolve`. Without the .NET SDK on PATH it skips the fixture, saying so.
+through `app-resolve`, by the name the Start menu shows (checking that `app-resolve` and `app-list`
+name it so) and by its executable. Without the .NET SDK on PATH it skips the fixture, saying so.
 `elevated_window` needs an administrator's window, so a person checks it.
+`conformance/windows_window_text.py` checks `window-text` there as on the Mac: the fixture read
+by `pid`, its password never read, refused as a `blocked` app, cut at the cap; registered for
+this user as a program that opens https addresses, the fixture is refused `unknown_page`; each
+running browser answers with its page's address or a refusal. A private window in each
+browser, a real page's text and the focus events need a person.
 
 Reference in old Atlas: the Mac fn tap is `apps/desktop/src/main/fn-tap.ts`
 and `packages/capture/native/`; the Windows helper is `packages/capture/native-win/` and its key

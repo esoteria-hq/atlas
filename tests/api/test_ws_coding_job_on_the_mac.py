@@ -133,7 +133,7 @@ def test_always_allow_reviews_the_launch_once_and_the_jobs_end_over_the_line_wak
         brief = start["brief"]
         assert f"atlas/{job_id}" in brief and "amended or rebased commits included" in brief
         assert "never with force" not in brief and ".github/" not in brief
-        assert "no GitHub sign-in here" in brief and "refuses a write anywhere else" in brief
+        assert "no GitHub sign-in here" in brief and "A write anywhere else is refused" in brief
         # The coding skills the desktop gives the job in its folder, named as on the cloud computer.
         for skill in SKILLS:
             assert skill in brief
@@ -275,6 +275,21 @@ def test_a_new_projects_job_is_told_as_a_new_project_on_the_mac(
     [card] = rpc.call("coding_job.list", {"session_id": session})["cards"]
     # The card names no folder: it is a new project's.
     assert card["project"] == "New project"
+
+
+def test_a_picked_repositorys_job_starts_from_the_branch_the_launch_names(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with mac_on_the_line(client, "mac_commands") as mac:
+        _, _, start = launched_always(
+            client, rpc, fake_openai, mac, {**ON_THE_MAC, "starting_ref": "release"}
+        )
+
+    assert (start["repo"], start["folder"], start["starting_ref"]) == (
+        "acme/private",
+        None,
+        "release",
+    )
 
 
 def test_never_allow_refuses_the_job_and_offers_the_cloud_computer(

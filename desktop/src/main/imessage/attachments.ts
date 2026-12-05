@@ -29,7 +29,10 @@ const sips = promisify(execFile);
 
 /** A JPEG of a HEIC picture, through macOS's own `sips`. */
 export const sipsToJpeg = async (from: string, to: string): Promise<void> => {
-  await sips("/usr/bin/sips", ["-s", "format", "jpeg", from, "--out", to], { timeout: 30_000 });
+  await sips("/usr/bin/sips", ["-s", "format", "jpeg", from, "--out", to], {
+    timeout: 30_000,
+    windowsHide: true,
+  });
 };
 
 /** The columns of attachment this Messages has beyond its guid and path. */

@@ -1,12 +1,12 @@
 """The memory tool's safety over /ws: threat scans, the retry cap, locking and atomic writes."""
 
-import fcntl
 import time
 from contextlib import closing
 from pathlib import Path
 
 import pytest
 
+from atlas.file_locks import LockFile
 from atlas.store.db import connect
 from atlas.store.sessions import Message, active_messages
 from tests.api.memory_calls import call_memory, entries_on_disk, memory_file, write_entries
@@ -140,16 +140,15 @@ def test_the_call_is_saved_before_its_tool_runs_and_the_write_waits_for_the_lock
     lock = memory_file(isolated_home, "USER.md.lock")
     lock.parent.mkdir(parents=True, exist_ok=True)
 
-    with lock.open("a") as held:
+    with LockFile(lock) as held:
         # Another writer, in this test the test itself, holds the memory file's lock.
-        fcntl.flock(held, fcntl.LOCK_EX)
+        held.take()
         rpc.call("prompt.submit", {"session_id": session_id, "text": "I'm Dana"})
         saved = _wait_for_the_saved_call(session_id)
         time.sleep(0.2)  # time for the tool to reach the lock; the write must not happen
         written_while_locked = entries_on_disk(isolated_home, "USER.md") != []
         # The write waits off the engine's loop: the engine answers while the lock is held.
         answered_while_locked = rpc.call("session.create")["session_id"]
-        fcntl.flock(held, fcntl.LOCK_UN)
     events = rpc.events_until_complete()
 
     assert [call.name for call in saved.tool_calls] == ["UpdateMemory"]

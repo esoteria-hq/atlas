@@ -30,6 +30,20 @@ LINUX_UNIT=atlas.service
 MAC_APP_URL=https://downloads.esoteria.ai/atlas/stable/darwin/universal/Atlas-latest.dmg
 # Each Linux chip's feed folder, beside its newest AppImage (scripts/publish_desktop.py).
 LINUX_APP_FEEDS=https://downloads.esoteria.ai/atlas/stable/linux
+LINUX_APP_PLACE="$HOME/Applications/Atlas.AppImage"
+# The keys a Linux feed must be signed by: desktop/build/linux-update-keys.pem as it is, copied here
+# because this script runs on its own (tests/scripts/test_install_linux_app.py holds them equal).
+LINUX_UPDATE_KEYS='# The Ed25519 public keys a Linux update feed must be signed by, one PEM block each
+# (docs/adr/2026-12-04-linux-updates-are-signed-by-esoterias-release-key.md). The app is built
+# with them, scripts/publish_desktop.py checks each signature against them before it publishes,
+# and scripts/install.sh carries a copy of this whole file.
+#
+# The release key of Esoteria, added 2026-12-05. Its private half is the secret
+# LINUX_UPDATE_SIGNING_KEY of the desktop-release environment.
+-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAJPmnaqVYYlpKQU1TtYBcw6w2O1+NXmDIUCjM5uVnI+I=
+-----END PUBLIC KEY-----
+'
 CHROME_LABEL=ai.esoteria.atlas.chrome
 CHROME_UNIT="atlas-chrome.service"
 CHROME_PORT=8791
@@ -37,7 +51,7 @@ CHROME_VERSION=158.0.8127.88
 # The Codex the app installs for the ChatGPT plan, into ~/.local/bin as Codex's own installer does
 # (codex_program.KNOWN_GOOD, desktop/src/main/self-hosting/plan-installs.ts).
 CODEX_VERSION=0.172.0
-ESOTERIA_APPS="GOOGLE_DESKTOP_CLIENT_ID GOOGLE_DESKTOP_CLIENT_SECRET MS_DESKTOP_CLIENT_ID SLACK_DESKTOP_CLIENT_ID"
+ESOTERIA_APPS="GOOGLE_DESKTOP_CLIENT_ID GOOGLE_DESKTOP_CLIENT_SECRET MS_DESKTOP_CLIENT_ID SLACK_DESKTOP_CLIENT_ID LINEAR_DESKTOP_CLIENT_ID ATLAS_GITHUB_DESKTOP_CLIENT_ID"
 
 set -u
 set -o pipefail
@@ -62,9 +76,10 @@ Installs Atlas's engine on this computer and keeps it running.
 
 ATLAS_HOME names the data's folder (default: ~/.atlas), ATLAS_INSTALL_DIR the code's
 (default: ~/.local/share/atlas), ATLAS_INSTALL_UV a uv to use instead of downloading one.
-GOOGLE_DESKTOP_CLIENT_ID, GOOGLE_DESKTOP_CLIENT_SECRET, MS_DESKTOP_CLIENT_ID and
-SLACK_DESKTOP_CLIENT_ID, when set, go into the data's keys.env for the engine, each replacing its
-earlier line; the signed Mac app passes Esoteria's own.
+GOOGLE_DESKTOP_CLIENT_ID, GOOGLE_DESKTOP_CLIENT_SECRET, MS_DESKTOP_CLIENT_ID,
+SLACK_DESKTOP_CLIENT_ID, LINEAR_DESKTOP_CLIENT_ID and ATLAS_GITHUB_DESKTOP_CLIENT_ID, when set, go
+into the data's keys.env for the engine, each replacing its earlier line; the signed Mac app
+passes Esoteria's own.
 EOF
 }
 
@@ -818,11 +833,34 @@ sha512_base64() {
   printf '%b' "$(sha512sum "$1" | cut -d' ' -f1 | sed 's/../\\x&/g')" | base64 | tr -d '\n'
 }
 
+# Whether file $1 carries the signature in $2 (base64, as the release writes it) from a key in
+# LINUX_UPDATE_KEYS (docs/adr/2026-12-04-linux-updates-are-signed-by-esoterias-release-key.md).
+signed_by_esoteria() {
+  checking=$(mktemp -d "${TMPDIR:-/tmp}/atlas-keys.XXXXXX") || return 1
+  # Each key in a file of its own: openssl reads one PEM block, skipping the lines around it.
+  printf '%s\n' "$LINUX_UPDATE_KEYS" |
+    awk -v dir="$checking" '/-----BEGIN PUBLIC KEY-----/ { n++ } n { print > (dir "/key" n ".pem") }'
+  verified=1
+  if base64 -d <"$2" >"$checking/signature" 2>/dev/null; then
+    for key in "$checking"/key*.pem; do
+      [ -f "$key" ] || continue
+      if openssl pkeyutl -verify -pubin -inkey "$key" -rawin -in "$1" \
+        -sigfile "$checking/signature" >/dev/null 2>&1; then
+        verified=0
+        break
+      fi
+    done
+  fi
+  rm -rf "$checking"
+  return "$verified"
+}
+
 # The app on Linux: the AppImage the feed names for this chip, the one the app updates itself from
-# (docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md), kept only when its SHA-512 is the feed's,
-# then put in ~/Applications with an entry in the apps menu.
+# (docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md), kept only when Esoteria's release key
+# signed the feed and the AppImage's SHA-512 is the feed's, then put in ~/Applications with an entry
+# in the apps menu. A feed that doesn't download is a note; one that isn't Esoteria's stops here.
 get_linux_app() {
-  linux_app="$HOME/Applications/Atlas.AppImage"
+  linux_app=$LINUX_APP_PLACE
   if [ -x "$linux_app" ]; then
     app_place=$linux_app
     return 0
@@ -833,13 +871,21 @@ get_linux_app() {
   [ "$chip" = arm64 ] && feed=latest-linux-arm64.yml
   scratch=$(mktemp -d "${TMPDIR:-/tmp}/atlas-app.XXXXXX") || return 0
   if quietly curl -fL --retry 3 -o "$scratch/feed.yml" "$LINUX_APP_FEEDS/$chip/$feed"; then
+    if ! quietly curl -fL --retry 3 -o "$scratch/feed.yml.sig" "$LINUX_APP_FEEDS/$chip/$feed.sig" ||
+      ! signed_by_esoteria "$scratch/feed.yml" "$scratch/feed.yml.sig"; then
+      rm -rf "$scratch"
+      fail 1 "the Atlas app at $LINUX_APP_FEEDS/$chip isn't one Esoteria published (its signature doesn't match), so it wasn't installed. The engine is installed; try again later."
+    fi
     name=$(sed -n 's/^path: *//p' "$scratch/feed.yml" | head -n 1 | tr -d "\"'")
     sum=$(sed -n 's/^sha512: *//p' "$scratch/feed.yml" | head -n 1 | tr -d "\"'")
     # A file beside the feed, never a path elsewhere.
     case "$name" in */* | .* | "") name="" ;; esac
     if [ -n "$name" ] && [ -n "$sum" ] &&
-      quietly curl -fL --retry 3 -o "$scratch/Atlas.AppImage" "$LINUX_APP_FEEDS/$chip/$name" &&
-      [ "$(sha512_base64 "$scratch/Atlas.AppImage")" = "$sum" ]; then
+      quietly curl -fL --retry 3 -o "$scratch/Atlas.AppImage" "$LINUX_APP_FEEDS/$chip/$name"; then
+      if [ "$(sha512_base64 "$scratch/Atlas.AppImage")" != "$sum" ]; then
+        rm -rf "$scratch"
+        fail 1 "the Atlas app downloaded from $LINUX_APP_FEEDS/$chip/$name isn't one Esoteria published (it isn't the file its signed feed names), so it wasn't installed. The engine is installed; try again later."
+      fi
       mkdir -p "$HOME/Applications"
       chmod 755 "$scratch/Atlas.AppImage"
       mv -f "$scratch/Atlas.AppImage" "$linux_app"
@@ -1499,6 +1545,8 @@ write_settings() {
 
 install() {
   check_programs git curl tar
+  # The Linux app is taken only once openssl has checked its feed's signature.
+  [ "$os" = linux ] && [ -z "$no_app" ] && [ ! -x "$LINUX_APP_PLACE" ] && check_programs openssl
   if [ "$os" = macos ]; then
     check_programs launchctl
   elif systemd_user_session; then

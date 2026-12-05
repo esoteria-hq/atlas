@@ -4,6 +4,7 @@ import { stopRecorder } from "./stop-recorder";
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { cannotRun } from "../helper/client";
+import { helperEnvironment } from "../helper/unpacking";
 import { micNeeded } from "../../shared/meeting-words";
 
 export interface CaptureMeter {
@@ -78,7 +79,7 @@ export async function captureMeeting({
   const child = spawn(
     binary,
     ["record", path, ...(microphones ? ["--microphones", JSON.stringify(microphones)] : [])],
-    { stdio: ["pipe", "pipe", "pipe"] },
+    { stdio: ["pipe", "pipe", "pipe"], windowsHide: true, env: helperEnvironment() },
   );
   // An already exited recorder can close its stop pipe before Node writes to it.
   child.stdin.on("error", () => undefined);

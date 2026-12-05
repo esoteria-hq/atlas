@@ -49,8 +49,8 @@ user.
 
 ## Consequences
 
-Windows is wired the same way, but its Helper answers `unknown_command` until
-the Windows Helper's commands are built, and the
-Apps switch shows on a Mac only until then. The Helper's 5 s request timeout caps every step,
+Windows is wired the same way: its Helper builds the `app-*` commands on UI Automation, which
+asks no permission, so the Apps switch shows on Windows too. An app running as administrator
+can't be driven there and is refused in words that say so (`elevated_window`). The Helper's 5 s request timeout caps every step,
 which is why a wait is three seconds at most. A routine that needs an app on the user's computer
 reports it as blocked rather than driving the computer while the user is away.

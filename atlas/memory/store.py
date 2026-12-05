@@ -680,7 +680,7 @@ def _drift_copy(target: Target, raw: str) -> str:
     path = path_of(target)
     backup = path.with_name(f"{path.name}.bak.{int(time.time())}")  # noqa: TID251 - names a backup file, nothing compares it
     try:
-        backup.write_text(raw, encoding="utf-8")
+        backup.write_text(raw, encoding="utf-8", newline="\n")
     except OSError:
         return f"{backup} (BACKUP FAILED — file unchanged on disk)"
     return str(backup)

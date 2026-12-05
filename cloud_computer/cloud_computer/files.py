@@ -41,6 +41,7 @@ from cloud_computer.contracts import (
     FileWritten,
 )
 from cloud_computer.contracts_base import HOME, HOME_FOLDERS
+from cloud_computer.file_flags import NOFOLLOW
 
 LINE_CHARS = 2_000
 READ_CHARS = 100_000
@@ -52,7 +53,7 @@ _SEARCH_CHARS = 40_000
 _DIFF_CHARS = 20_000
 # Folders a search passes by: packages the terminal installed, and anything hidden.
 _PASSED_BY = frozenset({"node_modules", "__pycache__", "site-packages"})
-_NOT_FOLLOWED = os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
+_NOT_FOLLOWED = NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
 # The home folder's own folders, which the service and every task rely on being there.
 _KEPT = frozenset((name,) for name in HOME_FOLDERS)
 

@@ -367,13 +367,12 @@ export const CLAY: ConnectorEntry = {
 
 /** The engine's connectors, as connector.list lists them. */
 export const CONNECTORS: ConnectorEntry[] = [
-  ...(["hubspot", "salesforce", "pipedrive"] as const).map((id): ConnectorEntry => ({
+  ...(["hubspot", "salesforce"] as const).map((id): ConnectorEntry => ({
     id,
-    name: { hubspot: "HubSpot", salesforce: "Salesforce", pipedrive: "Pipedrive" }[id],
+    name: { hubspot: "HubSpot", salesforce: "Salesforce" }[id],
     what: {
       hubspot: "Contacts, companies, deals, activity",
       salesforce: "Contacts, accounts, opportunities, activity",
-      pipedrive: "Deals, people, organizations, activity",
     }[id],
     shelf: "crm",
     connects_by: "sign_in",
@@ -382,10 +381,23 @@ export const CONNECTORS: ConnectorEntry[] = [
     reads: {
       hubspot: "your contacts, companies, deals and their activity",
       salesforce: "your contacts, accounts, opportunities and their activity",
-      pipedrive: "your people, organizations, deals and their activity",
     }[id],
     may_draft: "Changes to your own records you ask for",
   })),
+  {
+    id: "pipedrive",
+    name: "Pipedrive",
+    what: "Deals, people, organizations, activity",
+    shelf: "crm",
+    connects_by: "sign_in_or_key",
+    key_help: {
+      words: "In Pipedrive, open Personal preferences, then API, and copy your personal API token.",
+      link: "https://app.pipedrive.com/settings/api",
+    },
+    settings: [],
+    reads: "your people, organizations, deals and their activity",
+    may_draft: "Changes to your own records you ask for",
+  },
   {
     id: "google",
     name: "Google",
@@ -424,8 +436,12 @@ export const CONNECTORS: ConnectorEntry[] = [
     name: "Notion",
     what: "Only the pages you share",
     shelf: "docs",
-    connects_by: "sign_in",
-    key_help: null,
+    connects_by: "sign_in_or_key",
+    key_help: {
+      words:
+        "In Notion, make an internal integration and copy its secret. Atlas sees only the pages you share with it: on each page, open the menu, then Connections, and add it.",
+      link: "https://www.notion.so/profile/integrations",
+    },
     settings: [],
     reads: "the pages you share with Atlas",
     may_draft: "Pages and the words added to them",
@@ -433,12 +449,16 @@ export const CONNECTORS: ConnectorEntry[] = [
   {
     id: "github",
     name: "GitHub",
-    what: "Only the repositories you pick",
+    what: "Repositories, pull requests and issues",
     shelf: "code",
-    connects_by: "sign_in",
-    key_help: null,
+    connects_by: "sign_in_or_key",
+    key_help: {
+      words:
+        "On GitHub, make a fine-grained personal access token for the repositories Atlas may use, with read and write on their contents, issues and pull requests.",
+      link: "https://github.com/settings/personal-access-tokens/new",
+    },
     settings: [],
-    reads: "pull requests, issues, code and CI in the repositories you pick",
+    reads: "pull requests, issues, code and CI in the repositories you give it",
     may_draft:
       "Issues and labels; pull requests and comments after you approve. Code changes go to coding jobs",
   },
@@ -449,8 +469,11 @@ export const LINEAR: ConnectorEntry = {
   name: "Linear",
   what: "Issues and projects; changes what you ask",
   shelf: "code",
-  connects_by: "sign_in",
-  key_help: null,
+  connects_by: "sign_in_or_key",
+  key_help: {
+    words: "In Linear, open Settings, then Security & access, and make a personal API key.",
+    link: "https://linear.app/settings/account/security",
+  },
   settings: [],
   reads: "your issues and projects when asked",
   may_draft: "Issues, projects and comments you ask for",
@@ -460,8 +483,12 @@ export const FIGMA: ConnectorEntry = {
   name: "Figma",
   what: "Design files and frames; comments when you ask",
   shelf: "docs",
-  connects_by: "sign_in",
-  key_help: null,
+  connects_by: "sign_in_or_key",
+  key_help: {
+    words:
+      "In Figma, open Settings, then Security, and make a personal access token that reads files and writes comments.",
+    link: "https://www.figma.com/settings",
+  },
   settings: [],
   reads: "design files and selected frames when asked",
   may_draft: "Comments and replies; native editing is unavailable",

@@ -303,24 +303,7 @@ def test_serve_refuses_what_the_users_own_computer_has_no_use_for(
     assert refused.value.code == 2
 
 
-# The user agent.
-
-
-def test_chrome_on_this_computer_names_itself_as_plain_chrome(data_dir: Path, pages: str) -> None:
-    with on_this_computer(data_dir, proxy=local_proxy()) as service:
-        opened = navigate(service, f"{pages}/user-agent")
-
-    assert opened.status_code == 200, opened.text
-    said = str(opened.json()["snapshot"])
-    platform = (
-        "Macintosh; Intel Mac OS X 10_15_7" if sys.platform == "darwin" else "X11; Linux x86_64"
-    )
-    assert "Headless" not in said, said
-    assert re.search(
-        re.escape(f"Mozilla/5.0 ({platform}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/")
-        + r"\d+\.0\.0\.0 Safari/537\.36",
-        said,
-    ), said
+# The user agent (what a page reads of it: tests/test_chrome_on_each_platform.py).
 
 
 def test_the_user_agent_carries_the_major_version_chrome_reports(tmp_path: Path) -> None:
@@ -335,6 +318,10 @@ def test_the_user_agent_carries_the_major_version_chrome_reports(tmp_path: Path)
         "Chrome/158.0.0.0 Safari/537.36"
     )
     assert "Macintosh; Intel Mac OS X 10_15_7" in reduced_user_agent(chrome, platform="darwin")
+    assert reduced_user_agent(chrome, platform="win32") == (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+        "Chrome/158.0.0.0 Safari/537.36"
+    )
 
 
 # Only the browser's routes.
@@ -394,6 +381,7 @@ def test_on_a_mac_the_refusal_promises_nothing_of_the_installer_which_never_star
         "Atlas's Chrome can't start on this computer, so Atlas can't browse the web here."
     )
     assert chrome_cant_start("linux").endswith("starts its Chrome once and says what to fix.")
+    assert chrome_cant_start("win32") == chrome_cant_start("linux")
 
 
 def test_a_cloud_computer_serves_those_routes(data_dir: Path) -> None:

@@ -80,8 +80,10 @@ from atlas.integrations.errors import (
 )
 from atlas.integrations.finance_apps import FINANCE_APPS
 from atlas.integrations.limits import Limit
+from atlas.integrations.oauth import bearer
 from atlas.integrations.providers import Provider, Providers, products
-from atlas.native_connectors import NATIVE_CONNECTORS, NativeConnector
+from atlas.integrations.tokens import load_key
+from atlas.native_connectors import NATIVE_CONNECTORS, NativeConnector, native_connector
 from atlas.sales_apps import NATIVE_APPS
 from atlas.store.connections import (
     PROVIDER_NAMES,
@@ -396,6 +398,13 @@ class Reach:
             terminal = ProviderError("needs_reconnect", self._needs_reconnect(str(error)))
             observe_problem(terminal, self.connection.described)
             raise terminal from error
+
+    def presents(self, token: str) -> dict[str, str]:
+        connector = native_connector(self.connection.provider)
+        pasted = connector.pasted_key if connector else None
+        if pasted is not None and load_key(self.connection.id) is not None:
+            return pasted.headers(token)
+        return bearer(token)
 
     async def keep_within(self, limits: tuple[Limit, ...], kind: str, *, units: int = 1) -> None:
         """Wait, if need be, so that a request of `kind` ("search") made now, costing `units` of

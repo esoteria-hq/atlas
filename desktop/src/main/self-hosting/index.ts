@@ -19,7 +19,7 @@ import { readCompatibility } from "../update-runtime";
 import { sendToMainWindow } from "../windows";
 import { engineUpdater, installDirOf, installedHere, updatedForFile } from "./engine-update";
 import { readEsoteriaApps } from "./esoteria-apps";
-import { installer } from "./installer";
+import { installer, installerPath } from "./installer";
 import { download, installPlanProgram } from "./plan-installs";
 import { planPrograms } from "./plan-programs";
 
@@ -40,12 +40,13 @@ const PAUSE_MS = 5_000;
  * every package to download, takes a few minutes. */
 const MOST_UPDATE_MS = 15 * 60_000;
 
-/** Where the app carries the installer: its resources once packaged, the repository's in
- * development. */
 function installerScript(): string {
-  return app.isPackaged
-    ? join(process.resourcesPath, "install.sh")
-    : join(app.getAppPath(), "..", "scripts", "install.sh");
+  return installerPath({
+    platform: process.platform,
+    packaged: app.isPackaged,
+    resources: process.resourcesPath,
+    appPath: app.getAppPath(),
+  });
 }
 
 /** Where the app carries the IDs of Esoteria's desktop apps: its resources once packaged, in
@@ -72,11 +73,14 @@ export function answerSelfHosting(): SelfHosting {
   const home = homedir();
   let login: Promise<Environment> | null = null;
   const environment = async (): Promise<Environment> => {
+    // A Windows app gets the user's whole environment from Explorer; a Mac app opened from the
+    // Dock gets launchd's short one.
+    if (process.platform === "win32") return { ...process.env, ATLAS_HOME: atlasHome() };
     login ??= loginEnvironment(shellOf(process.platform), process.env, home);
     return { ...withFullPath(await login, home), ATLAS_HOME: atlasHome() };
   };
   const setUp = installer({
-    script: installerScript(),
+    script: installerScript,
     environment,
     apps: readEsoteriaApps(esoteriaAppsFile()),
     ...(app.isPackaged
@@ -96,7 +100,12 @@ export function answerSelfHosting(): SelfHosting {
         download,
         run: (program, args) =>
           new Promise((resolve) => {
-            const child = spawn(program, [...args], { env, cwd: home, stdio: "ignore" });
+            const child = spawn(program, [...args], {
+              env,
+              cwd: home,
+              stdio: "ignore",
+              windowsHide: true,
+            });
             child.on("error", () => resolve(null));
             child.on("close", resolve);
           }),
@@ -113,7 +122,7 @@ export function answerSelfHosting(): SelfHosting {
       readConnection()?.selfHosted === true &&
       installedHere({
         clientFile: CLIENT_FILE,
-        installDir: installDirOf(await environment(), home),
+        installDir: installDirOf(await environment(), home, process.platform),
       }),
     engineVersion: async () => (await readCompatibility(readConnection()))?.version ?? null,
     updatedFor: updatedForFile(atlasHome()),
@@ -134,7 +143,7 @@ export function answerSelfHosting(): SelfHosting {
     getAppleTools: () =>
       new Promise<void>((resolve) => {
         // macOS shows its own box offering the tools; this returns once it is asked.
-        execFile("xcode-select", ["--install"], () => resolve());
+        execFile("xcode-select", ["--install"], { windowsHide: true }, () => resolve());
       }),
     plan: (_event, name: unknown) => plans.check(planNamed(name)),
     installPlan: (_event, name: unknown) => plans.install(planNamed(name)),
