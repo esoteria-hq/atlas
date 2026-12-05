@@ -13,8 +13,7 @@ with `breaks.json` and `covers.json`, and for a Lean model the `table.json` its 
 - `covers.json`: the skill that checks the model, and the code the model describes, by file or
   function, with a hash of each and the commit it was last confirmed against. A covered piece of
   code that changed fails `covers`, naming that skill, until the model is brought in line and the
-  record is
-  refreshed with `covers --update`.
+  record is refreshed with `covers --update`.
 
     python scripts/formal.py install            pinned Java, TLC and Lean, in ~/.cache/atlas-formal
     python scripts/formal.py check [--jobs N] [model...]   each model passes and catches its breaks
