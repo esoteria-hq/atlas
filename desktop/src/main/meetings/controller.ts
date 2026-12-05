@@ -44,6 +44,9 @@ interface Offer {
   expires: number;
   scheduled: boolean;
 }
+/** A scheduled meeting's reminder that ran out unanswered: `waiting` to ask once more as the meeting
+ * starts, then `askedAgain`, when running out again is Not now. */
+type Reminder = { stage: "waiting"; meeting: Meeting } | { stage: "askedAgain" };
 const CHECK_IN_MS = 2 * 60 * 60_000;
 const ANSWER_MS = 60_000;
 const OFFER_MS = 60_000;
@@ -110,8 +113,7 @@ export class MeetingController {
   private answerBy = Infinity;
   private unanswered = false;
   private unexpected = false;
-  private askAgain = new Map<string, Meeting>();
-  private askedAgain = new Set<string>();
+  private readonly reminders = new Map<string, Reminder>();
   private readonly listeners = new Set<() => void>();
   constructor(private readonly ports: MeetingPorts) {}
   refresh(): void {
@@ -151,7 +153,7 @@ export class MeetingController {
         !m.declined &&
         Date.parse(m.end) > now &&
         (!room || roomKey(m.join_url) === room) &&
-        (!!detected || !this.askAgain.has(`event:${m.id}`)),
+        (!!detected || this.reminders.get(`event:${m.id}`)?.stage !== "waiting"),
     );
     const matching = room
       ? [...eligible].sort(
@@ -193,20 +195,26 @@ export class MeetingController {
 
   private lapse(): void {
     const offer = this.offer;
-    if (!offer?.scheduled || !offer.meeting || this.askedAgain.has(offer.key))
+    if (
+      !offer?.scheduled ||
+      !offer.meeting ||
+      this.reminders.get(offer.key)?.stage === "askedAgain"
+    )
       return this.dismiss();
-    this.askAgain.set(offer.key, offer.meeting);
+    this.reminders.set(offer.key, { stage: "waiting", meeting: offer.meeting });
     this.withdraw();
   }
 
   private dueAgain(meetings: readonly Meeting[], now: number): Meeting | null {
-    for (const [key, asked] of this.askAgain) {
+    for (const [key, reminder] of this.reminders) {
+      if (reminder.stage !== "waiting") continue;
+      const asked = reminder.meeting;
       const meeting = meetings.find((m) => m.id === asked.id && !m.declined);
       const start = Date.parse((meeting ?? asked).start);
       if (meeting && now < start) continue;
-      this.askAgain.delete(key);
+      this.reminders.delete(key);
       if (!meeting || now - start > 5 * 60_000) continue;
-      this.askedAgain.add(key);
+      this.reminders.set(key, { stage: "askedAgain" });
       return meeting;
     }
     return null;
@@ -222,6 +230,7 @@ export class MeetingController {
     const offer = this.offer;
     if (!offer) return;
     this.remember(offer);
+    this.reminders.delete(offer.key);
     this.offer = null;
     if (hide) this.ports.show({ kind: "hidden" });
   }
