@@ -155,3 +155,8 @@ def named(machine_id: str | None) -> str:
 def of(platform: str) -> str:
     """What a computer on `platform` (as the device line names it) is called."""
     return WORDS.get(platform, "computer")
+
+
+def as_app(word: str) -> str:
+    """A computer's word as a card names the app it acts in: "Mac", "PC", "Computer"."""
+    return word[:1].upper() + word[1:]

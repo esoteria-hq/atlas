@@ -210,7 +210,7 @@ def _card(call: Call) -> ActionCard:
         else files_computer.word()
     )
     return ActionCard(
-        computer,
+        files_computer.as_app(computer),
         f"Run a command on your {computer}",
         "Run",
         (Line("Command", "command"), Line("Folder", "cwd")),

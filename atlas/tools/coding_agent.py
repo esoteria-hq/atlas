@@ -548,7 +548,7 @@ def _card(call: Call) -> ActionCard:
             if isinstance(platform, str)
             else files_computer.coding_word()
         )
-        app, heading = computer, f"Start a coding job on your {computer}"
+        app, heading = files_computer.as_app(computer), f"Start a coding job on your {computer}"
     else:
         app, heading = APP, "Start a coding job on your cloud computer"
     return ActionCard(
