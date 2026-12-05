@@ -156,15 +156,16 @@ while [ $# -gt 0 ]; do
   shift
 done
 # Another user's Atlas's Chrome holds each port FOREIGN_PORTS lists: it refuses this one's key.
-# Any other port answers /activity only as this profile's own Chrome, given its key; else nothing
-# listens there (curl's 7).
+# Any other port is this profile's own Chrome's once its key is made: 200 given the key, else 401.
+# Before that nothing listens there (curl's 7).
 case "${url:-}" in
   */activity)
     for foreign in ${FOREIGN_PORTS:-}; do
       case "$url" in *"127.0.0.1:$foreign/"*) printf 401; exit 0 ;; esac
     done
-    [ -n "${authorized:-}" ] && { printf 200; exit 0; }
-    printf 000; exit 7 ;;
+    [ -n "$chrome_key" ] || { printf 000; exit 7; }
+    [ -n "${authorized:-}" ] && printf 200 || printf 401
+    exit 0 ;;
 esac
 # The Linux app's feed, its signature and AppImage are LINUX_FEED, LINUX_FEED_SIG and LINUX_APP
 # when a test gives them; else nothing is there (curl -f's 22).
@@ -500,10 +501,12 @@ def a_program(computer: Computer, name: str, body: str) -> Path:
 
 
 @contextlib.contextmanager
-def another_program(kind: str) -> Generator[int]:
+def another_program(kind: str, listens_once: Path | None = None) -> Generator[int]:
     """A program that isn't Atlas's Chrome holding a port on 127.0.0.1 whose next port is free, for
     as long as the block runs: `silent` takes each connection and never answers, `banner` answers
-    each with an SSH greeting and hangs up. Yields the port."""
+    each with an SSH greeting and hangs up, `http200` answers every request with 200 (a web app's
+    development server). With `listens_once` it refuses connections until that file exists, as a
+    program that takes the port later does. Yields the port."""
     while True:
         held = socket.socket()
         held.bind(("127.0.0.1", 0))
@@ -514,19 +517,39 @@ def another_program(kind: str) -> Generator[int]:
                 break
             except OSError:
                 held.close()
-    held.listen(64)
     held.settimeout(0.1)
     done = threading.Event()
 
-    def greet() -> None:
-        while not done.is_set():
+    def answer(conn: socket.socket) -> None:
+        if kind == "banner":
+            conn.sendall(b"SSH-2.0-OpenSSH_9.6\r\n")
+            return
+        conn.settimeout(5)
+        asked = b""
+        while b"\r\n\r\n" not in asked and (part := conn.recv(65536)):
+            asked += part
+        page = b"<!doctype html><title>app</title>"
+        conn.sendall(
+            b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConnection: close\r\n"
+            + f"Content-Length: {len(page)}\r\n\r\n".encode()
+            + page
+        )
+
+    def serve() -> None:
+        if listens_once:
+            while not listens_once.exists():
+                if done.wait(0.02):
+                    return
+            held.listen(64)
+        while kind != "silent" and not done.is_set():
             with contextlib.suppress(OSError):
                 conn, _ = held.accept()
                 with conn:
-                    conn.sendall(b"SSH-2.0-OpenSSH_9.6\r\n")
+                    answer(conn)
 
-    if kind == "banner":
-        threading.Thread(target=greet, daemon=True).start()
+    if not listens_once:
+        held.listen(64)
+    threading.Thread(target=serve, daemon=True).start()
     try:
         yield port
     finally:

@@ -695,8 +695,8 @@ def test_a_rerun_whose_port_another_users_chrome_took_since_moves_to_the_next(
     assert f"atlas chrome set-up --port 8792 ATLAS_HOME={linux.atlas_home}" in linux.log()
 
 
-@pytest.mark.parametrize("kind", ["silent", "banner"])
-def test_a_port_another_program_holds_goes_to_no_atlas_chrome_though_it_answers_no_http(
+@pytest.mark.parametrize("kind", ["silent", "banner", "http200"])
+def test_a_port_another_program_holds_goes_to_no_atlas_chrome_whatever_it_answers(
     tmp_path: Path, kind: str
 ) -> None:
     linux = computer(tmp_path)
@@ -719,6 +719,48 @@ def test_a_port_another_program_holds_goes_to_no_atlas_chrome_though_it_answers_
     service = shlex.split(unit_lines(linux, "atlas-chrome.service")["ExecStart"][0])
     assert service[service.index("--port") + 1] == str(held + 1)
     assert settings(linux)["chrome_port"] == str(held + 1)
+
+
+def test_a_rerun_whose_port_a_program_answering_every_request_took_since_moves_to_the_next(
+    tmp_path: Path,
+) -> None:
+    linux = computer(tmp_path)
+    assert linux.install("--from", str(linux.source)).returncode == 0
+    saved = linux.install_dir / "settings"
+    with another_program("http200") as held:
+        saved.write_text(saved.read_text().replace("chrome_port=8791", f"chrome_port={held}"))
+        linux.env["REAL_PORTS"] = str(held)
+
+        rerun = linux.install("--machine")
+
+    assert rerun.returncode == 0, rerun.stdout + rerun.stderr
+    assert (
+        f"note\tAnother program on this computer has port {held}, so Atlas's Chrome listens on "
+        f"{held + 1}." in rerun.stdout
+    )
+    assert settings(linux)["chrome_port"] == str(held + 1)
+
+
+def test_a_program_answering_every_request_on_atlas_chromes_port_is_never_taken_for_it(
+    tmp_path: Path,
+) -> None:
+    """The program takes the port after the installer chose it, before Atlas's Chrome starts."""
+    linux = computer(tmp_path)
+    a_program(linux, "sleep", '[ "$1" = 1 ] || exec "$(dirname "$FAKES")/host-tools/sleep" "$@"\n')
+    key = linux.atlas_home / "credentials" / "atlas-chrome.key"
+    with another_program("http200", listens_once=key) as held:
+        linux.install_dir.mkdir(parents=True)
+        (linux.install_dir / "settings").write_text(f"chrome_port={held}\n")
+        linux.env["REAL_PORTS"] = str(held)
+
+        installed = linux.install("--from", str(linux.source), "--machine")
+
+    assert settings(linux)["chrome_port"] == str(held)
+    assert installed.returncode == 10, installed.stdout + installed.stderr
+    assert (
+        "failed\t10\tAtlas's Chrome didn't start, so Atlas can't browse the web yet."
+        in installed.stdout
+    )
 
 
 def test_an_engine_given_8791_leaves_it_and_atlas_chrome_takes_the_next_port(
