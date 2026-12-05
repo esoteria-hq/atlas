@@ -154,9 +154,18 @@ describe.runIf(usable)("a coding job's box on this Linux computer", { timeout: 3
     rmSync(ownTemp, { recursive: true, force: true });
   });
 
-  it("writes the job's repository, state and temporary folder, runs the user's tools and reads Atlas's coding agent's program", () => {
+  it("writes the job's repository, state, temporary folder and the build tools' caches, runs the user's tools and reads Atlas's coding agent's program", () => {
     const ran = boxed(
-      `echo made > made.txt && echo kept > ${state}/kept.txt && echo temp > "$TMPDIR/temp.txt" && tool && cat ${program}/opencode`,
+      [
+        "echo made > made.txt",
+        `echo kept > ${state}/kept.txt`,
+        'echo temp > "$TMPDIR/temp.txt"',
+        "echo cached > ~/.cache/cached.txt",
+        "echo shared > /dev/shm/shared.txt",
+        "test -s /etc/resolv.conf",
+        "tool",
+        `cat ${program}/opencode`,
+      ].join(" && "),
     );
 
     expect(ran.stderr).toBe("");
@@ -164,6 +173,7 @@ describe.runIf(usable)("a coding job's box on this Linux computer", { timeout: 3
     expect(readFileSync(join(repo, "made.txt"), "utf8")).toBe("made\n");
     expect(readFileSync(join(state, "kept.txt"), "utf8")).toBe("kept\n");
     expect(readFileSync(join(ownTemp, "temp.txt"), "utf8")).toBe("temp\n");
+    expect(readFileSync(join(home, ".cache", "cached.txt"), "utf8")).toBe("cached\n");
   });
 
   it("reads none of the user's secrets, Atlas's folders, another job's or the user's checkout's files", () => {
