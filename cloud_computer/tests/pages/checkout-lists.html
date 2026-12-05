@@ -1,0 +1,53 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Conference checkout</title></head>
+<body>
+  <h1>Pay for your conference pass</h1>
+  <form id="checkout">
+    <label for="email">Email</label> <input id="email" name="email" value="dana@acme.com">
+    <label for="cardnumber">Card number</label>
+    <input id="cardnumber" name="cardnumber" autocomplete="cc-number" inputmode="numeric">
+    <label for="again">Reference</label> <input id="again" name="reference">
+    <label for="month">Expiry month</label>
+    <input id="month" name="month" autocomplete="cc-exp-month">
+    <label for="year">Expiry year (YY)</label>
+    <input id="year" name="year" autocomplete="cc-exp-year" maxlength="2">
+    <label for="cvc">CVC</label> <input id="cvc" name="cvc" autocomplete="cc-csc">
+    <label for="country">Country</label>
+    <select id="country" name="country" autocomplete="billing country">
+      <option value="">Choose</option>
+      <option value="GB">United Kingdom</option>
+      <option value="US">United States</option>
+    </select>
+    <p id="error" role="alert"></p>
+    <p id="held"></p>
+    <button type="button" id="pay">Pay $90.00</button>
+  </form>
+  <script>
+    const field = (id) => document.getElementById(id);
+    const held = () => {
+      field("held").textContent = `Card ${field("cardnumber").value.length} long, again ` +
+        `${field("again").value.length} long, email ${field("email").value}`;
+    };
+    field("cardnumber").addEventListener("input", () => {
+      if (field("cardnumber").value) field("again").value = field("cardnumber").value;
+    });
+    for (const each of document.querySelectorAll("input")) each.addEventListener("input", held);
+    held();
+    field("pay").onclick = () => {
+      const digits = field("cardnumber").value.replace(/\D/g, "");
+      if (digits === "4000000000000002") {
+        field("error").textContent = "Your card was declined.";
+        setTimeout(held, 0);
+        return;
+      }
+      const words = `Thank you! Order confirmed. Card ending ${digits.slice(-4)}, expiring ` +
+        `${field("month").value}/${field("year").value}, billed in ${field("country").value}.`;
+      setTimeout(() => {
+        document.body.innerHTML = `<h1>Order confirmed</h1><p id="done"></p>`;
+        document.getElementById("done").textContent = words;
+      }, 300);
+    };
+  </script>
+</body>
+</html>
