@@ -5,7 +5,9 @@ the user's ask runs it, never the engine's own work, and nothing of it is kept
 
 Each figure is an amount per currency, summed across the apps that answered and never across
 currencies. An app whose read fails, or answers in a shape the picture can't read, leaves all of
-its figures out and is named, so no figure stands on half an app's answer."""
+its figures out and is named, so no figure stands on half an app's answer. With books connected
+(QuickBooks, Xero), what is owed and overdue is theirs alone: a Stripe invoice synced into them
+would otherwise count twice."""
 
 from __future__ import annotations
 
@@ -48,12 +50,14 @@ type Money = object
 @dataclass(frozen=True)
 class Read:
     """One of an app's catalogue reads: its arguments at the user's `now`, the figures it gives,
-    and each amount its answer puts in one of them."""
+    and each amount its answer puts in one of them. It isn't run while one of `ceded_to` is
+    connected, whose answer holds the same money."""
 
     action: str
     gives: frozenset[Figure]
     arguments: Callable[[datetime], Json]
     amounts: Callable[[Json, datetime], Iterable[tuple[Figure, Money]]]
+    ceded_to: frozenset[str] = frozenset()
 
 
 def _stripe_balance(answer: Json, _now: datetime) -> Iterable[tuple[Figure, Money]]:
@@ -116,6 +120,7 @@ def _month(now: datetime) -> Json:
 
 
 _OWED: frozenset[Figure] = frozenset({"owed_to_you", "overdue"})
+_BOOKS = frozenset({"quickbooks", "xero"})
 
 # Each money app the picture reads, by provider, with its reads in the order they run. Another
 # app joins with its reads here.
@@ -123,7 +128,13 @@ READS: Mapping[str, tuple[Read, ...]] = MappingProxyType(
     {
         "stripe": (
             Read("balance_get", frozenset({"cash"}), lambda _: {}, _stripe_balance),
-            Read("invoices_list", _OWED, lambda _: {"status": "open", "limit": 100}, _stripe_open),
+            Read(
+                "invoices_list",
+                _OWED,
+                lambda _: {"status": "open", "limit": 100},
+                _stripe_open,
+                ceded_to=_BOOKS,
+            ),
         ),
         "quickbooks": (
             Read(
@@ -151,8 +162,13 @@ READS: Mapping[str, tuple[Read, ...]] = MappingProxyType(
 )
 
 
-def _gives(provider: str) -> frozenset[Figure]:
-    return frozenset[Figure]().union(*(read.gives for read in READS[provider]))
+def _reads(provider: str, connected: frozenset[str]) -> tuple[Read, ...]:
+    """The provider's reads the picture runs beside the `connected` providers."""
+    return tuple(read for read in READS[provider] if not read.ceded_to & connected)
+
+
+def _gives(provider: str, connected: frozenset[str]) -> frozenset[Figure]:
+    return frozenset[Figure]().union(*(read.gives for read in _reads(provider, connected)))
 
 
 def _amount(money: Money) -> tuple[str, int]:
@@ -168,12 +184,12 @@ def _amount(money: Money) -> tuple[str, int]:
 type Found = dict[Figure, list[tuple[str, int]]]
 
 
-async def _read(reach: Reach, now: datetime) -> Found | None:
-    """Every amount the account's reads give, by figure; None when any of them fails."""
+async def _read(reach: Reach, reads: tuple[Read, ...], now: datetime) -> Found | None:
+    """Every amount the account's `reads` give, by figure; None when any of them fails."""
     found: Found = {}
     name = PROVIDER_NAMES[reach.connection.provider]
     try:
-        for read in READS[reach.connection.provider]:
+        for read in reads:
             answer = await reach.finance().read(reach, read.action, read.arguments(now))
             for figure, money in read.amounts(answer, now):
                 found.setdefault(figure, []).append(_amount(money))
@@ -186,11 +202,13 @@ async def _read(reach: Reach, now: datetime) -> Found | None:
     return found
 
 
-def _figure(figure: Figure, answered: list[tuple[Reach, Found]]) -> PictureFigure:
+def _figure(
+    figure: Figure, answered: list[tuple[Reach, Found]], connected: frozenset[str]
+) -> PictureFigure:
     totals: dict[str, int] = {}
     apps: dict[str, None] = {}
     for reach, found in answered:
-        if figure in _gives(reach.connection.provider):
+        if figure in _gives(reach.connection.provider, connected):
             apps[PROVIDER_NAMES[reach.connection.provider]] = None
         for currency, minor in found.get(figure, []):
             totals[currency] = totals.get(currency, 0) + minor
@@ -208,14 +226,17 @@ async def read_picture(using: Using) -> FinancePicture:
         "Reading the money picture from %s",
         ", ".join(PROVIDER_NAMES[r.connection.provider] for r in reaches) or "no money app",
     )
-    results = await asyncio.gather(*(_read(reach, now) for reach in reaches))
+    connected = frozenset(r.connection.provider for r in reaches)
+    results = await asyncio.gather(
+        *(_read(reach, _reads(reach.connection.provider, connected), now) for reach in reaches)
+    )
     answered = [(r, found) for r, found in zip(reaches, results, strict=True) if found is not None]
     failed = [r for r, found in zip(reaches, results, strict=True) if found is None]
     return FinancePicture(
-        cash=_figure("cash", answered),
-        owed_to_you=_figure("owed_to_you", answered),
-        overdue=_figure("overdue", answered),
-        spent_this_month=_figure("spent_this_month", answered),
+        cash=_figure("cash", answered, connected),
+        owed_to_you=_figure("owed_to_you", answered, connected),
+        overdue=_figure("overdue", answered, connected),
+        spent_this_month=_figure("spent_this_month", answered, connected),
         read_at=now.timestamp(),
         failed=list(dict.fromkeys(PROVIDER_NAMES[r.connection.provider] for r in failed)),
     )
