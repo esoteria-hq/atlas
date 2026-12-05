@@ -23,31 +23,34 @@ export interface PieceAsk {
 }
 
 /**
- * Starts the piece and returns its record's id; null, and nothing sent, offline or with no words.
+ * Starts the piece; false, and nothing sent, offline or with no words. The make's record goes by
+ * its request key, so the same make pressed again before its hold ends starts nothing more.
  */
-export function startPiece(to: PieceTo, ask: PieceAsk): string | null {
+export function startPiece(to: PieceTo, ask: PieceAsk): boolean {
   const { engine, queries } = to;
   const words = ask.words.trim();
-  if (!words || engine.state !== "open") return null;
+  if (!words || engine.state !== "open") return false;
   const text = askOf(ask.kind, words, ask.ratio);
-  const id = crypto.randomUUID();
-  recordMade(queries, {
-    id,
-    session: null,
-    kind: ask.kind.id,
-    ratio: ask.ratio,
-    words,
-    files: ask.files.map((file) => file.name),
-    startedAt: Date.now(),
-  });
   const files = [...ask.files];
+  const names = files.map((file) => file.name);
+  let id: string | null = null;
   engine
     .command(
       "make a piece",
-      { text, id },
+      { text, files: names },
       async (key) => {
+        id = key.value;
+        recordMade(queries, {
+          id,
+          session: null,
+          kind: ask.kind.id,
+          ratio: ask.ratio,
+          words,
+          files: names,
+          startedAt: Date.now(),
+        });
         const { session_id } = await engine.once("session.create", {}, { under: key });
-        placeSession(queries, id, session_id);
+        placeSession(queries, key.value, session_id);
         const sent = files.length ? await sendFiles(engine, session_id, files) : [];
         const fileIds = sent.flatMap((file) => (file.id ? [file.id] : []));
         await submitOnce(
@@ -58,8 +61,10 @@ export function startPiece(to: PieceTo, ask: PieceAsk): string | null {
       },
       { repeatMs: ASKED_AGAIN_MS },
     )
-    .then(to.refreshChats, (error: unknown) => markFailed(queries, id, reason(error)));
-  return id;
+    .then(to.refreshChats, (error: unknown) => {
+      if (id) markFailed(queries, id, reason(error));
+    });
+  return true;
 }
 
 /** Sends a change to an open piece's chat in the background; false, and nothing sent, offline. */
