@@ -65,12 +65,19 @@ export class FakeBringing {
     },
     "bringing.add_check": (params, { answer }) => {
       this.changes.push({ method: "bringing.add_check", params });
-      this.page.standing_checks.push(params.check);
+      const area = params.area ?? null;
+      // An area holds one check: a new one replaces it.
+      if (area)
+        this.page.standing_checks = this.page.standing_checks.filter((each) => each.area !== area);
+      this.page.standing_checks.push({ check: params.check, area });
       answer(this.now());
     },
     "bringing.remove_check": (params, { answer }) => {
       this.changes.push({ method: "bringing.remove_check", params });
-      this.page.standing_checks = this.page.standing_checks.filter((each) => each !== params.check);
+      const area = params.area ?? null;
+      this.page.standing_checks = this.page.standing_checks.filter(
+        (each) => each.check !== params.check || each.area !== area,
+      );
       answer(this.now());
     },
     "bringing.remove_lesson": (params, { answer, refuse }) => {

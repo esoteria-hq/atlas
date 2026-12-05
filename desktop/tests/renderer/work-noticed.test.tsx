@@ -1,7 +1,9 @@
 // `Atlas noticed` (FIX-SPEC-AREAS 4.4, A-R6 to A-R8): two tiles at most and the rest wait their turn;
 // none drawn with none; a tile is one button with no keys; pressed, one card says the sentence once
 // with one black key; `Not now` dismisses once and the tile is gone before the engine answers. Its
-// money is the row money every row ends in. `Tune` is built from a fixture and drawn nowhere today.
+// money is the row money every row ends in. `Tune` keeps what the user asks the area to bring them as
+// the area's standing check (bringing.add_check with its area), and draws once that read answers,
+// with or without anything noticed.
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
@@ -63,11 +65,76 @@ it("draws two of three at most, with no count, and the third arrives when one is
   expect(tiles()).toHaveLength(2);
 });
 
-it("draws nothing at all with nothing noticed", async () => {
-  await open(engineWith(), "Sales");
+it("draws nothing at all with nothing noticed and no answer about what to bring", async () => {
+  const engine = engineWith();
+  engine.handlers["bringing.read"] = () => undefined;
+  await open(engine, "Sales");
   await within(main()).findByRole("button", { name: "People to sell to" });
   expect(noticed()).toBeNull();
   expect(main().textContent).not.toContain("Atlas noticed");
+});
+
+it("keeps Tune reachable with nothing noticed: its label and key, no tiles", async () => {
+  const { user } = await open(engineWith(), "Marketing");
+  const tune = await within(main()).findByRole("button", { name: "Tune" });
+  expect(within(noticed() ?? main()).getByRole("heading").textContent).toBe("Atlas noticed");
+  expect(tiles()).toHaveLength(0);
+  await user.click(tune);
+  expect(
+    within(main()).getByRole("textbox", { name: "Tell Atlas what to bring you here" }),
+  ).toHaveValue("");
+});
+
+it("saves what to bring here as the area's check, and shows it when Tune opens again", async () => {
+  const engine = engineWith();
+  engine.bringing.page.standing_checks = [
+    { check: "Watch for any charge over $100", area: null },
+    { check: "Deals over $50k", area: "sales" },
+  ];
+  const { user } = await open(engine, "Marketing");
+  await user.click(await within(main()).findByRole("button", { name: "Tune" }));
+  const field = within(main()).getByRole("textbox", { name: "Tell Atlas what to bring you here" });
+  expect(field).toHaveValue("");
+  await user.type(field, "Watch Fieldline's pricing page");
+  await user.click(within(main()).getByRole("button", { name: "Save" }));
+  await waitFor(() =>
+    expect(engine.bringing.changes).toEqual([
+      {
+        method: "bringing.add_check",
+        params: { check: "Watch Fieldline's pricing page", area: "marketing" },
+      },
+    ]),
+  );
+  expect(within(main()).queryByRole("textbox")).toBeNull();
+  await user.click(within(main()).getByRole("button", { name: "Tune" }));
+  expect(
+    within(main()).getByRole("textbox", { name: "Tell Atlas what to bring you here" }),
+  ).toHaveValue("Watch Fieldline's pricing page");
+});
+
+it("opens Tune on the area's saved check, and saving it empty takes the check out", async () => {
+  const engine = engineWith();
+  engine.bringing.page.standing_checks = [
+    { check: "Watch Fieldline's pricing page", area: "marketing" },
+    { check: "Deals over $50k", area: "sales" },
+  ];
+  const { user } = await open(engine, "Marketing");
+  await user.click(await within(main()).findByRole("button", { name: "Tune" }));
+  const field = within(main()).getByRole("textbox", { name: "Tell Atlas what to bring you here" });
+  expect(field).toHaveValue("Watch Fieldline's pricing page");
+  await user.clear(field);
+  await user.click(within(main()).getByRole("button", { name: "Save" }));
+  await waitFor(() =>
+    expect(engine.bringing.changes).toEqual([
+      {
+        method: "bringing.remove_check",
+        params: { check: "Watch Fieldline's pricing page", area: "marketing" },
+      },
+    ]),
+  );
+  expect(engine.bringing.page.standing_checks).toEqual([
+    { check: "Deals over $50k", area: "sales" },
+  ]);
 });
 
 it("closes its card with Escape and gives focus back to the tile (R212)", async () => {
