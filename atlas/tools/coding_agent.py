@@ -94,10 +94,12 @@ def _launch_said(own: Own) -> str:
         " the chat and remembered: pass where only when the user says where."
     )
     model = " Pass model only when the user explicitly asked for one (models lists them)."
+    computer = files_computer.coding_word()
     return _LAUNCH.format(
         model=model if own else "",
         their_own=their_own if own else "",
-        computer=files_computer.coding_word(),
+        computer=computer,
+        local="Xcode, the user's local setup" if computer == "Mac" else "the user's local setup",
     )
 
 
@@ -134,7 +136,7 @@ _LAUNCH = (
     " of the start of the prompt).{model} secret_names: names of the user's saved secrets to set"
     " as environment variables for all its runs (names only, never values; a GitHub token never"
     " goes).{their_own} where: mac runs any coding agent on a Mac of the user's (\"do it on my"
-    " {computer}\": Xcode, the user's local setup), in an Atlas folder of its own, cloned, pushed"
+    ' {computer}": {local}), in an Atlas folder of its own, cloned, pushed'
     " and its pull request"
     " opened with the user's GitHub sign-in there; it is approved once at launch by the Execution"
     " setting there (one card for the whole job under Ask every time). With no cloud computer,"
@@ -484,24 +486,31 @@ def _schema(own: Own) -> JsonObject:
         " For the user's own coding agent, only when the user says where it runs (their answer"
         " when asked, or a change): it is remembered for later jobs."
     )
+    properties: dict[str, JsonObject] = {
+        "action": {"type": "string", "enum": list(actions), "description": "What to do."},
+        **cast(dict[str, JsonObject], _PROPERTIES),
+        **cast(dict[str, JsonObject], for_their_own),
+        # No enum: a call naming one switched off gets the tool's own words, not a schema error.
+        "agent": {"type": "string", "description": agent},
+        "where": {
+            "type": "string",
+            "enum": list(PLACES),
+            "description": "Where the job runs: the cloud computer (the default when there is"
+            " one), or a Mac of the user's only when the user asks for it, for any coding agent."
+            + (where if own else ""),
+        },
+    }
+    description = _ABOUT + listed + _AND_MORE + "".join(_HOW_IT_WORKS[each] for each in own)
     return {
-        "description": _ABOUT + listed + _AND_MORE + "".join(_HOW_IT_WORKS[each] for each in own),
+        "description": files_computer.coding_said(description),
         "parameters": {
             "type": "object",
             "properties": {
-                "action": {"type": "string", "enum": list(actions), "description": "What to do."},
-                **_PROPERTIES,
-                **for_their_own,
-                # No enum: a call naming one switched off gets the tool's own words, not a
-                # schema error.
-                "agent": {"type": "string", "description": agent},
-                "where": {
-                    "type": "string",
-                    "enum": list(PLACES),
-                    "description": "Where the job runs: the cloud computer (the default when"
-                    " there is one), or a Mac of the user's only when the user asks for it, for any"
-                    f" coding agent.{where if own else ''}",
-                },
+                name: {
+                    **shape,
+                    "description": files_computer.coding_said(str(shape["description"])),
+                }
+                for name, shape in properties.items()
             },
             "required": ["action"],
         },

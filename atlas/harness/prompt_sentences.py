@@ -5,6 +5,7 @@ each group names the prompts that say it. A sentence only one module says stays 
 
 from collections.abc import Sequence
 
+from atlas import files_computer
 from atlas.coding_agent_kinds import KINDS, USERS, UsersAgent
 
 # Never send email or messages unasked: the chat's (`chat_sections.NEVER_SEND`), the main
@@ -322,8 +323,9 @@ NEVER_OPEN_ITS_PULL_REQUEST = (
 
 def code_changes_unwatched(own: Sequence[UsersAgent]) -> str:
     """Code changes for a run nobody watches (a routine's run, a Wake-up and the Coordinator),
-    naming of the user's own coding agents those switched on (`own`)."""
-    return "\n".join(
+    naming of the user's own coding agents those switched on (`own`), and of the computer a
+    coding job of the user's runs on (`files_computer.coding_said`)."""
+    lines = "\n".join(
         [
             CODE_CHANGES_HEADING,
             hand_repository_work_off(own),
@@ -341,6 +343,7 @@ def code_changes_unwatched(own: Sequence[UsersAgent]) -> str:
             "can't ask them here.",
         ]
     )
+    return files_computer.coding_said(lines)
 
 
 # The rest, by where each is said.

@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, tzinfo
 from zoneinfo import ZoneInfo
 
+from atlas import files_computer
 from atlas.config import rep_name, self_hosted, token_trials, watches_videos
 from atlas.config_coding_agents import users_coding_agents_on
 from atlas.harness import chat_sections as text
@@ -225,13 +226,14 @@ def _delegating(names: frozenset[str], kind: RunKind) -> str:
 def _code_changes(names: frozenset[str], *, live: bool) -> str:
     """Code changes for a run that has CodingAgent: the user's chat acknowledges a job
     in a message beside its card; a run nobody watches starts one only on work someone asked for.
-    Of the user's own coding agents it names those config.yaml switches on."""
+    Of the user's own coding agents it names those config.yaml switches on, and it names the
+    computer a coding job of the user's runs on (`files_computer.coding_said`)."""
     if "CodingAgent" not in names:
         return ""
     own = users_coding_agents_on()
     if not live:
         return code_changes_unwatched(own)
-    return "\n".join(
+    lines = "\n".join(
         [
             CODE_CHANGES_HEADING,
             hand_repository_work_off(own),
@@ -255,6 +257,7 @@ def _code_changes(names: frozenset[str], *, live: bool) -> str:
             NEVER_OPEN_ITS_PULL_REQUEST,
         ]
     )
+    return files_computer.coding_said(lines)
 
 
 def _with_rules(
