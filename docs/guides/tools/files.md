@@ -258,7 +258,7 @@ Files a tool reads or carries: a file the user sent, a file's words, connected d
   (`Effects.acts`) and declares `AsItRuns` (Auto Review checks each delete as it runs, as it does
   `Shell`), and the tool descriptions steer Atlas to it rather than `rm`. The tools wait on the cloud computer as the
   browser tools do (`cloud_computer_asks.py`: `ask_cloud_computer`, ended by Stop). Pattern source:
-  Hermes `tools/file_tools.py` and `tools/web_tools_truncate.py` (truncate and store, then
+  Hermes's file and web tools (truncate and store, then
   `Read` and `SearchFiles`).
 
 - Moving in (`moving_in.py`): before its first ask of a cloud computer, `ask_cloud_computer` sends

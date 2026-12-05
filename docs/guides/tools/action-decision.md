@@ -52,7 +52,7 @@ Device. Routine configuration and execution delivery also follow
 routine results/questions on Approvals.
 
 - A tool that makes a card the user decides declares it (`Effects.makes_card`, or ends in
-  `_api_call`, or is a write the user reviews, `review="card"`): `definitions` offers it a `heading` input (`registry.HEADING`, the card's first
+  `_api_call`, or is a write the user reviews, `review="card"`): `definitions` offers it a `heading` input (`tool_effects.HEADING`, the card's first
   line), dispatch takes `heading` out before the handler sees it, and once the call made its
   cards `tools.card_headings.give_heading` keeps it on each as `store.card_headings.checked`
   allows against the card and the chat

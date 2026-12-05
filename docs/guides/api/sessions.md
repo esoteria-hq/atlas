@@ -19,7 +19,7 @@ A chat's session on the socket: the turn state, live and stored sessions, messag
 - Live per-session state lives in one place, `live_sessions.py`: the event sequence, the replay
   buffer, the running run (with its snapshot: the user's message and the reply so far) and the
   attached clients. A session has one id, live and stored. Every attached client receives every
-  event of the session, through its own outbox (`outbox.py`); a client further behind than it holds
+  event of the session, through its own outbox (`event_buffers.py`); a client further behind than it holds
   (256 events or 4 MiB) is disconnected with 1013 and catches up by replay. Each run event
   becomes the wire payload it is sent as in `run_payloads.py`.
 
@@ -96,7 +96,7 @@ A chat's session on the socket: the turn state, live and stored sessions, messag
   with `message_file.read`; `MessageFileReadParams` is `MessageFileParams` with an `offset`). A
   card file (an email's attachment, a Slack message's or a text's file) reads the same through
   `approval.card_file_text`, `approval.card_file_sheets` and `approval.card_file_picture`
-  (`CardFileParams`), fetched as `approval.card_file` fetches it (`ApprovalDesk.attached`: file
+  (`CardFileParams`), fetched as `approval.card_file` fetches it (`CardReads.attached`: file
   sources, digest-checked, kept a minute, refusing a place that now holds another `name`).
 
 - `prompt.submit` answers with the user's message's stored id (`message_id`, as `session.history`

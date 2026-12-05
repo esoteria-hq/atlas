@@ -28,8 +28,7 @@ and requested scope sees their words beside live target/form evidence. See
   meanwhile. Two or more neighbouring calls of one step that only read the web
   (`tool_batches.TOGETHER`: `WebSearch`, `WebFetch`) run at the same time, each saving its result
   as it finishes (`tool_batches.together`; closing the run closes them all); every other call runs
-  alone, in call order, and no call crosses it (Hermes's tool batches,
-  `agent/tool_dispatch_helpers.py`). A stop, a restart or a pause to reconcile is looked for
+  alone, in call order, and no call crosses it (Hermes's tool batches). A stop, a restart or a pause to reconcile is looked for
   before each batch. At the top of each turn, before its model call, the loop also looks for an
   allowance pause that marked the run mid-turn (`task_suspension.stops_at_its_turn`) and ends
   `interrupted` there; the rest of the marked reply's tool calls still run first, and a run that

@@ -116,7 +116,8 @@ Namespaces, GetDynamicTools and CallDynamicTool, the tools sent with every reque
   the connection tools: email, calendar, files, contacts,
   Slack, any product, the apps' pair (`SearchAppActions`, `RunAppAction`), Apple Notes,
   iMessage and the Mac's files, each always offered whether or not anything is connected; then `WebSearch` and
-  `WebFetch`, offered only when the key file holds a Tavily key; cloud tools only when the
+  `WebFetch`, offered when the key file holds a Tavily key or, with none, when Atlas browses in
+  its own Chrome on the user's computer (`research._offered`); cloud tools only when the
   profile has a computer; file reads always. Chat adds `EditCrmRecord`, the prospect
   list tools, `CreateInstantlyCampaign` and `LaunchInstantlyCampaign`; Compose, proactive and child runs
   use the common toolset with Instantly's reads but not `SearchInstantlyMethods` or
@@ -164,8 +165,9 @@ Namespaces, GetDynamicTools and CallDynamicTool, the tools sent with every reque
   its note for the next round (`store/rounds.py`) and the apps it went over, each by a
   connection_id and product its first message listed (anything else is left out and named in
   the result's `warning`, the note kept), which keep the round's start as their last look
-  (`store/last_looked.py`), and `StartWakeUp`. An item a round adds or revises keeps those
-  tools for its check (`open_items_control._scope`), and a round adds no origin to the item's check
+  (`store/last_looked.py`), and `StartWakeUp`. An item a round adds or revises keeps, like
+  any item, what the work writing it runs with for its Next check
+  (`open_items_control._keep_authority`), and a round adds no origin to the item's check
   routine, as a Wake-up adds none. `StartWakeUp`, offered to a round and the hourly tidy-up
   (`round_wake_ups.starter`; the settle and the one-time cleanup share the tidy-up's tools but are
   refused), starts the same Wake-up an app's change starts for an Open item that needs work now,
@@ -181,7 +183,7 @@ Namespaces, GetDynamicTools and CallDynamicTool, the tools sent with every reque
   offered apps do it (Google and Microsoft for mail) and the user named none, it makes no card
   and answers with them as `options`, for the model to ask which in one question widget;
   any call that made a Connect card waits on the user's
-  answer (`agent._waits_on_the_user`) and is the step the card resumes
+  answer (`task_endings.waits_on_the_user`) and is the step the card resumes
   (`connect_search.ASKS_THE_USER`;
   `docs/adr/2026-11-07-a-draft-through-a-missing-app-asks-with-its-connect-card.md`,
   `docs/adr/2026-11-07-a-draft-asks-which-app-when-several-fit.md`).

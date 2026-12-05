@@ -136,7 +136,7 @@ meeting Atlas didn't record (`api.meeting_notes`, `brief_delivery._Notes`).
   in comes from `GET /me`, keyed by Tomba's user id.
   A finance provider reached
   through its MCP server (Ramp, Brex, Mercury, Expensify, Navan; `atlas.integrations.finance_mcp.FinanceMcp`,
-  one `_finance_mcp` entry in the providers list) signs in the same way, asking for the scopes its
+  one `sign_in_definitions.finance_mcp` entry in the providers list) signs in the same way, asking for the scopes its
   catalogue's actions need (Mercury's `read` alone), and who signed in is the provider's own: Brex's
   `me` read, keyed by the user's id; Mercury's organization (`getOrganization`, keyed by its id,
   named by its legal name, no address); Expensify, which says nothing of who signed in, is the
@@ -285,24 +285,22 @@ meeting Atlas didn't record (`api.meeting_notes`, `brief_delivery._Notes`).
   `tests/connections/test_reach.py` check that the engine's lists agree, given its client in
   `tests/fakes/key_file.py`. An app of the apps table that signs in through its MCP server is its
   entry there and its id in the wire's `Provider` and the desktop's two records (one signing in as
-  Esoteria's client, Asana's, also its names in the key file, `tests/fakes/key_file.py` and
-  `infra/server/README.md`): its provider, its connector, its display name and its reach clients
+  Esoteria's client, Asana's, also its names in the key file and `tests/fakes/key_file.py`): its provider, its connector, its display name and its reach clients
   are made from the entry, and the table check names all 29 apps of the more-apps spec
   (`202610120100_connections_take_more_apps.sql`) and the 13 of the vendor MCP spec
   (`202610151300_connections_take_vendor_mcp_apps.sql`);
   `tests/test_apps.py` checks each entry against the wire, the names and the table. An app that
   signs in through its own API is the same, with its catalogue (`atlas/integrations/catalogues/`)
-  and, for one signing in through Esoteria's app, its client's names in `tests/fakes/key_file.py`
-  and `infra/server/README.md`. A key provider
+  and, for one signing in through Esoteria's app, its client's names in `tests/fakes/key_file.py`. A key provider
   is an entry in the providers' key list
-  (`_KEY_DEFINITIONS`: its app, which only names it, and its key test), the wire's
-  `KeyProvider`, `PROVIDER_NAMES`, the table's check, its clients, and Settings' `KEY_PROVIDERS`;
+  (`KEY_DEFINITIONS`: its app, which only names it, and its key test), the wire's
+  `KeyProvider`, `PROVIDER_NAMES`, the table's check and its clients;
   `Providers.names()` (`connection.list`'s `providers`) lists sign-ins only. An app of the apps
   table connected with a key, to its API (Nutshell, Icypeas, FullEnrich, ZeroBounce, Coresignal,
   Smartlead: with its catalogue) or as the bearer on its MCP server (SignalHire), is its entry and
   its id in the wire's
   `KeyProvider`:
-  its key entry (`_key_definition`, testing the key through `atlas.integrations.api_keys`),
+  its key entry (`key_definition`, testing the key through `atlas.integrations.api_keys`),
   provider, connector, display name and reach clients are made from the entry, and
   `Providers.token` hands each call its key. Tests pass `tests/fakes/fake_instantly.py`'s
   Instantly, `tests/fakes/fake_clay.py`'s Clay, `tests/fakes/fake_rest_vendor.py`'s key apps

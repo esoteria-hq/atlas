@@ -46,7 +46,7 @@ What the harness gives the action decision, and Auto Review's side call: its pro
   `paused_by_rule`, as on a BLOCK the reviewer made by that rule; a
   proposed allow rule comes only with a BLOCK not made by an Ask first rule, and names the saved
   Allow rule it rewords (`proposed_allow_rule_replaces`) only when it keeps that rule's
-  words in order and adds to them (`isInsertionOnlyRuleEdit`); applied rules are the
+  words in order and adds to them (`_only_adds_to`); applied rules are the
   `matched_allow_instruction` and `matched_block_instruction` the reviewer copied, only when they
   are the user's own sentences; and `action_description` says what a blocked call does. It gets one try of 15 seconds, then `ReviewFailed`, which
   the caller turns into a card. It runs on models.yaml `llm.reviewer` (`config.reviewer_model()`,

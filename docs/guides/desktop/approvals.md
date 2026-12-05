@@ -267,9 +267,7 @@ once done what the app answered ("What came back") and the balance now, with no 
 "Add rule?" card (`rule.change`, its `rule`): the list (before → after when an update moves it),
 the rule as it stands on an update ("Now"), the exact sentence (struck through on a remove), "Nothing
 is saved until you press it." while it waits and where the rule now is once it went, with no Edit;
-`NeedsApprovalMenu.tsx`: above the keys of any waiting card reaching people, Auto Review's reason
-when a block brought it ("Auto Review held it: …", `auto_review_reason`; unsaid on a card the
-user's own rule paused, whose rule box says it, `HeldReason`); and on an email or Slack draft card
+`NeedsApprovalMenu.tsx`: on an email or Slack draft card
 (`draft_mode`) no Ask first rule paused, an approval menu at the left of its keys, its
 trigger reading the choice ("Needs approval ▾"), its choices ticked: Allow these recipients (only
 while the engine offers `draft_rule` and it isn't saved), Needs approval (the default), Send
