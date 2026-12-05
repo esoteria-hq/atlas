@@ -1,7 +1,6 @@
 """Where Windows keeps the signed-in account's profile folder, Desktop, Documents and Downloads, as
 its known-folder API says (`SHGetKnownFolderPath`): a folder OneDrive backs up, or one the user
-moved, is wherever it went, not under the home folder by its English name, and the profile is the
-account's own whatever USERPROFILE says."""
+moved, is wherever it went."""
 
 import ctypes
 import sys
