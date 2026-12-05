@@ -75,7 +75,14 @@ user's checkout stays as it was.
   - What isn't the job's: the user's checkout's own `HEAD` and `index` (its branch and staged
     work), and every other worktree's `HEAD`, `index` and `modules/` (the user's other checkouts,
     other jobs' side copies). Their logs and `HEAD.lock` stay writable: gc's reflog expiry writes
-    them.
+    them. And the loose ref of each branch one of them has checked out as the box is made
+    (`ProjectGit.held`, read from each worktree's `HEAD`): added 5 Dec 2026, after a Linux job
+    briefed to commit on the user's checked-out `main` ran `git update-ref refs/heads/main`, which
+    git allows though it refuses a second checkout, and left the user's files a staged reversal of
+    its commit. Denying the path also refuses the rename of `main.lock` onto it and making a loose
+    ref over a packed-only branch. `packed-refs` stays writable, so `update-ref -d` or a hand edit
+    of it can still move or drop a packed-only one. The launch words tell the model never to brief
+    a job onto such a branch.
 
   The user's checkout's files stay unwritable: the side copy exists so the user's open work is
   never touched. The box reads the project's git folder.
@@ -239,7 +246,8 @@ user's checkout stays as it was.
   rebase, an interactive rebase, gc, `commit-graph write` and `git config` into the job's own
   settings succeed; the project's settings, hooks, ignore
   list, a submodule's settings, the copy's `gitdir` and `commondir`, a lock, alternates, the user's
-  checkout's `HEAD` and `index`, another worktree's folder and state, moving the git folder,
+  checkout's `HEAD` and `index`, another worktree's folder and state, moving a branch another
+  worktree has checked out, moving the git folder,
   `objects/`, `objects/info/` or `worktrees/`, and the checkout are refused). The strace
   measurement above ran on Linux; what macOS's sandbox does with these rules is what that test
   decides.

@@ -32,6 +32,12 @@ rules do. The Linux box is shaped around that.
     Atlas's coding agent gets none of them. It keeps its state in the job's folder, and so never
     sees the user's personal skills in `~/.claude/skills`. The Mac lets every agent write them.
 
+  With a stand-in HOME (a verify run's `--files`), the account's own home (`userInfo().homedir`,
+  which the Mac guards too) is hidden the same way. Only the user's tools in it, its PATH folders
+  and language managers', are bound back read-only; caches and coding agents' state come from
+  HOME alone, where the job's tools write them. A real run on 5 Dec 2026 found the account's
+  home readable in the box beside a stand-in (`~/.ssh` visible, `~/.atlas/keys.env` readable).
+
   No folder is bound back that is off-limits or holds an off-limits place (`offLimitsOn`,
   Atlas's own folders and the coding jobs' folder among them), or is the home folder or above it.
   A secret place just inside a folder bound back (`~/.cache/.aws`) is hidden again: a folder by an
@@ -87,6 +93,19 @@ rules do. The Linux box is shaped around that.
   keeps with its rules: nothing a job sets runs a program or points git elsewhere once git
   outside the box reads it. It is a list of what may be written rather than of what may not, so a
   name git reads that nobody listed stays unwritable too.
+
+  A branch another worktree has checked out as the box is made (the user's checkout's, another
+  job's side copy's: `ProjectGit.held`, read from each worktree's `HEAD`) is read but never
+  moved. Its loose ref and reflog are bound read-only over themselves, so `update-ref`, `branch
+  -f` and a commit fail at the rename onto the ref or the log's append. A branch that is packed
+  alone gets an empty read-only folder where its loose ref would be made: git reads past a folder
+  there to the packed ref and can't remove it. Added after a real run on 5 Dec 2026, where a job
+  briefed to commit on the user's checked-out `main` ran `git update-ref refs/heads/main` (git
+  refuses a second checkout, not that), and the user's checkout then showed the job's commit as a
+  staged reversal. A read-only file bound there instead, as first planned, would be left on the
+  user's disk as an empty loose ref once the box ended (bubblewrap makes each mount point), which
+  breaks the branch; an empty folder left there is read past and removed by git outside at the
+  branch's next update.
 - **Bubblewrap missing or blocked refuses the job.** A job never runs unboxed. The box is the
   system's bubblewrap, `/usr/bin/bwrap` first, then the PATH, never one Atlas carries: Ubuntu 24.04
   and later (`kernel.apparmor_restrict_unprivileged_userns=1`) let only programs with an AppArmor
@@ -119,6 +138,8 @@ the job's environment (`boxEnvironment`'s git settings):
   `cherry-pick`, `reset --hard`, `merge`, `notes add`, `update-ref` (made and deleted), `branch -f`
   on the user's branch, `git config` (into the job's own settings file).
 - **Fails:**
+  - `update-ref` on a branch another worktree has checked out, loose or packed (added 5 Dec 2026,
+    above); `git log` and `rebase` onto it still read it.
   - `branch -D` and `tag -d`, of any ref (exit 1): git 2.43 rewrites `packed-refs` for every such
     deletion, even of a ref that was never packed, and replacing a file bound in fails with
     "Device or resource busy". `update-ref -d` and a stash's drop skip that rewrite and work.
@@ -171,7 +192,12 @@ the job's environment (`boxEnvironment`'s git settings):
   git outside the box reads it only for git run in the side copy itself, whose `.git` file the job
   can rewrite anyway.
 - **Some git commands fail in a side copy** (measured above): deleting a branch or tag, renaming a
-  branch, `gc`. A job can still make, move and reset branches and stash.
+  branch, `gc`, moving a branch checked out elsewhere. A job can still make, move and reset its
+  own branches and stash.
+- **A packed-only branch checked out elsewhere leaves an empty folder** in the project's
+  `refs/heads` after a job's box, until git outside updates that branch and removes it.
+- **A branch checked out after the box is made isn't held** by that box; each of the app's git
+  reads and each turn of the coding agent makes a new one.
 - **Not measured:** Claude Code rewriting `~/.claude.json` by renaming a file over it, which a
   file bound in refuses ("Device or resource busy"); tools installed as snaps, which need
   `/run/snapd.socket`. Both are guesses at what may break, for the real-app pass.
