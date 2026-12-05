@@ -8,7 +8,8 @@
 // can't read is the default key. A file that is there but can't be read answers what this launch
 // last read or saved; before that, a read waits up to 5 s for another program holding it on
 // Windows to let go, and otherwise reads each setting as its default. Each write keeps what it
-// doesn't own and swaps a whole new file in, and never replaces a file it can't read.
+// doesn't own and swaps a whole new file in, and never replaces a file it can't read. A save of
+// those defaults never takes back a finished onboarding or a folder already asked for.
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { GRANT_KEYS, type GrantKey, MAC_FOLDERS, type MacFolder } from "../preload/bridge";
@@ -52,15 +53,21 @@ function fieldsToKeep(path: string): Record<string, unknown> {
 /** Each file's fields as this launch last read or saved them. */
 const lastKnown = new Map<string, Record<string, unknown>>();
 
+type Known =
+  { kind: "fields"; fields: Record<string, unknown> } | { kind: "unreadable"; code: string };
+
 /** The file's fields: read now, else as this launch last read or saved them, else the code of
  * the error that kept the file from being read. */
-function known(path: string): Record<string, unknown> | { unreadable: string } {
+function known(path: string): Known {
   try {
     const fields = fieldsToKeep(path);
     lastKnown.set(path, fields);
-    return fields;
+    return { kind: "fields", fields };
   } catch (error) {
-    return lastKnown.get(path) ?? { unreadable: String(errorCode(error)) };
+    const last = lastKnown.get(path);
+    return last
+      ? { kind: "fields", fields: last }
+      : { kind: "unreadable", code: String(errorCode(error)) };
   }
 }
 
@@ -68,8 +75,8 @@ function known(path: string): Record<string, unknown> | { unreadable: string } {
  * caller keeps for the whole launch is read again later, never taken from the defaults it would
  * read as. */
 function knownFields(path: string): Record<string, unknown> | null {
-  const fields = known(path);
-  return "unreadable" in fields ? null : fields;
+  const read = known(path);
+  return read.kind === "fields" ? read.fields : null;
 }
 
 /** The code Windows gives a read while another program holds the file (opened with no sharing,
@@ -87,12 +94,12 @@ const UNREAD_TRY_MS = 250;
 async function savedFields(path: string): Promise<Record<string, unknown>> {
   const giveUp = Date.now() + HOLD_GIVE_UP_MS;
   for (let tries = 0; ; tries++) {
-    const fields = known(path);
-    if (!("unreadable" in fields)) return fields;
-    const held = process.platform === "win32" && fields.unreadable === HELD;
+    const read = known(path);
+    if (read.kind === "fields") return read.fields;
+    const held = process.platform === "win32" && read.code === HELD;
     if (!held || Date.now() >= giveUp) {
       console.warn(
-        `[desktop-state] can't read ${path} (${fields.unreadable}); its settings read as their defaults`,
+        `[desktop-state] can't read ${path} (${read.code}); its settings read as their defaults`,
       );
       return {};
     }
@@ -104,13 +111,19 @@ async function savedFields(path: string): Promise<Record<string, unknown>> {
 /** Saves by swapping a whole new file in, never rewriting it in place: a reader meanwhile (a
  * relaunch while the closing app saves its window, live 2026-11-06) sees the old file or the new
  * one, never an empty one it would take for a computer that hasn't onboarded. A save that fails
- * leaves the file as it was and says so in the log. */
-function writeRaw(path: string, change: Record<string, unknown>): void {
+ * leaves the file as it was and says so in the log. A change given as a function is made from the
+ * fields the file keeps as the save reads them. */
+function writeRaw(
+  path: string,
+  change: Record<string, unknown> | ((kept: Record<string, unknown>) => Record<string, unknown>),
+): void {
+  const changeOf = typeof change === "function" ? change : () => change;
   mkdirSync(dirname(path), { recursive: true });
   const next = `${path}.${process.pid}.tmp`;
   try {
     whileHeld(() => {
-      const fields = { ...fieldsToKeep(path), ...change };
+      const kept = fieldsToKeep(path);
+      const fields = { ...kept, ...changeOf(kept) };
       writeFileSync(next, JSON.stringify(fields, null, 2));
       renameSync(next, path);
       lastKnown.set(path, fields);
@@ -118,7 +131,7 @@ function writeRaw(path: string, change: Record<string, unknown>): void {
   } catch (error) {
     rmSync(next, { force: true });
     console.warn(
-      `[desktop-state] couldn't save ${Object.keys(change).join(", ")}; the file is unchanged: ${String(error)}`,
+      `[desktop-state] couldn't save ${Object.keys(changeOf({})).join(", ")}; the file is unchanged: ${String(error)}`,
     );
     throw error;
   }
@@ -156,19 +169,29 @@ export async function readDesktopState(path = PATH): Promise<DesktopState> {
   };
 }
 
+/** Onboarding, once finished, stays finished: a launch whose read gave up on a held file starts
+ * from the defaults, and its save once the file can be read again never undoes it. Nothing in
+ * Atlas starts onboarding over. */
 export function writeDesktopState(state: DesktopState, path = PATH): void {
-  writeRaw(path, { onboarded: state.onboarded, grants_seen: state.grantsSeen });
+  writeRaw(path, (kept) => ({
+    onboarded: state.onboarded || kept["onboarded"] === true,
+    grants_seen: state.grantsSeen,
+  }));
 }
+
+const foldersIn = (asked: unknown): MacFolder[] =>
+  MAC_FOLDERS.filter((folder) => Array.isArray(asked) && asked.includes(folder));
 
 /** The folders the user's own press asked macOS for: macOS prompts once a folder, so one asked
  * before opens, or refuses, without a prompt ever after. */
-export function readFoldersAsked(path = PATH): MacFolder[] {
-  const asked = knownFields(path)?.["folders_asked"];
-  return MAC_FOLDERS.filter((folder) => Array.isArray(asked) && asked.includes(folder));
-}
+export const readFoldersAsked = (path = PATH): MacFolder[] =>
+  foldersIn(knownFields(path)?.["folders_asked"]);
 
+/** Adds `folders` to those the file says were asked for; none is ever taken back. */
 export function writeFoldersAsked(folders: readonly MacFolder[], path = PATH): void {
-  writeRaw(path, { folders_asked: MAC_FOLDERS.filter((folder) => folders.includes(folder)) });
+  writeRaw(path, (kept) => ({
+    folders_asked: foldersIn([...foldersIn(kept["folders_asked"]), ...folders]),
+  }));
 }
 
 /** The keys the user chose, or null when the file can't be read now. */
