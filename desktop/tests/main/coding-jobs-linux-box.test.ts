@@ -23,8 +23,15 @@ function computer({
   links?: Record<string, string>;
 }): Look {
   const system = ["/", "/tmp", "/var/tmp", "/run", "/media", "/mnt", HOME, "/run/systemd/resolve"];
-  const allFolders = new Set([...system, ...folders]);
   const allFiles = new Set(["/run/systemd/resolve/stub-resolv.conf", ...files]);
+  const allFolders = new Set(
+    [...system, ...folders, ...allFiles].flatMap((path) =>
+      path
+        .split("/")
+        .map((_, at, names) => names.slice(0, at + 1).join("/") || "/")
+        .filter((place) => !allFiles.has(place)),
+    ),
+  );
   const allLinks: Record<string, string> = {
     "/etc/resolv.conf": "/run/systemd/resolve/stub-resolv.conf",
     ...links,
@@ -125,5 +132,119 @@ describe("a coding job's box on Linux", () => {
     // Ubuntu's /etc/resolv.conf leads into /run, which is otherwise hidden.
     expect(shownAt(args, "/run/systemd/resolve")).toBe("read /run/systemd/resolve");
     expect(shownAt(args, "/run/user/1000/bus")).toBe("empty (from /run)");
+  });
+
+  it("binds back read-only the user's tools in the home folder: its PATH's folders and the language managers' there", () => {
+    const look = computer({
+      folders: [
+        `${HOME}/.local/bin`,
+        `${HOME}/.nvm`,
+        `${HOME}/.cargo/bin`,
+        `${HOME}/dotfiles/bin`,
+        `${HOME}/.local`,
+      ],
+      links: { [`${HOME}/bin`]: `${HOME}/dotfiles/bin` },
+    });
+
+    const args = argsFor(look, {
+      path: `${HOME}/.local/bin:${HOME}/bin:/usr/local/bin:/usr/bin:${HOME}/gone/bin`,
+    });
+
+    expect(shownAt(args, `${HOME}/.local/bin/claude`)).toBe(
+      `read ${HOME}/.local/bin (from ${HOME}/.local/bin)`,
+    );
+    expect(shownAt(args, `${HOME}/bin`)).toBe(`read ${HOME}/dotfiles/bin`);
+    expect(shownAt(args, `${HOME}/dotfiles/bin`)).toBe(`read ${HOME}/dotfiles/bin`);
+    expect(shownAt(args, `${HOME}/.nvm`)).toBe(`read ${HOME}/.nvm`);
+    expect(shownAt(args, `${HOME}/.cargo/bin`)).toBe(`read ${HOME}/.cargo/bin`);
+    expect(shownAt(args, "/usr/local/bin")).toBe("read / (from /)");
+    expect(shownAt(args, `${HOME}/gone/bin`)).toBe(`empty (from ${HOME})`);
+    expect(shownAt(args, `${HOME}/.local/share/keyrings`)).toBe(`empty (from ${HOME})`);
+  });
+
+  it("binds back writable the build tools' caches and the user's own coding agent's state, never Atlas's coding agent's", () => {
+    const look = computer({
+      folders: [
+        `${HOME}/.cache`,
+        `${HOME}/.npm`,
+        `${HOME}/.claude`,
+        `${HOME}/.codex`,
+        `${HOME}/.m2`,
+      ],
+      files: [`${HOME}/.claude.json`, `${HOME}/.claude.json.backup`],
+    });
+
+    const claude = argsFor(look, { agent: "claude_code" });
+    const atlas = argsFor(look, { agent: "atlas" });
+
+    for (const args of [claude, atlas]) {
+      expect(shownAt(args, `${HOME}/.cache`)).toBe(`write ${HOME}/.cache`);
+      expect(shownAt(args, `${HOME}/.npm`)).toBe(`write ${HOME}/.npm`);
+      expect(shownAt(args, `${HOME}/.m2/repository`)).toBe(`empty (from ${HOME})`);
+    }
+    expect(shownAt(claude, `${HOME}/.claude`)).toBe(`write ${HOME}/.claude`);
+    expect(shownAt(claude, `${HOME}/.claude.json`)).toBe(`write ${HOME}/.claude.json`);
+    expect(shownAt(claude, `${HOME}/.claude.json.backup`)).toBe(
+      `write ${HOME}/.claude.json.backup`,
+    );
+    expect(shownAt(claude, `${HOME}/.codex`)).toBe(`empty (from ${HOME})`);
+    expect(shownAt(argsFor(look, { agent: "codex" }), `${HOME}/.codex`)).toBe(
+      `write ${HOME}/.codex`,
+    );
+    expect(shownAt(atlas, `${HOME}/.claude/skills`)).toBe(`empty (from ${HOME})`);
+    expect(shownAt(atlas, `${HOME}/.claude.json`)).toBe(`empty (from ${HOME})`);
+  });
+
+  it("binds back no tool folder that is or holds an off-limits place, and covers a secret place inside one it binds", () => {
+    const look = computer({
+      folders: [
+        HOME,
+        `${HOME}/.atlas/bin`,
+        `${HOME}/.ssh/bin`,
+        `${HOME}/.mozilla/bin`,
+        `${HOME}/.config/Atlas/bin`,
+        `${HOME}/.config`,
+        `${HOME}/tools/bin`,
+        `${HOME}/tools/bin/.ssh`,
+        `${HOME}/.cache`,
+        `${HOME}/.cache/.aws`,
+      ],
+      files: [`${HOME}/tools/bin/.netrc`],
+    });
+
+    const args = argsFor(look, {
+      path: [
+        HOME,
+        "/home",
+        `${HOME}/.atlas/bin`,
+        `${HOME}/.ssh/bin`,
+        `${HOME}/.mozilla/bin`,
+        `${HOME}/.config/Atlas/bin`,
+        `${HOME}/.config`,
+        `${HOME}/tools/bin`,
+      ].join(":"),
+    });
+
+    expect(shownAt(args, HOME)).toBe("empty");
+    expect(mounts(args).filter(([at]) => at === "/home")).toEqual([]);
+    for (const place of [
+      ".atlas/bin",
+      ".ssh/bin",
+      ".mozilla/bin",
+      ".config/Atlas/bin",
+      ".config",
+    ]) {
+      expect(shownAt(args, `${HOME}/${place}`), place).toBe(`empty (from ${HOME})`);
+    }
+    expect(shownAt(args, `${HOME}/tools/bin/node`)).toBe(
+      `read ${HOME}/tools/bin (from ${HOME}/tools/bin)`,
+    );
+    expect(shownAt(args, `${HOME}/tools/bin/.ssh/id_rsa`)).toBe(
+      `empty (from ${HOME}/tools/bin/.ssh)`,
+    );
+    expect(shownAt(args, `${HOME}/tools/bin/.netrc`)).toBe("read /dev/null");
+    expect(shownAt(args, `${HOME}/.cache/.aws/credentials`)).toBe(
+      `empty (from ${HOME}/.cache/.aws)`,
+    );
   });
 });

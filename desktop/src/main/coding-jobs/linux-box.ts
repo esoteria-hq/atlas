@@ -5,6 +5,8 @@
 // whole rather than read but for its secrets. What bubblewrap does with these arguments is proven
 // on Linux by tests/main/coding-jobs-linux-box-real.test.ts.
 import { join } from "node:path/posix";
+import type { MacCodingAgent } from "../../contract/generated";
+import { offLimitsOn, offLimitsRoots, SECRETS } from "../mac-files/off-limits";
 import { type JobBoxPlaces, REPOSITORY, STATE } from "./box";
 
 export interface LinuxBoxPlaces extends Omit<JobBoxPlaces, "temp"> {
@@ -31,6 +33,65 @@ const HIDDEN = ["/tmp", "/var/tmp", "/run", "/media", "/mnt"];
 /** Where systemd-resolved, which Ubuntu's /etc/resolv.conf leads to, takes the name lookups. */
 const RESOLVER = "/run/systemd/resolve";
 
+/** Where the common language and version managers keep the tools they install, each bound back
+ * read-only when it is there, never the folder it is in (`~/.local` holds the keyrings). */
+const MANAGERS = [
+  ".nvm",
+  ".pyenv",
+  ".rustup",
+  ".cargo/bin",
+  "go/bin",
+  ".bun/bin",
+  ".deno",
+  ".volta",
+  ".asdf",
+  ".local/share/mise",
+  ".sdkman",
+  "miniconda3",
+  "anaconda3",
+  ".nix-profile",
+];
+/** Where build tools keep their caches, bound back writable when there: Linux's counterparts of
+ * the Mac's own state (`box.ts`, `OWN_STATE`). */
+const CACHES = [
+  ".cache",
+  ".npm",
+  ".bun/install/cache",
+  ".yarn/berry/cache",
+  ".local/share/pnpm",
+  ".cargo/registry",
+  ".cargo/git",
+  "go/pkg/mod",
+  ".gradle/caches",
+  ".m2/repository",
+];
+/** The user's own coding agent's state, its sign-in among it, bound back writable for that agent
+ * alone: Atlas's coding agent keeps its state in the job's folder and reads none of the user's
+ * personal skills (`~/.claude/skills`). */
+const AGENTS_OWN: Record<MacCodingAgent, { folders: string[]; files: RegExp | null }> = {
+  atlas: { folders: [], files: null },
+  claude_code: {
+    folders: [".claude", ".local/state/claude", ".local/share/claude"],
+    files: /^\.claude\.json/,
+  },
+  codex: { folders: [".codex"], files: null },
+};
+/** Where Linux keeps passwords and sign-ins the shared list (`off-limits.ts`) names only by their
+ * Mac places: the desktop's keyrings, browsers' profiles, password managers, and NSS's
+ * certificates and keys. All are in the hidden home folder; these keep a tool or cache folder
+ * bound back from bringing one into the box. */
+const LINUX_SECRETS = [
+  ".local/share/keyrings",
+  ".mozilla",
+  ".config/google-chrome",
+  ".config/chromium",
+  ".config/BraveSoftware",
+  ".config/microsoft-edge",
+  ".config/1Password",
+  ".config/Bitwarden",
+  ".pki",
+];
+
 /** bubblewrap's arguments for a job's box, before the program it runs: everything after `--` is
  * the program and its own arguments. */
 export function linuxBoxArgs(places: LinuxBoxPlaces, look: Look): string[] {
@@ -39,6 +100,7 @@ export function linuxBoxArgs(places: LinuxBoxPlaces, look: Look): string[] {
     ...HIDDEN.filter((place) => look.found(place)?.folder).map(empty),
     ...resolver(look).map((place) => read(place)),
     empty(home),
+    ...usersOwn(places, look),
     ...places.programs.filter((place) => look.found(place)).map((place) => read(place)),
     read(folder),
     write(join(folder, REPOSITORY)),
@@ -64,6 +126,71 @@ export function linuxBoxArgs(places: LinuxBoxPlaces, look: Look): string[] {
   ];
 }
 
+/** What of the user's home folder the job gets back: their tools read-only (the PATH's folders in
+ * it, the language managers'), their build tools' caches and their own coding agent's state
+ * writable; never a folder that is or holds an off-limits place, and with every secret place
+ * just inside one it binds hidden again. A folder inside another is bound after it. */
+function usersOwn(places: LinuxBoxPlaces, look: Look): Mount[] {
+  const { home } = places;
+  const offLimits = offLimitsOn(home, places.atlasFolders, places.accountHome);
+  const roots = [
+    ...offLimitsRoots(home, places.accountHome, places.atlasFolders),
+    ...LINUX_SECRETS.map((place) => join(home, place)),
+  ];
+  const bindable = (real: string) =>
+    !within(real, home) &&
+    !offLimits(real) &&
+    !isLinuxSecret(real) &&
+    !roots.some((root) => root !== real && within(real, root) && look.found(root));
+  const fromPath = (places.path ?? "")
+    .split(":")
+    .filter((place) => place.startsWith("/") && place !== home && within(home, place));
+  const own = AGENTS_OWN[places.agent];
+  const wanted: { at: string; show: "read" | "write" }[] = [
+    ...fromPath.map((at) => ({ at, show: "read" as const })),
+    ...MANAGERS.map((place) => ({ at: join(home, place), show: "read" as const })),
+    ...[...CACHES, ...own.folders].map((place) => ({
+      at: join(home, place),
+      show: "write" as const,
+    })),
+    ...look
+      .names(home)
+      .filter((name) => own.files?.test(name))
+      .map((name) => ({ at: join(home, name), show: "write" as const })),
+  ];
+  const binds = new Map<string, Mount>();
+  const covers: Mount[] = [];
+  for (const { at, show } of wanted) {
+    const found = look.found(at);
+    if (!found || !bindable(found.real) || binds.has(at)) continue;
+    for (const place of new Set([found.real, at])) {
+      binds.set(place, { at: place, show, from: found.real });
+    }
+    if (!found.folder) continue;
+    for (const secret of [...SECRETS, ...LINUX_SECRETS]) {
+      const place = join(found.real, secret);
+      const inside = look.found(place);
+      if (inside) covers.push(inside.folder ? empty(place) : hiddenFile(place));
+    }
+  }
+  const sorted = [...binds.values()].sort((one, other) => (one.at < other.at ? -1 : 1));
+  return [...sorted, ...covers];
+}
+
+/** Whether a path is in one of Linux's secret places (`LINUX_SECRETS`) at any depth. */
+function isLinuxSecret(path: string): boolean {
+  const names = path.split("/");
+  return LINUX_SECRETS.some((place) => {
+    const steps = place.split("/");
+    return names.some((_, at) => steps.every((step, next) => names[at + next] === step));
+  });
+}
+
+/** Whether `path` is `folder` or in it. */
+function within(folder: string, path: string): boolean {
+  return path === folder || path.startsWith(folder === "/" ? "/" : `${folder}/`);
+}
+
 /** The folders in /run the name lookups need: systemd-resolved's, and wherever
  * /etc/resolv.conf really is when that is in /run (NetworkManager's on some systems). */
 function resolver(look: Look): string[] {
@@ -86,6 +213,11 @@ function read(from: string, at = from): Mount {
 
 function write(from: string, at = from): Mount {
   return { at, show: "write", from };
+}
+
+/** A file shown empty and unwritable. */
+function hiddenFile(at: string): Mount {
+  return read("/dev/null", at);
 }
 
 function argsOf(mount: Mount): string[] {
