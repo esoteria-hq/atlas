@@ -24,23 +24,21 @@ afterEach(() => {
 
 /** A request as a browser, or a page the user has open, could send it, by method and Host. */
 function raw(port: number, path: string, { method = "GET", host = `127.0.0.1:${port}` } = {}) {
-  return new Promise<{ status: number; text: string; csp: string | undefined }>(
-    (resolve, reject) => {
-      const sent = httpRequest({ port, path, method, headers: { host } }, (answer) => {
-        let text = "";
-        answer.on("data", (chunk: Buffer) => (text += chunk.toString()));
-        answer.on("end", () =>
-          resolve({
-            status: answer.statusCode ?? 0,
-            text,
-            csp: answer.headers["content-security-policy"],
-          }),
-        );
-      });
-      sent.on("error", reject);
-      sent.end();
-    },
-  );
+  return new Promise<{ status: number; text: string; csp: string }>((resolve, reject) => {
+    const sent = httpRequest({ port, path, method, headers: { host } }, (answer) => {
+      let text = "";
+      answer.on("data", (chunk: Buffer) => (text += chunk.toString()));
+      answer.on("end", () =>
+        resolve({
+          status: answer.statusCode ?? 0,
+          text,
+          csp: String(answer.headers["content-security-policy"]),
+        }),
+      );
+    });
+    sent.on("error", reject);
+    sent.end();
+  });
 }
 
 /** A server on this computer's loopback answering every request with `status` and `headers`. */
