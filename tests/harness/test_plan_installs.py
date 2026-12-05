@@ -10,6 +10,7 @@ import io
 import os
 import shutil
 import subprocess
+import sys
 import tarfile
 import threading
 from collections.abc import Iterator
@@ -23,7 +24,13 @@ from atlas.store.model_keys import SubscriptionName
 # Stands in for each vendor's build or installer: it puts a program where the real one would.
 INSTALLER = b'#!/bin/sh\nmkdir -p "$HOME/.local/bin" && echo "$@" > "$HOME/.local/bin/installed"\n'
 WINDOWS_TARGET = "x86_64-pc-windows-msvc.exe"
+ON_A_PC = sys.platform == "win32"
 SHELLS = [shell for shell in ("bash", "sh", "zsh") if shutil.which(shell)]
+posix = pytest.mark.skipif(ON_A_PC, reason="a Mac's or Linux's command runs in a POSIX shell")
+# A PC's command is pasted into Windows PowerShell 5.1 or PowerShell 7; elsewhere only 7 runs.
+POWERSHELLS = [
+    shell for shell in (("powershell", "pwsh") if ON_A_PC else ("pwsh",)) if shutil.which(shell)
+]
 
 
 class Computer:
@@ -42,16 +49,20 @@ class Computer:
 
     def run(self, argv: list[str]) -> subprocess.CompletedProcess[str]:
         env = {
-            "PATH": os.environ["PATH"],
+            **os.environ,
             "HOME": str(self.home),
+            "USERPROFILE": str(self.home),
             "TMPDIR": str(self.temp),
             "TEMP": str(self.temp),
+            "TMP": str(self.temp),
             "XDG_CACHE_HOME": str(self.home.parent / "cache"),
         }
         return subprocess.run(argv, env=env, capture_output=True, text=True, check=False)
 
     def installed(self) -> list[str]:
-        return sorted(str(p.relative_to(self.home)) for p in self.home.rglob("*") if p.is_file())
+        return sorted(
+            p.relative_to(self.home).as_posix() for p in self.home.rglob("*") if p.is_file()
+        )
 
     def left_in_temp(self) -> list[Path]:
         return list(self.temp.iterdir())
@@ -75,6 +86,7 @@ def _posix(name: SubscriptionName, on: str, served: Path) -> str:
     return command
 
 
+@posix
 @pytest.mark.parametrize("shell", SHELLS)
 @pytest.mark.parametrize("on", ["linux-x64", "darwin-arm64"])
 def test_claude_code_installs_from_a_download_that_matches_its_sum(
@@ -89,6 +101,7 @@ def test_claude_code_installs_from_a_download_that_matches_its_sum(
     assert other.left_in_temp() == []
 
 
+@posix
 @pytest.mark.parametrize("shell", SHELLS)
 @pytest.mark.parametrize("on", ["linux-x64", "darwin-arm64"])
 def test_a_claude_code_download_that_fails_its_sum_runs_nothing_and_fails(
@@ -108,6 +121,7 @@ def test_a_claude_code_download_that_fails_its_sum_runs_nothing_and_fails(
     assert other.left_in_temp() == []
 
 
+@posix
 @pytest.mark.parametrize("shell", SHELLS)
 @pytest.mark.parametrize(
     ("name", "on"), [("claude", "linux-x64"), ("chatgpt", "linux-x64"), ("claude", "freebsd-x64")]
@@ -122,6 +136,7 @@ def test_a_failed_download_fails_the_command(
     assert other.left_in_temp() == []
 
 
+@posix
 @pytest.mark.parametrize("shell", SHELLS)
 @pytest.mark.parametrize(
     ("name", "on", "args"),
@@ -188,35 +203,39 @@ def _windows(name: SubscriptionName, download: str) -> str:
     return command.replace(vendor, download)
 
 
-def _pwsh(command: str) -> list[str]:
-    return ["pwsh", "-NoProfile", "-NonInteractive", "-Command", command]
+def _powershell(shell: str, command: str) -> list[str]:
+    return [shell, "-NoProfile", "-NonInteractive", "-Command", command]
 
 
-needs_pwsh = pytest.mark.skipif(shutil.which("pwsh") is None, reason="needs PowerShell 7 (pwsh)")
+needs_powershell = pytest.mark.skipif(not POWERSHELLS, reason="needs PowerShell 7 (pwsh)")
+each_powershell = pytest.mark.parametrize("shell", POWERSHELLS)
 
 
-@needs_pwsh
+@needs_powershell
+@each_powershell
 def test_a_pcs_codex_installs_from_a_download_that_matches_its_sum(
-    other: Computer, web: str, monkeypatch: pytest.MonkeyPatch
+    other: Computer, web: str, shell: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     sha256 = other.serve("codex.tar.gz", _codex_for_windows())
     monkeypatch.setitem(plan_installs.CODEX_WINDOWS_SUMS, "win32-x64", sha256)
 
-    ran = other.run(_pwsh(_windows("chatgpt", f"{web}/codex.tar.gz")))
+    ran = other.run(_powershell(shell, _windows("chatgpt", f"{web}/codex.tar.gz")))
 
     assert ran.returncode == 0, ran.stderr
     assert other.installed() == [".local/bin/codex.exe"]
     assert other.left_in_temp() == []
 
 
-@needs_pwsh
+@needs_powershell
+@each_powershell
 @pytest.mark.parametrize("name", ["claude", "chatgpt"])
 def test_a_pcs_download_that_fails_its_sum_runs_nothing_and_fails(
-    other: Computer, web: str, name: SubscriptionName
+    other: Computer, web: str, shell: str, name: SubscriptionName
 ) -> None:
     other.serve("download", _codex_for_windows())
+    command = f"{_windows(name, f'{web}/download')}; New-Item $HOME/after"
 
-    ran = other.run(_pwsh(f"{_windows(name, f'{web}/download')}; New-Item $HOME/after"))
+    ran = other.run(_powershell(shell, command))
 
     assert ran.returncode != 0
     assert "did not match its pinned SHA-256" in ran.stderr + ran.stdout
@@ -224,21 +243,35 @@ def test_a_pcs_download_that_fails_its_sum_runs_nothing_and_fails(
     assert other.left_in_temp() == []
 
 
-@needs_pwsh
+@needs_powershell
+@each_powershell
 @pytest.mark.parametrize("name", ["claude", "chatgpt"])
 def test_a_pcs_failed_download_fails_the_command(
-    other: Computer, web: str, name: SubscriptionName
+    other: Computer, web: str, shell: str, name: SubscriptionName
 ) -> None:
-    ran = other.run(_pwsh(_windows(name, f"{web}/missing")))
+    ran = other.run(_powershell(shell, _windows(name, f"{web}/missing")))
 
     assert ran.returncode != 0
     assert other.installed() == []
     assert other.left_in_temp() == []
 
 
-def test_a_pcs_claude_code_fails_the_command_when_its_own_install_fails() -> None:
-    """Only a PC runs Claude Code's Windows build. PowerShell lets a program's failing exit code
-    pass without stopping, so the command turns it into an error."""
-    command = plan_installs.install("claude", "win32-x64")
+@pytest.mark.skipif(not ON_A_PC, reason="Claude Code's Windows build runs only on a PC")
+@each_powershell
+def test_a_pcs_claude_code_fails_the_command_when_its_own_install_fails(
+    other: Computer, web: str, shell: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """PowerShell lets a program's failing exit code pass without stopping, so the command turns
+    it into an error. findstr stands in for Claude Code's build: `findstr install 2.1.332` finds
+    no file named 2.1.332 and exits 1."""
+    findstr = Path(os.environ["SYSTEMROOT"]) / "System32" / "findstr.exe"
+    sha256 = other.serve("claude.exe", findstr.read_bytes())
+    monkeypatch.setitem(plan_installs.CLAUDE_SUMS, "win32-x64", sha256)
+    command = f"{_windows('claude', f'{web}/claude.exe')}; New-Item $HOME/after"
 
-    assert "& $f install 2.1.332; if ($LASTEXITCODE) { throw" in command
+    ran = other.run(_powershell(shell, command))
+
+    assert ran.returncode != 0
+    assert "Claude Code's install exited with 1." in ran.stderr + ran.stdout, ran.stderr
+    assert other.installed() == [], "the next line didn't run"
+    assert other.left_in_temp() == []
