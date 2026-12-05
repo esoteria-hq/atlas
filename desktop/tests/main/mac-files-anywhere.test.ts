@@ -560,7 +560,8 @@ describe("a drive macOS keeps Atlas out of", () => {
 
 describe("reading a file for its preview beside the chat", () => {
   it("gives the whole file where Atlas may reach it, and nothing past the preview's size", async () => {
-    const { MOST_PREVIEWED, readOnThisMac } = await import("../../src/main/mac-files/anywhere");
+    const { readOnThisMac } = await import("../../src/main/mac-files/anywhere");
+    const { MOST_PREVIEWED } = await import("../../src/shared/mac-file-kinds");
     const mac = new TestMac();
     mac.put("~/Documents/notes.md", "# Acme", T);
     const read = await readOnThisMac(mac.ports, "~/Documents/notes.md");

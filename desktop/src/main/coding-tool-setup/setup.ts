@@ -3,16 +3,16 @@
 import type { Dirent, Stats } from "node:fs";
 import { open, readdir, readFile, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
-import type {
-  CodingTool,
-  CodingToolsReadResult,
-  SetupItem,
-  SetupItemKind,
+import {
+  type CodingTool,
+  type CodingToolsReadResult,
+  MOST_ITEMS,
+  type SetupItem,
+  type SetupItemKind,
 } from "../../contract/generated";
 import type { DeviceHandlers } from "../device/asks";
 import { namespaced, shortened } from "./shortened";
 
-const MOST_ITEMS = 40;
 const MOST_SETUP_ITEMS = 24;
 const HISTORY_TAIL_BYTES = 256 * 1024;
 const MOST_SESSION_FILES = 500;
