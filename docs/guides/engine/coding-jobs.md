@@ -133,7 +133,8 @@ job's does (`chat_wakes.coding_job_ends`, above). With GitHub to ask, the
 same pass reads the pull request each end names (`coding_jobs.mac_pull_requests_unchecked`,
 `pr_checked`) and keeps its Repository and number as the server's own are kept
 (`coding_job_github.opened_on_the_mac`): only a picked Repository, and only when GitHub says the
-pull request's head is the job's Work branch in it; GitHub not answering is tried again next pass.
+pull request's head is the branch the job ended on (its Work branch unless it made or renamed
+another) in it; GitHub not answering is tried again next pass.
 GitHub's news of it then reaches the job's run, which follows it up on the Mac. The card's Stop
 asks the Mac at once.
 
