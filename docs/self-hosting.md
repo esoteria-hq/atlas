@@ -77,9 +77,12 @@ On a Windows PC, pass `-Listen` the same way, and `-NoListen` to undo it:
 ```
 
 Windows Firewall keeps other computers out until an administrator lets them in.
-When Windows asks whether Python may use your networks, press **Allow**; if you
-didn't, the installer ends with a command that does the same, to run in
-PowerShell as administrator.
+When Windows asks whether Python may use your networks, press **Allow**, or run
+the command the installer ends with in PowerShell as administrator. That command
+lets in Atlas's engine alone, on networks Windows counts as private or work ones
+(Tailscale's counts as private). An update can move Atlas to a new Python, which
+Windows asks about again: run the command that update printed. `-NoListen` and
+`-Uninstall` print the command that takes it back.
 
 The code holds the address and the key to your Atlas. Paste it only in your own
 Atlas app, and share it with no one. Over plain http, the key and everything

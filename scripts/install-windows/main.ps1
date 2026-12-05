@@ -56,7 +56,7 @@ function Show-NextSteps {
     Say-Next "The Atlas app for Windows isn't out yet. Once you have it, it connects to this engine with no sign-in.$elsewhere"
   }
   if ($script:AppElsewhere) {
-    Say-Next "Your profile was kept as it was, so the app doesn't connect to this engine yet. To connect it, run in PowerShell: `$env:ATLAS_HOME='$($script:AtlasHome)'; & '$($script:Atlas)' setup --address http://127.0.0.1:$port (a token from before stops working)."
+    Say-Next "Your profile was kept as it was, so the app doesn't connect to this engine yet. To connect it, run in PowerShell: `$env:ATLAS_HOME=$(Get-Quoted $script:AtlasHome); & $(Get-Quoted $script:Atlas) setup --address http://127.0.0.1:$port (a token from before stops working)."
   }
   if ($script:AtlasHome -ne "$env:USERPROFILE\.atlas") {
     Say-Next "Your data is in $($script:AtlasHome), so start the app with ATLAS_HOME=$($script:AtlasHome) for it to find this engine."
@@ -70,39 +70,53 @@ function Show-NextSteps {
   Say-Next "Run this command again any time to update Atlas; your data stays."
 }
 
-# The administrator's command that lets other computers reach the engine through Windows Firewall.
-# The engine's first listen on every address makes Windows ask whether Python may use the network,
-# and until someone answers Allow it blocks that Python with rules of its own, which win over any
-# rule that allows (seen on the test PC, 2026-12-05). So the command removes those for the
-# install's programs, then lets the engine's port in.
+function Get-Quoted([string]$Text) { return "'" + $Text.Replace("'", "''") + "'" }
+
+# The Python the engine runs on, which its environment names; a Python update moves it.
+function Get-EnginePython {
+  $config = Get-Content -LiteralPath "$($script:Code)\.venv\pyvenv.cfg" | Where-Object { $_ -match '^home\s*=' }
+  return (($config -split "=", 2)[1].Trim()) + "\python.exe"
+}
+
+# The administrator's commands for Windows Firewall, which this installer has no rights to change:
+# letting other computers reach the engine, and taking that back. Why the first removes Windows's
+# own blocks, and why the rule allows private and work networks alone, is in
+# docs/adr/2026-12-05-the-app-connects-to-atlas-on-another-computer-by-a-connect-code.md.
 function Get-FirewallCommand {
-  return "Get-NetFirewallApplicationFilter | Where-Object Program -like '$($script:InstallDir)\*' | " +
+  $rule = Get-Quoted (Get-TaskName "engine")
+  $programs = Get-Quoted ([WildcardPattern]::Escape($script:InstallDir) + "\*")
+  return "Get-NetFirewallApplicationFilter | Where-Object Program -like $programs | " +
     "Get-NetFirewallRule | Where-Object Action -eq Block | Remove-NetFirewallRule; " +
-    "New-NetFirewallRule -DisplayName 'Atlas engine' -Direction Inbound -Protocol TCP -LocalPort $($script:Port) -Action Allow"
+    "Remove-NetFirewallRule -Name $rule -ErrorAction SilentlyContinue; " +
+    "New-NetFirewallRule -Name $rule -DisplayName $rule -Direction Inbound -Program $(Get-Quoted (Get-EnginePython)) " +
+    "-Protocol TCP -LocalPort $($script:Port) -Profile Private,Domain -Action Allow"
+}
+
+function Get-FirewallRemoval { return "Remove-NetFirewallRule -Name $(Get-Quoted (Get-TaskName "engine"))" }
+
+function Say-FirewallRemoval {
+  Say-Next "If an administrator let other computers reach this engine through Windows Firewall, take that back by running this in PowerShell as administrator: $(Get-FirewallRemoval)"
 }
 
 # With -Listen, the connect code the Atlas app on another computer takes (atlas connect). It is the
 # key to this Atlas, so it goes to the terminal alone, never to install.log; a program reading
-# -Machine lines is given the command instead. This installer has no administrator rights, so
-# Windows Firewall's answer is the user's (Get-FirewallCommand).
+# -Machine lines is given the command instead. Every run with -Listen ends with the firewall
+# command, as an update can move the Python it names.
 function Show-ConnectCode {
   if (-not $script:Listen) { return }
   $port = $script:Port
   $reached = "http://$($script:Listen):$port"
-  $how = "& '$($script:Atlas)' connect --address $reached"
-  if ($script:AtlasHome -ne "$env:USERPROFILE\.atlas") { $how = "`$env:ATLAS_HOME='$($script:AtlasHome)'; $how" }
+  $how = "& $(Get-Quoted $script:Atlas) connect --address $reached"
+  if ($script:AtlasHome -ne "$env:USERPROFILE\.atlas") { $how = "`$env:ATLAS_HOME=$(Get-Quoted $script:AtlasHome); $how" }
   if ($script:Machine) {
     Say-Next "For the Atlas app on another computer, run in PowerShell: $how and paste its code in that app."
-    return
-  }
-  Write-Host ""
-  $said = Invoke-Atlas @("connect", "--address", $reached) -Secret
-  if ($said.Code -eq 0) {
-    Write-Host $said.Out.TrimEnd()
-    Write-Host "Windows Firewall keeps other computers out until an administrator lets them in: press Allow where Windows asks about Python, or run this in PowerShell as administrator: $(Get-FirewallCommand)"
   } else {
-    Say-Next "The connect code for your other computers waits until the app on this computer connects to this engine. Then run in PowerShell: $how"
+    Write-Host ""
+    $said = Invoke-Atlas @("connect", "--address", $reached) -Secret
+    if ($said.Code -eq 0) { Write-Host $said.Out.TrimEnd() }
+    else { Say-Next "The connect code for your other computers waits until the app on this computer connects to this engine. Then run in PowerShell: $how" }
   }
+  Say-Next "Windows Firewall keeps other computers out until an administrator lets them in: press Allow where Windows asks about Python, or run this in PowerShell as administrator: $(Get-FirewallCommand)"
 }
 
 function Install-Atlas {
@@ -156,6 +170,7 @@ function Install-Atlas {
   }
   Show-NextSteps
   Show-ConnectCode
+  if ($script:ListenGiven -eq "no") { Say-FirewallRemoval }
   Release-Lock
   if ($script:ChromeFailed) { Exit-ChromeFailed }
   if ($script:Machine) { Write-Line "done`thttp://127.0.0.1:$($script:Port)" }
@@ -165,6 +180,7 @@ function Install-Atlas {
 function Uninstall-Atlas {
   Test-System
   $dir = $script:InstallDir
+  Read-Settings
   Say-Step service "Stopping the engine and removing its tasks"
   foreach ($service in @("engine", "chrome")) {
     if (Test-Task $service) {
@@ -197,6 +213,7 @@ function Uninstall-Atlas {
   } elseif (Test-Path $home_) {
     Say-Note "Your data stays in $home_. Run with -Uninstall -RemoveData to delete it."
   }
+  if ($script:SavedListen) { Say-FirewallRemoval }
   if ($script:Machine) { Write-Line "done`tuninstalled" }
   Stop-Install 0
 }

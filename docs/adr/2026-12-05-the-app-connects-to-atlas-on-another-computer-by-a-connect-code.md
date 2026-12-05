@@ -87,8 +87,14 @@ SSH, Cloud) and never asks at first launch.
 - **Windows Firewall stands between a PC's engine and other computers.** The engine's first listen
   on every address makes Windows ask whether Python may use the network, and until someone
   presses Allow it blocks that Python with rules that win over any allow rule. The installer has no
-  administrator rights to answer, so with `-Listen` it ends with the administrator's command that
-  removes those blocks for the install's programs and lets the engine's port in.
+  administrator rights to answer, so every run with `-Listen` ends with the administrator's command
+  (with `-Machine` too, and when the code has to wait). It removes those blocks for the install's
+  programs, then replaces the rule named for the engine's task with one that lets in the engine's
+  Python on its port. That Python's path changes when an update moves Atlas to a new Python patch,
+  so each run prints the command for the current one. The rule covers private and domain networks,
+  not public ones: on a café's Wi-Fi the engine stays out of reach, and Tailscale marks its
+  network private. `-NoListen`, and `-Uninstall` of an install that listened, print the command
+  that removes the rule.
 - **Not proven yet:** two real computers over a real network or Tailscale (the proof used a second
   engine in one container, and a Windows PC in a VM reached through its host's NAT), a Mac's own
   computer name on `/health`, and install.sh's `--listen` with a real service.
