@@ -701,10 +701,11 @@ async def _compress(
 
 async def _call(run: RunContext, *, grace: bool) -> AsyncIterator[StreamPart | CorrectionTaken]:
     """Take in the corrections waiting, then stream the model call that reads them. The slim
-    prompt lists no skills, so its chat isn't sent the list as changed: about 20,000 tokens."""
+    prompt lists no skills, so a session built with it isn't sent the list as changed: about
+    20,000 tokens."""
     run.skill_note = (
         ""
-        if frozen_prompt.prompt_size(run.connection, run.tool_context.run.kind) == "slim"
+        if frozen_prompt.frozen_size(run.connection, run.session_id) == "slim"
         else await skill_context_prompt(
             replace(
                 run.tool_context,

@@ -156,6 +156,11 @@ def prompt_version(size: PromptSize = "full") -> str:
     return "+".join([fingerprint(), *sorted(token_trials()), *users_coding_agents_on(), *slim])
 
 
+def size_built(version: str | None) -> PromptSize:
+    """The prompt size a session's stored `version` (`prompt_version`) was built with."""
+    return "slim" if version is not None and "slim" in version.split("+") else "full"
+
+
 def build_system_prompt(
     *,
     kind: RunKind,

@@ -11,7 +11,13 @@ from zoneinfo import ZoneInfo
 
 from atlas.config import has_cloud_computer, rep_timezone
 from atlas.harness.chat_instructions import chat_facts
-from atlas.harness.prompt import Surface, Trigger, build_system_prompt, prompt_version
+from atlas.harness.prompt import (
+    Surface,
+    Trigger,
+    build_system_prompt,
+    prompt_version,
+    size_built,
+)
 from atlas.model_providers import PromptSize
 from atlas.store import model_keys, task_folders, tasks
 from atlas.store.frozen_prompts import (
@@ -66,6 +72,14 @@ def prompt_size(database: sqlite3.Connection, kind: RunKind) -> PromptSize:
     """The prompt a session of `kind` is built with: the user's chat's follows the model its calls
     go out on (`model_keys.prompt_size`); every other kind's is the full one."""
     return model_keys.prompt_size(database) if kind.users_chat else "full"
+
+
+def frozen_size(database: sqlite3.Connection, session_id: str) -> PromptSize:
+    """The prompt the session's frozen prompt was built with, as its stored prompt version says
+    (`prompt.size_built`): a provider saved or removed since doesn't change it until the session
+    is built again at its next run."""
+    session = find_session(database, session_id)
+    return size_built(session.prompt_version if session else None)
 
 
 def _sent(
