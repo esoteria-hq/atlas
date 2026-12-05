@@ -114,9 +114,9 @@ def test_each_connector_guide_is_listed_with_a_connector_atlas_knows() -> None:
 # hosted apps' guides linked their vendor's GitHub organisation, AirOps took the id `airops`, and
 # the guides called a vendor's own skills and workflows that instead of "recovered", and the hosted
 # apps' guides stopped pointing at a private evidence file, before the repository went public;
-# using-google says Drive shows Atlas only the files it made,
+# using-google says Atlas may see only the files it made in Drive,
 # docs/adr/2026-12-04-google-drive-is-the-files-atlas-makes-and-atlas-leaves-google-chat.md).
-GUIDE_VERSIONS = "abd6a255e02f93e8a2fd0f7f48274b343ddde9144b0356687c80427f4c710493"
+GUIDE_VERSIONS = "cb4801460e8d08e8ed428fd8f62b8e0d9d0bfd9b191bd49673c2ba9dd3bff9d9"
 
 
 def test_no_connector_guide_package_changed() -> None:

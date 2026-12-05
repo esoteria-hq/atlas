@@ -61,7 +61,7 @@ timezone.
 time"); otherwise null, and the routine follows the user's own zone wherever they are.
 - event: for work that starts when something changes, {source, connection_id, resource, \
 event_kinds, sent_by, about}: the app (mail.changed, slack.thread, linear.issue, google.calendar, \
-google.drive (only the files Atlas made in the user's Drive), graph.mail, graph.calendar, \
+google.drive (in Google Drive, Atlas may see only the files it made), graph.mail, graph.calendar, \
 graph.drive, graph.teams, or custom.webhook for a webhook the user sets up), the id from \
 connections it comes through (null for custom.webhook), the exact item when the sentence names \
 one (a thread, channel, calendar, file or folder), else null, and the kinds of change ([] for \

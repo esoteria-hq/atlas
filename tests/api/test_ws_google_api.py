@@ -382,7 +382,7 @@ def test_a_comment_on_a_file_atlas_didnt_make_is_refused_before_any_card(
     )
 
     assert result["error"] == (
-        "Atlas can't comment in this document: Google lets it comment only on the files it made."
+        "Atlas can't comment in this document: it comments only on the files it made."
         " Answer the person who commented by email or Slack, as a draft, or tell the user."
     )
     assert "approval.request" not in [e["type"] for e in events]

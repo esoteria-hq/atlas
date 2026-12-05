@@ -33,7 +33,7 @@ Files a tool reads or carries: a file the user sent, a file's words, connected d
   `pages`, reads as `file_text.text_of` gives it.
 
 - `files.py`: `SearchConnectedFiles` (Drive's search, every account, newest first; Google's
-  Drive shows Atlas only the files it made (`drive.file`), and a search of an account that
+  Drive may show Atlas only the files it made (`drive.file`), and a search of an account that
   granted no more says so in its message, pointing to a Doc, Sheet or Slides file's link; Drive
   matches `name` only from the start of a word of the name, which its description tells the
   model, pointing it to `words` for a part inside one; OneDrive's is Microsoft Search with the

@@ -71,7 +71,7 @@ _MADE_ONLY = {
     "drive.replies.update": "fileId",
 }
 COMMENT_REFUSAL = (
-    "Atlas can't comment in this document: Google lets it comment only on the files it made."
+    "Atlas can't comment in this document: it comments only on the files it made."
     " Answer the person who commented by email or Slack, as a draft, or tell the user."
 )
 # Edits that address positions, which move whenever the file changes: each must name the
@@ -109,12 +109,13 @@ UNGUARDED = (
 # What the model needs to know to edit each app's files, sent with the methods search finds.
 NOTES = {
     "drive": (
-        "In Drive, Google shows Atlas only the files it made: listing, reading, renaming, moving"
+        "In Drive, Atlas may see only the files it made: then listing, reading, renaming, moving"
         " or sharing another file is refused by Google (404), and Atlas refuses a comment or reply"
-        " on one. Any Google Doc, Sheet or Slides file the user names by its link is read and"
-        " edited with the docs, sheets or slides methods; another of the user's files, ask them to"
-        " send it in the chat; to share or move one, ask the user to do it; to answer a comment"
-        " on it, answer the person who commented by email or Slack, as a draft."
+        " on any file it didn't make. Any Google Doc, Sheet or Slides file the user names by its"
+        " link is read and edited with the docs, sheets or slides methods; another of the user's"
+        " files Drive won't show, ask them to send it in the chat; to share or move one, ask the"
+        " user to do it; to answer a comment on it, answer the person who commented by email or"
+        " Slack, as a draft."
     ),
     "docs": (
         "Read with docs.documents.get and fields, such as 'revisionId,body.content(startIndex,"
