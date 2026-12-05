@@ -128,17 +128,17 @@ def busy(response: httpx.Response) -> bool:
 
 def provider_error(provider: str, response: httpx.Response) -> ProviderError:
     """The error a refused `response` from `provider` ("Google", "Microsoft") stands for."""
-    status, reasons = response.status_code, _reasons(response)
+    status, given = response.status_code, reasons(response)
     if status == 401:
         return ProviderError("token_refused", f"{provider} no longer accepts Atlas's sign-in.")
-    if busy(response) or reasons & {"rateLimitExceeded", "userRateLimitExceeded"}:
+    if busy(response) or given & {"rateLimitExceeded", "userRateLimitExceeded"}:
         return ProviderError(
             "rate_limited",
             f"{provider} says Atlas is asking too often.",
             retry_after=retry_after(response),
             status=status,
         )
-    if status == 403 and reasons & {
+    if status == 403 and given & {
         "insufficientPermissions",
         "ACCESS_TOKEN_SCOPE_INSUFFICIENT",
         "ErrorAccessDenied",
@@ -148,7 +148,7 @@ def provider_error(provider: str, response: httpx.Response) -> ProviderError:
         return ProviderError("not_allowed", f"The user didn't allow Atlas this in {provider}.")
     # Drive's refusal of a file `drive.file` doesn't cover, which it hides as it does with a 404
     # (https://developers.google.com/workspace/drive/api/guides/handle-errors).
-    if status == 404 or status == 403 and "appNotAuthorizedToFile" in reasons:
+    if status == 404 or status == 403 and "appNotAuthorizedToFile" in given:
         return ProviderError("not_found", f"{provider} has no such item.")
     return ProviderError("failed", f"{provider} answered with an error ({status}).", status=status)
 
@@ -161,7 +161,7 @@ def provider_refusal(provider: str, response: httpx.Response) -> ProviderError:
     return error
 
 
-def _reasons(response: httpx.Response) -> set[str]:
+def reasons(response: httpx.Response) -> set[str]:
     """The reason codes in an error body, Google's (`errors[].reason`, `details[].reason`) and
     Microsoft's alike; empty when there are none."""
     try:

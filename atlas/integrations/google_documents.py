@@ -8,7 +8,7 @@ from typing import Any, cast
 
 import httpx
 
-from atlas.integrations.errors import ProviderError, provider_error
+from atlas.integrations.errors import ProviderError, provider_refusal, reasons
 from atlas.integrations.file_types import FileItem
 from atlas.integrations.google_drive import GOOGLE_DOC, GOOGLE_SHEET, GOOGLE_SLIDES
 from atlas.integrations.url_parts import segment
@@ -85,15 +85,21 @@ async def slides_text(http: httpx.AsyncClient, access_token: str, deck_id: str) 
 
 async def _read(http: httpx.AsyncClient, access_token: str, url: str, params: Json) -> Json | None:
     """The app's answer; None when it has no such file, or one of another app's kind (400) or one
-    the user can't see (403)."""
+    the user can't see (a 403 giving no reason). A 403 that gives one, such as the API being off
+    for the Google Cloud app Atlas signs in with, is an error in Google's words."""
     bearer = {"Authorization": f"Bearer {access_token}"}
     response = await http.get(url, params=params, headers=bearer)
-    if response.is_error:
-        error = provider_error("Google", response)
-        if error.kind == "not_found" or (error.kind == "failed" and error.status in (400, 403)):
+    if not response.is_error:
+        return cast(Json, response.json())
+    error = provider_refusal("Google", response)
+    if error.kind == "not_found" or error.kind == "failed" and error.status == 400:
+        return None
+    if error.kind == "failed" and error.status == 403:
+        if not reasons(response):
             return None
-        raise error
-    return cast(Json, response.json())
+        said = f": {error.said}" if error.said else "."
+        raise ProviderError("failed", f"Google refused Atlas this file (403){said}", status=403)
+    raise error
 
 
 def _tabs(tabs: list[Json]) -> list[tuple[str, str]]:
