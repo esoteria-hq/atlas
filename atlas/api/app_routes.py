@@ -1,11 +1,14 @@
 """The routes the engine's app serves besides its chat socket: the desktop's HTTP routes, the
 sources' event callbacks, and a Mac's traffic line (`create_app` adds them)."""
 
+import socket
+import subprocess
+import sys
 from collections.abc import Awaitable, Callable
 
 from fastapi import FastAPI
 
-from atlas import __version__
+from atlas import __version__, paths
 from atlas.api import (
     custom_webhook_events,
     github_events,
@@ -101,6 +104,7 @@ def _health(loops: BackgroundLoops) -> Callable[[], Awaitable[Health]]:
     """GET /health: 200 whenever the token is good (the desktop and the server read any other
     status as signed out or unreachable); `ok` says whether every background loop is going. On
     the event loop, where the loops change."""
+    computer = _computer_name()
 
     async def health() -> Health:
         each = loops.health()
@@ -109,6 +113,27 @@ def _health(loops: BackgroundLoops) -> Callable[[], Awaitable[Health]]:
             version=__version__,
             build=release_build(),
             loops=each,
+            computer=computer,
         )
 
     return health
+
+
+def _computer_name() -> str:
+    """The name of the computer the engine runs on as its user knows it: a Mac's own name (System
+    Settings › General › About), else its host name without the network's `.local`."""
+    if sys.platform == "darwin":
+        try:
+            named = subprocess.run(
+                ["/usr/sbin/scutil", "--get", "ComputerName"],
+                capture_output=True,
+                text=True,
+                timeout=5,
+                env=paths.program_environment(),
+                check=False,
+            ).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            named = ""
+        if named:
+            return named
+    return socket.gethostname().removesuffix(".local")
