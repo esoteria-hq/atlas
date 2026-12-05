@@ -1,9 +1,7 @@
-// What became of the rule a draft's Send carried (Allow these recipients), or of the person a
-// text's Always allow carried: said under the whole card once its send settled (`CardAfter`).
+// What became of the rule a draft's Send carried, or the person a text's Always allow carried.
 import type { ApprovalCard } from "../../../contract/generated";
 
-/** What became of the rule or the person once the send settled; null while it goes, or when it
- * carried neither. */
+/** Null while the send goes, or when the card carried neither. */
 export function ruleAfterSend(
   card: Partial<Pick<ApprovalCard, "allowed_recipient_outcome" | "draft_rule_outcome">>,
 ): string | null {

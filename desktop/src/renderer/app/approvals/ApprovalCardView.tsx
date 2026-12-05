@@ -1,13 +1,4 @@
-// Approval cards share their content, edits, version-bound decisions and settled receipts across
-// their allowed surfaces, in the one card layout: the app they act in on the top line, the
-// engine's title (a question on a card holding one action) with the summary under it, the exact
-// request under Details, the user's own Ask first rule that paused it in a rule box with Edit
-// rule, and its risk (else why it always asks) as the one caption under the card. An email, a Slack
-// message or a text is edited in place while it waits (`in-place.tsx`), its "always"-type choices in
-// the Needs approval menu left of its keys (`NeedsApprovalMenu.tsx`); an email can be sent or saved
-// to Drafts with the fields and files shown. In a chat a settled card shrinks to its settled line
-// (`settles`), Open in its app (or an expired card's Always allow next time) on the line and the
-// card a toggle away.
+// An approval card's view in the one card layout: its head, body, keys and settled receipt.
 import {
   createContext,
   type MouseEvent,
@@ -85,39 +76,26 @@ export type Decide = (
   expectedRevision?: number,
   decisionId?: string,
   draft?: DraftSubmission,
-  /** A draft's Send carrying Allow these recipients (`allow_recipients`). */
   allowRecipients?: boolean,
-  /** A spoken decide's V7 fields (`lit`, `confirm_id`; Q-R3). */
   spoken?: SpokenDecide,
 ) => void;
 
-/** How a card sends the rep's decision; the view showing the transcript provides it. */
+/** How a card sends the user's decision; the view showing the transcript provides it. */
 export const DecideContext = createContext<Decide>(() => undefined);
 
 interface ApprovalCardViewProps {
   part: CardPart;
   compact?: boolean;
-  /** What it's worth, when the work reaches a deal; the card's own when not given. */
   worth?: Worth;
-  /** Showing it makes it "this" (a card Atlas just made in a chat). */
   aimOnShow?: boolean;
-  /** Where the work that prepared it came from, outside a chat (a routine, an app item). */
   from?: CardFrom | null;
-  /** One of a list the arrows walk (`use-roving-list.ts`): the card itself takes focus. */
   roving?: boolean;
-  /** In a chat: once settled it shrinks to its settled line (GLOSSARY: Settled line). */
   settles?: boolean;
-  /** A card group's open letter (R175): its line above is its head. */
   letter?: boolean;
 }
 
-/** A card with an editor of its own is editable as it stands: a click on a waiting card's words
- * opens its editor there, the field clicked (a line's label, `data-field`) taking the focus,
- * when the card can be edited (`can`). A click on a key, a link or a file's ✕ inside it, or one
- * that selects words, doesn't. */
 function useEditAt(can: boolean, editing: boolean, edit: () => void) {
   const fields = useRef<HTMLFieldSetElement>(null);
-  // The field clicked, focused once its editor is open.
   const focusOn = useRef<string | null>(null);
   useEffect(() => {
     if (!editing || focusOn.current === null) return;
@@ -156,12 +134,9 @@ export function ApprovalCardView({
   const needsClick = useStore($needsClick) === card.id && waiting;
   useShownCard(card, waiting && aimOnShow);
   return (
-    // Only the card Atlas would act on is lit: light says "this one".
     <CardFrame
       id={card.id}
-      // Called by the title it prints (R120, D-b2); the engine's summary is said after it.
       label={titleOf(card)}
-      // A question waiting (Q-R5): what to do now, said instead.
       description={asking ? "Say yes" : card.summary}
       lit={waiting && shown.lit}
       book={bookOf(shown.money)}
@@ -187,21 +162,17 @@ export function ApprovalCardView({
       <ApprovalHead
         card={card}
         from={from}
-        // A purchase's body says its own status as it changes ("Allowed in Link: paying…").
         tag={cardPill({
           card,
           state,
           money: shown.money,
           announce: !outcome && card.kind !== "finance.buy",
         })}
-        // A settled line's detail already says why it failed: the card opened under it doesn't
-        // say it again.
         state={outcome && state ? { ...state, reason: null } : state}
         letter={letter}
         reminder={reminder}
       />
       {waiting && (!editing || inPlace) && <ChangedInRevision changed={card.changed_in_revision} />}
-      {/* Where its figure comes from, first under its Details (R131); a chat's card shows none. */}
       {card.place !== "chat" && <FigureSource of={shown.money} />}
       <CardBody
         card={card}
@@ -219,7 +190,6 @@ export function ApprovalCardView({
         <AddingRecipients rule={recipients.rule} />
       )}
       {waiting && card.charge && card.kind !== "finance.buy" && !card.spend && (
-        // A purchase's face names its shop, amount and card already, and a cost card its credits.
         <ChargeShown charge={card.charge} />
       )}
       {waiting && voice.newer && !deciding && (
@@ -263,9 +233,6 @@ export function ApprovalCardView({
   );
 }
 
-/** The pill at the right of the card's top line: its state once the user has done their part,
- * once it went or failed with its worth after a dot (off a chat); while it waits, its Grow/Save/Answer tag, except in a chat,
- * where a card carries no worth and so shows no pill. */
 function cardPill({
   card,
   state,
@@ -275,13 +242,11 @@ function cardPill({
   card: ApprovalCard;
   state: CardState | null;
   money: CategoryOf;
-  /** Said as it changes, unless the settled line above already says it. */
   announce: boolean;
 }): ReactNode {
   const inChat = card.place === "chat";
   if (state)
     return (
-      // Said as it changes: "Sending…", then "Sent" or "Didn't send".
       <span role={announce ? "status" : undefined} className="flex flex-none">
         <CardStatePill state={state} worth={inChat ? null : pillWorth(money)} />
       </span>
@@ -289,28 +254,19 @@ function cardPill({
   return inChat ? null : <CategoryTag {...money} />;
 }
 
-/** The card as the user sees it now (their voice's revision of it, its review problem as it
- * stands), with what it is doing and the decisions its keys send. */
 function useApprovalCard(part: CardPart, given: Worth | undefined, from?: CardFrom | null) {
   const onDecide = useContext(DecideContext);
   const { card: currentCard, deciding } = part;
-  // The user's unsent edits as the card's keys would send them, which a change in words carries.
   const editsNow = useRef<() => CardEdits | undefined>(() => undefined);
   const voice = useCardVoice(currentCard, onDecide, editsNow);
   const card = { ...voice.reviewedCard, review_problem: currentCard.review_problem };
   const worth = given ?? worthOf(card);
   const { editing, setEditing, spoken } = voice;
-  // Set aside with Not now, it waits again only in the morning.
   const waiting = card.status === "pending" && !setAside(card);
-  // While the user has edits in it, the engine holds it as theirs: no newer reply replaces it.
   useEditingHold(card.id, waiting && voice.edited);
-  // Its yes failed with nothing gone: a stuck card until the user tries again or dismisses it.
   const stuck = card.status === "failed" && !!card.stuck;
-  // The card a spoken "approve" acts on: it alone wears the dot light and says what to say.
   const lit = useLitCard() === card.id;
-  // Link asks the user itself, so its purchase is cancelled here, never approved.
   const inLink = card.kind === "finance.buy" && card.purchase?.provider === "link";
-  // Its files, and the edit of them its yes sends once the user took some off.
   const { off, kept: filesKept } = filesNow(card, voice, deciding || !!spoken);
   const money = {
     financial: card.financial,
@@ -319,12 +275,9 @@ function useApprovalCard(part: CardPart, given: Worth | undefined, from?: CardFr
     category: card.category,
   };
   const face = faceOf(card, off);
-  // An email, a Slack message or a text is edited in place while it waits: its fields are inputs,
-  // and its keys send what they say (`in-place.tsx`).
   const inPlace = waiting && !!face?.inPlace;
   const placed = useInPlace((edited) => {
     if (edited && !editing) setEditing(true);
-    // Every change taken back: nothing of theirs is left to keep but the files they took off.
     if (!edited && editing) {
       if (voice.takenOff.length === 0) voice.discardDraft();
       setEditing(false);
@@ -334,7 +287,6 @@ function useApprovalCard(part: CardPart, given: Worth | undefined, from?: CardFr
     editsNow.current = () => ({ ...(inPlace ? placed.edits() : {}), ...filesKept });
   });
   const recipients = useRecipientsChoice(card, inPlace ? (placed.draft?.edits ?? {}) : {});
-  /** A pressed decision on the card as it stands, nothing riding with it. */
   const decide = (decision: ApprovalDecision) =>
     onDecide(card.id, decision, "pressed", undefined, card.content_revision ?? 1);
   const send = () =>
@@ -367,7 +319,6 @@ function useApprovalCard(part: CardPart, given: Worth | undefined, from?: CardFr
     inLink,
     money,
     face,
-    /** Its fields as inputs while it waits, else null. */
     inPlace: inPlace ? placed : null,
     filesKept,
     recipients,
@@ -377,8 +328,6 @@ function useApprovalCard(part: CardPart, given: Worth | undefined, from?: CardFr
   };
 }
 
-/** Showing a card Atlas just made in a chat makes it "this" (`aimNow`); on screen, a card Atlas's
- * own work prepared acknowledges that work's notices. */
 function useShownCard(card: ApprovalCard, aimNow: boolean) {
   useEffect(() => {
     if (aimNow) aim(card.id);
@@ -387,10 +336,6 @@ function useShownCard(card: ApprovalCard, aimNow: boolean) {
   useEffect(() => (owner ? displayExecution(owner) : undefined), [owner]);
 }
 
-/** Allow these recipients, chosen in a draft's menu, which rides with its Send: whether it is
- * chosen, the sentence it will save for the recipients typed (`edits`; the engine's, never worded
- * here), and why typed recipients can't be allowed (no one, or past the floor: the menu falls back
- * to Needs approval and says why, in the engine's words). */
 function useRecipientsChoice(card: ApprovalCard, edits: CardEdits) {
   const [chosen, choose] = useState(false);
   const allowChosen = chosen && hasApprovalMenu(card) && offersRecipients(card);
@@ -404,8 +349,6 @@ type RecipientsChoice = ReturnType<typeof useRecipientsChoice>;
 type InPlace = ReturnType<typeof useInPlace>;
 type Voice = ReturnType<typeof useCardVoice>;
 
-/** A settled card's keys on its line: Open in its app, and an expired card's Always allow next
- * time. */
 function SettledKeys({
   card,
   deciding,
@@ -425,9 +368,6 @@ function SettledKeys({
   );
 }
 
-/** What the card says: its fields as inputs while an email, a Slack message or a text waits
- * (`inPlace`), its own editor once the user opens it, else its face, a click on whose words opens
- * that editor there. */
 function CardBody({
   card,
   face,
@@ -493,7 +433,6 @@ function CardBody({
           })
         ) : (
           <div onClick={editAt} className={editAt ? "cursor-text" : undefined}>
-            {/* A face showing nothing (a Mac app card) says it all in its head. */}
             {face ? face.shown : <RequestShown card={card} />}
           </div>
         )}
@@ -502,9 +441,6 @@ function CardBody({
   );
 }
 
-/** A waiting card's keys: an Auto Review card's own, else every card's (`CardKeys`) once the
- * user isn't editing it in its own editor and its voice has settled, a draft's Needs approval menu
- * (or a Mac app card's note that Allow lasts the request) left of them. */
 function WaitingKeys({
   card,
   face,
@@ -531,8 +467,6 @@ function WaitingKeys({
   onSaveDraft: () => void;
 }) {
   const myself = useSendItMyself(card.id, () => decide("do_it_myself"));
-  // R96: nothing can be allowed for an app Atlas is locked out of: a draft whose connection is lost
-  // draws no Needs approval menu until the connection is back.
   const locked = useWaitsOn(card) !== null;
   if (card.kind === "auto_review.action" && card.auto_review)
     return (
@@ -576,8 +510,6 @@ function WaitingKeys({
   );
 }
 
-/** A card set aside with Not now (Bring it back now), or one whose yes failed with nothing gone:
- * a stuck card until the user tries again or dismisses it. */
 function AsideOrStuckKeys({
   card,
   deciding,
@@ -608,7 +540,6 @@ function AsideOrStuckKeys({
   );
 }
 
-/** A spend whose passkey isn't added yet: add it, and the decision it waited for goes. */
 function PasskeyBar({
   card,
   enrollment,
@@ -634,9 +565,6 @@ function PasskeyBar({
   );
 }
 
-/** What became of the user's unsent edits: edits this computer couldn't keep, and those kept once
- * the card no longer waits. While it waits they stay in its fields, a newer version asking which
- * to keep (`NewVersion`). */
 function DraftProblems({ card }: { card: ApprovalCard }) {
   const draftSaveProblem = useDraftSaveProblem(card.id);
   return (
@@ -652,8 +580,6 @@ function DraftProblems({ card }: { card: ApprovalCard }) {
   );
 }
 
-/** What the user's voice is doing with the card: Atlas rewriting it (with Undo), and a change
- * asked in words. */
 function VoiceBars({
   voice,
   waiting,
@@ -681,8 +607,6 @@ function VoiceBars({
   );
 }
 
-/** Why a yes doesn't go yet: a spoken one on a click-only card (or a Link purchase, which Link
- * asks for), one while the rep edits or Atlas rewrites, or a cost past the balance. */
 function WhyNotYet({
   card,
   question,
@@ -692,7 +616,6 @@ function WhyNotYet({
   inLink,
 }: {
   card: ApprovalCard;
-  /** The engine's question before a first spoken yes goes (V7, Q-R5), in this line's slot. */
   question: string | null;
   refused: boolean;
   midChange: boolean;

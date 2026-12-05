@@ -1,14 +1,10 @@
-// A draft card's address line (To, Cc, Bcc): its addresses as one line, comma-separated, and, as
-// the user types a name or an address into it, the people in their Rolodex it could be (Atlas
-// fills the Rolodex from their mail and CRM), to pick with a click, or the arrow keys and Return.
+// A draft card's address line (To, Cc, Bcc), suggesting people from the Rolodex as the user types.
 import { type KeyboardEvent, useId, useState } from "react";
 import { type RolodexPageEntry, useRolodexFind } from "../../api/rolodex-pages";
 import { cn } from "../../lib/utils";
 import { FIELD } from "./card-parts";
 import { CHANGED } from "./in-place";
 
-// How many people the list shows, how many pages it asks for (the search also finds companies
-// and pages that only mention the words), and how many letters ask for them.
 const MOST = 5;
 const ASKED = 20;
 const LETTERS = 2;
@@ -18,10 +14,8 @@ interface Suggested {
   address: string;
 }
 
-/** What the user is typing on `line`: the words after its last comma. */
 const typing = (line: string) => line.slice(line.lastIndexOf(",") + 1).trim();
 
-/** Each address already on `line`, lower-cased: "Taylor Kim <taylor@monk.com>" is taylor@monk.com. */
 const onLine = (line: string) =>
   new Set(
     line
@@ -30,13 +24,9 @@ const onLine = (line: string) =>
       .filter(Boolean),
   );
 
-/** How a picked person goes on the line: "Name <address>", or the address alone when the name
- * would break the line apart. */
 const written = ({ name, address }: Suggested) =>
   name && name !== address && !/[,<>"]/.test(name) ? `${name} <${address}>` : address;
 
-/** The people among `pages` to suggest for `line`: each address a person's page holds, but those
- * already on it and anyone the user left out. */
 function suggestionsFor(pages: readonly RolodexPageEntry[], line: string): Suggested[] {
   const on = onLine(line);
   return pages
@@ -46,8 +36,6 @@ function suggestionsFor(pages: readonly RolodexPageEntry[], line: string): Sugge
     .slice(0, MOST);
 }
 
-/** A labelled address line of an in-place draft, marked when the newest revision changed it,
- * suggesting people from the Rolodex while the user types in it. */
 export function AddressField({
   label,
   value,
@@ -64,7 +52,6 @@ export function AddressField({
   const id = useId();
   const note = useId();
   const list = useId();
-  // Suggestions show only while the user is typing here: never for the addresses Atlas wrote.
   const [asking, setAsking] = useState(false);
   const [at, setAt] = useState(0);
   const words = asking ? typing(value) : "";

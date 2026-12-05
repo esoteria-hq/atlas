@@ -1,8 +1,5 @@
-// A calendar card's body: the change exactly as it would be made and who would be told (past a few
-// guests, as the one line a meeting's page gives them, everyone under See all), and the
-// fields the user may change. Every time names its zone: the user's time zone the card was
-// proposed in, and beside it another zone the change concerns (docs/adr/
-// 2026-10-12-the-reps-clock-follows-their-computer.md).
+// A calendar card's body: the change as it would be made, who is told, and the user's fields.
+// Every time names its zone (docs/adr/2026-10-12-the-reps-clock-follows-their-computer.md).
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { useDraftFields } from "../../store/card-drafts";
 import { Icon } from "../../components/icon";
@@ -34,8 +31,6 @@ function heading(change: CalendarChange): string {
 
 const DAY: Intl.DateTimeFormatOptions = { weekday: "short", month: "short", day: "numeric" };
 
-/** A moment on the clock of `zone` (this computer's when "" or a zone it doesn't know): its day
- * ("Mon, Nov 2"), its time ("9:15 am") and the zone's short name ("EST", else "GMT+5:30"). */
 function onClock(moment: Date, zone: string): { day: string; clock: string; zone: string } {
   let options: Intl.DateTimeFormatOptions = zone ? { timeZone: zone } : {};
   try {
@@ -59,8 +54,6 @@ function onClock(moment: Date, zone: string): { day: string; clock: string; zone
   };
 }
 
-/** "Mon, Nov 2, 9:15 am to 9:45 am EST" on the clock of `zone`, with the end's day when it ends
- * on another; without the start's day when `day` is false. */
 function span(from: Date, to: Date, zone: string, day = true): string {
   const a = onClock(from, zone);
   const begins = day ? `${a.day}, ${a.clock}` : a.clock;
@@ -69,10 +62,6 @@ function span(from: Date, to: Date, zone: string, day = true): string {
   return `${begins} to ${b.day === a.day ? b.clock : `${b.day}, ${b.clock}`} ${b.zone}`;
 }
 
-/** Like "Mon, Nov 2, 9:15 am to 9:45 am EST (6:15 am to 6:45 am PST)" (the app's own words: no
- * dash, lowercase am/pm): on the clock of the card's zone, then of `other` when there is one
- * (with its day when that differs); an all-day event by its days ("Wed, Oct 15", "Wed, Oct 15 to
- * Fri, Oct 17"), which have no zone. */
 function when(
   start: string,
   end: string,
@@ -96,19 +85,14 @@ function when(
   return `${shown} (${span(from, to, other, !sameDay)})`;
 }
 
-/** A value an update changes, with what it was ("none" for one it clears). */
 function was(now: string, before: string | undefined): string {
   if (before === undefined || !before || before === now) return now;
   return `${now || "none"} (was ${before})`;
 }
 
-/** Whether a note plainly runs past one line, before it is measured: more than one line of its
- * own, or more words than a card's line holds. */
 const noteRunsOn = (note: string) => note.includes("\n") || note.length > NOTE_CHARS;
 const NOTE_CHARS = 90;
 
-/** A note's first line, clamped, the whole in its title and accessible name; says when the
- * clamp hid some of it. */
 function OneLine({ words, onLong }: { words: string; onLong: () => void }) {
   const ref = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
@@ -122,8 +106,7 @@ function OneLine({ words, onLong }: { words: string; onLong: () => void }) {
   );
 }
 
-/** R198: a note cut to its first line ends in an ellipsis character, so nobody takes one line
- * for the whole note; a note of one short line is drawn whole. */
+/** A note cut to its first line ends in "…"; a note of one short line comes back whole. */
 export function firstLineOf(note: string): string {
   if (!noteRunsOn(note)) return note;
   const first = (note.split("\n")[0] ?? "").trimEnd();
@@ -137,9 +120,7 @@ export function CalendarShown({
   changed,
 }: {
   change: CalendarChange;
-  /** The account the card acts for, which is the user and so no guest. */
   account?: string | null;
-  /** The fields this revision changed, marked (`changed_in_revision`). */
   changed?: readonly string[];
 }) {
   const before = change.before ?? undefined;
@@ -148,20 +129,12 @@ export function CalendarShown({
   const then = before
     ? when(before.start, before.end, change.all_day, zone, change.other_zone)
     : undefined;
-  // Said once (the user, 2026-11-06): the card's heading names the meeting and what happens to it,
-  // so no line repeats either; a new title shows only when the change renames it, and a moved
-  // meeting's old time is struck through before its new one.
   const renamed = before?.title && before.title !== change.title ? change.title : "";
-  // A note longer than one line shows its first line in sight and the whole under Details.
   const [long, setLong] = useState(false);
   const longNote = long || noteRunsOn(change.description);
   return (
     <div className="flex flex-col gap-1">
       <Lines
-        // What the yes changes and what reaches the guests stays in sight (R38, R198): a rename,
-        // when, who, who is taken off, the place whenever the guests will see one they have not
-        // seen (a new invite, a place that moves), and the note's first line; the call, an existing
-        // meeting's unchanged place and the rest of a long note fold.
         atFold={[
           "Renamed to",
           "When",
@@ -194,7 +167,6 @@ export function CalendarShown({
               />
             ),
           ],
-          // Taken off an update's guests, who are told.
           ["Taken off", (change.removed ?? []).join(", ")],
           ["Call", change.conference ? "A call link is added" : ""],
           ["Where", was(change.location, before?.location)],
@@ -211,8 +183,6 @@ export function CalendarShown({
   );
 }
 
-/** An invite "with the user's day around it": the user's other events that day, soonest first,
- * the meeting in its place among them, folded under "Your day" until opened. */
 function YourDay({ change, zone }: { change: CalendarChange; zone: string }) {
   const [open, setOpen] = useState(false);
   const foldId = useId();
@@ -260,7 +230,6 @@ function YourDay({ change, zone }: { change: CalendarChange; zone: string }) {
   );
 }
 
-/** "YYYY-MM-DDTHH:mm" on the rep's clock, as a datetime-local field holds it. */
 function local(iso: string): string {
   const moment = new Date(iso);
   if (Number.isNaN(moment.getTime())) return "";
@@ -268,7 +237,7 @@ function local(iso: string): string {
   return shifted.toISOString().slice(0, 16);
 }
 
-/** The change's fields as the rep edits them; Approve sends only the ones they changed. */
+/** The change's fields as the user edits them; Approve sends only the ones they changed. */
 export function CalendarEditor({
   change,
   disabled,

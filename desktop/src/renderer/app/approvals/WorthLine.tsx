@@ -1,11 +1,4 @@
-// What a piece of work is worth, in its book (a receipt's, a routine's month; a card shows the
-// figure as its tag, a label; how it was worked out is under the card's Details, FigureSource.tsx,
-// R131): the dot,
-// the figure, the book's word and what it rests on; "How?" opens the arithmetic and where the
-// numbers came from (show where and how each piece of work gets its dollars). On a card it
-// also says how to correct Atlas: "Wrong?" with Set the right figure, opening a small field for the
-// figure and its book (saying "it's worth 30k" works too, unnamed on the card); the user's own figure reads
-// "You said" and can be forgotten, bringing Atlas's back (approval.value).
+// What a piece of work is worth, in its book: the dot, figure, book's word and what it rests on.
 import { type FormEvent, useRef, useState } from "react";
 import type { OwnFigure } from "../../api/own-figure";
 import { figure, figureFrom, type Worth } from "../../api/worth";
@@ -14,7 +7,7 @@ import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 import { FoldLayer } from "../../components/open-layer";
 
-/** `onSay`: the card takes the rep's own figure (null forgets it); without it, no "Wrong?". */
+/** `onSay` takes the user's own figure (null forgets it); without it, no "Wrong?". */
 export function WorthLine({ worth, onSay }: { worth: Worth; onSay?: (said: OwnFigure) => void }) {
   const [open, setOpen] = useState(false);
   const how = useRef<HTMLButtonElement>(null);
@@ -44,7 +37,6 @@ export function WorthLine({ worth, onSay }: { worth: Worth; onSay?: (said: OwnFi
             {open ? "Hide" : "How?"}
           </button>
         )}
-        {/* Open, How? is a layer (R138): Escape folds it first, focus back on How?. */}
         {open && <FoldLayer onClose={() => setOpen(false)} back={how} />}
       </p>
       {open && <WorthHow worth={worth} onSay={onSay} />}
@@ -52,12 +44,9 @@ export function WorthLine({ worth, onSay }: { worth: Worth; onSay?: (said: OwnFi
   );
 }
 
-/** Whether a figure has a How? to open: its arithmetic, its source, or a Wrong? on a card. */
 export const hasHow = (worth: Worth, onSay?: unknown): boolean =>
   !!(worth.how || worth.source || onSay);
 
-/** How the figure was worked out, where it was read, whether it counts, and Wrong? (with `onSay`,
- * a card's own figure): Set the right figure, and Forget my figure for the rep's own. */
 export function WorthHow({ worth, onSay }: { worth: Worth; onSay?: (said: OwnFigure) => void }) {
   const [typing, setTyping] = useState(false);
   const yours = !!worth.yours;
@@ -125,7 +114,7 @@ export function WorthHow({ worth, onSay }: { worth: Worth; onSay?: (said: OwnFig
   );
 }
 
-/** The rep's figure typed ("30k", "$30,000"), in the card's currency, and its book. */
+/** The user's figure as typed ("30k", "$30,000"), in the card's currency, and its book. */
 export function FigureField({
   worth,
   onSay,

@@ -1,11 +1,4 @@
-// Needs you (ESO-101 decision D1; was Approvals, .scratch/card-system/spec.md
-// decision 10): everything that needs the user, wherever it was asked (a routine, Atlas's own work,
-// a chat, a Compose press), grouped by who's waiting: Now (Atlas's work waits on them), Today,
-// Whenever. One thing open at a time, as its own card; the rest a line each (app/needs). Only what
-// waits on the user is here: what Atlas finished is on Home and What
-// Atlas did, one footer line away (DoneToday). A result card only ever shows here when a notice or
-// a routine's runs open that work (`approvals/{id}`). A notice opens one card
-// (`approvals/{work}` with that card as its tab), opened, brought into view and focused.
+// Needs you: everything that needs the user, wherever it was asked, grouped by who's waiting.
 import { useStore } from "@nanostores/react";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -46,11 +39,7 @@ export function ApprovalsPage() {
   const works = read.data?.cards ?? [];
   const { items, shown, loaded, failed, failingSince } = useNeeds();
   const modelOff = useModelOff();
-  // R144 (D-c3) as R147 restates it: the cards have never been read, so the page says so, and what
-  // it still holds is drawn under it. Once they have been read, a failed refresh prints nothing
-  // until no read has succeeded for 5 s, and then only `This may be out of date.` in the title row.
   const readFailed = failed;
-  // R192: the loss is said once a page; while the top bar says Atlas can't be reached, it says it.
   const failingLong = useStaleSince(failingSince);
   const offline = useShownReach() === "offline";
   const stale = failingLong && !offline;
@@ -58,20 +47,14 @@ export function ApprovalsPage() {
   const [t1] = useState(() => variant("needs"));
   const opened = works.find((work) => work.id === selected && !needingCardsOf(work).length);
   const unlisted = !!selected && read.isSuccess && !works.some((work) => work.id === selected);
-  // The work the user just dismissed here keeps its place while it asks why, unless they opened
-  // other work since.
   const leaving = leavingOpened(useStore($whyDismissed));
   const result = opened && opened.id !== leaving?.id ? opened : (leaving ?? opened);
-  // Every row and the open card are one list the arrows walk; from rest ArrowDown enters it at the
-  // lit card (REDESIGN-R5 3.3).
   const {
     ref: walkRef,
     onKeyDown: walkKeys,
     onFocus: walkFocus,
   } = useRovingList<HTMLElement>({ fromRest: true });
   return (
-    // Taste set T1 "b" (a build that is not packaged only) prints no sentence: the stopped card
-    // under the title says it.
     <Page
       title="Needs you"
       measure="read"
@@ -82,9 +65,6 @@ export function ApprovalsPage() {
           </p>
         ) : undefined
       }
-      // Nothing is said and no row is drawn until both reads are in (R92): on a large profile the
-      // approval list answers seconds after the work list, and a page drawn from one of them says
-      // a count and hides a held card that are both untrue.
       line={
         t1 === "b" || !loaded ? undefined : (
           <NeedsLine items={items} headOnly={t1 === "d" && needCounts(items).stops > 0} />
@@ -98,7 +78,6 @@ export function ApprovalsPage() {
           </ReasonPlace>
         </SeenWork>
       )}
-      {/* A notice can open work that isn't listed yet. */}
       {unlisted && selected !== leaving?.id && (
         <SeenWork key={selected} id={selected}>
           <UnlistedWork id={selected} />
@@ -107,11 +86,10 @@ export function ApprovalsPage() {
       {readFailed && (
         <ReadFailed what="its cards" busy={read.isFetching} onRetry={() => void read.refetch()} />
       )}
-      {/* Rows at their height, only while nothing has been read yet (R29). */}
       {!loaded && !readFailed && <Skeleton rows={4} />}
       {loaded && !readFailed && shown.length === 0 && (
         <Empty title="Nothing is stopping Atlas.">
-          {/* It asks what only the model answers, so with the model off it gives way (R31). */}
+          {/* It asks what only the model answers, so with the model off it gives way. */}
           {!modelOff && <EmptySay />}
         </Empty>
       )}
@@ -124,7 +102,6 @@ export function ApprovalsPage() {
         className="flex flex-col gap-8"
       >
         {drawn && (
-          // The card just dismissed keeps its place while it asks why (`shown`).
           <NeedsList items={shown} grouped picked={pickedBy(shown, selected, openedCard)} />
         )}
       </section>
@@ -135,18 +112,14 @@ export function ApprovalsPage() {
   );
 }
 
-/** The first starter Atlas wrote from the user's day, else "What did you do today?": its own
- * child, so the starter is reported shown only where it is drawn. */
 function EmptySay() {
   const today = useDayPhrase();
   return <SayHint say={[today]} className="justify-center" />;
 }
 
-/** How long the cards' refresh may fail, with no read succeeding, before the page says so (R147). */
+/** How long the cards' refresh may fail, with no read succeeding, before the page says so. */
 export const STALE_AFTER_MS = 5000;
 
-/** Whether `since` (when the reads began failing) is `STALE_AFTER_MS` or more ago; a timer looks
- * again at that moment, so the line comes at 5 s without waiting for another render. */
 function useStaleSince(since: number | null): boolean {
   const due = since === null ? null : since + STALE_AFTER_MS;
   const [reached, setReached] = useState<number | null>(null);
@@ -157,7 +130,6 @@ function useStaleSince(since: number | null): boolean {
   return due !== null && reached === due;
 }
 
-/** What a notice opened, as the list's key: the card itself, else the work it belongs to. */
 function pickedBy(items: readonly Need[], work: string | null, card: string | null) {
   const keys = [card ? `card:${card}` : null, work ? `work:${work}` : null].filter(
     (key): key is string => key !== null,
@@ -165,9 +137,6 @@ function pickedBy(items: readonly Need[], work: string | null, card: string | nu
   return keys.find((key) => items.some((need) => need.key === key)) ?? null;
 }
 
-/** The card a notice opened, by the id its frame carries (`data-card`): lit when it is an
- * approval card, brought into view and focused as soon as it shows, by the page's rule
- * (`focusFree`): once the user has put focus somewhere else meanwhile, it stops looking. */
 function useOpenedCard(card: string | null, visit: number) {
   useEffect(() => {
     if (!card) return;
@@ -191,14 +160,12 @@ function useOpenedCard(card: string | null, visit: number) {
   }, [card, visit]);
 }
 
-/** Work drawn as its own card outside the list, reported seen as the list's rows are (Seen). */
 function SeenWork({ id, children }: { id: string; children: ReactNode }) {
   const at = useRef<HTMLDivElement>(null);
   useCardSeen(at, [{ card_id: id, card: "atlas" }]);
   return <div ref={at}>{children}</div>;
 }
 
-/** Work a notice opened before the card list has it: its cards, read on their own. */
 function UnlistedWork({ id }: { id: string }) {
   const engine = useEngine();
   const read = useQuery({
