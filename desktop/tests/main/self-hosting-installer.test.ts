@@ -2,7 +2,7 @@
 // --machine` (install.ps1 with `-NoApp -Machine` on Windows), follows its step lines, and ends
 // done or failed with its exit code (main/self-hosting/installer.ts). A stand-in installer prints
 // the real one's lines: a shell script on a Mac or Linux, a PowerShell script on a PC.
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -232,7 +232,7 @@ describe("setting Atlas up on this computer", () => {
     expect(setUp.busy()).toBe(false);
   });
 
-  it("quitting stops it, and it ends failed with no code", async () => {
+  it("Atlas stopping it (a quit, an update's overdue stop) ends it failed with no code", async () => {
     const fake = standIn({ lines: ["step\tpackages\tInstalling"], code: 0, hold: 30 });
     const setUp = installer({ script: () => fake.script, environment, log: () => undefined });
     const running = setUp.run();
@@ -241,6 +241,34 @@ describe("setting Atlas up on this computer", () => {
     setUp.stopAll();
 
     expect(await running).toEqual({ phase: "failed", code: null });
+  });
+
+  // The installer has exited 0 when the stop comes, while a program it started still holds its
+  // output, so the run hasn't ended for the app yet.
+  it("a run that finished as Atlas stopped it ends done", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "atlas-installer-"));
+    const finished = join(folder, "finished");
+    const script = join(folder, ON_A_PC ? "install.ps1" : "install.sh");
+    writeFileSync(
+      script,
+      ON_A_PC
+        ? [
+            "$holder = New-Object Diagnostics.ProcessStartInfo 'ping.exe', '-n 3 127.0.0.1'",
+            "$holder.UseShellExecute = $false",
+            "[Diagnostics.Process]::Start($holder) | Out-Null",
+            `Set-Content '${finished}' x`,
+            "exit 0",
+          ].join("\n")
+        : `sleep 2 &\nprintf x > '${finished}'\nexit 0\n`,
+    );
+    const setUp = installer({ script: () => script, environment, log: () => undefined });
+    const running = setUp.run();
+    while (!existsSync(finished)) await new Promise((resolve) => setTimeout(resolve, 20));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    setUp.stopAll();
+
+    expect(await running).toEqual({ phase: "done" });
   });
 
   it.skipIf(process.platform === "win32")(
