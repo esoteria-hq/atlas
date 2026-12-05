@@ -126,6 +126,16 @@ def test_coding_agent_says_a_mac_job_may_take_the_branch_the_user_names() -> Non
     assert "Atlas pushes the branch it ends on" in said
 
 
+def test_coding_agent_says_a_job_never_commits_on_a_branch_the_user_has_checked_out() -> None:
+    # Briefed to commit on the project's current branch, a job once moved the user's checked-out
+    # main with git update-ref, leaving their checkout's files a staged reversal of its work.
+    said = json.dumps(next(each for each in definitions("chat") if each["name"] == "CodingAgent"))
+
+    assert (
+        "never a branch the user or another job has checked out, which it can't commit on" in said
+    )
+
+
 def test_a_job_that_ended_on_another_branch_is_named_by_it_in_its_news_its_card_and_its_delete(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
