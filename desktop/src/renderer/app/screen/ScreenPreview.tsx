@@ -1,6 +1,4 @@
-// A card's live look at a cloud computer, 16:10 and view-only: the Screen's own view mirrored
-// while it draws that computer (`screen.$drawing`), else a stream of its own. Clicking it takes
-// over, and on hover it says so; while the user is in control it says that instead.
+// A card's live look at a cloud computer, 16:10 and view-only.
 import { useStore } from "@nanostores/react";
 import { useEffect, useRef } from "react";
 import { useEngine } from "../../api/engine-context";
@@ -57,7 +55,6 @@ export function ScreenPreview({
   );
 }
 
-/** The Screen's own canvas, played as a video: no second stream. */
 function Mirror({ canvas }: { canvas: HTMLCanvasElement | null }) {
   const video = useRef<HTMLVideoElement>(null);
   useEffect(() => {

@@ -1,9 +1,4 @@
-// Each page's first reads, asked before the user opens the page so it draws at once: every page's
-// once Atlas answers after launch, one at a time while the window is idle, and a page's as the
-// pointer comes over its way in; and the newest chats' newest pages. A Rolodex page is never read
-// ahead: reading it has Atlas write its overview (PageRow). A read the
-// window already holds, from this session or the page copy, isn't asked again here; the page
-// reads it again itself as it opens.
+// Each page's first reads, asked before the user opens the page so it draws at once.
 import {
   type FetchInfiniteQueryOptions,
   type FetchQueryOptions,
@@ -45,15 +40,12 @@ import { loadPageAhead, oneAtATimeWhenIdle } from "./lazy-page";
 import { pageView } from "./window-pages";
 import type { Section } from "./shell/nav";
 
-/** One read asked ahead; settles once it is answered, refused, or already held. */
 type Ahead = (queries: QueryClient) => Promise<void>;
 
 /** Every page's first reads, so a new page can't be missed: one with none says why beside its
  * []. */
 export type PageReads = Record<Section, Ahead[]>;
 
-/** A read asked ahead that fails is let go, so its page asks as if it never was, drawing its
- * loading state rather than its failure while it does. */
 const letFailureGo = (queries: QueryClient, queryKey: QueryKey) =>
   queries.removeQueries({
     queryKey,
@@ -79,8 +71,6 @@ function pagesAhead<T, E, D, K extends QueryKey, P>(
   };
 }
 
-/** The month's meetings, then the people they name, as the Calendar reads them (one people read
- * for the month, `namedIn`), so its faces show at once. */
 function monthAhead(sources: AtlasSources, today: Date): Ahead {
   const meetings = meetingsQuery(sources, ...monthWindow(today.getFullYear(), today.getMonth()));
   return async (queries) => {
@@ -90,8 +80,6 @@ function monthAhead(sources: AtlasSources, today: Date): Ahead {
   };
 }
 
-/** What each page draws first, as its own hooks read it, in the order the window reads them
- * ahead. Approvals' cards come with the window (store/approvals.ts). */
 export function pageReads(
   sources: AtlasSources,
   engine: EngineClient,
@@ -103,8 +91,6 @@ export function pageReads(
   const documents = ahead(documentsQuery(sources));
   const trail = pagesAhead(trailQuery(sources));
   const money = [ahead(financialQuery(sources)), ahead(tallyQuery(sources))];
-  // An area page reads what needs the user, the Trail, the money, the suggestions and the skills
-  // (FIX-SPEC-R6 S5, S6); Sales its campaigns too.
   const area = [
     cards,
     connectors,
@@ -114,17 +100,14 @@ export function pageReads(
     ahead(skillsQuery(engine)),
   ];
   return {
-    // Make's gallery, read ahead so ⌘K's Made group has pieces before Make is opened (S18).
     make: [ahead(allPublishedQuery(engine))],
     sales: [...area, ahead(campaignsQuery(engine))],
     marketing: [...area, documents],
     finance: area,
     operations: area,
-    // Everyone's first rows; the people the Calendar names come with its meetings.
     rolodex: [pagesAhead(rolodexListQuery(sources, "all"))],
     calendar: [monthAhead(sources, today)],
     approvals: [cards],
-    // The morning brief's switch and time stand on its row (routines/MorningBrief.tsx).
     routines: [
       ahead(routinesQuery(sources)),
       ahead(routineSuggestionsQuery(sources)),
@@ -147,7 +130,6 @@ export function pageReads(
       ahead(atlasBalanceQuery(sources)),
       ahead(autoReviewQuery(engine)),
       ahead(mailAccountQuery(sources)),
-      // Read ahead into the window, never kept on disk (api/vault-reads.ts).
       ahead(vaultQuery(sources)),
       ahead(secretsQuery(engine)),
     ],
@@ -184,8 +166,6 @@ export function pageReads(
   };
 }
 
-/** Reads every page's first reads once, one at a time while the window is idle, from when Atlas
- * first answers. Returns the stop. */
 export function readPagesAhead(
   engine: EngineClient,
   queries: QueryClient,
@@ -209,11 +189,8 @@ export function readPagesAhead(
   };
 }
 
-/** How many of the newest chats the window reads ahead. */
 const CHATS_AHEAD = 10;
 
-/** Reads the newest chats' newest pages once, one at a time while the window is idle, from when the
- * chat list first answers, so they open at once (api/chat-pages.ts). Returns the stop. */
 export function readChatsAhead(
   engine: EngineClient,
   queries: QueryClient,
@@ -236,8 +213,6 @@ export function readChatsAhead(
   };
 }
 
-/** Loads a page's code and reads its first reads now, as the pointer comes over its way in; no
- * reads while Atlas isn't answering, when the page will say so itself. */
 export function useReadPageAhead(): (section: Section) => void {
   const sources = useSources();
   const engine = useEngine();

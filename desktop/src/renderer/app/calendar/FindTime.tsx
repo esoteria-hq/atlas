@@ -1,16 +1,4 @@
-// Find a time (picking a time block is easier than typing one): who, how long,
-// then the free blocks to pick from, clear of the rep's calendars and, where Atlas can see them
-// (calendar.free_busy), the guests', naming each guest it can't see. One block sends the invite (with a call link); two or three become the email
-// offering them, drafted by the engine as a card on Approvals (calendar.offer); when a guest's reply
-// picks one, a card to book it with a call link waits there too. Setting the time by hand is the
-// fallback (NewMeetingForm). Free time is only what the rep's own calendar vouches for: when Atlas
-// couldn't read it there are no free blocks, only the words saying so; when it read only part (or
-// one of the rep's other calendars couldn't say), the blocks it found show under a note that says so.
-// Its say phrases, said through Compose, do what clicking them does: a pressed "Send the invite"
-// sends at once, however many guests, and a spoken one waits out only Compose's phrase Undo, as
-// every spoken send does, and is sent as spoken; past ten guests the engine's floor puts a spoken
-// invite on its card in Needs you instead (decision 2026-11-03,
-// .scratch/verification-2026-11-03/issues/16-big-sends-card.md).
+// Find a time: who, how long, then the free blocks to pick from, clear of everyone's calendars.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import type { Busy, FreeBusyRead, MeetingsRead } from "../../api/meetings";
@@ -32,17 +20,12 @@ import { type Guest, GuestsField } from "./GuestsField";
 import { bestBlock, type DayBusy, WeekPicker } from "./WeekPicker";
 
 const LENGTHS = [15, 30, 45, 60] as const;
-/** Times one email offers at most. */
 const OFFER_MAX = 3;
 const RANGE_MS = 35 * 864e5;
-/** Weeks ahead Find a time pages to. */
 const WEEKS_AHEAD = 3;
 
 const keyOf = (b: FreeBlock) => b.start.toISOString();
 
-/** How far the rep's own calendar read vouches for free time: not at all when it failed (or no
- * calendar is connected), with a caveat when the provider sent only part of the range or the busy
- * read couldn't hear from every calendar of the rep's. */
 function ownReadOf(
   own: {
     isPending: boolean;
@@ -92,9 +75,7 @@ export function FindTime({
   const navigator = useNavigator();
   const queries = useQueryClient();
   const [guests, setGuests] = useState<string[]>([]);
-  // The guest the rep names to pick an offered time for everyone; "" while every guest must agree.
   const [decider, setDecider] = useState("");
-  // The names of guests picked from the Rolodex search, who aren't among `people`.
   const [found, setFound] = useState<Record<string, string>>({});
   const [minutes, setMinutes] = useState<number>(30);
   const [picked, setPicked] = useState<FreeBlock[]>([]);
@@ -110,7 +91,6 @@ export function FindTime({
     queryKey: ["meetings", "find-time", from],
     queryFn: () => sources.meetings(from, from + RANGE_MS),
   });
-  // Busy times besides the selected calendar's meetings: the rep's other calendars, and guests'.
   const theirs = useQuery({
     queryKey: ["free-time", from, guests, account?.id],
     queryFn: () => sources.freeTime?.(guests, from, from + RANGE_MS, account?.id) ?? null,
@@ -123,7 +103,6 @@ export function FindTime({
   const fullName = (g: string) => byEmail(g)?.name ?? found[g] ?? null;
   const nameOf = (g: string) => firstName(fullName(g), g);
   const names = guests.map(nameOf);
-  // Until the busy read answers, no guest is vouched for either way; a failed read sees no one.
   const settled = !!sources.freeTime && !theirs.isPending;
   const seen = settled ? guests.filter((g) => busyRead?.guests[g]) : [];
   const unseen = settled ? guests.filter((g) => !busyRead?.guests[g]) : [];
@@ -133,19 +112,14 @@ export function FindTime({
   const ownMeetings: Busy[] = timeHeld.map((m) => ({ start: m.start, end: m.end }));
   const guestsBusy = guests.flatMap((g) => busyRead?.guests[g] ?? []);
   const allBusy: Busy[] = [...ownMeetings, ...(busyRead?.mine ?? []), ...guestsBusy];
-  // A later week starts on its Monday.
   const weekFrom = weekStart(now, week);
   const days = ownRead === "failed" ? [] : freeDays(now, minutes, allBusy, 5, weekFrom);
-  // What the week view draws: the rep's meetings by name; their other calendars' busy time and
-  // the guests' unnamed.
   const drawn: DayBusy[] = [
     ...timeHeld.map((m) => ({ start: m.start, end: m.end, title: m.title || "Busy" })),
     ...unnamedBusy(busyRead?.mine ?? [], ownMeetings),
     ...guestsBusy,
   ];
   const pick = bestBlock(days, allBusy, now);
-  // The largest guest's open dollars, not their sum:
-  // guests from one company are often on the same deal, so adding theirs up would count it twice.
   const openDeals = guests.reduce((n, g) => {
     const p = byEmail(g);
     return p?.openAmount && (!p.openCurrency || p.openCurrency.toUpperCase() === "USD")
@@ -210,7 +184,6 @@ export function FindTime({
     navigator.go("meeting", { id });
     setBusy(false);
   };
-  // The engine drafts the email as a card before it answers, so the toast's promise holds.
   const offer = async () => {
     if (!sources.offerTimes || offering) return;
     setOffering(true);
@@ -238,8 +211,6 @@ export function FindTime({
   const send = () => void book("pressed");
 
   const one = picked.length === 1 ? picked[0] : undefined;
-  // One Escape closes it wherever focus is (Rule B, `OpenLayer`); a field being edited gives its
-  // focus up first.
   return (
     <OpenLayer onClose={onClose}>
       <section
@@ -256,7 +227,6 @@ export function FindTime({
           </Button>
         </div>
 
-        {/* Who: picked from the Rolodex, or typed. */}
         <GuestsField
           people={people}
           guests={guests}
@@ -268,7 +238,6 @@ export function FindTime({
           }}
         />
 
-        {/* How long, then the blocks. */}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <div role="group" aria-label="How long" className="flex gap-1">
             {LENGTHS.map((m) => (
@@ -307,7 +276,6 @@ export function FindTime({
           </p>
         </div>
 
-        {/* Atlas's pick first, where the eye starts, then the week to choose from; arrows page it. */}
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           {pick ? (
             <p className="m-0 text-row leading-[1.55] text-ink">
@@ -384,7 +352,6 @@ export function FindTime({
           />
         )}
 
-        {/* What the pick does: one sends the invite, two or three go out as an offer. */}
         <div className="flex flex-col gap-2.5 border-t border-hair-2 pt-3">
           {picked.length === 0 ? null : (
             <>
@@ -394,7 +361,6 @@ export function FindTime({
                     ? `${dayName(one.start)}, ${clockAt(one.start)} to ${clockAt(one.end)}`
                     : `${picked.length} times to offer`}
                   {names.length > 0 && <span className="text-ink-3"> · with {listed(names)}</span>}
-                  {/* What rides on it: the guests' open deals (no book is known for a deal). */}
                   {openDeals > 0 && (
                     <span className="text-ink-3">
                       {" "}
@@ -477,8 +443,6 @@ export function FindTime({
   );
 }
 
-/** Over the week, each at once: "Take Atlas's pick" while nothing is picked, "Show next week" while
- * there is one to show. */
 function weekPhrases(takePick: (() => void) | null, nextWeek: (() => void) | null): Sayable[] {
   return [
     ...(takePick
@@ -504,9 +468,6 @@ function weekPhrases(takePick: (() => void) | null, nextWeek: (() => void) | nul
   ];
 }
 
-/** What the rep can say under the times picked. One time: "Send the invite", which said waits out
- * the phrase's Undo and books as spoken. Several, with guests: "Offer these times", which drafts at
- * once, private, the email waiting on Approvals for a yes. */
 function SendHint({
   one,
   guests,

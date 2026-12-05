@@ -1,8 +1,5 @@
-// A Doc in the side pane (.scratch/live-pages/issues/04): the Markdown document the user and Atlas
-// both edit, read again while it is open so Atlas's changes show, drawn as a page; Edit turns it
-// into its Markdown in a box, and Save keeps the user's edit as its next version. A save made
-// after Atlas (or another window) changed it is refused, the user's words kept in the box until
-// they open its newest version (docs/adr/2026-11-02-docs-are-edited-by-the-user-and-atlas-in-versions.md).
+// A Doc in the side pane, edited by the user and Atlas in versions
+// (docs/adr/2026-11-02-docs-are-edited-by-the-user-and-atlas-in-versions.md).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { DocView } from "../../../contract/generated";
@@ -18,7 +15,6 @@ export function DocPane({ file }: { file: OpenFile }) {
   const doc = useQuery({
     queryKey: ["doc", file.id],
     queryFn: () => sources.doc(file.id),
-    // Atlas's changes show while it is read; an edit in progress isn't moved under the user.
     refetchInterval: editing ? false : FOLLOW_MS,
   });
   const shown = doc.data;
@@ -62,8 +58,6 @@ export function DocPane({ file }: { file: OpenFile }) {
   );
 }
 
-/** The Doc's Markdown in a box, from `doc`'s version: Save keeps it as the next version, Cancel
- * leaves it, and a refused save keeps the words until "Open its newest version". */
 function DocEditor({
   fileId,
   doc,

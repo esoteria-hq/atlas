@@ -1,12 +1,4 @@
-// The Atlas line that asks (old Atlas apps/desktop/src/renderer/paper/line-ask.tsx; old Atlas
-// ADR-2002): on a list page, pressing the line turns it into the page's ask box in the same place,
-// with the suggestions under it and the answers under those. Leaving the box empty, or Escape,
-// turns it back into the line; the answers stay. Where nothing answers about a page yet, it is
-// the plain line. Words said over the window that are no phrase and no card word are asked here,
-// opening the box, as if typed (store/conversation.ts). The line offers one sentence at its right
-// end in either case (N1, use-line-example.ts): the page's first suggestion from Atlas, else its
-// fixed sentence; said or clicked, it starts a new chat. While a card on the page is lit, its words
-// are the screen's one invitation, so the line offers none (P10).
+// The Atlas line that asks: pressed on a list page, it turns into the page's ask box in place.
 import {
   type FocusEvent,
   type KeyboardEvent,
@@ -39,8 +31,6 @@ export function LineAsk({
   const returning = useRef(false);
   const shown = open || text.trim() !== "";
   const example = useLineExample(spec);
-  // Asked only once the box opens: closed, the line shows no suggestions. Their group stays
-  // mounted either way, so opening the box again in the same visit reports nothing new.
   const chips = useSuggestedAsks(spec.page, { given: spec.asks, enabled: available && shown });
   useEffect(() => {
     if (shown) field.current?.focus({ preventScroll: true });
@@ -49,8 +39,6 @@ export function LineAsk({
       key.current?.focus({ preventScroll: true });
     }
   }, [shown]);
-  // Said over the window, words that are no phrase and no card word are asked here, as if typed,
-  // unless it can't ask now.
   useConversationTarget(available ? "page" : null, (words, onScreen) => {
     if (refusal) return { refused: refusal };
     setOpen(true);

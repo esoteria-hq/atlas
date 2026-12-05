@@ -1,8 +1,5 @@
-// Setting up your Claude or ChatGPT plan (docs/adr/2026-11-30-the-mac-apps-first-launch-sets-up-a-self-hosted-atlas.md):
-// a plan whose program isn't on this computer, or isn't signed in, before Atlas can use it. Atlas
-// installs the program (Claude Code, Codex) at the version it pins, then starts the program's own
-// sign-in, which opens the browser; Open again opens that page again. Use my … plan waits until
-// the program says it is signed in. Atlas never sees the user's password: the program signs in.
+// Setting up a Claude or ChatGPT plan whose program is missing or signed out
+// (docs/adr/2026-11-30-the-mac-apps-first-launch-sets-up-a-self-hosted-atlas.md).
 import type { ReactNode } from "react";
 import { selfHosting } from "../../api/self-hosting";
 import { Icon } from "../../components/icon";
@@ -13,11 +10,8 @@ import { cn } from "../../lib/utils";
 import type { PlanName, PlanProgram } from "../../../shared/self-hosting";
 import { Commands } from "../settings";
 
-/** Where setting a plan up stands. */
 export type Stage = "installing" | "install-failed" | "signing-in" | "sign-in-failed" | "ready";
 
-/** Each plan in the user's words: the plan, the letter on its tile, its program, and how Atlas
- * reaches the one through the other. */
 export const PLAN_WORDS: Record<
   PlanName,
   { plan: string; letter: string; program: string; reaches: string }
@@ -50,10 +44,8 @@ export function PlanSetUp({
   name: PlanName;
   stage: Stage;
   using: boolean;
-  /** Why the engine didn't take the plan, in its words. */
   problem: string | null;
   onBack: () => void;
-  /** Starts setting it up again from where it failed: the program missing, or signed out. */
   onTryAgain: (from: PlanProgram) => void;
   onUse: () => void;
 }) {

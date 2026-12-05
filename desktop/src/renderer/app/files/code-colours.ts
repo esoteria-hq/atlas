@@ -1,10 +1,7 @@
-// Colours for a code preview: Shiki (Hermes's highlighter) with GitHub's light theme and its
-// JavaScript regex engine, so no WebAssembly. `TextViews.tsx` imports this file only when a code
-// file first opens, which keeps Shiki in a chunk of its own.
+// Colours for a code preview: Shiki with GitHub's light theme and its JavaScript regex engine.
 import { createHighlighterCore, type HighlighterCore } from "shiki/core";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 
-/** A run of a line's characters in one colour, as Shiki saw them. */
 export interface Coloured {
   text: string;
   color?: string;
@@ -39,7 +36,6 @@ function loaded(): Promise<HighlighterCore> {
   return highlighter;
 }
 
-/** Each line of `text` as coloured runs, in `language` (one of the languages loaded above). */
 export async function colourLines(text: string, language: string): Promise<Coloured[][]> {
   const shiki = await loaded();
   const { tokens } = shiki.codeToTokens(text, { lang: language, theme: "github-light-default" });

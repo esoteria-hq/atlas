@@ -1,5 +1,4 @@
-// A person's, a company's, a deal's and a topic's page in the main window, one view loaded when
-// first wanted (app/window-pages.ts).
+// A Rolodex page (person, company, deal or topic) in the main window, loaded when first wanted.
 import type { PageFile } from "../window-pages";
 
 const view = () => import("./PersonPage").then((page) => page.PersonPage);

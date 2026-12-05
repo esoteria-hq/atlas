@@ -1,15 +1,6 @@
-// Onboarding (old Atlas apps/desktop/src/renderer/views/atlas/GrantChecklist.tsx;
-// docs/adr/2026-11-05-onboarding-connects-nothing.md,
-// docs/adr/2026-11-13-onboarding-asks-for-folders-and-requires-four.md): Let Atlas in with this
-// computer's own permissions, a takeover, and nothing at the website or on Linux, which has no
-// helper to allow (it goes straight on to Home, finished as Open Atlas finishes). The four that talking to
-// Atlas needs hold Open Atlas; calls and files sit under them, to allow now or later. It also
-// shows while a just-paid Atlas is still being set up, since the permissions are this computer's
-// alone: the foot says so, and Open Atlas then waits on the Plan's screen. Finishing is remembered
-// on this computer (main starts Dictate then) and lands on Home with a word on how to start. On a
-// Self-hosted Atlas, Which AI should Atlas use? comes first while the engine has no AI (`needs-key`,
-// as at a first launch that set Atlas up here), then Connect your mail and calendar where the
-// engine signs in to Google or Microsoft at one press (`steps.ts`).
+// Onboarding, a takeover: Which AI and the mail on a Self-hosted Atlas, then this computer's
+// permissions (docs/adr/2026-11-05-onboarding-connects-nothing.md,
+// docs/adr/2026-11-13-onboarding-asks-for-folders-and-requires-four.md).
 import { useStore } from "@nanostores/react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -34,12 +25,10 @@ import { type GrantRow, neededProgress, onboardingRows, readyToGoOn } from "./gr
 import { onboardingStep } from "./steps";
 import { after } from "../../lib/timers";
 
-/** Lets the welcome toast land after Home has drawn. */
 const WELCOME_TOAST_MS = 400;
 
 const SERVER_ANSWERED_BADLY = "Atlas's server answered badly. Give it a moment and try again.";
 
-/** "Hold ⌥Space": Talk to Atlas's key, which works before the helper that hears fn does. */
 function talkKey(): string {
   const key = composeKeyOf(window.atlas.keys.now());
   return `${key.how} ${key.name}`;
@@ -62,11 +51,8 @@ export function Onboarding() {
     setUnfinished(false);
     void window.atlas.onboarding.finish().then(
       () => {
-        // Atlas still being set up (or a Plan that stops it): its screen holds the window until
-        // the server says Atlas works, then Home.
         if (isPlanVerdict(reach.$reach.get())) return navigator.go("plan");
         navigator.go("home");
-        // Linux has no helper, so no key of Atlas's works in another app there.
         const hold =
           onTheWeb() || onLinux()
             ? "Welcome in. Ask Atlas anything here."
@@ -80,15 +66,10 @@ export function Onboarding() {
     );
   };
 
-  // The website asks for no permission here: the browser asks for the microphone at its first use.
   if (onTheWeb()) return <NothingToAsk onFinish={finish} unfinished={unfinished} />;
   return <OnThisComputer onFinish={finish} finishing={finishing} unfinished={unfinished} />;
 }
 
-/** Onboarding on this computer, the screen `onboardingStep` says is due: on a Self-hosted Atlas,
- * Which AI while its engine has none, then Connect your mail and calendar; then Let Atlas in, or on
- * Linux, which has no permission to ask for, straight on to Home. Blank while an answer it waits on
- * is coming, so no screen flashes first. */
 function OnThisComputer(props: Parameters<typeof LetAtlasIn>[0]) {
   const engine = useEngine();
   const sources = useSources();
@@ -127,8 +108,6 @@ function OnThisComputer(props: Parameters<typeof LetAtlasIn>[0]) {
   }
 }
 
-/** The website and Linux: nothing to ask, so straight on to Home; if that fails, why, and Open
- * Atlas to try again. */
 function NothingToAsk({ onFinish, unfinished }: { onFinish: () => void; unfinished: boolean }) {
   const finished = useRef(false);
   useEffect(() => {
@@ -146,10 +125,6 @@ function NothingToAsk({ onFinish, unfinished }: { onFinish: () => void; unfinish
   );
 }
 
-/** Let Atlas in: the permissions talking to Atlas needs, each asked by the user's own press, which
- * Open Atlas waits for; under them, on a Mac, calls and files to allow now or later. Never at the
- * website, which asks for none. On a Mac, Glances is on already (Settings › Privacy turns it
- * off), so it asks nothing here. */
 function LetAtlasIn({
   onFinish,
   finishing,
@@ -157,7 +132,6 @@ function LetAtlasIn({
 }: {
   onFinish: () => void;
   finishing: boolean;
-  /** Finishing failed, so the user is told and may try again. */
   unfinished: boolean;
 }) {
   const windows = asksOnlyTheMic();
@@ -205,8 +179,6 @@ function LetAtlasIn({
 
 const LATER = "Add now or later";
 
-/** The foot's left: how many of the needed permissions are allowed, and, while a just-paid Atlas
- * is still being built, that it is. */
 function WhereTheyAre({
   rows,
   checklist,

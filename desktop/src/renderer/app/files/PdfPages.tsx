@@ -1,8 +1,4 @@
-// A PDF's pages (old Atlas apps/desktop/src/renderer/views/atlas/PdfPages.tsx): each page a canvas
-// with its text selectable over it, drawn only near the view and let go when it leaves, at a
-// bounded pixel density. Paint and text only: no forms, no scripts, no links that act. A toolbar
-// zooms from fitting the width and says which page shows. Loaded lazily, so pdf.js is fetched the
-// first time a PDF is opened.
+// A PDF's pages, each a canvas with its text selectable over it, drawn only near the view.
 import {
   getDocument,
   GlobalWorkerOptions,
@@ -21,9 +17,7 @@ import { PreviewWaiting } from "./PreviewWaiting";
 GlobalWorkerOptions.workerSrc = workerUrl;
 
 const MAX_PAGES = 2000;
-/** Widest a page draws, in CSS pixels. */
 const MAX_WIDTH = 1000;
-/** How far beyond the view a page draws ahead of being scrolled to. */
 const NEAR = "600px";
 
 export default function PdfPages({
@@ -33,7 +27,6 @@ export default function PdfPages({
 }: {
   pdf: Uint8Array;
   onFailed: () => void;
-  /** Zoom out, Fit to width and Zoom in; the chat's preview pane shows the pages without them. */
   zoom?: boolean;
 }) {
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
@@ -120,14 +113,7 @@ export default function PdfPages({
           </span>
         )}
       </div>
-      <div
-        ref={setRoot}
-        className="pdf-pages-scroll"
-        role="region"
-        // Keyboard users focus the pages to scroll through them.
-        tabIndex={0}
-        aria-label="Pages"
-      >
+      <div ref={setRoot} className="pdf-pages-scroll" role="region" tabIndex={0} aria-label="Pages">
         {root &&
           width > 0 &&
           Array.from({ length: pdf.numPages }, (_, i) => i + 1).map((number) => (
@@ -209,7 +195,6 @@ function Page({
       const base = page.getViewport({ scale: 1 });
       const viewport = page.getViewport({ scale: width / base.width });
       setAspect(base.width / base.height);
-      // Bound the pixels a page holds; a page far from view lets its canvas go.
       const density = Math.min(
         window.devicePixelRatio || 1,
         2,

@@ -1,11 +1,5 @@
-// A picture seen on its own: large in the middle of the window over the app,
-// blurred and dimmed behind it, its caption under it, Download and close at the top, and ‹ › to
-// the other pictures it was shown with. It opens fitted to the window, a small one made larger;
-// the zoom bar (− % + Fit 1:1), a pinch or ⌘ and scroll, the + − 0 keys and a double-click zoom
-// it, and once larger than the window it is dragged or scrolled around. Escape or a press outside
-// it closes it; the arrow keys step. Every picture opens here, wherever it is pressed (a chat, a
-// card, Documents, What Atlas did, the rep's Mac); documents open in the side pane
-// (docs/adr/2026-10-12-file-previews-open-in-a-side-pane-beside-the-chat.md, 2026-11-04).
+// A picture seen on its own, large over the app; documents open in the side pane instead
+// (docs/adr/2026-10-12-file-previews-open-in-a-side-pane-beside-the-chat.md).
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
@@ -15,22 +9,17 @@ import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 
-/** One picture the viewer can show: what it's called and how to read its bytes. */
 export interface ViewedPicture {
   /** Stable across renders: where its bytes are read from. */
   key: string;
-  /** Its file's name, which is its caption and the name Download saves it under. */
   name: string;
   mediaType: string;
-  /** Its bytes, or the engine's drawing of a picture the app can't draw itself (a HEIC or a
-   * TIFF), with the drawing's own type. */
   read: () => Promise<Uint8Array | DrawnPicture>;
   /** The file's own bytes, which Download saves, when `read` gives the engine's drawing of it. */
   original?: () => Promise<Uint8Array>;
 }
 
-/** The picture's bytes, read once; `attach` puts them on the <img> it is given as a local URL,
- * released when that element goes. */
+/** The picture's bytes, read once; `attach` puts them on an <img> as a local URL, freed when it goes. */
 export function usePicture(picture: ViewedPicture | null): {
   attach: (shown: HTMLImageElement | null) => (() => void) | undefined;
   bytes: Uint8Array | undefined;
@@ -155,8 +144,6 @@ export function PictureViewer({
   );
 }
 
-/** The viewer's keys: Escape closes, ← → step (with several), + − zoom and 0 fits. Captured
- * first, so Escape closes the picture rather than leaving the page behind it. */
 function useViewerKeys(onClose: () => void, step: ((by: number) => void) | null, zoom: Zoom) {
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
@@ -175,8 +162,6 @@ function useViewerKeys(onClose: () => void, step: ((by: number) => void) | null,
   }, [onClose, step, zoom]);
 }
 
-/** The viewer's top bar, clear of the window's own buttons at the top left: which of how many,
- * Download (the file itself, never the engine's drawing of it) and close. */
 function ViewerHead({
   picture,
   place,
@@ -217,7 +202,6 @@ function ViewerHead({
   );
 }
 
-/** ‹ and › to the pictures shown with this one. */
 function Steps({ onStep }: { onStep: (by: number) => void }) {
   return (
     <>
@@ -244,12 +228,10 @@ function Steps({ onStep }: { onStep: (by: number) => void }) {
 }
 
 const ZOOM_STEP = 1.25;
-/** The most a picture is made larger than its own size to fit the window: more looks blurred. */
 const MOST_FIT = 2;
 
 type Zoom = Omit<ReturnType<typeof useZoom>, "stage">;
 
-/** Where a pointer is from the middle of the stage, where the picture is centred. */
 function towardMiddle(
   node: HTMLElement | null,
   event: { clientX: number; clientY: number },
@@ -260,8 +242,6 @@ function towardMiddle(
     : { x: 0, y: 0 };
 }
 
-/** How the picture sits: its own size (`natural`), the room it has, the scale that fits it, and
- * the rep's zoom over that and how far they moved it. */
 function useZoom() {
   const [natural, setNatural] = useState({ width: 0, height: 0 });
   const [room, setRoom] = useState({ width: 0, height: 0 });
@@ -286,7 +266,6 @@ function useZoom() {
     setOver((now) => {
       const clamped = Math.min(Math.max(next, 0.25), 16);
       if (around) {
-        // The point under the pointer stays under it.
         setPan((at) => ({
           x: around.x - (around.x - at.x) * (clamped / now),
           y: around.y - (around.y - at.y) * (clamped / now),
@@ -358,7 +337,6 @@ function useZoom() {
   };
 }
 
-/** − % + Fit 1:1, under the picture. */
 function ZoomBar({ zoom }: { zoom: Zoom }) {
   return (
     <div className="flex flex-none justify-center pb-5">

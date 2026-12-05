@@ -1,7 +1,4 @@
-// The Rolodex's own sentences (old Atlas apps/desktop/src/renderer/lib/rolodex.ts and
-// views/atlas/RolodexModel.ts; .scratch/rolodex-wiki/spec.md, The app): how far the first fill
-// has read, what someone is to the user in a word, when they were last in touch, and the intro
-// Atlas is asked for. People are named by their page's path.
+// The Rolodex's own sentences: the first fill, what someone is to the user, last touch and intros.
 import type {
   PageLink,
   ReachEntry,
@@ -15,15 +12,12 @@ import { noonOf, tabOf } from "./rolodex-tabs";
 
 export const OFF = "Atlas hasn't answered yet. Changes to your records wait until it's back.";
 
-/** While Atlas can't be reached a change waits, and a toast says so: true then. */
+/** True while Atlas can't be reached, toasting that the change waits. */
 export function waitsForAtlas(offline: boolean): boolean {
   if (offline) toast(OFF);
   return offline;
 }
 
-/** How far the first fill has got, while a source not stopped goes on: the people left to read
- * once the mail is read back, else how far back it has read; null before it begins and once
- * nothing goes on. */
 export function firstFillLine(fill: RolodexFirstFill, now: number): string | null {
   if (!fill.begun || !fill.going_on) return null;
   const left = fill.people_left;
@@ -35,14 +29,11 @@ export function firstFillLine(fill: RolodexFirstFill, now: number): string | nul
     : "Atlas is still filling your Rolodex from your mail, calendar and documents.";
 }
 
-/** The first fill stopped partway by a lost sign-in, and what brings in the rest; the account
- * too when the user has more than one of that app. */
 export function stoppedLine(stop: RolodexFillStopped): string {
   const lost = stop.account ? `${stop.app} (${stop.account})` : stop.app;
   return `Atlas stopped filling your Rolodex when it lost access to ${lost}. Reconnect ${stop.app} to bring in the rest.`;
 }
 
-/** What someone is to the user, in a word, as their page says. */
 const WORDS: Record<string, string> = {
   clients: "Client",
   prospects: "Prospect",
@@ -64,8 +55,6 @@ const WORDS: Record<string, string> = {
   unsure: "Not sure yet",
 };
 
-/** A page's relationship in a word: its tab's for a person, else what its top block says; what a
- * deal's or a topic's page is. */
 export function kindWord(entry: RolodexPageEntry): string | null {
   if (entry.kind === "deal") return "Deal";
   if (entry.kind === "topic") return "Topic";
@@ -77,9 +66,6 @@ export function kindWord(entry: RolodexPageEntry): string | null {
   return WORDS[tab ?? entry.relationship ?? ""] ?? null;
 }
 
-/** "Last in touch Sep 3"; "Never in touch" for someone with no touch on their page. The page's
- * own dated touches (`touched`, the newest day a Touches line names, as code writes them) say it
- * when the top block has no last touch, so the head never contradicts the page (R126, D4). */
 export function touchWords(
   entry: RolodexPageEntry,
   now: number,
@@ -89,7 +75,6 @@ export function touchWords(
   return day ? `${lead} ${day}` : lead;
 }
 
-/** `touchWords` in its two parts: Atlas's words and the day, which is the user's data (R133). */
 export function touchParts(
   entry: RolodexPageEntry,
   now: number,
@@ -99,8 +84,7 @@ export function touchParts(
   return day ? { lead: "Last in touch", day } : { lead: "Never in touch", day: null };
 }
 
-/** The newest day the page's touch lines name ("- 2026-11-08 · email · …"), YYYY-MM-DD; null when
- * it lists none. */
+/** The newest day the page's touch lines name, as YYYY-MM-DD; null when it lists none. */
 export function newestTouch(
   sections: readonly { heading: string; markdown: string }[],
 ): string | null {
@@ -113,21 +97,16 @@ export function newestTouch(
   return days.at(-1) ?? null;
 }
 
-/** A day from a top block as the page says it: "Today", "Sep 3", "Sep 3 2025". */
 export const dayOf = (day: string | null | undefined, now: number) => dayLabel(noonOf(day), now);
 
-/** A deal's stage as a word: "Negotiating". */
 export const stageWord = (stage: string) => stage.charAt(0).toUpperCase() + stage.slice(1);
 
-/** Who is in a topic in a row's room: up to three by name, else two and how many more. */
 function whoIsIn(names: readonly string[]): string | null {
   if (names.length === 0) return null;
   if (names.length <= 3) return andList(names);
   return `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
 }
 
-/** The line under a page's name in the list:a person's company; a deal's company, stage and
- * amount; who is in a topic. */
 export function rowLine(entry: RolodexPageEntry): string | null {
   if (entry.kind === "topic") return whoIsIn(entry.people.map(linkName));
   if (entry.kind !== "deal" || !entry.deal) return entry.company_name;
@@ -141,7 +120,6 @@ export function rowLine(entry: RolodexPageEntry): string | null {
     .join(" · ");
 }
 
-/** A link's words: the page's name, else its path's last part as words. */
 export function linkName(link: PageLink): string {
   if (link.name) return link.name;
   const slug = link.path.replace(/\.md$/, "").split("/").pop() ?? link.path;
@@ -152,7 +130,7 @@ export function linkName(link: PageLink): string {
     .join(" ");
 }
 
-/** What Atlas is asked for an intro: a note to the one who knows them only, never to the person. */
+/** What Atlas is asked for an intro: a note to the introducer only, never to the person. */
 export function introAsk(reach: ReachEntry): string {
   const name = linkName(reach.page);
   const via = reach.via[0];

@@ -1,10 +1,4 @@
-// A meeting's Write-up tab (old Atlas apps/desktop/src/renderer/views/atlas/MeetingDocs.tsx `WriteDoc`;
-// old Atlas ADR-1011, ADR-1932, ADR-1939): the holes in the recording, when it was recorded, its
-// summary and what was decided, then the next steps: the risks (raised in the call, with its
-// words, or Atlas's reading), each of the rep's commitments with any condition it was said with
-// and what Atlas can do about it (Ask Atlas to do it, or Tell Atlas what it needs), those no one
-// is confirmed to owe, and what the other side owes. What the check took out folds under it, and
-// the rep can say how it was.
+// A meeting's Write-up tab: the summary, what was decided, and the next steps.
 import { type FormEvent, useState } from "react";
 import type { Commitment, MeetingRecord } from "../../api/meeting";
 import { type AtlasSources, useSources } from "../../api/sources";
@@ -26,7 +20,7 @@ import { FocusForPress } from "../shell/keep-place";
 const LABEL = "label m-0 mt-2";
 const BOX =
   "flex flex-col gap-1.5 rounded-paper px-3.5 py-3 shadow-[inset_0_0_0_1px_var(--color-hair-2)]";
-/** The answer a promise that needs nothing is filed with (the engine's `NOTHING_NEEDED`). */
+/** The engine's `NOTHING_NEEDED` (atlas/api/write_up_handlers.py), word for word. */
 const NOTHING_NEEDED = "Go ahead.";
 
 export function WriteUpTab({
@@ -36,11 +30,8 @@ export function WriteUpTab({
   onVerdict,
 }: {
   record: MeetingRecord;
-  /** The meeting's name, which a promise asked of Atlas names it by. */
   meeting: string;
-  /** The record changed (a commitment filed, a rewrite put back): read it again. */
   onChanged: () => void;
-  /** The verdict: down asks what was off, in the page's own box. */
   onVerdict: (verdict: "up" | "down" | null) => void;
 }) {
   const unbacked = unbackedFold(record);
@@ -112,23 +103,19 @@ export function WriteUpTab({
           </details>
         </>
       )}
-      {/* Keyed by the kept verdict, so a read of the record that brings the engine's shows it. */}
       <Verdict key={record.verdict ?? "none"} record={record} onVerdict={onVerdict} />
     </>
   );
 }
 
-/** A due day as the write-up said it: "Due Mon Sep 28" for a date, its own words otherwise. */
 function dueSaid(due: string): string {
   const ymd = /^(\d{4})-(\d{2})-(\d{2})$/.exec(due.trim());
   if (!ymd) return due;
   return `Due ${weekdayDateOf(new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3])))}`;
 }
 
-/** A promise's condition or hedge, in the words it was said in. */
 const conditionSaid = (condition: string) => `Said with a condition: “${condition}”`;
 
-/** The rep's own commitments, each with where it stands and what Atlas can do about it. */
 function Commitments({
   record,
   meeting,
@@ -143,7 +130,6 @@ function Commitments({
   const [filed, setFiled] = useState<ReadonlySet<number>>(() => new Set());
   const [busy, setBusy] = useState<number | null>(null);
   const [telling, setTelling] = useState<number | null>(null);
-  // Asked to tell Atlas, its box takes focus once for that press, never when drawn anew.
   const [told] = useState(() => new FocusForPress());
   const tell = (index: number) => {
     told.press();
@@ -173,14 +159,10 @@ function Commitments({
       setFiled((all) => new Set(all).add(c.index));
       setTelling(null);
       onChanged();
-      // Atlas works on it in a chat of its own, which joins the rail's Chats.
       background.sessions.refresh();
     }
     setBusy(null);
   };
-  // Meeting notes as cards, the one loop everywhere: each of the user's promises
-  // is an Atlas card. Lit (the first that Atlas can act on lights as the page opens), "do it" by
-  // voice, the keys the fallback; once filed, waiting on the rep or done it just says so.
   const actionable = record.yours.filter((c) => {
     const st = commitmentState(c, filed.has(c.index));
     return st === "ask" || st === "needs";
@@ -193,7 +175,6 @@ function Commitments({
       <ProposalCard
         key={`${c.index}:${c.task}`}
         id={id}
-        // The check is for a kept promise; one still open wears the clock it is due by.
         icon={state === "done" ? "check" : "clock"}
         kind="Your promise"
         meta={c.due ? dueSaid(c.due) : "from this call"}
@@ -202,7 +183,6 @@ function Commitments({
         waiting={waiting}
         aimOnShow={actionable[0]?.index === c.index}
         doing="Filing it with Atlas"
-        // A promise is the rep's own: it offers no Not now, so none is said either.
         putsAside={false}
         onVerb={(verb) => {
           if (verb !== "approve") return;
@@ -275,16 +255,13 @@ function Commitments({
   });
 }
 
-/** The rep's promise as asked of Atlas in a chat: the promise they picked and their own answer
- * to what Atlas needs, nothing Atlas read of it from the meeting. The engine's `write_up.tell`
- * says the same (`atlas/api/write_up_handlers.py` `asked`). */
+/** Worded as the engine's `asked` words it (atlas/api/write_up_handlers.py). */
 function askedOf(c: Commitment, meeting: string, answer: string): string {
   const ask = `Handle this promise from ${meeting} for me: ${c.task}.`;
   if (c.needs) return `${ask} You asked: "${c.needs}" My answer: ${answer}`;
   return answer.trim() === NOTHING_NEEDED ? ask : `${ask} ${answer}`;
 }
 
-/** What Atlas needs, answered in the row: Enter sends, Escape closes. */
 function TellAtlas({
   needs,
   busy,
@@ -294,7 +271,6 @@ function TellAtlas({
 }: {
   needs: string;
   busy: boolean;
-  /** Its box, which takes focus once for the press that opened it. */
   boxRef: (box: HTMLTextAreaElement | null) => void;
   onClose: () => void;
   onSend: (answer: string) => void;
@@ -313,7 +289,6 @@ function TellAtlas({
       <textarea
         ref={boxRef}
         rows={1}
-        // Return sends: a held Return's repeats never send again (fresh-press-guard.ts).
         data-acts-on-return=""
         value={text}
         placeholder={needs}
@@ -340,8 +315,6 @@ function TellAtlas({
   );
 }
 
-/** Puts the write-up Atlas wrote before its rewrite back, and reads the record again; `failed`
- * says why not. */
 export const putBackWriteUp = (
   sources: AtlasSources,
   recordId: string,
@@ -356,7 +329,6 @@ export const putBackWriteUp = (
     () => toast(failed),
   );
 
-/** A write-up Atlas rewrote from the corrected transcript, and the way back to the earlier one. */
 function PutBack({ recordId, onChanged }: { recordId: string; onChanged: () => void }) {
   const sources = useSources();
   const [busy, setBusy] = useState(false);
@@ -384,7 +356,6 @@ function PutBack({ recordId, onChanged }: { recordId: string; onChanged: () => v
   );
 }
 
-/** How was this write-up? Pressing the same verdict again takes it back. */
 function Verdict({
   record,
   onVerdict,

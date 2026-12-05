@@ -1,7 +1,5 @@
-/* A meeting's questions (MeetingViews.tsx): the offer's card over the capsule and the check-in in
-   the capsule itself. One solid key says yes, a red dot means recording, and a line runs out with
-   the minute each waits. Loaded after capsule-v5.css, so each rule here wins. Literal values: the
-   capsule window loads no theme and no Tailwind. Keep comments ASCII. */
+/* A meeting's questions: the offer's card over the capsule and the check-in in the capsule itself.
+   Keep comments ASCII. */
 
 .sheet[data-kind="meeting-offer"] {
   position: relative;
@@ -82,7 +80,6 @@
   margin-top: 4px;
 }
 
-/* "Starts in 2 min" and Open brief, on one line over the title. */
 .offer-when {
   display: flex;
   align-items: center;
@@ -143,8 +140,6 @@
   margin-left: -6px;
 }
 
-/* The keys in the card's order and sizes (P28): Not now, then the main key last, 30px, 8px apart,
-   right-aligned, wholly inside the sheet, 14px over its bottom edge. */
 .offer-keys {
   display: flex;
   justify-content: flex-end;
@@ -172,8 +167,6 @@
   background: var(--vermilion);
 }
 
-/* The line that runs out with the minute: inset along the foot of the card or the capsule, on a
-   faint track, shrinking to its left end. */
 .time-left {
   position: absolute;
   left: 18px;
@@ -206,9 +199,6 @@
   }
 }
 
-/* The check-in in the capsule (P35): the red dot, the take's clock, the question and Stop and
-   Keep, in the bar's own 36px with its own rim (capsule.css). The orb steps aside. Its minute runs
-   out as a 1px vermilion line along the bar's foot: a recording is running. */
 .capsule[data-view="meeting-check-in"] {
   height: 36px;
   gap: 10px;
@@ -262,7 +252,6 @@
   gap: 6px;
 }
 
-/* The bar's main key: filled in chalk, the void's ink on it. */
 .capsule-key[data-main-key] {
   background: var(--ink-on-void);
   box-shadow: none;
@@ -275,8 +264,6 @@
   }
 }
 
-/* Its exit is a notice's (exit.css): the words go first, then the glass clamps to its closed
-   length and folds. */
 .capsule-stack[data-closing="alone"] .capsule[data-view="meeting-check-in"],
 .capsule-stack[data-closing="with-sheet"] .capsule[data-view="meeting-check-in"] {
   animation:
@@ -289,7 +276,6 @@
   animation: words-out 100ms ease-in forwards;
 }
 
-/* Reduce Motion: the line steps down in tenths instead of gliding. */
 @media (prefers-reduced-motion: reduce) {
   .time-left-run {
     animation-timing-function: steps(10, end);
@@ -303,8 +289,7 @@
   }
 }
 
-/* Forced colours repaint every surface: each key gets a real edge, and the dot and the line keep
-   their colour so recording and the running minute still read. */
+/* Forced colours repaint every surface: each key gets a real edge, the dot and line keep colour. */
 @media (forced-colors: active) {
   .offer-link {
     border: 1px solid ButtonText;

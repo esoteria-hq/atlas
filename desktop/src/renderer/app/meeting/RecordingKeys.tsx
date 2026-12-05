@@ -1,6 +1,4 @@
-// Explicit Record Audio and Stop on a meeting page and Record a meeting on the Calendar, following
-// main's real capture state; a recording the microphone kept from starting offers its settings.
-// The website records nothing: it says the Atlas app on the rep's computer does.
+// Record and Stop on a meeting page and the Calendar, following main's real capture state.
 import { cn } from "../../lib/utils";
 import { useEffect, useState } from "react";
 import type { MeetingCaptureState } from "../../../contract/generated";
@@ -10,7 +8,6 @@ import { onTheWeb } from "../../lib/platform";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
 
-/** Starts or stops the recording, then reads where it is. */
 async function recordOrStop(active: boolean, meetingId: string | null) {
   if (active) await window.atlas.meetings.stop();
   else await window.atlas.meetings.start(meetingId);
@@ -22,8 +19,6 @@ export function RecordingKeys({
   head = false,
 }: {
   meetingId: string | null;
-  /** R98: the meeting page's one key at its head's right: `Record audio`, or while recording the
-   * one vermilion dot and Stop; no "Not recording" beside it. */
   head?: boolean;
 }) {
   if (onTheWeb())
@@ -51,7 +46,6 @@ function RecordingOnThisComputer({ meetingId, head }: { meetingId: string | null
     setBusy(true);
     const acted = await attempt(recordOrStop(active, meetingId));
     if (!acted.ok) {
-      // A problem main kept is said under the key already; a toast would say it twice.
       const now = await attempt(window.atlas.meetings.state());
       if (!now.ok) {
         setBusy(false);
@@ -67,9 +61,6 @@ function RecordingOnThisComputer({ meetingId, head }: { meetingId: string | null
     } else setState(acted.value);
     setBusy(false);
   };
-  // Capture in one line (round 5): a vermilion dot while it records (vermilion is recording's
-  // alone), else "Not recording" beside the key, so a live call always says whether Atlas hears it.
-  // The Calendar's key says only what is going on (old Atlas: "Recording on this Mac.").
   const calendarLine =
     meetingId === null && state.state !== "idle"
       ? state.state === "recording"
@@ -153,7 +144,6 @@ function RecordingOnThisComputer({ meetingId, head }: { meetingId: string | null
               : "Not recording"}
           </span>
         )}
-        {/* R65: a ghost text key, no ringed pill. */}
         <Button
           size="sm"
           variant="ghost"

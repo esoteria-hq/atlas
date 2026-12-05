@@ -28,11 +28,8 @@ const WORKLET_DRAIN_MS = 300;
 const FIRST_AUDIO_MS = 5_000;
 const MISSING_AUDIO_MS = 2_000;
 
-/**
- * The AudioContext and its worklet stay alive across takes, so a take only waits for
- * getUserMedia. A take closed before the mic arrived still answers `closed`. `onLive` hears each
- * take's mic go live, as main does; `onLevel` hears its loudness.
- */
+/** The AudioContext and its worklet stay alive across takes. A take closed before the mic arrived
+ * still answers `closed`. */
 export class Microphone {
   private context: AudioContext | undefined;
   private capture: AudioWorkletNode | undefined;
@@ -88,7 +85,6 @@ export class Microphone {
       audio.source = this.context?.createMediaStreamSource(stream);
       capture.port.postMessage({ kind: "start", takeId });
       audio.source?.connect(capture);
-      // Main sounds the start tone on this, so it means the mic is live (old Atlas ADR-2012).
       window.atlas.capsule.sendMic({ takeId, kind: "live" });
       this.ports.onLive?.();
     } catch (error) {

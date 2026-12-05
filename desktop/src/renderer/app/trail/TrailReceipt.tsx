@@ -1,10 +1,4 @@
-// A record's receipt, opened beside the list (round 7, the creative director: "a statement you
-// can't open is not a statement"): what Atlas did in the rep's name, exactly as it went (who to, the
-// subject, the words), when, on whose say-so, and what it put in play with the same "How?" as the
-// card the user said yes to. Escape (its page's layer, Rule B) or the x closes it. A card that went opens in its own app
-// ("Open in Gmail"), and where the record leads somewhere else too (the person, the chat), a key
-// goes there. One done only for the user (a Rolodex delete, a skill saved) is headed Done for you,
-// with the other pages it changed. A skill the weekly review saved on its own carries an Undo.
+// A record's receipt, opened beside the list: what Atlas did in the user's name, as it went.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { TrailUndo } from "../../../contract/generated";
@@ -20,7 +14,6 @@ import { useLinks } from "../shell/links";
 import { byAtlasItself, byWords } from "./trail-words";
 import { FinancialLine, WorthLine } from "../approvals";
 
-/** What kind of thing it was, in a few words. */
 function kindOf(record: TrailRecord): string {
   if (record.worth === "answer" && !record.out) return "Answer";
   if (!record.out) return "Done for you";
@@ -28,7 +21,6 @@ function kindOf(record: TrailRecord): string {
   return "Sent in your name";
 }
 
-/** Where a record's link goes, in words for its key. */
 const LEADS: Record<string, string> = {
   person: "Open their page",
   session: "Open the chat",
@@ -116,7 +108,6 @@ export function TrailReceipt({ record, onClose }: { record: TrailRecord; onClose
           {record.out ? (
             <SentWords body={record.sent.body} />
           ) : (
-            // An answer reads as it did where it was asked: Markdown, shown.
             <div className="text-ink-2">
               <Markdown text={record.sent.body} />
             </div>
@@ -124,7 +115,6 @@ export function TrailReceipt({ record, onClose }: { record: TrailRecord; onClose
         </div>
       )}
       {record.opens && (
-        // Main opens it in the rep's browser (windows.ts), never in this window.
         <a
           href={record.opens.url}
           target="_blank"
@@ -152,9 +142,6 @@ export function TrailReceipt({ record, onClose }: { record: TrailRecord; onClose
 
 const NOT_UNDONE = "Atlas couldn't undo it.";
 
-/** The record's Undo (`trail.undo`), the user's press alone: offered until it takes, then the
- * record says it was undone, its About what is true now. A press that left it as it was says why
- * under it; one that took says nothing more, as About already says it. */
 function UndoKey({ id, undo }: { id: string; undo: TrailUndo }) {
   const engine = useEngine();
   const queries = useQueryClient();
@@ -194,8 +181,6 @@ function UndoKey({ id, undo }: { id: string; undo: TrailUndo }) {
   );
 }
 
-/** What went out, as it was written: a paragraph per block and a line per line, so a list reads
- * as a list to a screen reader too, not one run-on paragraph. */
 function SentWords({ body }: { body: string }) {
   const blocks = body.split(/\n\s*\n/).filter((block) => block.trim());
   return (

@@ -56,7 +56,6 @@ function DismissedRow({ card }: { card: DismissedCard }) {
             setProblem(NOT_BROUGHT_BACK);
             return;
           }
-          // Its work was stopped, so nothing comes back to show until Atlas has looked again.
           if (brought === "check")
             toast(
               `Atlas is looking at “${card.heading}” again. You'll get a fresh card if it still needs you.`,
