@@ -10,7 +10,7 @@ import type { MacCodingAgent } from "../../contract/generated";
 import { offLimitsOn, offLimitsRoots, SECRETS } from "../mac-files/off-limits";
 import { type JobBoxPlaces, type ProjectGit, REPOSITORY, STATE } from "./box";
 import { type Bubblewrap, bubblewrap, realBubblewrap } from "./bubblewrap";
-import type { JobBox } from "./jobs";
+import type { JobBox } from "./job-box";
 
 export interface LinuxBoxPlaces extends Omit<JobBoxPlaces, "temp"> {
   /** The PATH the job's commands get. */

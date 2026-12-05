@@ -54,6 +54,7 @@ import type { DeviceHandlers } from "../device/asks";
 import { DeviceRefused } from "../device/asks";
 import { stopFamily } from "../mac-commands/family";
 import { stopStrays, stopStraysNow } from "./strays";
+import { NoBox, type BoxedJob, inBox, type JobBox } from "./job-box";
 import { served, tell } from "./atlas-agent-turns";
 import {
   boxEnvironment,
@@ -135,26 +136,6 @@ export interface CodingJobPorts {
   /** Tells the engine how a job's turn ended. */
   ended(job: CodingJobOnTheMac): void;
 }
-
-export interface JobBox {
-  /** The program a command line of the job runs inside, with its arguments before the shell's
-   * program, for the job's folder, its own temporary folder (`jobTemp`), the Project folder it
-   * works a side copy of and the PATH its commands get; or why this computer can't make it (no
-   * sandbox-exec, no bubblewrap), which ends the job. */
-  around(job: {
-    folder: string;
-    agent: MacCodingAgent;
-    temp: string;
-    project: ProjectGit | null;
-    path: string | undefined;
-  }): { program: string; args: string[] } | { refused: string };
-  /** Whether stopping the box's own process ends everything the job started in it (Linux's pid
-   * namespace), so nothing it started strays outside its process group (`strays.ts`). */
-  holdsAll: boolean;
-}
-
-/** The job's box couldn't be made, for the reason it gives. */
-class BoxRefused extends Error {}
 
 export interface MacCodingJobs {
   handlers: Pick<
@@ -275,24 +256,22 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
   /** Runs a command line in the user's shell, its output and errors together. */
   const run = (command: string, cwd: string) => collected(ports.shell(command), cwd, env);
 
-  /** A command line in the box's shell inside the job's box, as the job's coding agent runs, its
-   * commands getting `path`. */
-  const boxedCommand = (kept: Kept, command: string, path: string | undefined) => {
-    const shell = (ports.boxShell ?? ports.shell)(command);
-    const boxed = ports.box?.around({
-      folder: folderOf(kept.job_id),
-      agent: kept.agent,
-      temp: tempOf(kept.job_id),
-      project: projectGit(kept.project),
-      path,
-    });
-    if (!boxed) return shell;
-    if ("refused" in boxed) throw new BoxRefused(boxed.refused);
-    return { program: boxed.program, args: [...boxed.args, shell.program, ...shell.args] };
+  /** What the job's box is made for (`job-box.ts`), its commands' PATH unknown. */
+  const boxedJob = (id: string, agent: MacCodingAgent, project: ProjectGit | null): BoxedJob => ({
+    folder: folderOf(id),
+    agent,
+    temp: tempOf(id),
+    project,
+    path: undefined,
+  });
+  /** A command line in the box's shell inside the job's box, as the job's coding agent runs. */
+  const boxedCommand = async (kept: Kept, command: string) => {
+    const job = boxedJob(kept.job_id, kept.agent, projectGit(kept.project));
+    const path = (await boxEnvOf(kept)).PATH;
+    return inBox(ports.box, { ...job, path }, (ports.boxShell ?? ports.shell)(command));
   };
-  /** Ends what the job left working outside its process group, unless its box ended it already. */
-  const stopStraysOf = (jobId: string) =>
-    ports.box?.holdsAll ? Promise.resolve() : stopStrays(placesOf(jobId));
+  /** What the job left working outside its process group ends with it, unless its box ended it. */
+  const strays = ports.box?.holdsAll ? null : { stop: stopStrays, now: stopStraysNow };
 
   // The user's environment as their login shell sets it up, read once outside the box: the box's
   // own shell reads no startup file, so their PATH comes from here.
@@ -311,14 +290,12 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
   /** git on the job's repository in the job's box (`progress.ts`). */
   const readerOf =
     (kept: Kept): GitRead =>
-    async (gitArgs) => {
-      const environment = await boxEnvOf(kept);
-      return collected(
-        boxedCommand(kept, `git ${gitArgs}`, environment.PATH),
+    async (gitArgs) =>
+      collected(
+        await boxedCommand(kept, `git ${gitArgs}`),
         join(folderOf(kept.job_id), REPOSITORY),
-        environment,
+        await boxEnvOf(kept),
       );
-    };
   const progressOf = (kept: Kept, summary: string | null) =>
     progressIn(readerOf(kept), join(folderOf(kept.job_id), REPOSITORY), kept.start, summary, shown);
 
@@ -399,7 +376,7 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
 
   const spawnBoxed = async ({ kept, command, added, told = false, output, log }: Spawned) => {
     const environment = await boxEnvOf(kept, added);
-    const { program, args } = boxedCommand(kept, command, environment.PATH);
+    const { program, args } = await boxedCommand(kept, command);
     makeTemp(tempOf(kept.job_id));
     const printed = output === null ? null : appendingTo(output);
     const errors = appendingTo(log);
@@ -532,7 +509,7 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
           ? await served(turns, kept, state, binary, take(kept, ask))
           : await ownSession(turns, kept, kept.agent, state, binary, ask);
       // What its turn left working outside its process group ends with the turn.
-      await stopStraysOf(kept.job_id);
+      await strays?.stop(placesOf(kept.job_id));
       kept.branch = await endedOn(run, kept, folderOf(kept.job_id));
       const commits = await commitsOf(kept, kept.branch);
       const ended = state.halted === null ? outcome : { ...outcome, ...HALTS[state.halted] };
@@ -587,11 +564,7 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
           : finish(kept, { ...HALTS[state.halted], summary: "", commits: [] }),
       )
       .catch((error: unknown) => {
-        if (
-          error instanceof NotHanded ||
-          error instanceof TempRefused ||
-          error instanceof BoxRefused
-        )
+        if (error instanceof NotHanded || error instanceof TempRefused || error instanceof NoBox)
           return finish(kept, { state: "failed", error: error.message });
         console.warn(`[coding-jobs] ${kept.job_id} broke: ${String(error)}`);
         finish(kept, { state: "failed", error: BROKE });
@@ -612,7 +585,7 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
       keepMessages(state.kept.job_id, await served.server.messages(served.session).catch(() => []));
     }
     if (state.child?.pid !== undefined) await stop(state.child.pid);
-    await stopStraysOf(state.kept.job_id);
+    await strays?.stop(placesOf(state.kept.job_id));
     await state.done;
   };
 
@@ -638,13 +611,7 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
       "coding.start": async (params: CodingStartParams) => {
         const already = live.get(params.job_id)?.kept ?? read(params.job_id);
         if (already) return report(already);
-        const boxed = ports.box?.around({
-          folder: folderOf(params.job_id),
-          agent: params.agent,
-          temp: tempOf(params.job_id),
-          project: null,
-          path: undefined,
-        });
+        const boxed = ports.box?.around(boxedJob(params.job_id, params.agent, null));
         if (boxed && "refused" in boxed) throw new DeviceRefused("failed", boxed.refused);
         if (params.agent !== "atlas" && !(await binaryOf(params.agent))) {
           const name = nameOf(params.agent);
@@ -819,7 +786,7 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
             // Already gone.
           }
         }
-        if (!ports.box?.holdsAll) stopStraysNow(placesOf(state.kept.job_id));
+        strays?.now(placesOf(state.kept.job_id));
       }
     },
     clearAway: () => {
