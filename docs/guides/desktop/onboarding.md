@@ -70,6 +70,10 @@ Onboarding, its permissions, Let Atlas back in, Welcome to Atlas and a Mac's fir
   in main's bundle and written to the app's folder before each run) and Setting up
   Atlas on this Mac (`SettingUpHere.tsx`) follows its step lines as a checklist (`set-up-words.ts`),
   says each exit code in plain words with Try again, and shows Next, which opens Atlas again.
+  Under its keys, Welcome's quiet link "Atlas already runs on another computer? Connect to it"
+  opens Connect to Atlas on another computer (`app/where-atlas-runs/ConnectElsewhere.tsx`), the
+  connect code's box Settings › Where Atlas runs shows too; a code it takes opens Atlas again on
+  that Atlas, with nothing set up here.
   On Linux these screens and updating Atlas say "this computer" where a Mac says "this Mac"
   (`computerWord`, `lib/platform.ts`). Onboarding then shows Which AI should Atlas use?
   (`ChooseAi.tsx`) while the engine says `needs-key`, its rows the two plans, An AI key (the
