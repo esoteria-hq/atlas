@@ -1,8 +1,5 @@
-"""A profile's model calls on the user's own key (`harness.own_model`): they go to the provider the
-user chose with their key and model in place of the server's, through the Responses API for
-OpenAI and the Messages API for Anthropic and OpenRouter; a key the provider refuses is kept as
-refused and said plainly; on the own-key Plan no call goes out on Atlas's key; and a key is
-checked with one free read as it is saved."""
+"""A profile's model calls on the user's own key (`harness.own_model`) go to the provider they
+chose, with their key and model."""
 
 import base64
 import sqlite3
@@ -286,7 +283,6 @@ async def test_on_the_own_key_plan_with_no_key_nothing_goes_out_on_atlass(
 async def test_with_no_gateway_and_no_key_a_call_says_so_and_sizing_one_still_answers(
     database: sqlite3.Connection,
 ) -> None:
-    # Compression sizes every turn on a subscription, which must go on with no key anywhere.
     keyless = OpenAITransport(None, model="deepseek-flash", profile="dana", database=database)
 
     usable = keyless.usable_tokens(1_000, 16_000)

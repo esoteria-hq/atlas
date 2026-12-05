@@ -1,5 +1,4 @@
-"""Every sentence the prompts say is written once: a sentence two places say is one constant they
-both build from (`prompt_sentences` when two modules share it), so the copies can't drift."""
+"""Every sentence the prompts say is written once, so the copies can't drift."""
 
 import ast
 import importlib.util
@@ -9,12 +8,10 @@ from pathlib import Path
 
 from atlas.harness.prompt_fingerprint import SOURCES
 
-# Shorter pieces (a heading's few words, "the user", a tool's name) may repeat.
 _SHORTEST = 30
 
 
 def _written(module: str) -> list[tuple[str, int]]:
-    """Each sentence `module` writes in a string, with the line of the string it is in."""
     spec = importlib.util.find_spec(module)
     assert spec is not None and spec.origin is not None
     tree = ast.parse(Path(spec.origin).read_text())

@@ -1,6 +1,5 @@
-"""The early-wake guess: which requests likely need the cloud computer, judged from their words,
-the chat's earlier steps and a routine's saved needs and recorded runs, with no model call; an
-email or calendar question never wakes it, whatever ran before."""
+"""The early-wake guess: which requests likely need the cloud computer, judged with no model
+call."""
 
 import sqlite3
 
@@ -177,8 +176,6 @@ def test_an_email_or_calendar_question_in_a_chat_that_browsed_never_wakes_it(
 
 
 class _Computer:
-    """A cloud computer that records each wake a run starts ahead of its steps."""
-
     def __init__(self) -> None:
         self.woken: list[str] = []
 

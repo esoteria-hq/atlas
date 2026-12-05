@@ -1,6 +1,4 @@
-"""A model call's limits, the same on every model API: what is reserved for it before it is sent,
-how long it may wait to connect, start and keep answering, what a busy API asked of the wait
-before trying again, and how a reply cut short ends."""
+"""A model call's limits, the same on every model API."""
 
 import asyncio
 from contextlib import closing
@@ -42,8 +40,6 @@ def _request(history: list[Message] | None = None) -> ModelRequest:
 def test_the_cost_reserved_before_a_call_counts_its_tokens_not_its_bytes(
     model: str, fake_openai: FakeOpenAI
 ) -> None:
-    # 400,000 characters of words are about 100,000 tokens (four characters a token); the
-    # encrypted reasoning beside them is priced by the API's own count once it answers.
     words = "Acme renews in March. " * 18_182
     reasoning = {"type": "reasoning", "id": "rs_1", "encrypted_content": "x" * 400_000}
     history = [
@@ -55,7 +51,6 @@ def test_the_cost_reserved_before_a_call_counts_its_tokens_not_its_bytes(
     price = price_of(model)
 
     def cost(input_tokens: int) -> float:
-        # The answer's budget plus the reasoning headroom every call is given.
         return price.bill(
             input_tokens=input_tokens,
             cached_tokens=0,
@@ -144,9 +139,7 @@ async def test_keep_alive_lines_keep_a_call_going_once_the_model_has_begun(
 async def test_keep_alive_lines_never_hold_a_call_past_its_deadline_to_begin(
     model: str, fake_openai: FakeOpenAI
 ) -> None:
-    # DeepSeek keeps a request waiting in its queue alive with `: keep-alive` comments for up to
-    # 10 minutes; live 2026-11-07 a chat sat on one for 5 minutes. The wait to begin is a deadline
-    # from sending.
+    # DeepSeek keeps a queued request alive with `: keep-alive` comments for up to 10 minutes.
     _limits(model_first_token_seconds=0.3, model_idle_seconds=5)
     fake_openai.reply(Quiet(2, keep_alive=0.05), "Acme renews.")
     transport = OpenAITransport(fake_openai.client(), model=model, profile="dana")
@@ -161,8 +154,6 @@ async def test_keep_alive_lines_never_hold_a_call_past_its_deadline_to_begin(
 async def test_a_run_hears_the_models_events_but_not_a_keep_alive_while_it_waits_to_begin(
     fake_openai: FakeOpenAI,
 ) -> None:
-    # A request DeepSeek keeps waiting with `: keep-alive` lines hasn't begun: a run told only of
-    # events can see it stuck (control.STUCK_SECONDS), and a quiet thinker is told it thinks.
     fake_openai.reply(Quiet(0.3, keep_alive=0.05), "Acme", " renews.")
     transport = OpenAITransport(fake_openai.client(), model="deepseek-flash", profile="dana")
     heard: list[tuple[float, str]] = []
@@ -174,7 +165,6 @@ async def test_a_run_hears_the_models_events_but_not_a_keep_alive_while_it_waits
     parts = [part async for part in transport.stream(_request(), heard=note)]
 
     assert [part.text for part in parts if isinstance(part, TextDelta)] == ["Acme", " renews."]
-    # The response's opening events come at once; the six keep-alive lines after them are none.
     assert not [at for at, _ in heard if 0.03 < at < 0.2]
     assert heard[-1][1] == "idle"
 
@@ -188,8 +178,7 @@ async def test_a_run_hears_the_models_events_but_not_a_keep_alive_while_it_waits
 async def test_a_model_thinking_without_streaming_its_thoughts_is_not_cut_at_the_idle_limit(
     fake_openai: FakeOpenAI,
 ) -> None:
-    # OpenAI streams no reasoning, and summaries only now and then or (refused) never: a model
-    # thinking is quiet until it has thought, given its own thinking limit.
+    # OpenAI streams no reasoning, and summaries only now and then: a thinking model is quiet.
     _limits(model_first_token_seconds=0.5, model_idle_seconds=0.3, model_thinking_seconds=0.8)
     fake_openai.reply(Reasoning("enc-1", hold=Quiet(0.6)), "Acme renews in March.")
     transport = OpenAITransport(fake_openai.client(), model="gpt-6-luna", profile="dana")

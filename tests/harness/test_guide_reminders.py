@@ -22,7 +22,6 @@ def _guides_of(name: str, arguments: str) -> Mapping[str, str]:
 
 
 def _step(*calls: tuple[str, Mapping[str, object], bool]) -> list[Message]:
-    """One model step making `calls` (tool, arguments, whether it worked), then their results."""
     made = [ToolCall(f"call_{next(_ids)}", name, json.dumps(args)) for name, args, _ in calls]
     results = [
         Message(
@@ -102,6 +101,5 @@ def test_only_the_newest_step_counts() -> None:
 
 def test_a_guide_counts_as_opened_when_its_own_instructions_were_loaded() -> None:
     history = [*_loaded("using-google"), *_loaded("using-slack", "references/search.md")]
-    # A reference file alone is not the guide: only a load of the guide itself counts.
     assert opened_guides(history) == {"using-google"}
     assert opened_guides([*_loaded("using-slack", "SKILL.md")]) == {"using-slack"}
