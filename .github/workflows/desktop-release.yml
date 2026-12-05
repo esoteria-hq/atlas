@@ -218,11 +218,16 @@ jobs:
         with:
           pattern: desktop-*
           path: staged
-      - name: Validate the whole release before publishing
+      # Each Linux feed is signed with the release's Linux update key, here alone, and the plan
+      # refuses a signature the keys the apps carry don't verify
+      # (docs/adr/2026-12-04-linux-updates-are-signed-by-esoterias-release-key.md).
+      - name: Sign the Linux feeds and validate the whole release before publishing
+        env:
+          LINUX_UPDATE_SIGNING_KEY: ${{ secrets.LINUX_UPDATE_SIGNING_KEY }}
         run: |
           for built in staged/desktop-*; do mv "$built" "staged/${built#staged/desktop-}"; done
           uv sync --locked
-          uv run python scripts/publish_desktop.py staged --commit "$(git rev-parse HEAD)" --targets "$TARGETS"
+          uv run python scripts/publish_desktop.py staged --commit "$(git rev-parse HEAD)" --targets "$TARGETS" --sign
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.DESKTOP_PUBLISH_ROLE }}

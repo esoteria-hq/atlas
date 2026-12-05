@@ -55,7 +55,7 @@ from atlas.tools.auto_review_calls import (
 )
 from atlas.tools.card_claims import holds_the_turn
 from atlas.tools.coding_place import goes_to_the_mac
-from atlas.tools.computer_commands import MAC_SHELL, chosen_computer, through_auto_review
+from atlas.tools.computer_commands import RUN_COMPUTER_COMMAND, chosen_computer, through_auto_review
 from atlas.tools.mac_app_steps import aimed_element
 from atlas.tools.registry import (
     AsItRuns,
@@ -72,7 +72,7 @@ from atlas.tools.tool_effects import private_work
 
 # The execution surface of a command run on the cloud computer, never the user's own computer.
 ISOLATED_BOX = "isolated_box"
-# A command run on the user's own computer, as the user (`RunMacCommand`).
+# A command run on the user's own computer, as the user (`RunComputerCommand`).
 USERS_COMPUTER = "users_computer"
 # A coding job on the user's own computer, and what the reviewer is told it does there.
 CODING_AGENT = "CodingAgent"
@@ -222,11 +222,11 @@ async def as_it_runs(name: str, parsed: JsonObject, context: ToolContext) -> Rev
     if name == "Shell" and isinstance(command, str) and not floor.command_clear(command):
         return Refused.because(floor.COMMAND_REFUSED)
     refusal = floor.computer_command_refusal(command) if isinstance(command, str) else None
-    if name == MAC_SHELL and refusal is not None:
+    if name == RUN_COMPUTER_COMMAND and refusal is not None:
         return Refused.because(floor.COMPUTER_COMMAND_REFUSED[refusal])
-    if name == MAC_SHELL and not through_auto_review(parsed, context):
+    if name == RUN_COMPUTER_COMMAND and not through_auto_review(parsed, context):
         return None
-    if name == MAC_SHELL:
+    if name == RUN_COMPUTER_COMMAND:
         # The computer it was checked for, named in its card, so Allow once runs it there.
         parsed = {**parsed, "device_id": chosen_computer(parsed, context)}
     on_the_mac = name == CODING_AGENT and goes_to_the_mac(parsed, context)
@@ -241,7 +241,7 @@ async def as_it_runs(name: str, parsed: JsonObject, context: ToolContext) -> Rev
         effect = _CODING_ON_THE_MAC
     account = (
         "the user's computer"
-        if works_the_users_computer(name) or name == MAC_SHELL or on_the_mac
+        if works_the_users_computer(name) or name == RUN_COMPUTER_COMMAND or on_the_mac
         else "the cloud computer"
         if on_the_cloud_computer(name)
         else None
@@ -365,7 +365,7 @@ def _command(name: str, arguments: JsonObject, context: ToolContext) -> JsonObje
     never the user's own computer) and how it runs; for a skill's helper, the skill, its entry
     point and arguments, and the script itself as one bounded executable definition. None for
     any other call."""
-    if name == MAC_SHELL:
+    if name == RUN_COMPUTER_COMMAND:
         return {
             "command": arguments.get("command"),
             "folder": arguments.get("cwd") or "~",

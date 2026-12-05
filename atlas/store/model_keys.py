@@ -24,6 +24,7 @@ from atlas.bearer import RunsOn
 from atlas.credential_values import remember
 from atlas.model_providers import (
     AddressRefused,
+    PromptSize,
     Provider,
     ProviderName,
     ServerModel,
@@ -207,6 +208,17 @@ def saved(database: sqlite3.Connection) -> OwnKey | None:
     return OwnKey(
         cast(ProviderName, row[0]), str(row[1]), float(row[2]), row[3], row[4], server=server
     )
+
+
+def prompt_size(database: sqlite3.Connection) -> PromptSize:
+    """What the user's chat sends up front on the model its calls go out on: the saved key's
+    provider's (`Provider.prompt`) while the key works and no subscription runs the chats, else
+    the full prompt, as on Atlas's own model."""
+    own = saved(database)
+    if own is None or own.refused_at is not None or subscription(database) is not None:
+        return "full"
+    chosen = provider(own.provider)
+    return chosen.prompt if chosen else "full"
 
 
 def opened(database: sqlite3.Connection) -> OpenedKey | None:

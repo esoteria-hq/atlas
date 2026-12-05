@@ -5,8 +5,9 @@
 // through the rep's browser (main/browser-sign-in.ts) and opens Atlas again with its new key, and
 // Check again, which asks the server again. The window goes back where it belongs once the server
 // takes the sign-in (see useReachChanges). A self-hosted Atlas has no Esoteria sign-in to go
-// through: it asks for `atlas setup` again, then Check again. A new Mac runs setup from Welcome,
-// with or without signing in; a sign-in there is kept apart from the connection it sets up.
+// through: it asks for `atlas setup` again, then Check again. Where Atlas can run on this computer,
+// Welcome has one key, Get started, which sets Atlas up here, and no sign-in
+// (docs/adr/2026-12-05-welcome-has-one-key-and-onboarding-offers-the-mail.md).
 import { useStore } from "@nanostores/react";
 import { useState } from "react";
 import { selfHosting } from "../../api/self-hosting";
@@ -37,6 +38,26 @@ const PROVIDERS: readonly (readonly [SignInProvider, string])[] = [
   ["google", "Google"],
   ["microsoft", "Microsoft"],
 ];
+
+/** The line under the heading: what Atlas is on Welcome (and where it runs, when it can run
+ * here), else why Atlas has stopped. */
+function leadOf({
+  canRunHere,
+  never,
+  selfHosted,
+}: {
+  canRunHere: boolean;
+  never: boolean;
+  selfHosted: boolean;
+}): string {
+  if (canRunHere)
+    return `Your sales agent. It runs on ${onLinux() ? "this computer" : `your ${computerWord()}`}, works through your mail, calendar and apps, and brings you what needs you.`;
+  if (never)
+    return "Your sales agent. It works through your mail, calendar and apps, and brings you what needs you.";
+  if (selfHosted)
+    return "Your Atlas didn't take this computer's key, so Atlas has stopped here. Run atlas setup where Atlas runs, then Check again. Nothing leaves meanwhile, and everything stays: your chats, what Atlas knows and your connections.";
+  return "Atlas's server didn't take this computer's sign-in, so Atlas has stopped here. Nothing leaves meanwhile, and everything stays: your chats, what Atlas knows and your connections.";
+}
 
 export function SignedOut() {
   useScreenMeta({ crumbs: [["Signed out"]] });
@@ -71,11 +92,6 @@ export function SignedOut() {
       setStep(outcome === "failed" ? "failed" : null);
       return;
     }
-    if (canRunHere) {
-      setStep(null);
-      runHere();
-      return;
-    }
     const reopened = await attempt(window.atlas.signIn.reopen());
     if (!reopened.ok) setStep("failed");
   };
@@ -93,11 +109,7 @@ export function SignedOut() {
         {never ? "Welcome to Atlas" : "This computer is signed out."}
       </h1>
       <p className="m-0 max-w-[52ch] text-body text-ink-2">
-        {never
-          ? "Your sales agent. It works through your mail, calendar and apps, and brings you what needs you."
-          : selfHosted
-            ? "Your Atlas didn't take this computer's key, so Atlas has stopped here. Run atlas setup where Atlas runs, then Check again. Nothing leaves meanwhile, and everything stays: your chats, what Atlas knows and your connections."
-            : "Atlas's server didn't take this computer's sign-in, so Atlas has stopped here. Nothing leaves meanwhile, and everything stays: your chats, what Atlas knows and your connections."}
+        {leadOf({ canRunHere, never, selfHosted })}
       </p>
       {step === "checking" ? (
         <span className="chip chip-work">
@@ -114,22 +126,26 @@ export function SignedOut() {
             Cancel
           </Button>
         </div>
+      ) : canRunHere ? (
+        <div className="flex w-full max-w-[340px] flex-col gap-2.5">
+          <Button variant="primary" size="lg" ref={firstKey} onClick={runHere}>
+            Get started
+          </Button>
+          <p className="m-0 text-faint text-ink-3">
+            Free. Uses your Claude or ChatGPT plan, or an AI key.
+          </p>
+          <p className="m-0 mt-6 text-faint text-ink-3">
+            Atlas already runs on another computer?{" "}
+            <Button variant="link" onClick={() => navigator.go("connectElsewhere")}>
+              Connect to it
+            </Button>
+          </p>
+        </div>
       ) : never ? (
         <>
           <div className="flex w-full max-w-[340px] flex-col gap-2.5">
-            {canRunHere && (
-              <>
-                <Button variant="primary" size="lg" ref={firstKey} onClick={runHere}>
-                  Run on this {computerWord()}
-                </Button>
-                <p className="m-0 text-faint text-ink-3">
-                  Runs free on {onLinux() ? "this computer" : `your ${computerWord()}`} with your
-                  Claude or ChatGPT plan, or an AI key.
-                </p>
-              </>
-            )}
             {PROVIDERS.map(([provider, name], at) => {
-              const primary = !canRunHere && at === 0;
+              const primary = at === 0;
               return (
                 <Button
                   key={provider}
@@ -151,12 +167,10 @@ export function SignedOut() {
               );
             })}
           </div>
-          {!canRunHere && (
-            <p className="m-0 max-w-[46ch] text-faint text-ink-3">
-              Use your work account. Signing in only tells Atlas who you are; nothing is connected
-              yet.
-            </p>
-          )}
+          <p className="m-0 max-w-[46ch] text-faint text-ink-3">
+            Use your work account. Signing in only tells Atlas who you are; nothing is connected
+            yet.
+          </p>
         </>
       ) : selfHosted ? (
         <Button variant="primary" ref={firstKey} onClick={() => void check()}>

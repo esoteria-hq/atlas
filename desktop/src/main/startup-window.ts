@@ -4,13 +4,11 @@
 // already refused the navigation itself. While it stands in, the Dock, the tray and a second launch
 // bring it forward instead of the main window (windows.ts).
 import { app, BrowserWindow, clipboard, nativeTheme, shell } from "electron";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { answer } from "./answer";
 import { mainWindowEdge } from "../preload/edges/main-window";
 import { INK, PAPER } from "./paper";
 import { startupGuard, type StartupGuard } from "./startup-recovery";
-import { feedBase, installerLink, startups } from "./startups";
+import { installerLink, packagedFeed, startups } from "./startups";
 import { installedStamp } from "./update-runtime";
 import { standInForMainWindow } from "./windows";
 
@@ -114,12 +112,7 @@ function recoveryWindow(guard: StartupGuard): BrowserWindow {
 
 /** The feed this package updates from, which its installers are published beside; null unpackaged. */
 function readFeed(): string | null {
-  if (!app.isPackaged) return null;
-  try {
-    return feedBase(readFileSync(join(process.resourcesPath, "app-update.yml"), "utf8"));
-  } catch {
-    return null;
-  }
+  return app.isPackaged ? packagedFeed() : null;
 }
 
 function about(): string {

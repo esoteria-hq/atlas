@@ -95,7 +95,7 @@ const PROVIDERS: ModelProviderView[] = [
   {
     name: "model-server",
     shown: "Your model server",
-    models: ["qwen3:8b", "qwen3:4b", "gpt-oss:20b"],
+    models: ["qwen3:4b", "ministral-3:3b", "llama3.1:8b"],
     keys_page: null,
     free_tier: null,
   },

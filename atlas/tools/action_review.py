@@ -249,7 +249,7 @@ async def prepare(name: str, args: JsonObject, context: ToolContext) -> str:
         account = str(args["account"])
     if name in {"EditMacFiles", "CopyFromCloudComputer"}:
         return await _prepare_mac_file(name, args, context)
-    if name in ("RunMacCommand", "CodingAgent"):
+    if name in ("RunComputerCommand", "CodingAgent"):
         return _prepare_command(name, args, context)
     if name == "UpdateRolodex":
         from atlas.tools.rolodex_deletes import named, names

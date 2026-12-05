@@ -63,7 +63,7 @@ describe("where an installer is published", () => {
         platform: "win32",
         arch: "x64",
       }),
-    ).toBe("https://x.example/a/stable/win32/x64/Atlas-0.1.3-0123456789ab-win32-x64.exe");
+    ).toBe("https://x.example/a/stable/win32/x64/Atlas-0.1.3-win32-x64.exe");
     expect(
       installerLink({ build: build("0.1.3"), feed: null, platform: "darwin", arch: "arm64" }),
     ).toBeNull();

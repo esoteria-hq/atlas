@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 from atlas.memory.store import MemoryStore
 from atlas.store.db import connect
-from atlas.tools.mac_shell import mac_shell
+from atlas.tools.mac_shell import run_computer_command
 from atlas.tools.registry import ToolContext
 
 
@@ -27,6 +27,6 @@ class _Line:
 def test_asking_every_time_with_no_card_to_ask_on_refuses() -> None:
     with closing(connect()) as database:
         context = ToolContext("s1", MemoryStore(), database, tool_call_id="c1", devices=_Line())
-        said = json.loads(asyncio.run(mac_shell({"command": "npm install"}, context)))
+        said = json.loads(asyncio.run(run_computer_command({"command": "npm install"}, context)))
 
     assert "asks before each command" in said["error"]

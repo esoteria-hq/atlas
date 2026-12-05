@@ -1,7 +1,9 @@
 # A Mac's first launch sets Atlas up on that Mac
 
 Status: accepted (2026-12-03). Amends "Welcome keeps the sign-in and adds a skip" in
-`2026-11-30-the-mac-apps-first-launch-sets-up-a-self-hosted-atlas.md`.
+`2026-11-30-the-mac-apps-first-launch-sets-up-a-self-hosted-atlas.md`. "The sign-in stays" was
+amended by `2026-12-05-welcome-has-one-key-and-onboarding-offers-the-mail.md`: Welcome has one
+key, Get started, and the kept sign-in is gone.
 
 Atlas is going public, and a person who downloads it, from the website or with the one-line
 installer, runs it on their own Mac. The first launch still asked them where Atlas should work,

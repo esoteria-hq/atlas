@@ -63,8 +63,19 @@ export function feedBase(yml: string): string | null {
   return url ? `${url}/` : null;
 }
 
-/** The installer of `build` on the feed, as scripts/package-desktop.mjs names each release's
- * (`artifactName`) and scripts/publish_desktop.py keeps it, never replaced; null without a feed. */
+/** The feed the package in `resources` updates from, which its installers are published beside;
+ * null when it names none (an unpackaged or smoke build). */
+export function packagedFeed(resources: string = process.resourcesPath): string | null {
+  try {
+    return feedBase(readFileSync(join(resources, "app-update.yml"), "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+/** The installer of `build` on the feed, as scripts/release-artifacts.mjs names each release's
+ * and scripts/publish_desktop.py keeps it, never replaced; null without a feed. Windows's
+ * installer is its update too, named without the commit; the Mac's DMG keeps it. */
 export function installerLink({
   build,
   feed,
@@ -77,13 +88,12 @@ export function installerLink({
   arch: string;
 }): string | null {
   if (!feed) return null;
-  const packaged =
+  const name =
     platform === "darwin"
-      ? { arch: "universal", ext: "dmg" }
+      ? `Atlas-${build.version}-${build.commit.slice(0, 12)}-darwin-universal.dmg`
       : platform === "win32"
-        ? { arch, ext: "exe" }
+        ? `Atlas-${build.version}-win32-${arch}.exe`
         : null;
-  if (!packaged) return null;
-  const name = `Atlas-${build.version}-${build.commit.slice(0, 12)}-${platform}-${packaged.arch}.${packaged.ext}`;
+  if (!name) return null;
   return new URL(encodeURIComponent(name), feed).href;
 }

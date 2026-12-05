@@ -3972,6 +3972,7 @@ export interface Health {
   version: string;
   build?: string | null;
   loops?: LoopHealth[];
+  computer?: string | null;
 }
 
 // atlas.api.contracts.imessage: iMessage on the user's Mac over the device line: searching, reading, staging and sending texts

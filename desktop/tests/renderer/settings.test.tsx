@@ -2,7 +2,7 @@
 // SettingsKeys.tsx, SettingsTabs.tsx, SettingsAccount.tsx, SettingsUpdates.tsx, components/
 // UpdateAvailable.tsx and UpdateBanner.tsx, paper/shell/Shell.tsx's account chip): in the rail's
 // account menu, a list of sections (Account, Auto-review, What Atlas brings you, Voice and keys,
-// Billing, Invite, Vault, Privacy, then Updates behind a line), each its own page under its own
+// Billing, Invite, Vault, Privacy, This Mac, Where Atlas runs, then Updates behind a line), each its own page under its own
 // title; the account menu's account
 // line opens Account; Updates says where the update stands (its card in the rail:
 // update-card.test.tsx), and an app too old for the server takes the window until it updates.
@@ -50,7 +50,7 @@ const drawn = () =>
   TABS.map(([, label]) => label).filter((label) => screen.queryByRole("region", { name: label }));
 
 describe("Settings", () => {
-  it("lists Account, Auto-review, Voice and keys, Billing, Model, Vault, Privacy and This Mac, each with its icon, then Updates behind a line", async () => {
+  it("lists Account, Auto-review, Voice and keys, Billing, Model, Vault, Privacy, This Mac and Where Atlas runs, each with its icon, then Updates behind a line", async () => {
     await openSettings();
     expect(listed()).toEqual([
       "Account",
@@ -63,6 +63,7 @@ describe("Settings", () => {
       "Vault",
       "Privacy",
       "This Mac",
+      "Where Atlas runs",
       "—",
       "Updates",
     ]);
@@ -81,7 +82,7 @@ describe("Settings", () => {
     expect(listed()).toContain("Voice and keys");
   });
 
-  it("leaves Voice and keys, This Mac and Updates out at the website, Model kept", async () => {
+  it("leaves Voice and keys, This Mac, Where Atlas runs and Updates out at the website, Model kept", async () => {
     await openSettings(new FakeSettings(), { platform: "web" });
     expect(listed()).toEqual([
       "Account",

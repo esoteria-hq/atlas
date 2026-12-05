@@ -126,7 +126,7 @@ def test_a_held_action_is_titled_with_a_question_naming_the_app_and_the_change(
 def test_a_commands_card_names_the_computer_once(platform: str | None, computer: str) -> None:
     # On Windows it asked "Allow Atlas to run a command on your PC in PC?".
     files_computer.engine_reads_on(platform)
-    command = {**_COMMENT, "tool": "RunMacCommand", "arguments": {"command": "npm test"}}
+    command = {**_COMMENT, "tool": "RunComputerCommand", "arguments": {"command": "npm test"}}
 
     view = card_view(_card("tool.action", command, summary="npm test"))
 

@@ -69,7 +69,11 @@ The user's own key to a model provider (OpenAI, Anthropic, OpenRouter, DeepSeek,
 _Avoid_: BYOK, API key (alone), user key
 
 **Model server**:
-A model the user runs themselves (Ollama, LM Studio, llama.cpp's llama-server or vLLM), on their own computer or another on their network, that Atlas runs on in place of a provider's. The user gives its address and the model's name, and a key only if the server asks for one; Atlas checks the server before saving it (the model listed, one tool call, a window big enough for Atlas's instructions). Shown as "My own model" in Settings › Model and Which AI.
+A model the user runs themselves (Ollama, LM Studio, llama.cpp's llama-server or vLLM), on their own computer or another on their network, that Atlas runs on in place of a provider's. The user gives its address and the model's name, and a key only if the server asks for one; Atlas checks the server before saving it (the model listed, one tool call, a window big enough for Atlas's instructions). Shown as "My own model" in Settings › Model and Which AI. The user's chat on it reads the Slim prompt.
+
+**Slim prompt**:
+What the user's chat sends up front on a Model server in place of Atlas's full prompt: who Atlas is, how a turn goes through SendToUser, the rules that keep the user safe, memory and the Rolodex, the time, and the names of every other tool, with only the chat's core tools defined (replying, the user's files, memory, the Rolodex, the web) and the rest found with GetDynamicTools. A computer without a graphics card reads a prompt at tens of tokens a second, so the full one kept the user waiting many minutes for a first word. Every other provider's chat, and Atlas's own work on a Model server, reads the full prompt. Its rules on outside content and approvals are the full prompt's own sentences.
+_Avoid_: small prompt, lite mode, CPU mode, whole prompt (say full prompt)
 
 **Claude subscription**:
 The model choice of a Self-hosted Atlas whose work runs on the Claude Pro or Max plan the user already pays for, through their own Claude Code login on that computer (or a token from `claude setup-token` pasted on a server), with no model key. Chosen in Settings › Model once Atlas checks Claude Code is signed in; saving a key, or Stop using, switches back. Claude runs every run's turn and the calls beside it (titles, summaries, Auto Review); Atlas still decides every action. A look at a picture, a coding job's model and a Rerun's replay still need a model key; a coding job asked for without one is refused before it starts, saying so.
@@ -157,13 +161,17 @@ _Avoid_: proxy, router
 Atlas a user runs on their own computer (a Mac mini) with no Gateway in front: the desktop app connects to it with no Esoteria sign-in, and leaves out what only the Gateway backs (Billing, Invite, Tell us, Sign out). The app sets one up at its first launch on a Mac or Windows PC.
 _Avoid_: local mode, open-source mode, dev server
 
-**First launch**:
-The app's first opening on a Mac, Windows PC or Linux computer never set up: Welcome to Atlas, where the user signs in with Esoteria or presses Run on this Mac (Run on this PC, or Run on this computer on Linux). Either runs the installer (Setting up Atlas on this Mac, PC or computer) and opens Atlas again on the engine it set up, whose onboarding asks which AI Atlas uses first.
-_Avoid_: setup wizard, first run
+**Connect code**:
+One line, `atlas1_…`, that `atlas connect` prints on the computer a Self-hosted Atlas runs on: that Atlas's address and the key to it. Pasted in another computer's app (Settings › Where Atlas runs, or Welcome's Connect to it), it points that app at this Atlas once the app has checked it answers. A secret: whoever has it reaches the user's Atlas.
+_Avoid_: pairing code, invite code, token
 
-**Esoteria sign-in**:
-An Account's key a first launch keeps on the computer apart from its connection (`esoteria-sign-in.json`), beside the Self-hosted Atlas, whose connection it never replaces. It says who the user is and connects nothing yet.
-_Avoid_: account token, login file
+**Where Atlas runs**:
+The computer whose engine the app connects to, where the user's chats, what Atlas knows and their connections live: this computer (This Mac, This PC, This computer), another computer the user owns, or Esoteria's server. Settings › Where Atlas runs shows it and switches it by a Connect code or Use this Mac; switching moves no data.
+_Avoid_: gateway, backend, remote mode
+
+**First launch**:
+The app's first opening on a Mac, Windows PC or Linux computer never set up: Welcome to Atlas, whose one key, Get started, runs the installer (Setting up Atlas on this Mac, PC or computer) and opens Atlas again on the engine it set up, whose onboarding asks which AI Atlas uses, then offers to connect the mail and calendar.
+_Avoid_: setup wizard, first run
 
 **Admin**:
 An Esoteria person who can log into the server; the only people besides the user who can read a user's profile.
@@ -438,7 +446,7 @@ Everything on a Mac that Atlas can find, read, open in its app and change when t
 _Avoid_: Mac files, local files, the mirror
 
 **Commands**:
-The switch on a Device (`mac_commands`) that lets Atlas run commands there when the user asks: read-only ones on a Mac (`mac_command_run`), each sealed in a box macOS enforces, which can read anything but where passwords and sign-ins are kept and can't change, delete or send anything, reach the internet or drive another app, how Atlas reads what no connector reaches, like WhatsApp's chats; and commands that change the computer (`mac_shell`, on a Mac or Windows), run as the user under its Execution setting.
+The switch on a Device (`mac_commands`) that lets Atlas run commands there when the user asks: read-only ones on a Mac (`mac_command_run`), each sealed in a box macOS enforces, which can read anything but where passwords and sign-ins are kept and can't change, delete or send anything, reach the internet or drive another app, how Atlas reads what no connector reaches, like WhatsApp's chats; and commands that change the computer (`RunComputerCommand`, on a Mac or Windows), run as the user under its Execution setting.
 _Avoid_: shell, terminal (that is the cloud computer's), Mac commands, scripts
 
 **App map**:
@@ -446,7 +454,7 @@ Atlas's map of its own desktop app (`atlas/ui_map.json`): each place in the main
 _Avoid_: UI map, sitemap, help pages
 
 **Execution setting**:
-A computer's Execution ("Execution on this Mac", on Windows "Execution on this computer"), in the Commands drawer, the setting for commands that change it (`mac_shell`): Ask every time (the default: the command's card, whose Always allow and Never change the setting), Always allow (Auto Review checks each command) or Never allow. The code floor refuses a command that deletes for good or changes access in every mode.
+A computer's Execution ("Execution on this Mac", on Windows "Execution on this computer"), in the Commands drawer, the setting for commands that change it (`RunComputerCommand`): Ask every time (the default: the command's card, whose Always allow and Never change the setting), Always allow (Auto Review checks each command) or Never allow. The code floor refuses a command that deletes for good or changes access in every mode.
 _Avoid_: shell permission, local tool policy
 
 **Apps**:

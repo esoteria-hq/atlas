@@ -1,6 +1,10 @@
 // Platform updater failures must be observed before the desktop hands control to an installer.
 import type { EventEmitter } from "node:events";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { RELEASE_KEYS, SignedFeed } from "../../src/main/signed-feed";
 import { nativeUpdateDriver } from "../../src/main/update-driver";
 
 const boundary = vi.hoisted(() => ({
@@ -14,6 +18,7 @@ const boundary = vi.hoisted(() => ({
     checkForUpdates: ReturnType<typeof vi.fn>;
     downloadUpdate: ReturnType<typeof vi.fn>;
     quitAndInstall: ReturnType<typeof vi.fn>;
+    setFeedURL: ReturnType<typeof vi.fn>;
   },
 }));
 vi.mock("electron", async () => {
@@ -36,6 +41,7 @@ vi.mock("electron-updater", async () => {
     }));
     downloadUpdate = vi.fn(async () => ["/fake/update.zip"]);
     quitAndInstall = vi.fn();
+    setFeedURL = vi.fn();
     constructor() {
       super();
       boundary.package = this;
@@ -139,3 +145,26 @@ it.each(["darwin", "win32"])(
     expect(boundary.package.quitAndInstall).not.toHaveBeenCalled();
   },
 );
+
+it("reads a Linux AppImage's feed only through the signed feed, with the app's own keys", () => {
+  const resources = mkdtempSync(join(tmpdir(), "atlas-resources-"));
+  writeFileSync(
+    join(resources, "app-update.yml"),
+    "provider: generic\nurl: https://downloads.example/atlas/stable/linux/x64/\n",
+  );
+  const was = Object.getOwnPropertyDescriptor(process, "resourcesPath");
+  Object.defineProperty(process, "resourcesPath", { value: resources, configurable: true });
+  try {
+    nativeUpdateDriver("linux", () => undefined);
+  } finally {
+    if (was) Object.defineProperty(process, "resourcesPath", was);
+    else Reflect.deleteProperty(process, "resourcesPath");
+  }
+
+  expect(boundary.package.setFeedURL).toHaveBeenCalledWith({
+    provider: "custom",
+    updateProvider: SignedFeed,
+    url: "https://downloads.example/atlas/stable/linux/x64/",
+    keys: RELEASE_KEYS,
+  });
+});

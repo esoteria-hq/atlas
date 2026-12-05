@@ -4,8 +4,9 @@ The Settings page and its sections, the Vault's contact details and the Account'
 
 - Settings (`app/settings/`), in the rail's account menu, its sections a list on the left (`settings-parts.tsx`
   `TABS`, each with its icon, which ⌘K lists too) in the order Account, Auto-review, What Atlas
-  brings you, Voice and keys, Billing, Invite, Model, Vault, Privacy, This Mac (a Mac only), then Updates behind a hairline; the website
-  shows the same less Voice and keys, This Mac and Updates. A Self-hosted Atlas (client.json's
+  brings you, Voice and keys, Billing, Invite, Model, Vault, Privacy, This Mac (a Mac only), Where
+  Atlas runs, then Updates behind a hairline; the website shows the same less Voice and keys, This
+  Mac, Where Atlas runs and Updates. A Self-hosted Atlas (client.json's
   `self_hosted`, which `atlas setup` writes; `api/self-hosted.ts`) has no Billing or Invite and no
   Sign out of Atlas in Account: only the gateway backs them. One section shows at a time
   (`SettingsPage.tsx`) in one column at most 640 px wide, its own title (20 px, semibold) first and
@@ -183,3 +184,16 @@ one. A login is added
 or edited in its own drawer (sites one a line; an empty New password keeps the saved one) and
 removed behind the same confirm. A Vault the engine can't open shows its reason; an entry it lists
 `unreadable` (one that won't open with the Vault's key) shows as such, with only Remove.
+- Where Atlas runs (`WhereAtlasRunsTab.tsx`,
+  `docs/adr/2026-12-05-the-app-connects-to-atlas-on-another-computer-by-a-connect-code.md`): Atlas
+  runs on, the computer the app's Atlas runs on and its address, as main reads client.json
+  (`window.atlas.whereAtlasRuns.place`, `main/where-atlas-runs.ts`): This Mac (This PC, This
+  computer) at this computer's own address, another computer by the name its engine says on
+  `/health` (Another computer while it doesn't answer), or Esoteria's server. Connect to another
+  computer, the connect code's box (`app/where-atlas-runs/ConnectByCode.tsx`, shared with Welcome's
+  takeover `ConnectElsewhere.tsx`): main checks the code's Atlas answers `/health` with its key and
+  takes this app before it writes client.json, setting this computer's own aside in
+  `client-here.json`, then Atlas opens again; a code that changes nothing says why. Run Atlas on
+  this Mac instead, while connected elsewhere: Use this Mac puts `client-here.json` back and reopens
+  Atlas, or with none sets Atlas up here (Setting up). Tests: `tests/main/where-atlas-runs.test.ts`,
+  `tests/renderer/where-atlas-runs.test.tsx`.

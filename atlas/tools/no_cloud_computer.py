@@ -29,18 +29,18 @@ _NO_COMPUTER_OFF_A_MAC = (
 )
 
 
-# Where a Windows PC's Atlas has Commands on, RunMacCommand runs commands there, Shell none.
+# Where a Windows PC's Atlas has Commands on, RunComputerCommand runs commands there, Shell none.
 _NO_COMPUTER_ON_A_PC = (
     "This Atlas has no cloud computer to run commands on, and Shell runs none on the user's PC. To"
-    " run a command on the PC instead, use RunMacCommand; to work with a file, use the tools that"
-    " reach it (Read, the computer's file tools, the connected apps)."
+    " run a command on the PC instead, use RunComputerCommand; to work with a file, use the tools"
+    " that reach it (Read, the computer's file tools, the connected apps)."
 )
 
 
 def no_computer_for_commands(database: sqlite3.Connection) -> str:
     """What Shell says with no cloud computer: where a Mac app runs its commands, to pass that
     Mac's machineId (`files_computer.commands_on_a_mac`); where a Windows PC's Atlas is
-    remembered with Commands on, to use RunMacCommand; else that no command runs."""
+    remembered with Commands on, to use RunComputerCommand; else that no command runs."""
     if files_computer.commands_on_a_mac():
         return _NO_COMPUTER_FOR_COMMANDS
     if any(d.platform == "windows" for d in stored.with_connector(database, "mac_commands")):

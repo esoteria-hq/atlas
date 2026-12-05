@@ -2,7 +2,7 @@
 # Starts Atlas's image once the way the README's command does, on a throwaway volume with a
 # documents folder mounted at /documents, and checks what a user relies on: the engine answers
 # /health with 401 without its token and 200 with it, Atlas's Chrome answers its key, and
-# atlas-connect prints the app's line. Removes what it made.
+# atlas connect prints the app's connect code. Removes what it made.
 # CI runs it on each chip's build (.github/workflows/docker-image.yml, docker-release.yml).
 #
 #   scripts/docker/smoke.sh <image>
@@ -56,6 +56,6 @@ for _ in $(seq 1 60); do
 done
 [ "$(chrome)" = 200 ] || fail "Atlas's Chrome didn't answer its key."
 
-docker exec "$name" atlas-connect | grep -q '> ~/.atlas/client.json' ||
-  fail "atlas-connect didn't print the app's line."
-echo "smoke: $image answers with its token, its Chrome runs and atlas-connect prints the app's line."
+docker exec "$name" atlas connect | grep -q '^atlas1_' ||
+  fail "atlas connect didn't print the app's connect code."
+echo "smoke: $image answers with its token, its Chrome runs and atlas connect prints the connect code."

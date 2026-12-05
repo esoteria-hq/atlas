@@ -26,6 +26,28 @@ type ResponsesApi = Literal["openai", "kimi", "deepseek", "server"]
 # How the key rides a request: `Authorization: Bearer`, Anthropic's `x-api-key`, or Google's
 # `x-goog-api-key` (never the `key=` query, which a log of the address would keep).
 type KeyHeader = Literal["bearer", "x-api-key", "x-goog-api-key"]
+# How much the user's chat sends its model up front: Atlas's whole prompt and the chat's
+# always-sent tools, or the slim prompt and the chat's core tools, every other tool found with
+# GetDynamicTools, for a model the user runs on their own computer, which without a graphics card
+# reads a prompt at tens of tokens a second
+# (docs/adr/2026-12-04-a-chat-on-the-users-model-server-sends-a-slim-prompt.md).
+type PromptSize = Literal["full", "slim"]
+
+
+# The models Settings offers for the user's own server, by Ollama's names, the first its
+# default, each with the window it was trained for: the check refuses a model trained for less
+# than Atlas's instructions need (`harness.model_server.LEAST_WINDOW`). Each calls tools and
+# fits a laptop without a graphics card, smallest first. Read on 2026-12-05 from each tag's GGUF
+# header in Ollama's registry (`<architecture>.context_length`, what Ollama's `/api/show`
+# reports) and its ollama.com/library page: qwen3:4b is Qwen3 4B Thinking 2507 (2.5 GB, the
+# model Atlas was measured on without a graphics card), ministral-3:3b takes pictures too
+# (3.0 GB), llama3.1:8b is 4.9 GB. Left out: qwen3:8b and qwen3:1.7b, trained for 40,960;
+# gpt-oss:20b (131,072), which needs 16 GB of memory for itself.
+SERVER_MODELS: dict[str, int] = {
+    "qwen3:4b": 262_144,
+    "ministral-3:3b": 262_144,
+    "llama3.1:8b": 131_072,
+}
 
 
 @dataclass(frozen=True)
@@ -65,6 +87,8 @@ class Provider:
     free_tier: str | None = None
     # Fewer tries than Atlas's own model gets while the model is too busy; None: as many.
     busy_tries: BusyTries | None = None
+    # What the user's chat sends up front on the provider's models.
+    prompt: PromptSize = "full"
 
     @property
     def default_model(self) -> str:
@@ -167,7 +191,7 @@ PROVIDERS: dict[ProviderName, Provider] = {
     # The user's own server: Ollama (0.13.3 and later), LM Studio (0.3.29 and later), llama.cpp's
     # llama-server and vLLM serve the Responses API at /v1, stateless with `store: false`; most
     # take no key. Its address and what its check found are kept with the model. The models
-    # offered are Ollama's names for small ones that call tools (ollama.com/library).
+    # offered are `SERVER_MODELS`.
     "model-server": Provider(
         "model-server",
         "Your model server",
@@ -176,9 +200,10 @@ PROVIDERS: dict[ProviderName, Provider] = {
         None,
         "bearer",
         "/models",
-        ("qwen3:8b", "qwen3:4b", "gpt-oss:20b"),
+        tuple(SERVER_MODELS),
         131_072,
         None,
+        prompt="slim",
     ),
 }
 

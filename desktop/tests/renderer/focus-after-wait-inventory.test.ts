@@ -263,6 +263,10 @@ const AUTO_FOCUS: readonly (readonly [string, string])[] = [
   ["app/settings/BringingTab.tsx", "what Atlas noticed, on the user's Correct"],
   ["app/shell/Palette.tsx", "Search, as the palette opens on ⌘K"],
   ["app/shell/TellUs.tsx", "Your note, as Tell us opens on the user's press"],
+  [
+    "app/where-atlas-runs/ConnectByCode.tsx",
+    "Paste the connect code, as Welcome's Connect to it opens on the user's press",
+  ],
 ];
 
 const listed = FOCUS_CALLS.map(([file, call]) => `${file}: ${call}`).sort();
@@ -352,5 +356,5 @@ it("every autoFocus prop in the renderer is named and counted here", () => {
     lines.flatMap((line) => (/\bautoFocus\b/.test(line) ? [name] : [])),
   ).sort();
   expect(found).toEqual(AUTO_FOCUS.map(([file]) => file).sort());
-  expect(found).toHaveLength(12);
+  expect(found).toHaveLength(13);
 });

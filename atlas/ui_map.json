@@ -252,6 +252,16 @@
       ]
     },
     {
+      "id": "settings/where",
+      "title": "Settings › Where Atlas runs",
+      "about": "In the desktop app: the computer Atlas runs on, this one (This Mac, This PC, This computer) or another the user owns, by its name and address; where the user's chats, what Atlas knows and connections live. Connect to another computer takes a connect code that `atlas connect` prints on that computer, checks it reaches a working Atlas, then opens Atlas again on it. While connected elsewhere, Use this Mac switches back to the Atlas set up here, or sets one up. Switching moves and deletes nothing on either computer.",
+      "link": "#atlas/settings/where",
+      "rows": [
+        {"anchor": "runs-on", "label": "Atlas runs on", "path": "Settings › Where Atlas runs › Atlas runs on", "about": "The computer Atlas runs on and its address; another computer is named as its Atlas says, or Another computer while it doesn't answer.", "link": "#atlas/settings/where/runs-on", "source": "settings/WhereAtlasRunsTab.tsx"},
+        {"anchor": "connect", "label": "Connect to another computer", "path": "Settings › Where Atlas runs › Connect to another computer", "about": "Paste the code `atlas connect` prints on the computer Atlas runs on (a Mac mini, Linux box or server on the user's network or Tailscale) and Connect. A code that is wrong or out of reach says why and changes nothing.", "controls": ["Paste the connect code", "Connect"], "link": "#atlas/settings/where/connect", "source": "where-atlas-runs/ConnectByCode.tsx", "anchor_source": "settings/WhereAtlasRunsTab.tsx"}
+      ]
+    },
+    {
       "id": "settings/updates",
       "title": "Settings › Updates",
       "about": "The last section, behind a line: which version this is and whether a newer one is ready. Not on the website.",

@@ -41,7 +41,7 @@ def on_the_mac(card: Card) -> bool:
     if not isinstance(tool, str):
         return False
     name = current_name(tool)
-    if name == "RunMacCommand":
+    if name == "RunComputerCommand":
         return True
     return (
         name == "Shell"

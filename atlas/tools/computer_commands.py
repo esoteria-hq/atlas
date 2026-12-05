@@ -1,5 +1,5 @@
 """Which computer a command that changes it goes to, and whether Auto Review checks it there: what
-the card and the gate need of `RunMacCommand`, kept apart so the gate reaches no integration
+the card and the gate need of `RunComputerCommand`, kept apart so the gate reaches no integration
 (docs/adr/2026-11-02-atlas-runs-commands-that-change-the-users-computer.md)."""
 
 from collections.abc import Sequence
@@ -9,7 +9,7 @@ from atlas.store import mac_execution
 from atlas.tools.arguments import text
 from atlas.tools.registry import JsonObject, ToolContext
 
-MAC_SHELL = "RunMacCommand"
+RUN_COMPUTER_COMMAND = "RunComputerCommand"
 # The connector commands run through on the user's computer.
 COMMANDS = "mac_commands"
 

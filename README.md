@@ -72,6 +72,19 @@ curl -fsSL https://raw.githubusercontent.com/esoteria-hq/atlas/main/scripts/inst
 
 Run it again to update; add `--uninstall` to remove Atlas.
 
+### Atlas on another computer
+
+Run Atlas on a Mac mini, a Linux box or a server you own and use it from your laptop. On that
+computer, install with `--listen` and its address on your network or Tailscale:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/esoteria-hq/atlas/main/scripts/install.sh | bash -s -- --listen 192.168.1.20
+```
+
+It prints a connect code. In the Atlas app on your laptop, paste it in **Settings → Where Atlas
+runs**, or on Welcome under "Atlas already runs on another computer?". The code is the key to your
+Atlas: keep it to yourself.
+
 ### Docker
 
 Run Atlas on a home server, a NAS or a cloud machine, then connect the app from your own computer:
@@ -79,14 +92,16 @@ Run Atlas on a home server, a NAS or a cloud machine, then connect the app from 
 ```sh
 docker run -d --name atlas --restart unless-stopped --cap-add=SYS_ADMIN --stop-timeout 120 \
   -p 127.0.0.1:8700:8700 -v atlas-data:/data ghcr.io/esoteria-hq/atlas
-docker exec atlas atlas-connect
+docker exec atlas atlas connect
 ```
+
+Paste the code it prints in the app's **Settings → Where Atlas runs**.
 
 ### Windows
 
 A Windows app is on the way. Until then, run Atlas in Docker.
 
-Installer flags, Docker on another computer, updates and backups:
+Installer flags, Atlas on another computer, Docker, updates and backups:
 [Running Atlas yourself](docs/self-hosting.md).
 
 ### Choose your AI

@@ -1,6 +1,7 @@
 # A self-hosted Atlas runs in Docker
 
-Status: accepted (2026-12-03).
+Status: accepted (2026-12-03). Its `atlas-connect` is `atlas connect` and a connect code since
+`docs/adr/2026-12-05-the-app-connects-to-atlas-on-another-computer-by-a-connect-code.md`.
 
 Atlas is going open source, and a Self-hosted Atlas should run wherever Docker runs: a home
 server, a NAS, a cloud server, any Linux, Mac or Windows computer with Docker. The installer

@@ -1,7 +1,7 @@
 # Running Atlas yourself
 
-The details behind the README's Get Atlas: what the installer does, running Atlas in Docker,
-running it from a checkout, and reading or copying its traces.
+The details behind the README's Get Atlas: what the installer does, using Atlas on another
+computer, running Atlas in Docker, running it from a checkout, and reading or copying its traces.
 
 ## The one-line installer
 
@@ -23,6 +23,48 @@ needs the container started with `--cap-add=SYS_ADMIN`. On arm64 Linux, Atlas's
 browser uses your own Google Chrome or Chromium, not a snap; the installer says
 how to get one. To run Atlas in Docker, use its image instead (below).
 
+## Use Atlas on another computer
+
+Atlas can run on a computer you own, such as a Mac mini, a Linux box or a home
+server, while you use the app on your laptop. Your chats, what Atlas knows and
+your connections live on the computer Atlas runs on.
+
+On that computer, install with `--listen` and the address your laptop reaches it
+at, its address on your network or on Tailscale:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/esoteria-hq/atlas/main/scripts/install.sh | bash -s -- --listen 192.168.1.20
+```
+
+The engine then answers on every address of that computer, and the installer
+prints a connect code. Running the installer again keeps `--listen`;
+`--no-listen` serves this computer alone again. For the code later, or for
+another address, run `atlas connect --address http://192.168.1.20:8700` there.
+
+The code holds the address and the key to your Atlas. Paste it only in your own
+Atlas app, and share it with no one. Over plain http, the key and everything
+Atlas shows cross the network unencrypted: use it only on your own private
+network or a VPN such as Tailscale, and across the internet put HTTPS in front
+of the engine with a reverse proxy and give `atlas connect` that `https://`
+address.
+
+In the Atlas app on your laptop, open **Settings → Where Atlas runs**, paste the
+code under **Connect to another computer**, and press **Connect**. On a new
+laptop, Welcome's **Atlas already runs on another computer? Connect to it** does
+the same without setting Atlas up there. The app checks that the code reaches a
+working Atlas before it changes anything, then opens again on that Atlas. A
+wrong code, or one whose computer it can't reach, says why and changes nothing.
+
+**Use this Mac** in the same place switches back to the Atlas on your laptop, or
+sets one up there if there is none. Switching never moves or deletes anything on
+either computer. While the app uses another computer, the laptop's own
+connection waits in `~/.atlas/client-here.json`.
+
+What stays on the computer Atlas runs on: your Claude or ChatGPT plan needs
+Claude Code or Codex there, and Google, Microsoft and Slack connect through an
+app you register with each, as on any Self-hosted Atlas that isn't the Mac
+app's own (**Connectors** shows you how).
+
 ## Run in Docker
 
 Atlas's image runs anywhere Docker does, on x64 or arm64: a home server, a NAS,
@@ -42,22 +84,24 @@ app says how to start the container again.
 Then connect the Atlas app. On the computer running Docker:
 
 ```sh
-docker exec atlas atlas-connect
+docker exec atlas atlas connect
 ```
 
-It prints one line. Paste it in a terminal on the computer where you use the
-Atlas app, then open Atlas. The line writes `~/.atlas/client.json` there with
-the engine's address and token, in place of any Atlas the app used before.
+It prints a connect code. Paste it in the app's **Settings → Where Atlas
+runs**, or on Welcome under **Atlas already runs on another computer?**
+([Use Atlas on another computer](#use-atlas-on-another-computer)).
 
 - **The app on the same computer:** run it as above. The engine is reachable
   from this computer only.
 - **The app on another computer:** publish the port on an address that
   computer can reach, such as `-p 192.168.1.20:8700:8700`, and run
-  `docker exec atlas atlas-connect --address http://192.168.1.20:8700`. Over
-  plain http the token and everything Atlas shows cross the network
+  `docker exec atlas atlas connect --address http://192.168.1.20:8700`. Over
+  plain http the key and everything Atlas shows cross the network
   unencrypted, so use it only on your own private network or a VPN such as
   Tailscale. Across the internet, put HTTPS in front of the engine with a
   reverse proxy and give that `https://` address.
+- Start the container with `--hostname` (such as `--hostname home-server`) for
+  the name Settings shows; Docker's own is the container's id.
 
 To update, pull the new image and start a new container on the same volume;
 your data, Vault key and token stay:

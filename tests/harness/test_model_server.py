@@ -9,8 +9,14 @@ import pytest
 from pydantic import SecretStr
 
 from atlas.harness import own_model
-from atlas.harness.model_server import LEAST_WINDOW, ServerUnfit, ServerUnreached, check
-from atlas.model_providers import ServerModel, server_address
+from atlas.harness.model_server import (
+    GOOD_WINDOW,
+    LEAST_WINDOW,
+    ServerUnfit,
+    ServerUnreached,
+    check,
+)
+from atlas.model_providers import PROVIDERS, SERVER_MODELS, ServerModel, server_address
 from tests.fakes.fake_model_server import FakeModelServer, Served
 
 pytestmark = pytest.mark.anyio
@@ -138,6 +144,9 @@ async def test_ollama_running_the_model_in_too_small_a_window_says_how_to_raise_
     said = str(refused.value)
     assert "room for 4,096 tokens" in said and f"at least {LEAST_WINDOW:,}" in said
     assert "OLLAMA_CONTEXT_LENGTH=131072" in said
+    # Ollama's FAQ: flash attention lets it keep the window's cache at 8 bits, about half the
+    # memory, which a laptop without a graphics card needs at this size.
+    assert "OLLAMA_FLASH_ATTENTION=1" in said and "OLLAMA_KV_CACHE_TYPE=q8_0" in said
 
 
 async def test_a_model_whose_own_window_is_too_small_says_to_choose_another(
@@ -151,6 +160,17 @@ async def test_a_model_whose_own_window_is_too_small_says_to_choose_another(
         ServerUnfit, match=r"smollm2:135m holds at most 8,192 tokens.*Choose a model"
     ):
         await check(server_address("http://127.0.0.1:11434"), "smollm2:135m", NO_KEY)
+
+
+@pytest.mark.parametrize("model", PROVIDERS["model-server"].models)
+async def test_every_model_settings_offers_passes_the_check_in_the_window_it_says_to_set(
+    server: FakeModelServer, model: str
+) -> None:
+    server.models[model] = Served(window=GOOD_WINDOW, trained=SERVER_MODELS[model])
+
+    found = await check(server_address("http://127.0.0.1:11434"), model, NO_KEY)
+
+    assert found.acts and found.window is not None and found.window >= LEAST_WINDOW
 
 
 async def test_a_server_without_the_responses_api_says_which_versions_have_it(

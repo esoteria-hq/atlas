@@ -18,6 +18,7 @@ from typing import Any, cast
 
 from jsonschema import Draft202012Validator
 
+from atlas.model_providers import PromptSize
 from atlas.store.custom_mcp import SavedMcp
 from atlas.tool_names import OLD_NAMESPACES, current_call, current_name, current_tool_call
 from atlas.tools.registry import NAMESPACES, JsonObject, ToolContext, namespace_of, tool_error
@@ -33,6 +34,7 @@ from atlas.tools.toolsets import (
     ROLODEX_CHECK,
     ROLODEX_READING,
     RULE_PROPOSE,
+    SEND_TO_USER,
     SIGNING_IN,
     TALKS_IN_CHAT,
 )
@@ -123,6 +125,26 @@ CHAT_ALWAYS_SENT = frozenset(
         *NEWS_TOOLS,
     }
 )
+# A chat on the slim prompt (`PromptSize`, a model on the user's own server) defines only these:
+# replying, the user's files, memory, the Rolodex and the web. Each request carries every
+# definition, and a computer without a graphics card reads them all before the first word, so
+# every other chat tool waits in the catalog, found with GetDynamicTools. A small model calls a
+# tool it was told of by its name, never through CallDynamicTool, so the user's files are here
+# (docs/adr/2026-12-04-a-chat-on-the-users-model-server-sends-a-slim-prompt.md).
+SLIM_CHAT_SENT = frozenset(
+    {
+        SEND_TO_USER,
+        "Read",
+        "SearchComputerFiles",
+        "ListComputerFolder",
+        "UpdateMemory",
+        "RecallMemory",
+        "SearchRolodex",
+        "ReadRolodexFile",
+        "WebSearch",
+        "WebFetch",
+    }
+)
 # What each other kind of run adds to `CORE`: asking the user where they can be asked, and the
 # tools its own job ends in. A saved routine's run never asks; a Subagent returns its blockers to
 # Atlas instead. Compose keeps Open items. A brief's discussion keeps which meetings get a
@@ -206,11 +228,12 @@ _ADDED: dict[str, frozenset[str]] = {
 DEFINED_ANYWHERE = CORE.union(*_ADDED.values(), CHAT_ALWAYS_SENT)
 
 
-def defined(toolset: str) -> frozenset[str]:
+def defined(toolset: str, size: PromptSize = "full") -> frozenset[str]:
     """The tools a kind of run defines in every request, before narrowing to what it may use: a
-    chat's always-sent tools, or `CORE` and the run's own additions."""
+    chat's always-sent tools (its core ones on the slim prompt), or `CORE` and the run's own
+    additions."""
     if toolset == "chat":
-        return CHAT_ALWAYS_SENT
+        return SLIM_CHAT_SENT if size == "slim" else CHAT_ALWAYS_SENT
     return CORE | _ADDED.get(toolset, frozenset())
 
 

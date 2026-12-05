@@ -16,6 +16,7 @@ from atlas.harness import (
     compose_instructions,
     coordinator_prompt,
     session_context,
+    slim_chat_prompt,
     subagent_prompt,
 )
 from atlas.harness import (
@@ -112,6 +113,7 @@ from atlas.harness.sending_prompt import (
 )
 from atlas.home_paths import TOP, shown
 from atlas.memory.store import prompt_blocks
+from atlas.model_providers import PromptSize
 from atlas.tools.registry import (
     ASK_USER_QUESTION,
     GET_DYNAMIC_TOOLS,
@@ -145,12 +147,18 @@ SURFACE_OF: dict[Trigger, Surface] = {
 }
 
 
-def prompt_version() -> str:
+def prompt_version(size: PromptSize = "full") -> str:
     """The main instructions' fingerprint (`prompt_fingerprint`), the token trials switched on
-    (`config.token_trials`) and the user's own coding agents switched on (`config_coding_agents`),
-    as a session stores the version its prompt was built for: a change to the instructions or a
-    switch rebuilds it and pins its tools again at its next run."""
-    return "+".join([fingerprint(), *sorted(token_trials()), *users_coding_agents_on()])
+    (`config.token_trials`), the user's own coding agents switched on (`config_coding_agents`) and
+    the slim prompt (`size`), as a session stores the version its prompt was built for: a change
+    to the instructions or a switch rebuilds it and pins its tools again at its next run."""
+    slim = ["slim"] if size == "slim" else []
+    return "+".join([fingerprint(), *sorted(token_trials()), *users_coding_agents_on(), *slim])
+
+
+def size_built(version: str | None) -> PromptSize:
+    """The prompt size a session's stored `version` (`prompt_version`) was built with."""
+    return "slim" if version is not None and "slim" in version.split("+") else "full"
 
 
 def build_system_prompt(
@@ -168,6 +176,7 @@ def build_system_prompt(
     cloud_computer: bool = False,
     task_folder: str | None = None,
     chat_facts: chat_instructions.ChatFacts | None = None,
+    size: PromptSize = "full",
 ) -> str:
     """The system prompt frozen for a session, built again when its version or model changes.
 
@@ -189,7 +198,8 @@ def build_system_prompt(
     reads the chat's prompt with its own run sections (`_wake`). The Rolodex reading (`surface`
     "rolodex"), the hourly tidy-up ("tidy_up"), the settle before new cards ring ("settle") and
     the one-time Open items cleanup ("items_cleanup") read their own prompts in v2's style
-    (`background_prompts`).
+    (`background_prompts`). The user's chat on the slim prompt (`size`, a model on the user's own
+    server) reads `slim_chat_prompt` instead of v2's.
     """
     shown = surface or SURFACE_OF[trigger]
     request = _Request(
@@ -206,6 +216,7 @@ def build_system_prompt(
         cloud_computer,
         task_folder,
         chat_facts or chat_instructions.ChatFacts(),
+        size,
     )
     build = _OWN_PROMPTS.get(shown) or (
         _subagent if kind.subagent or kind.background else _SURFACE_PROMPTS.get(shown, _main)
@@ -230,6 +241,7 @@ class _Request:
     cloud_computer: bool
     task_folder: str | None
     chat_facts: chat_instructions.ChatFacts
+    size: PromptSize
 
     @property
     def started(self) -> str:
@@ -420,6 +432,18 @@ def _chat(request: _Request) -> str:
     the main one."""
     if not request.kind.talks_through_send_to_user:
         return _main(request)
+    if request.size == "slim" and request.kind.users_chat:
+        return slim_chat_prompt.build(
+            request.names,
+            started_at=request.started_at,
+            zone=request.zone,
+            memory=prompt_blocks(),
+            rolodex_index=index_block(request.names),
+            task_folder=request.task_folder,
+            cloud_computer=request.cloud_computer,
+            facts=request.chat_facts,
+            instructions=request.instructions,
+        )
     return _on_the_chats_prompt(request)
 
 

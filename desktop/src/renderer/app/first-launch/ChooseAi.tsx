@@ -7,7 +7,7 @@
 // says Atlas has an AI. A plan whose program is missing or signed out is set up first
 // (`PlanSetUp`): Atlas installs the program and opens its own sign-in in the browser.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { ModelKeyView, ModelProviderName } from "../../../contract/generated";
 import type { PlanName, PlanProgram } from "../../../shared/self-hosting";
 import { reason } from "../../../shared/engine-client";
@@ -21,6 +21,7 @@ import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
 import { bringIntoView } from "../../lib/scroll-into-view";
 import { Commands, isModelServer, KeyForm } from "../settings";
+import { ChoiceRow } from "./ChoiceRow";
 import { PLAN_WORDS, PlanSetUp, type Stage } from "./PlanSetUp";
 
 export function ChooseAi({ model }: { model: ModelKeyView }) {
@@ -118,12 +119,12 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
             }}
           />
         ))}
-        <Row mark={<Icon name="key" size="s" />} title="An AI key" says={keyWords(model)}>
+        <ChoiceRow mark={<Icon name="key" size="s" />} title="An AI key" says={keyWords(model)}>
           <Button variant="quiet" onClick={() => open("key")}>
             Add a key
           </Button>
-        </Row>
-        <Row
+        </ChoiceRow>
+        <ChoiceRow
           mark={<Icon name="computer" size="s" />}
           title="My own model"
           says={`A model you run with Ollama, LM Studio, llama.cpp or vLLM, on ${computer} or another on your network. Free, but slow without a graphics card.`}
@@ -131,7 +132,7 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
           <Button variant="quiet" onClick={() => open("model-server")}>
             Set it up
           </Button>
-        </Row>
+        </ChoiceRow>
       </ul>
       {problem && (
         <p role="alert" className="m-0 max-w-[58ch] text-meta text-ink-2">
@@ -212,7 +213,7 @@ function PlanRow({
   const computer = useEngineComputer();
   const words = PLAN_WORDS[name];
   return (
-    <Row
+    <ChoiceRow
       mark={<span className="text-meta font-bold">{words.letter}</span>}
       title={`My ${words.plan} plan`}
       says={programSays(name, program, computer)}
@@ -227,39 +228,6 @@ function PlanRow({
           Set it up
         </Button>
       )}
-    </Row>
-  );
-}
-
-function Row({
-  mark,
-  title,
-  says,
-  ready = false,
-  children,
-}: {
-  mark: ReactNode;
-  title: string;
-  says: string;
-  ready?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <li
-      aria-label={title}
-      className="flex items-center gap-3.5 rounded-paper-2 bg-paper-2 px-[18px] py-4 text-left shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
-    >
-      <span
-        aria-hidden="true"
-        className="grid size-9 flex-none place-items-center rounded-paper bg-paper-3 text-ink-2"
-      >
-        {mark}
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-body font-bold text-ink">{title}</span>
-        <span className={ready ? "text-meta text-done" : "text-meta text-ink-3"}>{says}</span>
-      </span>
-      {children}
-    </li>
+    </ChoiceRow>
   );
 }

@@ -25,15 +25,18 @@ export type SettingsTab =
   | "vault"
   | "privacy"
   | "permissions"
+  | "where"
   | "updates";
 
-/** The tabs this window shows: the website has no keys of its own and is never out of date, only a
- * Mac has This Mac, and a self-hosted Atlas has no Billing or Invite, which only Esoteria's
- * gateway backs. */
+/** The tabs this window shows: the website has no keys of its own, is never out of date and runs
+ * only on Esoteria's server, only a Mac has This Mac, and a self-hosted Atlas has no Billing or
+ * Invite, which only Esoteria's gateway backs. */
 export const shownTabs = (selfHosted: boolean): typeof TABS => {
   const hosted = selfHosted ? TABS.filter(([tab]) => tab !== "billing" && tab !== "invite") : TABS;
   if (window.atlas.platform === "web")
-    return hosted.filter(([tab]) => tab !== "keys" && tab !== "updates" && tab !== "permissions");
+    return hosted.filter(
+      ([tab]) => tab !== "keys" && tab !== "updates" && tab !== "permissions" && tab !== "where",
+    );
   return window.atlas.platform === "darwin"
     ? hosted
     : hosted.filter(([tab]) => tab !== "permissions");
@@ -53,6 +56,7 @@ export const TABS: readonly (readonly [tab: SettingsTab, label: string, icon: Ic
   ["vault", "Vault", "lock"],
   ["privacy", "Privacy", "eye"],
   ["permissions", "This Mac", "computer"],
+  ["where", "Where Atlas runs", "plug"],
   // A still mark: spark means busy.
   ["updates", "Updates", "download"],
 ];
