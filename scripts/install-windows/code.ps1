@@ -87,7 +87,8 @@ function Get-Code {
   $commit = ""
   $fetched = "$next\tree"
   $ref = $script:Ref
-  if (-not $ref -and $source -eq $DefaultSource) { $ref = $script:Pasted }
+  # Atlas's own repository by any address GitHub takes for it (.git, a trailing /) is pinned too.
+  if (-not $ref -and (Get-ArchiveUrl $source) -eq (Get-ArchiveUrl $DefaultSource)) { $ref = $script:Pasted }
   $at = ""
   if ($ref) { $at = " at $ref" }
   if (Test-Path -PathType Container -LiteralPath $source) {

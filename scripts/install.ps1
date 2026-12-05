@@ -38,9 +38,17 @@ $atlasInstallFile = {}.File
 $atlasInstallParts = @("common", "system", "code", "profile", "tasks", "chrome", "main")
 $atlasInstallRepository = "https://github.com/esoteria-hq/atlas"
 $atlasInstallFiles = "https://raw.githubusercontent.com/esoteria-hq/atlas"
-$atlasInstallMachine = @($args | Where-Object { "$_" -match '^--?machine$' }).Count -gt 0
-# The commit this copy was fetched at, set by the pasted copy that fetched it (below).
-$atlasInstallPinned = $atlasInstallCommit
+$atlasInstallArgs = @($args)
+# A pasted copy runs the copy it fetched at main's commit with -PastedAt <that commit> first (below):
+# an argument, so nothing is read from the PowerShell a paste runs in, where an earlier paste's
+# variables stay. A file reads its steps beside it and takes no -PastedAt.
+$atlasInstallPinned = ""
+if (-not $atlasInstallFile -and $atlasInstallArgs.Count -ge 2 -and "$($atlasInstallArgs[0])" -ceq "-PastedAt" -and
+    "$($atlasInstallArgs[1])" -cmatch '^[0-9a-f]{40}\z') {
+  $atlasInstallPinned = "$($atlasInstallArgs[1])"
+  $atlasInstallArgs = @($atlasInstallArgs | Select-Object -Skip 2)
+}
+$atlasInstallMachine = @($atlasInstallArgs | Where-Object { "$_" -match '^--?machine$' }).Count -gt 0
 $atlasInstallEnd = 6
 $atlasInstallDoing = ""
 $atlasInstallRun = $null
@@ -60,7 +68,9 @@ try {
     $atlasInstallAt = "$atlasInstallRepository.git/info/refs?service=git-upload-pack"
     $atlasInstallDoing = "couldn't find the commit Atlas's main branch is on at $atlasInstallAt"
     $atlasInstallRefs = (New-Object Net.WebClient).DownloadString($atlasInstallAt)
-    if ($atlasInstallRefs -notmatch '([0-9a-f]{40}) refs/heads/main\n') { throw "GitHub's reply doesn't name it" }
+    # Case counts: a branch named MAIN is another branch, and GitHub lists it before main. The first
+    # ref's name ends in a NUL, before what GitHub can do; any other's in a newline.
+    if ($atlasInstallRefs -cnotmatch '([0-9a-f]{40}) refs/heads/main[\x00\n]') { throw "GitHub's reply doesn't name it" }
     $atlasInstallCommit = $Matches[1]
     $atlasInstallAt = "$atlasInstallFiles/$atlasInstallCommit/scripts/install.ps1"
     $atlasInstallDoing = "couldn't fetch install.ps1 from $atlasInstallAt"
@@ -88,11 +98,11 @@ try {
 
 if ($atlasInstallRun) {
   # The copy at main's commit runs as a block of its own, which says its code in LASTEXITCODE.
-  try { & $atlasInstallRun @args } finally { $atlasInstallCommit = $null }
+  & $atlasInstallRun "-PastedAt" $atlasInstallCommit @atlasInstallArgs
 } else {
   # Run from a file, it exits with its code; pasted through iex into a PowerShell, it leaves that
   # PowerShell open and says its code in LASTEXITCODE.
-  if ($null -eq $atlasInstallEnd) { $atlasInstallEnd = Invoke-Main $args $atlasInstallPinned }
+  if ($null -eq $atlasInstallEnd) { $atlasInstallEnd = Invoke-Main $atlasInstallArgs $atlasInstallPinned }
   if ($atlasInstallFile) { exit $atlasInstallEnd }
   $global:LASTEXITCODE = $atlasInstallEnd
 }
