@@ -37,6 +37,7 @@ $atlasInstallFile = {}.File
 $atlasInstallParts = @("common", "system", "code", "profile", "tasks", "chrome", "main")
 $atlasInstallEnd = 6
 $atlasInstallAt = "GitHub"
+$atlasInstallPart = $atlasInstallParts[0]
 try {
   if ($env:ATLAS_INSTALL_PARTS) { $atlasInstallAt = $env:ATLAS_INSTALL_PARTS }
   elseif ($atlasInstallFile) { $atlasInstallAt = Join-Path (Split-Path $atlasInstallFile) "install-windows" }
@@ -57,7 +58,9 @@ try {
   }
   $atlasInstallEnd = $null
 } catch {
-  [Console]::Error.WriteLine("Atlas install: couldn't read its own steps from $($atlasInstallAt): $($_.Exception.Message)")
+  $atlasInstallWhy = $_.Exception
+  while ($atlasInstallWhy.InnerException) { $atlasInstallWhy = $atlasInstallWhy.InnerException }
+  [Console]::Error.WriteLine("Atlas install: couldn't read its own steps from $atlasInstallAt ($atlasInstallPart.ps1): $($atlasInstallWhy.Message)")
 }
 
 # Run from a file, it exits with its code; pasted through iex into a PowerShell, it leaves that

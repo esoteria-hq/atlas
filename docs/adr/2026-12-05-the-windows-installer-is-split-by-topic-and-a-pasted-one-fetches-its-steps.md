@@ -37,6 +37,9 @@ installer was one file of about 1,060 lines, past `CODING_STANDARDS.md`'s 800.
 ## Consequences
 
 - A pasted install makes eight more small requests to GitHub before it starts.
+- GitHub may serve the entry from main as it was up to five minutes before. A change that
+  renames or removes a step file breaks a paste for those minutes, so add the new file in one
+  change and remove the old one in a later one.
 - A fork's pasted `install.ps1` still fetches esoteria-hq/atlas's steps unless
   `ATLAS_INSTALL_PARTS` says otherwise; a fork run from a file reads its own.
 - `scripts/check_changes.py` now measures `.ps1` files, so no step grows past 800 lines.
