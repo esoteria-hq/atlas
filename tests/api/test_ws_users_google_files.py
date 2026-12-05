@@ -19,6 +19,7 @@ from atlas.tools.registry import definitions
 from tests.api.action_decisions import commit
 from tests.api.action_decisions import result as reviewed
 from tests.api.google_accounts import connect_google
+from tests.api.routine_tool_calls import READ_THE_SKILL
 from tests.api.rpc import Rpc, RpcError
 from tests.api.tool_results import result_item
 from tests.fakes.documents import pdf_with
@@ -382,6 +383,7 @@ def test_a_routine_on_a_file_drive_hides_is_refused_as_it_would_never_start(
 
     with pytest.raises(RpcError) as refused:
         rpc.call("routine.save", saved)
+    fake_openai.reply(READ_THE_SKILL)
     told = run_tool(
         fake_openai,
         rpc,
@@ -396,7 +398,7 @@ def test_a_routine_on_a_file_drive_hides_is_refused_as_it_would_never_start(
     )
 
     assert refused.value.message == HIDDEN_FROM_ROUTINES
-    assert told == {"error": HIDDEN_FROM_ROUTINES}
+    assert told["error"] == HIDDEN_FROM_ROUTINES
     assert rpc.call("routine.list")["routines"] == []
 
 

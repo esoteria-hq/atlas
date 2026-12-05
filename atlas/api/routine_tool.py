@@ -25,6 +25,7 @@ from atlas.api.contracts.routines import (
     RoutineView,
 )
 from atlas.api.routine_edits import finished_when
+from atlas.api.routine_event_coverage import drive_file_heard
 from atlas.api.routine_triggers import TRIGGER, from_written, updated_trigger
 from atlas.api.routines import RunConnection
 from atlas.api.rpc_errors import RpcError
@@ -351,10 +352,12 @@ def _woken_by_someone_else(context: ToolContext) -> bool:
 async def _create(connection: RunConnection, args: JsonObject, context: ToolContext) -> RoutineView:
     """A new routine; one Atlas sets up for its own work (`goal`) goes through
     `routine_scheduling`, which reuses one with the same goal and trigger."""
-    if args.get("goal"):
-        return _create_for_goal(connection, args, context)
     written = rpc_routines.at_its_moment(_fields(args))
     trigger = from_written(written)
+    if trigger is not None:
+        await drive_file_heard(_using(connection), trigger)
+    if args.get("goal"):
+        return _create_for_goal(connection, args, context)
     if trigger is None:
         raise ValueError("Choose a schedule, a one-off time (at) or an app event trigger.")
     trigger = await _in_a_picked_repository(connection, trigger)
@@ -392,6 +395,7 @@ async def _update(connection: RunConnection, args: JsonObject, context: ToolCont
         )
     trigger = updated_trigger(written, saved_trigger)
     if trigger is not None:
+        await drive_file_heard(_using(connection), trigger)
         trigger = await _in_a_picked_repository(connection, trigger)
     changes: JsonObject = {
         key: written[key]
@@ -443,9 +447,8 @@ async def _in_a_picked_repository(
     pick."""
     if trigger.kind != "github":
         return trigger
-    using = Using(connection.database, connection.accounts.providers, connection.accounts.clock)
     try:
-        found = await coding_job_github.picked(using, trigger.repo)
+        found = await coding_job_github.picked(_using(connection), trigger.repo)
     except coding_job_github.NotPicked:
         raise ValueError(
             f"{trigger.repo} isn't one of the Repositories the user picked for Atlas, so GitHub "
@@ -463,6 +466,10 @@ async def _in_a_picked_repository(
             "repository_id": found.repository_id,
         }
     )
+
+
+def _using(connection: RunConnection) -> Using:
+    return Using(connection.database, connection.accounts.providers, connection.accounts.clock)
 
 
 async def _run(connection: RunConnection, args: JsonObject, context: ToolContext) -> RoutineView:

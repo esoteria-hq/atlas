@@ -270,7 +270,14 @@ async def cards(connection: Connection, params: RoutineCardsParams) -> RoutineCa
     )
 
 
-async def save(connection: Connection, params: RoutineSaveParams) -> RoutineSaveResult:
+async def save(connection: RunConnection, params: RoutineSaveParams) -> RoutineSaveResult:
+    from atlas.api.routine_event_coverage import drive_file_heard
+
+    using = Using(connection.database, connection.accounts.providers, connection.accounts.clock)
+    try:
+        await drive_file_heard(using, params.trigger)
+    except ValueError as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
     return save_definition(connection, params)
 
 

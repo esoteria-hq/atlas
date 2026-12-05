@@ -70,6 +70,14 @@ def test_whole_drive_coverage_accepts_an_exact_file_change_routine(
         assert time.monotonic() < deadline
         time.sleep(0.02)
 
+    fake_google.drive("rep@acme.com").add(
+        DriveFile(
+            "proposal-id",
+            "Proposal",
+            "application/vnd.google-apps.document",
+            text="The buyer approved phase two in this proposal.",
+        )
+    )
     saved = rpc.call(
         "routine.save",
         {
@@ -85,14 +93,6 @@ def test_whole_drive_coverage_accepts_an_exact_file_change_routine(
     )["routine"]
 
     assert saved["trigger"]["resource"] == "proposal-id"
-    fake_google.drive("rep@acme.com").add(
-        DriveFile(
-            "proposal-id",
-            "Proposal",
-            "application/vnd.google-apps.document",
-            text="The buyer approved phase two in this proposal.",
-        )
-    )
     fake_google.answer(
         "GET",
         "www.googleapis.com",
