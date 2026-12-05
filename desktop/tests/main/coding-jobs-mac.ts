@@ -290,6 +290,7 @@ export function mac(
     env = {},
     engine = null,
     project,
+    missing = [],
   }: {
     claude?: boolean;
     signedOut?: boolean;
@@ -304,6 +305,8 @@ export function mac(
      * with an edit and a file not yet committed, its origin GitHub's acme/site (reached, through
      * the project's own settings, at the test's GitHub), another place, or none. */
     project?: "github" | "other" | "none";
+    /** Programs the user's shell finds none of (`command -v`), as on a computer without them. */
+    missing?: string[];
   } = {},
 ) {
   const home = realpathSync(mkdtempSync(join(tmpdir(), "atlas-coding-home-")));
@@ -363,6 +366,8 @@ export function mac(
     home,
     shell: (command) => {
       commands.push(command);
+      const looked = /^command -v (\S+)$/.exec(command)?.[1];
+      if (looked && missing.includes(looked)) return { program: "/bin/sh", args: ["-c", "exit 1"] };
       return { program: "/bin/sh", args: ["-c", exported + command] };
     },
     env: {

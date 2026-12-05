@@ -94,6 +94,50 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
       expect(existsSync(join(home, "Atlas"))).toBe(false);
     });
 
+    it("refuses to start when git isn't installed, saying so, writing nothing", async () => {
+      const { home, runner } = mac("commit", { missing: ["git"] });
+
+      const starting = runner.handlers["coding.start"](START);
+
+      await expect(starting).rejects.toBeInstanceOf(DeviceRefused);
+      await expect(starting).rejects.toMatchObject({
+        code: "not_found",
+        message: `git isn't installed on this ${COMPUTER}, so the job didn't start: Atlas works in the repository with the user's own git. Once they install it, the job can start.`,
+      });
+      expect(existsSync(join(home, "Atlas"))).toBe(false);
+    });
+
+    it("starts without gh, saying up front that its branch is pushed but no pull request opened", async () => {
+      const { runner } = mac("sleep", { missing: ["gh"] });
+
+      const started = await runner.handlers["coding.start"](START);
+      await runner.handlers["coding.stop"]({ job_id: JOB });
+
+      expect(started).toMatchObject({
+        state: "working",
+        not_pushed: `GitHub's command-line tool (gh) isn't installed on this ${COMPUTER}, so unless the user installs it and signs in before the job ends, Atlas pushes its branch but opens no pull request.`,
+      });
+    });
+
+    it("says nothing of gh for a job that opens no pull request: a new project", async () => {
+      const { runner } = mac("sleep", { missing: ["gh"] });
+
+      const started = await runner.handlers["coding.start"]({ ...START, repo: null });
+      await runner.handlers["coding.stop"]({ job_id: JOB });
+
+      expect(started.state).toBe("working");
+      expect(started.not_pushed).toBeUndefined();
+    });
+
+    it("says nothing of gh while it is installed", async () => {
+      const { runner } = mac("sleep");
+
+      const started = await runner.handlers["coding.start"](START);
+      await runner.handlers["coding.stop"]({ job_id: JOB });
+
+      expect(started.not_pushed).toBeUndefined();
+    });
+
     it("names this computer, never a Mac off a Mac, for a job it doesn't have", async () => {
       const { runner } = mac("commit");
 
