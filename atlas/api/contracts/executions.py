@@ -218,7 +218,7 @@ type CardAttentionAction = Literal[
 
 
 class ExecutionAttentionParams(Keyed, ExecutionParams):
-    """The rep's Not now or Dismiss on an Atlas card, or Bring it back now on one set aside.
+    """The user's Not now or Dismiss on an Atlas card, or Bring it back now on one set aside.
     Dismiss takes the approval cards its work prepared with it, and on a card that is stuck or
     whose work waits for an answer it is their Stop of that work too."""
 

@@ -145,7 +145,7 @@ EXECUTION_ATTENTION = MethodContract(
     "execution.attention",
     ExecutionAttentionParams,
     ExecutionAttentionResult,
-    "Not now sets the card aside until 8am the next morning in the rep's time zone; Dismiss"
+    "Not now sets the card aside until 8am the next morning in the user's time zone; Dismiss"
     " removes it for good with the approval cards its work prepared. Work, Open items and action"
     " permission stay as they are.",
 )

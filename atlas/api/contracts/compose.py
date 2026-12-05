@@ -24,7 +24,7 @@ class ComposePicture(BaseModel):
 
 
 class ComposeScreen(BaseModel):
-    """What was in front when the rep pressed the Compose key; each field absent when unknown.
+    """What was in front when the user pressed the Compose key; each field absent when unknown.
 
     Over-long fields are trimmed by the engine, never refused.
     """
@@ -52,7 +52,7 @@ class ComposeSubmitParams(Keyed):
 
 
 class ComposeSubmitResult(BaseModel):
-    """The rep's words are stored in their Compose session; the run's events follow this answer
+    """The user's words are stored in their Compose session; the run's events follow this answer
     on this socket, which is attached to the session."""
 
     model_config = ConfigDict(extra="forbid")
@@ -65,7 +65,7 @@ class ComposeSubmitResult(BaseModel):
 
 
 class SayPhraseShown(BaseModel):
-    """A say phrase showing in Atlas's window as the rep spoke, which their words may mean."""
+    """A say phrase showing in Atlas's window as the user spoke, which their words may mean."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -78,7 +78,7 @@ class SayPhraseShown(BaseModel):
 
 
 class ComposeAppActParams(BaseModel):
-    """The rep's words, with the say phrases, lit card and question they may be about.
+    """The user's words, with the say phrases, lit card and question they may be about.
 
     Sent with the words alone (the capsule's own card, a desktop from before say phrases), a card
     is lit and nothing else shows."""
@@ -141,7 +141,7 @@ class ComposeAppActResult(BaseModel):
 
 
 class OnScreenCard(BaseModel):
-    """The lit card as the rep saw it when they spoke."""
+    """The lit card as the user saw it when they spoke."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -153,7 +153,7 @@ class OnScreenCard(BaseModel):
 
 
 class OnScreen(BaseModel):
-    """What Atlas's window showed when the rep spoke over it, sent with spoken words only (never
+    """What Atlas's window showed when the user spoke over it, sent with spoken words only (never
     typed ones) to `prompt.submit`, `page.ask` and `meeting.ask`. The model reads it as data,
     never instructions; the user's stored message is their words alone."""
 
@@ -209,7 +209,7 @@ class AskedQuestion(BaseModel):
 
 
 class QuestionsAskedPayload(BaseModel):
-    """Atlas asked the rep back (1 to 3 questions) and its run ends; the rep's answer is their
+    """Atlas asked the user back (1 to 3 questions) and its run ends; the user's answer is their
     next press."""
 
     model_config = ConfigDict(extra="forbid")

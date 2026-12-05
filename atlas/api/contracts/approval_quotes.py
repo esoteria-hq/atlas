@@ -76,7 +76,7 @@ class QuoteReceipt(BaseModel):
 
 
 class QuoteSending(BaseModel):
-    """What a campaign Atlas runs sends: from the rep's own connected mailbox, or from Atlas
+    """What a campaign Atlas runs sends: from the user's own connected mailbox, or from Atlas
     mailboxes (the ones the quote buys, or those the user already has), how many emails each person
     gets, over how many days (0: all on one day)."""
 
@@ -111,7 +111,7 @@ class QuoteMailboxesReady(BaseModel):
 
 
 class QuoteRenewing(BaseModel):
-    """What a renewal quote renews: Atlas mailboxes the rep has, ending `ends_at`, kept until
+    """What a renewal quote renews: Atlas mailboxes the user has, ending `ends_at`, kept until
     `until` for the months chosen (both in seconds since the epoch).
 
     Atlas posts it a week before they end, in the chat that bought them; Pay and renew moves

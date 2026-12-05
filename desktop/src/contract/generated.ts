@@ -3,7 +3,7 @@
 
 import { type Guard, isFlag, isNumber, isText, listOf, oneOf, orNull, shaped } from "./guards";
 
-// atlas.api.contracts.account: The rep's Account as the gateway answers it, not the engine: `GET /account`, and signing its
+// atlas.api.contracts.account: The user's Account as the gateway answers it, not the engine: `GET /account`, and signing its
 
 export type AccountDeviceKind = "website" | "desktop";
 
@@ -199,7 +199,7 @@ export type ApprovalEdits =
 export type CardFileSource =
   "file" | "email" | "cloud_computer" | "message_file" | "published" | "slack";
 
-/** The email a reply answers, as its card shows it before the rep opens it whole. */
+/** The email a reply answers, as its card shows it before the user opens it whole. */
 export interface EmailReplyingTo {
   sender: string;
   date: string;
@@ -231,7 +231,7 @@ export interface EmailDraft {
   footer?: string;
 }
 
-/** The rep's changes to an email card; a field left out stays as Atlas wrote it. */
+/** The user's changes to an email card; a field left out stays as Atlas wrote it. */
 export interface EmailEdits {
   to?: string[] | null;
   cc?: string[] | null;
@@ -255,7 +255,7 @@ export interface ThreadMessage {
   draft: boolean;
 }
 
-/** A reply card's thread, read from the rep's mailbox, oldest first. */
+/** A reply card's thread, read from the user's mailbox, oldest first. */
 export interface ApprovalThreadResult {
   messages: ThreadMessage[];
 }
@@ -304,7 +304,7 @@ export interface CardFileReadResult {
   media_type: string;
 }
 
-// atlas.api.contracts.approval_money: Approval cards that spend the rep's money or credits or start sending: credits spent on a
+// atlas.api.contracts.approval_money: Approval cards that spend the user's money or credits or start sending: credits spent on a
 
 export type SpendUnit = "people" | "companies";
 
@@ -325,7 +325,7 @@ export interface SpendOutcome {
   balance: number | null;
 }
 
-/** Spending the rep's credits in an app on a prospect list; nothing is spent before its */
+/** Spending the user's credits in an app on a prospect list; nothing is spent before its */
 export interface CreditSpend {
   app: string;
   action: string;
@@ -341,7 +341,7 @@ export interface CreditSpend {
   outcome: SpendOutcome | null;
 }
 
-/** What an app action did once the rep's yes ran it, so far as Atlas can tell. */
+/** What an app action did once the user's yes ran it, so far as Atlas can tell. */
 export interface AppActionOutcome {
   said: string;
   answer: string | null;
@@ -349,7 +349,7 @@ export interface AppActionOutcome {
   balance: number | null;
 }
 
-/** An app action that spends the rep's credits, exactly as its yes runs it, once. */
+/** An app action that spends the user's credits, exactly as its yes runs it, once. */
 export interface AppActionSpend {
   app: string;
   action: string;
@@ -416,14 +416,14 @@ export interface FinanceLine {
   value: string;
 }
 
-/** An amount as Atlas shows money: in the currency's minor units, and as the rep reads it. */
+/** An amount as Atlas shows money: in the currency's minor units, and as the user reads it. */
 export interface FinanceMoney {
   amount_minor: number;
   currency: string;
   display: string;
 }
 
-/** A change in one of the rep's money apps, exactly as its yes makes it, once, after reading */
+/** A change in one of the user's money apps, exactly as its yes makes it, once, after reading */
 export interface FinanceChange {
   app: string;
   action: string;
@@ -440,7 +440,7 @@ export interface PurchaseReceipt {
   page: string | null;
 }
 
-/** Something bought on a checkout Atlas filled on its cloud computer, paid with the rep's Ramp */
+/** Something bought on a checkout Atlas filled on its cloud computer, paid with the user's Ramp */
 export interface FinancePurchase {
   provider: PurchaseProvider;
   app: string;
@@ -520,7 +520,7 @@ export interface QuoteReceipt {
   mailboxes_end_at: number | null;
 }
 
-/** What a campaign Atlas runs sends: from the rep's own connected mailbox, or from Atlas */
+/** What a campaign Atlas runs sends: from the user's own connected mailbox, or from Atlas */
 export interface QuoteSending {
   mailbox: string | null;
   atlas_mailboxes: number | null;
@@ -541,7 +541,7 @@ export interface QuoteMailboxesReady {
   of: number;
 }
 
-/** What a renewal quote renews: Atlas mailboxes the rep has, ending `ends_at`, kept until */
+/** What a renewal quote renews: Atlas mailboxes the user has, ending `ends_at`, kept until */
 export interface QuoteRenewing {
   ends_at: number;
   until: number;
@@ -565,7 +565,7 @@ export interface SalesQuote {
   receipt: QuoteReceipt | null;
 }
 
-// atlas.api.contracts.approval_revise: A waiting card changed in the rep's words on the wire: `approval.revise` rewrites its editable
+// atlas.api.contracts.approval_revise: A waiting card changed in the user's words on the wire: `approval.revise` rewrites its editable
 
 export interface ApprovalReviseParams {
   request_key?: string | null;
@@ -575,7 +575,7 @@ export interface ApprovalReviseParams {
   edits?: ApprovalEdits | null;
 }
 
-/** The card with the change made, still waiting for the rep's yes (`edited` true). */
+/** The card with the change made, still waiting for the user's yes (`edited` true). */
 export interface ApprovalReviseResult {
   card: ApprovalCard;
 }
@@ -586,7 +586,7 @@ export interface ApprovalReviseUndoParams {
   expected_revision?: number | null;
 }
 
-/** The card as it was before the rep's last change in words, still waiting. */
+/** The card as it was before the user's last change in words, still waiting. */
 export interface ApprovalReviseUndoResult {
   card: ApprovalCard;
 }
@@ -709,7 +709,7 @@ export interface SlackThread {
   preview: string;
 }
 
-/** A Slack message exactly as it will be posted, as the rep, in `workspace`. */
+/** A Slack message exactly as it will be posted, as the user, in `workspace`. */
 export interface SlackMessage {
   workspace: string;
   workspace_address: string;
@@ -729,7 +729,7 @@ export interface CrmFieldChange {
   new: string;
 }
 
-/** A change to a deal or person in the rep's CRM, exactly as its yes makes it. */
+/** A change to a deal or person in the user's CRM, exactly as its yes makes it. */
 export interface CrmChange {
   crm: string;
   kind: CrmRecordKind;
@@ -756,7 +756,7 @@ export interface TextReply {
   text: string;
 }
 
-/** A text exactly as it will be sent from Messages on the rep's Mac `mac`. */
+/** A text exactly as it will be sent from Messages on the user's Mac `mac`. */
 export interface TextDraft {
   mac: string;
   to: string;
@@ -780,7 +780,7 @@ export interface ToolAction {
   lines: ActionLine[];
 }
 
-/** A text field on a web page: the label the rep sees beside it, and its words. */
+/** A text field on a web page: the label the user sees beside it, and its words. */
 export interface PageField {
   label: string;
   value: string;
@@ -865,7 +865,7 @@ export interface CardEnd {
   by: "own" | "deadline";
 }
 
-/** Something Atlas wants to do that waits for the rep's yes, or what became of it. */
+/** Something Atlas wants to do that waits for the user's yes, or what became of it. */
 export interface ApprovalCard {
   financial?: FinancialView | null;
   id: string;
@@ -964,7 +964,7 @@ export interface ApprovalListParams {
   include_recent?: boolean;
 }
 
-/** Every card waiting for the rep's decision, from any session, newest first. */
+/** Every card waiting for the user's decision, from any session, newest first. */
 export interface ApprovalListResult {
   cards: ApprovalCard[];
 }
@@ -987,7 +987,7 @@ export interface ApprovalDecideResult {
   card: ApprovalCard;
 }
 
-/** The rep's own figure for a card ("it's worth 30k"), in place of Atlas's. */
+/** The user's own figure for a card ("it's worth 30k"), in place of Atlas's. */
 export interface ApprovalValueParams {
   request_key?: string | null;
   approval_id: string;
@@ -996,7 +996,7 @@ export interface ApprovalValueParams {
   book?: Book | null;
 }
 
-/** The card with its worth as it now reads: the rep's figure, by "rep", or Atlas's again. */
+/** The card with its worth as it now reads: the user's figure, by "rep", or Atlas's again. */
 export interface ApprovalValueResult {
   card: ApprovalCard;
 }
@@ -1029,7 +1029,7 @@ export interface ArtifactVerification {
   warnings: string[];
 }
 
-/** A published file's Drive file, the rep's own file in their Atlas folder. */
+/** A published file's Drive file, the user's own file in their Atlas folder. */
 export interface DriveFileView {
   provider: "google" | "microsoft";
   account: string;
@@ -1140,13 +1140,13 @@ export interface ArtifactSheetsResult {
   drive_state?: DriveState | null;
 }
 
-/** Where a saved file is in the rep's drive: whose, and its link. */
+/** Where a saved file is in the user's drive: whose, and its link. */
 export interface DrivePlaceView {
   provider: "google" | "microsoft";
   url: string;
 }
 
-/** A published file saved to the rep's Drive or OneDrive: where it is, or why it isn't. */
+/** A published file saved to the user's Drive or OneDrive: where it is, or why it isn't. */
 export interface ArtifactDriveResult {
   place?: DrivePlaceView | null;
   refused?: "no_drive" | "file_missing" | "place_failed" | null;
@@ -1174,7 +1174,7 @@ export interface AtlasBalance {
   entries: BalanceEntry[];
 }
 
-// atlas.api.contracts.atlas_mailboxes: Atlas mailboxes on the wire: the rep's Atlas mailboxes as Settings → Account lists them
+// atlas.api.contracts.atlas_mailboxes: Atlas mailboxes on the wire: the user's Atlas mailboxes as Settings → Account lists them
 
 export type AtlasMailboxState = "ordered" | "ready" | "ending" | "ended";
 
@@ -1190,7 +1190,7 @@ export interface AtlasMailbox {
   state: AtlasMailboxState;
 }
 
-/** Every Atlas mailbox of the rep's, the soonest to end first. */
+/** Every Atlas mailbox of the user's, the soonest to end first. */
 export interface AtlasMailboxList {
   mailboxes: AtlasMailbox[];
 }
@@ -1315,7 +1315,7 @@ export interface BillingStripeOpened {
   url: string;
 }
 
-/** `POST /account/billing/cancel`'s body: the rep's reason, when they gave one. */
+/** `POST /account/billing/cancel`'s body: the user's reason, when they gave one. */
 export interface BillingCancelAsk {
   reason?: BillingCancelReason | null;
 }
@@ -1371,7 +1371,7 @@ export interface DocumentChangeParams {
   request_key?: string | null;
 }
 
-/** Something a brief's run opened, named the way the rep knows it: an email's subject and */
+/** Something a brief's run opened, named the way the user knows it: an email's subject and */
 export interface DocumentSource {
   title: string;
   detail?: string;
@@ -1582,7 +1582,7 @@ export interface CalendarOfferResult {
   card: ApprovalCard;
 }
 
-/** The meeting's join link to at most ten people, with the rep's own `note` when given. */
+/** The meeting's join link to at most ten people, with the user's own `note` when given. */
 export interface CalendarSendLinkParams {
   request_key?: string | null;
   meeting_id: string;
@@ -2096,7 +2096,7 @@ export interface ComposePicture {
   data: string;
 }
 
-/** What was in front when the rep pressed the Compose key; each field absent when unknown. */
+/** What was in front when the user pressed the Compose key; each field absent when unknown. */
 export interface ComposeScreen {
   app?: string | null;
   title?: string | null;
@@ -2112,7 +2112,7 @@ export interface ComposeSubmitParams {
   screen: ComposeScreen;
 }
 
-/** The rep's words are stored in their Compose session; the run's events follow this answer */
+/** The user's words are stored in their Compose session; the run's events follow this answer */
 export interface ComposeSubmitResult {
   status: "streaming";
   session_id: string;
@@ -2121,14 +2121,14 @@ export interface ComposeSubmitResult {
   latest_seq: number;
 }
 
-/** A say phrase showing in Atlas's window as the rep spoke, which their words may mean. */
+/** A say phrase showing in Atlas's window as the user spoke, which their words may mean. */
 export interface SayPhraseShown {
   id: string;
   words: string;
   sends: boolean;
 }
 
-/** The rep's words, with the say phrases, lit card and question they may be about. */
+/** The user's words, with the say phrases, lit card and question they may be about. */
 export interface ComposeAppActParams {
   words: string;
   phrases?: SayPhraseShown[];
@@ -2158,14 +2158,14 @@ export interface ComposeAppActResult {
   book: "grow" | "save" | null;
 }
 
-/** The lit card as the rep saw it when they spoke. */
+/** The lit card as the user saw it when they spoke. */
 export interface OnScreenCard {
   id: string;
   kind: string;
   summary: string;
 }
 
-/** What Atlas's window showed when the rep spoke over it, sent with spoken words only (never */
+/** What Atlas's window showed when the user spoke over it, sent with spoken words only (never */
 export interface OnScreen {
   page: string;
   card?: OnScreenCard | null;
@@ -2191,14 +2191,14 @@ export interface AskedQuestion {
   presentation?: QuestionPresentation;
 }
 
-/** Atlas asked the rep back (1 to 3 questions) and its run ends; the rep's answer is their */
+/** Atlas asked the user back (1 to 3 questions) and its run ends; the user's answer is their */
 export interface QuestionsAskedPayload {
   tool_call_id: string;
   questions: AskedQuestion[];
   blocking?: boolean;
 }
 
-// atlas.api.contracts.computer: Payloads about the rep's cloud computer: what it is doing for a session.
+// atlas.api.contracts.computer: Payloads about the user's cloud computer: what it is doing for a session.
 
 export type ComputerLifecycle =
   "sleeping" | "starting" | "recovering" | "updating" | "ready" | "out_of_hours" | "unavailable";
@@ -2279,7 +2279,7 @@ export interface ScreenOpenResult {
   ticket: string;
 }
 
-/** The rep takes the cloud computer's mouse and keyboard on the Screen, in `session_id`. */
+/** The user takes the cloud computer's mouse and keyboard on the Screen, in `session_id`. */
 export interface ScreenTakeOverParams {
   request_key?: string | null;
   session_id?: string | null;
@@ -2526,7 +2526,7 @@ export interface ConnectionInviteParams {
   provider: Provider;
 }
 
-/** An admin link: the rep sends it to their finance admin, who opens it to sign in. */
+/** An admin link: the user sends it to their finance admin, who opens it to sign in. */
 export interface ConnectionInviteResult {
   url: string;
   expires_at: number;
@@ -2545,7 +2545,7 @@ export interface CrmAccount {
   name: string;
 }
 
-/** One of the rep's accounts Atlas is linked to, as Settings shows it. No token, ever. */
+/** One of the user's accounts Atlas is linked to, as Settings shows it. No token, ever. */
 export interface ConnectionView {
   id: string;
   provider: Provider | KeyProvider;
@@ -2563,7 +2563,7 @@ export interface ConnectionView {
 
 export type ConnectionListParams = Record<string, never>;
 
-/** Why the rep's last sign-in didn't connect, in their words. */
+/** Why the user's last sign-in didn't connect, in their words. */
 export interface SignInProblem {
   provider: Provider;
   text: string;
@@ -2647,7 +2647,7 @@ export type SettingKind = "choice" | "text" | "number";
 
 export type SettingAsked = "with_key" | "after_key" | "before_sign_in";
 
-/** Where the rep finds a key connector's key. */
+/** Where the user finds a key connector's key. */
 export interface KeyHelp {
   words: string;
   link: string;
@@ -2931,7 +2931,7 @@ export interface McpCatalogResult {
   presets: McpPresetView[];
 }
 
-// atlas.api.contracts.desktop_beats: The desktop's timings (`desktop.beats`): what happened on the rep's computer and when, sent to
+// atlas.api.contracts.desktop_beats: The desktop's timings (`desktop.beats`): what happened on the user's computer and when, sent to
 
 export type DesktopBeatKind =
   | "compose.pressed"
@@ -3041,7 +3041,7 @@ export interface DeviceCodingJobEnded {
   job: CodingJobOnTheMac;
 }
 
-/** The rep is using this Device now; Atlas asks the one used last first. */
+/** The user is using this Device now; Atlas asks the one used last first. */
 export interface DeviceActive {
   type: "active";
 }
@@ -3145,7 +3145,7 @@ export interface FilesChangedParams {
   most_pages: number;
 }
 
-/** A file on the rep's Mac as it is now. */
+/** A file on the user's Mac as it is now. */
 export interface MacFile {
   path: string;
   size: number;
@@ -3386,7 +3386,7 @@ export type DeviceRefusalCode =
   | "accessibility_denied"
   | "screen_recording_denied";
 
-/** The Device didn't do the ask with this id; `message` says why in the rep's words. */
+/** The Device didn't do the ask with this id; `message` says why in the user's words. */
 export interface DeviceRefusal {
   type: "refusal";
   id: string;
@@ -3462,7 +3462,7 @@ export interface DiscoverySeenResult {
   recorded: boolean;
 }
 
-// atlas.api.contracts.docs: Docs as the side pane shows and saves them (.scratch/live-pages/issues/04).
+// atlas.api.contracts.docs: Docs as the side pane shows and saves them.
 
 export type DocBy = "atlas" | "user";
 
@@ -3584,7 +3584,7 @@ export interface MacPermissionWait {
   permission: "full_disk_access" | "automation" | "files_and_folders" | "contacts";
 }
 
-/** Atlas waiting before it tries a busy provider again, as the rep is told of it. */
+/** Atlas waiting before it tries a busy provider again, as the user is told of it. */
 export interface ProviderWait {
   provider: string;
   reason: string;
@@ -3604,13 +3604,13 @@ export interface ReasoningThoughtPayload {
   at?: number | null;
 }
 
-/** The run took in a message the rep sent while it worked; the reply goes on with it. */
+/** The run took in a message the user sent while it worked; the reply goes on with it. */
 export interface MessageCorrectionPayload {
   message_id: number;
   text: string;
 }
 
-/** A passing line on what the run is doing besides writing, `text` worded for the rep. */
+/** A passing line on what the run is doing besides writing, `text` worded for the user. */
 export interface StatusUpdatePayload {
   kind: StatusKind;
   text: string;
@@ -3754,7 +3754,7 @@ export type CardAttentionAction =
   | "resume_tracking"
   | "stop_bringing";
 
-/** The rep's Not now or Dismiss on an Atlas card, or Bring it back now on one set aside. */
+/** The user's Not now or Dismiss on an Atlas card, or Bring it back now on one set aside. */
 export interface ExecutionAttentionParams {
   task_id: string;
   request_key?: string | null;
@@ -4061,7 +4061,7 @@ export interface ImessageSearchResult {
   next_cursor?: string | null;
 }
 
-/** One conversation, by its id from a search, or the rep's one-to-one with `person`: its */
+/** One conversation, by its id from a search, or the user's one-to-one with `person`: its */
 export interface ImessageReadParams {
   chat_id: string | null;
   person: string | null;
@@ -4090,7 +4090,7 @@ export interface ImessageReadResult {
   next_cursor?: string | null;
 }
 
-/** A text sent from Messages as the rep: into the conversation `chat_id` (a group, or a */
+/** A text sent from Messages as the user: into the conversation `chat_id` (a group, or a */
 export interface ImessageSendParams {
   chat_id: string | null;
   to: string | null;
@@ -4846,7 +4846,7 @@ export interface MacExecutionSetParams {
   mode: MacExecution;
 }
 
-// atlas.api.contracts.mac_file_reads: `mac_file.read`: a file on the rep's Mac read through the engine, a chunk at a time, from the
+// atlas.api.contracts.mac_file_reads: `mac_file.read`: a file on the user's Mac read through the engine, a chunk at a time, from the
 
 /** Up to 1 MiB from `offset`. The first ask (`fingerprint` null, any Mac with Files on, the */
 export interface MacFileReadParams {
@@ -4867,7 +4867,7 @@ export interface MacFileReadResult {
   device_name: string;
 }
 
-// atlas.api.contracts.mac_files: What chat asks of Files on the rep's Mac over the device line, anywhere on the Mac the rep
+// atlas.api.contracts.mac_files: What chat asks of Files on the user's Mac over the device line, anywhere on the Mac the user
 
 export type MacFileKind =
   "folder" | "pdf" | "document" | "spreadsheet" | "presentation" | "image" | "text" | "other";
@@ -4934,7 +4934,7 @@ export interface FilesReadResult {
   changed: number;
 }
 
-/** Open a file or folder on the rep's screen: in its own app (`app`), or shown selected in a */
+/** Open a file or folder on the user's screen: in its own app (`app`), or shown selected in a */
 export interface FilesOpenParams {
   path: string;
   how: "app" | "finder";
@@ -4946,7 +4946,7 @@ export interface FilesOpenResult {
 
 export type MacFileChange = "rename" | "move" | "copy" | "trash" | "make_folder";
 
-/** Change one file or folder on the rep's Mac. A name already taken where it would go is */
+/** Change one file or folder on the user's Mac. A name already taken where it would go is */
 export interface FilesChangeParams {
   action: MacFileChange;
   path: string;
@@ -5395,7 +5395,7 @@ export interface VoiceLearned {
   at: number | null;
 }
 
-/** Your voice, line by line, with when it was read from the rep's sent mail. */
+/** Your voice, line by line, with when it was read from the user's sent mail. */
 export interface VoiceFile {
   lines: string[];
   learned: VoiceLearned[];
@@ -5580,9 +5580,9 @@ export interface MemoryRemoveMarkerParams {
   id: number;
 }
 
-// atlas.api.contracts.message_files: Files the rep sends with a chat message, sent over the socket in chunks before it goes.
+// atlas.api.contracts.message_files: Files the user sends with a chat message, sent over the socket in chunks before it goes.
 
-/** A file on one of the rep's messages, as the session shows it. */
+/** A file on one of the user's messages, as the session shows it. */
 export interface MessageFileView {
   id: string;
   name: string;
@@ -5633,7 +5633,7 @@ export interface MessageFileFinishResult {
   file: MessageFileView;
 }
 
-/** A file sent for a card's waiting question, taken back before the rep answers: refused */
+/** A file sent for a card's waiting question, taken back before the user answers: refused */
 export interface MessageFileRemoveParams {
   request_key?: string | null;
   task_id: string;
@@ -5645,13 +5645,13 @@ export interface MessageFileRemoveResult {
   removed: boolean;
 }
 
-/** A file the rep sent in `session_id`, whose words, sheets or picture the side pane reads. */
+/** A file the user sent in `session_id`, whose words, sheets or picture the side pane reads. */
 export interface MessageFileParams {
   session_id: string;
   file_id: string;
 }
 
-/** A file the rep sent in `session_id`, read back a chunk (at most 1 MiB) at `offset`: to */
+/** A file the user sent in `session_id`, read back a chunk (at most 1 MiB) at `offset`: to */
 export interface MessageFileReadParams {
   session_id: string;
   file_id: string;
@@ -5990,7 +5990,7 @@ export interface PagesChangedPayload {
   pages: ChangedPage[];
 }
 
-// atlas.api.contracts.page_suggestions: What Atlas suggests the user ask on a page (.scratch/atlas-suggestions/spec.md,
+// atlas.api.contracts.page_suggestions: What Atlas suggests the user ask on a page: the page as it asks (`page.suggest`), with its
 
 export type SuggestionIcon =
   | "chat"
@@ -6230,19 +6230,19 @@ export interface CodingProjectsResult {
   not_allowed: GuardedFolder[];
 }
 
-// atlas.api.contracts.rep: The rep's own methods: the rep as Account shows them (rep.get, rep.rename, rep.forget_device),
+// atlas.api.contracts.rep: The user's own methods: the user as Account shows them (`rep.get`, `rep.rename`,
 
 export type MailProvider = "google" | "microsoft";
 
 export type RepGetParams = Record<string, never>;
 
-/** The rep's first Google or Microsoft connection: the mailbox Atlas reads. */
+/** The user's first Google or Microsoft connection: the mailbox Atlas reads. */
 export interface RepMailbox {
   provider: MailProvider;
   address: string;
 }
 
-/** A computer signed in to the rep's Atlas, as it last said on the device line. */
+/** A computer signed in to the user's Atlas, as it last said on the device line. */
 export interface RepDevice {
   id: string;
   name: string;
@@ -6251,13 +6251,13 @@ export interface RepDevice {
   signed_in_as: string | null;
 }
 
-/** The rep's time zone: the zone of the computer whose own clock moved there last. */
+/** The user's time zone: the zone of the computer whose own clock moved there last. */
 export interface RepTimezone {
   name: string;
   device_id: string | null;
 }
 
-/** `name`: the one the rep saved, else their first Google or Microsoft connection's; null when */
+/** `name`: the one the user saved, else their first Google or Microsoft connection's; null when */
 export interface RepView {
   name: string | null;
   mailbox: RepMailbox | null;
@@ -6277,13 +6277,13 @@ export interface RepRenameResult {
 
 export type RepBusinessAddressParams = Record<string, never>;
 
-/** The rep's company and its postal address on one line, which end every email of a campaign */
+/** The user's company and its postal address on one line, which end every email of a campaign */
 export interface BusinessAddress {
   company: string;
   address: string;
 }
 
-/** null until the rep saves one, in Account or when Atlas asks in chat. */
+/** null until the user saves one, in Account or when Atlas asks in chat. */
 export interface RepBusinessAddress {
   business_address: BusinessAddress | null;
 }
@@ -6310,7 +6310,7 @@ export interface RepClockParams {
   timezone: string;
 }
 
-/** `moved`: the rep's time zone moved to it, this browser's own zone having changed. */
+/** `moved`: the user's time zone moved to it, this browser's own zone having changed. */
 export interface RepClockResult {
   moved: boolean;
 }
@@ -6321,7 +6321,7 @@ export type ExportedSpeaker = "you" | "atlas";
 
 export type ExportedSessionKind = "chat" | "compose";
 
-/** A message as the rep saw it: theirs or Atlas's words, never a tool's output. */
+/** A message as the user saw it: theirs or Atlas's words, never a tool's output. */
 export interface ExportedMessage {
   said_by: ExportedSpeaker;
   text: string;
@@ -6364,7 +6364,7 @@ export interface ExportedGlanceDay {
   glances: ExportedGlance[];
 }
 
-/** Every session the rep had with Atlas (their chats and Compose, the newest first; a */
+/** Every session the user had with Atlas (their chats and Compose, the newest first; a */
 export interface RepExportResult {
   exported_at: number;
   sessions: ExportedSession[];
@@ -6479,7 +6479,7 @@ export interface RolodexUploadCsvResult {
 
 // atlas.api.contracts.rolodex_linkedin: LinkedIn's connections file on the WebSocket (rolodex.upload_linkedin, rolodex.linkedin_file):
 
-/** LinkedIn's Connections.csv as the rep handed it in (the desktop takes it out of the zip): */
+/** LinkedIn's Connections.csv as the user handed it in (the desktop takes it out of the zip): */
 export interface RolodexUploadLinkedinParams {
   request_key?: string | null;
   name: string;
@@ -7348,7 +7348,7 @@ export interface InflightComeback {
   at: number;
 }
 
-/** A run in progress: the rep's message that started it and the reply so far. */
+/** A run in progress: the user's message that started it and the reply so far. */
 export interface InflightRun {
   prompt: string;
   text: string;
@@ -7391,7 +7391,7 @@ export interface PromptSubmitParams {
 
 export type SubmitStatus = "streaming" | "redirected" | "steered";
 
-/** The rep's message is stored; the run's events follow this answer. */
+/** The user's message is stored; the run's events follow this answer. */
 export interface PromptSubmitResult {
   status: SubmitStatus;
   message_id: number;
@@ -7420,7 +7420,7 @@ export interface SessionInterruptResult {
   status: InterruptStatus;
 }
 
-// atlas.api.contracts.shares: Shares of the user's files and Canvases (.scratch/files-and-documents/issues/20 and 21).
+// atlas.api.contracts.shares: Shares of the user's files and Canvases.
 
 /** A published file, or a Canvas by any of its files (its newest version is what opens). */
 export interface ShareTarget {
@@ -7551,7 +7551,7 @@ export interface SlackMessageEvent {
 export type SlackMembershipChange =
   "member_joined_channel" | "member_left_channel" | "channel_left" | "group_left" | "im_created";
 
-/** The rep joined or left a conversation, or opened a DM: their routing follows. */
+/** The user joined or left a conversation, or opened a DM: their routing follows. */
 export interface SlackMembershipEvent {
   type: SlackMembershipChange;
   user?: string | null;
@@ -7659,7 +7659,7 @@ export interface SessionListParams {
   limit?: number;
 }
 
-/** One chat session in the rep's list; its title is empty until it is named ("New chat"). */
+/** One chat session in the user's list; its title is empty until it is named ("New chat"). */
 export interface SessionListEntry {
   id: string;
   title: string;
@@ -7668,7 +7668,7 @@ export interface SessionListEntry {
   last_reply_at: number | null;
 }
 
-/** The rep's chat sessions, most recently active first. */
+/** The user's chat sessions, most recently active first. */
 export interface SessionListResult {
   sessions: SessionListEntry[];
 }
@@ -7702,7 +7702,7 @@ export interface HistoryToolStep {
   info_cards?: InfoCard[];
 }
 
-/** A message the rep sent while Atlas worked on the reply, where the run took it in. */
+/** A message the user sent while Atlas worked on the reply, where the run took it in. */
 export interface HistoryCorrection {
   kind: "correction";
   message_id: number;
@@ -7765,7 +7765,7 @@ export interface HistoryComeback {
   next_check_at: number | null;
 }
 
-/** One message as the rep sees it: what they wrote, or Atlas's whole reply to it. */
+/** One message as the user sees it: what they wrote, or Atlas's whole reply to it. */
 export interface HistoryMessage {
   id: number;
   role: MessageRole;
@@ -7800,12 +7800,12 @@ export interface SessionRenameParams {
   title: string;
 }
 
-/** The rep's title as stored: whitespace runs collapsed to one space, ends trimmed. */
+/** The user's title as stored: whitespace runs collapsed to one space, ends trimmed. */
 export interface SessionRenameResult {
   title: string;
 }
 
-/** The rep's thumbs on the reply to one of their messages; null takes them off. */
+/** The user's thumbs on the reply to one of their messages; null takes them off. */
 export interface ReplyRateParams {
   request_key?: string | null;
   session_id: string;
@@ -7818,7 +7818,7 @@ export interface ReplyRateResult {
   rating: ReplyRating | null;
 }
 
-/** The session's new title: the model's or the rep's own. */
+/** The session's new title: the model's or the user's own. */
 export interface SessionTitlePayload {
   title: string;
 }
@@ -8126,7 +8126,7 @@ export interface TrailRun {
   count: number;
 }
 
-/** What went out, exactly as the rep approved it: who to, the subject, the words (an email's */
+/** What went out, exactly as the user approved it: who to, the subject, the words (an email's */
 export interface TrailSent {
   to: string[];
   subject: string | null;
@@ -8181,7 +8181,7 @@ export interface TrailCounts {
   learned: number;
 }
 
-/** What Atlas did and made today, in the rep's day. */
+/** What Atlas did and made today, in the user's day. */
 export interface TrailToday {
   did: number;
   made: number;
@@ -8203,7 +8203,7 @@ export interface TrailListResult {
   unreadable: TrailStore[];
 }
 
-/** The rows the rep has now seen, by id. */
+/** The rows the user has now seen, by id. */
 export interface TrailReadParams {
   request_key?: string | null;
   ids: string[];
@@ -8506,7 +8506,7 @@ export interface DictateStart {
   app?: string | null;
 }
 
-/** The rep let go: flush and answer TranscriptFinal. */
+/** The user let go: flush and answer TranscriptFinal. */
 export interface DictateStop {
   type: "stop";
 }
@@ -8576,7 +8576,7 @@ export interface VoiceMemoAudioResult {
   media_type: string;
 }
 
-// atlas.api.contracts.webhooks: Rep-owned custom webhook configuration and bounded signed delivery contracts.
+// atlas.api.contracts.webhooks: User-owned custom webhook configuration and bounded signed delivery contracts.
 
 export type WebhookFieldKind = "string" | "number" | "boolean";
 
@@ -8659,7 +8659,7 @@ export type SaidBy = "atlas" | "rep";
 
 export type ProductivityCategory = "grow" | "save" | "answer";
 
-/** What some work is worth: the open deal it reaches, or the rep's own figure ("You said"). */
+/** What some work is worth: the open deal it reaches, or the user's own figure ("You said"). */
 export interface Worth {
   deal_id: string | null;
   amount_cents: number;
@@ -8700,7 +8700,7 @@ export interface WorthTallyResult {
   answers: number;
 }
 
-// atlas.api.contracts.write_ups: Acting on a meeting's write-up: Tell Atlas to do one of the rep's promises, the rep's verdict,
+// atlas.api.contracts.write_ups: Acting on a meeting's write-up: Tell Atlas to do one of the user's promises, the user's verdict,
 
 export type WriteUpVerdict = "up" | "down";
 
@@ -8931,7 +8931,7 @@ export interface RpcMethods {
   "event.ingest": { params: EventIngestParams; result: RoutineRunResult };
   /** Discuss a selected execution. */
   "execution.ask": { params: ExecutionAskParams; result: ExecutionAskResult };
-  /** Not now sets the card aside until 8am the next morning in the rep's time zone; Dismiss removes it for good with the approval cards its work prepared. Work, Open items and action permission stay as they are. */
+  /** Not now sets the card aside until 8am the next morning in the user's time zone; Dismiss removes it for good with the approval cards its work prepared. Work, Open items and action permission stay as they are. */
   "execution.attention": { params: ExecutionAttentionParams; result: ExecutionAttentionResult };
   /** Read a retained execution. */
   "execution.get": { params: ExecutionParams; result: ExecutionGetResult };
@@ -9325,13 +9325,13 @@ export interface RpcMethods {
 }
 
 export interface EventPayloads {
-  /** A tool step proposed something that waits for the rep's yes: the card follows that step's tool.complete. Every client gets it, attached to the session or not. */
+  /** A tool step proposed something that waits for the user's yes: the card follows that step's tool.complete. Every client gets it, attached to the session or not. */
   "approval.request": ApprovalRequestPayload;
   /** An approval card changed: dismissed, sending, then sent, failed or unknown, or the Grow, Save or Answer its work chose once Atlas chose one. Every client gets it, attached to the session or not. */
   "approval.update": ApprovalUpdatePayload;
   /** A coding job started (during its CodingAgent launch step) or moved on: working, ended (done, failed, outcome unknown) or stopped. The card the chat shows under that reply, beside Atlas's message; it asks nothing. */
   "coding_job.card": CodingJobCardPayload;
-  /** What the rep's cloud computer is doing for this session: starting up, waiting for another session to finish with its browser, or using it on the page named. */
+  /** What the user's cloud computer is doing for this session: starting up, waiting for another session to finish with its browser, or using it on the page named. */
   "computer.update": ComputerUpdatePayload;
   /** Atlas asked the user to connect a connector (right after its AskToConnect step's tool.complete; the run ends next), or that Connect card settled: connected, or Not now. Either settling is the user's reply, and a run carrying the chat on follows. */
   "connect.card": ConnectCardPayload;
@@ -9341,7 +9341,7 @@ export interface EventPayloads {
   "mcp_app.card": McpAppCardPayload;
   /** The run ended: its answer and how it ended (complete, error, or interrupted by a stop). */
   "message.complete": MessageCompletePayload;
-  /** The run took in a message the rep sent while it worked; the reply goes on with it. */
+  /** The run took in a message the user sent while it worked; the reply goes on with it. */
   "message.correction": MessageCorrectionPayload;
   /** The next piece of the reply's text; never from a chat's run, which talks only in message.sent. */
   "message.delta": MessageDeltaPayload;
@@ -9365,7 +9365,7 @@ export interface EventPayloads {
   "secret_request.card": SecretRequestPayload;
   /** Atlas asked the user for a Secure Form (right after its RequestUserForm step's tool.complete; the run ends next), or that form settled: filled, declined, done on the screen, or its work ended. */
   "secure_form.card": SecureFormPayload;
-  /** The session has a new title: the model's, seconds after a message while the session has none, or the rep's rename. Every client gets it, whether or not it has the session open. */
+  /** The session has a new title: the model's, seconds after a message while the session has none, or the user's rename. Every client gets it, whether or not it has the session open. */
   "session.title": SessionTitlePayload;
   /** A passing status line: the session's earlier conversation is being compacted before the run's next model call, then it is done. */
   "status.update": StatusUpdatePayload;
@@ -9388,7 +9388,7 @@ export interface ProfileEventPayloads {
   "financial.changed": FinancialChangedPayload;
   /** What the named pages show changed, whoever changed it: sent to every client within about a second, and first on connecting naming every page the engine follows, so a client reads those once and then only when told (an engine from before it never sends it, and its clients keep asking). */
   "pages.changed": PagesChangedPayload;
-  /** The Rolodex changed, whoever changed it (the worker's reading, an email Atlas sent, the rep): sent to every client that has read it on this socket (rolodex.list, rolodex.find, person.get, company.get or reach.list), within seconds, so open pages read it again; after the answer to the change that caused it. */
+  /** The Rolodex changed, whoever changed it (the worker's reading, an email Atlas sent, the user): sent to every client that has read it on this socket (rolodex.list, rolodex.find, person.get, company.get or reach.list), within seconds, so open pages read it again; after the answer to the change that caused it. */
   "rolodex.changed": RolodexChangedPayload;
   /** The user's routines changed, whoever changed them (a save, a switch, a fix, a run of one starting or ending, Atlas finding one stuck): sent to every client within seconds, so an open Routines page reads again. */
   "routines.changed": RoutinesChangedPayload;
@@ -9464,11 +9464,11 @@ export interface DeviceMethods {
   "files.fetch": { params: FilesFetchParams; result: FilesFetchResult };
   /** List one folder anywhere on the Mac, folders first, with how many entries were left out. */
   "files.list": { params: FilesListParams; result: FilesListResult };
-  /** Open a file or folder on the rep's screen, in its own app or shown in Finder. */
+  /** Open a file or folder on the user's screen, in its own app or shown in Finder. */
   "files.open": { params: FilesOpenParams; result: FilesOpenResult };
   /** Say whether each listed file is still at its path, moved (found again by size and fingerprint) or gone. */
   "files.present": { params: FilesPresentParams; result: FilesPresentResult };
-  /** Send up to 1 MiB of any file the rep may reach on the Mac from an offset, base64, with its fingerprint; a later chunk is refused once the file changed. A file only in iCloud is downloaded first. */
+  /** Send up to 1 MiB of any file the user may reach on the Mac from an offset, base64, with its fingerprint; a later chunk is refused once the file changed. A file only in iCloud is downloaded first. */
   "files.read": { params: FilesReadParams; result: FilesReadResult };
   /** Check whether a selected file or folder is inside the current enabled background file reach, without widening its switches or enumerating content. */
   "files.scope": { params: FilesScopeParams; result: FilesScopeResult };
@@ -9482,11 +9482,11 @@ export interface DeviceMethods {
   "imessage.attachment": { params: ImessageAttachmentParams; result: ImessageAttachmentResult };
   /** List the user's conversations in Messages newest first, or find them by name or person. */
   "imessage.chats": { params: ImessageChatsParams; result: ImessageChatsResult };
-  /** Read one conversation's texts before a time, newest first: by its id, or the rep's one-to-one with a person. */
+  /** Read one conversation's texts before a time, newest first: by its id, or the user's one-to-one with a person. */
   "imessage.read": { params: ImessageReadParams; result: ImessageReadResult };
   /** Find texts in Messages, iMessage and SMS alike, holding every word of the query and/or with a person, newest first, within a time window. */
   "imessage.search": { params: ImessageSearchParams; result: ImessageSearchResult };
-  /** Send a text from Messages as the rep, into a conversation or to a handle, the words then each staged file, each file confirmed by its outgoing row in Messages' database; only ever asked for an approved card. */
+  /** Send a text from Messages as the user, into a conversation or to a handle, the words then each staged file, each file confirmed by its outgoing row in Messages' database; only ever asked for an approved card. */
   "imessage.send": { params: ImessageSendParams; result: ImessageSendResult };
   /** Write a file a text will carry a chunk at a time into Atlas's own folder in Messages' attachments, whole with its last chunk; only ever asked for an approved card. */
   "imessage.stage": { params: ImessageStageParams; result: ImessageStageResult };

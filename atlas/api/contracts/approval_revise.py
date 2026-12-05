@@ -1,4 +1,4 @@
-"""A waiting card changed in the rep's words on the wire: `approval.revise` rewrites its editable
+"""A waiting card changed in the user's words on the wire: `approval.revise` rewrites its editable
 fields from what they said ("make it shorter"), still waiting, and `approval.revise_undo` puts
 back the version before."""
 
@@ -23,7 +23,7 @@ class ApprovalReviseParams(Keyed):
 
 
 class ApprovalReviseResult(BaseModel):
-    """The card with the change made, still waiting for the rep's yes (`edited` true)."""
+    """The card with the change made, still waiting for the user's yes (`edited` true)."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -38,7 +38,7 @@ class ApprovalReviseUndoParams(Keyed):
 
 
 class ApprovalReviseUndoResult(BaseModel):
-    """The card as it was before the rep's last change in words, still waiting."""
+    """The card as it was before the user's last change in words, still waiting."""
 
     model_config = ConfigDict(extra="forbid")
 

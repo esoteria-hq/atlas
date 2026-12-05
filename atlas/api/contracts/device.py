@@ -192,7 +192,7 @@ class DeviceCodingJobEnded(BaseModel):
 
 
 class DeviceActive(BaseModel):
-    """The rep is using this Device now; Atlas asks the one used last first."""
+    """The user is using this Device now; Atlas asks the one used last first."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -359,7 +359,7 @@ class FilesChangedParams(BaseModel):
 
 
 class MacFile(BaseModel):
-    """A file on the rep's Mac as it is now."""
+    """A file on the user's Mac as it is now."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -658,7 +658,7 @@ type DeviceRefusalCode = Literal[
 
 
 class DeviceRefusal(BaseModel):
-    """The Device didn't do the ask with this id; `message` says why in the rep's words."""
+    """The Device didn't do the ask with this id; `message` says why in the user's words."""
 
     model_config = ConfigDict(extra="forbid")
 

@@ -19,7 +19,7 @@ class SessionListParams(BaseModel):
 
 
 class SessionListEntry(BaseModel):
-    """One chat session in the rep's list; its title is empty until it is named ("New chat")."""
+    """One chat session in the user's list; its title is empty until it is named ("New chat")."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -36,7 +36,7 @@ class SessionListEntry(BaseModel):
 
 
 class SessionListResult(BaseModel):
-    """The rep's chat sessions, most recently active first."""
+    """The user's chat sessions, most recently active first."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -91,7 +91,7 @@ class HistoryToolStep(BaseModel):
 
 
 class HistoryCorrection(BaseModel):
-    """A message the rep sent while Atlas worked on the reply, where the run took it in."""
+    """A message the user sent while Atlas worked on the reply, where the run took it in."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -178,7 +178,7 @@ class HistoryComeback(BaseModel):
 
 
 class HistoryMessage(BaseModel):
-    """One message as the rep sees it: what they wrote, or Atlas's whole reply to it.
+    """One message as the user sees it: what they wrote, or Atlas's whole reply to it.
 
     A reply's `parts` are its words and tool steps in order, as they streamed, with the user's
     corrections where the run took them in; its `text` is its answer, the last words Atlas
@@ -246,7 +246,7 @@ class SessionRenameParams(Keyed):
 
 
 class SessionRenameResult(BaseModel):
-    """The rep's title as stored: whitespace runs collapsed to one space, ends trimmed."""
+    """The user's title as stored: whitespace runs collapsed to one space, ends trimmed."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -254,7 +254,7 @@ class SessionRenameResult(BaseModel):
 
 
 class ReplyRateParams(Keyed):
-    """The rep's thumbs on the reply to one of their messages; null takes them off.
+    """The user's thumbs on the reply to one of their messages; null takes them off.
 
     `message_id` is the user's message the reply answers: its id in session.history, or from
     prompt.submit.
@@ -276,7 +276,7 @@ class ReplyRateResult(BaseModel):
 
 
 class SessionTitlePayload(BaseModel):
-    """The session's new title: the model's or the rep's own."""
+    """The session's new title: the model's or the user's own."""
 
     model_config = ConfigDict(extra="forbid")
 

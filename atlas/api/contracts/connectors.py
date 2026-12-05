@@ -38,7 +38,7 @@ type SettingAsked = Literal["with_key", "after_key", "before_sign_in"]
 
 
 class KeyHelp(BaseModel):
-    """Where the rep finds a key connector's key."""
+    """Where the user finds a key connector's key."""
 
     model_config = ConfigDict(extra="forbid")
 

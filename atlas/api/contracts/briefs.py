@@ -34,7 +34,7 @@ class DocumentChangeParams(Keyed, DocumentParams):
 
 
 class DocumentSource(BriefWire):
-    """Something a brief's run opened, named the way the rep knows it: an email's subject and
+    """Something a brief's run opened, named the way the user knows it: an email's subject and
     sender, a meeting's title and time, a deal's name and stage."""
 
     title: str
