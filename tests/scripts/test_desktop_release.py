@@ -4,9 +4,12 @@ each Linux AppImage, Windows's installer) last, to the release bucket or to a fo
 the bucket is."""
 
 import base64
+import functools
 import hashlib
 import json
+import subprocess
 from pathlib import Path
+from urllib.parse import unquote, urljoin, urlparse
 
 import pytest
 import yaml
@@ -14,8 +17,10 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from scripts import publish_desktop
-from scripts.publish_desktop import TARGETS, plan_release, sign_feeds
+from scripts.publish_desktop import TARGETS, plan_release, publish_to_folder, sign_feeds
+from tests.waits import HANG_GUARD
 
+ROOT = Path(__file__).resolve().parents[2]
 COMMIT = "a" * 40
 # A throwaway release key, which the release's key file names in every test here.
 RELEASE_KEY = Ed25519PrivateKey.generate()
@@ -45,36 +50,111 @@ def sha512(content: bytes) -> str:
     return base64.b64encode(hashlib.sha512(content).digest()).decode()
 
 
-def staged(root: Path) -> None:
+def _node(script: str) -> object:
+    done = subprocess.run(
+        ["node", "--input-type=module", "-e", script],
+        capture_output=True,
+        text=True,
+        timeout=HANG_GUARD,
+        cwd=ROOT / "desktop",
+    )
+    assert done.returncode == 0, done.stderr
+    return json.loads(done.stdout)
+
+
+@functools.cache
+def _names(version: str, commit: str) -> dict[str, dict[str, str]]:
+    """Each target's file names as scripts/package-desktop.mjs has electron-builder give them."""
+    module = (ROOT / "scripts" / "release-artifacts.mjs").as_uri()
+    builds = [
+        {"version": version, "commit": commit, "platform": t.platform, "arch": t.arch}
+        for t in TARGETS.values()
+    ]
+    named = _node(
+        f"import {{artifactNames}} from {module!r};"
+        f"console.log(JSON.stringify({json.dumps(builds)}.map(artifactNames)));"
+    )
+    assert isinstance(named, list)
+    return dict(zip(TARGETS, named, strict=True))
+
+
+def _name(template: str, ending: str) -> str:
+    return template.replace("${ext}", ending.lstrip("."))
+
+
+def staged(root: Path, version: str = "0.5.0", commit: str = COMMIT) -> None:
     """A release as the build leaves it: each update payload in its channel manifest with its
     blockmap, and the Mac's DMG, stapled after the build, named with its digest in release.json.
     The Linux AppImages are release builds with no code signature, as Linux has none; the Windows
     installer is signed."""
-    for target in TARGETS.values():
+    root.mkdir(parents=True, exist_ok=True)
+    package = f"signed-package-fixture {version}".encode()
+    for build, target in TARGETS.items():
         platform, arch = target.platform, target.arch
-        directory = root / f"{platform}-{arch}"
+        names = _names(version, commit)[build]
+        directory = root / build
         directory.mkdir()
-        name = f"Atlas-0.5.0-{COMMIT[:12]}-{platform}-{arch}{target.payload}"
-        (directory / name).write_bytes(b"signed-package-fixture")
-        (directory / f"{name}.blockmap").write_bytes(b"blockmap")
-        files = [{"url": name, "sha512": sha512(b"signed-package-fixture"), "size": 22}]
+        name = _name(names["update"], target.payload)
+        (directory / name).write_bytes(package)
+        (directory / f"{name}.blockmap").write_bytes(f"blockmap {version}".encode())
+        files = [{"url": name, "sha512": sha512(package), "size": len(package)}]
         (directory / target.manifest).write_text(
-            yaml.safe_dump({"version": "0.5.0", "releaseName": COMMIT, "files": files})
+            yaml.safe_dump({"version": version, "releaseName": commit, "files": files})
         )
         stamp: dict[str, object] = {
-            "version": "0.5.0",
-            "commit": COMMIT,
+            "version": version,
+            "commit": commit,
             "platform": platform,
             "arch": arch,
             "release": True,
             "signed": platform != "linux",
         }
         if platform == "darwin":
-            dmg = f"Atlas-0.5.0-{COMMIT[:12]}-{platform}-{arch}.dmg"
+            dmg = _name(names["dmg"], ".dmg")
             (directory / dmg).write_bytes(STAPLED)
             stamp["installer"] = {"name": dmg, "sha512": sha512(STAPLED), "size": len(STAPLED)}
         (directory / "release.json").write_text(json.dumps(stamp))
     sign_feeds(root, tuple(TARGETS.values()), RELEASE_KEY)
+
+
+def _old_blockmap(update: str, running: str, newest: str) -> str:
+    """The address electron-updater fetches the running version's blockmap from, by its own code,
+    to download only the blocks of `update` that changed."""
+    provider = "./node_modules/electron-updater/out/providers/Provider.js"
+    asked = _node(
+        "import {createRequire} from 'node:module';"
+        f"const {{Provider}} = createRequire(process.cwd() + '/')({provider!r});"
+        "const [old] = Provider.prototype.getBlockMapFiles.call("
+        f"null, new URL({update!r}), {running!r}, {newest!r});"
+        "console.log(JSON.stringify(old.href));"
+    )
+    assert isinstance(asked, str)
+    return asked
+
+
+@pytest.mark.parametrize("build", ["darwin-universal", "win32-x64", "win32-arm64"])
+def test_an_update_finds_the_running_versions_blockmap_where_electron_updater_asks(
+    tmp_path: Path, build: str
+) -> None:
+    """A Mac or Windows update downloads only the blocks that changed, given the running
+    version's blockmap; without it electron-updater downloads the whole update. (An AppImage
+    carries its own blockmap inside it.)"""
+    target = TARGETS[build]
+    feed = tmp_path / "feed"
+    for version, commit in (("0.5.0", COMMIT), ("0.5.1", "b" * 40)):
+        staged(tmp_path / version, version, commit)
+        plan = plan_release(tmp_path / version, commit, (target,))
+        publish_to_folder(plan, feed, "atlas")
+    channel = f"https://feed.test/atlas/stable/{target.platform}/{target.arch}/"
+    newest = yaml.safe_load(
+        (feed / urlparse(channel).path.lstrip("/") / target.manifest).read_text()
+    )
+
+    asked = _old_blockmap(urljoin(channel, newest["files"][0]["url"]), "0.5.0", "0.5.1")
+
+    published = feed / unquote(urlparse(asked).path).lstrip("/")
+    assert published.is_file(), f"electron-updater asks for {asked}, which the feed doesn't hold"
+    assert published.read_bytes() == b"blockmap 0.5.0"
 
 
 def test_complete_release_orders_all_payloads_before_channel_manifests(tmp_path: Path) -> None:
