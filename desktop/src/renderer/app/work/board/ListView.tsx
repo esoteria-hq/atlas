@@ -1,11 +1,12 @@
 // The list view (FIX-SPEC-AREAS 6, A-R13, A-R14): Atlas's own list, opened in the page's place the
-// way Make opens a piece. The head: the list's name at the page title's size, `N rows`, and, while a
-// card of its waits, the pause mark and `Waiting on your yes`, whose words open that card on Needs
-// you. The grid is the sheet grid's own look with a head cell per column: its name, and for a
+// way Make opens a piece. The head: the list's name at the page title's size, `N rows`, and, while
+// a card of its waits, the pause mark and `Waiting on your yes`, whose words open that card on
+// Needs you. The grid is the sheet grid's own look with a head cell per column: its name, and for a
 // column Atlas fills, `F of T filled` and, raised, `Tried <a>, then <b>` with each source's mark. A
-// column Atlas is filling wears the plum dot light and says `Filling in`. A row's signal sits in the
-// `Signal` column: the engine's sentence and its age. Nothing here buys, sends or writes to a CRM:
-// each of those is a card. Built from a typed fixture; reached by no door until areas ask 4 (V66).
+// column Atlas is filling says `Filling in` in plum over a thin plum line, never a light. A row's
+// signal sits in the `Signal` column: the engine's sentence and its age. Nothing here buys, sends
+// or writes to a CRM: each of those is a card. Built from a typed fixture; reached by no door until
+// areas ask 4 (V66).
 import { useState } from "react";
 import { Icon } from "../../../components/icon";
 import { agoOf } from "../../../lib/time";
@@ -114,14 +115,14 @@ function HeadCell({ column, sources }: { column: ListColumn; sources: readonly L
       aria-description={triedSaid ?? undefined}
       className={cn(
         "sticky top-0 z-10 min-w-36 border-r border-b border-hair bg-paper-3 px-3 py-1.5 text-left align-top font-normal",
-        column.working && "dotlight dotlight-working",
+        column.working && "shadow-[inset_0_-2px_0_var(--color-work)]",
       )}
+      data-working={column.working || undefined}
     >
-      {/* Its own paper, so a column's light shows as dots around its words, never over them. */}
-      <span className="relative block rounded-[4px] bg-paper-3">
+      <span className="relative block">
         <span className="block font-medium text-ink">{column.name}</span>
         {fills && (
-          <span className="block text-faint text-ink-3">
+          <span className={cn("block text-faint", column.working ? "text-work" : "text-ink-3")}>
             {column.working ? LIST_VIEW.filling : LIST_VIEW.filled(column.filled, column.total)}
           </span>
         )}

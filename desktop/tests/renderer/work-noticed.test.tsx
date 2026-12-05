@@ -48,7 +48,9 @@ it("draws two of three at most, with no count, and the third arrives when one is
   const card = await within(main()).findByRole("region", { name: THREE[0]?.evidence ?? "" });
   // Opened, the sentence is said once, as the card's heading; the tile is not drawn.
   expect(noticed()?.textContent?.split(THREE[0]?.evidence ?? "").length).toBe(2);
-  expect(card.closest(".dotlight")).not.toBeNull();
+  // Lit, with no dot light: Work's own marker, which focus and scroll find.
+  expect(card.closest("[data-work-lit]")).not.toBeNull();
+  expect(main().querySelector(".dotlight")).toBeNull();
   expect(main().querySelectorAll("[data-main-key]")).toHaveLength(1);
   await user.click(within(main()).getByRole("button", { name: "Not now" }));
   await waitFor(() =>

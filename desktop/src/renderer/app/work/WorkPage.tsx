@@ -1,12 +1,16 @@
-// An area's page (FIX-SPEC-AREAS 5, A-R1 to A-R4): Make's page filled with the user's own work. Top
-// to bottom: the title; the account (`WorkLine`, its words and money unchanged, without a cue); the
-// box, the page's one invitation; `Needs you` (two rows at most); `Atlas noticed`; `Start something`,
-// above the board so the starts are seen on arrival (ESO-170); the board (the area's own shelves,
-// app/work/board/); `Done`. A part with nothing is not drawn. The page is Make's width; `Needs you`,
-// `Done` and any opened card are held to 760 px from the same left edge. `Needs you` and `Done` keep
-// their row roving; one roving grid walks `Atlas noticed`, the start grid and the board. Day one
-// (nothing needed, noticed, on the board or done) arrives with focus in the box (A-R4). States: first run, loading, a failed read of what needs the user, out of
-// reach (the box and the start tiles wait; every row stays readable).
+// An area's page (FIX-SPEC-AREAS 5, A-R1 to A-R4; the Work redesign): Make's page filled with the
+// user's own work. Over both columns: the title; the account (`WorkLine`, its words and money
+// unchanged, without a cue); the box, the page's one invitation. Then two columns. The left is the
+// work: `Needs you` (two rows at most), `Atlas noticed`, `Under way`, the board (the area's own
+// shelves, app/work/board/) and `Done`. The right is what to do next: `Start something`, the page's
+// one offer of its starts, seen on arrival (ESO-170); the area's day or its apps; its routines.
+// Where both don't fit, the right column drops under the left, never a sideways scroll. A part with
+// nothing is not drawn. `Needs you`, `Done` and any opened card are held to 760 px. `Needs you` and
+// `Done` keep their row roving; one roving grid walks `Atlas noticed`, `Under way` and the board;
+// the right column is one list the arrows walk. No dot light: a card lit here carries Work's own
+// marker (components/lit-card.ts). Day one (nothing needed, noticed, on the board or done) arrives
+// with focus in the box (A-R4). States: first run, loading, a failed read of what needs the user,
+// out of reach (the box and the start keys wait; every row stays readable).
 import { useStore } from "@nanostores/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -16,6 +20,7 @@ import { useModelOff } from "../../api/health";
 import { useNeeds } from "../../api/needs";
 import { useRoutineSuggestions } from "../../api/routines";
 import { useSkills } from "../../api/skills";
+import { WithoutLight } from "../../components/lit-card";
 import { Page, ReadFailed, Skeleton } from "../../components/page";
 import { useRovingList } from "../../components/use-roving-list";
 import { bringIntoView, wholeInView } from "../../lib/scroll-into-view";
@@ -31,27 +36,26 @@ import { useScreenMeta } from "../shell/screen-meta";
 import { TRAIL_ROWS, TrailRow } from "../trail";
 import { type Area, type AreaId, areaById, type ListedStarter } from "./areas";
 import { AreaBox, type BoxState, boxWith, EMPTY_BOX, useStartHere } from "./AreaBox";
-import { AreaBoard, boardHolds as holdsOf, boardShelves, useBoardReads } from "./board";
+import {
+  AppsSide,
+  AreaBoard,
+  boardHolds as holdsOf,
+  boardShelves,
+  RoutinesSide,
+  TodaySide,
+  UnderWay,
+  useBoardReads,
+} from "./board";
+import { SHELF } from "./board/board-words";
 import { nextFor } from "./next-moves";
 import { CARD_WIDTH, Noticed } from "./Noticed";
-import { StartChips } from "./StartChips";
 import { StartGallery } from "./StartGallery";
 import { useStartedHere } from "./started-here";
-import { useStarterNew } from "./starter-new";
-import { lastUsedAt, orderStarters } from "./starter-order";
-import { useStarterPins } from "./starter-pins";
 import { subjectOf } from "./starter-subject";
 import { useArea } from "./use-area";
+import { useStartOrder } from "./use-start-order";
 import { WorkLine } from "./WorkLine";
-import {
-  accountSentences,
-  ALL_DONE,
-  FIRST_RUN,
-  allOf,
-  GALLERY_NAME,
-  SECTION,
-  workOf,
-} from "./work-words";
+import { accountSentences, ALL_DONE, FIRST_RUN, allOf, SECTION, workOf } from "./work-words";
 
 /** The most need rows an area page shows (R159). */
 const MOST_NEEDS = 2;
@@ -61,7 +65,11 @@ const MOST_DONE = 3;
 export function WorkPage({ area: id }: { area: AreaId }) {
   const area = areaById(id);
   if (!area) return null;
-  return <AreaPage area={area} />;
+  return (
+    <WithoutLight value>
+      <AreaPage area={area} />
+    </WithoutLight>
+  );
 }
 
 function AreaPage({ area }: { area: Area }) {
@@ -91,21 +99,21 @@ function AreaPage({ area }: { area: Area }) {
     onFocus: gridFocus,
   } = useRovingList<HTMLDivElement>({ columns: true });
   const { ref: doneRef, onKeyDown: doneKeys, onFocus: doneFocus } = useRovingList<HTMLDivElement>();
+  const { ref: sideRef, onKeyDown: sideKeys, onFocus: sideFocus } = useRovingList<HTMLDivElement>();
   const measure = useRef<HTMLUListElement>(null);
   const columns = useGridColumns(measure);
   const field = useRef<HTMLTextAreaElement>(null);
   const [box, setBox] = useState<BoxState>(EMPTY_BOX);
   const startHere = useStartHere(area);
   const started = useStartedHere(area.id);
-  const pins = useStarterPins(area.id);
   const boardReads = useBoardReads({ area, view });
   const boardHolds = holdsOf(boardReads);
   // The end review, Finance 1: with the board's `Money` shelf drawn, the account carries no money;
   // the figures are said once, as tiles.
   const shelves = boardShelves(boardReads);
   const moneyOnBoard = shelves.money.length > 0;
-  // ESO-170: an app the board already invites the user to connect is not offered again at the end
-  // of `Start something`.
+  // ESO-170: an app the page already invites the user to connect, among the area's apps, is not
+  // offered again at the end of `Start something`.
   const invitedOnBoard = new Set(
     [...shelves.moneyApps, ...shelves.channels]
       .filter((app) => app.status === "off")
@@ -115,17 +123,8 @@ function AreaPage({ area }: { area: Area }) {
   const acts = view.acts.slice(0, MOST_DONE);
   const moves = nextFor(area, suggestionsRead.data ?? [], view.starters);
   const openings = [moves.opening, ...moves.waiting].filter((one) => one !== null);
-  // What counts as new is judged once per visit, so a tile never changes under the user.
-  const [now] = useState(() => Date.now());
-  const starterNew = useStarterNew(
-    view.starters.map((s) => s.id),
-    now,
-  );
-  const ordered = orderStarters(view.starters, {
-    pinned: pins.pinned,
-    isNew: starterNew.isNew,
-    usedAt: (one) => lastUsedAt(one, started, documents),
-  });
+  const starts = useStartOrder(area, view.starters, started);
+  const ordered = starts.ordered;
   const choices = ordered.filter((one) => one.canRun && !one.whole);
   // R209: first run is the whole profile's, by Home's own test, never one area's.
   const firstRun = useConnectFirstRun();
@@ -159,7 +158,7 @@ function AreaPage({ area }: { area: Area }) {
    * box's frame is not whole in view, the page glides to its top, so the press is seen to fill it
    * (DESIGN-ROUND-START-TILES 7.7, Ruling A). Focus itself never scrolls (A-R4's guard). */
   const choose = (starter: ListedStarter) => {
-    starterNew.opened(starter.id);
+    starts.opened(starter.id);
     setBox(boxWith(starter));
     nextFrame(() => {
       const el = field.current;
@@ -172,30 +171,9 @@ function AreaPage({ area }: { area: Area }) {
     });
   };
   const start = (starter: ListedStarter) => {
-    starterNew.opened(starter.id);
+    starts.opened(starter.id);
     startHere(starter.say, starter.id);
   };
-  /** What a start tile or chip does: a whole starter that only reads starts; the rest go into the
-   * box (A-R11, S-6). */
-  const press = (starter: ListedStarter) =>
-    starter.whole && !starter.acts ? start(starter) : choose(starter);
-  /** `All N` under the box: focus goes to `Start something`'s first key, and the page glides to
-   * show the gallery whole where it fits, else its heading at the pane's top (8.3 H4). Focus itself
-   * never scrolls: the browser's jump would land on the first key alone. Pressed by the pointer,
-   * focus rests on the keys' list instead, where Return, Space and p do nothing; the first key
-   * keeps the list's Tab stop, so Tab lands on it lit (S-72 ruling 1). */
-  const toGallery = () => {
-    const gallery = document.querySelector<HTMLElement>("main [data-start-gallery]");
-    gallery?.querySelector<HTMLElement>("[data-roving]")?.focus({ preventScroll: true });
-    // The window's keyboard flag at the press (`ringsFollowTab`): a pointer press clears it. The
-    // list is found by its name, `What Atlas does here`.
-    if (document.documentElement.dataset.keyboard === undefined)
-      gallery
-        ?.querySelector<HTMLElement>(`ul[aria-label="${GALLERY_NAME}"]`)
-        ?.focus({ preventScroll: true });
-    if (gallery) bringIntoView(gallery, { smooth: true });
-  };
-
   if (needsRead.failed)
     return (
       <Page title={area.label} measure="wide">
@@ -223,74 +201,95 @@ function AreaPage({ area }: { area: Area }) {
         money={moneyOnBoard ? null : view.money}
         quiet={boardHolds || needsDrawn}
       />
-      <div className="flex flex-col gap-3">
-        <AreaBox
-          area={area}
-          choices={choices}
-          box={box}
-          onBox={setBox}
-          disabled={disabled}
-          rest={!lit}
-          fieldRef={field}
-        />
-        {/* A-R24: on a full page, the next starts one look from arrival; on day one the gallery
-            is already under the box. */}
-        {needsRead.loaded && view.counted && !dayOne && (
-          <StartChips
-            area={area}
-            starters={ordered}
-            listed={ordered.length}
-            waits={disabled || keysWait}
-            onPress={press}
-            onAll={toGallery}
-          />
-        )}
-      </div>
+      <AreaBox
+        area={area}
+        choices={choices}
+        box={box}
+        onBox={setBox}
+        disabled={disabled}
+        rest={!lit}
+        fieldRef={field}
+      />
       <div
         data-area-page={area.id}
         // Focus entering this region says the page's title first, as every page's arrival does.
         role="region"
         aria-label={area.label}
-        className="flex flex-col gap-8"
+        className="flex flex-wrap items-start gap-8"
       >
-        {!needsRead.loaded ? (
-          <div className={CARD_WIDTH}>
-            <Skeleton rows={3} height={54} />
+        <div data-area-work="" className="flex min-w-0 flex-[999_1_520px] flex-col gap-8">
+          {!needsRead.loaded ? (
+            <div className={CARD_WIDTH}>
+              <Skeleton rows={3} height={54} />
+            </div>
+          ) : (
+            needs.length > 0 && (
+              <div ref={needsRef} onKeyDown={needsKeys} onFocus={needsFocus} className={CARD_WIDTH}>
+                {/* RULINGS-AREAS S-2's fallback (live finding F2): the rest of Needs you is `All N`
+                    at the label's right end, where Home's `All 17` sits, not a row under it, so the
+                    board's first row stays on the first screen. */}
+                <HomeSection
+                  label={SECTION.needs}
+                  count={view.needs.length}
+                  more={
+                    view.needs.length > needs.length
+                      ? { label: allOf(view.needs.length), go: () => navigator.go("approvals") }
+                      : undefined
+                  }
+                >
+                  <NeedsList items={needs} startShut />
+                </HomeSection>
+              </div>
+            )
+          )}
+          <div
+            ref={gridRef}
+            onKeyDown={gridKeys}
+            onFocus={gridFocus}
+            className="relative flex flex-col gap-8"
+          >
+            {/* An empty grid row, never seen, that says how many tiles a row holds. Placed out of
+                the column's flow, so it takes no gap (the fix round, item 1). */}
+            <ul
+              ref={measure}
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 m-0 grid h-0 list-none grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-4 overflow-hidden p-0"
+            />
+            <Noticed area={area} openings={openings} columns={columns} />
+            <UnderWay area={area} running={shelves.underWay} progress={boardReads.progress} />
+            <AreaBoard area={area} view={view} />
           </div>
-        ) : (
-          needs.length > 0 && (
-            <div ref={needsRef} onKeyDown={needsKeys} onFocus={needsFocus} className={CARD_WIDTH}>
-              {/* RULINGS-AREAS S-2's fallback (live finding F2): the rest of Needs you is `All N`
-                  at the label's right end, where Home's `All 17` sits, not a row under it, so the
-                  board's first row stays on the first screen. */}
-              <HomeSection
-                label={SECTION.needs}
-                count={view.needs.length}
-                more={
-                  view.needs.length > needs.length
-                    ? { label: allOf(view.needs.length), go: () => navigator.go("approvals") }
-                    : undefined
-                }
-              >
-                <NeedsList items={needs} startShut />
+          {acts.length > 0 && (
+            <div ref={doneRef} onKeyDown={doneKeys} onFocus={doneFocus} className={CARD_WIDTH}>
+              <HomeSection label={SECTION.done}>
+                <ul className={TRAIL_ROWS}>
+                  {acts.map((record) => (
+                    <TrailRow
+                      key={record.id}
+                      record={record}
+                      weight="acted"
+                      offline={offline}
+                      runOpen={false}
+                      selected={false}
+                      narrow={false}
+                      canOpen
+                      onOpen={() => navigator.go("trail", { id: record.id })}
+                      onCloseRun={() => undefined}
+                    />
+                  ))}
+                  <HomeMore words={ALL_DONE} onOpen={() => navigator.go("trail")} />
+                </ul>
               </HomeSection>
             </div>
-          )
-        )}
+          )}
+        </div>
         <div
-          ref={gridRef}
-          onKeyDown={gridKeys}
-          onFocus={gridFocus}
-          className="relative flex flex-col gap-8"
+          ref={sideRef}
+          onKeyDown={sideKeys}
+          onFocus={sideFocus}
+          data-area-side=""
+          className="flex min-w-0 flex-[1_1_300px] flex-col gap-5"
         >
-          {/* An empty grid row, never seen, that says how many tiles a row holds. Placed out of
-              the column's flow, so it takes no gap (the fix round, item 1). */}
-          <ul
-            ref={measure}
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 m-0 grid h-0 list-none grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-4 overflow-hidden p-0"
-          />
-          <Noticed area={area} openings={openings} columns={columns} />
           <StartGallery
             area={area}
             starters={ordered}
@@ -300,40 +299,31 @@ function AreaPage({ area }: { area: Area }) {
             started={started}
             files={boardReads.files}
             subjectOf={(id) => subjectOf(id, boardReads)}
-            pinned={pins.pinned}
-            isNew={starterNew.isNew}
+            pinned={starts.pinned}
+            isNew={starts.isNew}
             loading={skillsRead.isPending}
             waits={disabled || keysWait}
-            columns={columns}
-            onPin={(starter) => pins.toggle(starter.id)}
+            onPin={(starter) => starts.togglePin(starter.id)}
             onStart={start}
             onChoose={choose}
           />
-          <AreaBoard area={area} view={view} />
+          <TodaySide meetings={shelves.today} now={boardReads.now} />
+          <AppsSide
+            id="channels"
+            label={SHELF.channels}
+            apps={shelves.channels}
+            offline={offline}
+            now={boardReads.now}
+          />
+          <AppsSide
+            id="moneyApps"
+            label={SHELF.moneyApps}
+            apps={shelves.moneyApps}
+            offline={offline}
+            now={boardReads.now}
+          />
+          <RoutinesSide routines={shelves.routines} now={boardReads.now} />
         </div>
-        {acts.length > 0 && (
-          <div ref={doneRef} onKeyDown={doneKeys} onFocus={doneFocus} className={CARD_WIDTH}>
-            <HomeSection label={SECTION.done}>
-              <ul className={TRAIL_ROWS}>
-                {acts.map((record) => (
-                  <TrailRow
-                    key={record.id}
-                    record={record}
-                    weight="acted"
-                    offline={offline}
-                    runOpen={false}
-                    selected={false}
-                    narrow={false}
-                    canOpen
-                    onOpen={() => navigator.go("trail", { id: record.id })}
-                    onCloseRun={() => undefined}
-                  />
-                ))}
-                <HomeMore words={ALL_DONE} onOpen={() => navigator.go("trail")} />
-              </ul>
-            </HomeSection>
-          </div>
-        )}
       </div>
     </Page>
   );

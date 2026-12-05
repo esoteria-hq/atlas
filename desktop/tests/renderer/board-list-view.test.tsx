@@ -39,12 +39,14 @@ describe("the list view", () => {
     expect(triedWords(["Apollo"])).toBe("Tried Apollo");
   });
 
-  it("wears the plum light on the one column being filled", () => {
+  it("marks the one column being filled with a plum line, never a light", () => {
     const { container } = drawView();
     const phone = must(container.querySelector("[data-column=phone]"));
     expect(phone).toHaveTextContent("Filling in");
-    expect(phone).toHaveClass("dotlight-working");
-    expect(container.querySelectorAll(".dotlight")).toHaveLength(1);
+    expect(phone).toHaveAttribute("data-working");
+    expect(phone).toHaveClass("shadow-[inset_0_-2px_0_var(--color-work)]");
+    expect(container.querySelectorAll("[data-working]")).toHaveLength(1);
+    expect(container.querySelectorAll(".dotlight")).toHaveLength(0);
   });
 
   it("shows each row's signal with its age", () => {

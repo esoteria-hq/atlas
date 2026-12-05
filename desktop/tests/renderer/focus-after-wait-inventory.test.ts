@@ -31,7 +31,8 @@
 // the layer's own close: 73. The Work menu gives way to the Work row and its areas: its key's focus
 // on a choice goes, and the Right arrow on the row and the Left arrow on an area move focus between
 // them in their own key handlers, the areas shown first with no wait: 74 then 75 (the account
-// menu's key keeps the shared `MenuChoice` line).
+// menu's key keeps the shared `MenuChoice` line). The area page's `All N` under the box goes with
+// its line of starts, and its two presses into the gallery with it: 73.
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { expect, it } from "vitest";
@@ -227,12 +228,6 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
   ["app/work/Noticed.tsx", "?.focus({ preventScroll: true }),", FRAME],
   ["app/work/Noticed.tsx", "place.current?.focus({ preventScroll: true });", STATE],
   ["app/work/WorkPage.tsx", "el.focus({ preventScroll: true });", FRAME],
-  [
-    "app/work/WorkPage.tsx",
-    'gallery?.querySelector<HTMLElement>("[data-roving]")?.focus({ preventScroll: true });',
-    PRESS,
-  ],
-  ["app/work/WorkPage.tsx", "?.focus({ preventScroll: true });", PRESS],
   ["app/work/WorkPage.tsx", "if (focusFree(main)) into.focus({ preventScroll: true });", RULE],
   ["app/work/start.ts", "box.focus({ preventScroll: true });", RULE],
   ["components/card-details.tsx", "back.current?.focus();", PRESS],
@@ -283,7 +278,7 @@ const listed = FOCUS_CALLS.map(([file, call]) => `${file}: ${call}`).sort();
 it("every .focus( in the renderer is behind the one rule or named and counted here", () => {
   const found = calls(/\.focus\(/);
   expect(found).toEqual(listed);
-  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(75);
+  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(73);
   expect(found.filter((call) => call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(7);
 });
 

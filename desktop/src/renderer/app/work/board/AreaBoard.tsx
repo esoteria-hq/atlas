@@ -24,6 +24,7 @@ import {
   boardCount,
   boardHolds,
   boardShelves,
+  onBoardCount,
   type BoardShelves,
 } from "./board-data";
 import { BoardAreaContext } from "./board-folds";
@@ -31,7 +32,7 @@ import { FinanceBoard } from "./FinanceBoard";
 import { MarketingBoard } from "./MarketingBoard";
 import { OperationsBoard } from "./OperationsBoard";
 import { goingOutOf } from "./OpenRows";
-import { useWorking } from "./RunningTile";
+import { useWorking } from "./RunningBar";
 import { SalesBoard } from "./SalesBoard";
 
 export interface AreaBoardProps {
@@ -144,7 +145,7 @@ export function AreaBoard(props: AreaBoardProps) {
   const shelves = boardShelves(reads);
   const arrived = useArrived(shelves, reads);
   const offline = useReachNow() === "offline";
-  if (boardCount(shelves) === 0) return null;
+  if (onBoardCount(shelves) === 0) return null;
   return <BoardView reads={reads} shelves={shelves} offline={offline} arrived={arrived} />;
 }
 

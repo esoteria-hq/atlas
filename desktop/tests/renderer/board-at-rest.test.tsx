@@ -41,9 +41,8 @@ const READS: BoardReads[] = [
     notConnected: [],
   }),
   emptyReads("marketing", {
-    notConnected: [
-      { ...connector("instantly", "Instantly", "outreach", "off"), what: "Your campaigns" },
-    ],
+    started: [started("m", "marketing", "chat-m")],
+    files: [file("deck", "Launch.pptx", "chat-m")],
   }),
   emptyReads("operations", {
     pages: [page("companies/wingtip.md", { tab: "vendors", title: null, company_name: null })],

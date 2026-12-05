@@ -1,13 +1,13 @@
-// A start key in `Start something` (DESIGN-ROUND-START-TILES 2.1, 7.1, 7.2; FIX-SPEC-AREAS 4.3,
-// A-R10, A-R11; RULINGS-AREAS S-6): a door, not a thing, so a chalk key, 144 px tall, with no shadow
-// at rest. Its 24 px top row: its glyph at 22 px in ink, then its true subject (24 px faces, or the
-// next meeting's time) or its app's 24 px seat; at the right, small, the pin mark or `New`. At its
-// foot, its title and its line: its subject named in words when it has one (ESO-168), else the
-// start's words (start-line.ts) or, once it has made something, when it last did; one that can't run
-// says what it needs there instead. It draws no peek of what it made: that thing is already a card
-// on the board above (C4). Hover and focus raise it and show
-// the pin key; held, it keeps its hairline and loses its lift. One that needs an app opens that app's connect steps. Return starts it; `P` pins or
-// unpins it. It shows what the user gets and the words that start it, never a skill's name,
+// A start key in `Start something` (DESIGN-ROUND-START-TILES 7.1, 7.2; FIX-SPEC-AREAS 4.3, A-R10,
+// A-R11; RULINGS-AREAS S-6; the Work redesign): a row of the right column's list, a door, not a
+// thing, so flat at rest. Its glyph at 22 px in a 34 px chalk seat; its title and its line: its
+// subject named in words when it has one (ESO-168), else the start's words (start-line.ts) or, once
+// it has made something, when it last did; one that can't run says what it needs there instead. At
+// its right end its true subject (24 px faces, or the next meeting's time) or its app's 24 px seat,
+// then, small, the pin mark or `New`. It draws no peek of what it made: that thing is already on
+// the board (C4). Hover and focus raise it and show the pin key; held, it keeps its hairline and
+// loses its lift. One that needs an app opens that app's connect steps. Return starts it; `P` pins
+// or unpins it. It shows what the user gets and the words that start it, never a skill's name,
 // description or id.
 import { type KeyboardEvent, type RefObject, useRef } from "react";
 import type { Connector } from "../../api/connectors";
@@ -30,25 +30,26 @@ import { type Subject, subjectLines } from "./starter-subject";
 import { NewMark } from "./StarterSearch";
 import { lastMade as lastMadeWords, needsApp, PIN, PINNED, UNPIN } from "./work-words";
 
-/** A key's shape, shared by the connect key (2.1): 144 px fixed, words at the foot; its fill and
+/** A key's shape, shared by the connect key: a 52 px row, its seat, then its words; its fill and
  * shadow change over a tap's time, never under reduced motion; under Increase Contrast it takes the
  * 1 px ink-3 edge the raise and the card take (paper.css), the focus outline kept. */
 export const KEY = cn(
-  "flex h-36 w-full flex-col rounded-[10px] p-4 text-left outline-offset-2",
+  "flex min-h-13 w-full items-center gap-3 rounded-[10px] px-2 py-2 text-left outline-offset-2",
   "transition-[background-color,box-shadow] duration-(--dur-tap) ease-(--ease-paper) motion-reduce:transition-none",
   "contrast-more:not-focus-visible:outline contrast-more:not-focus-visible:outline-1",
   "contrast-more:not-focus-visible:outline-offset-0 contrast-more:not-focus-visible:outline-ink-3",
 );
 
-/** At rest chalk with nothing around it; raised, the app's raise; held, the raise without its lift:
- * white with its hairline (7.2). The chip under the box is the same material at a line's size: the
- * Button's `start` variant (`.btn-start`, paper.css). */
-export const keyLook = (raised: boolean) =>
-  raised ? "raise active:shadow-(--shadow-edge)" : "bg-paper";
+/** At rest flat on its card; raised, the app's raise; held, the raise without its lift: white with
+ * its hairline (7.2). */
+export const keyLook = (raised: boolean) => (raised ? "raise active:shadow-(--shadow-edge)" : "");
+
+/** The seat a key's glyph or app mark sits in: 34 px of chalk. */
+export const MARK_SEAT = "grid size-[34px] flex-none place-items-center rounded-[10px] bg-paper";
 
 /** A seat for an app's mark on a key: 24 px, radius 6, white with the face's hair-2 ring so it
  * shows on chalk, its logo as before (2.1; 8.3 H1). */
-export const APP_SEAT =
+const APP_SEAT =
   "flex [&>span]:size-6 [&>span]:rounded-[6px] [&>span]:bg-paper-2 [&>span]:text-label [&>span]:shadow-[inset_0_0_0_1px_var(--color-hair-2)] [&>span>svg]:size-3.5";
 
 /** A start's line is at most two lines. */
@@ -108,8 +109,8 @@ export function StarterTile({
   onPin: () => void;
 }) {
   // One tile lit in the window (8.3 H14): keyboard-led, the one holding focus; else the one under
-  // the pointer. The flag is followed live, so Home or an arrow that moves no focus still lights the
-  // key with its ring (A-KEYS-7 3a).
+  // the pointer. The flag is followed live, so Home or an arrow that moves no focus still lights
+  // the key with its ring (A-KEYS-7 3a).
   const { lit: raised, on } = useTileLit();
   const needs = !starter.canRun;
   const key = useRef<HTMLButtonElement>(null);
@@ -145,7 +146,7 @@ export function StarterTile({
       // to the page (Rule C.6), as main's starts are keyed; by its title, since a skill's id never
       // reaches the DOM (A-R10).
       {...listKey(`starter:${starter.title}`)}
-      className="relative flex min-w-0 flex-col gap-1"
+      className="relative min-w-0"
       onPointerEnter={on.onPointerEnter}
       onPointerLeave={on.onPointerLeave}
     >
@@ -166,23 +167,13 @@ export function StarterTile({
         onBlur={on.onBlur}
         className={cn(KEY, keyLook(raised))}
       >
-        <span data-key-top="" className="flex h-6 items-center justify-between gap-2">
-          <Leading subject={subject} app={app} mark={mark} />
-          {/* The pin key sits here on the raised key, so the small mark steps aside for it. */}
-          <span className={cn("flex items-center", raised && "invisible")}>
-            {pinned ? (
-              <span role="img" aria-label={PINNED} title={PINNED} className="flex">
-                <Icon name="pin" size="xs" className="size-3.5 flex-none text-ink-3" />
-              </span>
-            ) : isNew ? (
-              <NewMark />
-            ) : null}
-          </span>
+        <span data-key-mark="" className={MARK_SEAT}>
+          <KindMark mark={mark} />
         </span>
-        <span data-key-words="" className="relative mt-auto flex min-w-0 flex-col">
+        <span data-key-words="" className="flex min-w-0 flex-1 flex-col">
           <span
             data-key-title=""
-            className="text-title font-medium text-ink [overflow-wrap:anywhere] [text-wrap:balance]"
+            className="text-meta font-medium text-ink [overflow-wrap:anywhere] [text-wrap:balance]"
           >
             {starter.title}
           </span>
@@ -195,9 +186,22 @@ export function StarterTile({
             data-line-form={
               needsLine ? "needs" : subjectLine ? "subject" : madeLine ? "made" : fitted.form
             }
-            className="mt-0.5 text-faint text-pretty text-ink-3"
+            className="text-faint text-pretty text-ink-3"
           >
             {needsLine ?? subjectLine ?? madeLine ?? <LineWords line={fitted} />}
+          </span>
+        </span>
+        <span data-key-end="" className="flex flex-none items-center gap-2">
+          <Trailing subject={subject} app={app} />
+          {/* The pin key sits here on the raised key, so the small mark steps aside for it. */}
+          <span className={cn("flex items-center", raised && "invisible")}>
+            {pinned ? (
+              <span role="img" aria-label={PINNED} title={PINNED} className="flex">
+                <Icon name="pin" size="xs" className="size-3.5 flex-none text-ink-3" />
+              </span>
+            ) : isNew ? (
+              <NewMark />
+            ) : null}
           </span>
         </span>
       </button>
@@ -212,7 +216,7 @@ export function StarterTile({
           data-pin-key=""
           onClick={onPin}
           // Above the raised key, whose `.raise` stands at z-index 1 (8.3 H2).
-          className="absolute top-2 right-2 z-[2]"
+          className="absolute top-1/2 right-1.5 z-[2] -translate-y-1/2"
         >
           <Icon name="pin" size="s" />
         </Button>
@@ -244,20 +248,17 @@ function LineWords({ line }: { line: StartLine }) {
   );
 }
 
-/** The key's top row (2.1): its glyph at 22 px, then, 6 px on, its true subject (faces in 24 px
- * white seats, or the next meeting's time) or its app's 24 px seat. */
-function Leading({
+/** The key's right end: its true subject (faces in 24 px white seats, or the next meeting's time)
+ * or its app's 24 px seat. */
+function Trailing({
   subject,
   app,
-  mark,
 }: {
   subject: Subject | null;
   app: Pick<Connector, "id" | "connector" | "monogram" | "name"> | null;
-  mark: IconName;
 }) {
   return (
-    <span className="flex items-center gap-1.5">
-      <KindMark mark={mark} />
+    <>
       {subject?.kind === "faces" && (
         // Side by side with a small gap, never overlapped (W-2).
         <span data-subject-faces="" className="flex flex-none gap-1">
@@ -289,6 +290,6 @@ function Leading({
           <AppMark c={app} />
         </span>
       )}
-    </span>
+    </>
   );
 }

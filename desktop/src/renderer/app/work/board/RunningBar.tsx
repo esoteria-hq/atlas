@@ -1,19 +1,20 @@
-// The running tile (FIX-SPEC-AREAS 4.2, A-R17 as amended at the early look): a start made from this
-// page, in its place at once while Atlas works on it. The starter's title, or the first 60
-// characters said; the working orb and `Atlas is on it.`, which is the sign, with no light. It opens
-// its chat. A record is drawn only while its chat's work goes on (`jobWorks`); when the work ends the
-// tile is gone. With areas ask 1 (V29) work not started from the page runs here too.
+// A start under way (FIX-SPEC-AREAS 4.2, A-R17 as amended; the Work redesign): a start made from an
+// area, in its place at once while Atlas works on it, with no light. `Atlas is on it`, the
+// starter's title (or the first 60 characters said), a thin plum bar and the step the engine names.
+// The bar fills by the done-of-total when the engine sends one; else it breathes, its length
+// unknown. It opens its chat. A record is drawn only while its chat's work goes on (`jobWorks`);
+// when the work ends it is gone.
 import { useQueries } from "@tanstack/react-query";
 import type { TaskListResult } from "../../../../contract/generated";
 import { useEngine } from "../../../api/engine-context";
-import { Orb } from "../../../components/orb/Orb";
+import { ROVING_ROW } from "../../../components/use-roving-list";
 import { jobWorks } from "../../session";
 import type { Area } from "../areas";
 import type { StartedHere } from "../started-here";
 import { cn } from "../../../lib/utils";
 import type { RunProgress } from "./board-data";
-import { doneOf, RUNNING, SAID_MOST } from "./board-words";
-import { BoardTile } from "./Tile";
+import { WORK } from "../work-words";
+import { doneOf, SAID_MOST } from "./board-words";
 
 /** The newest records whose chats are asked whether they still work: a shelf shows one row. */
 export const MOST_WATCHED = 12;
@@ -57,7 +58,8 @@ const count = (value: unknown): number | null =>
   typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.floor(value) : null;
 
 /** A task's done-of-total and current step, read defensively (A-R34): the engine does not send
- * them yet (V66, V29); a field it sends with another shape is left out. Null when it says nothing. */
+ * them yet (V66, V29); a field it sends with another shape is left out. Null when it says
+ * nothing. */
 export function progressOf(task: object): RunProgress | null {
   const shape: unknown = Reflect.get(task, "progress");
   const said = typeof shape === "object" && shape !== null ? shape : {};
@@ -80,59 +82,74 @@ export function runningTitle(area: Pick<Area, "starters">, record: StartedHere):
   return words.length > SAID_MOST ? `${words.slice(0, SAID_MOST).trimEnd()}…` : words;
 }
 
-export function RunningTile({
+export function RunningBar({
   title,
-  record,
   progress = null,
+  inset = false,
   onOpen,
 }: {
   title: string;
-  record: StartedHere;
-  /** How far it has got, when the engine says (A-R34); nothing is drawn for it otherwise. */
+  /** How far it has got, when the engine says (A-R34). */
   progress?: RunProgress | null;
+  /** Inside a card (the Work page's), on chalk; else a card of its own. */
+  inset?: boolean;
   onOpen: () => void;
 }) {
   const counted =
     progress && progress.done !== null && progress.total !== null
-      ? doneOf(progress.done, progress.total)
+      ? { done: progress.done, total: progress.total }
       : null;
+  const said = counted ? doneOf(counted.done, counted.total) : null;
   return (
-    <BoardTile
-      tile="running"
-      id={record.id}
-      label={title}
-      description={[RUNNING, progress?.step, counted].filter(Boolean).join(", ")}
-      onOpen={onOpen}
-      face
+    <button
+      type="button"
+      data-raw="tile"
+      {...ROVING_ROW}
+      data-work-running=""
+      data-working=""
+      aria-label={title}
+      aria-description={[WORK.onIt, progress?.step, said].filter(Boolean).join(", ")}
+      onClick={onOpen}
+      className={cn(
+        "flex w-full min-w-0 flex-col gap-2.5 px-4 py-3.5 text-left",
+        inset
+          ? "rounded-inset bg-paper hover:bg-paper-3"
+          : "rounded-sheet bg-paper-2 shadow-(--shadow-card) hover:bg-paper",
+      )}
     >
-      <span className="flex size-full flex-col justify-between p-4" role="status">
-        <span className="flex min-w-0 flex-col gap-0.5">
-          <span
-            className={cn(
-              "text-title font-medium text-ink [overflow-wrap:anywhere]",
-              progress?.step ? "line-clamp-1" : "line-clamp-2",
-            )}
-          >
-            {title}
-          </span>
-          {progress?.step && (
-            <span data-run-step="" className="truncate text-meta text-ink-3">
-              {progress.step}
-            </span>
-          )}
+      <span className="flex min-w-0 items-center gap-2.5">
+        <span className="flex-none rounded-md bg-work-soft px-2 py-0.5 text-faint font-medium text-work">
+          {WORK.onIt}
         </span>
-        <span className="flex items-center gap-2 text-faint text-ink-3">
-          <span data-tile-visual="" className="inline-flex">
-            <Orb size={24} state="working" />
+        <span className="min-w-0 truncate text-meta font-medium text-ink">{title}</span>
+        {said && (
+          <span data-run-count="" className="ml-auto flex-none text-faint text-ink-3 tabular-nums">
+            {said}
           </span>
-          <span>{RUNNING}</span>
-          {counted && (
-            <span data-run-count="" className="ml-auto text-ink tabular-nums">
-              {counted}
-            </span>
-          )}
-        </span>
+        )}
       </span>
-    </BoardTile>
+      <span
+        role="progressbar"
+        aria-label={WORK.onIt}
+        aria-valuemin={counted ? 0 : undefined}
+        aria-valuemax={counted?.total}
+        aria-valuenow={counted?.done}
+        data-run-bar=""
+        className="block h-1 overflow-hidden rounded-full bg-work-soft"
+      >
+        <span
+          className={cn(
+            "block h-full origin-left rounded-full bg-work",
+            !counted && "animate-skeleton motion-reduce:animate-none",
+          )}
+          style={counted ? { transform: `scaleX(${counted.done / counted.total})` } : undefined}
+        />
+      </span>
+      {progress?.step && (
+        <span data-run-step="" className="truncate text-faint text-ink-3">
+          {progress.step}
+        </span>
+      )}
+    </button>
   );
 }

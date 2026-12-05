@@ -1,7 +1,8 @@
 // `Start something` (FIX-SPEC-AREAS 4.3, A-R9 to A-R12): the order (pinned, new, used, table, one
 // that needs an app last); tabs only for kinds with a listed starter; four pins at most and `P` pins;
-// a starter whose skill is absent is nowhere; no skill's name reaches the DOM or a name; over 24
-// starters the `Find` field, three rows and `All N`.
+// a starter whose skill is absent is nowhere; no skill's name reaches the DOM or a name; one list,
+// a row a start, in the page's right column; over 24 starters the `Find` field, the first 12 and
+// `All N`.
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
@@ -156,7 +157,7 @@ describe("with many starters", () => {
     listed(`s${i}`, { title: `Start ${i}`, say: `Find ${i} ` }),
   );
 
-  it("shows the Find field over 24, three rows of tiles and All N", async () => {
+  it("shows the Find field over 24, the first 12 and All N", async () => {
     shown(
       <StartGallery
         area={sales}
@@ -167,7 +168,6 @@ describe("with many starters", () => {
         isNew={() => false}
         loading={false}
         waits={false}
-        columns={4}
         onPin={() => undefined}
         onStart={() => undefined}
         onChoose={() => undefined}
@@ -181,7 +181,7 @@ describe("with many starters", () => {
     expect(within(list).getAllByRole("button")).toHaveLength(30);
   });
 
-  it("draws every start as a 144 px key with its glyph at 22 px, never Make's 4:3 cell (7.5)", () => {
+  it("draws every start as a row of one list, its glyph at 22 px in a 34 px seat (the Work redesign)", () => {
     shown(
       <StartGallery
         area={sales}
@@ -192,22 +192,24 @@ describe("with many starters", () => {
         isNew={() => false}
         loading={false}
         waits={false}
-        columns={4}
         onPin={() => undefined}
         onStart={() => undefined}
         onChoose={() => undefined}
       />,
     );
+    const list = screen.getByRole("list", { name: "What Atlas does here" });
+    expect(list).toHaveClass("flex-col");
+    expect(list).not.toHaveClass("grid");
     for (const tile of screen.getAllByRole("button", { name: /^Start / })) {
-      // C5, restated: was `min-h-[120px]` and a 28 px glyph; now 144 px fixed and 22 px.
-      expect(tile).toHaveClass("h-36");
-      expect(tile).not.toHaveClass("min-h-[120px]");
-      expect(tile).not.toHaveClass("aspect-[4/3]");
+      // Was a 144 px key in Make's grid; now a 52 px row.
+      expect(tile).toHaveClass("min-h-13", "items-center");
+      expect(tile).not.toHaveClass("h-36");
+      expect(tile.querySelector("[data-key-mark]")).toHaveClass("size-[34px]");
       expect(tile.querySelector("[data-kind-mark] svg")).toHaveAttribute("width", "22");
     }
   });
 
-  it("draws the loading row as four 144 px cells, breathing, with nothing in them (7.2)", async () => {
+  it("draws the loading list as four rows a key's height, breathing, with nothing in them (7.2)", async () => {
     shown(
       <StartGallery
         area={sales}
@@ -218,7 +220,6 @@ describe("with many starters", () => {
         isNew={() => false}
         loading
         waits={false}
-        columns={4}
         onPin={() => undefined}
         onStart={() => undefined}
         onChoose={() => undefined}
@@ -226,13 +227,9 @@ describe("with many starters", () => {
     );
     const row = document.querySelector("[data-skeleton]");
     expect(row).toHaveAttribute("aria-busy", "true");
-    // 8.3 H6: one 144 px row at every width; a cell that would wrap has no height and is hidden.
-    expect(row).toHaveClass("h-36", "grid-rows-[144px]", "auto-rows-[0px]", "overflow-hidden");
     await waitFor(() => expect(row?.children).toHaveLength(4));
     for (const cell of row?.querySelectorAll("li > span") ?? []) {
-      // C5, restated: was Make's 4:3 cell (`aspect-[4/3]`); now 144 px.
-      expect(cell).toHaveClass("h-36", "bg-paper-3", "animate-skeleton");
-      expect(cell).not.toHaveClass("aspect-[4/3]");
+      expect(cell).toHaveClass("h-13", "bg-paper-3", "animate-skeleton");
       expect(cell.childElementCount).toBe(0);
     }
   });
@@ -248,7 +245,6 @@ describe("with many starters", () => {
         isNew={() => false}
         loading={false}
         waits={false}
-        columns={4}
         onPin={() => undefined}
         onStart={() => undefined}
         onChoose={() => undefined}

@@ -17,7 +17,7 @@ import type { Area, AreaId } from "../areas";
 import { type StartedHere, startedChats } from "../started-here";
 import { campaignsUnderWay } from "./CampaignTile";
 import { balancesOf, type Figure, figuresOf, type FinancePicture } from "./FigureTile";
-import { meetingsToday } from "./MeetingTile";
+import { meetingsToday } from "./meetings";
 import { type OpenItem, openOrder } from "./OpenRows";
 import { newestUnreadFirst, readsOf } from "./reads-of";
 
@@ -343,6 +343,15 @@ export function boardShelves(reads: BoardReads): BoardShelves {
 export function boardCount(shelves: BoardShelves): number {
   const all: readonly (readonly unknown[])[] = Object.values(shelves);
   return all.reduce((sum, things) => sum + things.length, 0);
+}
+
+/** The shelves the area page draws outside the board: `Under way` over it, and in the page's right
+ * column the area's day or apps and its routines. */
+export const OFF_BOARD = ["underWay", "today", "channels", "moneyApps", "routines"] as const;
+
+/** How many tiles the board itself draws: every shelf but those the page draws elsewhere. */
+export function onBoardCount(shelves: BoardShelves): number {
+  return boardCount(shelves) - OFF_BOARD.reduce((sum, key) => sum + shelves[key].length, 0);
 }
 
 /** Whether the board holds any tile (A-R23). */

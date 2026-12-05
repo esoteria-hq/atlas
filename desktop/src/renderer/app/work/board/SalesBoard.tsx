@@ -1,6 +1,6 @@
-// Sales' board (FIX-SPEC-AREAS 6; RULINGS-AREAS S-9, S-23, A-R25, A-R29): pipeline and people.
-// Today's meetings with a prospect or client lead it, then `Under way`, the routines added here,
-// then the campaigns as funnels, the lists as their first rows, the people as faces with their
+// Sales' board (FIX-SPEC-AREAS 6; RULINGS-AREAS S-9, S-23): pipeline and people. Today's meetings
+// with a prospect or client and the routines added here are the page's right column. The campaigns
+// as funnels, the lists as their first rows, the people as faces with their
 // deals, what was made for a deal, and last what Atlas wrote (`Reads`, drawn only when it holds
 // something). `Deals` by stage sits after `People` once the Rolodex list sends a deal's stage
 // (areas ask 8, V67). Round 6's campaign rows became the campaign tiles.
@@ -11,14 +11,7 @@ import { SHELF } from "./board-words";
 import { CampaignTile } from "./CampaignTile";
 import { ListTile } from "./ListTile";
 import { PersonTile } from "./PersonTile";
-import {
-  MadeShelf,
-  ReadsShelf,
-  RoutinesShelf,
-  TodayShelf,
-  UnderWayShelf,
-  useOpenPiece,
-} from "./shared-shelves";
+import { MadeShelf, ReadsShelf, useOpenPiece } from "./shared-shelves";
 import { Shelf } from "./Shelf";
 
 export function SalesBoard({ reads, shelves, arrived }: BoardProps) {
@@ -28,9 +21,6 @@ export function SalesBoard({ reads, shelves, arrived }: BoardProps) {
   const { now } = reads;
   return (
     <>
-      <TodayShelf meetings={shelves.today} now={now} />
-      <UnderWayShelf area={reads.area} running={shelves.underWay} progress={reads.progress} />
-      <RoutinesShelf routines={shelves.routines} now={now} />
       <Shelf
         id="campaigns"
         label={SHELF.campaigns}

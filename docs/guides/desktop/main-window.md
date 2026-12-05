@@ -104,7 +104,14 @@ user only walked past.
   area: its fixed sentence (`AREA_ABOUT`), its count and status, what Atlas is on, its first three
   starts in `Start something`'s order, its connected apps and `Open <Area>`. Its numbers are the
   area pages' own (`useAreas`, `app/work/area-of.ts`, which places cards, acts, files and connectors
-  in an area), and no part of it wears the dot light. The Go keys
+  in an area), and no part of it wears the dot light. An area page (`app/work/WorkPage.tsx`) is
+  two columns under its title, account and box: on the left `Needs you`, `Atlas noticed`,
+  `Under way` (a thin plum bar and `Atlas is on it` per start), the board and `Done`; on the right
+  `Start something` (tabs by kind over one list, the page's one offer of its starts), the area's
+  day or apps and its routines. Where both don't fit, the right column wraps under the left. No
+  dot light there, on a card opened in place from it, on the list view or on Make's opened file:
+  a card lit on a Work page carries `data-work-lit` (`components/lit-card.ts`), which focus and
+  scroll code find as they find `.dotlight` elsewhere. The Go keys
   are fixed by the table's order over all five areas and never move: ⌘1 Home, ⌘2 Needs you, ⌘3
   Make, ⌘4 Sales, ⌘5 Marketing, ⌘6 Finance, ⌘7 Operations, ⌘8 Calendar, ⌘9 Rolodex, ⌘0
   Routines; a key whose area is not drawn does nothing. The window gives the menu bar its Go list

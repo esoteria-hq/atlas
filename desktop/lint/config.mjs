@@ -335,7 +335,7 @@ const READS_AGAIN = {
   "src/renderer/app/session/TaskTodos.tsx": "follows a running task's to-do list",
   "src/renderer/app/meeting/MeetingTaskProgress.tsx": "follows a meeting's task while it runs",
   "src/renderer/app/connectors/SourceMonitoring.tsx": "follows the sources' health",
-  "src/renderer/app/work/board/RunningTile.tsx": "follows a running task on the board",
+  "src/renderer/app/work/board/RunningBar.tsx": "follows a running task under way",
   "src/renderer/app/approvals/SetAsideCards.tsx": "follows the cards set aside as they come back",
   "src/renderer/app/trail/Watching.tsx": "follows the sources' health",
   "src/renderer/app/files/DocPane.tsx": "follows a document Atlas changes while it is read",

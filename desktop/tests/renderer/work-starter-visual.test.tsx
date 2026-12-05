@@ -1,8 +1,8 @@
 // The start key (DESIGN-ROUND-START-TILES 2.1, 7.1, 7.2, 7.5; FIX-SPEC-VISUAL V-R3, V-R5, M-13;
-// RULINGS-AREAS S-36, S-43): a 144 px chalk key, its glyph at 22 px with its subject or its app's
-// 24 px seat beside it, its title and sentence at its foot; no peek of what it made (C4), only when;
-// its sentence at rest, never waiting on hover or focus, and in its accessible description; the pin
-// key on focus as on hover.
+// RULINGS-AREAS S-36, S-43; the Work redesign): a row of the right column's list, its glyph at 22
+// px in a chalk seat, its title and sentence, its subject or its app's 24 px seat at its right end;
+// no peek of what it made (C4), only when; its sentence at rest, never waiting on hover or focus,
+// and in its accessible description; the pin key on focus as on hover.
 import { globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fireEvent, render, screen } from "@testing-library/react";
@@ -68,25 +68,22 @@ afterEach(() => {
 });
 
 describe("a start key", () => {
-  it("is a 144 px chalk key with no resting shadow, its glyph at 22 px in ink, its words at the foot (7.5)", () => {
+  it("is a 52 px row, flat at rest, its glyph at 22 px in ink in a 34 px chalk seat, then its words (the Work redesign)", () => {
     const button = tile(starter());
-    // C5, restated: was at least 120 px (`min-h-[120px]`) on the resting card's shadow; now 144 px
-    // fixed, chalk, nothing at rest.
-    expect(button).toHaveClass("h-36", "bg-paper");
-    expect(button).not.toHaveClass("min-h-[120px]");
-    expect(button.className).not.toMatch(/aspect-|shadow-\(--shadow-card\)|min-h-/);
+    // Was a 144 px chalk key in Make's grid; now a row of the right column's list, flat at rest.
+    expect(button).toHaveClass("min-h-13", "items-center");
+    expect(button).not.toHaveClass("h-36");
+    expect(button).not.toHaveClass("bg-paper");
+    expect(button.className).not.toMatch(/aspect-|shadow-\(--shadow-card\)/);
     const mark = button.querySelector("[data-kind-mark]");
     expect(mark).toHaveAttribute("data-kind-mark", "people");
     expect(mark).toHaveAttribute("aria-hidden", "true");
     expect(mark).toHaveClass("text-ink");
-    // C5, restated: was 28 px (`size-7`, width 28); now the set's `l`, 22 px.
     expect(mark?.querySelector("svg")).toHaveAttribute("width", "22");
-    // The top row is 24 px; the title and its sentence sit together at the key's foot.
-    expect(mark?.closest("[data-key-top]")).toHaveClass("h-6");
+    expect(mark?.closest("[data-key-mark]")).toHaveClass("size-[34px]", "bg-paper");
     const words = button.querySelector("[data-key-words]");
-    expect(words).toHaveClass("mt-auto");
+    expect(words).toHaveClass("flex-1");
     expect(words?.querySelector("[data-start-line]")).not.toBeNull();
-    expect(button.querySelector(".h-\\[56px\\]")).toBeNull();
     expect(button).toHaveAccessibleDescription("“Find me …”");
   });
 
@@ -134,8 +131,6 @@ describe("a start key", () => {
     document.documentElement.dataset.keyboard = "";
     fireEvent.focus(button);
     expect(button).toHaveClass("raise", "active:shadow-(--shadow-edge)");
-    // White comes from the raise: chalk is off while raised.
-    expect(button).not.toHaveClass("bg-paper");
     expect(button.className).toMatch(/duration-\(--dur-tap\)/);
     expect(button.className).toMatch(/ease-\(--ease-paper\)/);
     expect(button).toHaveClass("motion-reduce:transition-none");
@@ -589,7 +584,6 @@ describe("the walk's fixes (W-1 removed, W-2, W-3)", () => {
           isNew={() => false}
           loading={false}
           waits={false}
-          columns={4}
           onPin={() => undefined}
           onStart={() => undefined}
           onChoose={() => undefined}

@@ -88,10 +88,10 @@ const MEANING = {
     // A brief Atlas is drafting, on the day rail and the meeting's brief tab.
     ["renderer/app/calendar/DayRail.tsx", 1],
     ["renderer/app/meeting/BriefTab.tsx", 1],
-    // A list column Atlas is filling in.
-    ["renderer/app/work/board/ListView.tsx", 1],
-    // A run Atlas is on, on its area's card on the Work page: its pill and its bar.
-    ["renderer/app/work/WorkOverview.tsx", 3],
+    // A list column Atlas is filling in: its line and its words.
+    ["renderer/app/work/board/ListView.tsx", 2],
+    // A run Atlas is on, on an area's page and its card on the Work page: its pill and its bar.
+    ["renderer/app/work/board/RunningBar.tsx", 4],
     // A piece Atlas is making.
     ["renderer/app/make/MakingTile.tsx", 1],
     // What a step waits on while Atlas works.

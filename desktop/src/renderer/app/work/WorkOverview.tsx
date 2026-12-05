@@ -9,7 +9,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import type { Connector } from "../../api/connectors";
-import { useDocuments } from "../../api/documents";
 import { useModelOff } from "../../api/health";
 import { type Need, needWords, useNeeds } from "../../api/needs";
 import { AskFrame, AskSend } from "../../components/ask-frame";
@@ -29,13 +28,10 @@ import { startSession, useChatStores } from "../session";
 import { useScreenMeta } from "../shell/screen-meta";
 import { type Area, BUSINESS, type ListedStarter, starterMark } from "./areas";
 import { useStartHere } from "./AreaBox";
-import { doneOf } from "./board/board-words";
-import { runningTitle, useWorking } from "./board/RunningTile";
+import { RunningBar, runningTitle, useWorking } from "./board/RunningBar";
 import { useStartStarter } from "./start";
-import { useStartedHere, type StartedHere } from "./started-here";
-import { useStarterNew } from "./starter-new";
-import { lastUsedAt, orderStarters } from "./starter-order";
-import { useStarterPins } from "./starter-pins";
+import { useStartedHere } from "./started-here";
+import { useStartOrder } from "./use-start-order";
 import { type AreaView, useAreas } from "./use-area";
 import {
   AREA_ABOUT,
@@ -205,28 +201,6 @@ function NeedsAcross({ waiting }: { waiting: readonly { area: Area; need: Need }
   );
 }
 
-/** The order `Start something` lists an area's starts in: pinned, new, used, then the table's. */
-function useStartOrder(
-  area: Area,
-  starters: readonly ListedStarter[],
-  started: readonly StartedHere[],
-) {
-  const pins = useStarterPins(area.id);
-  const documents = useDocuments().data?.documents ?? [];
-  // What counts as new is judged once per visit, as on the area page.
-  const [now] = useState(() => Date.now());
-  const starterNew = useStarterNew(
-    starters.map((one) => one.id),
-    now,
-  );
-  const ordered = orderStarters(starters, {
-    pinned: pins.pinned,
-    isNew: starterNew.isNew,
-    usedAt: (one) => lastUsedAt(one, started, documents),
-  });
-  return { ordered, opened: starterNew.opened };
-}
-
 function AreaCard({
   area,
   view,
@@ -288,38 +262,12 @@ function AreaCard({
       </div>
       <p className="m-0 text-body text-ink-2">{AREA_ABOUT[area.id]}</p>
       {running && (
-        <button
-          type="button"
-          data-raw="tile"
-          data-work-running=""
-          data-working=""
-          onClick={() => navigator.go("session", { id: running.session ?? undefined })}
-          className="flex flex-col gap-2 rounded-inset bg-paper px-3.5 py-3 text-left hover:bg-paper-3"
-        >
-          <span className="flex min-w-0 items-center gap-2">
-            <span className="flex-none rounded-md bg-work-soft px-2 py-0.5 text-faint font-medium text-work">
-              {WORK.onIt}
-            </span>
-            <span className="min-w-0 truncate text-meta font-medium text-ink">
-              {runningTitle(area, running)}
-            </span>
-          </span>
-          {runProgress && runProgress.done !== null && runProgress.total !== null && (
-            <span
-              role="progressbar"
-              aria-label={doneOf(runProgress.done, runProgress.total)}
-              aria-valuemin={0}
-              aria-valuemax={runProgress.total}
-              aria-valuenow={runProgress.done}
-              className="block h-1 overflow-hidden rounded-full bg-paper-3"
-            >
-              <span
-                className="block h-full origin-left rounded-full bg-work"
-                style={{ transform: `scaleX(${runProgress.done / runProgress.total})` }}
-              />
-            </span>
-          )}
-        </button>
+        <RunningBar
+          inset
+          title={runningTitle(area, running)}
+          progress={runProgress ?? null}
+          onOpen={() => navigator.go("session", { id: running.session ?? undefined })}
+        />
       )}
       {starts.length > 0 && (
         <div className="flex flex-col gap-2">

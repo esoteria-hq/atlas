@@ -25,9 +25,7 @@ export const SHELF = {
 export const allOf = (n: number) => `All ${n}`;
 export const FEWER = "Fewer";
 
-/** The running tile (4.2). */
-export const RUNNING = "Atlas is on it.";
-/** The most of what was said a running tile shows when no starter names it. */
+/** The most of what was said a running start shows when no starter names it. */
 export const SAID_MOST = 60;
 
 /** The campaign tile (4.2, 8.1). */
@@ -47,9 +45,6 @@ export const rowsWords = (n: number, more = false) => `${n}${more ? "+" : ""} ro
 /** The read tile: unread. */
 export const NEW = "New";
 
-/** The app tile's raised caption. */
-export const READS_THIS = "Atlas reads this";
-
 /** The figure tile (4.2, 8.1). */
 export const FIGURE = {
   inPlay: "in play",
@@ -60,7 +55,7 @@ export const FIGURE = {
   asOf: (time: string) => `as of ${time}`,
 } as const;
 
-/** The meeting tile's foot when its brief is a document. */
+/** A meeting's brief, once it is a document. */
 export const BRIEF_READY = "Brief ready";
 
 /** The list view (6, 8.1), built from a fixture until areas ask 4 (V66). */
@@ -96,13 +91,12 @@ export function whoseMove(whose: Whose, who?: string | null): string {
 export const openLine = (whose: Whose, who: string | null | undefined, when: string) =>
   `${whoseMove(whose, who)} · Atlas looks again ${when}`;
 
-/** The routine tile (A-R29): when it runs next, in the Routines page's words, and this week's runs. */
+/** A routine added here (A-R29): when it runs next, in the Routines page's words. */
 export const ROUTINE = {
   next: (when: string) => `next ${when}`,
-  runs: (n: number) => `${n} ${n === 1 ? "run" : "runs"} this week`,
 } as const;
 
-/** The meeting tile's one key (A-R57): the Calendar's own word for joining. */
+/** The next meeting's one key (A-R57): the Calendar's own word for joining. */
 export const JOIN = "Join";
 
 /** The running tile's count, when the engine sends one (A-R34): `12 of 40`. */

@@ -1,5 +1,7 @@
-// Each area's board (FIX-SPEC-AREAS 6; RULINGS-AREAS S-9, A-R23): its shelves in its own order, an
-// area with nothing on its board draws nothing, and `useBoardHolds` says whether any tile is drawn.
+// Each area's board (FIX-SPEC-AREAS 6; RULINGS-AREAS S-9, A-R23): its shelves in its own order,
+// less those the page draws elsewhere (`Under way` over the board; the day, the apps and the
+// routines in its right column); an area with nothing on its board draws nothing, and
+// `useBoardHolds` says whether any tile is drawn.
 import { describe, expect, it } from "vitest";
 import {
   boardHolds,
@@ -51,10 +53,10 @@ function fullReads(areaId: AreaId): BoardReads {
 }
 
 const ORDER: Record<string, string[]> = {
-  sales: ["today", "underWay", "campaigns", "lists", "people", "made", "reads"],
-  marketing: ["underWay", "made", "reads", "channels"],
-  finance: ["underWay", "money", "moneyApps", "made", "reads"],
-  operations: ["underWay", "today", "vendors", "made", "reads"],
+  sales: ["campaigns", "lists", "people", "made", "reads"],
+  marketing: ["made", "reads"],
+  finance: ["money", "made", "reads"],
+  operations: ["vendors", "made", "reads"],
 };
 
 describe("the board's shelves", () => {
@@ -165,7 +167,7 @@ describe("tile shapes (E-1)", () => {
     );
     const cell = (kind: string) =>
       container.querySelector(`[data-board-tile=${kind}] [data-tile-cell]`);
-    for (const kind of ["running", "meeting", "person"]) expect(cell(kind)).toHaveClass("h-32");
+    expect(cell("person")).toHaveClass("h-32");
     expect(cell("read")).toHaveClass("aspect-[4/3]");
     expect(cell("read")).not.toHaveClass("h-32");
   });
@@ -181,14 +183,6 @@ describe("Marketing's Channels (A-R38)", () => {
       ],
     });
     expect(boardShelves(reads).channels.map((a) => a.id)).toEqual(["instantly", "lemlist"]);
-    const { container } = draw(
-      <BoardView reads={reads} shelves={boardShelves(reads)} offline={false} arrived={new Set()} />,
-    );
-    const tiles = container.querySelectorAll("[data-shelf=channels] [data-board-tile]");
-    expect([...tiles].map((t) => t.getAttribute("data-board-tile"))).toEqual([
-      "connect",
-      "connect",
-    ]);
   });
 
   it("draws only the connected ones once one is connected", () => {
