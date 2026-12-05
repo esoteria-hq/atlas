@@ -283,17 +283,30 @@ def stand_in(folder: Path) -> Path:
     return program
 
 
-def _serve(atlas_home: Path, task_state: Path) -> tuple[ThreadingHTTPServer, int]:
+def _serve(atlas_home: Path, task_state: Path, port: int = 0) -> tuple[ThreadingHTTPServer, int]:
     answers = type("Answers", (_Answers,), {"atlas_home": atlas_home, "task_state": task_state})
-    server = ThreadingHTTPServer(("127.0.0.1", 0), answers)
+    server = ThreadingHTTPServer(("127.0.0.1", port), answers)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server, server.server_address[1]
 
 
+def _serve_both(atlas_home: Path, tasks: Path, user: str) -> tuple[ThreadingHTTPServer, ...]:
+    """The engine's server and Atlas's Chrome's on the port after it, as install.ps1 moves Atlas's
+    Chrome to the next port when the engine has its own."""
+    while True:
+        engine, port = _serve(atlas_home, tasks / f"Atlas engine ({user}).state")
+        try:
+            chrome, _ = _serve(atlas_home, tasks / f"Atlas Chrome ({user}).state", port + 1)
+        except OSError:
+            engine.shutdown()
+            continue
+        return engine, chrome
+
+
 def computer(tmp_path: Path, standin: Path) -> Iterator[Computer]:
     """A PC with Google Chrome installed for this user, the git an install from before fetched
-    and Atlas's code in a folder, its engine and Atlas's Chrome answering on ports of their own,
-    which the settings name as an install from before would have left them."""
+    and Atlas's code in a folder, its engine and Atlas's Chrome answering on a port and the one
+    after it, which the settings name as an install from before would have left them."""
     home, source, fakes = tmp_path / "home", tmp_path / "atlas-source", tmp_path / "fakes"
     for folder in (home / "AppData" / "Local", source / "cloud_computer", fakes):
         folder.mkdir(parents=True)
@@ -306,8 +319,8 @@ def computer(tmp_path: Path, standin: Path) -> Iterator[Computer]:
         (fakes / f"{name}.py").write_text(_SAY + body)
         shutil.copy(standin, fakes / f"{name}.exe")
     tasks, user = tmp_path / "tasks", os.environ["USERNAME"]
-    engine, engine_port = _serve(home / ".atlas", tasks / f"Atlas engine ({user}).state")
-    chrome, chrome_port = _serve(home / ".atlas", tasks / f"Atlas Chrome ({user}).state")
+    engine, chrome = _serve_both(home / ".atlas", tasks, user)
+    engine_port, chrome_port = engine.server_address[1], chrome.server_address[1]
     env = {
         name: value
         for name, value in os.environ.items()

@@ -319,6 +319,27 @@ def test_a_32_bit_pc_is_refused_before_anything(pc: Computer) -> None:
     assert pc.log() == []
 
 
+def test_an_engine_given_atlas_chromes_port_leaves_it_and_atlas_chrome_takes_the_next(
+    pc: Computer,
+) -> None:
+    """-Port 8791 on a first install, where Atlas's Chrome would take 8791 too: here the port it
+    chose before, as the harness can't hold 8791 itself."""
+    (pc.install_dir / "settings").write_bytes(f"chrome_port={pc.engine_port}\n".encode())
+
+    installed = pc.install("-From", str(pc.source), "-Port", str(pc.engine_port), "-Machine")
+
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+    said = lines(installed.stdout)
+    moved = (
+        f"Atlas's engine has port {pc.engine_port}, so Atlas's Chrome listens on {pc.chrome_port}."
+    )
+    assert ["note", moved] in said
+    assert said[-1] == ["done", f"http://127.0.0.1:{pc.engine_port}"]
+    assert pc.settings()["chrome_port"] == str(pc.chrome_port)
+    service = runs(task(pc, "chrome"))
+    assert service[service.index("--port") + 1] == str(pc.chrome_port)
+
+
 def test_a_second_install_while_one_runs_exits_5_and_a_stale_lock_is_taken(pc: Computer) -> None:
     lock = pc.install_dir / ".lock"
     lock.mkdir()
