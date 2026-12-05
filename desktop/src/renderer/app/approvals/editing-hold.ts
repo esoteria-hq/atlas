@@ -6,6 +6,8 @@ import { oneTimer } from "../../lib/timers";
 
 const RETRY_MS = 5_000;
 
+// Several renewals per hold, so one late from a slow network or a throttled background window
+// still lands before the hold lapses.
 const RENEWALS_PER_HOLD = 3;
 
 export function useEditingHold(approvalId: string, held: boolean): void {
