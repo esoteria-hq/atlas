@@ -21,7 +21,9 @@ export function startAudioSettings(helper: Helper, sounds: (on: boolean) => void
       try {
         writeSounds(next);
       } catch {
-        return readSounds();
+        // The switch as it was: a read now can fail as the save did (another program holding the
+        // file) and answer the default.
+        return !next;
       }
       sounds(next);
       return next;

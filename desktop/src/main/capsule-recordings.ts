@@ -28,7 +28,9 @@ export function capsuleRecordings({
       try {
         writeCapsuleInRecordings(on, path);
       } catch {
-        return read();
+        // The switch as it was: a read now can fail as the save did (another program holding the
+        // file) and answer the default.
+        return !on;
       }
       capsule.setInRecordings(on);
       return on;
