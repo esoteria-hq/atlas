@@ -21,8 +21,8 @@ export const financePictureQuery = (engine: EngineClient) =>
     refetchOnReconnect: false,
   });
 
-/** The picture, asked only while `asked` (Finance open, a money app connected). Once it stops
- * being asked it is dropped, so the next ask reads the apps again. */
+/** The picture, asked only while `asked` (Finance's Money drawn, a money app connected). Once it
+ * stops being asked it is dropped, so the next ask reads the apps again. */
 export function useFinancePicture(asked: boolean) {
   const client = useQueryClient();
   // The area page stays mounted from one area to the next, so leaving Finance only stops asking.
