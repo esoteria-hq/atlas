@@ -2,7 +2,6 @@
 own day."""
 
 import time
-from collections.abc import Callable
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
@@ -26,7 +25,7 @@ from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation, prompt_sent
 from tests.fakes.side_calls import is_coordinator_call
 from tests.outside_words import outside_words
-from tests.waits import HANG_GUARD
+from tests.waits import until
 
 
 @pytest.fixture(autouse=True)
@@ -62,15 +61,8 @@ def openings(fake: FakeOpenAI) -> list[str]:
     ]
 
 
-def wait_until(holds: Callable[[], bool]) -> None:
-    deadline = time.monotonic() + HANG_GUARD
-    while not holds():
-        assert time.monotonic() < deadline
-        time.sleep(0.02)
-
-
 def wait_rounds(fake: FakeOpenAI, count: int) -> list[str]:
-    wait_until(lambda: len(openings(fake)) >= count)
+    until(lambda: len(openings(fake)) >= count)
     return openings(fake)
 
 
@@ -165,7 +157,7 @@ def test_a_round_waiting_on_its_subagent_holds_back_the_next(
     clock.now = at(9)
     child.wait_reached()
     try:
-        wait_until(lambda: any(t["status"] == "waiting" for t in rpc.call("task.list")["tasks"]))
+        until(lambda: any(t["status"] == "waiting" for t in rpc.call("task.list")["tasks"]))
         clock.now = at(10, 5)
         quiet()
         assert len(openings(fake_openai)) == 1
@@ -184,7 +176,7 @@ def test_a_round_left_waiting_on_the_user_doesnt_hold_back_the_next(
     fake_openai.reply("Nothing needs the user.")
     clock.now = at(9)
     wait_rounds(fake_openai, 1)
-    wait_until(lambda: not _running(rpc))
+    until(lambda: not _running(rpc))
     with closing(connect()) as database, database:
         database.execute(
             "UPDATE tasks SET status='waiting',wait_reason='sign-in' "
@@ -301,7 +293,7 @@ def test_the_last_rounds_note_reaches_the_next_round(
 
     clock.now = at(9)
     wait_rounds(fake_openai, 1)
-    wait_until(lambda: len(fake_openai.requests) >= 1 and not _running(rpc))
+    until(lambda: len(fake_openai.requests) >= 1 and not _running(rpc))
     clock.now = at(10)
     second = wait_rounds(fake_openai, 2)[1]
 
@@ -340,7 +332,7 @@ def test_a_round_brings_no_card_of_its_own_so_cannot_send(
 
     clock.now = at(9)
     wait_rounds(fake_openai, 1)
-    wait_until(lambda: len(fake_openai.requests) >= 2 and not _running(rpc))
+    until(lambda: len(fake_openai.requests) >= 2 and not _running(rpc))
 
     outputs = [
         part["output"]
@@ -450,7 +442,7 @@ def test_a_due_round_starts_before_the_coordinator_takes_the_reports_that_waited
     try:
         fake_openai.reply("Three more quiet deals.")
         later = rpc.call("routine.run", {"routine_id": routine["id"]})["task_id"]
-        wait_until(
+        until(
             lambda: (
                 rpc.call("execution.get", {"task_id": later})["card"]["task"]["status"]
                 == "completed"
@@ -469,7 +461,7 @@ def test_a_due_round_starts_before_the_coordinator_takes_the_reports_that_waited
         assert sum(map(is_coordinator_call, fake_openai.side_requests)) == 1
     finally:
         rounding.release()
-    wait_until(lambda: sum(map(is_coordinator_call, fake_openai.side_requests)) >= 2)
+    until(lambda: sum(map(is_coordinator_call, fake_openai.side_requests)) >= 2)
 
 
 def test_no_round_starts_while_the_coordinator_decides_and_no_decision_during_a_round(
@@ -507,7 +499,7 @@ def test_no_round_starts_while_the_coordinator_decides_and_no_decision_during_a_
         assert sum(map(is_coordinator_call, fake_openai.side_requests)) == 1
     finally:
         rounding.release()
-    wait_until(lambda: sum(map(is_coordinator_call, fake_openai.side_requests)) >= 2)
+    until(lambda: sum(map(is_coordinator_call, fake_openai.side_requests)) >= 2)
 
 
 def test_a_round_with_nothing_to_go_over_makes_no_model_call(

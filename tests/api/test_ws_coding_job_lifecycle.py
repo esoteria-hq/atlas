@@ -21,7 +21,7 @@ from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_github import FakeGitHub
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, task_note
 from tests.fakes.reviewer import blocked, review
-from tests.waits import HANG_GUARD
+from tests.waits import HANG_GUARD, until
 
 type Json = dict[str, Any]
 
@@ -171,10 +171,7 @@ def test_a_lapsed_token_comes_back_once_the_engine_sees_its_job_working_again(
     assert relay_status(browser, token) == 401
 
     fake_cloud_computer.down = False
-    deadline = time.monotonic() + HANG_GUARD
-    while relay_status(browser, token) != 200:
-        assert time.monotonic() < deadline, "the lapsed token was never renewed"
-        time.sleep(0.2)
+    until(lambda: relay_status(browser, token) == 200)
 
     fake_openai.reply("The login fix is done.")
     fake_cloud_computer.finish_coding_job(launch["job_id"], summary="Fixed.")

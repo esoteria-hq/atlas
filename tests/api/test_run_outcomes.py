@@ -25,7 +25,7 @@ from tests.fakes.clock import MovableClock
 from tests.fakes.fake_langfuse import ADDRESS, PUBLIC_KEY, SECRET_KEY, FakeLangfuse
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.trace_command_cases import atlas
-from tests.waits import HANG_GUARD
+from tests.waits import HANG_GUARD, until
 
 
 @pytest.fixture
@@ -193,10 +193,7 @@ def test_a_routine_run_that_got_stuck_ends_stuck_with_why(
     fake_openai.reply("Stuck until you help.")
     task_id = rpc.call("routine.run", {"routine_id": routine["id"]})["task_id"]
     wait_for_card(rpc, task_id, "completed")
-    deadline = time.monotonic() + HANG_GUARD
-    while deciding():
-        assert time.monotonic() < deadline
-        time.sleep(0.05)
+    until(lambda: not deciding())
 
     with closing(connect()) as database:
         [run] = [run for run in runs.recent(database, trigger="job") if run.task_id == task_id]

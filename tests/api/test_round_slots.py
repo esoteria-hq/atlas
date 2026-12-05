@@ -20,10 +20,11 @@ from tests.api.open_item_steps import into_an_ask_box, perform
 from tests.api.open_item_writes import file_call
 from tests.api.rep_client import rep_client
 from tests.api.rpc import Rpc
-from tests.api.test_rounds import at, openings, quiet, wait_rounds, wait_until
+from tests.api.test_rounds import at, openings, quiet, wait_rounds
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_langfuse import ADDRESS, PUBLIC_KEY, SECRET_KEY, FakeLangfuse
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
+from tests.waits import until
 
 
 @pytest.fixture(autouse=True)
@@ -158,7 +159,7 @@ def test_a_round_that_left_no_note_says_so_in_its_outcome(
         with closing(connect()) as database:
             return [run for run in runs.recent(database, trigger="round") if run.outcome]
 
-    wait_until(lambda: bool(ended()))
+    until(lambda: bool(ended()))
     [run] = ended()
     assert (run.outcome_reason or "").startswith("it left no Round note")
 
@@ -208,10 +209,10 @@ def test_a_check_a_round_set_going_names_the_round_in_its_trace(
             return [run for run in runs.recent(database, toolset=toolset) if run.ending]
 
     clock.now = at(9)
-    wait_until(lambda: bool(ended("round")))
+    until(lambda: bool(ended("round")))
     clock.now = at(9, 30)
-    wait_until(lambda: bool(rpc.call("execution.list")["cards"]))
-    wait_until(lambda: bool(ended("wake_up")))
+    until(lambda: bool(rpc.call("execution.list")["cards"]))
+    until(lambda: bool(ended("wake_up")))
 
     paths.config_file().write_text(f"profile: dana\nlangfuse:\n  address: {ADDRESS}\n")
     monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", PUBLIC_KEY)

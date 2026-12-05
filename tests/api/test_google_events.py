@@ -540,8 +540,6 @@ def test_a_new_binding_revision_stops_the_superseded_calendar_channel(
     fake_openai: FakeOpenAI,
     clock: MovableClock,
 ) -> None:
-    import time
-
     configured(rpc, browser, fake_google, fake_openai, "calendar", ["primary"])
     fake_google.answer(
         "POST",
@@ -565,23 +563,13 @@ def test_a_new_binding_revision_stops_the_superseded_calendar_channel(
             if call.url.path.endswith(path)
         ]
 
-    def until(path: str, count: int) -> list[Any]:
-        deadline = time.monotonic() + HANG_GUARD
-        while len(found := requests(path)) < count:
-            assert time.monotonic() < deadline
-            time.sleep(0.02)
-        return found
-
-    [first] = until("/events/watch", 1)
-    deadline = time.monotonic() + HANG_GUARD
-    while first["id"] not in {channel.id for channel in channels.for_route(ROUTE)}:
-        assert time.monotonic() < deadline
-        time.sleep(0.02)
+    [first] = wait_until(lambda: requests("/events/watch"))
+    wait_until(lambda: first["id"] in {channel.id for channel in channels.for_route(ROUTE)})
     binding["revision"] = 2
     binding_file.write_text(json.dumps(binding))
     clock.now += timedelta(minutes=1)
-    until("/events/watch", 2)
-    [stopped] = until("/channels/stop", 1)
+    wait_until(lambda: len(requests("/events/watch")) >= 2)
+    [stopped] = wait_until(lambda: requests("/channels/stop"))
     assert stopped == {"id": first["id"], "resourceId": "calendar-resource"}
 
 

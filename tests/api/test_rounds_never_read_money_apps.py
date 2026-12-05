@@ -11,10 +11,11 @@ from atlas import config
 from atlas.store import heartbeat_file
 from tests.api.finance_chat import connect_brex
 from tests.api.rpc import Rpc
-from tests.api.test_rounds import ROUNDS, at, openings, quiet, wait_rounds, wait_until
+from tests.api.test_rounds import ROUNDS, at, openings, quiet, wait_rounds
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_brex import BrexUser, FakeBrex
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, prompt_sent
+from tests.waits import until
 
 PRIYA = BrexUser("bu-priya", "priya@acme.com", "Priya", "Rao")
 READ = {
@@ -67,7 +68,7 @@ def test_a_round_never_lists_a_money_app_and_its_read_never_reaches_it(
 
     clock.now = at(9)
     [opening] = wait_rounds(fake_openai, 1)
-    wait_until(lambda: answered(fake_openai, "read"))
+    until(lambda: answered(fake_openai, "read"))
 
     assert "Connected apps" not in opening and "Brex: never looked at" not in opening
     assert "error" in tool_output(fake_openai, "list")
@@ -104,7 +105,7 @@ def test_a_rounds_subagent_never_reads_a_money_app_either(
 
     clock.now = at(9)
     wait_rounds(fake_openai, 1)
-    wait_until(lambda: answered(fake_openai, "child-read"))
+    until(lambda: answered(fake_openai, "child-read"))
 
     assert (
         "not in this execution's permitted catalog"
