@@ -293,6 +293,9 @@ source_modules = [
     "atlas.devices", "atlas.your_voice",
 ]
 forbidden_modules = ["atlas.api"]
+broken_contract_guidance = """\
+Fix: move what both need out of atlas.api into a lower module that owns it, and have the API \
+import or subclass it from there, as atlas/api/contracts/vault.py subclasses atlas.vault_entries."""
 
 [[tool.importlinter.contracts]]
 name = "The store imports nothing above it: the Rolodex's rules need no network and no model"
