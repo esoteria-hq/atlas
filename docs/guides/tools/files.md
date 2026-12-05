@@ -83,7 +83,7 @@ Files a tool reads or carries: a file the user sent, a file's words, connected d
   refuses an invite to them in the same words, and
   Approve refuses (and sending fails) a card to someone left out since it was made. Texts, Slack
   DMs, and Twilio SMS and WhatsApp sends check Left out the same way, a number however it is
-  written (`docs/guides/tools/mac.md`, `slack.md`; `tools.messaging_actions.check_recipient`
+  written (`slack.md`; `tools.messaging_actions.check_recipient`
   before a Twilio or WhatsApp send's card and again before it goes).
   Both put the user's own signature for the account (`mail.signature`: Gmail's send-as signature;
   Outlook keeps its own where Graph can't read it, so none) under the body, on the card and as it
