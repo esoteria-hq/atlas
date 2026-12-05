@@ -11,9 +11,9 @@ commands (One writer per stored value, below); server data flows through `api/` 
 v4 plus shadcn/ui in `components/ui/` (new-york-v4, copied from the registry), themed on old
 Atlas's paper-and-ink tokens in `app/main-window.css`; shadcn code imports through `@renderer/…`.
 The renderer is built with React's compiler (`renderer-react.ts`, shared by the app, the
-website, the preview and the renderer's tests), which memoizes every component and hook, so code
+preview and the renderer's tests), which memoizes every component and hook, so code
 follows the rules `react-hooks` lints for. It caches a clock read in render (`new Date()`, which
-the lint misses) as if time never moved, so a time that must move reads `useNow(ms)`
+`react/purity` fails) as if time never moved, so a time that must move reads `useNow(ms)`
 (`lib/use-now.ts`, left out of the compiler). A component or hook the compiler can't compile is
 left out without a build error and redraws more, so `tests/react-compiler.test.ts` compiles every
 renderer file and fails each refusal, naming the fix: most are a `try … finally` or a `throw`
