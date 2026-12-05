@@ -1,9 +1,4 @@
-// Full keeps the box (FIX-SPEC-R6 S30): with the side pane expanded over the page, the chat's
-// heading and messages are hidden but the box stays, one line, in the 760 px column under the
-// pane, so the user can say something about the thing without leaving it. While Atlas works, the
-// chat's Status line is drawn once, over the box. When a card in this chat waits on the user, one
-// raised row over the box says so, and Show (or Return on the row) leaves Full with that card lit
-// and brought into view. Escape, with focus outside a frame, goes back to beside.
+// Full keeps the box: with the side pane expanded over the page, the chat's box stays under it.
 import { type ReactNode, useEffect, useRef } from "react";
 import { READ_COLUMN } from "../../components/page";
 import { Icon } from "../../components/icon";
@@ -14,7 +9,6 @@ import { cn } from "../../lib/utils";
 import { useLitCard } from "../../store/lit-card";
 import { StatusLine } from "./StatusLine";
 
-/** R5's sentence for what stops Atlas, with its count. */
 export const stoppedOn = (n: number) => `Atlas is stopped on ${n} ${n === 1 ? "thing" : "things"}.`;
 
 export function FullBox({
@@ -25,23 +19,17 @@ export function FullBox({
   onBeside,
   children,
 }: {
-  /** How many cards in this chat wait on the user. */
   waiting: number;
-  /** Atlas is at work in this chat. */
   working: boolean;
   jobLine: string | null;
-  /** Leaves Full: the chat shows again. */
   onShow: () => void;
-  /** Escape: back to beside. */
   onBeside: () => void;
-  /** The box. */
   children: ReactNode;
 }) {
   const lit = useLitCard();
   const row = useRef<HTMLDivElement>(null);
   const show = () => {
     onShow();
-    // R20: the waiting card is lit and brought into view once the chat is drawn again.
     nextFrame(() => {
       const card = [...document.querySelectorAll<HTMLElement>("[data-card]")].find(
         (element) => element.getAttribute("data-card") === lit,

@@ -104,7 +104,7 @@ export function MeetingTile({
           </span>
         }
         name={name}
-        // In a span of its own, so a cut list of guests ends in the ellipsis (9.3 H13).
+        // In a span of its own, so a cut list of guests ends in the ellipsis.
         footLeft={who ? <span className="truncate">{who}</span> : undefined}
         footRight={brief ? <span className="text-ink">{BRIEF_READY}</span> : undefined}
       />
