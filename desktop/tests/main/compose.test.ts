@@ -3,7 +3,7 @@ import { KeyGesture } from "../../src/main/hotkeys";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
 import { readingMs } from "../../src/main/compose/capsule-words";
-import { type Capture, HEARD_MS } from "../../src/main/compose/controller";
+import { type Capture, HEARD_MS, STILL_MS } from "../../src/main/compose/controller";
 import { HOLD_MS } from "../../src/shared/status-line";
 import { composeHarness } from "./compose-harness";
 
@@ -132,19 +132,19 @@ describe("a Compose press", () => {
     const compose = composeHarness();
     await press(compose, "reply to Priya");
     const line = () => (compose.capsule.view as { line?: string | null }).line;
-    await vi.advanceTimersByTimeAsync(600);
+    await vi.advanceTimersByTimeAsync(HEARD_MS);
 
     compose.engine.send("status_line.set", { text: "is digging around" });
     compose.engine.send("status_line.set", { text: "is doing some reading" });
     compose.engine.send("status_line.set", { text: "is looking up who that is" });
 
     expect(line()).toBe("Digging around…");
-    await vi.advanceTimersByTimeAsync(799);
+    await vi.advanceTimersByTimeAsync(HOLD_MS - 1);
     expect(line()).toBe("Digging around…");
     await vi.advanceTimersByTimeAsync(1);
     expect(line()).toBe("Looking up who that is…");
     compose.engine.answer("Hi Priya, Thursday works.");
-    await vi.advanceTimersByTimeAsync(800);
+    await vi.advanceTimersByTimeAsync(HOLD_MS);
     expect(compose.capsule.view).toMatchObject({ kind: "answer", line: null });
   });
 
@@ -299,13 +299,13 @@ describe("a Compose press", () => {
     const compose = composeHarness();
     await press(compose, "summarise this thread");
     compose.engine.send("status_line.set", { text: "Reading the thread" });
-    await vi.advanceTimersByTimeAsync(900);
+    await vi.advanceTimersByTimeAsync(HEARD_MS);
     const cues = compose.capsule.cues.length;
 
     compose.controller.handle({ kind: "prepare" });
     await settle();
     const still = compose.capsule.view;
-    await vi.advanceTimersByTimeAsync(2_599);
+    await vi.advanceTimersByTimeAsync(STILL_MS - 1);
     const beforeItsTime = compose.capsule.view;
     await vi.advanceTimersByTimeAsync(1);
 
@@ -398,7 +398,7 @@ describe("a Compose press", () => {
     compose.helper.capture = { app: "Mail", title: "Inbox", noImage: "screen_recording_denied" };
 
     await press(compose, "reply yes");
-    await vi.advanceTimersByTimeAsync(600);
+    await vi.advanceTimersByTimeAsync(HEARD_MS);
     const first = compose.capsule.view;
     compose.engine.answer("Yes.");
     compose.escape.press();
