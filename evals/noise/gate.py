@@ -16,7 +16,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from statistics import mean
 from types import SimpleNamespace
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from atlas.store.open_items import Item
@@ -126,7 +126,7 @@ def _world_items(case: dict[str, Any], items: dict[str, Any]) -> list[Any]:
 
 
 async def _decide(
-    case: dict[str, Any], items: dict[str, Any], home: Path, database: Any
+    case: dict[str, Any], items: dict[str, Any], home: Path, database: sqlite3.Connection
 ) -> Verdict:
     from atlas import config
     from atlas.api import ambient_decision
@@ -135,8 +135,7 @@ async def _decide(
     open_now = _world(home, case, items)
     observation = _observation(case, time.time())
     asked = ambient_decision.questions(observation.source, open_now)
-    reads = cast(Any, SimpleNamespace(database=database))
-    state = ambient_decision.state(reads, observation, open_now)
+    state = ambient_decision.state(database, observation, open_now)
     setting = config.decision_model()
     key = os.environ["TYPESAFE_API_KEY"]
     answers = await TypeSafe(key).decide(setting.model, state, asked, within=15)

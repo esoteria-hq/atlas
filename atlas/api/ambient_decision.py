@@ -289,7 +289,7 @@ async def _decide(using: Using, decider: Decider, observation: observations.Obse
     asked = questions(observation.source, items)
     try:
         answers = await decider.decide(
-            setting.model, state(using, observation, items), asked, within=setting.within
+            setting.model, state(database, observation, items), asked, within=setting.within
         )
     except Exception:
         logger.warning("The Decision model couldn't decide a change; it wakes Atlas", exc_info=True)
@@ -379,11 +379,14 @@ def left_asleep_unwritten(database: sqlite3.Connection, refs: list[dict[str, str
     return sorted({subject for found, subject in held.items() if found not in woken})
 
 
-def state(using: Using, observation: observations.Observation, items: list[open_items.Item]) -> str:
+def state(
+    database: sqlite3.Connection,
+    observation: observations.Observation,
+    items: list[open_items.Item],
+) -> str:
     """What the Decision model reads: the change, the marks a list or a machine left on it
     (`marks`) and its words (`words`), one line per open item, the user's rules and their
     standing checks."""
-    database = using.database
     change = event_messages.noticed(
         observation,
         event_messages.account(database, observation.connection_id),

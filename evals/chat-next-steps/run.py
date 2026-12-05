@@ -17,7 +17,7 @@ from typing import Any
 import httpx
 from openai import AsyncOpenAI
 
-from evals.engine import REP_ADDRESS, Press, recorded_steps
+from evals.engine import REP_ADDRESS, Press, recorded_steps, routines_off
 from evals.mailbox import MAIL
 from evals.runner import models, trial_switches, write_report
 from tests.api.cloud_computers import name_cloud_computer
@@ -130,9 +130,7 @@ def run_case(model: str, case: dict[str, Any], *, openai: AsyncOpenAI | None = N
                 browser_beside(client) as browser,
             ):
                 rpc = Rpc(socket)
-                for routine in rpc.call("routine.list")["routines"]:
-                    if routine["enabled"]:
-                        rpc.call("routine.set", {"routine_id": routine["id"], "enabled": False})
+                routines_off(rpc)
                 connect_google(rpc, browser, google, REP_ADDRESS)
                 session = rpc.call("session.create")["session_id"]
                 return [_whole_reply(rpc, session, turn) for turn in case["turns"]]
