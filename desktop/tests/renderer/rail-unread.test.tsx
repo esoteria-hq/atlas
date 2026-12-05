@@ -1,7 +1,8 @@
 // The rail's chats, as the engine marks them.
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import type { TaskView } from "../../src/contract/generated";
+import { MARKS_EVERY_MS } from "../../src/renderer/api/chat-extras";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow } from "./open-main-window";
 import { openFromRail } from "./open-session";
@@ -147,20 +148,20 @@ describe("the rail's chats", () => {
       updated_at: 2,
     };
     engine.tasks.set(working.id, working);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     await openMainWindow({ engine });
     await openFromRail("Acme");
 
     engine.runElsewhere("globex", "And now?").complete("Globex signed.");
     engine.tasks.set(working.id, { ...working, status: "completed" });
+    await act(() => vi.advanceTimersByTimeAsync(MARKS_EVERY_MS));
 
-    await waitFor(
-      () =>
-        expect(within(rail()).getByRole("button", { name: "Globex" })).toHaveAccessibleDescription(
-          "Something new",
-        ),
-      { timeout: 6000 },
+    await waitFor(() =>
+      expect(within(rail()).getByRole("button", { name: "Globex" })).toHaveAccessibleDescription(
+        "Something new",
+      ),
     );
-  }, 12_000);
+  });
 
   it("in the rail a chat turns bold when Atlas sends a message there, though it is still working", async () => {
     const engine = new FakeEngine();
@@ -182,17 +183,17 @@ describe("the rail's chats", () => {
       created_at: 1,
       updated_at: 2,
     });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     await openMainWindow({ engine });
     await openFromRail("Acme");
 
     engine.runElsewhere("globex", "And the dashboard?").send("On it: checking ratings now.");
+    await act(() => vi.advanceTimersByTimeAsync(MARKS_EVERY_MS));
 
-    await waitFor(
-      () =>
-        expect(within(rail()).getByRole("button", { name: "Gyms" })).toHaveAccessibleDescription(
-          "Something new",
-        ),
-      { timeout: 6000 },
+    await waitFor(() =>
+      expect(within(rail()).getByRole("button", { name: "Gyms" })).toHaveAccessibleDescription(
+        "Something new",
+      ),
     );
-  }, 12_000);
+  });
 });
