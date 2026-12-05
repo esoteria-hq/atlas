@@ -750,3 +750,21 @@ def test_a_gmail_push_is_checked_with_the_last_good_certificates_while_a_downloa
     clock.now += timedelta(days=1)
     assert push("too-stale", 4410931) == 503
     assert google_refusals() == ["bad Pub/Sub identity"]
+
+
+@pytest.mark.parametrize("product", ["chat", "meet"])
+def test_a_chat_or_meet_binding_an_older_atlas_saved_wakes_nothing_and_goes_with_its_account(
+    rpc: Rpc,
+    browser: TestClient,
+    fake_google: FakeGoogle,
+    fake_openai: FakeOpenAI,
+    product: str,
+) -> None:
+    account = configured(rpc, browser, fake_google, fake_openai, product, ["spaces/AAAA"])
+    assert browser.post("/events/google/" + ROUTE, json={}).is_client_error
+    [google] = [c for c in rpc.call("connection.list")["connections"] if c["id"] == account]
+    assert google["state"] == "connected"
+    rpc.call("connection.remove", {"connection_id": account})
+    assert rpc.call("connection.list")["connections"] == []
+    assert len(fake_openai.requests) == 1
+    assert list(paths.credentials_dir().glob("google-event-*.json")) == []

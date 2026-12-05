@@ -29,7 +29,7 @@ from atlas.connections.files import (
     words_or_bytes,
 )
 from atlas.connections.reach import NO_SLACK, NotConnected, Reach, not_allowed
-from atlas.integrations import file_text, google_drive
+from atlas.integrations import file_text, google, google_drive
 from atlas.integrations.errors import ProviderError, may_have_done
 from atlas.integrations.file_types import FileItem
 from atlas.integrations.slack_files import FileLink, SlackFile, slack_file
@@ -85,7 +85,7 @@ async def connected_files_search(args: JsonObject, context: ToolContext) -> str:
     found.sort(key=lambda pair: pair[1].modified, reverse=True)
     result: dict[str, Any] = {
         "files": [_listed(reach, item) for reach, item in found[:limit]],
-        "message": _found(len(found[:limit])),
+        "message": _found(len(found[:limit])) + _only_atlas_files(reaches),
     }
     removed = await _removed(context, searched, wanted, limit)
     if removed:
@@ -373,6 +373,19 @@ def _listed(reach: Reach, item: FileItem) -> JsonObject:
     }
 
 
+def _only_atlas_files(reaches: list[Reach]) -> str:
+    """What Drive leaves out of a search of a Google account that holds only `drive.file`."""
+    if not any(
+        reach.connection.provider == "google" and not google.all_of_drive(reach.connection.scopes)
+        for reach in reaches
+    ):
+        return ""
+    return (
+        " In Google Drive, Atlas finds only the files it made; it reads any other Google Doc,"
+        " Sheet or Slides file by the link the user gives."
+    )
+
+
 def _found(count: int) -> str:
     if count == 0:
         return "Found no files."
@@ -381,13 +394,13 @@ def _found(count: int) -> str:
 
 _SEARCH_SCHEMA: JsonObject = {
     "description": (
-        "Find files in the user's Drive, OneDrive and SharePoint (every connected account), newest"
-        " first: by words in"
-        " them, words in their name, and type. Returns each file's account, file_id, name, type,"
-        " when it changed, owner and link. To read one, call ReadConnectedFile with its"
-        " account and file_id. Not for files on the user's Mac (SearchComputerFiles) or on the"
-        " cloud"
-        " computer (SearchFiles)."
+        "Find files in the user's OneDrive, SharePoint and Google Drive, every connected account,"
+        " newest first: by words in them, words in their name, and type. In Google Drive, Atlas"
+        " may see only the files it made (the results say when); for a Google Doc, Sheet or"
+        " Slides file the user means that isn't found, ask for its link and read that. Returns"
+        " each file's account, file_id, name, type, when it changed, owner and link. To read one,"
+        " call ReadConnectedFile with its account and file_id. Not for files on the user's Mac"
+        " (SearchComputerFiles) or on the cloud computer (SearchFiles)."
     ),
     "parameters": {
         "type": "object",
@@ -414,10 +427,12 @@ _SEARCH_SCHEMA: JsonObject = {
 
 _READ_SCHEMA: JsonObject = {
     "description": (
-        "Read a file as plain text: a Drive file (Docs, Slides, PDF, Word, PowerPoint, text,"
-        " data, web pages, code; Sheets and Excel as CSV per sheet; a notebook as its cells; an"
-        " email file as its header, words and attachments' names; a PDF's scanned pages read by"
-        " looking at them) by file_id, an email attachment by message_id and"
+        "Read a file as plain text: a Drive or OneDrive file (Docs, Slides, PDF, Word,"
+        " PowerPoint, text, data, web pages, code; Sheets and Excel as CSV per sheet; a notebook"
+        " as its cells; an email file as its header, words and attachments' names; a PDF's"
+        " scanned pages read by looking at them) by file_id; any Google Doc, Sheet or Slides file"
+        " by its link or id (in Google Drive, Atlas may see only the files it made);"
+        " an email attachment by message_id and"
         " attachment_id from ReadEmailThread. For a long or failed attachment id, use the "
         "exact attachment_name and thread_id from that thread, with message_id to disambiguate; "
         "the engine resolves its current id. Never retry unchanged metadata failures. Or read "
@@ -432,7 +447,10 @@ _READ_SCHEMA: JsonObject = {
             "account": {"type": "string", "description": "The account the file is in."},
             "file_id": {
                 "type": "string",
-                "description": "A Drive or OneDrive file's id, or a Slack file's id or link.",
+                "description": (
+                    "A Drive or OneDrive file's id, a Google Docs, Sheets or Slides link, or a"
+                    " Slack file's id or link."
+                ),
             },
             "message_id": {
                 "type": "string",

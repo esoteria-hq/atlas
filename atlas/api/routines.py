@@ -41,6 +41,7 @@ from atlas.api.contracts.routines import (
 )
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.month_worth import month_benefits, routine_worth, routines_worth
+from atlas.api.routine_event_coverage import drive_file_heard
 from atlas.api.routine_run_words import documents_of, words_of
 from atlas.api.routine_triggers import read_trigger, starts_on
 from atlas.api.rpc_errors import RpcError
@@ -270,8 +271,24 @@ async def cards(connection: Connection, params: RoutineCardsParams) -> RoutineCa
     )
 
 
-async def save(connection: Connection, params: RoutineSaveParams) -> RoutineSaveResult:
+async def save(connection: RunConnection, params: RoutineSaveParams) -> RoutineSaveResult:
+    if not _same_trigger_as_saved(connection.database, params):
+        using = Using(connection.database, connection.accounts.providers, connection.accounts.clock)
+        try:
+            await drive_file_heard(using, params.trigger)
+        except ValueError as error:
+            raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
     return save_definition(connection, params)
+
+
+def _same_trigger_as_saved(database: sqlite3.Connection, params: RoutineSaveParams) -> bool:
+    """Whether an edit keeps the routine's saved trigger, which was checked when it was saved."""
+    saved = routines.find(database, params.id) if params.id else None
+    kept = (routines.trigger(saved) or {}) if saved else None
+    return kept is not None and all(
+        kept.get(field) == getattr(params.trigger, field, None)
+        for field in ("kind", "source", "connection_id", "resource")
+    )
 
 
 def scheduled_time(params: RoutineSaveParams, now: float) -> float | None:

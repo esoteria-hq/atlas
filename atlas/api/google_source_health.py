@@ -32,7 +32,7 @@ def describe(
 ) -> Health | None:
     if account.provider != "google":
         return None
-    if product in {"Contacts", "Tasks", "Forms", "Chat", "Meet"}:
+    if product in {"Contacts", "Tasks", "Forms", "Meet"}:
         return Health("none", READ_WHILE_WORKING, None, 0)
     selected = [
         (route, binding)
