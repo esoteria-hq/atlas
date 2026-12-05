@@ -238,7 +238,8 @@ register(
         "description": (
             "Run one command on the user's own computer that may change it, as they would in"
             " their terminal: zsh with their own environment, tools and sign-ins on a Mac,"
-            " PowerShell on Windows. Use it to install a tool, run or fix a script, build or test"
+            " their own shell (bash unless they chose another) on Linux, PowerShell on Windows."
+            " Use it to install a tool, run or fix a script, build or test"
             " a project, use git, or change files in bulk when the user asked for it; to only read"
             " (another app's data, settings, logs) on a Mac, prefer Shell, which can't"
             " change anything. It starts in the user's home folder unless cwd names another. Each"
