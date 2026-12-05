@@ -95,6 +95,31 @@ it("sends a deck's words in a chat of its own and clears the box, staying on Mak
   expect(screen.getByRole("heading", { level: 1, name: "Make" })).toBeVisible();
 });
 
+it("the same make pressed again within 5 s starts nothing more; after that it makes another", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const engine = new FakeEngine();
+  const { user } = await openMake(engine);
+  const submits = () =>
+    engine.requests.flatMap((request) =>
+      request.method === "prompt.submit"
+        ? [request.params as { session_id: string; client_message_id: string }]
+        : [],
+    );
+  const chats = () => new Set(submits().map((each) => each.session_id)).size;
+  const messages = () => new Set(submits().map((each) => each.client_message_id)).size;
+  const tiles = () => document.querySelectorAll("[data-making]").length;
+  await user.type(box(), "the Acme renewal{Enter}");
+  await waitFor(() => expect(said(engine)).toEqual(["the Acme renewal"]));
+
+  await user.type(box(), "the Acme renewal{Enter}");
+  await act(() => vi.advanceTimersByTimeAsync(500));
+  expect([chats(), messages(), tiles()]).toEqual([1, 1, 1]);
+
+  await act(() => vi.advanceTimersByTimeAsync(5_000));
+  await user.type(box(), "the Acme renewal{Enter}");
+  await waitFor(() => expect([chats(), messages(), tiles()]).toEqual([2, 2, 2]));
+});
+
 it("sends a wide picture with its ratio", async () => {
   const engine = new FakeEngine();
   const { user } = await openMake(engine);
