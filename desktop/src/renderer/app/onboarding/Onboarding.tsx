@@ -96,11 +96,17 @@ function OnThisComputer(props: Parameters<typeof LetAtlasIn>[0]) {
   const selfHosted = useQuery(selfHostedQuery());
   const model = useQuery({ ...modelKeyQuery(engine), enabled: selfHosted.data === true });
   const hasAi = !!model.data && model.data.use !== "needs-key";
-  const connectors = useQuery({ ...connectorsQuery(sources), enabled: hasAi && !pastMail });
+  const asksMail = hasAi && !pastMail;
+  const connectors = useQuery({ ...connectorsQuery(sources), enabled: asksMail });
   const step = onboardingStep({
     selfHosted: selfHosted.isPending ? undefined : selfHosted.data === true,
     model: model.isPending ? undefined : (model.data ?? null),
-    connectors: connectors.isPending ? undefined : (connectors.data?.connectors ?? null),
+    // A query never started stays pending, so one onboarding doesn't need reads as failed.
+    connectors: !asksMail
+      ? null
+      : connectors.isPending
+        ? undefined
+        : (connectors.data?.connectors ?? null),
     pastMail,
   });
   switch (step.kind) {

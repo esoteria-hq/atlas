@@ -173,6 +173,16 @@ describe("no Connect your mail and calendar", () => {
     expect(screen.queryByRole("heading", { name: "Connect your mail and calendar" })).toBeNull();
   });
 
+  it("when the engine can't say whether it has an AI, so onboarding goes on to Let Atlas in", async () => {
+    const engine = new FakeEngine();
+    engine.handlers["model_key.get"] = (_params, { refuse }) =>
+      refuse({ code: -32603, message: "The model key couldn't be read." });
+    await onboarding({ engine });
+
+    expect(await heading("Let Atlas in on this Mac.")).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Connect your mail and calendar" })).toBeNull();
+  });
+
   it("on Esoteria's server, which isn't a Self-hosted Atlas", async () => {
     await onboarding({
       builtIn: [],
