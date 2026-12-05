@@ -2,7 +2,8 @@
 
 The app is windows-app-fixture/, built here with the .NET SDK: a window behind every other that
 never activates; `window-text` reads it too (`windows_window_text.py`). Notepad is launched by
-`app-resolve` twice, by the name the Start menu shows and by its executable, and closed each time.
+`app-resolve` twice, by the name the Start menu shows and by its executable, and closed each time;
+Calculator by its launcher, `calc.exe`, then minimized and closed.
 Without the .NET SDK the checks say so and skip the fixture. Posted keys and clicks land after the
 helper answers, so their effects are read back until they show, for up to two seconds.
 """
@@ -10,6 +11,7 @@ helper answers, so their effects are read back until they show, for up to two se
 from __future__ import annotations
 
 import base64
+import ctypes
 import json
 import os
 import queue
@@ -31,6 +33,10 @@ HERE = Path(__file__).resolve().parent
 FIXTURE = HERE / "windows-app-fixture" / "AtlasAppFixture.csproj"
 NOTEPAD = "notepad.exe"
 NOTEPAD_NAME = "Notepad"
+CALCULATOR = "calc.exe"
+CALCULATOR_NAME = "Calculator"
+FRAME_HOST_NAME = "Application Frame Host"
+SW_SHOWMINNOACTIVE = 7
 SETTLE_SECONDS = 2.0
 # How long the freshly built fixture may take to show its window: on GitHub's windows-11-arm image
 # 20261127.230.1 it took longer than REPLY_SECONDS (helpers run 47358351429), as Notepad's first
@@ -147,9 +153,66 @@ def checks(binary: str) -> int:
                 session.foreground = None
             windows_window_text.web_browsers(session, report, lambda: fixture(short_folder=True))
         launch_notepad(session, report)
+        launch_calculator(session, report)
     finally:
         session.close()
     return report.failures
+
+
+def launch_calculator(session: Session, report: Report) -> None:
+    """On Windows 11 `calc.exe` starts the Store app (`CalculatorApp.exe`) and exits, and the
+    window is an ApplicationFrameHost frame holding Calculator's own window until it is
+    minimized. Windows Server's Calculator is `calc.exe` itself, with no frame to check."""
+    found = session.ask({"cmd": "app-resolve", "name": CALCULATOR_NAME})
+    if found.get("error") == "app_not_found":
+        report.skip("app-resolve launches Calculator", "Calculator isn't installed")
+        return
+    if found.get("ok") is True:
+        report.skip("app-resolve launches Calculator", "Calculator is already open")
+        return
+    before = running_pids(session)
+    began = time.monotonic()
+    opened = session.ask({"cmd": "app-resolve", "bundle_id": CALCULATOR, "launch": True})
+    took = {"answer": opened, "seconds": round(time.monotonic() - began, 1)}
+    listed = eventually(
+        lambda: session.ask({"cmd": "app-list"}).get("apps", []),
+        lambda apps: any(a.get("pid") not in before for a in apps),
+    )
+    fresh = {cast(int, a["pid"]): a for a in listed if a.get("pid") not in before}
+    app = cast(dict[str, Any], opened.get("app") or {})
+    report.check(
+        "app-resolve launches an app whose launcher hands it to another process",
+        opened.get("ok") is True
+        and opened.get("launched") is True
+        and app.get("pid") in fresh
+        and app.get("name") == fresh[app["pid"]].get("name") != FRAME_HOST_NAME,
+        {**took, "opened": [a.get("name") for a in fresh.values()]},
+    )
+    stores = [
+        pid
+        for pid, each in fresh.items()
+        if each.get("name") == CALCULATOR_NAME and str(each.get("bundle_id")).lower() != CALCULATOR
+    ]
+    if stores:
+        store = stores[0]
+        window = session.ask({"cmd": "app-screenshot", "pid": store}).get("window", {}).get("id")
+        if isinstance(window, int):
+            ctypes.WinDLL("user32").ShowWindow(ctypes.c_void_p(window), SW_SHOWMINNOACTIVE)
+        # The frame lets go of Calculator's window a moment after it minimizes.
+        minimized = eventually(
+            lambda: session.ask({"cmd": "app-list"}).get("apps", []),
+            lambda apps: any(a.get("name") == FRAME_HOST_NAME for a in apps),
+        )
+        report.check(
+            "app-list names a minimized Store app by its own name, never its frame's host",
+            [(a.get("name"), a.get("hidden")) for a in minimized if a.get("pid") == store]
+            == [(CALCULATOR_NAME, True)]
+            and not any(a.get("name") == FRAME_HOST_NAME for a in minimized),
+            {"minimized": window, "apps": ", ".join(sorted(str(a.get("name")) for a in minimized))},
+        )
+    for pid in fresh:
+        os.kill(pid, signal.SIGTERM)
+    eventually(lambda: running_pids(session), lambda pids: not pids & fresh.keys())
 
 
 def launch_notepad(session: Session, report: Report) -> None:
