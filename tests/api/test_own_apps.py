@@ -4,7 +4,6 @@ it, saving and removing it, and a sign-in through it coming back to the engine o
 import json
 import stat
 from collections.abc import Iterator
-from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qsl, urlsplit
 
@@ -18,6 +17,7 @@ from atlas.api.app import create_app
 from atlas.integrations.providers import Providers, providers_from_config
 from tests.api.rep_client import REP_TOKEN, browser_beside
 from tests.api.rpc import Rpc, RpcError
+from tests.credential_files import files_holding
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.key_file import hold_clients
@@ -138,13 +138,9 @@ def test_saving_an_own_app_offers_google_with_its_client_id_and_never_its_secret
 def test_the_secret_is_kept_readable_by_the_profiles_user_alone(rpc: Rpc) -> None:
     _save(rpc)
 
-    kept = [path for path in paths.credentials_dir().iterdir() if CLIENT_SECRET in _text(path)]
-    assert len(kept) == 1
+    kept = files_holding(paths.atlas_home(), CLIENT_SECRET)
+    assert kept == [paths.own_app("google")]
     assert stat.S_IMODE(kept[0].stat().st_mode) == 0o600
-
-
-def _text(path: Path) -> str:
-    return path.read_text() if path.is_file() else ""
 
 
 def test_an_own_app_with_an_empty_client_id_or_secret_is_refused(rpc: Rpc) -> None:
@@ -216,7 +212,7 @@ def test_removing_the_own_app_takes_google_off_until_another_is_saved(rpc: Rpc) 
     assert (google["offered"], google["own_app"]["client_id"]) == (False, None)
     with pytest.raises(RpcError):
         rpc.call("connection.start", {"provider": "google"})
-    assert not any(CLIENT_SECRET in _text(p) for p in paths.credentials_dir().iterdir())
+    assert not files_holding(paths.atlas_home(), CLIENT_SECRET)
 
 
 def test_saving_again_replaces_the_own_app(rpc: Rpc) -> None:

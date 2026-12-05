@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from atlas import paths
+from atlas.integrations.tokens import read_private
 from tests.api.google_accounts import connect_microsoft
 from tests.api.model_calls import wait_calls
 from tests.api.open_item_cards import an_open_item
@@ -166,7 +167,7 @@ def test_drive_delta_recovers_a_changed_file_with_actual_extracted_content(
 
     account = configured(rpc, browser, fake_microsoft, fake_openai)
     binding_path = paths.credentials_dir() / ("graph-event-" + ROUTE + ".json")
-    binding = json.loads(binding_path.read_text())
+    binding = read_private(binding_path)
     binding.update(product="drive", resource="drives/drive-one/root")
     delta = "https://graph.microsoft.com/v1.0/drives/drive-one/root/delta?token=next"
     fake_microsoft.answer(
@@ -224,7 +225,7 @@ def test_onedrive_notices_in_the_forms_graph_sends_are_accepted(
 ) -> None:
     configured(rpc, browser, fake_microsoft, fake_openai)
     binding_path = paths.credentials_dir() / ("graph-event-" + ROUTE + ".json")
-    binding = json.loads(binding_path.read_text())
+    binding = read_private(binding_path)
     # A personal account: no company tenant.
     binding.update(
         product="drive",
@@ -275,7 +276,7 @@ def test_graph_mail_reads_current_rep_sent_message_without_inventing_a_reply_wai
 
     configured(rpc, browser, fake_microsoft, fake_openai)
     binding_path = paths.credentials_dir() / ("graph-event-" + ROUTE + ".json")
-    binding = json.loads(binding_path.read_text())
+    binding = read_private(binding_path)
     binding.update(product="mail", resource="me/messages", user_id="rep-guid", tenant_id="")
     binding_path.write_text(json.dumps(binding))
     fake_microsoft.mailbox("rep@contoso.com").add(
@@ -338,7 +339,7 @@ def test_graph_mail_push_of_a_message_atlas_sent_is_recorded_without_an_investig
 
     account = configured(rpc, browser, fake_microsoft, fake_openai)
     binding_path = paths.credentials_dir() / ("graph-event-" + ROUTE + ".json")
-    binding = json.loads(binding_path.read_text())
+    binding = read_private(binding_path)
     binding.update(product="mail", resource="me/messages", user_id="rep-guid", tenant_id="")
     binding_path.write_text(json.dumps(binding))
     fake_microsoft.mailbox("rep@contoso.com").add(
@@ -381,7 +382,7 @@ def test_graph_lifecycle_reauthorizes_renews_and_recovers_without_model_noise(
 
     configured(rpc, browser, fake_microsoft, fake_openai)
     binding_path = paths.credentials_dir() / ("graph-event-" + ROUTE + ".json")
-    binding = json.loads(binding_path.read_text())
+    binding = read_private(binding_path)
     binding["expires_at"] = clock().timestamp() + 1000
     fake_microsoft.answer(
         "PATCH",
@@ -684,17 +685,17 @@ def test_a_quiet_subscription_is_renewed_before_it_lapses_without_any_notice(
         {"id": "sub-calendar", "expirationDateTime": (clock() + timedelta(days=6)).isoformat()},
     )
     binding_path = paths.credentials_dir() / ("graph-event-" + ROUTE + ".json")
-    binding = json.loads(binding_path.read_text())
+    binding = read_private(binding_path)
     # Within its last day, with no change and no notice.
     binding["expires_at"] = clock().timestamp() + 3600
     binding_path.write_text(json.dumps(binding))
     deadline = time.monotonic() + HANG_GUARD
-    while json.loads(binding_path.read_text())["expires_at"] <= clock().timestamp() + 5 * 86400:
+    while read_private(binding_path)["expires_at"] <= clock().timestamp() + 5 * 86400:
         assert time.monotonic() < deadline
         time.sleep(0.05)
     assert fake_microsoft.calls("/subscriptions/sub-calendar")
     assert len(fake_microsoft.calls("/me/calendarView/delta")) == reads
-    assert json.loads(binding_path.read_text())["expires_at"] > clock().timestamp() + 5 * 86400
+    assert read_private(binding_path)["expires_at"] > clock().timestamp() + 5 * 86400
 
 
 def test_an_outlook_meeting_already_on_the_calendar_at_connect_wakes_atlas_before_it_starts(

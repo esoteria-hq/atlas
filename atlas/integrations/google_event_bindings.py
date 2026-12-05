@@ -1,12 +1,11 @@
 """Protected Google event bindings select accounts, products and bounded resources."""
 
-import json
 from dataclasses import asdict, dataclass
 from typing import Literal, cast
 from urllib.parse import urlsplit
 
 from atlas import paths
-from atlas.integrations.tokens import write_private
+from atlas.integrations.tokens import read_private, write_private
 from atlas.source_event_route import ROUTE
 
 type Product = Literal["gmail", "calendar", "drive"]
@@ -61,7 +60,7 @@ def load(route: str) -> Binding | None:
     if not ROUTE.fullmatch(route):
         return None
     try:
-        data = json.loads(_path(route).read_text())
+        data = read_private(_path(route))
         binding = Binding(
             data["connection_id"],
             cast(Product, data["product"]),

@@ -4,7 +4,6 @@ one ran out), a workspace that needs reconnecting and connecting it again, and w
 told."""
 
 import base64
-import json
 import logging
 from datetime import timedelta
 from pathlib import Path
@@ -14,6 +13,7 @@ from urllib.parse import parse_qsl, urlsplit
 import pytest
 from fastapi.testclient import TestClient
 
+from atlas.integrations.tokens import read_private
 from tests.api.google_accounts import connect_google
 from tests.api.rpc import Rpc
 from tests.api.slack_chat import connect_slack, run_tool, slack_state
@@ -126,7 +126,7 @@ def test_coming_back_from_slack_connects_the_workspace_as_the_rep(
         "notice": None,
         "connected_by": None,
     }
-    stored = json.loads((isolated_home / "credentials" / f"{connection['id']}.json").read_text())
+    stored = read_private(isolated_home / "credentials" / f"{connection['id']}.json")
     assert (stored["access_token"], stored["refresh_token"]) == (
         "xoxe.xoxp-1-1",
         "xoxe-1-refresh-1",

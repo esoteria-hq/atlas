@@ -3,7 +3,6 @@ own Salesforce user and the org's instance, one connection per org and user, an 
 no API access refused with words that point to the CSV upload, and removing it (Atlas signed out
 at Salesforce first)."""
 
-import json
 from contextlib import closing
 from pathlib import Path
 from urllib.parse import parse_qsl, urlsplit
@@ -12,6 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from atlas.crm_account import CrmAccount
+from atlas.integrations.tokens import read_private
 from atlas.store.connections import list_connections
 from atlas.store.db import connect
 from tests.api.rpc import Rpc
@@ -116,7 +116,7 @@ def test_coming_back_from_salesforce_connects_the_reps_own_user_in_the_orgs_inst
     assert stored.crm == CrmAccount(
         NORTHWIND.id, "Northwind", "https://northwind.my.salesforce.com", MAYA.id
     )
-    tokens = json.loads((isolated_home / "credentials" / f"{connection['id']}.json").read_text())
+    tokens = read_private(isolated_home / "credentials" / f"{connection['id']}.json")
     assert (tokens["access_token"], tokens["refresh_token"]) == (ACCESS_1, "salesforce-refresh-1")
     # Salesforce says no expiry; a session lasts two hours unless the org says otherwise.
     assert tokens["expires_at"] == NOW + 2 * 60 * 60

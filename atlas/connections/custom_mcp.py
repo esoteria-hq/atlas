@@ -9,7 +9,13 @@ from atlas.integrations.custom_mcp import discover, endpoint, server
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.oauth import OAuthError, SignedOut
 from atlas.integrations.providers import Providers
-from atlas.integrations.tokens import Tokens, TokensLock, load_tokens, save_tokens
+from atlas.integrations.tokens import (
+    Tokens,
+    TokensLock,
+    check_sealing,
+    load_tokens,
+    save_tokens,
+)
 from atlas.store import connections, custom_mcp
 from atlas.store.custom_mcp import SavedMcp
 from atlas.store.db import transaction
@@ -69,6 +75,7 @@ async def _refreshed(
             return latest.access_token
         if not latest.refresh_token:
             raise SignedOut("no_refresh_token")
+        check_sealing()
         fresh = await mcp_sign_in.refresh(
             server(saved.url, saved.registration), providers.custom_http, latest, now=now
         )

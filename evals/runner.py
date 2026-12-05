@@ -1,9 +1,11 @@
 """What every Compose eval's run.py shares: which models to run (by default the production model and
-a weaker one, as evals/README.md asks), the token trials to switch on in each case's profile, and
-its report written to the eval's results/."""
+a weaker one, as evals/README.md asks), the token trials to switch on in each case's profile, its
+own Vault key, and its report written to the eval's results/."""
 
 import argparse
+import base64
 import json
+import secrets
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -43,6 +45,12 @@ def trial_switches() -> str:
     if not trials:
         return ""
     return "token_trials:\n" + "".join(f"  {trial}: on\n" for trial in trials)
+
+
+def vault_key() -> str:
+    """A case's profile's own Vault key, which every installed Atlas has: its sign-ins are kept
+    sealed with it, so connecting an app needs one."""
+    return base64.urlsafe_b64encode(secrets.token_bytes(32)).decode()
 
 
 def write_report(here: Path, model: str, results: list[Json]) -> None:

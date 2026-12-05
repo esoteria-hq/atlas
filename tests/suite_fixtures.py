@@ -3,6 +3,7 @@ throwaway ATLAS_HOME holding a copy of the run's migrated database, the shipped 
 suite's model, the process's memories each test starts without, the engine's loops quickened, and
 the fake OpenAI; plus the fake providers (`tests/fakes/provider_fixtures.py`)."""
 
+import base64
 import hashlib
 import json
 import logging
@@ -115,6 +116,15 @@ def isolated_home(
         home.mkdir()
         shutil.copyfile(migrated_database, paths.database())
     return home
+
+
+@pytest.fixture(autouse=True)
+def profile_vault_key(monkeypatch: pytest.MonkeyPatch) -> str:
+    """The profile's Vault key, which every installed Atlas has (`scripts/install.sh`) and which
+    seals the credentials folder's files; a test of an Atlas without one deletes it."""
+    key = base64.urlsafe_b64encode(bytes(range(32))).decode()
+    monkeypatch.setenv("ATLAS_VAULT_KEY", key)
+    return key
 
 
 # The model the suite runs on, whichever the shipped models.yaml configures: the fake Responses API
