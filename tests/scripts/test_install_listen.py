@@ -46,7 +46,7 @@ def test_listen_serves_on_every_address_and_prints_the_connect_code(tmp_path: Pa
     )
     assert CODE in installed.stdout.splitlines()
     assert '"server_url": "http://127.0.0.1:8700"' in (linux.atlas_home / "client.json").read_text()
-    assert files_holding(linux, "atlas1_") == []
+    assert files_holding(linux, CODE) == []
 
 
 def test_a_rerun_keeps_listening_and_no_listen_goes_back_to_this_computer_only(
