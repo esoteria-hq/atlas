@@ -9,6 +9,10 @@ import pytest
 from cloud_computer import tunnel_frames as frames
 
 EXAMPLES: dict[str, Any] = json.loads((Path(__file__).parent / "tunnel_frames.json").read_text())
+_TWINS = (
+    "change tunnel_frames.py and desktop/src/main/mac-route/frames.ts together, and"
+    " tests/tunnel_frames.json with them: both sides pass that file"
+)
 
 
 def _bytes(value: Any) -> bytes:
@@ -53,18 +57,18 @@ def test_the_examples_cover_every_frame_type_and_reason() -> None:
         for example in EXAMPLES["frames"]
         if example["frame"]["type"] == "error"
     }
-    assert types == {"open", "opened", "data", "close", "error", "credit", "ping", "pong"}
-    assert reasons == set(frames.REASONS)
+    assert types == {"open", "opened", "data", "close", "error", "credit", "ping", "pong"}, _TWINS
+    assert reasons == set(frames.REASONS), _TWINS
 
 
 @pytest.mark.parametrize("example", _named("frames"))
 def test_a_frame_encodes_to_its_example_bytes(example: dict[str, Any]) -> None:
-    assert frames.encode(_frame(example["frame"])) == _bytes(example["hex"])
+    assert frames.encode(_frame(example["frame"])) == _bytes(example["hex"]), _TWINS
 
 
 @pytest.mark.parametrize("example", _named("frames"))
 def test_example_bytes_decode_to_their_frame(example: dict[str, Any]) -> None:
-    assert frames.decode(_bytes(example["hex"])) == _frame(example["frame"])
+    assert frames.decode(_bytes(example["hex"])) == _frame(example["frame"]), _TWINS
 
 
 @pytest.mark.parametrize("example", _named("refused"))

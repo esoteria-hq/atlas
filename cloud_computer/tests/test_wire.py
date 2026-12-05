@@ -23,7 +23,10 @@ def test_every_route_answers_and_refuses_with_a_published_schema() -> None:
         for ref in [route["request"], *route["answers"]]
         if ref is not None
     ] + published["refusals"]
-    assert {ref.removeprefix("#/$defs/") for ref in refs} <= set(published["$defs"])
+    assert {ref.removeprefix("#/$defs/") for ref in refs} <= set(published["$defs"]), (
+        "give each route's request and answers a Pydantic model in a contracts module, then run"
+        " `uv run python -m cloud_computer.wire` in cloud_computer/"
+    )
 
 
 def test_each_example_sets_every_field() -> None:
@@ -40,4 +43,9 @@ def test_each_example_sets_every_field() -> None:
                     missing += unset(each, f"{at}.{name}[{index}]")
         return missing
 
-    assert [field for example in EXAMPLES for field in unset(example, type(example).__name__)] == []
+    assert [
+        field for example in EXAMPLES for field in unset(example, type(example).__name__)
+    ] == [], (
+        "set these fields in their example in cloud_computer/wire_examples.py: an example is one"
+        " full answer"
+    )
