@@ -219,6 +219,22 @@ it("adds the routine once from the opened card on the page", async () => {
   );
 });
 
+it("draws no routine tile when the engine refuses Add routine", async () => {
+  const engine = engineWith();
+  engine.work.suggestions = [quiet("deals-gone-cold", "Acme pilot has gone quiet.")];
+  engine.handlers["routine.suggestion_add"] = (_params, { refuse }) =>
+    refuse({ code: -32602, message: "Atlas couldn't add that routine." });
+  const { user } = await open(engine, "Sales");
+  await user.click(
+    await within(main()).findByRole("button", { name: "Acme pilot has gone quiet." }),
+  );
+  await user.click(await within(main()).findByRole("button", { name: "Add routine" }));
+  expect(await screen.findByText(/couldn't add/)).toBeVisible();
+
+  expect(within(main()).queryByRole("region", { name: /^Routines/ })).toBeNull();
+  expect(within(main()).queryByRole("button", { name: /deals-gone-cold/ })).toBeNull();
+});
+
 it("keeps a routine added here on the area's Routines shelf in the next window", async () => {
   vi.stubGlobal("indexedDB", undefined);
   try {
