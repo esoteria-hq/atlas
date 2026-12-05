@@ -1,5 +1,4 @@
-// One Dictate take at a time: the listening press (../listening.ts), then its words typed where
-// the rep was and the outcome reported to the server.
+// One Dictate take at a time: the listening press, then its words typed where the user was.
 import type { Connection } from "../connection";
 import type { TakeOutcome } from "../../contract/generated";
 import {
@@ -54,20 +53,16 @@ export interface TakePorts {
   openVoice: OpenVoice;
   clipboard: ClipboardPort;
   escape: EscapePort;
-  /** The take is over, however it ended: the gesture forgets any latch. */
   onTakeEnded: () => void;
   newTakeId: () => string;
-  /** The gesture taught where it happens (P11). */
   teach?: Teaching;
-  /** Whether the Dictate key's binding shows the bead at key-down (shared/keys.ts beadAtKeyDown):
-   * never on fn. */
+  /** Whether the Dictate key's binding shows the bead at key-down (`beadAtKeyDown`): never on fn. */
   beadAtKeyDown?: () => boolean;
   /** The paste keys the notices name; ⌘V when not given. */
   pasteKey?: PasteKey;
 }
 
-/** Runs one Dictate take at a time from the gesture's actions; the text is typed the moment
- * the rep lets go, with no answer in between. */
+/** Runs one Dictate take at a time; the text is typed the moment the user lets go. */
 export class TakeController {
   private readonly listening: Listening<VoiceTake>;
   private delivery: object | undefined;
@@ -84,7 +79,6 @@ export class TakeController {
         ports.onTakeEnded();
         if (this.recovery.active) ports.escape.arm(() => this.closePressed());
       },
-      // Never dead air: the bead holds, the orb thinking, until the words land (P4).
       released: () => ports.capsule.show({ kind: "working", going: false, line: null }),
       prepared: () => {
         this.recordingConnection = ports.connection();
@@ -123,7 +117,6 @@ export class TakeController {
     });
   }
 
-  /** A take is going: listening, or its text being typed. */
   get busy(): boolean {
     return this.listening.busy || this.recovery.busy;
   }
@@ -142,7 +135,6 @@ export class TakeController {
     this.listening.handle(action);
   }
 
-  /** Drop the take in flight, if any: nothing is typed. Esc, sleep and screen lock land here. */
   cancel(): void {
     this.closePressed();
     this.delivery = undefined;

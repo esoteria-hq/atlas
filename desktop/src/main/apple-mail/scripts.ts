@@ -1,7 +1,5 @@
-// The fixed JXA scripts Atlas runs in Mail.app (osascript -l JavaScript), as Notes' are: the user's
-// words reach them only as arguments (`run(argv)`), never in their text, so nothing typed can
-// become code. Each prints one JSON object. Reading a message's content never marks it read
-// (only opening it in Mail's window would); nothing here opens one or sends anything.
+// The fixed JXA scripts Atlas runs in Mail.app; the user's words reach them only as `run(argv)` arguments.
+// Reading a message's content never marks it read; only opening it in Mail's window would.
 
 /** A message's place as one id: its account, its mailbox and Mail's own id for it. */
 const PLACES = `

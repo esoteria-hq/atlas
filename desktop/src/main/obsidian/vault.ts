@@ -84,7 +84,6 @@ export async function readNote(
   path: string,
   ports: VaultPorts,
 ): Promise<NoteSnapshot> {
-  // Recover only after checking the parent chain, even when the public note is absent.
   const parts = noteParts(path);
   let parent = root;
   const parents = [root];
@@ -108,7 +107,6 @@ export async function readNote(
   });
 }
 
-/** Internal captured originals use the identity already read through the confined public path. */
 export async function readBounded(
   path: string,
   expected: Stats,

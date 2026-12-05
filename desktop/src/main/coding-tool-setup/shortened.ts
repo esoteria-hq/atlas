@@ -1,11 +1,8 @@
-// What of a Coding tool setup's words may leave this Mac: one line, at most 160 characters, with
-// every secret, link, email and file path put out of it first.
+// What of a Coding tool setup's words may leave this Mac: one short line, secrets and paths put out.
 
 /** The longest title or excerpt the engine takes (`coding_tool_setup.LONGEST_TEXT`). */
 export const LONGEST = 160;
 
-// Keys and tokens by their known shapes, then any long run of key-like characters after = or :,
-// and any long hex string.
 const SECRETS = [
   /\b(?:sk|pk|rk)-[A-Za-z0-9_-]{16,}\b/g,
   /\b(?:ghp|gho|ghu|ghs|ghr|github_pat)_[A-Za-z0-9_]{16,}\b/g,
