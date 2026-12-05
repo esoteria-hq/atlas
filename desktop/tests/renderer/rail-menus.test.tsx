@@ -1,5 +1,5 @@
 // The rail gives its room to the chats.
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { McpConnectionView } from "../../src/contract/generated";
 import { atlasWork } from "./fake-atlas-work";
@@ -66,6 +66,16 @@ describe("the Work row", () => {
       expect(await screen.findByRole("heading", { level: 1, name: area })).toBeVisible();
       expect(screen.queryByRole("menu", { name: "Work" })).toBeNull();
     }
+  });
+
+  it("a page picked from it takes focus as it arrives, as from a rail row", async () => {
+    const { user } = await openMainWindow({ engine: new FakeEngine() });
+    await user.click(workRow());
+    await user.click(within(await menu("Work")).getByRole("menuitem", { name: "Sales" }));
+
+    await screen.findByRole("heading", { level: 1, name: "Sales" });
+    const page = document.querySelector("main");
+    await waitFor(() => expect(page?.contains(document.activeElement)).toBe(true));
   });
 
   it("walks by the keyboard: Return opens, arrows move, Return picks, Escape closes", async () => {
