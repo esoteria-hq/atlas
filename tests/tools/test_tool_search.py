@@ -1,6 +1,5 @@
-"""GetDynamicTools, given tool_search's words (its old name's arguments), finds the tool a request
-needs from the request's own words, however the tool's description happens to say it: each query
-here must put the right tool in the first three."""
+"""GetDynamicTools finds the tool a request needs from the request's own words: each query here
+must put the right tool in the first three."""
 
 import json
 import logging
@@ -19,8 +18,6 @@ from tests.api.cloud_computers import name_cloud_computer
 
 
 def _context(toolset: str, keep: Callable[[str], bool] = lambda _: True) -> Iterator[ToolContext]:
-    """A catalog of `toolset`'s tools that `keep`, with everything configured: the cloud computer
-    and the web tools."""
     name_cloud_computer()
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv("TAVILY_API_KEY", "tvly-test")
@@ -38,13 +35,11 @@ def _context(toolset: str, keep: Callable[[str], bool] = lambda _: True) -> Iter
 
 @pytest.fixture
 def chat() -> Iterator[ToolContext]:
-    """A chat run's catalog."""
     yield from _context("chat")
 
 
 @pytest.fixture
 def computer_use() -> Iterator[ToolContext]:
-    """A computerUse Subagent's catalog: the one run that drives the browser."""
     gives = subagent_manifest("computerUse").gives
     yield from _context("child", lambda name: name in gives)
 
@@ -85,7 +80,6 @@ def _top(query: str, context: ToolContext, limit: int = 3) -> list[str]:
         ("look at an app's saved data on my computer", "Shell"),
         ("which apps are installed on my Mac", "Shell"),
         ("check the app's settings and logs", "Shell"),
-        # A PascalCase name counts as its words.
         ("rolodex changes history", "ListRolodexHistory"),
         ("undo a change to a rolodex page", "UpdateRolodex"),
     ],
@@ -152,8 +146,6 @@ def test_each_search_and_call_target_is_logged_for_counting_use(
 def test_a_call_naming_the_mac_namespace_a_tool_moved_out_of_still_reaches_it(
     tool: str, arguments: JsonObject, chat: ToolContext
 ) -> None:
-    # These were in "mac" until "computer" held what any of the user's computers serves; a stored
-    # skill or a model's habit still names "mac".
     call = validate_call({"namespace": "mac", "toolName": tool, "arguments": arguments}, chat)
 
     assert not isinstance(call, str), call

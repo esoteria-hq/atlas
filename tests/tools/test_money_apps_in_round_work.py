@@ -1,7 +1,4 @@
-"""The action decision refuses the user's money apps in a Round's work, its Subagents' included:
-any tool that declares it works through a finance account, whatever its handler does, and the
-cloud computer's browser opening a money app's site. The Round isn't offered a money tool at all
-(docs/adr/2026-11-18-the-round-never-reads-money-apps.md)."""
+"""The action decision refuses the user's money apps in a Round's work, its Subagents' included."""
 
 import json
 import sqlite3
@@ -24,7 +21,6 @@ from tests.tools.test_before_a_call import (
 )
 from tests.tools.test_before_a_call import database as database
 
-# A money tool added later, which reads its app without ever calling `finance.connected`.
 LEDGER = "ReadLedgerForTest"
 BREX_DASHBOARD = "https://dashboard.brex.com/card-transactions"
 

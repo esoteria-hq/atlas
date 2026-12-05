@@ -1,6 +1,4 @@
-"""The sign-in order every sign-in tool tells the model: a value the user sent in chat,
-already signed in, a Vault login, a connected password manager, a mailed code, the Secure Form, and
-Take over last, for what a form can't do; Google and Microsoft through their connection
+"""The sign-in order every sign-in tool tells the model, Take over last
 (docs/specs/2026-10-29-cloud-computer.md, Sign-in order)."""
 
 import base64
@@ -17,7 +15,6 @@ SIGN_IN_TOOLS = (
     "EnterSignInCode",
     "RequestUserForm",
 )
-# Each step of the order as the descriptions name it, first to last.
 STEPS = (
     "a value the user sent in this chat",
     "already signed in",
@@ -45,7 +42,6 @@ def _descriptions() -> dict[str, str]:
 
 
 def test_a_chat_offers_the_vault_login_fill_beside_the_secure_form() -> None:
-    # A chat sends only its 21 always-sent tools; the sign-in tools are in its catalog.
     tools, catalog = assemble_tools("chat")
 
     assert {"ListVaultEntries", "FillVaultLogin", "RequestUserForm"} <= {
@@ -82,9 +78,6 @@ def test_take_over_is_last_and_only_for_what_a_form_cant_do() -> None:
 
 @pytest.mark.parametrize("name", SIGN_IN_TOOLS)
 def test_a_site_of_an_app_atlas_can_connect_is_read_through_its_connection(name: str) -> None:
-    # Live 2026-11-07 a check signed out of GitHub asked the user to Take over; every app Atlas
-    # can connect, not only Google and Microsoft, is read through its connection
-    # (`atlas.tools.connect_first`).
     words = _descriptions()[name]
 
     assert "read through its connection instead, never signed in to in the browser" in words

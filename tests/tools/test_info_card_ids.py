@@ -52,7 +52,6 @@ def _chat(database: sqlite3.Connection, call_id: str) -> ToolContext:
 
 
 def _found(database: sqlite3.Connection) -> list[str]:
-    """The card ids the search gave, one a story."""
     context = _chat(database, "find")
     ids = [
         info_card_ids.headline(
@@ -88,11 +87,8 @@ def test_a_send_lists_at_most_five_cards(database: sqlite3.Connection) -> None:
 @pytest.mark.parametrize(
     "lead",
     [
-        # Three or more of the cards' names.
         "Acme raises $40M Series C, Globex opens a Berlin office and Initech ships its new API.",
-        # A list line naming one.
         "Worth a look:\n- Acme raises $40M Series C",
-        # A card's link.
         "Acme raised (https://news.ycombinator.com/item?id=1).",
     ],
 )
@@ -142,7 +138,6 @@ def test_a_story_with_no_web_page_gets_no_card_and_the_rest_still_do(
 
 
 def _later_turns(database: sqlite3.Connection, count: int) -> None:
-    """`count` more turns of the chat: each the user's message and Atlas's reply."""
     for turn in range(count):
         at = 10.0 + turn
         sessions.add_message(database, "s-1", Message("user", f"And {turn}?"), now=at)

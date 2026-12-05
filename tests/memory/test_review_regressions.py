@@ -17,6 +17,7 @@ from tests.memory.test_archived_memory import BOARD_RULES, NEW_FACT
 
 
 def no_vault(_: list[str]) -> None:
+    """This profile's Vault holds no details."""
     return None
 
 

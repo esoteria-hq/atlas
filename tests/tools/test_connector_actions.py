@@ -1,6 +1,5 @@
 """Every tool that works through one of the user's connections declares its row on its account's
-page, or that it is no action of its own, and what its row says it does agrees with what the code
-checks: a row that only reads is for a tool that changes nothing."""
+page, and its row agrees with what the code checks."""
 
 import pytest
 

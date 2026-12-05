@@ -1,8 +1,5 @@
-"""A card the floor keeps always notifies under the usual rules: `quiet` is neither offered nor
-taken on a call whose card the floor keeps (an access change, a delete, a list put into a
-campaign), and a card the floor keeps that waits in work Atlas brought quietly (a purchase, a send
-to many, a campaign's launch) makes that work ring again, whichever call said quiet and in which
-order (`card_arrival`, `floor.keeps_its_card`; root AGENTS.md, "When a card comes")."""
+"""A card the floor keeps always notifies under the usual rules: `quiet` is never taken on it,
+and it makes quiet work ring again."""
 
 import sqlite3
 import uuid
@@ -56,7 +53,6 @@ def wake_up(database: sqlite3.Connection) -> tuple[str, tasks.Task]:
 def _call(
     database: sqlite3.Connection, session: str, task: tasks.Task, kind: str, payload: JsonObject
 ) -> ToolContext:
-    """A card tool's call in the Wake-up that made a pending card of `kind`."""
     call = uuid.uuid4().hex
     create_card(
         database,
@@ -165,7 +161,6 @@ def test_a_quiet_draft_clear_of_the_floor_stays_quiet(database: sqlite3.Connecti
 
 
 def _subagent(database: sqlite3.Connection, parent: tasks.Task) -> tuple[str, tasks.Task]:
-    """A computerUse Subagent the Wake-up started, in a session of its own."""
     session = uuid.uuid4().hex
     sessions.create_session(database, session, source="job", model="gpt-6-luna", now=NOW)
     message = sessions.add_message(database, session, sessions.Message("user", "Pay"), now=NOW)
@@ -194,8 +189,6 @@ def _waits_in(
     kind: str,
     payload: JsonObject,
 ) -> ToolContext:
-    """The Subagent's call that made a card of `kind`, which waits where the user is, the chat of
-    `session`, still bound to the Subagent (`WaitsInParentChat`, `auto_review_gate._card`)."""
     helper_session, task = helper
     context = _call(database, helper_session, task, kind, payload)
     [card] = approvals.cards_of_call(database, helper_session, context.tool_call_id)
@@ -228,8 +221,6 @@ def test_a_subagents_floor_card_waiting_in_its_parents_chat_makes_its_work_ring(
 def test_a_quiet_result_or_question_is_not_kept_while_a_floor_card_waits_in_its_work(
     database: sqlite3.Connection,
 ) -> None:
-    """PublishResultCard and AskUserQuestion keep how their card arrives themselves
-    (`card_arrival.keep`), here after a Subagent's payment card waits in the parent's chat."""
     session, task = wake_up(database)
     _waits_in(database, session, _subagent(database, task), "browser.send", PAY)
 

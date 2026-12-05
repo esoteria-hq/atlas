@@ -1,7 +1,5 @@
 """Each tool declares, where it registers, whether a call costs credits and whether it makes a
-file. The declarations are checked against the code that charges and publishes, so a new paid
-read or a new file-making tool that isn't marked fails here
-(docs/adr/2026-11-02-live-canvas-sources-only-read.md)."""
+file."""
 
 import functools
 import inspect
@@ -16,20 +14,13 @@ from atlas.integrations.blitz_catalogue import OPERATIONS
 from atlas.tools import declarations
 from atlas.tools.registry import Account, makes_file, needs_of, registered_names, spends_credits
 
-assert atlas.tools  # registers every tool
+assert atlas.tools
 
 CONNECTIONS = Path(__file__).parents[2] / "atlas" / "connections"
-# The connection lines that admit each call as a paid research read (`Reach.research_call`), and
-# the kinds of connection whose tools go through them.
 PAID_LINES = {"apps", "public_x", "reddit", "scrapecreators", "xquik"}
 PAID_KINDS = {"linkedin", "tiktok", "youtube_transcripts", "x_official", "xquik", "reddit"}
-# What a tool's own code does when a call spends: Atlas's own lookups charge a confirmed record,
-# a Clay or Apollo spend waits on its credits card, and a connected app's action that spends its
-# credits proposes the spend.
 SPENDS = re.compile(r"\bcharged\(|kind=\"credits\.spend\"|\bpropose_spend\(")
-# Tavily's web reads reserve their credits for every tool of a module that reads through it.
 TAVILY = "from atlas.integrations.tavily import"
-# Atlas's own lookups share one handler; only the operations with a paid step spend.
 LOOKUPS = frozenset(OPERATIONS)
 PUBLISHES = re.compile(r"published_files\.publish\(|publish_cloud_file\(|publish_pdf_copy\(")
 
@@ -42,7 +33,6 @@ def _handler(name: str) -> object:
 
 
 def _reaches(name: str, pattern: re.Pattern[str]) -> bool:
-    """Whether the tool's handler, or a function of its module it calls (and so on), matches."""
     handler = _handler(name)
     module = inspect.getmodule(handler)
     assert isinstance(module, ModuleType)

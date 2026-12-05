@@ -1,6 +1,5 @@
 """Chat's Take over asks for the connection instead (`atlas.tools.connect_first`) when the page
-the work last acted on is a site of an app the user can connect and hasn't; on a site of no app
-the Screen is still the user's to take."""
+is a site of an app the user can connect and hasn't."""
 
 import json
 from contextlib import closing

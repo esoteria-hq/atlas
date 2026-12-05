@@ -54,12 +54,15 @@ def end(run_id: str, at: float) -> None:
 
 
 def ended_run(session_id: str, at: float) -> str:
+    """A chat's run that ended 5 seconds after `at`."""
     run_id = begun_run(session_id, at)
     end(run_id, at + 5)
     return run_id
 
 
 def pressed(run_id: str, *, final: bool, at: float, status: str = "sent") -> None:
+    """A press of the run's card, kept in its Trace as `card_press_traces` keeps one: `final`
+    unless Atlas can't tell yet whether it went."""
     with closing(connect()) as database:
         traces.card_pressed(
             database,

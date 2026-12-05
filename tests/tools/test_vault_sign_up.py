@@ -1,9 +1,5 @@
-"""A sign-up where the user lets Atlas pick the password, through the chat socket with the scripted
-model: SaveVaultEntry with kind login generates a password that follows the page's password rules,
-saves it as a login and answers with its fill references only, so the password reaches no model
-message, event, log line or file under ATLAS_HOME (Traces included); a password the page
-rejected before the account existed is replaced, and never once the sign-up went through
-(docs/specs/2026-10-29-cloud-computer.md, The Vault)."""
+"""A sign-up where the user lets Atlas pick the password: the password reaches no model message,
+event, log line or file."""
 
 import base64
 import json
@@ -35,8 +31,6 @@ def vault_key(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 def _chat(
     fake_openai: FakeOpenAI, rpc: Rpc, said: str, *calls: tuple[str, Json], session: str = ""
 ) -> tuple[list[Json], list[Json], str]:
-    """A chat run (a new chat unless `session` names one) where the user says `said` and the model
-    makes `calls` in turn: what each tool answered, the events streamed, and the chat."""
     for number, (name, arguments) in enumerate(calls):
         fake_openai.reply(ToolCall(name, arguments, call_id=f"call-{number}"))
     fake_openai.reply("Done.")

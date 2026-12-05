@@ -9,7 +9,6 @@ from atlas import files_computer
 from atlas.tools.registry import STATUS_PHRASES, status_kind
 from atlas.tools.step_words import step_words
 
-# A tool's name: two or more capitalised words run together.
 TOOL_NAME = re.compile(r"[A-Z][a-z]+[A-Z]")
 
 
@@ -32,27 +31,21 @@ def test_kinds_of_work_read_as_the_user_would_say_them() -> None:
     assert phrases_of("SearchRolodex") == ("is looking up who that is",)
     assert phrases_of("Task") == phrases_of("CheckSubagent") == ("is waiting on results",)
     assert phrases_of("Shell") == ("is running a few commands",)
-    # A coding job starting, or any other step with a job, says "Coding".
     assert phrases_of("CodingAgent") == ("is coding",)
     assert phrases_of("ClickElement") == phrases_of("Screenshot") == ("is on its cloud computer",)
     assert "is getting it done" in phrases_of("TodoWrite")
-    # A message, a reaction or Atlas's own line leaves the line as it is.
     assert phrases_of("SendToUser") == phrases_of("ReactToMessage") == ()
 
 
 def test_a_hand_off_to_a_helper_on_the_cloud_computer_reads_as_work_on_it() -> None:
-    # A Task to computerUse reads as work on the cloud computer, as the screen tools do.
     on_it = status_kind("Task", {"subagent_type": "computerUse", "prompt": "Open Acme's pricing"})
     assert on_it is not None and STATUS_PHRASES[on_it] == ("is on its cloud computer",)
     assert on_it == status_kind("ClickElement")
-    # Any other helper still has Atlas waiting on its results.
     other = status_kind("Task", {"subagent_type": "executor", "prompt": "Research Acme"})
     assert other is not None and STATUS_PHRASES[other] == ("is waiting on results",)
 
 
 def test_a_tool_nothing_registered_has_no_kind() -> None:
-    # A connector's own tool runs as RunAppAction and is never registered; the caller shows it
-    # as plain working.
     assert status_kind("notion__search") is None
 
 
@@ -66,7 +59,6 @@ def test_work_on_the_users_mac_names_the_mac_and_commands_name_no_computer() -> 
     assert phrases_of("SearchComputerFiles", {"query": "renewal"}) == ("is working on your Mac",)
     assert phrases_of("ListComputerFolder", {"path": "~/Documents"}) == ("is working on your Mac",)
     assert phrases_of("ListMacApps") == phrases_of("MacReadNotes") == ("is working on your Mac",)
-    # Commands run on a Mac or a Windows PC alike.
     assert (
         phrases_of("RunComputerCommand")
         == phrases_of("CheckComputerCommand")
@@ -75,7 +67,6 @@ def test_work_on_the_users_mac_names_the_mac_and_commands_name_no_computer() -> 
 
 
 def test_obsidian_names_no_computer_as_it_runs_on_a_windows_pc_too() -> None:
-    # On Windows the line read "is working on your Mac".
     obsidian = ("SearchObsidian", "ReadObsidianNote", "EditObsidianNote")
     for name in obsidian:
         kind = status_kind(name, {"machineId": "pc-1", "vault_id": "work"})
@@ -104,7 +95,6 @@ def phrases_of_search(machine_id: str | None = None) -> tuple[str, ...]:
 
 
 def test_a_step_in_an_app_on_the_users_mac_says_mac() -> None:
-    # Commands also runs on a Windows PC, so its step names no Mac.
     assert step_words("ListMacApps", {}).doing == "Checking the apps open on your Mac"
     assert step_words("CheckMacAppPermissions", {}).doing == "Checking what your Mac lets Atlas do"
     assert (

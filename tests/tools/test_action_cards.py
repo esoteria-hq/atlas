@@ -1,8 +1,5 @@
-"""Every tool whose write the user reviews on a `tool.action` card declares how that card reads (a
-plain heading its title asks to do, "Allow Atlas to comment on ENG-412 in Linear?"; labelled
-lines, before → after where it changes something; its yes word), drawn from the exact stored
-call; only a raw Google or Microsoft request keeps the raw request card. A write reviewed on a
-card that declares none fails as it registers."""
+"""Every tool whose write the user reviews on a `tool.action` card declares how that card reads,
+drawn from the exact stored call."""
 
 import ast
 import sqlite3
@@ -22,8 +19,6 @@ from atlas.store.sessions import create_session
 from atlas.tools import action_cards, registry
 
 _TOOLS = Path(registry.__file__).parent
-# Writes reviewed on their own kind of card (a note's addition, a send on a website), never on a
-# tool.action card.
 _OWN_CARDS = frozenset({"MacWriteNotes", "ClickElement"})
 
 
@@ -37,8 +32,6 @@ def _called(function: ast.AST) -> set[str]:
 
 
 def _reaching_review() -> set[str]:
-    """Every tool registered by name whose handler, through its own module's functions, calls
-    `action_review.propose`: a write that reaches a `tool.action` card, however it names it."""
     reaching: set[str] = set()
     for module in _TOOLS.glob("*.py"):
         source = module.read_text()
@@ -250,8 +243,6 @@ def test_an_apps_table_action_named_noun_first_still_leads_with_its_verb() -> No
     assert view.heading == "Allow Atlas to delete lead in Close?"
 
 
-# HubSpot's own actions are named by their API paths; each says what it does in its description,
-# which the card keeps (`apps_api._with_app_tool`).
 _CREATE_CONTACT = (
     "crm_contacts__post-/crm/objects/2026-09/contacts_/crm/objects/2026-09-beta/{objectType}"
 )
@@ -264,7 +255,6 @@ _CREATE_DEAL = "crm_deals__post-/crm/objects/2026-09/0-3_/crm/objects/2026-09-be
 
 
 def _hubspot(action: str, described: str | None) -> ApprovalCard:
-    """HubSpot's `action` held on its card, its description `described` (None: not kept)."""
     tool = {"server": "HubSpot", "name": action, "description": described}
     kept = None if described is None else {"app_tool": tool}
     return card_view(
@@ -286,11 +276,8 @@ def _hubspot(action: str, described: str | None) -> ApprovalCard:
     [
         (_CREATE_CONTACT, "Create a contact", "Allow Atlas to create a contact in HubSpot?"),
         (_LINK_CONTACT, "Create Association", "Allow Atlas to create an association in HubSpot?"),
-        # A description that is only its verb names the kind of record from the action's name.
         (_CREATE_DEAL, "Create", "Allow Atlas to create a deal in HubSpot?"),
-        # A word in capitals keeps them, first or not.
         (_CREATE_DEAL, "GDPR Delete", "Allow Atlas to GDPR delete in HubSpot?"),
-        # A card kept from before its description was never shows the path.
         (_CREATE_CONTACT, None, "Allow Atlas to make changes in HubSpot?"),
     ],
 )
@@ -310,8 +297,6 @@ def test_an_app_action_named_by_its_api_path_titles_its_row_by_its_description()
 
 
 def _custom_action(database: sqlite3.Connection, connection_id: str) -> Card:
-    """A custom connection's action held on its card with nothing of its target kept: only the
-    connection's id in its arguments says where it acts."""
     create_session(database, "session-1", source="chat", model="gpt-6-luna", now=0)
     return approvals.create_card(
         database,

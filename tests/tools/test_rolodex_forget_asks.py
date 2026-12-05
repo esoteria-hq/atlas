@@ -1,6 +1,4 @@
-"""What `UpdateRolodex`'s forget refuses before anything is forgotten: `lines` or `pages` that
-aren't lists of text, and a chat run that Atlas's own words started, where forgetting is not the
-user's ask."""
+"""What `UpdateRolodex`'s forget refuses before anything is forgotten."""
 
 import json
 from contextlib import closing
@@ -72,7 +70,6 @@ def test_lines_or_pages_sent_as_text_are_refused_and_nothing_is_forgotten(
     assert _text("people/priya-shah.md") == PRIYA
     assert _text("people/raj-mehta.md") == RAJ
     assert _text("RULES.md") == rules
-    # No letter of the text was marked forgotten: a page holding them all is still written.
     assert wrote["versions"].keys() == {"people/dana-wu.md"}
 
 
@@ -80,9 +77,6 @@ def test_lines_or_pages_sent_as_text_are_refused_and_nothing_is_forgotten(
 async def test_a_chat_run_atlas_own_words_started_forgets_nothing(
     fake_openai: FakeOpenAI, isolated_home: Path
 ) -> None:
-    """News Atlas carries into the user's chat runs with chat's tools, but its words are someone
-    else's: a forget there is refused as every other page change is, though it quotes what the
-    user said earlier in that chat."""
     write([Change("people/priya-shah.md", PRIYA)], by="atlas", why="reading")
     said = "Remind me on Friday whether to forget the Northwind pilot pricing"
     news = (
@@ -106,13 +100,10 @@ async def test_a_chat_run_atlas_own_words_started_forgets_nothing(
 async def _calls(
     fake_openai: FakeOpenAI, said: str, *calls: tuple[str, Json], from_atlas: bool = False
 ) -> list[Json]:
-    """One run in the user's chat, started by `said` (the user's words, or Atlas's own with
-    `from_atlas`), that makes `calls` in turn: what each tool answered."""
     for i, (name, arguments) in enumerate(calls):
         fake_openai.reply(ToolCall(name, arguments, call_id=f"call-{i}"))
     fake_openai.reply("Done.")
     with closing(connect()) as connection:
-        # The app's preparer: a forget held on its card is checked first as the call would be.
         agent = Agent(
             connection,
             fake_openai.client(),
@@ -150,8 +141,6 @@ def _model() -> LanguageModelConfig:
 def test_a_forgets_answer_says_it_took_only_the_lines_it_took(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # Live 2026-11-16: "Took Brightwater: “domains: [brightwater.example]”; Brightwater: “website:
-    # null”; … and 59 more lines" before the one line holding "expo".
     brightwater = (
         "---\nkind: company\nname: Brightwater\ndomains: [brightwater.example]\nwebsite: null\n"
         "updated: 2026-10-23\n---\n\n# Brightwater\n\n- Met the user at an expo.\n"
@@ -185,7 +174,6 @@ def test_a_forgets_answer_says_it_took_only_the_lines_it_took(
     )
 
     assert "Brightwater: “- Met the user at an expo.”" in took["message"], took
-    # Live 2026-11-16: the index's line was said as “index.md: …”.
     assert "your Rolodex's index: “- [[companies/brightwater]]: met at an expo”" in took["message"]
     assert "index.md" not in took["message"]
 

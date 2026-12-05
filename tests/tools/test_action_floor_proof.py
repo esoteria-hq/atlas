@@ -1,9 +1,4 @@
-"""The real action decision answers as its Lean model does (formal/action_floor), whose proof
-`floorHolds` says no card the floor keeps is passed on to Auto Review whatever the user's settings.
-Each representative card of the model's table is built for real and run through
-`when_a_card_is_made.at_once` under every setting the table lists; the answers must match, and a
-card the table marks kept is never passed on. The table is Lean's own output
-(`scripts/formal.py check action_floor` regenerates and compares it)."""
+"""The real action decision answers as its Lean model does (formal/action_floor, `floorHolds`)."""
 
 import asyncio
 import json
@@ -63,7 +58,6 @@ def _tool(tool: str, arguments: JsonObject, context: JsonObject | None = None) -
 
 
 SHEET = {"spreadsheetId": "s-1"}
-# Each card of the Lean model's `representatives`, as the engine makes it.
 CARDS: dict[str, tuple[str, JsonObject]] = {
     "email to one person": ("email.send", EMAIL),
     "email to eleven people": ("email.send", {**EMAIL, "to": ELEVEN}),
@@ -193,7 +187,6 @@ def database(database_in_memory: sqlite3.Connection) -> sqlite3.Connection:
 
 @pytest.fixture
 def setting(monkeypatch: pytest.MonkeyPatch) -> list[Setting]:
-    """The setting the next decision runs under, read where the code reads each part of it."""
     now: list[Setting] = []
 
     def keeps_cards(*_args: object) -> bool:
@@ -312,8 +305,6 @@ def test_the_real_decision_answers_as_the_lean_model_for_every_card_and_setting(
 
 
 def test_every_card_the_lean_model_keeps_keeps_its_card_for_quiet_too() -> None:
-    """`floor.keeps_its_card`, which no `quiet` hides (`card_arrival`), holds at least every card
-    the proof's floor keeps."""
     missed = [
         name
         for name, (kind, payload) in CARDS.items()

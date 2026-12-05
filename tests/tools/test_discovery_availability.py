@@ -1,5 +1,4 @@
-"""Discovery says a tool is not_connected when nothing the rep connected can serve it, so the model
-tells the rep what to connect instead of calling it to find out."""
+"""Discovery says a tool is not_connected when nothing the user connected can serve it."""
 
 import json
 import re
@@ -22,26 +21,21 @@ from atlas.tools.discovery_tools import get_dynamic_tools
 from atlas.tools.registry import JsonObject, ToolContext, definitions, namespace_of
 from atlas.tools.toolsets import TOOLSETS
 
-# Reaching an account or a Mac: a tool whose module does this needs something connected.
 _REACHES = re.compile(
     r"\b(selected_connection|reach_from|reachable_from|reach_for|reachable|ask_mac)\(|"
     r"devices\.ask\("
 )
-# Tools in those modules that work with nothing connected: what they read or change is Atlas's own.
 _NEED_NOTHING = {
-    "WriteDocument",  # a document Atlas writes; mail or Drive is reached only for a source
-    "CheckDocument",  # a document Atlas published
-    "UpdateCampaign",  # the campaign plans Atlas keeps; a sender or CRM is chosen, not reached
-    "ReadProspectList",  # the prospect lists Atlas kept
-    "EditProspectList",  # keeps rows on those lists, Apollo's or Clay's research alike
-    "ProposeSalesQuote",  # Atlas's own work; a campaign's sending mailbox is checked, not reached
-    # Its `from` copies a file the user sent or Atlas made, which needs no Mac connected.
+    "WriteDocument",
+    "CheckDocument",
+    "UpdateCampaign",
+    "ReadProspectList",
+    "EditProspectList",
+    "ProposeSalesQuote",
     "CopyToCloudComputer",
-    "GetDynamicTools",  # discovery itself, which reads connections to say what's connected
+    "GetDynamicTools",
     "CallDynamicTool",
 }
-# Every registration as it happens, in a fresh interpreter: the tool, the module that registered
-# it (a loop's helper included), and whether it said what it needs.
 _RECORD = """
 import importlib.machinery, json, sys
 seen = {}
@@ -148,17 +142,13 @@ def test_a_mac_tool_with_no_mac_on_the_line_is_not_connected(
     assert availability["macs"] == []
 
 
-class _Line:
-    """A Device's line that nothing in these tests asks."""
+class _Line: ...
 
 
-# What a Mac's Atlas alone does: open or change a file (`OnTheMac("mac_files", macs_only=True)`).
 @pytest.mark.parametrize("name", ["OpenMacFile", "EditMacFiles", "CopyFromCloudComputer"])
 def test_a_mac_only_tool_with_only_the_engines_own_device_on_the_line_is_not_connected(
     name: str, nothing_connected: ToolContext
 ) -> None:
-    # A Self-hosted Linux engine beside a Mac that sleeps: its own Device reads files, but opens
-    # or changes none.
     files_computer.engine_reads_on("linux", beside_a_mac=True)
     devices = cast(Devices, nothing_connected.devices)
     devices.attach(
@@ -239,9 +229,6 @@ def test_a_tool_that_keeps_atlas_own_rows_needs_nothing_connected(
 def test_the_catalog_says_which_files_each_search_reaches_before_its_cut(
     nothing_connected: ToolContext, platform: str | None, computer: str
 ) -> None:
-    # "Search my files" weighed SearchFiles off the catalog's cut descriptions, which never said it
-    # searches Atlas's own files, not the user's Mac (verify-atlas run 2026-12-04-14-13-06-55623).
-    # Off a Mac the warning names the user's computer, and survives the cut too.
     files_computer.engine_reads_on(platform)
     listed = json.loads(get_dynamic_tools({}, replace(nothing_connected, tool_catalog=_catalog())))
     short = {

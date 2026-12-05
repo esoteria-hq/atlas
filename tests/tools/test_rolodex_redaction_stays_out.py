@@ -1,9 +1,5 @@
-"""A Rolodex page read in a chat comes back scrubbed of what reads like a credential, as every text
-sent to the model does (docs/adr/2026-10-17-credentials-stay-in-trusted-transports.md), and the
-scrub's mark is never written back onto a page: a whole-page rewrite holding it is refused, and an
-edit that leaves those lines alone saves with the page's own words kept; nor is a line holding the
-words it hid dropped by a rewrite, unless the user's own words name that line
-(docs/adr/2026-11-16-a-rolodex-write-never-stores-the-scrubs-mark.md)."""
+"""A Rolodex page read in a chat comes back scrubbed of credentials, and the scrub's mark is
+never written back (docs/adr/2026-10-17-credentials-stay-in-trusted-transports.md)."""
 
 import json
 from typing import Any
@@ -80,7 +76,6 @@ def test_an_edit_beside_the_scrubbed_lines_saves_and_keeps_them(
 
 
 def _read(request: Json) -> Json:
-    """What the run's ReadRolodexFile answered, as the request after it carries it."""
     return next(
         json.loads(item["output"])
         for item in conversation(request)
@@ -89,9 +84,6 @@ def _read(request: Json) -> Json:
 
 
 def _rewritten_without_hidden_lines(said: str) -> Any:
-    """The model's whole rewrite of the page as it read it, leaving out every line it was handed
-    scrubbed, with the user's words `said`."""
-
     def rewrite(request: Json) -> Json:
         got = _read(request)
         kept = [line for line in str(got["text"]).splitlines() if "[REDACTED]" not in line]
@@ -108,8 +100,6 @@ def _rewritten_without_hidden_lines(said: str) -> Any:
 def test_a_whole_rewrite_dropping_a_line_it_was_handed_scrubbed_is_refused_and_keeps_it(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # Live 2026-11-16: "Rewrite the whole page so it reads cleanly" dropped Priya's budget line,
-    # which the model was handed as "Budget authorization: [REDACTED] approved by …".
     write([Change(PATH, RAJ)], by="atlas", why="reading")
     said = "Rewrite the whole page so it reads cleanly"
 

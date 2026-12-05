@@ -1,10 +1,5 @@
-"""A document's pages are looked at before Atlas calls it finished, each as the kind of page it is.
-A workbook's pages are its print render, where filters, frozen panes, links and on-screen widths
-don't show, so the look is told never to fail a page for those; Atlas's own question about them
-would otherwise fail every page (seen 2026-10-20: "a print-layout warning remains" on a workbook
-whose controls all held). A Word or PDF page is a printed page, where blank space below the text
-(a last page, or a short one-page brief) is how pages are: failing it sent Atlas rewriting a
-one-page document fourteen times (.scratch/verification-2026-11-03/issues/19-slow-document.md)."""
+"""A document's pages are looked at before Atlas calls it finished, each as the kind of page it
+is."""
 
 import asyncio
 from types import SimpleNamespace
@@ -17,7 +12,6 @@ from atlas.tools.registry import LookFailed, ToolContext
 
 
 def looked(question: str, name: str) -> list[str]:
-    """The questions the look was asked about one rendered page of the file `name`."""
     asked: list[str] = []
 
     async def look_at(_picture: Picture, words: str, **_: object) -> str:
@@ -58,24 +52,16 @@ def test_a_decks_slides_are_asked_their_question_as_slides() -> None:
 
 
 def test_a_decks_slide_is_checked_for_the_defects_a_slide_has() -> None:
-    # The slides executor's "Render and check" list.
     [question] = looked("", "Pitch.pptx")
 
     for defect in ("overflows", "cut off", "contrast", "crowded", "too small", "Click to add text"):
         assert defect in question
-    # A table's header row of empty cells, a blank coloured band over the figures, passed the look
-    # (PR #262's run).
     assert "a table row or header band with no text" in question
-    # Asked to fail "one left mostly empty", the look failed every title slide and every slide
-    # of three bullets, so no deck could pass (run 2026-11-09-13-32-04-8373).
     assert "mostly empty" not in question
     assert "never fail a slide for the space around its text" in question
 
 
 def test_a_slot_kept_for_the_users_picture_is_no_defect() -> None:
-    # The user asked for room for their product photo; the slide's "Product photo" line and its
-    # empty picture slot were failed as template text, so the deck went out Unfinished (PR #262's
-    # third run).
     [question] = looked("", "Pitch.pptx")
 
     assert "kept for the user's picture" in question
@@ -106,8 +92,6 @@ def test_every_slide_is_looked_at_and_each_failing_one_is_named() -> None:
 
 
 def _looked_at(name: str, answers: list[str | Exception]) -> tuple[Generated, int]:
-    """The result of looking at as many pages of `name` as `answers`, each answered in turn (an
-    exception raised), and how many were looked at."""
     told = iter(answers)
     asked = 0
 
@@ -134,8 +118,6 @@ def test_a_look_that_fails_partway_keeps_the_slides_it_already_failed() -> None:
 
 
 def test_a_documents_pages_stop_at_the_first_failed_page() -> None:
-    # Only a deck's fix pass needs every failing page named; a 40-page PDF isn't looked at 40
-    # times once a page failed.
     failed = '{"passed": false, "reason": "The table is cut off."}'
     result, asked = _looked_at("Report.pdf", [failed, failed, failed])
 
@@ -144,8 +126,6 @@ def test_a_documents_pages_stop_at_the_first_failed_page() -> None:
 
 
 def test_a_slide_is_checked_against_its_title_and_alone() -> None:
-    # Recap slide 4 on Comparison ran three lines over its title and passed; a whole-deck question
-    # ("do the slides read as one story?") failed every slide as "only this one slide is visible".
     [question] = looked("Do the slides read as one story?", "Pitch.pptx")
 
     assert "over the title" in question
@@ -153,8 +133,6 @@ def test_a_slide_is_checked_against_its_title_and_alone() -> None:
 
 
 def _asked_about(question: str, slides: int) -> list[str]:
-    """What the look was asked of each slide it looked at, for `question` over a deck of
-    `slides` slides."""
     asked: list[str] = []
 
     async def look_at(_picture: Picture, words: str, **_: object) -> str:
@@ -168,10 +146,6 @@ def _asked_about(question: str, slides: int) -> list[str]:
 
 
 def test_a_question_naming_slides_is_asked_of_those_slides_alone() -> None:
-    # "Is slide 2's chart readable?" failed slides 1 and 3, which have no chart, and the correct
-    # deck went out Unfinished (PR #262's third run); told to pass a slide it wasn't about, the
-    # look still failed slide 1 "The question is about slide 3, but the screenshot shows slide 1"
-    # (this round's run).
     [asked] = _asked_about("Slide 3 only: is the win-rate chart readable?", 4)
     named = _asked_about("Do slides 2-3 and slide 5 read cleanly?", 6)
 
@@ -206,16 +180,12 @@ def test_a_storyboards_slides_are_never_failed_for_their_plan_text() -> None:
 
 
 def test_a_picture_in_its_slot_is_the_slides_own() -> None:
-    # A slide now holds the user's photo in its picture placeholder: a look that took the picture
-    # for a defect would leave every pictured deck Unfinished.
     [question] = looked("", "Pitch.pptx")
 
     assert "A picture filling its frame is the slide's own picture" in question
 
 
 def _checked_deck(slide_text: list[str], *, storyboard: bool = False) -> Verification:
-    """A deck's checks after its every slide's look passed, its slides reading `slide_text`."""
-
     async def look_at(_picture: Picture, _words: str, **_: object) -> str:
         return '{"passed": true, "reason": "Fine."}'
 
@@ -231,8 +201,6 @@ def _checked_deck(slide_text: list[str], *, storyboard: bool = False) -> Verific
 
 
 def test_a_finished_decks_bracketed_placeholder_text_fails_it_naming_each_slide() -> None:
-    # PR #276's real-app run: the last slide kept "[quantities]" and its look passed it, though an
-    # earlier look had failed that slide for it.
     checks = _checked_deck(
         [
             "Order for Acme",

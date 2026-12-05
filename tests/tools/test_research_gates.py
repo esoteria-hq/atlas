@@ -1,7 +1,5 @@
-"""Each public research tool stays gated on its source by name, never by a name's prefix: a
-Profile switch for Hacker News and Polymarket, the user's connection (with its ScrapeCreators
-product on) for the rest, rechecked at each provider request. Atlas's own paid lookups stay
-withheld from a Subagent outside a paid quote the same way."""
+"""Each public research tool stays gated on its source by name, never by a name's prefix,
+rechecked at each provider request."""
 
 import sqlite3
 from collections.abc import Iterator
@@ -18,9 +16,7 @@ from atlas.tools.registry import ToolContext, namespace_of, registered_names
 from atlas.tools.research_and_lookups import ATLAS_LOOKUPS, RESEARCH_SOURCES
 from atlas.tools.research_authority import check_dispatch
 
-# The research namespace's tools that read no gated source: the user's own feeds and the web.
 _UNGATED = frozenset({"ReadFeed", "WebSearch", "WebFetch"})
-# The connection each connected source's tools reach, and the product it must have switched on.
 _REACHED = {
     "youtube": ("youtube", None),
     "youtube_transcripts": ("scrapecreators", "youtube_transcripts"),

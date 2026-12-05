@@ -35,6 +35,8 @@ def fake_langfuse(monkeypatch: pytest.MonkeyPatch) -> FakeLangfuse:
 
 
 def side_call(fake_openai: FakeOpenAI, said: str = "Suggest a page for Acme") -> float:
+    """One side call as the API makes it: through its transport, outside any run, its usage
+    recorded under its kind. Returns when it was made."""
     fake_openai.reply("Acme's renewal page.")
 
     async def ask() -> None:

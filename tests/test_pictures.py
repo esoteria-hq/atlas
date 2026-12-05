@@ -17,6 +17,7 @@ RED = (200, 30, 30)
 
 
 def saved(kind: str, size: tuple[int, int], mode: str = "RGB", **options: object) -> bytes:
+    """A picture of `size` in one colour, saved as `kind` (a Pillow format name)."""
     colour = {"RGBA": (*RED, 128), "L": 90, "I;16": 30_000, "1": 1}.get(mode, RED)
     out = io.BytesIO()
     Image.new(mode, size, colour).save(out, kind, **options)
@@ -25,6 +26,8 @@ def saved(kind: str, size: tuple[int, int], mode: str = "RGB", **options: object
 
 @cache
 def iphone_photo() -> bytes:
+    """A portrait photo as an iPhone saves it: HEIC, 1536 by 2560. Encoding HEIC is slow, so
+    once."""
     out = io.BytesIO()
     photo = pillow_heif.from_pillow(Image.new("RGB", (1536, 2560), RED))
     photo.save(out, quality=10)  # pyright: ignore[reportUnknownMemberType] - Pillow leaves save's options untyped

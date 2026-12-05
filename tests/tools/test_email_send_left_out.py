@@ -1,6 +1,5 @@
 """Left out on their Rolodex page keeps someone out of every draft: an email to them is refused
-before any card or draft, saying who left them out (the user, or they asked not to be written to)
-and why, driven through the chat WebSocket with the scripted model."""
+before any card or draft, saying who and why."""
 
 import json
 from typing import Any
@@ -31,8 +30,6 @@ def connected(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> str:
 
 
 def draft(fake_openai: FakeOpenAI, rpc: Rpc, tool: str) -> tuple[Json, list[Json]]:
-    """A chat run in which the model calls `tool` once to Priya, copying Dan: what the tool
-    answered the model, and the run's events."""
     fake_openai.reply(ToolCall(tool, TO_PRIYA, call_id="call-1"))
     fake_openai.reply("I couldn't.")
     session_id = rpc.call("session.create")["session_id"]

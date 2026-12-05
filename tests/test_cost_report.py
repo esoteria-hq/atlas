@@ -269,6 +269,8 @@ def test_paid_web_research_is_its_own_line_beside_the_model(
 def researched(
     database: sqlite3.Connection, running: runs.Running, task_id: str | None, units: int
 ) -> None:
+    """One paid web research call made inside `running`, the way every research call is charged:
+    reserved under the run's task, recorded, then settled at its units."""
     price = research_charges.UnitPrice(date(2026, 10, 1), 0.008)
     scope = allowances.execution_allowance.set(allowances.ExecutionAllowance(database, task_id))
     run = runs.current.set(running)
