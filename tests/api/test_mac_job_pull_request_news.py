@@ -1,9 +1,10 @@
 """GitHub's news of a coding job's pull request on the user's Mac whose Repository the user never
 picked, so no webhook brings it: the engine asks the Mac every few minutes, and the Mac reads the
-pull request with the user's own `gh` (`coding.pull_request`). What is there at the first read is
-taken as already seen; a comment, review, comment on a line or failed check after it wakes the
-job's chat, which follows the same job up on the Mac, once. A pull request in a picked Repository
-is left to the webhook, and a merged or closed one is read no more."""
+pull request with the user's own `gh` (`coding.pull_request`). What the first read finds from
+before the job ended, or with no time, is taken as already seen; a comment, review, comment on a
+line or failed check after that wakes the job's chat, which follows the same job up on the Mac,
+once. A pull request in a picked Repository is left to the webhook, and a merged or closed one is
+read no more."""
 
 import json
 from collections.abc import Sequence
@@ -79,18 +80,31 @@ def read(job_id: str, items: Sequence[Json], state: str = "open") -> Json:
     return {"job_id": job_id, "state": state, "items": list(items)}
 
 
-def _done_in_billing(
+def _ended_in_billing(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI, mac: FakeMac
 ) -> tuple[str, str]:
     """A job in the user's billing project launched in a chat and done, its pull request opened
-    by the user's `gh`; then the engine's first read of it, answered with `BEFORE`."""
+    by the user's `gh`; the engine's first read of it is still to answer (`_first_read`)."""
     session, job_id, _start = launched_always(client, rpc, fake_openai, mac, IN_BILLING)
     fake_openai.reply("The billing fix is done on your Mac; here's the pull request.")
     ended(mac, done(job_id, pr_url=BILLING_PR))
     rpc.events_until_complete(session_id=session)
+    return session, job_id
+
+
+def _first_read(mac: FakeMac, job_id: str, items: Sequence[Json]) -> None:
     first = mac.next_ask()
     assert (first["method"], first["params"]) == ("coding.pull_request", {"job_id": job_id})
-    mac.answer(first, read(job_id, BEFORE))
+    mac.answer(first, read(job_id, items))
+
+
+def _done_in_billing(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI, mac: FakeMac
+) -> tuple[str, str]:
+    """A job in the user's billing project done (`_ended_in_billing`), the engine's first read of
+    its pull request answered with `BEFORE`, whose items carry no time."""
+    session, job_id = _ended_in_billing(client, rpc, fake_openai, mac)
+    _first_read(mac, job_id, BEFORE)
     return session, job_id
 
 
@@ -231,3 +245,35 @@ def test_a_merged_pull_request_shows_on_the_jobs_card_and_is_read_no_more(
 
         clock.now += LATER * 12
         assert mac.asks_nothing_for(engine_work.PASS_EVERY * 6), mac.strays
+
+
+def test_a_check_that_failed_after_the_job_ended_wakes_its_chat_from_the_first_read(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
+) -> None:
+    # CI often fails in the minutes before the engine first reads the pull request.
+    reply = "The test check failed right away; I sent the fix to the job on your Mac."
+    with mac_on_the_line(client, "mac_commands") as mac:
+        session, job_id = _ended_in_billing(client, rpc, fake_openai, mac)
+        ended_at = clock.now
+        _script_follow_up(fake_openai, job_id, reply)
+        _first_read(mac, job_id, [{**FAILED, "at": (ended_at + timedelta(minutes=1)).isoformat()}])
+        _followed_up(mac, rpc, session, job_id)
+
+    note = _note_with(fake_openai, "check “test” ended failure")
+    assert "CI failed on ccccccc" in note and "esoteria/billing#4" in note
+
+
+def test_a_comment_from_before_the_job_ended_wakes_nothing_at_the_first_read(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
+) -> None:
+    with mac_on_the_line(client, "mac_commands") as mac:
+        session, job_id = _ended_in_billing(client, rpc, fake_openai, mac)
+        before = rpc.call("task.list", {"session_id": session})["tasks"]
+        asked = len(fake_openai.requests)
+        earlier = (clock.now - timedelta(hours=1)).isoformat()
+        _first_read(mac, job_id, [{**ASKED, "at": earlier}])
+
+        assert mac.asks_nothing_for(engine_work.PASS_EVERY * 6), mac.strays
+    assert rpc.call("task.list", {"session_id": session})["tasks"] == before
+    assert len(fake_openai.requests) == asked
+    assert _sent(fake_openai, "Please add a test for the empty cart.") == 0
