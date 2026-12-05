@@ -1,5 +1,5 @@
 // Settings › What Atlas brings you.
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { FakeSettings } from "./fake-settings";
@@ -85,6 +85,41 @@ describe("Settings › What Atlas brings you", () => {
       { method: "bringing.set_level", params: { level: "quiet" } },
     ]);
     expect(keysOf(engine, "bringing.set_level")).toHaveLength(1);
+  });
+
+  it("takes one change at a time: a press while a change lands does nothing", async () => {
+    const engine = seeded();
+    const setLevel = engine.handlers["bringing.set_level"];
+    let land = () => {};
+    engine.handlers["bringing.set_level"] = (params, exchange) => {
+      land = () => setLevel(params, exchange);
+    };
+    const { user, section } = await openBringing(engine);
+    const quiet = within(section).getByRole("radio", { name: /^Quiet/ });
+    const eager = within(section).getByRole("radio", { name: /^Eager/ });
+    const removeCheck = within(part(section, "What Atlas watches for you")).getByRole("button", {
+      name: "Remove Watch for any charge over $100",
+    });
+    const sent = () =>
+      engine.requests.filter(
+        (request) => request.method.startsWith("bringing.") && request.method !== "bringing.read",
+      ).length;
+
+    await user.click(quiet);
+    await waitFor(() => expect(sent()).toBe(1));
+    await user.click(eager);
+    await user.click(removeCheck);
+    expect(sent()).toBe(1);
+
+    act(() => land());
+    await waitFor(() => expect(quiet).toHaveAttribute("aria-checked", "true"));
+    await user.click(removeCheck);
+    await waitFor(() =>
+      expect(engine.bringing.changes.map((change) => change.method)).toEqual([
+        "bringing.set_level",
+        "bringing.remove_check",
+      ]),
+    );
   });
 
   it("saves the hours and the number together", async () => {
