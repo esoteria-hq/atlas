@@ -34,7 +34,7 @@ import { hasSandboxExec } from "../mac-commands/run";
 import { jobBoxProfile } from "../coding-jobs/box";
 import { CODING_JOBS_FOLDER, macCodingJobs } from "../coding-jobs/jobs";
 import { codingSkillsFolder } from "../coding-jobs/skills";
-import { installedOpenCode } from "../coding-jobs/opencode-install";
+import { installedOpenCode, thisMachine } from "../coding-jobs/opencode-install";
 import {
   computerName,
   helloOf,
@@ -121,7 +121,7 @@ export async function startDeviceLine({
           openCode: () =>
             installedOpenCode({
               folder: openCodeFolder,
-              arch: process.arch,
+              machine: thisMachine(),
               fetch: async (url) => new Uint8Array(await (await net.fetch(url)).arrayBuffer()),
               untar,
             }),
