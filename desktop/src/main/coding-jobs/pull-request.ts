@@ -2,9 +2,13 @@
 // (`coding.pull_request`), for the engine to tell the job's run what happened there when no webhook
 // brings it (a Repository the user didn't pick for Atlas): its state, its comments, submitted
 // reviews, comments on lines and failed checks on its head commit, each with the id GitHub keeps
-// for it (a check's: its name and that commit), oldest first, as plain words with no sign-in in
-// them. Two of the user's GitHub requests: `gh pr view`, and `gh api` for the comments on lines,
-// which the view doesn't carry.
+// for it (a check's: its name and that commit) and GitHub's time for it, oldest first, as plain
+// words with no sign-in in them. Two of the user's GitHub requests: `gh pr view`, and `gh api` for
+// the comments on lines, which the view doesn't carry. gh runs in a fresh empty folder of the
+// app's own, removed after, never in the job's folder, whose files the job's coding agent wrote
+// (a `.git` or gh config there must not steer the user's gh).
+import { mkdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import type {
   CodingPullRequestResult,
   FailedCheckConclusion,
@@ -42,22 +46,40 @@ interface Dated {
   at: string;
 }
 
-/** The pull request at `url` as the user's gh reads it now. Refuses (`DeviceRefused`) as
- * `not_found` a job with no pull request on GitHub, and as `failed` while gh can't read it. */
+/** The pull request at `url` as the user's gh reads it now, gh running in a fresh folder under
+ * `pushes` (the app's own place for a job's pushes). Refuses (`DeviceRefused`) as `not_found` a
+ * job with no pull request on GitHub, and as `failed` while gh can't read it. */
 export async function readPullRequest(
   run: Run,
   jobId: string,
   url: string | null | undefined,
-  cwd: string,
+  pushes: string,
 ): Promise<CodingPullRequestResult> {
   const found = url ? PULL_REQUEST.exec(url) : null;
   if (!url || !found)
     throw new DeviceRefused("not_found", "This coding job opened no pull request.");
+  const cwd = join(pushes, `${jobId}-read`);
+  rmSync(cwd, { recursive: true, force: true });
+  mkdirSync(cwd, { recursive: true, mode: 0o700 });
+  try {
+    return await read(run, jobId, url, `${found[1]}/pulls/${found[2]}`, cwd);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+}
+
+async function read(
+  run: Run,
+  jobId: string,
+  url: string,
+  pull: string,
+  cwd: string,
+): Promise<CodingPullRequestResult> {
   const viewed = await run(`gh pr view ${quoted(url)} --json ${VIEWED}`, cwd);
   const view = viewed.code === 0 ? readJson(viewed.output) : undefined;
   if (!isRecord(view)) throw unread(viewed.output);
   const lines = await run(
-    `gh api --paginate repos/${found[1]}/pulls/${found[2]}/comments --jq ${quoted(`.[] | ${REVIEW_COMMENT}`)}`,
+    `gh api --paginate repos/${pull}/comments --jq ${quoted(`.[] | ${REVIEW_COMMENT}`)}`,
     cwd,
   );
   if (lines.code !== 0) throw unread(lines.output);
@@ -95,7 +117,7 @@ function comment(said: Record<string, unknown>): Dated[] {
     body: text(said.body),
     url: link(said.url),
   };
-  return [{ item, at: text(said.createdAt) }];
+  return dated(item, text(said.createdAt));
 }
 
 function review(said: Record<string, unknown>): Dated[] {
@@ -109,7 +131,7 @@ function review(said: Record<string, unknown>): Dated[] {
     body: text(said.body),
     url: link(said.url),
   };
-  return [{ item, at: text(said.submittedAt) }];
+  return dated(item, text(said.submittedAt));
 }
 
 function reviewComment(said: Record<string, unknown>): Dated[] {
@@ -124,7 +146,7 @@ function reviewComment(said: Record<string, unknown>): Dated[] {
     body: text(said.body),
     url: link(said.html_url),
   };
-  return [{ item, at: text(said.created_at) }];
+  return dated(item, text(said.created_at));
 }
 
 /** A check run, or a commit status, that failed on the head commit. */
@@ -141,7 +163,12 @@ function failedCheck(said: Record<string, unknown>, head: string): Dated[] {
     head_sha: head,
     url: link(said.__typename === "StatusContext" ? said.targetUrl : said.detailsUrl),
   };
-  return [{ item, at: text(said.completedAt) || text(said.startedAt) }];
+  return dated(item, text(said.completedAt) || text(said.startedAt));
+}
+
+/** The item with GitHub's time on it (null when GitHub gave none), and that time for the order. */
+function dated(item: PullRequestItem, at: string): Dated[] {
+  return [{ item: { ...item, at: at || null }, at }];
 }
 
 function records(value: unknown): Record<string, unknown>[] {

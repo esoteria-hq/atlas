@@ -757,7 +757,7 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
         return { job_id, removed };
       },
       "coding.pull_request": async ({ job_id }) =>
-        readPullRequest(run, job_id, found(job_id).pr_url, folderOf(job_id)),
+        readPullRequest(run, job_id, found(job_id).pr_url, pushes),
     },
     tellAgain: () => {
       if (!existsSync(root)) return;
