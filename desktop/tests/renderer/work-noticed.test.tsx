@@ -74,15 +74,52 @@ it("draws nothing at all with nothing noticed and no answer about what to bring"
   expect(main().textContent).not.toContain("Atlas noticed");
 });
 
-it("keeps Tune reachable with nothing noticed: its label and key, no tiles", async () => {
-  const { user } = await open(engineWith(), "Marketing");
+/** Tune, beside the page's title: in the page's head, never in a section below the box. */
+const tuneKey = async () => {
   const tune = await within(main()).findByRole("button", { name: "Tune" });
-  expect(within(noticed() ?? main()).getByRole("heading").textContent).toBe("Atlas noticed");
-  expect(tiles()).toHaveLength(0);
+  const title = within(main()).getByRole("heading", { level: 1 });
+  expect(tune.parentElement?.parentElement).toBe(title.parentElement?.parentElement);
+  return tune;
+};
+
+it("keeps Tune reachable with nothing noticed, beside the title, with no empty Atlas noticed", async () => {
+  const { user } = await open(engineWith(), "Marketing");
+  const tune = await tuneKey();
+  expect(noticed()).toBeNull();
+  expect(main().textContent).not.toContain("Atlas noticed");
   await user.click(tune);
-  expect(
+  const field = within(main()).getByRole("textbox", { name: "Tell Atlas what to bring you here" });
+  expect(field).toHaveValue("");
+  // Its card opens where Atlas noticed stands, at the head of the area's work.
+  expect(field.closest("[data-area-work]")).not.toBeNull();
+});
+
+it("reaches Tune by keyboard: Return opens its card, Escape closes it and gives Tune focus back", async () => {
+  const { user } = await open(engineWith(), "Marketing");
+  const tune = await tuneKey();
+  tune.focus();
+  await user.keyboard("{Enter}");
+  expect(tune).toHaveAttribute("aria-expanded", "true");
+  await user.click(
     within(main()).getByRole("textbox", { name: "Tell Atlas what to bring you here" }),
-  ).toHaveValue("");
+  );
+  // The first Escape leaves the field, the next closes the card.
+  await user.keyboard("{Escape}{Escape}");
+  await waitFor(() =>
+    expect(
+      within(main()).queryByRole("textbox", { name: "Tell Atlas what to bring you here" }),
+    ).toBeNull(),
+  );
+  await waitFor(() => expect(tune).toHaveFocus());
+});
+
+it("keeps Tune beside the title when Atlas noticed something, and out of its heading", async () => {
+  const engine = engineWith();
+  engine.work.suggestions = [quiet("deals-gone-cold", "Acme pilot has gone quiet.")];
+  await open(engine, "Sales");
+  await within(main()).findByRole("button", { name: "Acme pilot has gone quiet." });
+  await tuneKey();
+  expect(within(must(noticed())).queryByRole("button", { name: "Tune" })).toBeNull();
 });
 
 it("saves what to bring here as the area's check, and shows it when Tune opens again", async () => {

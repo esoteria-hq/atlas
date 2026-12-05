@@ -90,8 +90,10 @@ function stuck(engine: FakeEngine, ids: readonly string[]) {
 it("on day one says it has nothing yet, holds focus in the box and shows Start something", async () => {
   await open(engineWith(), "Sales");
   expect(await within(main()).findByText("Atlas has nothing to show here yet.")).toBeVisible();
-  // Atlas noticed is drawn with nothing noticed only to hold Tune.
-  await waitFor(() => expect(labels()).toEqual(["Atlas noticed", "Start something"]));
+  // With nothing noticed there is no Atlas noticed to head: Tune stands beside the title.
+  await within(main()).findByRole("button", { name: "Tune" });
+  await waitFor(() => expect(labels()).toEqual(["Start something"]));
+  expect(main().textContent).not.toContain("Atlas noticed");
   await waitFor(() => expect(document.activeElement).toBe(box()));
   expect(box()).toHaveAttribute("placeholder", "Ask about a deal, a buyer or who to reach");
   // The box's keycaps are the page's one invitation: no example sentence beside them (A-R3).
