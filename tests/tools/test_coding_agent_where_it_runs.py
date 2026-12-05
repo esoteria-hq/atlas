@@ -39,7 +39,7 @@ def test_dump_says_nothing_of_reading_that_holds_only_on_the_cloud_computer() ->
 
 
 def test_a_new_project_on_a_mac_is_told_as_staying_unpublished() -> None:
-    stays = "A new_repo job on a Mac stays in its folder there, with nothing to publish"
+    stays = "Atlas can't publish a new_repo job's project on a Mac"
 
     assert stays in _action("launch")
     assert stays in _action("publish_repository")
@@ -54,7 +54,7 @@ def test_the_chat_asks_only_a_new_projects_name_and_knows_one_on_a_mac_isnt_publ
     )
 
     assert "private or public" not in publish
-    assert "A new_repo job on a Mac stays in its folder there, with nothing to publish" in publish
+    assert "Atlas can't publish a new_repo job's project on a Mac" in publish
 
 
 def test_a_file_from_the_chat_is_said_to_be_copied_where_the_job_runs() -> None:
