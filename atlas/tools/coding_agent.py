@@ -8,10 +8,10 @@ config.yaml switches each on (`_schema`, built when a session pins its tools).
 (`store.coding_jobs`, read by `api.coding_job_notices`) and is woken with how it ended in its Task
 note (`harness.coding_job_news`). `list` answers the jobs this chat launched (in a routine's run,
 every run of the routine; `coding_job_reads`), `get` one job's state, `dump` writes its full
-transcript to a file on the cloud computer, `reply` sends it more work (the replying run then waits
+transcript to a file where it runs, `reply` sends it more work (the replying run then waits
 on it as after a launch, taking over an ended job an earlier task launched), `cancel` ends one
 (`coding_job_asks`); a launch and a reply hand over images and files, a file the user sent in the
-chat copied onto the cloud computer first (`coding_attachments`). Only the main agent has it: chat,
+chat copied where the job runs first (`coding_attachments`). Only the main agent has it: chat,
 a routine's run, a Wake-up and the Coordinator (`toolsets`); no Subagent type does
 (`subagent_types`). A launch and a reply are Auto Reviewed as they run, more strictly when nobody
 asked for the work."""
@@ -101,6 +101,13 @@ def _launch_said(own: Own) -> str:
     )
 
 
+# A new project on a Mac stays in its folder: publish_repository is the cloud computer's alone.
+_STAYS_ON_A_MAC = (
+    " Atlas can't publish a new_repo job's project on a Mac: it stays in its folder there (its"
+    " card's Open shows it), where the user can publish it with"
+    " `gh repo create --private --source . --push`."
+)
+
 _LAUNCH = (
     "start a new coding job. Requires prompt and one of: repo (a GitHub Repository the user picked"
     " for Atlas, as owner/name; repositories lists them), folder (a Project folder on a"
@@ -120,7 +127,9 @@ _LAUNCH = (
     ' from scratch" when the user has not named an existing repo; do not ask for or invent a repo'
     " in that case. A new_repo job starts in a new project of its own, not on GitHub, until the"
     " user picks its name in a question card and you publish_repository; it is made private."
-    " Hand off the problem, not a guessed fix: the symptoms, how to reproduce them, the context and"
+    + _STAYS_ON_A_MAC
+    + " Hand off the problem, not a guessed fix:"
+    " the symptoms, how to reproduce them, the context and"
     " limits, and how to tell it's done. Optional title (used verbatim as the job's title instead"
     " of the start of the prompt).{model} secret_names: names of the user's saved secrets to set"
     " as environment variables for all its runs (names only, never values; a GitHub token never"
@@ -130,8 +139,8 @@ _LAUNCH = (
     " opened with the user's GitHub sign-in there; it is approved once at launch by the Execution"
     " setting there (one card for the whole job under Ask every time). With no cloud computer,"
     " jobs run on a Mac of the user's. A Mac asleep, Atlas closed on it, or a Windows PC can't"
-    " take it: say so"
-    " and offer the cloud computer. Returns the job's id at once. You're woken automatically when"
+    " take it: its launch fails saying so and what the user can have instead. Returns the job's"
+    " id at once. You're woken automatically when"
     " the job ends, with its state, branch, change counts, commits, summary and pull request (or"
     " why nothing was pushed), the screenshots and recordings it saved (attach those that show the"
     " user its work; its card shows them too), any question it ended on for the user, and the path"
@@ -196,13 +205,11 @@ _ACTIONS: dict[str, Action] = {
     ),
     "dump": Action(
         coding_job_asks.dump,
-        "write the job's FULL transcript (job_id) to a file where it runs, then read it with Read"
-        " or search it with SearchFiles (never Shell: commands in a job's folder are refused)."
-        " Returns the exact path and size, not the contents. JSONL, one message per line (its"
-        " words, reasoning, and each tool it ran with what it was given and what came back); the"
-        " final report is the last line, so Read it with a negative offset. Works mid-job (so"
-        " far) and when it has ended. Use this instead of a reply asking the job to summarize. A"
-        " job that ended has its transcript written already, at the path its end names.",
+        "write the job's FULL transcript (job_id) to a file where it runs (never Shell: commands"
+        " in a job's folder are refused). Returns the exact path and size, not the contents, and"
+        " how to read it there. Works mid-job (so far) and when it has ended. Use this instead of"
+        " a reply asking the job to summarize. A job that ended has its transcript written"
+        " already, at the path its end names.",
     ),
     "watch": Action(
         coding_job_upkeep.watch,
@@ -258,15 +265,17 @@ _ACTIONS: dict[str, Action] = {
         "make a new project's repository (a new_repo job's, job_id) on the user's GitHub and"
         " push its work: repo_name and visibility private (never public: the user makes it"
         " public on GitHub), only after the user picked its name in a question card, with"
-        " confirm: true. Never call it before their answer, and never twice for one job.",
+        " confirm: true. Never call it before their answer, and never twice for one job."
+        + _STAYS_ON_A_MAC,
     ),
     "choose": Action(choose, _choose_said, only_for=USERS),
     "sign_in": Action(
         sign_in,
-        "sign the user's Codex in on the cloud computer (agent codex), once: when a Codex job"
-        " failed for want of a sign-in, or the user asks. Returns a link and a one-time code for"
-        " the user to open on any device: show them both in a short message. You're told when"
-        " the sign-in ends; then launch the job again.",
+        "sign the user's Codex in on the cloud computer (agent codex), once: when a Codex job on"
+        " the cloud computer failed for want of a sign-in, or the user asks. Codex on a Mac works"
+        " under the user's sign-in there, which this doesn't change. Returns a link and a"
+        " one-time code for the user to open on any device: show them both in a short message."
+        " You're told when the sign-in ends; then launch the job again.",
         only_for=("codex",),
     ),
 }
@@ -288,7 +297,7 @@ _AND_MORE = (
     " archives, or recordings to save into its repository in files. Both take files on the"
     " cloud computer (absolute paths or file:// URLs under /data/home, or ~/… paths) and files"
     " Atlas reaches: a screenshot or file the user sent in this chat as {message_file_id}, or"
-    " one Atlas made as {published_id}, which the call copies onto the cloud computer first,"
+    " one Atlas made as {published_id}, which the call copies to where the job runs first,"
     " so never copy one over yourself. https:// is not supported; download it to a file"
     " first. Each is saved under uploads/ in the job's repository (never committed) and its"
     " path listed in the prompt it gets; an image is also shown to it as an image. Documents"
@@ -369,7 +378,8 @@ _PROPERTIES: JsonObject = {
         "type": "boolean",
         "description": "Start a new project from scratch, in a repository of its own"
         " that isn't on GitHub until the user asks to publish it (publish_repository)."
-        " Prefer this for greenfield requests when the user has not named an existing"
+        + _STAYS_ON_A_MAC
+        + " Prefer this for greenfield requests when the user has not named an existing"
         ' repo. Pass true as a JSON boolean, not the string "true".',
     },
     "starting_ref": {
@@ -542,7 +552,6 @@ register(
     "CodingAgent",
     _schema(USERS),
     coding_agent,
-    device="cloud computer",
     # Built from config.yaml's switches when a session pins its tools; a switch changes the prompt
     # version (`harness.prompt.prompt_version`), so every session pins them again.
     in_toolset=lambda _toolset: _schema(users_coding_agents_on()),
