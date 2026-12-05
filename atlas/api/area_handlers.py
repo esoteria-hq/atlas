@@ -51,6 +51,7 @@ from atlas.api.page_chat import PAGE_ASK_ANSWERS
 from atlas.api.page_suggestions import PAGE_SUGGESTION_ANSWERS
 from atlas.api.passkey_handlers import PASSKEY_ANSWERS
 from atlas.api.permission_level_handlers import PERMISSION_LEVEL_ANSWERS
+from atlas.api.prospect_lists import PROSPECT_LIST_ANSWERS
 from atlas.api.rep_handlers import REP_ANSWERS
 from atlas.api.request_keys import REQUEST_KEY_ANSWERS
 from atlas.api.research import RESEARCH_ANSWERS
@@ -126,6 +127,7 @@ AREA_ANSWERS = (
     *SUGGESTION_EVENT_ANSWERS,
     *PASSKEY_ANSWERS,
     *PERMISSION_LEVEL_ANSWERS,
+    *PROSPECT_LIST_ANSWERS,
     *REP_ANSWERS,
     *REQUEST_KEY_ANSWERS,
     *RESEARCH_ANSWERS,

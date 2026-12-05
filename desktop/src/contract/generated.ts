@@ -6182,6 +6182,62 @@ export interface CodingProjectsResult {
   not_allowed: GuardedFolder[];
 }
 
+// atlas.api.contracts.prospect_lists: The prospect lists Atlas fills, as Sales' list view reads them: each list's columns with how
+
+export type ProspectColumnKind = "given" | "filled" | "signal";
+
+export interface ProspectColumnView {
+  id: "name" | "title" | "company" | "place" | "email" | "phone" | "signal";
+  kind: ProspectColumnKind;
+  filled: number;
+  total: number;
+  filling: boolean;
+}
+
+export interface ProspectListView {
+  id: string;
+  name: string;
+  created_at: number;
+  rows: number;
+  columns: ProspectColumnView[];
+  waiting_card_ids: string[];
+}
+
+export type ProspectListListParams = Record<string, never>;
+
+export interface ProspectListListResult {
+  lists: ProspectListView[];
+}
+
+export interface ProspectSignalView {
+  question: string;
+  answer: string;
+  why: string;
+  at: number | null;
+}
+
+export interface ProspectRowView {
+  row: number;
+  name: string;
+  title: string;
+  company: string;
+  place: string;
+  email: string;
+  phone: string;
+  signal: ProspectSignalView | null;
+}
+
+export interface ProspectListRowsParams {
+  list_id: string;
+  offset?: number;
+  limit?: number;
+}
+
+export interface ProspectListRowsResult {
+  rows: ProspectRowView[];
+  total: number;
+}
+
 // atlas.api.contracts.rep: The rep's own methods: the rep as Account shows them (rep.get, rep.rename, rep.forget_device),
 
 export type MailProvider = "google" | "microsoft";
@@ -9026,6 +9082,10 @@ export interface RpcMethods {
   "prompt.status": { params: PromptStatusParams; result: PromptStatusResult };
   /** Send the user's message; the answer names its stored id, then the run's events follow. Sent while a run is going, it is a correction the same run takes in (redirected: the model call in flight was stuck without a word from the model and was cut short for it; steered: it waited for the model call, compression or tool going to finish), answered once stored, before its message.correction; refused (session busy) when the run is stopping or ends first. Edit and regenerate name the user message it replaces, which with every message after it leaves the conversation; refused while a run is going (session busy), and when the message named isn't one of the user's in the session (invalid params). Sent with a client_message_id that already landed, nothing runs again and the answer is the first one. */
   "prompt.submit": { params: PromptSubmitParams; result: PromptSubmitResult };
+  /** Read every prospect list, newest first: each column's filled and total kept rows, whether Atlas is filling it now, and the cards waiting on the user's yes to fill one. */
+  "prospect_list.list": { params: ProspectListListParams; result: ProspectListListResult };
+  /** Read a page of a prospect list's kept rows in list order, each with its signal and its age. */
+  "prospect_list.rows": { params: ProspectListRowsParams; result: ProspectListRowsResult };
   /** Register completed audio before its authenticated upload; a repeated id is idempotent. */
   "recording.register": { params: RecordingRegisterParams; result: RecordingRegisterResult };
   /** Rename an off-calendar meeting without changing its recording or saved Page ask. */
