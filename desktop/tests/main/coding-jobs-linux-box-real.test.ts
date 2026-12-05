@@ -18,7 +18,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createServer, type Server } from "node:net";
-import { tmpdir, userInfo } from "node:os";
+import { homedir, tmpdir, userInfo } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { bubblewrap, realBubblewrap } from "../../src/main/coding-jobs/bubblewrap";
@@ -270,6 +270,86 @@ describe.runIf(usable)("a coding job's box on this Linux computer", { timeout: 3
     }
 
     expect(running()).toBe("");
+  });
+});
+
+describe.runIf(usable)("a coding job's box with a stand-in HOME", { timeout: 30_000 }, () => {
+  if (!usable) return;
+  // Where the account's home is outside the places the box hides whole, /tmp among them.
+  const accountHome = realpathSync(mkdtempSync(join(homedir(), ".atlas-linux-box-account-")));
+  const home = join(accountHome, "atlas-verify-home");
+  const folder = join(home, "Atlas", "coding-jobs", "job-0123456789abcdef01234567");
+  const ownTemp = realpathSync(mkdtempSync("/tmp/atlas-job-temp-"));
+  const accountTools = join(accountHome, ".local", "bin");
+  const secrets = [
+    join(accountHome, ".ssh", "id_rsa"),
+    join(accountHome, ".atlas", "keys.env"),
+    join(accountHome, "code", "other", "notes.txt"),
+  ];
+  for (const path of secrets) {
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, "OFF-LIMITS-SECRET");
+  }
+  mkdirSync(accountTools, { recursive: true });
+  writeFileSync(join(accountTools, "tool"), "#!/bin/sh\necho TOOL\n");
+  chmodSync(join(accountTools, "tool"), 0o755);
+  mkdirSync(join(accountHome, ".cache"));
+  mkdirSync(join(home, ".cache"), { recursive: true });
+  mkdirSync(join(folder, "repo"), { recursive: true });
+  mkdirSync(join(folder, "state"));
+  const path = `${accountTools}:/usr/bin:/bin`;
+
+  const boxed = (command: string) =>
+    spawnSync(
+      BWRAP,
+      [
+        ...linuxBoxArgs(
+          {
+            folder,
+            home,
+            accountHome,
+            atlasFolders: [join(home, ".config", "Atlas"), join(home, ".atlas")],
+            programs: [],
+            ownTemp,
+            agent: "atlas",
+            project: null,
+            path,
+          },
+          realLook,
+        ),
+        "/bin/bash",
+        "--noprofile",
+        "--norc",
+        "-c",
+        command,
+      ],
+      {
+        cwd: join(folder, "repo"),
+        encoding: "utf8",
+        env: { HOME: home, PATH: path },
+        timeout: 20_000,
+      },
+    );
+
+  afterAll(() => {
+    rmSync(accountHome, { recursive: true, force: true });
+    rmSync(ownTemp, { recursive: true, force: true });
+  });
+
+  it("hides the account's own home as it hides the stand-in, but for the user's tools on the PATH", () => {
+    for (const secret of secrets) {
+      const ran = boxed(`cat ${secret}`);
+      expect(ran.status, secret).not.toBe(0);
+      expect(ran.stdout, secret).not.toContain("SECRET");
+    }
+    expect(boxed(`test -e ${join(accountHome, ".ssh")}`).status).not.toBe(0);
+
+    const ran = boxed("tool && echo cached > ~/.cache/cached.txt");
+
+    expect(ran.stderr).toBe("");
+    expect(ran.stdout).toBe("TOOL\n");
+    expect(readFileSync(join(home, ".cache", "cached.txt"), "utf8")).toBe("cached\n");
+    expect(boxed(`echo x > ${join(accountHome, ".cache", "x.txt")}`).status).not.toBe(0);
   });
 });
 
