@@ -439,12 +439,13 @@ def test_a_port_another_program_holds_goes_to_no_atlas_chrome_whatever_it_answer
     assert service[service.index("--port") + 1] == str(chosen)
 
 
-def test_a_rerun_whose_port_a_program_answering_every_request_took_since_moves_on(
-    pc: Computer,
+@pytest.mark.parametrize("kind", ["http200", "anyauth"])
+def test_a_rerun_whose_port_a_program_answering_its_key_took_since_moves_on(
+    pc: Computer, kind: str
 ) -> None:
     assert pc.install("-From", str(pc.source)).returncode == 0
     saved = pc.install_dir / "settings"
-    with another_program("http200") as held:
+    with another_program(kind) as held:
         was = f"chrome_port={pc.chrome_port}".encode()
         saved.write_bytes(saved.read_bytes().replace(was, f"chrome_port={held}".encode()))
 
@@ -459,12 +460,13 @@ def test_a_rerun_whose_port_a_program_answering_every_request_took_since_moves_o
     assert ["note", moved] in lines(rerun.stdout)
 
 
-def test_a_program_answering_every_request_on_atlas_chromes_port_is_never_taken_for_it(
-    pc: Computer,
+@pytest.mark.parametrize("kind", ["http200", "anyauth"])
+def test_a_program_answering_its_key_on_atlas_chromes_port_is_never_taken_for_it(
+    pc: Computer, kind: str
 ) -> None:
     """The program takes the port after the installer chose it, before Atlas's Chrome starts."""
     key = pc.atlas_home / "credentials" / "atlas-chrome.key"
-    with another_program("http200", listens_once=key) as held:
+    with another_program(kind, listens_once=key) as held:
         ports = f"port={pc.engine_port}\nchrome_port={held}\n"
         (pc.install_dir / "settings").write_bytes(ports.encode())
 
