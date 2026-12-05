@@ -1,7 +1,4 @@
-// Settings → Billing's Atlas balance: what is available for the work Atlas supplies itself, big,
-// with what open holds set aside, then its History, every entry the newest first ("Testing grant",
-// when, "+$1,000.00"). Hidden where this Atlas keeps no balance; a read that fails says so rather
-// than show none.
+// Settings → Billing's Atlas balance: what is available for the work Atlas supplies itself, and its History.
 import type { BalanceEntry, BalanceEntryKind } from "../../../contract/generated";
 import { useAtlasBalance } from "../../api/atlas-balance";
 import { Skeleton } from "../../components/page";
@@ -10,7 +7,6 @@ import { whenOf } from "../../lib/time";
 import { Button } from "../../components/ui/button";
 import { Group, NOTE, Row, ROWS, VALUE } from "./settings-parts";
 
-/** What each entry is, in the rep's words. */
 const ENTRY_WORDS: Readonly<Record<BalanceEntryKind, string>> = {
   grant: "Testing grant",
   hold: "Set aside for a quote",
@@ -18,8 +14,6 @@ const ENTRY_WORDS: Readonly<Record<BalanceEntryKind, string>> = {
   release: "Returned",
 };
 
-/** How each entry moves what is available: a grant and a return add, a hold takes away, and a
- * charge is paid from its quote's hold, so moves nothing by itself. */
 const SIGNS: Readonly<Record<BalanceEntryKind, string>> = {
   grant: "+",
   release: "+",

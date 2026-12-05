@@ -1,12 +1,5 @@
-// Settings' Invite: the user's own invite link as a QR code someone scans with their phone in
-// person and as a link to copy, how many of its places are left, and who has joined through it,
-// each with whether their free week has started
-// (docs/adr/2026-11-25-an-invite-link-gives-a-free-week-that-starts-in-the-app.md). On your phone
-// shows a second code, the invite's phone page, for the user's own phone to open and save to its
-// home screen, so they can show their invite away from the computer; Email it to me sends that
-// page instead. With every place taken it says so in place of the codes, as the phone page does.
-// The codes are drawn here (uqr), never by an outside service. Where no gateway answers, or the
-// server has no invites, it says so and draws nothing; a read that fails offers Try again.
+// Settings' Invite: the user's own invite link as a QR code and a link to copy, and who has joined
+// (docs/adr/2026-11-25-an-invite-link-gives-a-free-week-that-starts-in-the-app.md).
 import { useState } from "react";
 import { encode } from "uqr";
 import type { InvitedGuest, InviteView } from "../../../contract/generated";
@@ -87,8 +80,6 @@ function LinkBox({ link }: { link: string }) {
   );
 }
 
-/** The user's invite on their own phone: hidden until asked for, then the phone page's code to
- * scan from this screen, said plainly not to be the invite itself, or the page by email. */
 function OnYourPhone({ phonePage }: { phonePage: string }) {
   const [shown, setShown] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -96,7 +87,6 @@ function OnYourPhone({ phonePage }: { phonePage: string }) {
     setAsking(true);
     const refused = await window.atlas.account.emailInvite().catch(() => COULDNT_EMAIL_INVITE);
     setAsking(false);
-    // The gateway only took the ask; the server's next minute's sweep sends it.
     toast(refused ?? "Atlas emails it to you within a minute. Open it on your phone.");
   };
   return (
@@ -142,8 +132,7 @@ function OnYourPhone({ phonePage }: { phonePage: string }) {
   );
 }
 
-/** A link as a QR code: dark modules on white with a four-module margin, as a phone's camera
- * reads it whatever the window's look. */
+/** A link as a QR code: dark on white with a four-module margin, as a phone's camera needs. */
 function QrCode({
   text,
   label,
@@ -203,7 +192,6 @@ function placesLeft(left: number): string {
   return left === 1 ? "1 place left" : `${left} places left`;
 }
 
-/** Puts the link on the clipboard and says whether it went. */
 async function copyLink(link: string): Promise<void> {
   const copied = (await window.atlas.clipboard?.writeText(link).catch(() => false)) ?? false;
   toast(copied ? "Invite link copied." : "Atlas couldn't copy the link. Select it to copy it.");

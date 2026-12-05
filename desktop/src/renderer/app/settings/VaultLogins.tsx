@@ -1,8 +1,5 @@
-// Settings › Vault's website logins: each listed with its sites, username and "When to use" line
-// and its password always hidden ("Saved password, hidden"): no one, the user
-// included, can show a saved password. Added and edited in a drawer, where a new password replaces
-// the saved one and an empty one keeps it. Atlas itself never sees or changes a password; it fills
-// a login into a page by reference (docs/specs/2026-10-29-cloud-computer.md, The Vault).
+// Settings › Vault's website logins, each password always hidden; Atlas fills a login by reference
+// (docs/specs/2026-10-29-cloud-computer.md, The Vault).
 import { useState } from "react";
 import type { VaultLogin } from "../../../contract/generated";
 import { useSources } from "../../api/sources";
@@ -10,7 +7,6 @@ import { DrawerField, DrawerFields, DrawerText } from "../../components/drawer";
 import { Button } from "../../components/ui/button";
 import { VAULT_ROW, VaultDrawer, lines } from "./vault-parts";
 
-/** What the user calls a login: its nickname, else its first site without the scheme. */
 export const loginName = (login: VaultLogin) =>
   login.nickname || (login.sites[0] ?? "").replace(/^https?:\/\//, "");
 
@@ -53,7 +49,6 @@ export function LoginRow({
   );
 }
 
-/** Adding a login (`saved` null) or editing one. */
 export function LoginDrawer({
   saved,
   onClose,

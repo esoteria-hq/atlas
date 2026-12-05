@@ -1,10 +1,4 @@
-// Settings → Auto-review → Your rules:
-// Auto Review is always on, with no switch; the user's rules, each tagged Allow or
-// Ask first, which the user adds, edits and removes (`api/auto-review.ts`). A rule is saved only by
-// the user's click here; the engine keeps it as saved from Settings. Under them one note: Ask
-// first wins, and how Auto Review did over the last 30 days (`AutoReviewNumbers.tsx`). A card's
-// Edit rule, and a Result's on Home, comes here naming its rule (the navigation's `id`), which
-// opens to edit, focused and brought into view however long the list.
+// Settings → Auto-review → Your rules: the user's rules, each Allow or Ask first, added, edited and removed.
 import { useStore } from "@nanostores/react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import type {
@@ -23,14 +17,11 @@ import { AutoReviewNumbers } from "./AutoReviewNumbers";
 import { CARD, Group, NOTE, NotReady, notSaved, OffNote } from "./settings-parts";
 import { focusFree } from "../shell/keep-place";
 
-/** Each list's name, as its tag and its choice say it. */
 const KIND_NAMES: Readonly<Record<AutoReviewRuleKind, string>> = {
   allow_automatically: "Allow",
   ask_first: "Ask first",
 };
 
-/** Each list's tag, in ink: a rule's kind is a label, not a failure, so its word carries it (the
- * warning colour is for something that did not go; Fable 2026-11-13). */
 const TAGS: Readonly<Record<AutoReviewRuleKind, string>> = {
   allow_automatically: "bg-done-soft text-done",
   ask_first: "bg-paper-3 text-ink",
@@ -77,8 +68,6 @@ function AutoReviewControls({
 }
 
 function RulesTable({ rules, offline }: { rules: readonly AutoReviewRule[]; offline: boolean }) {
-  // The rule an Edit rule came for, as saved: a paused card's Ask first rule, or the Allow rule
-  // that let a Result on Home go.
   const asked = useStore(useNavigator().$nav).id;
   const [editing, setEditing] = useState<string | null>(
     () =>
@@ -94,7 +83,6 @@ function RulesTable({ rules, offline }: { rules: readonly AutoReviewRule[]; offl
         <tr>
           <th scope="col">List</th>
           <th scope="col">Rule</th>
-          {/* Only Edit and Remove below it, so its name is for a screen reader and not the screen. */}
           <th scope="col">
             <span className="sr-only">Actions</span>
           </th>
@@ -147,9 +135,6 @@ function SavedRule({
   };
   return (
     <tr>
-      {/* A rule's words break anywhere when they must (a pasted link has no spaces), so the table
-          keeps the page's width. Tag and buttons stay beside its first line: the words' 15px top
-          centres a 20px line on the 30px buttons, as a one-line row was before. */}
       <td className="w-0 pt-3.75 pr-1 pb-2.5 pl-4 align-top whitespace-nowrap">
         <span className={cn("rounded-full px-2 py-0.5 text-[0.72rem] font-bold", TAGS[rule.kind])}>
           {KIND_NAMES[rule.kind]}
@@ -185,7 +170,6 @@ function EditedRule({
 }: {
   rule: AutoReviewRule;
   offline: boolean;
-  /** Opened by a card's Edit rule: its words take the focus. */
   focused: boolean;
   onDone: () => void;
 }) {
@@ -194,10 +178,6 @@ function EditedRule({
   const [kind, setKind] = useState(rule.kind);
   const [saving, setSaving] = useState(false);
   const field = useRef<HTMLInputElement>(null);
-  // Opened by Edit rule, the rule shows where the user can see it, however long the list; the
-  // page's own scroll keeps it there (SettingsPage). Its words take the focus by the page's rule
-  // (`focusFree`), so a rule drawn when the settings' read lands late leaves focus the user moved
-  // meanwhile where it is.
   useEffect(() => {
     const words = field.current;
     if (!focused || !words) return;
@@ -279,7 +259,6 @@ function NewRule({ offline }: { offline: boolean }) {
   );
 }
 
-/** Which list a rule goes in: Allow or Ask first. */
 function KindChoice({
   kind,
   onChoose,

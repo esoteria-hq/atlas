@@ -1,8 +1,4 @@
-// Settings › Vault's Secrets (GLOSSARY: Secret): the API keys and tokens saved for the cloud
-// computer's commands, which every command has as `$NAME`. Listed by name only (`secret.list`); the
-// user adds one or replaces one by name with a masked box (`secret.save`), and deletes one
-// (`secret.delete`), after which no command gets it. A value is never shown, here or anywhere.
-// The Vault's last group: its Add by its heading, its secrets in its box, and the form under them.
+// Settings › Vault's Secrets: the API keys and tokens saved for the cloud computer's commands, by name only.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { reason } from "../../../shared/engine-client";
@@ -92,7 +88,6 @@ export function SecretsSection() {
   );
 }
 
-/** Add a secret, or replace the one named `name`: the name, and the value in a masked box. */
 function SecretForm({ name, onDone }: { name: string; onDone: () => void }) {
   const engine = useEngine();
   const queries = useQueryClient();
@@ -103,7 +98,6 @@ function SecretForm({ name, onDone }: { name: string; onDone: () => void }) {
   const save = async (event: FormEvent) => {
     event.preventDefault();
     const sent = value;
-    // Emptied as it goes: nothing typed stays on the page once sent.
     setValue("");
     setBusy(true);
     setProblem(null);
@@ -164,7 +158,6 @@ function SecretForm({ name, onDone }: { name: string; onDone: () => void }) {
   );
 }
 
-/** Delete the secret `name` once the user confirms. */
 function DeleteSecret({ name, onDone }: { name: string; onDone: () => void }) {
   const engine = useEngine();
   const queries = useQueryClient();

@@ -1,8 +1,4 @@
-// Settings › Auto-review › Texts: every text from the user's Mac asks first.
-// Text anyone without asking, off by default, skips the card for every text; the people Atlas can
-// text without asking, each added by Always allow on a text card and each with Remove, skip it for
-// that person (`api/text-sends.ts`). Auto Review still checks each text that goes without a card,
-// and a group text or one with a file always keeps its card.
+// Settings › Auto-review › Texts: every text from the user's Mac asks first, unless the user allows it.
 import { useState } from "react";
 import {
   useRemoveAllowedRecipient,
@@ -24,7 +20,6 @@ export function TextSendsSection() {
   const setWithoutAsking = useSendTextsWithoutAsking();
   const remove = useRemoveAllowedRecipient();
   const offline = useOffline();
-  // One change at a time: a second press while the first lands would flicker it.
   const [busy, setBusy] = useState<string | null>(null);
   const flip = async (on: boolean) => {
     setBusy(WITHOUT_ASKING);
