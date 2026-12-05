@@ -28,6 +28,10 @@ const REQUEST_TIMEOUT_MS = 5_000;
 const PROMPT_TIMEOUT_MS = 120_000;
 /** Past the helper's own 10 s for an app it opens to show its window (contract.md, Windows). */
 const LAUNCH_TIMEOUT_MS = 12_000;
+/** For a helper that hasn't said anything yet. The first start of a new Windows helper took up to
+ * 18 s on a clean PC (2026-12-05): Defender and Smart App Control check the new program, then it
+ * unpacks itself. */
+const STARTING_TIMEOUT_MS = 60_000;
 const FIRST_RESTART_MS = 1_000;
 const LONGEST_RESTART_MS = 30_000;
 
@@ -41,7 +45,7 @@ interface Pending {
  * `helper_exited`, and one that isn't on this computer at all (or can't be run) with
  * `helper_missing`, as does every request until a helper runs; one that leaves a request
  * unanswered for 5 s (12 s for one that opens an app, two minutes for one that shows a permission
- * prompt) is killed and fails them
+ * prompt, a minute for any sent before the helper first says something) is killed and fails them
  * with `helper_timeout` (replies carry no ids, so a late one would answer the wrong request).
  * Either way it is respawned after a backoff, and `keys` is armed again, with the latest requested chords, including a rollback requested while it was down; so is `watch-focus`, when it was last turned on.
  */
@@ -59,6 +63,8 @@ export class HelperClient {
   private restartTimer: ReturnType<typeof setTimeout> | undefined;
   /** The last helper couldn't be run at all: no binary there, or not one this computer runs. */
   private missing = false;
+  /** The running helper has written something, so it is past its start. */
+  private heard = false;
 
   constructor(private readonly options: HelperClientOptions) {}
 
@@ -67,11 +73,13 @@ export class HelperClient {
     const child = this.options.spawn();
     this.child = child;
     this.buffered = "";
+    this.heard = false;
     // A character's bytes can arrive in two reads.
     const utf8 = new StringDecoder("utf8");
     child.stdout?.on("data", (chunk) => {
       if (child !== this.child) return;
       this.missing = false;
+      this.heard = true;
       this.read(utf8.write(chunk));
     });
     child.on("exit", () => this.retire(child, "helper_exited"));
@@ -135,7 +143,8 @@ export class HelperClient {
     const prompts =
       (request.cmd === "permissions" || request.cmd === "contacts-access") && request["request"];
     const launches = request.cmd === "app-resolve" && request["launch"];
-    const wait = prompts ? PROMPT_TIMEOUT_MS : launches ? LAUNCH_TIMEOUT_MS : REQUEST_TIMEOUT_MS;
+    const asked = prompts ? PROMPT_TIMEOUT_MS : launches ? LAUNCH_TIMEOUT_MS : REQUEST_TIMEOUT_MS;
+    const wait = this.heard ? asked : Math.max(asked, STARTING_TIMEOUT_MS);
     const timer = setTimeout(() => this.retire(child, "helper_timeout"), wait);
     this.pending.push({ onReply, timer });
     child.stdin?.write(JSON.stringify(request) + "\n");
