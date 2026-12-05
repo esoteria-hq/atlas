@@ -265,7 +265,7 @@ def _listing_at(folder: str, head: str | None, today: date) -> _Listing:
     every = [page for page in pages.listed() if page.kind in SHOWN_KINDS]
     names = {page.path: page.name for page in every}
     entries = _deal_entries(every, every, names)
-    deals = _open_deals_by_person(every) | _open_deals_of(entries)
+    deals = _open_deals(every, [page for page in every if page.kind == "person"])
     return _Listing(
         head=head,
         every=every,
@@ -431,7 +431,7 @@ async def _page(connection: RpcConnection, params: RolodexPageParams) -> Rolodex
     if overview is None:
         rolodex_overviews.ask(connection, path)
     entries = _deal_entries([indexed], pages.listed("company"), names)
-    deal = (_open_deals_by_person([indexed]) | _open_deals_of(entries)).get(path)
+    deal = _open_deals([indexed], pages.listed("person")).get(path)
     today = _users_day(connection)
     previews: dict[str, str] = {}
     if overview is not None:
@@ -522,13 +522,17 @@ def _deal_entries(
     return found
 
 
-def _open_deals_of(entries: Mapping[str, PageDeal]) -> dict[str, OpenDeal]:
-    """Each deal page's own deal while it is open and has an amount."""
-    return {
-        path: OpenDeal(amount=deal.amount, currency=deal.currency)
-        for path, deal in entries.items()
-        if deal.stage not in ("won", "lost") and deal.amount and deal.currency
-    }
+def _open_deal(deal: Deal, people: list[IndexedPage]) -> OpenDeal:
+    """`deal` as a row carries it, last in touch by `rolodex_people.last_in_touch`."""
+    touched = rolodex_people.last_in_touch(deal, people)
+    return OpenDeal(
+        name=deal.name,
+        amount=deal.amount or 0,
+        currency=deal.currency or "",
+        stage=deal.stage,
+        close=deal.close,
+        last_touch=touched[1].isoformat() if touched else None,
+    )
 
 
 def _overview(overview: Overview | None, *, next_lapsed: bool) -> PageOverview | None:
@@ -597,27 +601,34 @@ async def _undo(connection: RpcConnection, params: RolodexUndoParams) -> Rolodex
     return RolodexUndoResult(change=_change(commit))
 
 
-def _open_deals_by_person(shown: list[IndexedPage]) -> dict[str, OpenDeal]:
-    """Each person's largest open deal with an amount: one naming them, else their company's."""
+def _open_deals(rows: list[IndexedPage], people: list[IndexedPage]) -> dict[str, OpenDeal]:
+    """The open deal with an amount each of `rows` carries: a person's largest (one naming them,
+    else their company's), a deal page's own (the entry linking it). Each is last in touch by
+    `rolodex_people.last_in_touch` over `people`, every person page."""
     naming: dict[str, list[Deal]] = defaultdict(list)
     at_company: dict[str, list[Deal]] = defaultdict(list)
+    linked: dict[str, Deal] = {}
     for deal in rolodex_people.deals():
-        if deal.open and deal.amount and deal.currency:
-            for person in deal.people:
-                naming[person].append(deal)
-            at_company[deal.company].append(deal)
-    largest: dict[str, OpenDeal] = {}
-    for page in shown:
-        if page.kind != "person":
+        if not (deal.open and deal.amount and deal.currency):
             continue
+        for person in deal.people:
+            naming[person].append(deal)
+        at_company[deal.company].append(deal)
+        if deal.page:
+            linked[deal.page] = deal
+    found: dict[str, OpenDeal] = {}
+    for page in rows:
         company = page.top.get("company")
-        theirs = naming.get(page.path) or (
-            at_company.get(f"{company}.md") if isinstance(company, str) else None
-        )
+        theirs: list[Deal] | None = None
+        if page.path in linked:
+            theirs = [linked[page.path]]
+        elif page.kind == "person":
+            theirs = naming.get(page.path) or (
+                at_company.get(f"{company}.md") if isinstance(company, str) else None
+            )
         if theirs:
-            best = max(theirs, key=lambda d: d.amount or 0)
-            largest[page.path] = OpenDeal(amount=best.amount or 0, currency=best.currency or "")
-    return largest
+            found[page.path] = _open_deal(max(theirs, key=lambda d: d.amount or 0), people)
+    return found
 
 
 def _within_reach(every: list[IndexedPage], names: Mapping[str, str]) -> list[ReachEntry]:

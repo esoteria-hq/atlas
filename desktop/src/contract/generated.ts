@@ -6498,10 +6498,14 @@ export type ListTab =
 /** The Rolodex changed (a reading, a change Atlas made, or the user's): read it again. */
 export type RolodexChangedPayload = Record<string, never>;
 
-/** An open deal's amount, in its own currency. */
+/** An open deal: amount in its own currency, stage, close and when anyone on it was in touch. */
 export interface OpenDeal {
+  name: string;
   amount: number;
   currency: string;
+  stage: string;
+  close: string | null;
+  last_touch: string | null;
 }
 
 export interface PageLink {
