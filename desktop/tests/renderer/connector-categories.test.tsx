@@ -20,7 +20,7 @@ const preset = (
   ...over,
 });
 
-async function openCatalog() {
+async function openCatalog(more: McpPresetView[] = []) {
   const native = new FakeConnectors([
     connector({ id: "hubspot", name: "HubSpot", shelf: "crm" }),
     connector({ id: "apollo", name: "Apollo", shelf: "find_people" }),
@@ -35,6 +35,7 @@ async function openCatalog() {
         preset({ id: "gong", name: "Gong", category: "sales", offered: true, problem: null }),
         preset({ id: "daloopa", name: "Daloopa", category: "research" }),
         preset({ id: "buffer", name: "Buffer", category: "communications" }),
+        ...more,
       ],
     });
   const page = await openMainWindow({ engine, sources: native.sources });
@@ -93,4 +94,19 @@ it("classifies design and customer-support apps by their purpose rather than old
   await pickKind(user, "Customer support 1");
   expect(screen.getByRole("article", { name: "Zoho Desk" })).toBeVisible();
   expect(screen.queryByRole("article", { name: "Canva" })).toBeNull();
+});
+
+it("files a hosted app under the business category the engine sends for it", async () => {
+  const { user } = await openCatalog([
+    preset({
+      id: "ledgerly",
+      name: "Ledgerly",
+      category: "research",
+      business: "finance",
+      offered: true,
+      problem: null,
+    }),
+  ]);
+  await pickKind(user, "Finance 1");
+  expect(screen.getByRole("article", { name: "Ledgerly" })).toBeVisible();
 });
