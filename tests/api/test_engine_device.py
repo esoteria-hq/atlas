@@ -314,6 +314,35 @@ def test_on_the_server_a_mac_app_keeps_shells_mac_path(
     assert (files_computer.word(), files_computer.on_a_mac()) == ("Mac", True)
 
 
+@pytest.mark.parametrize(
+    ("remembered", "computer"),
+    [
+        ([], "Mac"),
+        ([("mac-1", "macos")], "Mac"),
+        ([("box-1", "linux")], "computer"),
+        ([("mac-1", "macos"), ("box-1", "linux")], "computer"),
+    ],
+    ids=["no computer yet", "a Mac app", "only a Linux app", "a Mac and a Linux app"],
+)
+def test_on_the_server_a_coding_job_is_said_to_run_on_the_computer_whose_app_takes_it(
+    devices: Devices, home: Path, remembered: list[tuple[str, str]], computer: str
+) -> None:
+    config.serve_as("dana")
+    for device_id, platform in remembered:
+        devices.attach(
+            device_id,
+            name=device_id,
+            platform=platform,
+            connectors=["mac_commands"],
+            line=_MacApp(),
+        )
+
+    EngineDevice(devices, platform="linux", home=home, name="atlas-dana").tick(0)
+
+    coding = next(t for t in definitions("chat") if t["name"] == "CodingAgent")
+    assert f'("do it on my {computer}":' in coding["description"]
+
+
 @pytest.fixture
 def app_options(home: Path) -> dict[str, Any]:
     return {"own_work": {"engine_files"}}

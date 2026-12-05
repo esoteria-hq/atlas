@@ -94,10 +94,10 @@ def _launch_said(own: Own) -> str:
         " the chat and remembered: pass where only when the user says where."
     )
     model = " Pass model only when the user explicitly asked for one (models lists them)."
-    # The user's cue for a job on a Mac, in the words of the computer Files names off a Mac.
-    computer = "Mac" if files_computer.commands_on_a_mac() else files_computer.word()
     return _LAUNCH.format(
-        model=model if own else "", their_own=their_own if own else "", computer=computer
+        model=model if own else "",
+        their_own=their_own if own else "",
+        computer=files_computer.coding_word(),
     )
 
 
