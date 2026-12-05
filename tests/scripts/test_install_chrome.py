@@ -16,6 +16,7 @@ from tests.scripts.install_harness import (
     MAC_LABEL,
     Computer,
     a_program,
+    another_program,
     chrome_service_arguments,
     chrome_unit,
     commit,
@@ -655,7 +656,7 @@ def test_where_another_users_atlas_chrome_holds_8791_this_one_takes_the_next_por
     assert installed.returncode == 0, installed.stdout + installed.stderr
     assert installed.stdout.splitlines()[-1] == "done\thttp://127.0.0.1:8700"
     assert (
-        "note\tAnother Atlas on this computer has port 8791, so this one's Chrome listens on 8793."
+        "note\tAnother program on this computer has port 8791, so Atlas's Chrome listens on 8793."
         in installed.stdout
     )
     service = shlex.split(unit_lines(linux, "atlas-chrome.service")["ExecStart"][0])
@@ -692,6 +693,32 @@ def test_a_rerun_whose_port_another_users_chrome_took_since_moves_to_the_next(
     assert rerun.returncode == 0, rerun.stdout + rerun.stderr
     assert settings(linux)["chrome_port"] == "8792"
     assert f"atlas chrome set-up --port 8792 ATLAS_HOME={linux.atlas_home}" in linux.log()
+
+
+@pytest.mark.parametrize("kind", ["silent", "banner"])
+def test_a_port_another_program_holds_goes_to_no_atlas_chrome_though_it_answers_no_http(
+    tmp_path: Path, kind: str
+) -> None:
+    linux = computer(tmp_path)
+    with another_program(kind) as held:
+        linux.install_dir.mkdir(parents=True)
+        (linux.install_dir / "settings").write_text(f"chrome_port={held}\n")
+        linux.env["REAL_PORTS"] = str(held)
+
+        installed = linux.install("--from", str(linux.source), "--machine")
+        rerun = linux.install("--machine")
+
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+    assert (
+        f"note\tAnother program on this computer has port {held}, so Atlas's Chrome listens on "
+        f"{held + 1}." in installed.stdout
+    )
+    assert f"atlas chrome set-up --port {held + 1} ATLAS_HOME={linux.atlas_home}" in linux.log()
+    assert rerun.returncode == 0, rerun.stdout + rerun.stderr
+    assert "listens on" not in rerun.stdout
+    service = shlex.split(unit_lines(linux, "atlas-chrome.service")["ExecStart"][0])
+    assert service[service.index("--port") + 1] == str(held + 1)
+    assert settings(linux)["chrome_port"] == str(held + 1)
 
 
 def test_an_engine_given_8791_leaves_it_and_atlas_chrome_takes_the_next_port(

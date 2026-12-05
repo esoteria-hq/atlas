@@ -11,8 +11,11 @@ import os
 import re
 import shlex
 import signal
+import socket
 import subprocess
 import sys
+import threading
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -136,6 +139,13 @@ exit 0
     # any other caller; Atlas's Chrome is below. A download (`-o`) is written down and gets a file
     # that isn't what was asked for.
     "curl": """chrome_key=$(cat "$HOME/.atlas/credentials/atlas-chrome.key" 2>/dev/null)
+# A port REAL_PORTS lists is held by a real program here (another_program): the host's curl asks it.
+host_curl="$(dirname "$FAKES")/host-tools/curl"
+for arg in "$@"; do
+  for real in ${REAL_PORTS:-}; do
+    case "$arg" in http://127.0.0.1:"$real"/*) exec "$host_curl" "$@" ;; esac
+  done
+done
 while [ $# -gt 0 ]; do
   case "$1" in
     -o) out=$2; shift ;;
@@ -487,3 +497,38 @@ def a_program(computer: Computer, name: str, body: str) -> Path:
     program.write_text("#!/bin/bash\n" + body)
     program.chmod(0o755)
     return program
+
+
+@contextlib.contextmanager
+def another_program(kind: str) -> Iterator[int]:
+    """A program that isn't Atlas's Chrome holding a port on 127.0.0.1 whose next port is free, for
+    as long as the block runs: `silent` takes each connection and never answers, `banner` answers
+    each with an SSH greeting and hangs up. Yields the port."""
+    while True:
+        held = socket.socket()
+        held.bind(("127.0.0.1", 0))
+        port = held.getsockname()[1]
+        with socket.socket() as after:
+            try:
+                after.bind(("127.0.0.1", port + 1))
+                break
+            except OSError:
+                held.close()
+    held.listen(64)
+    held.settimeout(0.1)
+    done = threading.Event()
+
+    def greet() -> None:
+        while not done.is_set():
+            with contextlib.suppress(OSError):
+                conn, _ = held.accept()
+                with conn:
+                    conn.sendall(b"SSH-2.0-OpenSSH_9.6\r\n")
+
+    if kind == "banner":
+        threading.Thread(target=greet, daemon=True).start()
+    try:
+        yield port
+    finally:
+        done.set()
+        held.close()
