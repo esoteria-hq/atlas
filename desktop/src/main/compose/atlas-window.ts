@@ -1,7 +1,5 @@
 // Atlas's own window as a Compose press reaches it
-// (docs/adr/2026-10-14-inside-atlas-compose-works-the-page.md): whether it is in front, and the
-// rep's words handed to it, which it takes at once and then answers with what they did; over IPC,
-// the bridge's `compose` (AtlasWindow), and in the capsule's words (capsuleSays).
+// (docs/adr/2026-10-14-inside-atlas-compose-works-the-page.md).
 import type { CueKind, HeardOutcome, WordsHeard } from "../../preload/bridge";
 import type { CapsuleView } from "../listening";
 import { WHICH } from "./capsule-words";
@@ -12,25 +10,21 @@ export interface AtlasWindowPort {
   /** Focused, and the screen it shows takes the key (no takeover in front): read as the key goes
    * down. */
   inFront(): boolean;
-  /** The screen it shows takes the key, focused or not. */
   takesKey(): boolean;
   /** Hands the words over; the window takes them only `within` ms of now, so words it takes late
    * are never also run as an ordinary press. `confirmed`: the user sent them from the capsule's
    * review, so the window puts them in as they are. */
   hand(words: string, within: number, confirmed?: boolean): HandOver;
-  /** The key is down over the window (true) or let go (false): its lit card's light answers it
-   * (P12). */
+  /** The key is down over the window (true) or let go (false): its lit card's light answers it. */
   pressing?(down: boolean): void;
-  /** The capsule holds the words (questions stand there) (true) or no longer does (false): the
-   * window prints no say line meanwhile, since a word said then goes to the capsule (P-R199 c). */
+  /** The capsule holds the words (true) or no longer does (false): the window prints no say line
+   * meanwhile, since a word said then goes to the capsule. */
   capsuleHolds?(on: boolean): void;
 }
 
-/** Words handed to Atlas's window. */
 export interface HandOver {
   /** Resolves once the window has the words; never, when it can't take them (loading, hung). */
   readonly taken: Promise<void>;
-  /** What the words did, once the window has worked it out. */
   readonly outcome: Promise<HeardOutcome>;
   /** The press stopped: the window drops the words if it hasn't acted on them yet. */
   drop(): void;
@@ -46,7 +40,6 @@ export const ANSWER_MS = 45_000;
  * them reaches main in time. */
 const LEEWAY_MS = 250;
 
-/** The main window's page as main reaches it: Electron's WebContents. */
 export interface WindowPage {
   send(channel: string, ...args: unknown[]): void;
   isLoading(): boolean;
@@ -72,9 +65,7 @@ export class AtlasWindow implements AtlasWindowPort {
 
   constructor(
     private readonly ports: {
-      /** The main window's page; null while it is closed for good. */
       page: () => WindowPage | null;
-      /** Whether the main window has the focus. */
       focused: () => boolean;
       newId: () => string;
       now: () => number;
@@ -132,18 +123,15 @@ export class AtlasWindow implements AtlasWindowPort {
     if (page) tell(page, composeEdge.part.onCapsuleHolds, on);
   }
 
-  /** A page said whether the screen it shows takes the key. */
   saidTakesKey(page: WindowPage, takes: boolean): void {
     if (page === this.ports.page()) this.said = { page, takes };
   }
 
-  /** A page took these words. */
   took(page: WindowPage, id: string): void {
     const waiting = this.waiting.get(id);
     if (waiting?.page === page) waiting.take();
   }
 
-  /** A page said what these words did. */
   answered(page: WindowPage, id: string, outcome: HeardOutcome): void {
     const waiting = this.waiting.get(id);
     if (waiting?.page !== page) return;
@@ -152,10 +140,9 @@ export class AtlasWindow implements AtlasWindowPort {
   }
 }
 
-/** What the capsule says of what the words did, and the sound it makes (FIX-SPEC-PILL P4): done
- * in four words with the success sound when something was done (the window says it whole, so no
- * sentence is printed twice); the check alone and no sound when the words went into the window,
- * to be read there; a refusal or a choice in the bar. */
+/** What the capsule says of what the words did, and its sound: four words and the success sound
+ * when something was done, the check alone when the words went into the window, a refusal or a
+ * choice in the bar. */
 export function capsuleSays(outcome: Exclude<HeardOutcome, { kind: "unhandled" | "review" }>): {
   view: CapsuleView;
   cue: CueKind | null;
@@ -164,7 +151,6 @@ export function capsuleSays(outcome: Exclude<HeardOutcome, { kind: "unhandled" |
     case "acted":
       return { view: { kind: "done", words: outcome.short }, cue: "success" };
     case "refused":
-      // A card that needs a click names it: `Open` shows it in the window (P8).
       return {
         view: outcome.card
           ? {
@@ -176,12 +162,10 @@ export function capsuleSays(outcome: Exclude<HeardOutcome, { kind: "unhandled" |
         cue: "cancel",
       };
     case "which":
-      // Both phrases are on the page in front of the user: the capsule says so in one row (P34).
       return { view: { kind: "notice", text: WHICH }, cue: "cancel" };
     case "sent":
       return { view: { kind: "done", words: null }, cue: null };
     case "asked":
-      // The question is on the lit card in the window (Q-R7): no words, no check, no sound.
       return { view: { kind: "hidden" }, cue: null };
   }
 }

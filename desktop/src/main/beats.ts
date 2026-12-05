@@ -1,13 +1,9 @@
-// The desktop's timings for the Trace of the run each belongs to (`desktop.beats`): sent in order
-// as they happen, held while the engine is out of reach (old Atlas's lesson: the outage it never
-// recorded was the one that mattered) and sent once it is back. At most `holds` wait; past that
-// the oldest go. The desktop updates on its own schedule, so an engine from before an error kept
-// 4,000 characters is sent a batch it refused again with each error cut to 300.
+// The desktop's timings for the Trace of the run each belongs to (`desktop.beats`): sent in order,
+// held while the engine is out of reach and sent once it is back; past `holds` the oldest go.
 import { type DesktopBeat, type DesktopBeatKind, RPC_ERROR_CODES } from "../contract/generated";
 import { type ConnectionState, EngineError } from "../shared/engine-client";
 import { tallySpeech } from "./speech-counts";
 
-/** The engine as the timings reach it: Compose's connection from main. */
 export interface BeatLine {
   readonly state: ConnectionState;
   once(method: "desktop.beats", params: { beats: DesktopBeat[] }): Promise<unknown>;
@@ -17,8 +13,7 @@ export interface BeatLine {
 export interface BeatOptions {
   now: () => number;
   holds: number;
-  /** The speech count on this computer (FIX-SPEC-QUEUE Q2): every beat is counted here first,
-   * whether or not it ever reaches the engine. */
+  /** The speech count on this computer: every beat is counted here first, reached the engine or not. */
   tally: (kind: string, detail: string, atMs: number) => void;
 }
 
@@ -49,7 +44,6 @@ export function beatErrors<Page>(
 export class Beats {
   private readonly waiting: DesktopBeat[] = [];
   private sending = false;
-  /** The batch sent last whose answer was lost. */
   private unanswered: DesktopBeat[] | null = null;
   private readonly options: BeatOptions;
 
@@ -104,8 +98,6 @@ export class Beats {
     if (again) void this.send();
   }
 
-  /** Cuts each error of `batch` still waiting past `MAX_DETAIL`, where it waits; whether any was.
-   * A cut batch holds none longer, so one refused again is dropped. */
   private cutErrors(batch: DesktopBeat[]): boolean {
     const long = new Set(batch.filter((beat) => beat.detail.length > MAX_DETAIL));
     if (long.size === 0) return false;
@@ -114,7 +106,6 @@ export class Beats {
     return true;
   }
 
-  /** Take these off what waits; any dropped meanwhile for room are gone already. */
   private drop(batch: DesktopBeat[]): void {
     const sent = new Set(batch);
     const left = this.waiting.filter((beat) => !sent.has(beat));

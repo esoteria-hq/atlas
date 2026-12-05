@@ -47,7 +47,7 @@ enum Apps {
             .first { FileManager.default.fileExists(atPath: $0.path) }
     }
 
-    /// Waits on a semaphore, not the run loop: spinning it would answer the next request first.
+    // A semaphore, not the run loop: spinning it would answer the next request first.
     private static func open(_ url: URL) -> NSRunningApplication? {
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = false

@@ -1,14 +1,5 @@
 // The permissions Atlas asks for (old Atlas apps/desktop/src/main/permissions.ts and
-// grant-lapse.ts): the microphone, and on a Mac the Accessibility and Input Monitoring switches the
-// keys need, Screen Recording (Compose's picture of the front window), meeting audio (a recorded
-// call's other side), calls in the browser (Automation of System Events and each browser meeting
-// detection reads), the folders Files reads (macOS's own prompt for each, shown only by the user's
-// press) and Full Disk Access (iMessage, Commands). Each reads as granted, denied, not asked yet
-// ("prompt") or unknown (this computer can't tell, which never holds the user up). Asking shows
-// the system's own prompt; a switch macOS only lets the user turn on in System Settings reads
-// "prompt" until they do. Every Turn on while a switch reads off first clears Atlas's own entry
-// from System Settings' list, so a switch an older or differently signed Atlas left there (on in
-// the list, off here) never has to be removed and added by hand.
+// grant-lapse.ts).
 import { GRANT_KEYS, type GrantKey, type GrantState, type GrantStates } from "../preload/bridge";
 import type { GrantName, Grants, HelperAccess } from "./helper";
 import { TAB_READ_BROWSERS } from "./meetings/detection-apps";
@@ -48,7 +39,6 @@ export interface GrantPorts {
      * for each one never asked; resolves once every prompt is answered. */
     ask(): Promise<void>;
   };
-  /** Resolves after `ms`. */
   wait(ms: number): Promise<void>;
   /** Starts System Events out of sight: macOS reads an app's Automation only while it runs. */
   startSystemEvents(): Promise<void>;
@@ -83,7 +73,6 @@ const SETTINGS: Record<GrantKey, string> = {
 const LISTED_AFTER_MS = 1_500;
 const WINDOWS_MIC_SETTINGS = "ms-settings:privacy-microphone";
 const SYSTEM_EVENTS = "com.apple.systemevents";
-/** Whose Automation calls in the browser need. */
 const BROWSER_CALL_APPS = [SYSTEM_EVENTS, ...TAB_READ_BROWSERS];
 
 function micState(status: string): GrantState {
@@ -104,8 +93,7 @@ function accessState(access: HelperAccess | undefined): GrantState {
   return "unknown";
 }
 
-/** System Events' Automation and each running browser's: refused when any is, not asked when any
- * is, allowed when all are. A browser not running can't be read, so it counts once it runs. */
+// A browser not running can't be read, so it counts once it runs.
 function browserCallsState(automation: Record<string, HelperAccess> | undefined): GrantState {
   const systemEvents = accessState(automation?.[SYSTEM_EVENTS]);
   if (systemEvents === "unknown") return "unknown";
@@ -120,9 +108,7 @@ function browserCallsState(automation: Record<string, HelperAccess> | undefined)
   return "granted";
 }
 
-/** A fresh read, with the browsers' Automation only for calls in the browser: macOS takes seconds
- * to answer it (live 2026-11-07), and no other row needs it. System Events is started first when
- * it wasn't running. */
+// macOS takes seconds to answer the browsers' Automation, so only calls in the browser read it.
 async function readMac(ports: GrantPorts, browserCalls: boolean): Promise<Grants | null> {
   if (!browserCalls) return ports.grantsNow([]);
   const first = await ports.grantsNow(BROWSER_CALL_APPS);
@@ -131,9 +117,7 @@ async function readMac(ports: GrantPorts, browserCalls: boolean): Promise<Grants
   return (await ports.grantsNow(BROWSER_CALL_APPS)) ?? first;
 }
 
-/** Restarts the running helper once a switch it uses, read off earlier this launch, reads on: it
- * keeps the answers it read first, so its keys, typing and window reads would stay shut until
- * Atlas reopened. */
+// The running helper keeps the answers it read first, so a switch turned on needs a new helper.
 function takeInSwitches(ports: GrantPorts, now: GrantStates): void {
   let turnedOn = false;
   for (const key of HELPER_SWITCHES) {
@@ -193,20 +177,16 @@ async function readEvery(ports: GrantPorts, browserCalls: boolean): Promise<Gran
   return now;
 }
 
-/** Off, as macOS said it: an unknown state is never cleared. */
 const readsOff = (state: GrantState): boolean => state === "prompt" || state === "denied";
 
-/** Clears Atlas's own switch from System Settings' list while it reads off: one an older or
- * differently signed Atlas left holds that app's signature, so it reads on there, off here, and
- * macOS never asks again (live 2026-10-22 and 2026-11-13: the user had to press −, then +). Reads
- * are fresh, so a switch the user has really turned on reads on and is never cleared. */
+// A switch an older or differently signed Atlas left holds its signature: on there, off here, and
+// macOS never asks again, so it is cleared while it reads off.
 async function clearStale(ports: GrantPorts, key: ClearableGrant, now: GrantState): Promise<void> {
   if (readsOff(now)) await ports.clearSwitch(key);
 }
 
-/** Shows the permission's own prompt and says what it is now. Windows has no prompt to show: a
- * refused microphone opens its privacy settings instead. One macOS shows no prompt for, or no
- * longer will (refused before), opens its page in System Settings. */
+/** Shows the permission's own prompt and says what it is now; where there's no prompt to show
+ * (Windows, or one refused before), opens its settings page instead. */
 export async function askGrant(ports: GrantPorts, key: GrantKey): Promise<GrantState> {
   if (key === "mic") {
     // macOS shows its prompt only to an app never asked; a refused one is turned on in Settings.
@@ -221,13 +201,8 @@ export async function askGrant(ports: GrantPorts, key: GrantKey): Promise<GrantS
     case "accessibility":
     case "input_monitoring":
     case "screen_recording": {
-      // Turn on clears an older Atlas's switch, so macOS's prompt adds Atlas afresh. The prompt
-      // only lists Atlas, and only the user can switch it on, in System Settings: so a switch
-      // not read on opens its page (user, 2026-11-07), unknown included. Only the switches are
-      // read, not the browsers' Automation, and macOS's prompt, which can hold the helper until
-      // it's answered, is never waited on. The page opens a moment after the ask, though: opened
-      // at once, System Settings loaded its list before macOS had put Atlas back in it, and the
-      // user found no Atlas to switch on (live 2026-11-13, Screen Recording).
+      // macOS's prompt only lists Atlas, and only the user switches it on in System Settings, so a switch
+      // not read on opens its page a moment after the ask: opened at once, its list lacked Atlas.
       const was = switchState((await ports.grantsNow([]))?.[key]);
       await clearStale(ports, key, was);
       const asked = ports.helper.grants(key).catch(() => null);
@@ -278,14 +253,14 @@ export async function askGrant(ports: GrantPorts, key: GrantKey): Promise<GrantS
 export const micSettingsUrl = (platform: string): string =>
   platform === "win32" ? WINDOWS_MIC_SETTINGS : SETTINGS.mic;
 
-/** Where Atlas is let see the screen: Screen Recording on a Mac (P18's `Allow`). */
+/** Where Atlas is let see the screen: Screen Recording on a Mac. */
 export const screenSettingsUrl = (): string => SETTINGS.screen_recording;
 
-/** Where Atlas is let type into other apps: Accessibility on a Mac (P8's `Allow typing`). */
+/** Where Atlas is let type into other apps: Accessibility on a Mac. */
 export const typingSettingsUrl = (): string => SETTINGS.accessibility;
 
-/** Where the input device and its level are chosen (P8's `Sound settings`): Sound's Input page on
- * a Mac, Windows' sound page. */
+/** Where the input device and its level are chosen: Sound's Input page on a Mac, Windows' sound
+ * page. */
 export const soundSettingsUrl = (platform: string): string =>
   platform === "win32"
     ? "ms-settings:sound"

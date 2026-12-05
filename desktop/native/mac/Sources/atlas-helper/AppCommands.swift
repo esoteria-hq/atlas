@@ -154,7 +154,6 @@ struct Fields {
         .element(snapshot: try string("snapshot"), id: try int("element", in: 0...Int(Int32.max)))
     }
 
-    /// `{x, y}` under `name`.
     func point(_ name: String) throws -> Aim {
         guard let object = request[name] as? [String: Any] else { throw Refusal("bad_request") }
         let inner = Fields(object)

@@ -1,18 +1,11 @@
-// Atlas's coding agent's coding skills on this Mac: the skills of cloud_computer/coding_agent/skills/,
-// carried in the app's resources (`coding-skills`, scripts/package-desktop.mjs), given to each coding
-// job's coding agent inside the job's folder only, never in the user's own ~/.claude, ~/.codex or
-// ~/.config/opencode, as the cloud computer gives them (cloud_computer/cloud_computer/opencode.py,
-// claude_code.py, codex.py): Atlas's coding agent through its configuration's skills path, the
-// user's Claude Code as a plugin for the turn (`--plugin-dir`), and the user's Codex as skills of
-// the job's repository (`.agents/skills/`, which its git leaves out), since Codex's own skills
-// folder is in its home, beside the user's sign-in and settings.
+// Atlas's coding skills on this Mac, given to each coding job's coding agent inside the job's folder
+// only, never in the user's own ~/.claude, ~/.codex or ~/.config/opencode.
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { MacCodingAgent } from "../../contract/generated";
 import { EXCLUDES, REPOSITORY } from "./box";
 import { leaveOut, ownFolder } from "./uploads";
 
-/** The job's folder the skills are put in, as a Claude Code plugin. */
 const PLUGIN = "coding-skills";
 
 /** Where the app carries the skills: its resources once packaged, the repository's folder in

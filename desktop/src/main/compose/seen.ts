@@ -1,11 +1,5 @@
-// What Atlas looked at for a press, named (FIX-SPEC-PILL P17), and when it did not look, why
-// (P18, as FIX-SPEC-PILL-2 P-R203 orders the reasons). Pure. The name is a page's host or the app's
-// name, never the window's title (it can hold a subject line or an account number). A never-look
-// reason, decided from the desktop's own lists, outranks whatever the helper said, so `Allow`
-// shows only where allowing would make Atlas look.
-//
-// Honest limit: the desktop knows the picture was taken and sent; whether the engine kept it is
-// engine ask 41.
+// What Atlas looked at for a press, named by a page's host or the app's name, never the window's
+// title (it can hold a subject line or an account number); and when it did not look, why.
 import type { SeenRow } from "../../preload/bridge";
 import {
   CANT_READ_WINDOWS,
@@ -30,7 +24,6 @@ export type Unseen =
 export type Seen =
   { state: "seen"; name: string } | { state: "unseen"; name: string | null; why: Unseen };
 
-/** The longest name shown; longer is cut with an ellipsis. */
 const NAME_MOST = 28;
 
 const HELPER_REASONS: readonly Unseen[] = [
@@ -48,8 +41,6 @@ const reasonOf = (said: string | undefined): Unseen =>
  * "what needs me?"). */
 export function seenOf(capture: Capture | null): Seen | null {
   if (!capture) return null;
-  // Never looked at, by rule, named by what the rule is about (REVIEW-1-3 F1): a never-look app
-  // or an unchecked browser by its name, a never-look page by its host.
   if (capture.host) return { state: "unseen", name: cut(capture.host), why: "blocked_app" };
   if (capture.noImage === "unchecked_browser")
     return { state: "unseen", name: cut(capture.app ?? null), why: "unchecked_browser" };
@@ -64,7 +55,6 @@ export function seenOf(capture: Capture | null): Seen | null {
   const name = cut(hostOf(capture.url) ?? capture.app ?? null);
   if (capture.image)
     return name ? { state: "seen", name } : { state: "unseen", name, why: "capture_failed" };
-  // secure_input is refused at key-down and cannot reach here; anything unknown is a failure.
   const why = reasonOf(capture.noImage);
   return { state: "unseen", name, why };
 }
@@ -83,9 +73,8 @@ function hostOf(url: string | undefined): string | null {
   }
 }
 
-/** The answer's row for what Atlas looked at (P17) or why not (P18's table, first match wins):
- * `Allow` only where allowing would make Atlas look at this window. `accessibilityOn`: whether
- * the Accessibility switch is on, which decides `no_window`'s row. */
+/** The answer's row for what Atlas looked at or why not, first match winning: `Allow` only where
+ * allowing would make Atlas look at this window; `accessibilityOn` decides `no_window`'s row. */
 export function seenRow(seen: Seen, accessibilityOn: boolean): SeenRow {
   if (seen.state === "seen")
     return { mark: "eye", words: seen.name, label: `Atlas looked at ${seen.name}` };

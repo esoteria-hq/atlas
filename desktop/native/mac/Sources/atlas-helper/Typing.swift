@@ -4,9 +4,9 @@ import Carbon
 import Foundation
 
 enum Typing {
-    /// Sets the focused field's selected text, then reads the field back: a Chromium or React
-    /// field can accept the set and drop it (old Atlas ADR-909). Failure codes tell main what
-    /// to do next: `no_focused_field`, or `not_insertable` / `not_confirmed` (paste instead).
+    /// Sets the focused field's selected text, then reads the field back: a Chromium or React field
+    /// can accept the set and drop it. Fails `no_focused_field`, or `not_insertable` / `not_confirmed`
+    /// (paste instead).
     static func insert(_ text: String, target: String? = nil) -> [String: Any] {
         if let target {
             guard let field = Target.field(for: target) else { return failure("target_changed") }
@@ -45,7 +45,6 @@ enum Typing {
         return ["ok": true]
     }
 
-    /// Posts ⌘V into the front app.
     static func paste(target: String? = nil) -> [String: Any] {
         if let target, Target.field(for: target) == nil { return failure("target_changed") }
         guard CGPreflightPostEventAccess() else { return failure("accessibility_denied") }
@@ -53,8 +52,8 @@ enum Typing {
         return ["ok": true]
     }
 
-    /// Posts ⌘ with the key that types `character` in the rep's ASCII-capable layout, so Dvorak
-    /// and AZERTY work too. Needs the post-event grant (Accessibility); the caller checks it.
+    /// Posts ⌘ with the key that types `character` in the user's ASCII-capable layout, so Dvorak and
+    /// AZERTY work too. Needs Accessibility; the caller checks it.
     static func pressCommand(typing character: String, fallback: CGKeyCode) {
         let key = keyCode(typing: character) ?? fallback
         let source = CGEventSource(stateID: .hidSystemState)

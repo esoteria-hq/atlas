@@ -1,5 +1,4 @@
-// The Helper's app-* replies read into the answers Apps gives the engine: each field narrowed where
-// it crosses in, so a reply in another shape fails its ask alone (native/contract.md).
+// The Helper's app-* replies read into Apps' answers, each field narrowed where it crosses in.
 import type {
   AppActed,
   AppActedVia,
@@ -15,7 +14,6 @@ import type {
 } from "../../contract/generated";
 import { isFiniteNumber, isRecord, isString, isStringList } from "../../shared/narrow";
 
-/** A reply that isn't the shape its command answers. */
 export class BadReply extends Error {}
 
 type Fields = Record<string, unknown>;
@@ -124,7 +122,6 @@ function element(value: unknown): AppElement {
   };
 }
 
-/** `{name: read(value)}` when the reply has `name`, else nothing. */
 function optional<K extends string, T>(
   fields: Fields,
   name: K,

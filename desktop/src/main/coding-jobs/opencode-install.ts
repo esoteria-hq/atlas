@@ -1,9 +1,6 @@
-// Atlas's coding agent on this Mac: OpenCode (MIT) at the version the cloud computer's lockfile
-// pins (cloud_computer/coding_agent/package-lock.json, the same file), installed on first use into
-// Atlas's own app data folder. Only this Mac's platform package is fetched, from the address the
-// lockfile names, and checked against its sha512 before anything is unpacked; no npm is needed
-// (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md). A desktop release that moves
-// the pin brings the new version on the first job after it, which deletes the older downloads.
+// Atlas's coding agent on this Mac: OpenCode (MIT) at the version the cloud computer's lockfile pins
+// (cloud_computer/coding_agent/package-lock.json), installed on first use and checked against its
+// sha512 before anything is unpacked (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -11,12 +8,10 @@ import lockfile from "../../../../cloud_computer/coding_agent/package-lock.json"
 import { isRecord } from "../../shared/narrow";
 
 export interface InstallPorts {
-  /** Atlas's own folder for it, in its app data. */
   folder: string;
   /** This Mac's processor, as Node names it: arm64 or x64. */
   arch: string;
   fetch(url: string): Promise<Uint8Array>;
-  /** Unpacks a .tgz into a folder. */
   untar(archive: string, into: string): Promise<void>;
 }
 
@@ -26,7 +21,6 @@ interface Locked {
   integrity?: string;
 }
 
-/** The package the lockfile pins for this Mac's processor. */
 export function pinned(arch: string): Required<Locked> {
   const packages: Record<string, unknown> = lockfile.packages;
   const found = packages[`node_modules/@opencode/cli-darwin-${arch}`];
@@ -58,8 +52,7 @@ export function installedOpenCode(ports: InstallPorts): Promise<string> {
     .finally(() => installing.delete(binary));
 }
 
-/** Only the pinned version ever runs again: the app's own pin moves only with a desktop release. A
- * job still running an older one keeps it, as an unlinked program runs on. */
+// A job still running an older version keeps it: an unlinked program runs on.
 function removeOtherVersions(folder: string, version: string): void {
   const kept = `opencode-${version}`;
   for (const name of readdirSync(folder)) {

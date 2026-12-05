@@ -1,5 +1,4 @@
-// Dictate on this computer: its gesture and take controller over the helper and capsule both keys
-// share, the voice socket, and the clipboard typing falls back on.
+// Dictate on this computer: its gesture and take controller, the voice socket, the clipboard fallback.
 import { randomUUID } from "node:crypto";
 import { type ClipboardBookmark, ClipboardItem, clipboard } from "electron";
 import type { CapsuleWindow } from "../capsule";
@@ -18,7 +17,6 @@ export interface Dictate {
   controller: TakeController;
 }
 
-/** `compose`: what Dictate knows of Compose, which shares its microphone (../one-mic.ts). */
 export function startDictate(shared: {
   helper: Helper;
   capsule: CapsuleWindow;
@@ -47,7 +45,7 @@ export function startDictate(shared: {
   return { gesture, controller };
 }
 
-/** Every format the rep had copied, read in full now: a lazy item would read our text back. */
+/** Every format the user had copied, read in full now: a lazy item would read our text back. */
 type ClipboardSnapshot = ClipboardItem[];
 
 export const electronClipboard: ClipboardPort<ClipboardSnapshot> = {

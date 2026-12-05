@@ -1,9 +1,5 @@
-// The system's side of Atlas's permissions: the ports grants.ts reads and asks through (macOS or
-// Windows, the helper, clearing a switch an older Atlas left, Files' folders, Full Disk Access, and
-// Automation's Apple events), and the globe key's "Press 🌐 key to" setting, read and set to Do Nothing when the
-// user asks (old Atlas main/fn-usage.ts): the tap only listens, so whatever that setting does
-// happens on every fn press too. Nothing here asks for a permission on its own: only the user's
-// press does.
+// The system's side of Atlas's permissions, and the globe key's "Press 🌐 key to" setting (old Atlas
+// main/fn-usage.ts): the tap only listens, so whatever that setting does happens on every fn press too.
 import { execFile } from "node:child_process";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -16,7 +12,6 @@ import type { ClearableGrant, GrantPorts, HelperSwitch } from "./grants";
 import { grantsNow, type Helper } from "./helper";
 import { askMicrophone, microphoneStatus } from "./mic-ask";
 
-/** `tccutil`'s name for each switch Atlas may clear. */
 const TCC_SERVICE: Record<ClearableGrant, string> = {
   accessibility: "Accessibility",
   input_monitoring: "ListenEvent",
@@ -78,8 +73,7 @@ export function folderGrants(
   };
 }
 
-/** `tccutil reset <service>` for this app's own bundle id, read from its Info.plist. Only a
- * packaged Mac app: a development build runs as Electron, whose switches are the developer's. */
+// Only a packaged Mac app: a development build runs as Electron, whose switches are the developer's.
 function clearSwitch(key: ClearableGrant): Promise<void> {
   if (process.platform !== "darwin" || !app.isPackaged) return Promise.resolve();
   const info = join(dirname(process.execPath), "..", "Info.plist");
@@ -112,8 +106,7 @@ function startSystemEvents(): Promise<void> {
   });
 }
 
-/** System Events is asked for its processes, a browser for its windows: each is an Apple event,
- * the only thing that brings up macOS's Automation prompt. A browser not running is left alone. */
+// An Apple event is the only thing that brings up macOS's Automation prompt.
 function askAutomation(bundleId: string): Promise<void> {
   const script =
     bundleId === "com.apple.systemevents"
@@ -143,7 +136,7 @@ export function readGlobeKey(): Promise<number | null> {
   });
 }
 
-/** Sets "Press 🌐 key to" to Do Nothing, as the rep asked from Settings. */
+/** Sets "Press 🌐 key to" to Do Nothing, as the user asked from Settings. */
 export function setGlobeKeyToDoNothing(): Promise<void> {
   return new Promise((resolve, reject) => {
     execFile("defaults", ["write", ...GLOBE_KEY, "-int", "0"], { windowsHide: true }, (error) =>

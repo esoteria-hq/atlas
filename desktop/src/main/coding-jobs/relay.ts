@@ -1,9 +1,5 @@
-// The model relay as Atlas's coding agent reaches it on this Mac: a forwarder on loopback in the
-// app, one for each run of the job's OpenCode server, that takes its model calls with a key made
-// for that run and sends them on to the engine's relay with the newest token the engine sent for the
-// job (its start's, or a follow-up's). The token stays in the app's memory: nothing in the job's box
-// (OpenCode, or the commands it runs) holds it, and a fresh one reaches the running coding agent at
-// its next call (.scratch/coding-agents/issues/28-the-mac-box-holds.md).
+// The model relay as Atlas's coding agent reaches it on this Mac: a forwarder on loopback in the app
+// that adds the job's newest relay token to each call, so nothing in the job's box holds it.
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { CodingRelay } from "../../contract/generated";
@@ -16,8 +12,6 @@ export interface RelayForwarder {
   close(): Promise<void>;
 }
 
-/** Headers of a call the forwarder doesn't pass on: those of the connection itself, and the key
- * (as the Responses API or the Messages API sends it), which it replaces with the job's token. */
 const NOT_PASSED = new Set([
   "host",
   "authorization",
@@ -31,8 +25,7 @@ const NOT_PASSED = new Set([
   "trailer",
   "proxy-authorization",
 ]);
-/** Headers of the relay's answer it doesn't pass back: the connection's, and the encoding, which
- * `fetch` has already undone. */
+// Not passed back: the connection's headers, and the encoding, which `fetch` has already undone.
 const NOT_RETURNED = new Set([
   "connection",
   "keep-alive",
@@ -98,7 +91,6 @@ export async function forwardRelay(current: () => CodingRelay | null): Promise<R
   };
 }
 
-/** One call sent on to the relay with the job's token, its answer streamed back as it comes. */
 async function forward(
   request: IncomingMessage,
   response: ServerResponse,

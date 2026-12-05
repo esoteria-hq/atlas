@@ -14,7 +14,7 @@ export interface Capture {
   /** The app's bundle id, when the helper knows it: kept on this computer, never sent. */
   bundleId?: string;
   /** A never-look page's host (its address is dropped), for its row's words only: kept on this
-   * computer, never sent (REVIEW-1-3 F1). */
+   * computer, never sent. */
   host?: string;
   title?: string;
   url?: string;

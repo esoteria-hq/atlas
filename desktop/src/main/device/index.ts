@@ -1,12 +1,6 @@
-// This computer on the device line, started once at launch: the line itself (open while Atlas runs,
-// window or not), the traffic line while the cloud computer's browsing goes through this Mac, the
-// apps Atlas reaches here (Notes, Messages, Files, Commands, Apps, Obsidian) with the switches the window
-// shows for them and for Files' folders, the zone its clock is in (read at launch, every five
-// minutes and on wake; the engine hears each move), and telling the engine whenever the rep uses
-// this computer: a window focused, the screen unlocked, the Mac woken, a Dictate or Compose key
-// (through `active`), at most once a minute. Waking, unlocking or coming back online checks the line.
-// It keeps this Mac's Glances switch too, which the window flips in Settings and the Glance watcher
-// is told of (`../glances`).
+// This computer on the device line, started once at launch: the line itself, the traffic line, the
+// apps Atlas reaches here, the zone its clock is in, and telling the engine whenever the user uses
+// this computer, at most once a minute.
 import { execFile } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { homedir, tmpdir, userInfo } from "node:os";
@@ -44,7 +38,6 @@ import {
 } from "./this-device";
 import { readTimeZone, watchTimeZone } from "./time-zone";
 
-/** The rep using this computer is told the engine this often at most. */
 const ACTIVE_EVERY_MS = 60_000;
 /** How often finished coding jobs' side copies are looked at again once Atlas started: a Work
  * branch merged while the app runs for days is freed for the user to delete within the hour. */
@@ -93,23 +86,18 @@ export async function startDeviceLine({
           scratchRoot: join(realpathSync(tmpdir()), "atlas-commands"),
         }
       : undefined;
-  // Commands that change the computer, as the user; their jobs outlast the ask that started them.
   const commandsShell = macShell({
     home,
     env: process.env,
     shell: shellOf(process.platform),
     stop: stopTree(process.platform),
   });
-  // Atlas's own folders, its coding jobs' among them, are no project of the user's: a coding job
-  // never works in them, and the walk for Project folders never lists them.
   const offLimitsToJobs = offLimitsOn(
     home,
     [app.getPath("userData"), atlasHome(), join(home, CODING_JOBS_FOLDER)],
     accountHome,
   );
-  // Coding jobs, on a Mac only: each one long-running job in an Atlas folder of its own
-  // (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md), a Project folder's in a
-  // side copy of it.
+  // Each coding job works in an Atlas folder of its own (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
   const openCodeFolder = join(app.getPath("userData"), "coding-agent");
   const codingJobs =
     process.platform === "darwin"
@@ -160,7 +148,6 @@ export async function startDeviceLine({
   const clearAway = () => void codingJobs?.clearAway();
   clearAway();
   const clearing = codingJobs ? setInterval(clearAway, CLEAR_AWAY_EVERY_MS) : undefined;
-  // The user's Project folders, which a coding job here starts from.
   const projects =
     process.platform === "darwin"
       ? projectFolders({
@@ -227,7 +214,6 @@ export async function startDeviceLine({
         return await answerAsk(ask);
       } catch (error) {
         if (error instanceof DeviceRefused && WITHHELD.has(error.code)) {
-          // A send refused for Automation, not Full Disk Access, still means Messages needs the rep.
           const connector = CONNECTOR_OF[ask.method];
           if (isMacConnector(connector)) connectors.refusedBy(connector);
         }
@@ -244,9 +230,6 @@ export async function startDeviceLine({
     line.active();
   };
   app.on("browser-window-focus", active);
-  // Going to sleep, both lines close, so the engine lets this Mac go at once and the cloud
-  // computer browses from the cloud; asleep, locked or offline, the line may have died without
-  // closing anyway: it is checked (`line.ts`).
   powerMonitor.on("suspend", () => {
     line.sleep();
     route?.sleep();
@@ -295,7 +278,6 @@ function serveGlancesSwitch(stored: { read(): boolean; write(on: boolean): void 
   });
 }
 
-/** A file or folder put on the rep's screen: in its own app, or selected in a Finder window. */
 async function openOnScreen(real: string, how: FilesOpenParams["how"]): Promise<void> {
   if (how === "finder") {
     shell.showItemInFolder(real);
@@ -305,7 +287,6 @@ async function openOnScreen(real: string, how: FilesOpenParams["how"]): Promise<
   if (problem) throw new DeviceRefused("failed", `The Mac couldn't open it: ${problem}`);
 }
 
-/** Where a folder really is, as the box's profile names it; as given while it doesn't exist. */
 function realOrAsIs(path: string): string {
   try {
     return realpathSync(path);
@@ -314,7 +295,6 @@ function realOrAsIs(path: string): string {
   }
 }
 
-/** Unpacks a .tgz into a folder with macOS's own tar. */
 function untar(archive: string, into: string): Promise<void> {
   return new Promise((resolve, reject) => {
     execFile("/usr/bin/tar", ["-xzf", archive, "-C", into], { windowsHide: true }, (error) =>
@@ -323,15 +303,13 @@ function untar(archive: string, into: string): Promise<void> {
   });
 }
 
-/** A real WebSocket (Node's own, in main) behind the line's port. */
 function webSocket(url: string, protocols: string[], events: SocketEvents): LineSocket {
   const socket = new WebSocket(url, protocols);
   socket.onopen = () => events.open();
   socket.onmessage = (message) => {
     if (typeof message.data === "string") events.message(message.data);
   };
-  // No `onerror`: a WebSocket's error is always followed by its close, which redials. A line that
-  // dies with neither (asleep, a network change) is caught by the line's own checks (`line.ts`).
+  // No `onerror`: a WebSocket's error is always followed by its close, which redials.
   socket.onclose = () => events.closed();
   return { send: (text) => socket.send(text), close: () => socket.close() };
 }

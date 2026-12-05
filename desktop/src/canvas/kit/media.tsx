@@ -1,6 +1,4 @@
-// Links and images. A Canvas reaches no network, so an image is one Atlas embedded (a `data:`
-// address) or one it keeps in the Canvas (`asset:<name>`, handed in with the page by the window:
-// `live-store.ts`), and a link shows where it points; the sealed frame opens nothing.
+// Links and images; a Canvas reaches no network, so an image is a `data:` or a kept `asset:<name>`.
 import { type ReactNode, useSyncExternalStore } from "react";
 import { fedPicture, subscribe } from "./live-store";
 import { placed } from "./place";
@@ -21,7 +19,6 @@ export function Image(props: {
     kept === null ? undefined : fedPicture(kept),
   );
   const src = kept === null ? props.src : picture;
-  // Until a kept picture is there, its words show in its place.
   if (src === undefined)
     return (
       <figure className="ac-image" {...placed(props)}>

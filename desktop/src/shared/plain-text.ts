@@ -1,5 +1,4 @@
-// An answer as Tab types it and Copy copies it: the capsule shows Compose's answers as markdown,
-// but an email or a document gets the words, not the marks.
+// An answer as Tab types it and Copy copies it: the words, not the markdown marks.
 
 const LINK = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g;
 // Emphasis only where it wraps words: `2 * 3` and snake_case_names are left alone.

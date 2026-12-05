@@ -1,7 +1,5 @@
 // Apple Notes on this Mac, read at the moment the engine asks (old Atlas
-// packages/integrations/src/applenotes.ts and apps/desktop/src/main/notes-reader.ts, without its
-// copies): the fixed scripts run through osascript, their answers shaped for the device line, and
-// Notes' errors turned into refusals in the rep's words.
+// packages/integrations/src/applenotes.ts and apps/desktop/src/main/notes-reader.ts).
 import type { NoteFound, NoteRef, NoteText } from "../../contract/generated";
 import { isRecord, isString, readJson } from "../../shared/narrow";
 import { type DeviceHandlers, DeviceRefused } from "../device/asks";
@@ -12,7 +10,6 @@ import { NOTES_SCRIPTS } from "./scripts";
 
 export { NOTES_SCRIPTS };
 
-/** A search uses at most this many words. */
 const MAX_WORDS = 8;
 
 /** Plain words as a note's HTML: a block a line (an empty line kept), nothing in them markup. */
@@ -121,7 +118,6 @@ export async function notesAccess(run: ScriptRun): Promise<"allowed" | "needs_pe
   return refusedBy(done.stderr).code === "no_permission" ? "needs_permission" : "allowed";
 }
 
-/** An answer from a script in a shape it doesn't give. */
 function unreadable(): DeviceRefused {
   return new DeviceRefused("failed", "Notes couldn't do it: its answer couldn't be read");
 }
@@ -151,7 +147,6 @@ function noteTextOf(value: unknown): NoteText | null {
   return isString(modified) && isString(text) ? { ...ref, modified, text } : null;
 }
 
-/** Notes' error as a refusal. */
 function refusedBy(stderr: string): DeviceRefused {
   return scriptRefusal(stderr, "Notes", "Notes couldn't do it");
 }

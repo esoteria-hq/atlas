@@ -1,7 +1,5 @@
-// The clock an answer, a card or questions stand on in the capsule (FIX-SPEC-PILL P7): it runs out
-// and the capsule closes, but it stops while the user reads (the pointer in the sheet, or text
-// selected) and goes on from where it stopped. In its last LAST_MS it tells the capsule when it
-// will close, so the sheet can draw a hairline running out.
+// The clock an answer, a card or questions stand on in the capsule: it stops while the user reads
+// and goes on from where it stopped.
 
 /** How long before the end the capsule is told when it closes. */
 export const LAST_MS = 5_000;
@@ -28,7 +26,6 @@ export class ReadingClock {
     this.run();
   }
 
-  /** How long it has left to run (ms). */
   get remaining(): number {
     if (this.over) return 0;
     if (this.paused) return this.left;

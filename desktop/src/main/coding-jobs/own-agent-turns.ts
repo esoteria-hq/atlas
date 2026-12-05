@@ -1,7 +1,4 @@
-// The user's own coding agent (Claude Code or Codex, `programs.ts`) taking a coding job's turns on
-// this Mac: its program in the job's box, told the first ask and every follow-up on its standard
-// input, its lines read from the job's events until it is idle with nothing kept, ends, or its key
-// or sign-in is refused.
+// The user's own coding agent (Claude Code or Codex) taking a coding job's turns on this Mac.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { jsonLines, type Line, type Outcome, type OwnAgent, PROGRAMS } from "./programs";
@@ -18,10 +15,8 @@ import {
   type TurnPorts,
 } from "./turn";
 
-// How often a working turn's output is read for a refused key or sign-in.
 const WATCH_MS = 1_000;
 
-/** What the user's own coding agent's process said since it started, from the job's events. */
 export function saidSince(ports: TurnPorts, kept: Kept, from: number): Line[] {
   return jsonLines(
     readBytes(join(ports.folderOf(kept.job_id), "events.jsonl"))
@@ -44,21 +39,13 @@ export async function ownSession(
   state.pending.unshift(first);
   for (;;) {
     const ran = await ownProcess(ports, kept, agent, state, binary);
-    // Each start must take one more message, so a process that dies at once isn't started
-    // forever; one refused or missing would be again.
     const again =
       ran.died && ran.told > 0 && ran.outcome.trouble === null && state.pending.length > 0;
     if (!again) return ran.outcome;
-    // The next message told is a new turn of the job's, though the new process's first.
     kept.turns += 1;
   }
 }
 
-/** One process of the user's own coding agent's program in the job's box, told every follow-up
- * kept for it once it is idle (a steer is told at once, an interrupt stops its turn first),
- * until it is idle with nothing kept, its process ends, or its key or sign-in is refused; then
- * the process is stopped. How it went, whether it ended on its own, and how many messages it
- * took. */
 async function ownProcess(
   ports: TurnPorts,
   kept: Kept,
@@ -78,8 +65,6 @@ async function ownProcess(
   const spec = {
     binary,
     repository: join(folder, REPOSITORY),
-    // Its lines and errors reach the job's events and log through the files the app opens for it
-    // (`Spawned`).
     output: "/dev/stdout",
     log: "/dev/stderr",
     session: kept.session,
@@ -120,8 +105,6 @@ async function ownProcess(
         went = program.outcome(said, state.halted !== null);
         break;
       }
-      // A key or sign-in refused while it still runs ends the job now, not after the coding
-      // agent's own retries, as on the cloud computer (cloud_computer/own_agent_jobs.py).
       const refused = program.refused(said);
       if (refused !== null) {
         went = { ...program.outcome(said, true), state: "failed", trouble: refused };
@@ -175,7 +158,6 @@ export function tellOwn(
   const program = PROGRAMS[kept.agent];
   // Codex takes nothing before its thread is open; nothing is handed over until it can be told.
   if (program.tell(said, session.told + 1, "", []) === null) return false;
-  // The first ask's turn was counted when the job started or restarted.
   if (session.told > 0) kept.turns += 1;
   const { text, shown } = ports.take(kept, ask);
   session.told += 1;

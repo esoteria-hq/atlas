@@ -1,10 +1,5 @@
-// Whether the keys work, and what the rep is told when one doesn't (old Atlas
-// apps/desktop/src/renderer/components/atlas/FnDoorNotice.tsx, main/hotkey.ts's fallback ladder,
-// main/fn-usage.ts; old Atlas ADR-670, ADR-747, ADR-911): why the helper's tap isn't hearing the
-// keys, the backup chord Dictate is on meanwhile, the chords another app holds, and what macOS
-// does with the globe key besides Atlas. The words live here once, so Settings and the capsule
-// never disagree; each names the key that does work, and never blames the keyboard. Shared by main
-// and the renderer.
+// Whether the keys work, and what the user is told when one doesn't (old Atlas
+// apps/desktop/src/renderer/components/atlas/FnDoorNotice.tsx).
 import {
   type Chord,
   type KeyChoices,
@@ -17,7 +12,6 @@ import {
   sameChord,
 } from "./keys";
 
-/** Why the tap isn't hearing the keys. */
 export type KeyTrouble =
   | "accessibility_denied"
   | "input_monitoring_denied"
@@ -54,7 +48,6 @@ export const HEALTHY: KeysHealth = {
   app: "Atlas",
 };
 
-/** The macOS permission each trouble waits on, and its pane's name; null for the helper's own. */
 const PERMISSION: Record<
   KeyTrouble,
   { grant: "accessibility" | "input_monitoring"; pane: string } | null
@@ -65,17 +58,14 @@ const PERMISSION: Record<
   helper_failed: null,
 };
 
-/** Whether the rep fixes `trouble` in macOS's Privacy settings, rather than Atlas's helper. */
 export const isPermission = (trouble: KeyTrouble): boolean => PERMISSION[trouble] !== null;
 
-/** The helper's `keys` error as the trouble it means. */
 export function troubleOf(error: string): KeyTrouble {
   if (error === "accessibility_denied" || error === "input_monitoring_denied") return error;
   return error === "helper_missing" ? "helper_missing" : "helper_failed";
 }
 
-// Dictate's backup chords, tried in order (old Atlas FALLBACK_SUMMON_HOTKEY and its ladder): each
-// one Carbon can hold, none macOS keeps or typing sets off.
+// Dictate's backup chords, tried in order: each one Carbon can hold, none macOS keeps or typing sets off.
 export const BACKUP_DICTATE: readonly Chord[] = [
   FN_STAND_IN,
   { code: "Space", keycode: 49, modifiers: ["control", "shift"] },
@@ -94,9 +84,8 @@ export function pickBackup(
   return null;
 }
 
-/** The keys as Dictate is pressed on them now, for the words that name it: on Linux, which has no
- * helper (docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md), fn is never heard, so Dictate is
- * its backup chord, tapped, and none before main holds one; elsewhere the user's own choice. */
+/** The keys as Dictate is pressed on them now: on Linux, which has no helper
+ * (docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md), its backup chord; elsewhere the user's choice. */
 export function dictateKeysNow(
   choices: KeyChoices,
   health: KeysHealth,
@@ -111,7 +100,6 @@ export function dictateKeysNow(
 export const dictateKeyWord = (choices: KeyChoices, health: KeysHealth, platform: string): string =>
   keyNameFor({ key: (dictateKeysNow(choices, health, platform) ?? choices).dictate, platform });
 
-/** A chord as this computer names it: ⌥⇧Space on a Mac, Alt+Shift+Space on Windows. */
 export const chordWord = (chord: Chord, platform: string): string =>
   platform === "darwin" ? chordName(chord) : accelerator(chord).replace("Control", "Ctrl");
 
@@ -132,7 +120,6 @@ export function globeKeyUse(value: number | null): string | null {
   }
 }
 
-/** What a notice's button does. */
 export type KeyFix =
   | { kind: "grant"; grant: "accessibility" | "input_monitoring"; label: string }
   | { kind: "retry"; label: string }
@@ -141,29 +128,23 @@ export type KeyFix =
   | { kind: "change"; key: KeyName; label: string };
 
 export interface KeyNotice {
-  /** Which key it is about, for the notice's name. */
   key: KeyName;
   title: string;
   body: string;
   fix: KeyFix | null;
 }
 
-/** The keys as the rep knows them, for the sentences. */
 export interface KeyWords {
   /** "fn", or the chord Dictate is on. */
   dictate: string;
-  /** "⌥Space". */
   compose: string;
   platform: string;
 }
 
-/** The tap's trouble as the user is told it. Linux has no helper
- * (docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md), so there it is nothing the user can fix,
- * and nothing is said. */
 const troubleSaid = (health: KeysHealth, platform: string): KeyTrouble | null =>
   platform === "linux" ? null : health.trouble;
 
-/** Each thing wrong with the keys, in the order the rep should fix them; empty when all is well. */
+/** Each thing wrong with the keys, in the order the user should fix them; empty when all is well. */
 export function keyNotices(health: KeysHealth, words: KeyWords): KeyNotice[] {
   const notices: KeyNotice[] = [];
   const trouble = troubleSaid(health, words.platform);
@@ -200,7 +181,6 @@ export function keyNotices(health: KeysHealth, words: KeyWords): KeyNotice[] {
   return notices;
 }
 
-/** The button that opens the Privacy pane a permission trouble waits on. */
 function grantFix(trouble: "accessibility_denied" | "input_monitoring_denied"): KeyFix {
   const { grant, pane } = PERMISSION[trouble] ?? { grant: "accessibility", pane: "Accessibility" };
   return { kind: "grant", grant, label: `Open ${pane} settings` };
@@ -231,7 +211,6 @@ function troubleNotice(health: KeysHealth, trouble: KeyTrouble, words: KeyWords)
     case "helper_missing":
       return {
         key: "dictate",
-        // Plain words (RULINGS-R5-VERDICT ruling 10): what she can tell is true, not our wiring.
         title: `Atlas can't hear ${key} on this ${mac ? "Mac" : "PC"}.`,
         body: `The small helper Atlas uses to hear ${key} isn't on this ${mac ? "Mac" : "PC"}. Nothing is wrong with your keyboard; reinstalling Atlas puts the helper back.${meanwhile}${compose}`,
         fix: { kind: "retry", label: "Try again" },
@@ -246,9 +225,8 @@ function troubleNotice(health: KeysHealth, trouble: KeyTrouble, words: KeyWords)
   }
 }
 
-/** The Dictate card's line while fn can't be heard and a backup chord stands in; null without one.
- * On Linux fn is never heard and the backup is simply Dictate's key, so it is said only when another
- * app has Alt+Shift+Space and Dictate is on a later one. */
+/** The Dictate card's line while a backup chord stands in for fn; null without one, and on Linux
+ * unless another app has Alt+Shift+Space. */
 export function backupLine(health: KeysHealth, words: KeyWords): string | null {
   if (!health.backup) return null;
   const backup = chordWord(health.backup, words.platform);

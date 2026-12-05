@@ -8,7 +8,7 @@ import type { GestureAction } from "./hotkeys";
 
 export type { CapsuleView, CueKind, MicEvent, NoticeAct };
 
-/** Why a key won't listen now, as the capsule says it, with the one key that fixes it (P8). */
+/** Why a key won't listen now, as the capsule says it, with the one key that fixes it. */
 export interface Refusal {
   text: string;
   act?: NoticeAct;
@@ -19,14 +19,13 @@ export interface CapsulePort {
   /** A press went down: the start of its key-to-paint timing (verify runs), at `at` on main's
    * clock when the helper said when the key went down. */
   pressed?(at?: number): void;
-  /** A press the user started: the capsule may open until `pressOver` (P13). */
+  /** A press the user started: the capsule may open until `pressOver`. */
   pressOpen?(): void;
   /** The press is over (its phase back to idle): its token lingers for its aftermath. */
   pressOver?(): void;
   /** The window the user works in, once the helper says: the capsule this press opened goes to
    * its display. */
   frontWindow?(window: Area): void;
-  /** Play one of the press's sounds. */
   cue(kind: CueKind): void;
   /** Words a screen reader says while focus stays in the user's app, as the capsule never takes
    * it (`CapsuleWindow.announce`). */
@@ -78,15 +77,14 @@ export interface ListeningPorts<Take extends VoiceTake> {
   openVoice: OpenVoice<Take>;
   escape: EscapePort;
   /** The press is over, however it ended: the gesture forgets any latch. `quiet`: it ended with no
-   * words and showed nothing of its own (P-R201), so what stood under it may come back. */
+   * words and showed nothing of its own, so what stood under it may come back. */
   onTakeEnded: (quiet: boolean, line?: string) => void;
   /** Something stood under this press (an answer, a card, questions): a press that ends without
-   * words then shows nothing and says nothing but its cancel tone, so what stood can come back
-   * (P-R201). */
+   * words then shows nothing and says nothing but its cancel tone. */
   stood?(): boolean;
   newPressId: () => string;
-  /** The key let go, before the last words are in: the capsule's next view. `heard`: the best
-   * words heard so far (the last partial), for Compose's heard line (P10). */
+  /** The key let go, before the last words are in: the capsule's next view. `heard`: the best words
+   * heard so far (the last partial). */
   released(heard: string): void;
   /** Runs beside microphone opening, after the press-time checks succeeded. */
   prepared?(app: string | null): void;
@@ -107,12 +105,10 @@ export interface ListeningPorts<Take extends VoiceTake> {
   /** Whether this key's binding shows the bead the moment it goes down (shared/keys.ts
    * beadAtKeyDown): else nothing shows until the press begins. */
   beadAtKeyDown?(): boolean;
-  /** The gesture taught where it happens (P11): this key's mode and caps, and the count of
-   * presses taught so far, kept on this computer. */
+  /** The gesture taught where it happens: this key's mode and caps, and the count taught so far. */
   teach?: Teaching;
 }
 
-/** What Listening needs to teach the gesture (P11). */
 export interface Teaching {
   /** How many presses that heard words have been taught. */
   taught(): number;
@@ -122,42 +118,33 @@ export interface Teaching {
   key(): { how: "Hold" | "Tap"; caps: string[] };
 }
 
-/** Presses taught the gesture, from the first ever (P11). */
 export const TEACH_PRESSES = 3;
 /** A latched press that heard nothing says how to speak at most this often. */
 const TAUGHT_AGAIN_MS = 60_000;
 
-/** What the capsule says when a press can't go on (FIX-SPEC-PILL P8): eight words at most, and
- * where there is a fix, its one key. */
+/** What the capsule says when a press can't go on: eight words at most, and where there's a fix,
+ * its one key. */
 export const NOTICES = {
   secureInput: "Not while a password field is active.",
-  // The window's one phrase for Atlas out of reach (R191, P-R202).
   serverDown: OUT_OF_REACH,
-  // The server took the take but its speech-to-text didn't (no key, or the service is down): the
-  // rep's connection is fine, so saying to check it would send them looking in the wrong place.
   speechDown: "Speech is down. Try again in a moment.",
-  // The server couldn't read what this app sent it: most likely the two are out of step.
   badTake: "That recording didn't take. Try again.",
   micFailed: "Atlas needs the microphone.",
   micLost: "Your microphone stopped. Reconnect it.",
   empty: "Didn't catch that.",
-  // Nothing but digital silence came from the mic: muted, turned all the way down, or another
-  // input picked (live 2026-10-20 the input volume at 0 read only "Didn't catch that").
+  // Nothing but digital silence came from the mic: muted, turned all the way down, or another input.
   silentMic: "Your microphone is silent.",
 };
 
-/** The keys that fix a notice (P8). */
 export const NOTICE_ACTS: Partial<Record<keyof typeof NOTICES, NoticeAct>> = {
   micFailed: { label: "Open Settings", does: "mic-settings" },
   silentMic: { label: "Sound settings", does: "sound-settings" },
 };
 
-/** A notice in the capsule, with its key when it has one. */
 export function noticeView(text: string, act?: NoticeAct): CapsuleView {
   return act ? { kind: "notice", text, act } : { kind: "notice", text };
 }
 
-/** The NOTICES entry `text` is, with its key. */
 const actFor = (text: string): NoticeAct | undefined =>
   text === NOTICES.micFailed
     ? NOTICE_ACTS.micFailed
@@ -165,9 +152,7 @@ const actFor = (text: string): NoticeAct | undefined =>
       ? NOTICE_ACTS.silentMic
       : undefined;
 
-/** Below this, a 50 ms chunk's loudness (root mean square, 0 to 1) is the mic giving silence.
- * Measured live 2026-10-20 in Atlas: a muted Mac input reads 0 for nine chunks in ten (a blip as
- * the mic opens), a quiet room about 0.04 (0.002 at its quietest). */
+// Measured on a Mac: a muted input reads 0 for nine chunks in ten, a quiet room about 0.04.
 const SILENT_RMS = 0.0005;
 /** A take this much silence is the mic giving none: the start tone or a blip doesn't count. */
 const SILENT_SHARE = 0.9;
@@ -195,25 +180,17 @@ interface Press<Voice> {
   app: string | null;
   buffered: ArrayBuffer[];
   heard: string;
-  /** The press-time checks are back; gesture actions that came sooner wait in `queued`. */
   ready: boolean;
   queued: GestureAction[];
   phase: "listening" | "transcribing" | "recovering";
   audio?: TakeAudio;
   audioClosed: boolean;
-  /** The renderer said the mic's stream is live. */
   micLive: boolean;
-  /** The chunks the mic sent this press, and how many of them were silence (`SILENT_RMS`). */
   chunks: number;
   silentChunks: number;
-  /** The start tone sounded (once per press, when the mic is live and the press begun). */
   started: boolean;
-  /** This press carried the gesture beside its wave (P11). */
   teach?: boolean;
-  /** It ended with no words over something that stood, and showed nothing of its own (P-R201). */
   quiet?: boolean;
-  /** Why it ended, for what stood to say as its line: a refusal with no key to fix it
-   * (REVIEW-1-3, CP1-4 and CP1-5). */
   quietLine?: string;
   voice?: Voice;
   closing?: Promise<boolean>;
@@ -230,7 +207,6 @@ interface Press<Voice> {
  */
 export class Listening<Voice extends VoiceTake = VoiceTake> {
   private press: Press<Voice> | undefined;
-  /** When a press that heard nothing last said how to speak (P11). */
   private toldHowAt = -Infinity;
 
   constructor(private readonly ports: ListeningPorts<Voice>) {}
@@ -250,7 +226,6 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
       return;
     }
     const press = this.press;
-    // A press while the last one's words are still being handled must not touch them.
     if (!press || press.phase !== "listening") return;
     if (!press.ready && (action.kind === "begin" || action.kind === "finish")) {
       press.queued.push(action);
@@ -266,10 +241,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     this.drop({ kind: "hidden" });
   }
 
-  /** A press that latched heard nothing in NO_SPEECH_MS: it ends, with the cancel tone, and says
-   * how to speak (P11): `Hold ⌥ Space and speak`, at most once a minute; else it closes. */
   private heardNoSpeech(): void {
-    // Over something that stood, the press ends quietly and what stood comes back (P-R201).
     if (this.ports.stood?.()) {
       this.cancel();
       return;
@@ -329,7 +301,6 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     };
     this.press = press;
     this.ports.capsule.pressOpen?.();
-    // The key is answered in one frame: the bead, before the checks come back.
     if (this.ports.beadAtKeyDown?.()) {
       this.ports.capsule.pressed?.(keyAt);
       this.ports.capsule.show({ kind: "listening", bead: true });
@@ -345,7 +316,6 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
       : (this.ports.refusal?.() ?? null);
     if (refusal) {
       this.ports.capsule.cue("error");
-      // Nothing to fix here: what stood comes back saying why (REVIEW-1-3 CP1-5).
       if (!refusal.act && this.ports.stood?.()) {
         press.quiet = true;
         press.quietLine = refusal.text;
@@ -363,7 +333,6 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
   private begin(latched: boolean): void {
     const press = this.press;
     if (!press || press.voice) return;
-    // The first presses ever carry the gesture beside the wave (P11).
     const teaching = this.ports.teach;
     const teach =
       teaching && teaching.taught() < TEACH_PRESSES
@@ -377,8 +346,6 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
       { takeId: press.id, app: press.app },
       {
         onPartial: (text) => {
-          // Kept, never shown: the capsule listens without the rep's words on it (old Atlas's live
-          // script, ADR-368, is retired); they land where they're typed.
           press.heard = text;
           if (text.trim()) clearTimeout(press.noSpeechTimer);
         },
@@ -398,7 +365,6 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
         },
       },
     );
-    // A tap that latched by accident shouldn't hold the mic open; a held key already ends itself.
     if (latched) press.noSpeechTimer = setTimeout(() => this.heardNoSpeech(), NO_SPEECH_MS);
     press.capTimer = setTimeout(() => void this.finish(), LONGEST_PRESS_MS);
     for (const pcm of press.buffered) press.voice.sendAudio(pcm);
@@ -407,8 +373,6 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     this.soundStart(press);
   }
 
-  /** The start tone means the mic is live, not that the key went down (old Atlas ADR-2012), and
-   * a press spoiled before it began makes no sound at all. */
   private soundStart(press: Press<Voice>): void {
     if (press.started || !press.micLive || !press.voice) return;
     press.started = true;
@@ -425,14 +389,11 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     this.ports.released(press.heard);
     await this.closeMic(press);
     if (this.press !== press || press.phase !== "transcribing") return;
-    // Words already heard beat silence when the server can't finish (old Atlas ADR-909).
     const text = await voice.stop().catch(() => press.heard);
     if (this.press !== press || press.phase !== "transcribing") return;
     if (!text.trim()) {
       this.ports.heardNothing?.(voice);
       this.ports.capsule.cue("cancel");
-      // Over something that stood, nothing heard needs no words: what stood is still there
-      // (P-R201). A silent microphone is still said: it has a fix.
       if (!silentTake(press) && this.ports.stood?.()) press.quiet = true;
       else this.notice(silentTake(press) ? NOTICES.silentMic : NOTICES.empty);
       this.end();
@@ -486,27 +447,20 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     if (!this.press) this.ports.interrupted?.({ text: press.heard, app: press.app, notice, audio });
   }
 
-  /** Ends the press without hearing it: the mic's audio and the server's stream are dropped. */
   private drop(view: CapsuleView, cue?: "cancel"): void {
     const press = this.press;
     if (!press) return;
     press.micClosed?.(false);
     this.ports.capsule.dropMic(press.id);
-    // A refusal says so; a begun press dropped is a cancel; one spoiled before it began is silent.
     if (cue) this.ports.capsule.cue(cue);
     else if (view.kind === "notice") this.ports.capsule.cue("error");
     else if (press.voice) this.ports.capsule.cue("cancel");
     press.voice?.cancel();
-    // Over something that stood, a press dropped with no words shows nothing: what stood comes
-    // back (P-R201); so does one ended by a sentence with no key to fix it, which what stood then
-    // says as its line (REVIEW-1-3 CP1-4).
     if (view.kind === "hidden" && this.ports.stood?.()) press.quiet = true;
     else if (view.kind === "notice" && !view.act && !view.caps && this.ports.stood?.()) {
       press.quiet = true;
       press.quietLine = view.text;
-    }
-    // A press spoiled before it began has only its bead up, which fades with no exit.
-    else
+    } else
       this.ports.capsule.show(
         view.kind === "hidden" && !press.voice ? { kind: "hidden", closing: false } : view,
       );

@@ -1,10 +1,5 @@
-// A verify-atlas run (.claude/skills/verify-atlas): the app started unpackaged with `--atlas-verify`,
-// which `atlas-verify.mjs up` passes. It alone offers the test-only bridge calls on
-// `window.atlas.verify`: `say`, words handed to Compose as a finished press over Atlas or an
-// expected front app (ComposeController.said), and the capsule's (FIX-SPEC-PILL P0): `capsuleShow`, a view handed
-// to the capsule window as a press would show it, and `capsuleState`, that window as it stands. A
-// packaged release never offers them, whatever it is started with, and no environment variable
-// turns them on.
+// A verify-atlas run: the app started unpackaged with `--atlas-verify`, which alone offers the
+// test-only `window.atlas.verify` calls; a packaged release never offers them.
 import { app, type Menu } from "electron";
 import { answer } from "./answer";
 import type { Channel } from "../preload/edge";
@@ -13,23 +8,20 @@ import type { CapsuleState, CapsuleView, PressOutcome } from "../preload/bridge"
 
 export const VERIFY_SWITCH = "--atlas-verify";
 
-/** The capsule window as a verify run drives it. */
 export interface VerifyCapsule {
   show(view: CapsuleView): void;
-  /** A verify call is a press the user started (P13): it opens the capsule, then is over. */
+  /** A verify call is a press the user started: it opens the capsule, then is over. */
   pressOpen?(): void;
   pressOver?(): void;
   /** A press went down (a bead's view starts its timing here, as a key's press would). */
   pressed?(): void;
-  /** Tells Atlas's window the key is down or up, as a press over it does (P12). */
+  /** Tells Atlas's window the key is down or up, as a press over it does. */
   pressing?(down: boolean): void;
-  /** Tells Atlas's window the capsule holds the words or not, as questions standing do
-   * (P-R199 c). */
+  /** Tells Atlas's window the capsule holds the words or not, as questions standing do. */
   holds?(on: boolean): void;
   inspect(): CapsuleState;
 }
 
-/** Whether this is a verify run: unpackaged and started with the switch. */
 export const isVerifyRun = (argv: readonly string[] = process.argv): boolean =>
   !app.isPackaged && argv.includes(VERIFY_SWITCH);
 
@@ -69,8 +61,7 @@ export function serveVerifyMenu(
   });
 }
 
-/** Where a verify run's harness put the helper Atlas keeps running for its keys (a stand-in that
- * arms them, so the window shows working keys, P45); read only on a verify run. */
+/** Where a verify run's harness put the stand-in helper Atlas keeps running for its keys. */
 export const VERIFY_HELPER_ENV = "ATLAS_VERIFY_HELPER";
 
 /** The stand-in helper's path on a verify run that names one; null otherwise, and always on a

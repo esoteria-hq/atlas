@@ -1,7 +1,5 @@
-// Whether macOS gives Atlas Full Disk Access, found by opening macOS's own privacy database, which
-// opens only with it and is on every Mac, and whether Files may open one of the user's folders:
-// with Full Disk Access, or once the user's own press asked macOS for that folder
-// (docs/adr/2026-11-13-onboarding-asks-for-folders-and-requires-four.md). Never prompts.
+// Whether macOS gives Atlas Full Disk Access (its privacy database opens only with it), and whether
+// Files may open a folder (docs/adr/2026-11-13-onboarding-asks-for-folders-and-requires-four.md).
 import { closeSync, openSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";

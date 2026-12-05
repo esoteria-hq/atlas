@@ -1,6 +1,5 @@
-// window.atlas.signIn and .openSignIn: this computer signing in and out, and a provider's
-// sign-in page in the user's browser. Main answers in main/sign-in.ts (`answerSignIn`, and
-// `answerSignOut` once what a sign-out stops is running).
+// window.atlas.signIn and .openSignIn: this computer signing in and out. Main answers in
+// main/sign-in.ts.
 import type { AtlasBridge, BrowserSignIn, OwnSignIn, SignInProvider } from "../bridge";
 import type { SignInVerdict } from "../../shared/sign-in-verdict";
 import { edge, invoke } from "../edge";
@@ -18,7 +17,6 @@ declare module "../bridge" {
        * the browser brought back its key (saved), the user cancelled or the wait ran out, or the
        * trade failed. */
       start(provider?: SignInProvider): Promise<BrowserSignIn>;
-      /** Stops waiting for the browser. */
       cancel(): Promise<void>;
       /** Signs this computer out: its device line stops and its token is forgotten here, so
        * nothing of this computer's tells the engine of it again. The user's other computers stay

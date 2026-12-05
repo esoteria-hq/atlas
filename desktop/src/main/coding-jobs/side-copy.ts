@@ -1,13 +1,5 @@
-// A coding job on one of the user's Project folders works in a side copy of it: a git worktree at
-// the job folder's `repo`, on its Work branch, which so is the project's own branch from the start,
-// while the user's checkout, their uncommitted work and the project's git settings stay as they
-// were. Everything the job needs of the project is here: the checks on the folder and where the
-// copy starts, made before anything is (`chooseSideCopy`); the worktree (`makeSideCopy`); what
-// the job's box may write of the project's git folder (`projectGit`, `box.ts`); and the push from
-// that git folder to the project's origin of the branch the job ended on (`publishSideCopy`,
-// `ended-on.ts`). git runs on the project only out of
-// the box, with no hook and no file system monitor, and the worktree's `.git` file, which the job
-// may rewrite, is read once, before the job ever ran
+// A coding job on one of the user's Project folders works in a side copy of it: a git worktree on
+// its Work branch, the user's checkout and git settings left as they were
 // (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
 import { existsSync, lstatSync, realpathSync, statSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -26,7 +18,6 @@ export const GIT = "git -c core.hooksPath=/dev/null -c core.fsmonitor=false";
  * really is. */
 export interface SideCopy {
   folder: string;
-  /** The project's name, its folder's, as the user calls it. */
   name: string;
   /** git's folder the project shares with every worktree of it: where the Work branch is, and
    * where the push takes it from. */
@@ -41,9 +32,7 @@ export interface SideCopy {
 }
 
 export interface SideCopyPorts {
-  /** The home folder; a Project folder is in it. */
   home: string;
-  /** The user's own shell, outside the box. */
   run: Run;
   /** Whether a real path is off-limits, Atlas's own folders and its coding jobs' among them. */
   offLimits(real: string): boolean;
@@ -51,11 +40,8 @@ export interface SideCopyPorts {
   jobs: string;
 }
 
-/** The Project folder a start names (`folder`), checked, and where its side copy starts; null for
- * a start with none. Makes nothing. Refuses (`DeviceRefused`, saying why) a folder that isn't in
- * the home folder or isn't there, an off-limits one (Atlas's own and its coding jobs' among them)
- * or one holding Atlas's coding jobs, one with no git project, or whose git folder is any of
- * those, a starting ref it has no commit for, and a project with no commit yet. */
+/** The Project folder a start names, checked, and where its side copy starts; null for a start with
+ * none. Makes nothing; refuses (`DeviceRefused`, saying why) a folder a job may not work in. */
 export async function chooseSideCopy(
   ports: SideCopyPorts,
   params: Pick<CodingStartParams, "folder" | "starting_ref">,
@@ -132,17 +118,13 @@ export async function makeSideCopy(
   return null;
 }
 
-/** What the job's box knows of its Project folder (`box.ts`); none for a job with no side copy. */
 export function projectGit(copy: SideCopy | undefined): ProjectGit | null {
   return copy ? { checkout: copy.folder, common: copy.common, admin: copy.admin } : null;
 }
 
-/** Pushes the branch the side copy ended on as every job's is pushed (`pushWorkBranch`), taken
- * from the project's own git folder, never through the side copy, to `origin` as the user's git
- * names it: on GitHub
- * its pull request opens (into the starting ref's branch); elsewhere it is pushed with none; with
- * no origin nothing is pushed. Each end says the branch is in the project too, and how many of the
- * user's own commits the push took to the origin for the first time (`usersUnpushed`). */
+/** Pushes the branch the side copy ended on (`pushWorkBranch`) from the project's own git folder to
+ * `origin`, opening its pull request on GitHub, and counts the user's own commits it took there
+ * first (`usersUnpushed`). */
 export async function publishSideCopy(
   run: Run,
   copies: string,
@@ -188,12 +170,8 @@ export async function publishSideCopy(
   };
 }
 
-/** How many commits a branch's first push by Atlas takes to the origin that the user made and
- * never pushed: those under where the side copy started (where it meets the branch, should the
- * job have rebased off it) that no `refs/remotes/origin/*` holds. Those refs are the user's git's
- * own word for what the origin has, as `git status` counts "ahead"; asking the origin itself
- * would need its whole history fetched. Read outside the box from the project's git folder before
- * the push. None on a later push of the same branch: the first took them. Information only. */
+// `refs/remotes/origin/*` is the user's git's own word for what the origin has, as `git status`
+// counts "ahead"; asking the origin would need its whole history fetched.
 async function usersUnpushed(
   run: Run,
   copy: SideCopy,
@@ -214,8 +192,6 @@ async function usersUnpushed(
   return counted.code === 0 && Number.isFinite(count) ? count : 0;
 }
 
-/** Whether a real path is one no Project folder's job may work in: off-limits, outside the home
- * folder, the home folder itself, or holding Atlas's coding jobs. */
 function shutTo(ports: SideCopyPorts, home: string): (real: string) => boolean {
   const jobs = realOrNull(ports.jobs) ?? ports.jobs;
   return (real) =>
@@ -231,7 +207,6 @@ export async function branchNamed(run: Run, folder: string, ref: string): Promis
   return /^refs\/(?:heads|remotes\/origin)\/(.+)$/.exec(full)?.[1] ?? null;
 }
 
-/** The host an address names, never the sign-in it may carry; none for a folder. */
 function hostOf(url: string): string | null {
   const found =
     /^[a-z][a-z0-9+.-]*:\/\/(?:[^@/]*@)?([^/:]+)/i.exec(url) ?? /^(?:[^@/]+@)?([^/:]+):/.exec(url);

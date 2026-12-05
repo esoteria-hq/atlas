@@ -1,5 +1,4 @@
-// Display maths: an equation line, and fractions, powers, roots, sums and brackets to build it.
-// A formula inside a sentence stays Unicode in `Text`.
+// Display maths: an equation line and the parts to build it; inline formulas stay Unicode in `Text`.
 import type { ReactNode } from "react";
 import { placed } from "./place";
 

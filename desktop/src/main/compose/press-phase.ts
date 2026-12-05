@@ -22,16 +22,13 @@ import type { Capture } from "./context";
 import type { DraftedCard } from "./drafted-card";
 import type { ReadingClock } from "./reading-clock";
 
-/** Whether the key pressed while Atlas works stops the run (the old way). Fable's ruling
- * (REDESIGN-PILL F8, FIX-SPEC-PILL P5): it never does; Esc is the only stop. A different ruling is
- * this one line. */
 export const KEY_STOPS_WORK = false;
 
 /** How long the key pressed while Atlas works shows `busy` before the Status line comes back. */
 export const STILL_MS = 2_600;
 
-/** What the capsule says when a press can't go on. Out of reach is said one way, the window's
- * (R191, P-R202), whether the press never got there or its connection dropped before it was sent. */
+/** What the capsule says when a press can't go on; out of reach is said the window's way, whether
+ * the press never got there or its connection dropped. */
 export const NOTICES = {
   unreachable: OUT_OF_REACH,
   failed: "Atlas couldn't finish that.",
@@ -39,8 +36,8 @@ export const NOTICES = {
   lost: OUT_OF_REACH,
 };
 
-/** Why a press's run failed, as the capsule says it, with the key that fixes it when there is one
- * (V13). An engine that sends no reason fails as "other". */
+/** Why a press's run failed, as the capsule says it, with the key that fixes it when there is one;
+ * an engine that sends no reason fails as "other". */
 export const FAILED: Record<RunFailure, { text: string; act?: NoticeAct }> = {
   model_off: { text: "Atlas's model is off.", act: OPEN_ATLAS },
   allowance_used: {
@@ -95,13 +92,11 @@ export function sayFailed(
 /** The words heard, before the press reaches Atlas: the orb thinks, with no line. */
 export const THINKING = { kind: "working", going: false, line: null } as const;
 
-/** Whether the capsule shows what it heard once, on release, until the first Status line
- * (Compose only). A different ruling is this one line. */
+/** Whether the capsule shows what it heard once, on release, until the first Status line. */
 export const HEARD_LINE = true;
 /** The heard line stays at least this long before a Status line replaces it. */
 export const HEARD_MS = 600;
 
-/** The thinking view, with what Atlas heard when there is something and the line is on. */
 export const thinking = (heard: string | null | undefined) =>
   HEARD_LINE && heard?.trim() ? { ...THINKING, heard: heard.trim() } : THINKING;
 
@@ -131,18 +126,18 @@ export interface Working {
   /** While Atlas's window has the words: drops them there and ends the press. */
   dropWords?: () => void;
   /** The key was pressed while Atlas works: the bar says it is still on the last ask until this
-   * timer brings the Status line back (P5). */
+   * timer brings the Status line back. */
   still?: Timer;
-  /** What Atlas heard (P10): shown in the line's place until the first Status line, and at least
-   * until `heardUntil` (epoch ms). */
+  /** What Atlas heard: shown in the line's place until the first Status line, and at least until
+   * `heardUntil` (epoch ms). */
   heard: string | null;
   heardUntil: number;
   heardTimer?: Timer;
-  /** The catalog's Connect card the run put up (P20): the answer offers its key. */
+  /** The catalog's Connect card the run put up: the answer offers its key. */
   connect?: ConnectCard;
-  /** The press followed up what the capsule showed (P26). */
+  /** The press followed up what the capsule showed. */
   follow?: boolean;
-  /** The capture proved a field to type into (P21). */
+  /** The capture proved a field to type into. */
   hasTarget?: boolean;
   /** What the press looked at, once its capture is back; null for none (Atlas's window). */
   seen?: Seen | null;
@@ -157,44 +152,43 @@ export interface Answer {
   text: string;
   insertable: boolean;
   app: string | null;
-  /** Its clock: it closes when this runs out, stopped while the user reads (P7). */
+  /** Its clock: it closes when this runs out, stopped while the user reads. */
   timer: ReadingClock;
   line: string | null;
   card?: DraftedCard;
   context: Promise<Capture>;
-  /** Tab's 30 s (P7): when it runs out, Tab goes back to the apps and the foot's hint goes. */
+  /** Tab's 30 s: when it runs out, Tab goes back to the apps and the foot's hint goes. */
   tabTimer?: Timer;
-  /** A click back in the user's app settled it (P22). */
+  /** A click back in the user's app settled it. */
   settled?: true;
-  /** It teaches how to ask more (P22). */
+  /** It teaches how to ask more. */
   askMore?: true;
-  /** What Atlas looked at for the press, or why not, as the row says it (P17, P18). */
+  /** What Atlas looked at for the press, or why not, as the row says it. */
   seen?: SeenRow;
-  /** The Connect card the run put up, in its compact form (P20). */
+  /** The Connect card the run put up, in its compact form. */
   connect?: { name: string; why: string };
-  /** Atlas's own small visual (P23), and whether the full answer is more than fits. */
+  /** Atlas's own small visual, and whether the full answer is more than fits. */
   visual?: AnswerVisual;
   bigger?: true;
-  /** The engine can open the press's session at this answer: the sheet has the door (P47). */
+  /** The engine can open the press's session at this answer: the sheet has the door. */
   openable?: true;
 }
 
 export type Phase =
   | { kind: "idle" }
   /** `inAtlas`: Atlas's own window was in front as the key went down. `over`: the answer whose
-   * drafted card was waiting then, which the words act on first. `stood`: what showed as the key
-   * went down, its clock stopped; it comes back if the press ends with no words (P-R201) and goes
-   * once words arrive that are not for it. */
+   * drafted card was waiting then, which the words act on first. `stood`: what showed as the key went
+   * down, its clock stopped; it comes back if the press ends with no words. */
   | {
       kind: "listening";
       under?: string;
       inAtlas: boolean;
       over?: Answer;
-      /** The revision `over`'s card had as the key went down: a word acts on that (P-R205). */
+      /** The revision `over`'s card had as the key went down: a word acts on that. */
       saidTo?: number;
       stood?: Shown;
-      /** Atlas's window took focus while this press listened over a waiting card: if the press
-       * ends with no words the card does not come back (REVIEW-1-3 F2). */
+      /** Atlas's window took focus while this press listened over a waiting card: if the press ends
+       * with no words the card does not come back. */
       cameForward?: true;
       context?: Promise<Capture>;
     }
@@ -289,8 +283,8 @@ export function takeEvent(working: Working, event: SessionEvent): MessageComplet
   return null;
 }
 
-/** The capsule while the press works. Once a Status line has shown, what Atlas heard has had its
- * turn and never comes back; until then it holds the line's place (P10). */
+/** The capsule while the press works: until a Status line has shown, what Atlas heard holds the
+ * line's place. */
 export function workingView(working: Working): CapsuleView {
   const { going, line, still } = working;
   const shown = still ? NOTICES.busy : line;
@@ -298,7 +292,7 @@ export function workingView(working: Working): CapsuleView {
   const heard = working.heard;
   return shown === null && heard
     ? { kind: "working", going, line: null, heard }
-    : // The key pressed while Atlas works is told how to stop it at once (P37).
+    : // The key pressed while Atlas works is told how to stop it at once.
       {
         kind: "working",
         going,
@@ -307,7 +301,6 @@ export function workingView(working: Working): CapsuleView {
       };
 }
 
-/** The capsule showing an answer, its card's view with it. */
 export function answerView(answer: Answer): CapsuleView {
   const { text, insertable, line, card, app, settled, askMore, seen, connect, visual, bigger } =
     answer;
@@ -330,7 +323,6 @@ export function answerView(answer: Answer): CapsuleView {
   };
 }
 
-/** The capsule asking the run's questions. */
 export function questionsView(questions: Extract<Phase, { kind: "questions" }>): CapsuleView {
   const closesAt = questions.timer.closesAt;
   return {

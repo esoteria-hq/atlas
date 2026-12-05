@@ -1,6 +1,5 @@
-// window.atlas.selfHosting: setting Atlas up on this computer at its first launch (a Self-hosted
-// Atlas): running the installer and following it, the user's own Claude Code and Codex, and
-// updating Atlas on this computer after the app updated itself. Main answers in main/self-hosting/.
+// window.atlas.selfHosting: setting Atlas up on this computer at its first launch, and updating it
+// after the app updated itself. Main answers in main/self-hosting/.
 import type {
   EngineUpdate,
   PlanName,
@@ -14,7 +13,6 @@ declare module "../bridge" {
   interface AtlasBridge {
     /** Absent in the website, which runs on Esoteria's server alone. */
     selfHosting?: {
-      /** How far setting Atlas up here got. */
       setUpNow(): Promise<SetUp>;
       /** Starts setting Atlas up here, or joins the run going; resolves with how it ended. */
       setUp(): Promise<SetUp>;

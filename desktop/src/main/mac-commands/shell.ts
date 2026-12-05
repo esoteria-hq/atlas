@@ -1,8 +1,4 @@
-// Commands that may change this computer (`commands.shell`, `commands.check`, `commands.stop`), run
-// as the user with their own environment: in the
-// foreground until they end or their seconds pass, or in the background as a job, its output kept
-// for a check. Running jobs count as busy, so an update never installs over one, and quitting
-// kills every running command at once, a foreground one too
+// Commands that may change this computer, run as the user in the foreground or as a job
 // (docs/adr/2026-11-02-atlas-runs-commands-that-change-the-users-computer.md).
 import { type ChildProcess, execFile, execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -13,21 +9,14 @@ import { DeviceRefused } from "../device/asks";
 import { stopFamily } from "./family";
 import { keptOutput } from "./run";
 
-/** What a command or job may print before its middle is left out. */
 const KEEP_BYTES = 256 * 1024;
-/** How long a command's last output may take to arrive once it has exited. */
 const DRAIN_MS = 200;
-/** Ended jobs kept for a check, the oldest let go past this. */
 const KEPT_ENDED = 20;
 
 export interface ShellPorts {
   home: string;
-  /** The user's own environment. */
   env: Record<string, string | undefined>;
-  /** How the computer's shell runs a command: zsh on a Mac, the user's own on Linux, PowerShell
-   * on Windows (`shellOf`). */
   shell: (command: string) => { program: string; args: string[] };
-  /** Stops a job and everything it started. */
   stop?: (pid: number) => Promise<void>;
   /** Kills a command and its process group before returning: Atlas quitting can't wait. */
   killNow?: (pid: number) => void;
@@ -35,9 +24,8 @@ export interface ShellPorts {
 
 export interface MacShell {
   handlers: Pick<DeviceHandlers, "commands.shell" | "commands.check" | "commands.stop">;
-  /** Whether a background job is running. */
   busy(): boolean;
-  /** Kills every running command, foreground and background, before returning; Atlas quitting. */
+  /** Kills every running command, foreground and background, before returning. */
   stopAll(): void;
 }
 
@@ -48,13 +36,11 @@ interface Job {
   running: boolean;
   /** Settles once the job has ended and its last output arrived. */
   ended: Promise<void>;
-  /** Wakes whatever waits on the job: new output, or its end. */
   changed: Set<() => void>;
 }
 
-/** The computer's own shell for a command, as a login shell, so the user's PATH and tools are
- * there: zsh on a Mac; on Linux, where zsh is often missing, the user's own (`SHELL`), else bash;
- * PowerShell on Windows. */
+/** The computer's own shell as a login shell, so the user's PATH is there: zsh on a Mac, `SHELL`
+ * or bash on Linux, PowerShell on Windows. */
 export function shellOf(
   platform: NodeJS.Platform,
   env: Record<string, string | undefined> = process.env,
@@ -109,7 +95,6 @@ export function killTreeNow(platform: NodeJS.Platform): (pid: number) => void {
 
 export function macShell(ports: ShellPorts): MacShell {
   const jobs = new Map<string, Job>();
-  // Every command still running, in the foreground or as a job.
   const live = new Set<Job>();
   const stop = ports.stop ?? stopFamily;
   const killNow = ports.killNow ?? killTreeNow(process.platform);
@@ -164,8 +149,6 @@ export function macShell(ports: ShellPorts): MacShell {
     return job;
   };
 
-  /** Waits up to `seconds` for the job to end, for `pattern` to show in what it printed, or,
-   * with `firstOutput`, for it to print anything. */
   const waitOn = ({
     job,
     seconds,
@@ -221,7 +204,6 @@ export function macShell(ports: ShellPorts): MacShell {
     handlers: {
       "commands.shell": async ({ command, seconds, background, cwd }) => {
         const job = start(command, folderOf(cwd, ports.home));
-        // A background start comes back at its first output: a dev server prints, then serves.
         await waitOn({ job, seconds, firstOutput: background });
         if (background && job.running) {
           return { ...report(job), timed_out: false, job_id: keep(job) };
@@ -258,7 +240,6 @@ export function macShell(ports: ShellPorts): MacShell {
   };
 }
 
-/** The regular expression a check waits for, or none. */
 function patternOf(pattern: string | null | undefined): RegExp | null {
   if (!pattern) return null;
   try {
@@ -268,9 +249,6 @@ function patternOf(pattern: string | null | undefined): RegExp | null {
   }
 }
 
-/** The folder a command starts in: the home folder unless named, `~` (or Windows's `~\\`) read as
- * the home folder and a relative path read from it, as the model writes paths; one that isn't a
- * folder here is refused before anything runs. */
 function folderOf(cwd: string | null | undefined, home: string): string {
   if (!cwd || cwd === "~") return home;
   const folder = /^~[\\/]/.test(cwd)

@@ -76,11 +76,8 @@ export interface PlanPorts {
   /** The folder the installers' absolute places resolve under: "/" in the app, a throwaway
    * folder in a test, which this computer's own programs must never answer. */
   readonly root: string;
-  /** The user's environment with a full PATH. */
   environment(): Promise<Environment>;
-  /** Installs the pinned program (`plan-installs.ts`). */
   install(name: PlanName, env: Environment): Promise<void>;
-  /** Opens a page in the user's browser. */
   open(url: string): Promise<void>;
   log(line: string): void;
 }
@@ -92,7 +89,6 @@ export interface PlanPrograms {
   signIn(name: PlanName): Promise<PlanStep>;
   /** Opens the sign-in page of a sign-in going, again. */
   openAgain(name: PlanName): Promise<void>;
-  /** Stops a sign-in going. */
   cancel(name: PlanName): void;
   busy(): boolean;
   /** Stops every sign-in going: Atlas quitting. */
@@ -146,7 +142,6 @@ export function signInPage(name: PlanName, said: string): string | null {
   return null;
 }
 
-/** A program's sign-in going: its process, the page it printed, and whether the user stopped it. */
 interface SignInGoing {
   readonly child: ChildProcess;
   page: string | null;
@@ -174,7 +169,6 @@ export function planPrograms(ports: PlanPorts): PlanPrograms {
       );
     });
     if (program.signedIn(said)) return "signed-in";
-    // Its words may name the account: only their size goes to the log.
     ports.log(
       `[self-hosting] ${name}'s status: not signed in to the plan (exit ${String(said.code)}, ${said.out.length} + ${said.err.length} characters)`,
     );
@@ -192,7 +186,6 @@ export function planPrograms(ports: PlanPorts): PlanPrograms {
       installing.delete(name);
     }
   };
-  /** One install of a program at a time: a second ask joins the first. */
   const install = (name: PlanName): Promise<PlanStep> => {
     const going = installing.get(name) ?? installOnce(name);
     installing.set(name, going);

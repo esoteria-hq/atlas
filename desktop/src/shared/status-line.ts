@@ -33,7 +33,6 @@ export class HeldLine {
     else this.waiting = setTimeout(() => this.appear(line), wait);
   }
 
-  /** Drops a line still waiting to show. */
   stop(): void {
     clearTimeout(this.waiting);
     this.waiting = undefined;

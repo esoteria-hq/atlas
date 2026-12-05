@@ -1,14 +1,10 @@
-// The user's own environment, as their login shell sets it up, for a program the app starts that
-// must find what the user installed: an app opened from the Dock or Finder gets launchd's short
-// PATH (/usr/bin:/bin:/usr/sbin:/sbin), which holds neither Homebrew's tools nor `~/.local/bin`,
-// where Claude Code and Codex install. Coding jobs read it, and so does setting Atlas up on this
-// computer (`self-hosting/`).
+// The user's own environment, as their login shell sets it up: an app opened from the Dock or
+// Finder gets launchd's short PATH, without Homebrew's tools or `~/.local/bin`.
 import { spawn } from "node:child_process";
 import { join } from "node:path";
 
 export type Environment = Record<string, string | undefined>;
 
-/** How the computer's shell runs a command (`mac-commands/shell.ts`, `shellOf`). */
 export type ShellOf = (command: string) => { program: string; args: string[] };
 
 /** What the login shell prints before its environment, past anything its startup files print. */

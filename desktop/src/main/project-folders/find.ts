@@ -1,8 +1,5 @@
-// The user's Project folders on this Mac (`coding.projects`, under Commands): the git projects in
-// the home folder, found by a walk nearest-first that skips hidden folders, ~/Library, off-limits
-// places, dependency folders, macOS packages and links, and stops at a project's .git, at its depth,
-// its count and its time. Each project's HEAD and config are read as text, never by running git:
-// a project's config can name programs git would run.
+// The user's Project folders on this Mac (`coding.projects`): the git projects in the home folder.
+// HEAD and config are read as text, never by running git: a config can name programs git would run.
 import { constants, type Dirent } from "node:fs";
 import { open, readdir, realpath } from "node:fs/promises";
 import { basename, join, relative, resolve } from "node:path";
@@ -14,20 +11,14 @@ import type {
 } from "../../contract/generated";
 import type { DeviceHandlers } from "../device/asks";
 
-/** How far the walk goes: a project five folders under the home folder at most (ghq's
- * `~/ghq/github.com/owner/name` is four), 200 projects (the contract's bound), five seconds (a
- * question in chat waits on it; the engine waits 30). */
 const MOST_DEPTH = 5;
 const MOST_PROJECT_FOLDERS = 200;
 const MOST_MS = 5_000;
-/** The contract's bounds, which a project past them would break for the whole answer. */
 const LONGEST_NAME = 255;
 const LONGEST_PATH = 1024;
 const LONGEST_BRANCH = 255;
 const LONGEST_REPO = 201;
-/** git's own files are small; a bigger one is read only this far. */
 const MOST_GIT_FILE_BYTES = 64 * 1024;
-/** Folders that hold what a project depends on or builds, never the user's own projects. */
 const DEPENDENCIES = new Set([
   "node_modules",
   "venv",
@@ -37,8 +28,7 @@ const DEPENDENCIES = new Set([
   "build",
   "__pycache__",
 ]);
-/** macOS packages: an app's or a media library's insides are never a project, and Photos' library
- * is a place macOS guards. */
+// An app's or a media library's insides are never a project, and macOS guards Photos' library.
 const PACKAGE = /\.(?:app|photoslibrary|musiclibrary)$/i;
 /** The folders of the home folder macOS keeps Atlas out of until the user lets it in. */
 const GUARDED = new Map<string, GuardedFolder>([
@@ -46,14 +36,12 @@ const GUARDED = new Map<string, GuardedFolder>([
   ["Documents", "documents"],
   ["Downloads", "downloads"],
 ]);
-/** A GitHub address, https or ssh, with or without a user, a port or `.git`: its owner and name. */
 const GITHUB =
   /^(?:(?:https?|git|ssh|git\+ssh):\/\/(?:[^@/]+@)?(?:www\.|ssh\.)?github\.com(?::\d+)?\/|(?:[^@/:]+@)?github\.com:\/?)([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/i;
 
 export interface ProjectFolderPorts {
-  /** The user's home folder, where it really is: `~` in every path sent. */
+  /** The user's home folder, where it really is; paths sent name it `~`. */
   home: string;
-  /** Whether a real path is off-limits (`offLimitsOn`), Atlas's own folders among them. */
   offLimits(real: string): boolean;
   /** Whether macOS lets Atlas into one of the folders it guards, never bringing up its prompt. */
   access(folder: GuardedFolder): Promise<"allowed" | "needs_permission">;
@@ -79,7 +67,6 @@ export async function findProjectFolders(ports: ProjectFolderPorts): Promise<Cod
       if (ports.now() - started >= MOST_MS) return ended(true);
       const entries = await entriesOf(folder);
       const git = entries.find((entry) => entry.name === ".git");
-      // A home folder kept in git (the user's dotfiles) is no project: the walk goes on inside it.
       if (git && depth > 0) {
         const found = await projectAt(folder, git, ports);
         if (found) folders.push(found);
@@ -108,7 +95,6 @@ function isSkipped(name: string): boolean {
   return name.startsWith(".") || DEPENDENCIES.has(name) || PACKAGE.test(name);
 }
 
-/** A folder's entries by name; none when it can't be read. */
 async function entriesOf(folder: string): Promise<Dirent[]> {
   try {
     const entries = await readdir(folder, { withFileTypes: true });
@@ -118,9 +104,6 @@ async function entriesOf(folder: string): Promise<Dirent[]> {
   }
 }
 
-/** The project at `folder`, whose `.git` is git's folder, or a file naming it (a linked worktree);
- * null when git's folder isn't found or is off-limits, or the project is past the contract's
- * bounds. */
 async function projectAt(
   folder: string,
   git: Dirent,
@@ -147,7 +130,6 @@ async function projectAt(
   };
 }
 
-/** Where `to` (from `from`) really is, unless it isn't there or is off-limits. */
 async function named(
   from: string,
   to: string | null,
@@ -166,8 +148,7 @@ function gitDirOf(gitFile: string | null): string | null {
   return /^gitdir:\s*(.+?)\s*$/m.exec(gitFile ?? "")?.[1] ?? null;
 }
 
-/** A file of git's as text, never through a link and never anything but a plain file (a pipe
- * would hold the walk); null when it can't be read. */
+// Never through a link, and only a plain file: a pipe would hold the walk.
 async function textOf(path: string): Promise<string | null> {
   try {
     const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
@@ -184,15 +165,12 @@ async function textOf(path: string): Promise<string | null> {
   }
 }
 
-/** The branch HEAD names; null for a HEAD on a commit, or one that can't be read. */
 function branchOf(head: string | null): string | null {
   const branch = /^ref:\s*refs\/heads\/(\S+)\s*$/m.exec(head ?? "")?.[1];
   return branch && branch.length <= LONGEST_BRANCH ? branch : null;
 }
 
-/** Where `origin` is, from git's config: its first `url`, as GitHub's owner/name when it is a
- * GitHub address. Sections and keys are named without case; a value may be quoted and followed by
- * a comment. */
+// git's config names sections and keys without case; a value may be quoted and followed by a comment.
 function originOf(config: string | null): ProjectOrigin {
   let inOrigin = false;
   for (const line of (config ?? "").split(/\r?\n/)) {
@@ -208,8 +186,6 @@ function originOf(config: string | null): ProjectOrigin {
   return { kind: "none" };
 }
 
-/** Where a remote's address is: GitHub's owner/name when it is a GitHub address (https or ssh),
- * else elsewhere. */
 export function remoteOf(url: string): ProjectOrigin {
   const [, owner, name] = GITHUB.exec(url.trim()) ?? [];
   if (!owner || !name || [owner, name].some((part) => part === "." || part === "..")) {

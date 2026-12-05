@@ -1,30 +1,6 @@
 // Coding jobs on this Mac (`coding.start`, `.reply`, `.stop`, `.status`, `.dump`, `.transcript`,
-// `.remove`; a finished job's side copy goes once its Work branch is done, `clear-away.ts`):
-// one long-running job each, in an Atlas folder of its own, `~/Atlas/coding-jobs/<job id>`, never in
-// the user's own checkout. The repository is cloned into the folder's `repo` with the user's own
-// GitHub sign-in onto the job's Work branch, from the ref its start names (`clone.ts`), or, for
-// one of the user's Project folders, `repo` is a side copy of it on that branch (`side-copy.ts`);
-// the coding agent (the user's Claude Code or Codex under their own sign-in, or Atlas's coding agent through
-// the model relay, OpenCode's server of the job's own, `opencode.ts`; each takes its turns in
-// `own-agent-turns.ts` or `atlas-agent-turns.ts`) works there, as one process group in the job's
-// box (`box.ts`), which writes only its repository and state folder and sees none of the user's
-// git or GitHub sign-ins; a follow-up reaches Atlas's coding agent at its next step (steer), after
-// its reply (queue) or by stopping its turn (interrupt), and the user's own after their turn. Once
-// done, the app pushes the branch it ended on (`ended-on.ts`) with the user's sign-in from a copy
-// of its own (leased on the commit it last pushed there, so a rewritten branch goes, and any other
-// branch only made or moved forward, so someone else's push is kept) and
-// opens its pull request with the user's `gh` when that is signed in. Everything the app keeps of the job (its record, prompts,
-// the coding agent's events and log, its transcript) is in the folder beside the repository, where
-// the box writes nothing. Each turn's files go into the repository's `uploads/` and are named in
-// its prompt (`uploads.ts`), and Atlas's coding skills are given the coding agent in the folder
-// (`skills.ts`).
-// How a turn ended is told to the engine over the device line, again after each hello until the
-// engine says it heard it (`coding_job_heard`); a job Atlas quitting cut short is told as failed
-// when Atlas starts again (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
-// One coding agent runs at most `MOST_RUNNING` jobs at once, as on the cloud computer: a run past
-// that (a start, or a follow-up starting an ended job again) is taken and waits its turn
-// (`waiting`), first come first served, and starts on its own once one of that agent's jobs ends;
-// one stopped while it waits never starts.
+// `.remove`), each in an Atlas folder of its own, `~/Atlas/coding-jobs/<job id>`
+// (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
 import { spawn } from "node:child_process";
 import { loginEnvironment } from "../login-environment";
 import {
@@ -90,11 +66,9 @@ import {
 } from "./turn";
 import { deliver, IMAGE_TYPES, NotHanded, told } from "./uploads";
 
-/** Where every job's folder is, from the home folder. */
 export const CODING_JOBS_FOLDER = "Atlas/coding-jobs";
 
 export interface CodingJobPorts {
-  /** The home folder; jobs are made in `~/Atlas/coding-jobs`. */
   home: string;
   /** How the user's own shell runs a command line outside the box: zsh as a login shell, so their
    * PATH, git credential helper and sign-ins are there. */
@@ -105,7 +79,6 @@ export interface CodingJobPorts {
   env: Record<string, string | undefined>;
   /** Atlas's coding agent's program, installed on first use. */
   openCode(): Promise<string>;
-  /** Where a repository is cloned from: GitHub, by its owner/name. */
   cloneUrl?: (repo: string) => string;
   /** The box a job's coding agent runs in (`box.ts`), around the shell's program, for the job's
    * folder, its own temporary folder (`jobTemp`) and the Project folder it works a side copy of;
@@ -127,12 +100,10 @@ export interface CodingJobPorts {
   /** Where jobs' temporary folders are made (`box.ts`, `jobTemp`), where it really is:
    * /private/tmp unless given. */
   temps?: string;
-  /** Stops a turn's process group and everything it started. */
   stop?: (pid: number) => Promise<void>;
   /** The engine's address this app reaches (client.json's `server_url`), which a model relay
    * named by its path alone is read against (`relayAddress`). */
   engine?: () => string | null;
-  /** Tells the engine how a job's turn ended. */
   ended(job: CodingJobOnTheMac): void;
 }
 
@@ -149,9 +120,7 @@ export interface MacCodingJobs {
   >;
   /** The ends the engine hasn't said it heard, told again (after each hello). */
   tellAgain(): void;
-  /** The engine heard how the job ended. */
   heard(jobId: string): void;
-  /** Whether a job is working. */
   busy(): boolean;
   /** Kills every job's coding agent and what it left working before returning: Atlas quitting. */
   stopAll(): void;
@@ -169,7 +138,6 @@ const LONGEST_MS = 24 * 60 * 60 * 1000;
 /** The jobs one coding agent runs at once, as on the cloud computer
  * (cloud_computer/cloud_computer/coding_receipts.py, MOST_RUNNING). */
 const MOST_RUNNING = 2;
-/** How a job ends when something ends it before its coding agent finished. */
 const HALTS: Record<Halt, Pick<CodingJobOnTheMac, "state" | "error">> = {
   stopped: { state: "stopped", error: null },
   quit: { state: "failed", error: QUIT },
@@ -183,11 +151,9 @@ const HALTS: Record<Halt, Pick<CodingJobOnTheMac, "state" | "error">> = {
 export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
   const root = join(ports.home, CODING_JOBS_FOLDER);
   const live = new Map<string, Live>();
-  // The jobs waiting their turn, oldest first, each let in by `go`.
   const queue: { state: Live; go: () => void }[] = [];
   const runningOf = (agent: MacCodingAgent) =>
     [...live.values()].filter((each) => each.kept.agent === agent && !each.waiting).length;
-  /** Lets the oldest waiting jobs of each coding agent take their turn while it has room. */
   const letIn = () => {
     for (const each of [...queue]) {
       if (runningOf(each.state.kept.agent) >= MOST_RUNNING) continue;
@@ -196,16 +162,12 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
       each.go();
     }
   };
-  /** Takes a waiting job out of the queue, sent on to end at once (its `halted` set). */
   const release = (state: Live) => {
     const at = queue.findIndex((each) => each.state === state);
     if (at < 0) return;
     const [each] = queue.splice(at, 1);
     each?.go();
   };
-  // Each job's model relay token, only in the app's memory, added to each of its coding agent's
-  // model calls by the forwarder (`relay.ts`): a job Atlas quitting cut short ends failed, and a
-  // follow-up brings a fresh token, which its running coding agent's next call carries.
   const tokens = new Map<string, string>();
   const relayOf = (kept: Kept): CodingRelay | null => {
     const token = tokens.get(kept.job_id);
@@ -216,8 +178,6 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
     if (relay) tokens.set(jobId, relay.token);
     return relay?.base_url;
   };
-  // The user's saved secrets each job's start or follow-up named, by name, only in memory and only
-  // in Atlas's coding agent's environment: never written or logged.
   const secrets = new Map<string, Record<string, string>>();
   const named = (jobId: string, given: Record<string, string> | undefined) => {
     if (given && Object.keys(given).length > 0) secrets.set(jobId, given);
@@ -229,7 +189,6 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
 
   const folderOf = (jobId: string) => join(root, jobId);
   const tempOf = (jobId: string) => jobTemp(jobId, ports.temps);
-  /** Where the job's folder really is, as the Mac names a process's working folder. */
   const realFolderOf = (jobId: string) => {
     try {
       return realpathSync(folderOf(jobId));
@@ -237,7 +196,6 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
       return folderOf(jobId);
     }
   };
-  /** Where a job's processes work, as the Mac names them: its folder and its temporary folder. */
   const placesOf = (jobId: string) => [realFolderOf(jobId), tempOf(jobId)];
   const shown = (path: string) => `~/${relative(ports.home, path)}`;
   const read = (jobId: string): Kept | null => {
@@ -252,10 +210,8 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
   };
   const nameOf = (agent: MacCodingAgent) => (agent === "atlas" ? ATLAS_NAME : PROGRAMS[agent].name);
 
-  /** Runs a command line in the user's shell, its output and errors together. */
   const run = (command: string, cwd: string) => collected(ports.shell(command), cwd, env);
 
-  /** A command line in the box's shell inside the job's box, as the job's coding agent runs. */
   const boxedCommand = (kept: Kept, command: string) => {
     const folder = folderOf(kept.job_id);
     const shell = (ports.boxShell ?? ports.shell)(command);
@@ -267,10 +223,7 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
     };
   };
 
-  // The user's environment as their login shell sets it up, read once outside the box: the box's
-  // own shell reads no startup file, so their PATH comes from here.
   let login: Promise<Record<string, string | undefined>> | null = null;
-  /** What every command in the job's box starts with, `added` on top (`boxEnvironment`). */
   const boxEnvOf = async (kept: Kept, added: Record<string, string> = {}) => {
     login ??= loginEnvironment(ports.shell, env, ports.home);
     const places = {
@@ -281,7 +234,6 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
     return { ...boxEnvironment(await login, kept.agent, places, kept.identity ?? null), ...added };
   };
 
-  /** git on the job's repository in the job's box (`progress.ts`). */
   const readerOf =
     (kept: Kept): GitRead =>
     async (gitArgs) =>
@@ -329,16 +281,12 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
     letIn();
   };
 
-  /** Keeps Atlas's coding agent's messages as the job's events, one a line; none keeps what was
-   * kept. */
   const keepMessages = (jobId: string, messages: Record<string, unknown>[]) => {
     if (messages.length === 0) return;
     const lines = messages.map((message) => JSON.stringify(message)).join("\n");
     writeFileSync(join(folderOf(jobId), "events.jsonl"), `${lines}\n`, { mode: 0o600 });
   };
 
-  /** Make the job's repository on its Work branch, and read who its commits are by while the job
-   * hasn't run: the user's git names them, which the box's git can't read (`boxEnvironment`). */
   const prepare = async (kept: Kept): Promise<string | null> => {
     const repository = join(folderOf(kept.job_id), REPOSITORY);
     mkdirSync(join(folderOf(kept.job_id), STATE), { recursive: true, mode: 0o700 });
@@ -391,17 +339,12 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
     }
   };
 
-  // A side copy's commits are read from its project's own git folder, as its push takes them,
-  // whatever the job made of the side copy's `.git` file.
   const commitsOf = (kept: Kept, branch: string) => {
     const from = kept.project ? `--git-dir=${quoted(kept.project.common)} ` : "";
     const read: GitRead = (gitArgs) => readerOf(kept)(from + gitArgs);
     return commitsIn(read, workRange(kept.start, branch));
   };
 
-  /** Push the branch the job ended on and open (or keep) its pull request with the user's
-   * sign-ins (`push.ts`), saying for a side copy how many of the user's own commits went too. A
-   * branch other than the one Atlas pushed last gets a pull request of its own. */
   const publish = async (
     kept: Kept,
     branch: string,
@@ -440,8 +383,6 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
     return said;
   };
 
-  /** The turn `kept.turns`'s prompt, written with its files put in the repository; what it says,
-   * and its images for OpenCode. */
   const take = (kept: Kept, ask: Ask): Said => {
     const repository = join(folderOf(kept.job_id), REPOSITORY);
     const attached = ask.attachments ?? [];
@@ -478,7 +419,6 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
     keepMessages,
   };
 
-  /** The job's work, from its first ask or a follow-up, until it ends with no more work queued. */
   const work = async (kept: Kept, state: Live, first: Ask) => {
     const problem = await prepare(kept).catch((error: unknown) => String(error));
     if (problem) return finish(kept, { state: "failed", error: problem });
@@ -500,14 +440,11 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
         error: `${nameOf(kept.agent)} isn't installed on this Mac.`,
       });
     }
-    // A follow-up told while a turn closes waits in `pending`: it takes one more turn before the
-    // job ends, checked last with nothing awaited between that and the end, so none is lost.
     for (let ask = first; ;) {
       const outcome =
         kept.agent === "atlas"
           ? await served(turns, kept, state, binary, take(kept, ask))
           : await ownSession(turns, kept, kept.agent, state, binary, ask);
-      // What its turn left working outside its process group ends with the turn.
       await stopStrays(placesOf(kept.job_id));
       kept.branch = await endedOn(run, kept, folderOf(kept.job_id));
       const commits = await commitsOf(kept, kept.branch);
@@ -534,8 +471,6 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
     }
   };
 
-  /** Runs the job's work from `first` once its turn comes; one halted while it waits ends as its
-   * halt says, never starting. */
   const begin = (kept: Kept, first: Ask) => {
     const waiting =
       runningOf(kept.agent) >= MOST_RUNNING ||
@@ -572,9 +507,6 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
     return state;
   };
 
-  /** Ends a working job before its coding agent finished, for `why`: Atlas's coding agent's turn
-   * interrupted and its messages kept before its server stops, then its process group and what
-   * it left working stopped; resolves once it has ended. */
   const halt = async (state: Live, why: Halt) => {
     state.halted ??= why;
     release(state);
@@ -594,9 +526,7 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
     return kept;
   };
 
-  // The pass clearing away finished jobs' side copies, while one runs: never two at once.
   let clearing: Promise<void> | null = null;
-  // A job whose record has no end was cut short by Atlas quitting: told as failed.
   if (existsSync(root)) {
     for (const name of readdirSync(root)) {
       const kept = read(name);
@@ -681,9 +611,6 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
           return report(kept);
         }
         if (state) {
-          // The user's own coding agent's live process: a steer is told at once, reaching its
-          // running turn at its next step; an interrupt stops that turn, the session kept, and is
-          // told next; a queued follow-up waits until it is idle.
           const session = state.session;
           const said = session ? saidSince(turns, kept, session.from) : [];
           if (mode === "interrupt") {
@@ -699,7 +626,6 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
           keep(kept);
           return report(kept);
         }
-        // Its turn ended: the follow-up starts it again, and its last end is told no more.
         kept.turns += 1;
         kept.end = null;
         kept.told = true;
@@ -713,7 +639,6 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
         if (state) await halt(state, "stopped");
         return report(found(job_id));
       },
-      // How it stands now: while it works, its change counts and every artifact saved so far.
       "coding.status": async ({ job_id }) => report(found(job_id)),
       "coding.dump": async ({ job_id }) => {
         found(job_id);
@@ -728,9 +653,6 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
         else writeFileSync(transcript, "");
         return { path: shown(transcript), bytes: statSync(transcript).size };
       },
-      // Its messages and steps for its view: Atlas's coding agent's read from OpenCode while its
-      // server answers, else as last kept; the user's own coding agent's from its events. Each
-      // step's paths are the repository's own, never the job's folder.
       "coding.transcript": async ({ job_id }) => {
         const kept = found(job_id);
         const events = jsonLines(readText(join(folderOf(job_id), "events.jsonl")));
@@ -745,7 +667,6 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
           : events;
         return read(openCodeEntries(messages));
       },
-      // Deleted, its temporary folder with it: a job still working stopped first.
       "coding.remove": async ({ job_id }) => {
         const state = live.get(job_id);
         if (state) await halt(state, "stopped");

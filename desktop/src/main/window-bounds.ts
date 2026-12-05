@@ -1,6 +1,4 @@
-// The main window's size and place across launches (HIG launching: windows open where the rep
-// left them): kept in desktop-state.json under `window`, restored only onto a display it still
-// fits, else the window opens centred as it always did. Maximized and full screen come back too.
+// The main window's size and place across launches, restored only onto a display it still fits.
 import { app, type BrowserWindow, type Rectangle, screen } from "electron";
 import { readWindowBounds, writeWindowBounds } from "./desktop-state";
 
@@ -9,7 +7,6 @@ export interface WindowBounds extends Rectangle {
   fullScreen: boolean;
 }
 
-/** How much of a saved window must still be on a display for it to open there. */
 const LEAST_VISIBLE = 100;
 const SAVE_PAUSE_MS = 500;
 
@@ -49,8 +46,7 @@ export function savedPlace(least: {
   return placed && { ...placed, maximized: saved.maximized, fullScreen: saved.fullScreen };
 }
 
-/** Saves the window's place as the rep moves and sizes it, and as it closes or Atlas quits; a
- * display taken away with the window on it brings the window back onto one still there. */
+/** Saves the window's place as the user moves and sizes it, and as it closes or Atlas quits. */
 export function keepWindowBounds(win: BrowserWindow, least: { width: number; height: number }) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const save = () => {

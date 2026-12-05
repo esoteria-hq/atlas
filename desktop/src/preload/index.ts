@@ -1,6 +1,4 @@
-// Builds window.atlas, the renderer's only way out of the page, from every edge under
-// preload/edges/ (preload/edge.ts), over Electron handed to them as a Pipe. One preload serves
-// both windows that have one (main/windows.ts, main/capsule.ts).
+// Builds window.atlas, the renderer's only way out of the page, from every edge under preload/edges/.
 /// <reference types="vite/client" />
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
 import { buildBridge, type Pipe, readEdgeFiles } from "./edge";

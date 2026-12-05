@@ -6,7 +6,7 @@ import Foundation
 import LocalAuthentication
 
 enum Passkey {
-    /// Touch ID, or the Mac's password where there is none, for every signature; never another computer's.
+    // `.userPresence`: Touch ID, or the Mac's password where there is none.
     private static let flags: SecAccessControlCreateFlags = [.privateKeyUsage, .userPresence]
 
     /// Makes this Mac's passkey, or answers the one already at `path` (its public half is no secret, and a key is

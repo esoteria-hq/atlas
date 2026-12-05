@@ -1,8 +1,4 @@
-// A card's yes under way ("Booking"), gone through ("Booked") or not ("Didn't book"), from the
-// yes word the engine names on the card ("Book"), with the engine's own tables of the words that
-// break the rule (`YES_FORMS`, atlas.api.yes_forms). A card's outcome carries its yes in each form
-// (`ApprovalCard.outcome.yes`); these say it for a card an older engine sent without one, and for
-// a Result on Home, which is a Trail record, not a card.
+// A card's yes under way, gone through or not, from the yes word the engine names on the card.
 import { YES_FORMS } from "../contract/generated";
 
 const UNDER_WAY: Readonly<Record<string, string>> = YES_FORMS.underWay;
@@ -21,8 +17,6 @@ export function underWay(yes: string): string {
   return [doing.charAt(0).toUpperCase() + doing.slice(1), ...rest].join(" ");
 }
 
-/** The yes's first word and the rest, the rest dropped after a yes of two verbs ("Pay and
- * start"). */
 function verbOf(yes: string): { word: string; rest: string[] } {
   const [first = "", ...after] = yes.split(" ");
   return { word: first.toLowerCase(), rest: after[0] === "and" ? [] : after };

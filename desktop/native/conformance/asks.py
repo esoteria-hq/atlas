@@ -28,7 +28,7 @@ def asks() -> dict[str, list[str]]:
             line = None
         command = cast(dict[str, Any], line).get("cmd") if isinstance(line, dict) else None
         if not isinstance(command, str):
-            continue  # a malformed line names no command
+            continue
         try:
             covers = not check(UNKNOWN_COMMAND)
         except (KeyError, TypeError):

@@ -1,6 +1,4 @@
-// The main window's right click (HIG context-menus, edit-menus): spelling suggestions and Learn
-// Spelling on a misspelt word, Cut, Copy, Paste and Select All in a field, Copy on selected words,
-// Copy Link on a web or mail link. Object menus (a card, a person) aren't here.
+// The main window's right click: spelling, Cut, Copy, Paste and Select All, and Copy Link.
 import {
   type BrowserWindow,
   type ContextMenuParams,
@@ -11,7 +9,6 @@ import {
 import { isOutsideLink } from "./links";
 import { quietWhileOpen } from "./menu-quiet";
 
-/** What a right click offers where it landed; empty when there's nothing to offer. */
 export function contextMenuTemplate(
   at: Pick<
     ContextMenuParams,

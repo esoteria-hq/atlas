@@ -1,9 +1,6 @@
-// window.atlas.selfHosting (preload/edges/self-hosting.ts): setting Atlas up on this computer at
-// its first launch, with the user's own environment (a full PATH, the app's ATLAS_HOME), the app's
-// copy of the installer and the user's own Claude Code and Codex
+// window.atlas.selfHosting: setting Atlas up on this computer at its first launch
 // (docs/adr/2026-11-30-the-mac-apps-first-launch-sets-up-a-self-hosted-atlas.md), and updating it
-// with the same installer once the app has updated itself
-// (docs/adr/2026-12-01-an-updated-mac-app-updates-the-self-hosted-atlas-it-runs-on.md).
+// once the app has updated itself (docs/adr/2026-12-01-an-updated-mac-app-updates-the-self-hosted-atlas-it-runs-on.md).
 import { execFile, spawn } from "node:child_process";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -25,7 +22,6 @@ import { planPrograms } from "./plan-programs";
 
 const PLANS: readonly PlanName[] = ["claude", "chatgpt"];
 
-/** A plan's name as the window sent it, which main checks before acting on it. */
 function planNamed(value: unknown): PlanName {
   const found = PLANS.find((name) => name === value);
   if (!found) throw new Error("Atlas doesn't know that plan.");
@@ -34,7 +30,6 @@ function planNamed(value: unknown): PlanName {
 
 const log = (line: string) => console.info(line);
 
-/** How long an update waits before it asks the engine, or about work on this computer, again. */
 const PAUSE_MS = 5_000;
 /** How long an update may run before it is stopped as stalled: a first install, with Python and
  * every package to download, takes a few minutes. */
@@ -61,14 +56,12 @@ export interface SelfHosting {
   /** Whether the installer or a plan's program is working, so an app update never installs over
    * it. */
   busy(): boolean;
-  /** Stops them: Atlas quitting. */
   stopAll(): void;
   /** Brings Atlas on this computer up to the app's version when it is older, once `busy` (the
    * app's other work) says nothing is working. */
   updateEngine(busy: () => boolean): void;
 }
 
-/** Answers window.atlas.selfHosting. */
 export function answerSelfHosting(): SelfHosting {
   const home = homedir();
   let login: Promise<Environment> | null = null;
@@ -116,7 +109,6 @@ export function answerSelfHosting(): SelfHosting {
   let othersBusy: () => boolean = () => true;
   const engine = engineUpdater({
     appVersion: app.getVersion(),
-    // client.json first: the login shell's environment is read only for a self-hosted Atlas.
     installedHere: async () =>
       runsHere(process.platform) &&
       readConnection()?.selfHosted === true &&

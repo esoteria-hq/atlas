@@ -1,9 +1,5 @@
-// Filter 1, on the Mac with no AI (.scratch/llm-wiki/spec.md, Reading the Mac): what Atlas may see
-// of the rep's files. Only the folders switched on; only the kinds it reads; nothing hidden, or inside a
-// hidden folder, an app or a code folder (one holding .git, or named node_modules, dist and the
-// like), nor where keys and sign-ins are kept (`isSecret`, off-limits.ts). A listing also leaves out what is over the size and pages the engine asks for (files.ts).
-// A file's folder is where it really is, so Desktop and Documents kept in iCloud Drive still go by
-// their own switches.
+// Filter 1, on the Mac with no AI: what Atlas may see of the user's files. A file's folder is where
+// it really is, so Desktop and Documents kept in iCloud Drive still go by their own switches.
 import { lstat, realpath } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
 import { MAC_FOLDERS, type MacFolder } from "../../preload/bridge";
@@ -38,7 +34,7 @@ export function isReadable(name: string): boolean {
   );
 }
 
-/** Where a file is for Atlas: in reach, with its folder and its path as the rep sees it (`~/…`);
+/** Where a file is for Atlas: in reach, with its folder and its path as the user sees it (`~/…`);
  * in a folder switched off; or somewhere Atlas never looks. */
 export type Place =
   | { kind: "in_reach"; folder: MacFolder; path: string }
@@ -47,7 +43,7 @@ export type Place =
 
 interface Root {
   folder: MacFolder;
-  /** As the rep sees it: `~/Desktop`. */
+  /** As the user sees it: `~/Desktop`. */
   tilde: string;
   real: string;
 }
@@ -81,12 +77,10 @@ export class Reach {
     return new Reach(roots, new Set(on), outside);
   }
 
-  /** Where the folders switched on really are, for Spotlight. */
   foldersOn(): string[] {
     return this.roots.filter((root) => this.on.has(root.folder)).map((root) => root.real);
   }
 
-  /** Where the file at `real` (its real path) is for Atlas. */
   async place(real: string): Promise<Place> {
     if (this.excluded.some((path) => real === path || real.startsWith(`${path}/`)))
       return { kind: "out_of_reach" };

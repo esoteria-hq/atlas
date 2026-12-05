@@ -31,7 +31,7 @@ internal static class Native {
     [DllImport("kernel32.dll", SetLastError = true)]
     public static extern bool CloseHandle(IntPtr hObject);
 
-    // A reason Windows shows while an app holds a shutdown (ADR-1407).
+    // A reason Windows shows while an app holds a shutdown.
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     public static extern bool ShutdownBlockReasonCreate(IntPtr hWnd, string pwszReason);
 

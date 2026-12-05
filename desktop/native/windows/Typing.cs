@@ -1,8 +1,6 @@
-// Typing into the front app (old Atlas packages/capture/native-win/Program.cs TextInput; old Atlas
-// ADR-1402, ADR-1419): `insert-text` types Unicode events into a focused text field only (keys aimed
-// anywhere else are commands: Gmail's `e` archives), never a line break (Enter sends in every chat
-// box) and never into an administrator's window, which drops them silently; `paste` sends Ctrl+V.
-// Either refuses with `elevated_window` there, so the text stays on the clipboard.
+// Typing into the front app (old Atlas packages/capture/native-win/Program.cs TextInput):
+// `insert-text` types Unicode events into a focused text field only, never a line break, and never
+// into an administrator's window, which drops them silently; `paste` sends Ctrl+V.
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 
@@ -31,7 +29,6 @@ internal static class Typing
         return new JsonObject { ["ok"] = true };
     }
 
-    /// Ctrl and a letter, pressed and let go, as one batch.
     public static void SendChord(int modifier, char letter)
     {
         var inputs = new[] { Key(modifier, false), Key(letter, false), Key(letter, true), Key(modifier, true) };

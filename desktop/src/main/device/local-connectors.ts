@@ -97,7 +97,6 @@ export function localConnectors(
     openSettings: (_event, connector: MacConnector) => connectors.openSettings(connector),
     reopen: () => connectors.reopen(),
   });
-  // A Mac file card reaches this Mac's files only while Files is switched on here.
   const filesOn = () => anywhere !== undefined && ports.read().connectors.includes("mac_files");
   answer(macEdge, {
     file: (_event, path: string) => (anywhere && filesOn() ? hereOnThisMac(anywhere, path) : null),

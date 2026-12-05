@@ -7,7 +7,6 @@ export function composeAccelerator(platform: string): string {
   return platform === "win32" ? "Alt+Shift+Space" : "Alt+Space";
 }
 
-/** What the capsule says when another app (a launcher, say) already holds a key's chord. */
 export function keyTaken(key: "Dictate" | "Compose", keyName: string): string {
   return `Another app uses ${keyName}, so ${key} can't. Change that app's shortcut, or choose another key in Settings`;
 }
@@ -22,8 +21,7 @@ export interface KeyShortcutPorts {
   onKeyEvent: (event: KeyEvent) => void;
 }
 
-/** The system repeats a held shortcut; presses closer than this are the same press (old Atlas
- * door-router.ts). */
+/** The system repeats a held shortcut; presses closer than this are the same press. */
 const REPEAT_MS = 350;
 
 export class KeyShortcut {

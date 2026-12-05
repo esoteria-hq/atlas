@@ -8,11 +8,9 @@ enum AppState {
     private static let maxDepth = 40
     private static let maxText = 200
     private static let walkTime: TimeInterval = 2.0
-    /// Roles drawn only to group others: left out unless they carry text or an action.
     private static let layout: Set<String> = [
         "AXGroup", "AXUnknown", "AXSplitGroup", "AXLayoutArea", "AXLayoutItem", "AXScrollArea",
     ]
-    /// Actions nearly every element has, which don't make an element worth listing.
     private static let ambient: Set<String> = ["AXScrollToVisible", "AXShowMenu", "AXShowDefaultUI", "AXShowAlternateUI"]
     private static let attributes = [
         kAXRoleAttribute, kAXSubroleAttribute, kAXTitleAttribute, kAXDescriptionAttribute,

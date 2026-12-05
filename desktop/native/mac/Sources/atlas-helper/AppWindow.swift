@@ -2,7 +2,6 @@
 import AppKit
 import ApplicationServices
 
-/// A refusal carried out of a helper step as its contract error code.
 struct Refusal: Error {
     let code: String
     init(_ code: String) { self.code = code }

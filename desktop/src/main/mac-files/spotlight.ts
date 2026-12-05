@@ -1,8 +1,5 @@
-// Spotlight and the file system's own flags on this Mac, for Files: mdfind over the folders switched
-// on (the kinds Atlas reads, a window of content-change dates up to a size, or one exact size), mdls
-// for the pages Spotlight counts, and stat's dataless flag for files macOS keeps only in iCloud; for
-// chat, mdfind over the whole Mac with each hit's date, and mdutil for the drives Spotlight indexes.
-// Each is a fixed program run with folders, dates, sizes and paths only as arguments.
+// Spotlight and the file system's own flags on this Mac, for Files (mdfind, mdls, stat, mdutil):
+// each a fixed program run with folders, dates, sizes and paths only as arguments.
 import { execFile } from "node:child_process";
 import { DeviceRefused } from "../device/asks";
 import type { MacFileKind } from "../../contract/generated";
@@ -30,9 +27,7 @@ export const runProgram: ProgramRun = (program, args) =>
     );
   });
 
-/** When a file's contents last changed, to Spotlight. */
 const CHANGED = "kMDItemFSContentChangeDate";
-/** mdls and stat are given at most this many paths at a time. */
 const PATHS_AT_ONCE = 100;
 /** SF_DATALESS (sys/stat.h): the file's contents aren't on this Mac, and reading it fetches them. */
 const DATALESS = 0x40000000;
@@ -94,14 +89,10 @@ export async function downloadFromICloud(
   }
 }
 
-/** How many seconds a download from iCloud is waited for. */
 const DOWNLOAD_LOOKS = 60;
 
-/** Spotlight over the whole Mac for chat: every word of the rep's in a file's contents (a word
- * starting so) or its name, every word of `name` in its name, its kind, and when its contents
- * changed. The rep's words are only ever letters and digits inside quotes. Each hit comes with the
- * content-change date Spotlight holds (`-attr`), so the newest can be looked at first however many
- * match: mdfind itself answers in no order. */
+/** Spotlight over the whole Mac for chat. The user's words are only ever letters and digits inside
+ * quotes; each hit carries its content-change date (`-attr`), as mdfind answers in no order. */
 export function anywhereSpotlight(run: ProgramRun = runProgram): AnywhereSpotlight {
   return {
     search: async ({ words, name, kind, changed_after, changed_before }, scopes) => {
@@ -209,7 +200,6 @@ async function find(
   return done.stdout.split("\0").filter(Boolean);
 }
 
-/** A time Spotlight's queries take, to the second. */
 function isoTime(seconds: number): string {
   return `$time.iso(${new Date(seconds * 1000).toISOString().replace(/\.\d{3}Z$/, "Z")})`;
 }

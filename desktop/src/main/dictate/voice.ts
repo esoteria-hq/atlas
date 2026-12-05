@@ -1,5 +1,4 @@
-// One take's voice socket (atlas/api/voice_ws.py), /voice/dictate or /voice/compose: frames out,
-// transcript events in.
+// One take's voice socket (atlas/api/voice_ws.py): frames out, transcript events in.
 import { clientProtocols } from "../../shared/client-version";
 import type {
   DictateFrame,
@@ -11,11 +10,8 @@ import { isRecord, readJson } from "../../shared/narrow";
 import { type Connection, socketUrl } from "../connection";
 import type { OpenVoice, VoiceHandlers, VoiceTake } from "./take";
 
-/** How long a released take waits for the server's final text. */
 const FINAL_TEXT_MS = 4_000;
 
-/** What main reads off the socket: the words so far, the final words (whatever take id the
- * server put beside them), or anything else, which fails the take with the code it carries. */
 type VoiceEvent =
   TranscriptPartial | Pick<TranscriptFinal, "type" | "text"> | { type: "failure"; code: string };
 
@@ -114,8 +110,6 @@ class SocketVoiceTake implements VoiceTake {
   }
 }
 
-/** The event a frame is; null for a frame that isn't JSON, or a partial without words, which
- * leave the take going. An error in a code this app doesn't know fails the take with that code. */
 function voiceEventOf(text: string): VoiceEvent | null {
   const event = readJson(text);
   if (event === undefined) return null;
@@ -128,7 +122,6 @@ function voiceEventOf(text: string): VoiceEvent | null {
   return { type: "failure", code: typeof code === "string" ? code : "unreadable" };
 }
 
-/** Atlas isn't connected to a server: the take fails as soon as it begins. */
 function failedTake(handlers: VoiceHandlers): VoiceTake {
   queueMicrotask(() => handlers.onFailure("not_connected"));
   return {

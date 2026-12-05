@@ -1,10 +1,8 @@
-// Talks to one atlas-helper process: JSON-lines requests, replies matched in order, key and focus
-// events.
+// Talks to one atlas-helper process: JSON-lines requests, replies matched in order, and events.
 import { errorCode, isFiniteNumber, isRecord, readJson } from "../../shared/narrow";
 import { doublingWait } from "../../shared/redial";
 import type { FocusEvent, HelperReply, KeyEvent } from "./protocol";
 
-/** The slice of a child process the client uses; Node's ChildProcess fits. */
 export interface HelperChild {
   stdin: { write(chunk: string): unknown; end(): unknown } | null;
   stdout: { on(event: "data", listener: (chunk: Buffer | string) => void): unknown } | null;
@@ -15,7 +13,6 @@ export interface HelperChild {
 export interface HelperClientOptions {
   spawn: () => HelperChild;
   onKeyEvent: (event: KeyEvent) => void;
-  /** The focus events `watch-focus` turns on (Glances). */
   onFocusEvent?: (event: FocusEvent) => void;
   onInterrupted?(): void;
 }
@@ -23,7 +20,6 @@ export interface HelperClientOptions {
 export type HelperRequest = { cmd: string } & Record<string, unknown>;
 
 const REQUEST_TIMEOUT_MS = 5_000;
-/** A permissions request that shows a prompt can hold the helper while the prompt is up. */
 const PROMPT_TIMEOUT_MS = 120_000;
 /** Past the helper's own 10 s for an app it opens to show its window (contract.md, Windows). */
 const LAUNCH_TIMEOUT_MS = 12_000;
@@ -36,19 +32,14 @@ interface Pending {
 }
 
 /**
- * Keeps one helper running. A helper that exits fails every request it owed with
- * `helper_exited`, and one that isn't on this computer at all (or can't be run) with
- * `helper_missing`, as does every request until a helper runs; one that leaves a request
- * unanswered for 5 s (12 s for one that opens an app, two minutes for one that shows a permission
- * prompt) is killed and fails them
- * with `helper_timeout` (replies carry no ids, so a late one would answer the wrong request).
- * Either way it is respawned after a backoff, and `keys` is armed again, with the latest requested chords, including a rollback requested while it was down; so is `watch-focus`, when it was last turned on.
+ * Keeps one helper running. Requests fail with `helper_exited` when it exits, `helper_missing`
+ * when it can't be run, and `helper_timeout` when one goes unanswered (replies carry no ids, so it
+ * is killed). It respawns after a backoff, its keys and `watch-focus` armed again.
  */
 export class HelperClient {
   private child: HelperChild | undefined;
   private pending: Pending[] = [];
   private buffered = "";
-  /** Desired keys, including a rollback requested while the helper was down. */
   private keysWanted: HelperRequest | null = null;
   private keysArmedNow = false;
   private keysSuspended = false;
@@ -56,7 +47,6 @@ export class HelperClient {
   private restarts = 0;
   private stopped = false;
   private restartTimer: ReturnType<typeof setTimeout> | undefined;
-  /** The last helper couldn't be run at all: no binary there, or not one this computer runs. */
   private missing = false;
 
   constructor(private readonly options: HelperClientOptions) {}
@@ -84,7 +74,6 @@ export class HelperClient {
     if (this.focusWatched) this.send({ cmd: "watch-focus", on: true }, () => undefined);
   }
 
-  /** Whether `keys` is armed in a running helper: its tap hears the keys now. */
   get keysArmed(): boolean {
     return this.keysArmedNow;
   }
@@ -95,8 +84,7 @@ export class HelperClient {
     this.child?.stdin?.end();
   }
 
-  /** Ends the running helper (it exits once its stdin closes) and starts a new one straight away,
-   * its keys and focus watch armed again as after any exit. */
+  /** Ends the running helper and starts a new one straight away, its keys and focus watch armed again. */
   restart(): void {
     const child = this.child;
     if (!child || this.stopped) return;
@@ -128,7 +116,6 @@ export class HelperClient {
       onReply({ ok: false, error: this.missing ? "helper_missing" : "helper_exited" });
       return;
     }
-    // A request that shows one of macOS's prompts waits as long as the user might take over it.
     const prompts =
       (request.cmd === "permissions" || request.cmd === "contacts-access") && request["request"];
     const launches = request.cmd === "app-resolve" && request["launch"];
@@ -193,8 +180,7 @@ export class HelperClient {
   }
 }
 
-/** Node couldn't start the process: no file at the path, or one it may not run. The meeting
- * recorder (meetings/capture.ts) asks it too. */
+/** Node couldn't start the process: no file at the path, or one it may not run. */
 export function cannotRun(error: unknown): boolean {
   const code = errorCode(error);
   return code === "ENOENT" || code === "EACCES";
@@ -212,8 +198,7 @@ function isKeyEvent(message: HelperReply | HelperEvent): message is KeyEvent {
   return "event" in message && !("ok" in message);
 }
 
-/** A JSON object line, or undefined for anything else (system frameworks log to stdout too). A
- * reply in another shape still answers its request, as a failure, so the next reply lines up. */
+// System frameworks log to stdout too; a reply of another shape still answers, so the next lines up.
 function parse(line: string): HelperReply | HelperEvent | undefined {
   const value = readJson(line);
   if (!isRecord(value)) return undefined;
@@ -222,7 +207,6 @@ function parse(line: string): HelperReply | HelperEvent | undefined {
   return { ok: false, error: typeof value.error === "string" ? value.error : "helper_bad_reply" };
 }
 
-/** A key event this app knows, or undefined for any other. */
 function keyEvent(line: Record<string, unknown>): KeyEvent | undefined {
   const { event, at_ns: atNs } = line;
   const at = isFiniteNumber(atNs) ? { atNs } : {};
@@ -245,7 +229,6 @@ function keyEvent(line: Record<string, unknown>): KeyEvent | undefined {
   }
 }
 
-/** A focus event with the fields the contract gives it, or undefined for any other line. */
 function focusEvent(line: Record<string, unknown>): FocusEvent | undefined {
   const { event, pid, app, bundle_id: bundleId, title } = line;
   if (typeof pid !== "number") return undefined;
