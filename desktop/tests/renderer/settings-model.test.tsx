@@ -1,24 +1,18 @@
 // Settings › Model (model_key.get, model_key.save, model_key.remove, model_key.use_subscription,
 // model_key.leave_subscription): whose AI Atlas runs on; saving the user's own key for a provider
-// and model, the key emptied from the page as it goes and never shown again; a key the provider
+// and model, the key emptied from the page once kept and never shown again; a key the provider
 // refuses said in its words, nothing kept; on the own-key plan with no key, that Atlas waits for
 // one; Remove key back to Atlas's AI; and the user's Claude subscription for their chats, checked
 // signed in first, what's missing said plainly, a token from `claude setup-token` taken on a
 // server and never shown again, and switching back to a key; and their ChatGPT subscription the
 // same way through Codex, choosing one leaving the other; and the user's own model server, by its
 // address and model with a key only if it asks for one, checked before it is kept, what Atlas can't
-// do on it said beside it. The model is chosen from those the provider serves the user's key,
-// newest first, Atlas's recommended one marked, or typed under Another model…; Atlas's suggestions
-// until there is a key.
-import { act, screen, waitFor, within } from "@testing-library/react";
-import type { UserEvent } from "@testing-library/user-event";
-import type { RpcMethods } from "../../src/contract/generated";
+// do on it said beside it. The model choice is settings-model-choice.test.tsx's.
+import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { ServerConnection } from "../../src/preload/bridge";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow, railTo } from "./open-main-window";
+import { CLAUDE_KEY, ELSEWHERE, offered, openModel, saves, typeModel } from "./settings-model-page";
 
-const CLAUDE_KEY = "sk-ant-api03-the-users-own-key";
 const DEEPSEEK_KEY = "sk-deepseek-the-users-own-key";
 const GEMINI_KEY = "AIzaSy-the-users-own-gemini-key";
 const GEMINI_FREE =
@@ -35,48 +29,6 @@ const PROVIDERS = [
 ];
 const NO_PICTURES =
   "qwen3:4b can't take pictures, so Atlas can't look at web pages or pictures you send it.";
-
-const saves = (engine: FakeEngine) =>
-  engine.requests.flatMap((request) =>
-    request.method === "model_key.save"
-      ? [request.params as RpcMethods["model_key.save"]["params"]]
-      : [],
-  );
-
-const OPENAI_KEY = "sk-proj-the-users-own-openai-key";
-
-/** The Model choice's options, as the user reads them. */
-const offered = (form: ReturnType<typeof within>) =>
-  within(form.getByRole("combobox", { name: "Model" }))
-    .getAllByRole("option")
-    .map((each) => each.textContent);
-
-/** Another model…, then `name` typed in its box. */
-async function typeModel(user: UserEvent, form: ReturnType<typeof within>, name: string) {
-  await user.selectOptions(form.getByRole("combobox", { name: "Model" }), "Another model…");
-  await user.type(form.getByRole("textbox", { name: "Model name" }), name);
-}
-
-const ELSEWHERE: ServerConnection = {
-  serverUrl: "https://atlas.example.com",
-  token: "engine-token",
-  selfHosted: true,
-};
-
-async function openModel(
-  engine = new FakeEngine(),
-  where: { server?: ServerConnection; platform?: string } = {},
-) {
-  const page = await openMainWindow({ engine, ...where });
-  await railTo(page.user, "Settings");
-  await page.user.click(
-    within(screen.getByRole("navigation", { name: "Settings" })).getByRole("button", {
-      name: "Model",
-    }),
-  );
-  const section = within(await screen.findByRole("region", { name: "Model" }));
-  return { ...page, engine, section };
-}
 
 describe("Settings › Model", () => {
   it("on Atlas's plan, runs on Atlas's AI until a key is saved", async () => {
@@ -522,185 +474,6 @@ describe("Settings › Model", () => {
     expect(section.queryByText("Your Claude subscription")).toBeNull();
     await user.click(section.getByRole("button", { name: "Stop using" }));
     await waitFor(() => expect(section.getByText("Atlas's AI")).toBeInTheDocument());
-  });
-
-  describe("the model choice", () => {
-    it("lists the models the provider serves the key, newest first, Atlas's recommended one marked", async () => {
-      const engine = new FakeEngine();
-      engine.modelKey.takes.add(OPENAI_KEY);
-      engine.modelKey.lists.set("openai", {
-        models: [
-          { name: "gpt-6.2-astra", shown: null, recommended: false },
-          { name: "gpt-6-luna", shown: null, recommended: true },
-          { name: "gpt-5.6-luna", shown: null, recommended: false },
-        ],
-        listed: true,
-      });
-      const { user, section } = await openModel(engine);
-      const form = within(await section.findByRole("form", { name: "Your own key" }));
-      expect(
-        form.getByText("Atlas's suggestions. Paste your key to see every model OpenAI offers you."),
-      ).toBeVisible();
-
-      await user.type(form.getByLabelText("OpenAI key"), OPENAI_KEY);
-
-      expect(await form.findByRole("option", { name: "gpt-6.2-astra" })).toBeInTheDocument();
-      expect(offered(form)).toEqual([
-        "gpt-6.2-astra",
-        "gpt-6-luna (recommended)",
-        "gpt-5.6-luna",
-        "Another model…",
-      ]);
-      expect(
-        form.getByText(
-          "The ones OpenAI serves your key that can call tools, newest first. Atlas tries the one you pick before saving.",
-        ),
-      ).toBeVisible();
-      await user.selectOptions(form.getByRole("combobox", { name: "Model" }), "gpt-6.2-astra");
-      await user.click(form.getByRole("button", { name: "Save" }));
-
-      expect(await section.findByText(/OpenAI · gpt-6\.2-astra/)).toBeInTheDocument();
-      expect(saves(engine)).toEqual([
-        { provider: "openai", model: "gpt-6.2-astra", key: OPENAI_KEY },
-      ]);
-      const asked = engine.requests.filter((each) => each.method === "model_key.models");
-      expect(asked.at(-1)?.params).toEqual({ provider: "openai", key: null });
-      expect(document.body.textContent).not.toContain(OPENAI_KEY);
-    });
-
-    it("opened again after a key is saved, lists that provider's models with the saved key", async () => {
-      const engine = new FakeEngine();
-      engine.modelKey.takes.add(OPENAI_KEY);
-      engine.modelKey.lists.set("openai", {
-        models: [
-          { name: "gpt-6.2-astra", shown: null, recommended: false },
-          { name: "gpt-6-luna", shown: null, recommended: true },
-        ],
-        listed: true,
-      });
-      const { user, section } = await openModel(engine);
-      const form = within(await section.findByRole("form", { name: "Your own key" }));
-      expect(offered(form)).toContain("gpt-5.6-luna");
-      await user.type(form.getByLabelText("OpenAI key"), OPENAI_KEY);
-      await user.click(form.getByRole("button", { name: "Save" }));
-      expect(await section.findByText(/OpenAI · gpt-6-luna/)).toBeInTheDocument();
-
-      await railTo(user, "Home");
-      await railTo(user, "Settings");
-      await user.click(
-        within(screen.getByRole("navigation", { name: "Settings" })).getByRole("button", {
-          name: "Model",
-        }),
-      );
-      const again = within(await screen.findByRole("form", { name: "Your own key" }));
-
-      expect(await again.findByRole("option", { name: "gpt-6.2-astra" })).toBeInTheDocument();
-      expect(offered(again)).toEqual([
-        "gpt-6.2-astra",
-        "gpt-6-luna (recommended)",
-        "Another model…",
-      ]);
-    });
-
-    it("takes a name the list doesn't have under Another model…, and says plainly when the provider has none", async () => {
-      const engine = new FakeEngine();
-      engine.modelKey.takes.add(OPENAI_KEY);
-      engine.modelKey.missing.add("gpt-6-lunar");
-      const { user, section } = await openModel(engine);
-      const form = within(await section.findByRole("form", { name: "Your own key" }));
-      await user.type(form.getByLabelText("OpenAI key"), OPENAI_KEY);
-
-      await typeModel(user, form, "gpt-6-lunar");
-      await user.click(form.getByRole("button", { name: "Save" }));
-      expect(await form.findByRole("alert")).toHaveTextContent(
-        "OpenAI has no model named gpt-6-lunar for your key.",
-      );
-      expect(engine.modelKey.saved).toBeNull();
-
-      await user.clear(form.getByRole("textbox", { name: "Model name" }));
-      await user.type(form.getByRole("textbox", { name: "Model name" }), "gpt-6-luna-mini");
-      await user.click(form.getByRole("button", { name: "Save" }));
-      expect(await section.findByText(/OpenAI · gpt-6-luna-mini/)).toBeInTheDocument();
-      expect(form.getByRole("combobox", { name: "Model" })).toHaveValue("gpt-6-luna-mini");
-      expect(form.queryByRole("textbox", { name: "Model name" })).toBeNull();
-      expect(form.getByLabelText("OpenAI key")).toHaveValue("");
-    });
-
-    it("after Save refuses the model, keeps the key and the list so another can be picked", async () => {
-      const engine = new FakeEngine();
-      engine.modelKey.takes.add(OPENAI_KEY);
-      engine.modelKey.missing.add("gpt-6.2-astra");
-      engine.modelKey.lists.set("openai", {
-        models: [
-          { name: "gpt-6.2-astra", shown: null, recommended: false },
-          { name: "gpt-6-luna", shown: null, recommended: true },
-        ],
-        listed: true,
-      });
-      const { user, section } = await openModel(engine);
-      const form = within(await section.findByRole("form", { name: "Your own key" }));
-      await user.type(form.getByLabelText("OpenAI key"), OPENAI_KEY);
-      await user.selectOptions(
-        form.getByRole("combobox", { name: "Model" }),
-        await form.findByRole("option", { name: "gpt-6.2-astra" }),
-      );
-      await user.click(form.getByRole("button", { name: "Save" }));
-      expect(await form.findByRole("alert")).toHaveTextContent(
-        "OpenAI has no model named gpt-6.2-astra for your key.",
-      );
-
-      expect(offered(form)).toEqual([
-        "gpt-6.2-astra",
-        "gpt-6-luna (recommended)",
-        "Another model…",
-      ]);
-      await user.selectOptions(form.getByRole("combobox", { name: "Model" }), "gpt-6-luna");
-      await user.click(form.getByRole("button", { name: "Save" }));
-
-      expect(await section.findByText(/OpenAI · gpt-6-luna/)).toBeInTheDocument();
-      expect(saves(engine).at(-1)).toEqual({
-        provider: "openai",
-        model: "gpt-6-luna",
-        key: OPENAI_KEY,
-      });
-    });
-
-    it("never sends a key typed for one provider to another provider's list", async () => {
-      const engine = new FakeEngine();
-      const { user, section } = await openModel(engine);
-      const form = within(await section.findByRole("form", { name: "Your own key" }));
-      const provider = form.getByRole("combobox", { name: "Provider" });
-      const keysSentElsewhere = () =>
-        engine.requests.flatMap((request) => {
-          if (request.method !== "model_key.models") return [];
-          const asked = request.params as RpcMethods["model_key.models"]["params"];
-          return asked.provider === "anthropic" ? [] : [asked.key];
-        });
-      const settled = () => act(() => new Promise((resolve) => setTimeout(resolve, 700)));
-
-      await user.selectOptions(provider, "Anthropic");
-      await user.type(form.getByLabelText("Anthropic key"), CLAUDE_KEY);
-      await user.selectOptions(provider, "OpenRouter");
-      await settled();
-      expect(form.getByLabelText("OpenRouter key")).toHaveValue("");
-      expect(keysSentElsewhere()).not.toContain(CLAUDE_KEY);
-
-      await user.selectOptions(provider, "Anthropic");
-      await user.type(form.getByLabelText("Anthropic key"), CLAUDE_KEY);
-      await waitFor(() =>
-        expect(engine.requests.map((request) => request.params)).toContainEqual({
-          provider: "anthropic",
-          key: CLAUDE_KEY,
-        }),
-      );
-      await user.click(form.getByRole("button", { name: "Save" }));
-      expect(await form.findByRole("alert")).toHaveTextContent("Anthropic refused that key.");
-      await user.selectOptions(provider, "OpenRouter");
-      await settled();
-
-      expect(form.getByLabelText("OpenRouter key")).toHaveValue("");
-      expect(keysSentElsewhere()).not.toContain(CLAUDE_KEY);
-    });
   });
 
   describe("my own model", () => {
