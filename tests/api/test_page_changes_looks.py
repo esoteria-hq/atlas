@@ -11,8 +11,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from atlas.api import executions, page_changes
-from atlas.store.db import connect
+from atlas.store.db import connect, transaction
 from tests.api import heavy_profile as seed
+from tests.api.document_records import card_of_run, routine, run_of
 from tests.api.page_change_cases import (
     FROM_THE_DATABASE,
     all_named,
@@ -137,6 +138,40 @@ def test_a_page_slow_to_read_rests_before_its_next_read_however_often_the_databa
 
     clock.now = clock.now + timedelta(seconds=page_changes.RESTING)
     assert until(lambda: len(reads) > read)
+
+
+def test_a_card_shown_while_the_cards_are_read_is_told_at_the_next_look(
+    clock: MovableClock,
+    monkeypatch: pytest.MonkeyPatch,
+    request: pytest.FixtureRequest,
+    card_looks: Callable[[int], None],
+) -> None:
+    reading = executions.cards_listed
+    add_during_read = threading.Event()
+    routine_id = routine("Partner portal", clock.now)
+    run = run_of(routine_id, clock.now)
+    card_of_run(run, routine_id, clock.now)
+
+    def shows_a_card_once_read(*asked: Any) -> object:
+        shown = reading(*asked)
+        if add_during_read.is_set():
+            with closing(connect()) as database, transaction(database):
+                database.execute("UPDATE execution_cards SET visible=1 WHERE task_id=?", (run.id,))
+            add_during_read.clear()
+        return shown
+
+    monkeypatch.setattr(executions, "cards_listed", shows_a_card_once_read)
+    rpc: Rpc = request.getfixturevalue("rpc")
+    rpc.event()
+    card_looks(2)
+    rpc.received()
+
+    add_during_read.set()
+    clock.now = clock.now + timedelta(seconds=page_changes.STILL_EVERY)
+    assert until(lambda: not add_during_read.is_set())
+    card_looks(2)
+
+    assert "cards" in pages_told(rpc)(), "the card shown during a read waited past the next look"
 
 
 def test_a_client_hears_which_pages_to_follow_once_the_engine_has_looked_at_them(
