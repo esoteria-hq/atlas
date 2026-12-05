@@ -237,6 +237,8 @@ def test_what_every_account_is_told_of_drive_is_true_of_one_that_sees_all_of_it(
         told, True
     )
     assert "any Google Doc, Sheet or Slides file by its link or id" in told["read"]
+    # A Meet recording is a Drive file Atlas didn't make.
+    assert "recordings" not in tools["SearchGoogleMethods"]
     assert google_catalogue.COMMENT_REFUSAL.startswith(
         "Atlas can't comment in this document: it comments only on the files it made."
     )
