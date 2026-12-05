@@ -616,6 +616,8 @@ def _open_deals(rows: list[IndexedPage], people: list[IndexedPage]) -> dict[str,
         at_company[deal.company].append(deal)
         if deal.page:
             linked[deal.page] = deal
+    # Each deal once, however many rows carry it: its last touch reads every person page.
+    made: dict[str, OpenDeal] = {}
     found: dict[str, OpenDeal] = {}
     for page in rows:
         company = page.top.get("company")
@@ -627,7 +629,10 @@ def _open_deals(rows: list[IndexedPage], people: list[IndexedPage]) -> dict[str,
                 at_company.get(f"{company}.md") if isinstance(company, str) else None
             )
         if theirs:
-            found[page.path] = _open_deal(max(theirs, key=lambda d: d.amount or 0), people)
+            best = max(theirs, key=lambda d: d.amount or 0)
+            if best.key not in made:
+                made[best.key] = _open_deal(best, people)
+            found[page.path] = made[best.key]
     return found
 
 
