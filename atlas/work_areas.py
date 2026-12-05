@@ -51,10 +51,15 @@ STARTERS: tuple[Starter, ...] = tuple(
 
 _SKILL_AREAS: dict[str, WorkArea] = {starter["skill"]: starter["area"] for starter in STARTERS}
 
+# Starter skills that set work up rather than do it, so loading one says nothing of the work's
+# area: every chat that makes a routine loads writing-routines (Operations' start), and the
+# routine's runs take that chat's area.
+_SETS_UP_WORK = frozenset({"writing-routines"})
+
 
 def area_of_skill(name: str) -> WorkArea | None:
     """The area whose starters rest on the skill named `name`; None for any other skill."""
-    return _SKILL_AREAS.get(name)
+    return None if name in _SETS_UP_WORK else _SKILL_AREAS.get(name)
 
 
 # The category of the apps on each shelf of Connectors.

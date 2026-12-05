@@ -35,6 +35,18 @@ A chat's session on the socket: the turn state, live and stored sessions, messag
   tasks, approval and execution cards, `artifact.list`, `document.list`, `campaign.list`,
   `session.list` and the Trail's cards, files and drafts.
 
+- Work not started from an area page finds its area in the engine (`store.work_area_rules`), by
+  the first rule that answers: a routine's run takes its routine's area (`RoutineView.area`: the
+  chat's it was made in, or the task's Atlas made it to finish) as the run starts; a run takes the
+  area of a starter skill it loads (`work_area_starters.json`, the starter table, less
+  `writing-routines`, which only sets a routine up); a card places its chat by the business
+  category of the app it acts in (`work_areas.CATEGORY_AREAS`; a campaign's work is Sales, a
+  money app's change or purchase Finance) or, in mail, calendar or chat, by the Rolodex
+  relationship of the first person it reaches (a client or prospect: Sales, a vendor:
+  Operations). Each places the chat the work is for, a Subagent's its chat's, through the same
+  set-once move (`chat_areas.place`), so the first rule to answer keeps it. The Trail's routine
+  runs, Atlas's own results and briefs read the area of their task's session.
+
 - Stored sessions travel on the same socket, read through `atlas.store.sessions`: `session.list`
   (chat sessions only, most recently active first, each with a preview of its first message) and
   `session.history` (what the user sees: compacted messages in and flagged `compacted`, replaced

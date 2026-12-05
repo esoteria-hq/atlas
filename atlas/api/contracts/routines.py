@@ -9,6 +9,7 @@ from atlas.api.contracts.financial import FinancialFigure
 from atlas.api.contracts.request_keys import Keyed
 from atlas.api.contracts.tasks import TaskView
 from atlas.api.contracts.worth import MonthFigure
+from atlas.work_areas import WorkArea
 
 
 class RoutineSourceParams(BaseModel):
@@ -431,6 +432,9 @@ class RoutineView(BaseModel):
     cadence: str | None = None
     id: str
     name: str
+    # The work area its runs take: the chat's it was made in, or the task's it finishes; null
+    # for none.
+    area: WorkArea | None = None
     instruction: str
     description: str | None = None
     trigger: RoutineTrigger | None

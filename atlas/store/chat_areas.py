@@ -29,6 +29,25 @@ def started_from(
             )
 
 
+# The chat a session's work is for: the session of the root task up its Subagents' chain.
+_CHAT_OF = (
+    "WITH RECURSIVE up(session_id, parent_id) AS ("
+    " SELECT session_id, parent_id FROM tasks WHERE session_id = ?"
+    " UNION SELECT t.session_id, t.parent_id FROM up JOIN tasks t ON t.id = up.parent_id)"
+    " SELECT session_id FROM up WHERE parent_id IS NULL LIMIT 1"
+)
+
+
+def place(connection: sqlite3.Connection, session_id: str, area: WorkArea | None) -> None:
+    """`area` is the work of `session_id`'s chat (`work_area_rules`), unless that chat has one
+    already: a Subagent's work places the chat it works for."""
+    if area is None:
+        return
+    row = connection.execute(_CHAT_OF, (session_id,)).fetchone()
+    with transaction(connection):
+        WORK_AREAS.move(connection, row[0] if row else session_id, area, sources=("unset",))
+
+
 # Each session asked about, with the session of every task up its Subagents' chain: a Subagent's
 # work has the area of the chat it works for.
 _UP_TO_THE_CHAT = (

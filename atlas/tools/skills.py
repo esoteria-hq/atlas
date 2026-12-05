@@ -9,6 +9,7 @@ from typing import Any, cast
 from atlas.integrations import cloud_computer_files, skill_execution
 from atlas.integrations.cloud_computer import CloudComputerError, NoAnswer
 from atlas.skills import catalog, management
+from atlas.store import work_area_rules
 from atlas.tools import skill_sources, step_words
 from atlas.tools.action_cards import ActionCard, Line
 from atlas.tools.cloud_computer_asks import Stopped, ask_whole_cloud_computer, saved_secrets
@@ -69,6 +70,8 @@ async def view(args: JsonObject, context: ToolContext) -> str:
         if is_record(member):
             raise ValueError("Choose a member inside this skill package.")
         loaded = catalog.load(str(name), member, context.offered, extra_roots=context.skill_roots)
+        if member == "SKILL.md":
+            work_area_rules.skill_loaded(context.database, context.session_id, loaded["name"])
         return json.dumps(
             {
                 **loaded,

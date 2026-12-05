@@ -158,6 +158,10 @@ def create_card(
             )
     card = find_card(database, card_id)
     assert card is not None
+    # Here, not at the top: the rules read the Rolodex and card recipients, which import this.
+    from atlas.store import work_area_rules
+
+    work_area_rules.card_made(database, card)
     return card
 
 

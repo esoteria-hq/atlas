@@ -3844,6 +3844,12 @@ export interface FinancialFigure {
   amount_cents: number;
 }
 
+/** The month's money; with `area`, only the money of that work area's work. */
+export interface FinancialSummaryParams {
+  month?: string | null;
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
+}
+
 export interface FinancialSummary {
   month: string;
   in_play: FinancialFigure[];
@@ -6963,6 +6969,7 @@ export interface RoutineView {
   cadence?: string | null;
   id: string;
   name: string;
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
   instruction: string;
   description?: string | null;
   trigger: RoutineTrigger | null;
@@ -8889,8 +8896,8 @@ export interface RpcMethods {
   "execution.list": { params: ExecutionListParams; result: ExecutionListResult };
   /** Keep a few words the user wrote in Tell us, for Esoteria; refused when only spaces. */
   "feedback.send": { params: FeedbackSendParams; result: FeedbackSendResult };
-  /** In play and realized financial benefits, each counted once in its own currency. */
-  "financial.summary": { params: WorthTallyParams; result: FinancialSummary };
+  /** In play and realized financial benefits, each counted once in its own currency; with an area, only the benefits of that work area's cards and work. */
+  "financial.summary": { params: FinancialSummaryParams; result: FinancialSummary };
   /** List available and selected GitHub repositories. */
   "github.repositories": { params: GitHubConnectionParams; result: GitHubRepositoriesResult };
   /** Select GitHub repository access explicitly. */

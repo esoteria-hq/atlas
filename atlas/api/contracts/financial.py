@@ -4,6 +4,9 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from atlas.api.contracts.worth import WorthTallyParams
+from atlas.work_areas import WorkArea
+
 
 class FinancialExplanation(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -55,6 +58,12 @@ class FinancialFigure(BaseModel):
     book: Literal["grow", "save"]
     currency: str
     amount_cents: int
+
+
+class FinancialSummaryParams(WorthTallyParams):
+    """The month's money; with `area`, only the money of that work area's work."""
+
+    area: WorkArea | None = None
 
 
 class FinancialSummary(BaseModel):
