@@ -42,8 +42,9 @@ SSH, Cloud) and never asks at first launch.
   tries the reopen. The installer treats client.json as its own engine's only at a loopback
   address; while the app uses another computer it keeps `client-here.json` pointed at this engine
   and leaves client.json alone. This computer's own address is one rule for `atlas connect`, the
-  desktop and both installers: a host of 127.0.0.0/8, ::1 or localhost
-  (`tests/this_computer_addresses.json`). Switching never moves or deletes the user's data on
+  desktop and both installers: a host, as written, of 127.0.0.0/8 as four plain numbers, ::1 or
+  localhost (`tests/this_computer_addresses.json`). Any other spelling of loopback (127.1, hex,
+  one number) is another computer, since their URL parsers disagree on it. Switching never moves or deletes the user's data on
   either computer.
 - **Settings › Where Atlas runs** names the computer Atlas runs on and its address: This Mac (This
   PC, This computer), another computer by the name its engine says on `/health` (a Mac's own name,
