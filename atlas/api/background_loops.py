@@ -35,7 +35,7 @@ STOPS_WITHIN = 30.0
 class _Loop:
     name: str
     passes: bool
-    stalls_after: float | None
+    stalls_after: float
     pauses: bool
     last_pass: float
     restarting: bool = False
@@ -97,8 +97,9 @@ class BackgroundLoops:
         `passes`; one that doesn't (it only waits on loops of its own) never reads stalled. One
         that doesn't `pause` goes on through Forget everything: it must read none of the user's
         data (the outbound watchdog, which tells systemd the engine is alive)."""
+        stalls = STALLS_AFTER if stalls_after is None else stalls_after
         # real clock: when a loop last passed, which its health reads
-        loop = _Loop(name, passes, stalls_after, pauses, time.monotonic())
+        loop = _Loop(name, passes, stalls, pauses, time.monotonic())
         self._loops[name] = loop
         return asyncio.get_running_loop().create_task(self._supervise(loop, run))
 
@@ -197,5 +198,4 @@ def _being_cancelled() -> bool:
 def _state(loop: _Loop, now: float) -> LoopState:
     if loop.restarting:
         return "restarting"
-    stalls_after = STALLS_AFTER if loop.stalls_after is None else loop.stalls_after
-    return "stalled" if loop.passes and now - loop.last_pass > stalls_after else "running"
+    return "stalled" if loop.passes and now - loop.last_pass > loop.stalls_after else "running"

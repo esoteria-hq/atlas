@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from atlas.card_kinds import AUTO_REVIEW_CARD
 from atlas.memory.store import MemoryStore
 from atlas.store import sessions, tasks
 from atlas.store.approvals import Card, create_card, find_card
@@ -18,7 +19,7 @@ from atlas.store.reviewed_calls import LetGo
 from atlas.tools import auto_review_gate
 from atlas.tools.action_decision import edits, sends
 from atlas.tools.action_decision.decision import Refused, WaitsOnCard
-from atlas.tools.auto_review_calls import AUTO_REVIEW_CARD, REVIEW_FAILED, DispatchedCall
+from atlas.tools.auto_review_calls import REVIEW_FAILED, DispatchedCall
 from atlas.tools.registry import JsonObject, ToolContext
 from atlas.tools.tool_context import AutoReviewer
 from tests.fakes.scripted_reviewer import ScriptedReviewer, allow, block, fail, on, paused

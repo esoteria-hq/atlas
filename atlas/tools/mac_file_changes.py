@@ -13,6 +13,7 @@ from atlas.connections import file_sources
 from atlas.integrations.cloud_computer import CloudComputerError
 from atlas.integrations.cloud_computer_config import cloud_computer_configured
 from atlas.store import device_receipts, saved_results
+from atlas.store.saved_results import saved_name
 from atlas.tools.action_cards import APPLY, ActionCard, Call, Line
 from atlas.tools.arguments import exact_text, flag, text
 from atlas.tools.cloud_computer_asks import STOPPED, Stopped
@@ -25,7 +26,6 @@ from atlas.tools.file_shape import file_bytes, named, said
 from atlas.tools.mac_file_bytes import mac_file_bytes
 from atlas.tools.on_the_mac import ask_mac, on_mac, used_last
 from atlas.tools.registry import Effects, JsonObject, OnTheMac, ToolContext, register, tool_error
-from atlas.tools.saved import saved_name
 
 _CONNECTOR = "mac_files"
 _WITHIN_S = 30
