@@ -14,7 +14,6 @@ It prints the evidence of each suggestion the engine's code finds (none on an en
 two templates), then `$V reload`.
 """
 
-import datetime
 import json
 import os
 import sqlite3
@@ -24,11 +23,11 @@ import uuid
 from contextlib import closing
 from pathlib import Path
 
+from seeded_pages import added  # beside this file, on the script's path
+
 from atlas import config
 from atlas.store import db, open_items, routine_suggestions, routines, sessions, tasks
-from atlas.store.rolodex_pages import Change, read, write
-from atlas.store.rolodex_people import with_top_block
-from atlas.store.rolodex_top_block import split_page, top_fields
+from atlas.store.rolodex_pages import write
 
 # Writes test data, so only into the profile ATLAS_HOME names: never the developer's own ~/.atlas.
 _HOME = os.environ.get("ATLAS_HOME", "").strip()
@@ -79,31 +78,21 @@ def watched_run(
     )
 
 
-def fieldline_a_competitor() -> Change:
-    path = "companies/fieldline.md"
-    page = read(path)
-    if page is None:
-        fields: dict[str, object] = {
-            "kind": "company",
-            "name": "Fieldline",
-            "domains": ["fieldline.com"],
-        }
-        body, base = "\n# Fieldline\n", None
-    else:
-        raw, body = split_page(page.text)
-        fields = dict(top_fields(raw or "") or {})
-        base = page.version
-    for key, value in (("domains", "fieldline.com"), ("labels", "competitor")):
-        held = list(fields.get(key) or [])
-        fields[key] = held if value in held else [*held, value]
-    fields["updated"] = datetime.date.today()
-    return Change(path, with_top_block(fields, body), base)
-
-
 def main() -> None:
     now = time.time()
     write(
-        [fieldline_a_competitor()],
+        [
+            added(
+                "companies/fieldline.md",
+                {
+                    "kind": "company",
+                    "name": "Fieldline",
+                    "domains": ["fieldline.com"],
+                    "labels": ["competitor"],
+                },
+                "\n# Fieldline\n",
+            )
+        ],
         by="atlas",
         why="seed-noticed-areas.py",
         users_word="Fieldline is a competitor.",
