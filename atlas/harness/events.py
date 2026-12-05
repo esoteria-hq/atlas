@@ -8,10 +8,6 @@ from atlas.store.usage import Usage
 from atlas.tools.registry import SentMessage
 
 type RunStatus = Literal["complete", "interrupted", "error", "yielded"]
-# Why a run ended `error`, as the user can act on it: Atlas's model can't be called for anyone (its
-# key missing or refused, out of credit), a free week's Model allowance is used up, the user's own
-# key is wanted on the Own-key plan, the model is busy, took too long, or something else went
-# wrong.
 type RunFailure = Literal[
     "model_off", "allowance_used", "your_key", "model_busy", "too_slow", "other"
 ]
@@ -26,9 +22,9 @@ class MessageDelta:
 
 @dataclass(frozen=True)
 class MessageRetract:
-    """The reply's last words, `text`, are taken back: the model call that wrote them was given
-    up and none of it kept (it stopped at its output limit and is asked again, or it failed and
-    is tried later). They are the end of the words streamed since the last step."""
+    """The reply's last words, `text`, are taken back: the model call that wrote them was given up
+    and none of it kept (it stopped at its output limit and is asked again, or it failed and is
+    tried later). They are the end of the words streamed since the last step."""
 
     text: str
 
@@ -66,8 +62,8 @@ class StatusLine:
 
 @dataclass(frozen=True)
 class ToolStart:
-    """A tool call is about to run, or a stop kept it from running and its ToolComplete follows
-    at once. `arguments` is empty when the model sent no JSON object."""
+    """A tool call is about to run, or a stop kept it from running and its ToolComplete follows at
+    once. `arguments` is empty when the model sent no JSON object."""
 
     call_id: str
     name: str
@@ -78,10 +74,7 @@ class ToolStart:
 
 @dataclass(frozen=True)
 class ToolComplete:
-    """A tool call finished: whether it worked, and one short line saying what happened.
-    `ends_run`: its tool ends the run once the round's calls are done (a question). `parks`: it
-    didn't run, other work being at work on an Open item it names, so the run gives its task back
-    ready at once (`ToolOutcome.parks`)."""
+    """A tool call finished: whether it worked, and one short line saying what happened."""
 
     call_id: str
     name: str
@@ -95,14 +88,12 @@ class ToolComplete:
 
 @dataclass(frozen=True)
 class ProviderWait:
-    """Atlas waiting before it tries a busy provider again: the provider as the rep knows it
-    ("Slack"), why in the rep's words ("it's busy"), and for how many seconds."""
+    """Atlas waiting before it tries a busy provider again: the provider as the user knows it
+    ("Slack"), why in the user's words ("it's busy"), and for how many seconds."""
 
     provider: str
     reason: str
     seconds: float
-    # A Mac tool waiting for macOS to let Atlas in: which Mac ("device_id", "device_name"), the
-    # connector and the permission (`atlas.tools.on_the_mac`); None for a busy provider.
     permission: Mapping[str, str] | None = None
 
 
@@ -120,8 +111,8 @@ class Thinking:
 @dataclass(frozen=True)
 class ToolWaiting:
     """The step `call_id` is waiting on a busy provider (`wait`, the latest of its waits still
-    going), or no longer is (None). Only between the step's ToolStart and ToolComplete, and a
-    wait always ends (None) before the ToolComplete."""
+    going), or no longer is (None). Only between the step's ToolStart and ToolComplete, and a wait
+    always ends (None) before the ToolComplete."""
 
     call_id: str
     wait: ProviderWait | None
@@ -134,14 +125,14 @@ class Compacting:
 
 @dataclass(frozen=True)
 class Compacted:
-    """Compression is done: every message the rep sees up to `through` (an id) is compacted."""
+    """Compression is done: every message the user sees up to `through` (an id) is compacted."""
 
     through: int
 
 
 @dataclass(frozen=True)
 class CorrectionTaken:
-    """The run took a message the rep sent while it worked: it is stored under `message_id`
+    """The run took a message the user sent while it worked: it is stored under `message_id`
     and the model reads it from the next call on."""
 
     message_id: int
@@ -150,15 +141,7 @@ class CorrectionTaken:
 
 @dataclass(frozen=True)
 class MessageComplete:
-    """A run's last event: how it ended, the reply's text, and what failed when status is error.
-
-    `text` is what the run's last model call wrote: the answer, after any tool steps; when a
-    stop cut that call short, what it wrote before the stop. After a to-do reminder, `held` is
-    the answer the reminder followed, and `text` is `held` when the last call wrote nothing.
-    `usage` totals the run's model calls that finished; a failed or cut-short call reports none.
-    Internal yielded text may hold a checkpoint for the harness; the public yielded event always
-    has empty text.
-    """
+    """A run's last event: how it ended, the reply's text, and what failed when status is error."""
 
     status: RunStatus
     text: str
@@ -166,33 +149,15 @@ class MessageComplete:
     usage: Usage = Usage()
     instruction_revision: str | None = None
     retry_after: float | None = None
-    # A yield because the engine is stopping (`RunControl.yield_for_restart`): the task goes back
-    # to ready for the next engine, with no checkpoint.
     restarting: bool = False
-    # A yield because a call named an Open item other work is at work on (`ToolComplete.parks`):
-    # the task goes back to ready, as for a restart, and pickup holds it until that work ends.
     parked: bool = False
-    # The answer a to-do reminder followed, kept as written; empty without a reminder.
     held: str = ""
-    # The answer is a Check-in: Atlas asking the rep whether to keep going.
     checked_in: bool = False
-    # The answer is the engine's notice that the task paused, stalled on repeated steps.
     stalled: bool = False
-    # The run ended on steps its last call made after writing `text` (a question asked in the
-    # same call): the words already stand before those steps, never after them.
     before_steps: bool = False
-    # The run was told its words after a message reached nobody (`undelivered_reply`): "sent",
-    # it still ended on words and they are sent for it; "private", the words it ends on stay
-    # private, as do those before the reminder when it ends on none (`undelivered_reply.Due`).
     told: Literal["sent", "private"] | None = None
-    # Why a model call ended the run `error` (`ModelError.failure`); None for any other ending.
     reason: RunFailure | None = None
-    # The run ended `error` because its task waits for a model nobody can call (`model_holds.hold`)
-    # and goes on by itself once the model works, so its reply is late, not lost.
     model_held: bool = False
-    # A Compose press's answer said it is text to type (True) or words to read (False) on its
-    # opening line (`compose_instructions.declared_kind`); None when it said neither, and on every
-    # other run.
     to_type: bool | None = None
 
 

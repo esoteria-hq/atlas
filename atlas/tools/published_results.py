@@ -138,7 +138,5 @@ register(
     namespace="atlas",
     step=("publish", "a file for you to download"),
     effects=Effects(acts=True, made_or_sent=True),
-    # Publishing hands the file on as it is, which is how SendToUser attaches a cloud computer
-    # file: a coding job's saved file among them (`coding_job_folders`).
     hands_on=("path",),
 )

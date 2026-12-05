@@ -1,15 +1,5 @@
-"""Gemini's generateContent API's transport, for a user's own Gemini key: the call the Responses
-API's transport would send (`OpenAITransport.responses_body`), said again as a
-`streamGenerateContent` request (`contents_request`), streamed back as the same parts
-(docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md).
-
-Gemini signs the first function call of each reply, or with none its words, with a thought
-signature it must be sent back with (aistudio.google.com/docs/thought-signatures): each is stored
-as a reasoning item naming the call it came on and resent on that call, to the same model only; a
-call another model made goes with the value Google documents for one it didn't sign. Its free
-tier's limits answer 429 naming the quota used up: a minute's is tried again when Google says, a
-day's when it renews at midnight Pacific time; a model the free tier doesn't include answers every
-quota at a limit of 0, and waits for the user to choose another."""
+"""Gemini's generateContent API's transport, for a user's own Gemini key
+(docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md)."""
 
 import asyncio
 import json
@@ -58,8 +48,7 @@ from atlas.store.usage import Usage
 
 logger = logging.getLogger(__name__)
 
-# Atlas's efforts as Gemini's `thinkingLevel`: every Gemini model offered takes low, medium and
-# high; none turns thinking off on Gemini 3 or 4 (aistudio.google.com/docs/openai).
+# Every Gemini model offered takes low, medium and high; none turns thinking off on Gemini 3 or 4.
 _LEVELS: dict[Effort, str] = {
     "none": "low",
     "minimal": "low",
@@ -69,13 +58,9 @@ _LEVELS: dict[Effort, str] = {
     "xhigh": "high",
     "max": "high",
 }
-# The reasoning item a thought signature is stored as, `call_id` naming the call it came on, ""
-# for the reply's words.
 SIGNATURE = "thought_signature"
-# What Google takes in place of a signature on a call it didn't make (aistudio.google.com/docs/
-# thought-signatures, FAQs).
+# What Google takes in place of a signature on a call it didn't make.
 _UNSIGNED = "skip_thought_signature_validator"
-# The finish reasons of a reply Gemini withheld.
 _WITHHELD = frozenset(
     {"SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "LANGUAGE", "OTHER"}
 )
@@ -86,8 +71,7 @@ _TOO_LONG_FOR_USER = (
 )
 _CUT_OFF = "Atlas's reply was cut off before it finished."
 _DECLINED = "The model declined to answer this. Try asking another way."
-# Where a free tier's day is counted: its requests a day renew at midnight Pacific time
-# (aistudio.google.com/docs/rate-limits).
+# A free tier's requests a day renew at midnight Pacific time.
 _PACIFIC = ZoneInfo("America/Los_Angeles")
 _RPC = "type.googleapis.com/google.rpc."
 
@@ -264,9 +248,9 @@ class GenerateContentTransport:
     async def stream(
         self, request: ModelRequest, *, heard: Heard = None
     ) -> AsyncGenerator[StreamPart]:
-        """As `OpenAITransport.stream`: text deltas, reasoning and function calls in order, then
-        one ModelReply. Raises ModelError; ModelNotSetUp when Google refuses the key;
-        ContextOverflow for a request longer than the model's window."""
+        """As `OpenAITransport.stream`: text deltas, reasoning and function calls in order, then one
+        ModelReply. Raises ModelError; ModelNotSetUp when Google refuses the key; ContextOverflow
+        for a request longer than the model's window."""
         summaries = request.reasoning_summary != "none"
         sent = contents_request(
             self._shape.responses_body(request), effort=request.effort, summaries=summaries
@@ -347,9 +331,6 @@ class GenerateContentTransport:
             )
 
     def _usage(self, reported: JsonObject) -> Usage:
-        """What the call used, as Gemini reported it (`usageMetadata`): its prompt count holds
-        the cached tokens, and its thinking is counted apart from the answer, both billed as
-        output."""
         cached = int(reported.get("cachedContentTokenCount", 0))
         thoughts = int(reported.get("thoughtsTokenCount", 0))
         return self._price.bill(
@@ -364,9 +345,6 @@ class GenerateContentTransport:
         return f"{self._name} error: {str(said.get('message') or '')[:2000]}"
 
     def _refused(self, status: int, said: JsonObject) -> ModelError:
-        """The error a refused call stands for, in the user's words: the key refused (Google
-        answers a key it doesn't take with a 400), the free tier's limit for the minute or the
-        day, a conversation too long, or the status said plainly."""
         if _refuses_key(status, said) or status in (401, 403):
             return ModelNotSetUp(plainly(401), cause=f"{self._name} refused the key", status=401)
         if status == 429:
@@ -391,8 +369,8 @@ class GenerateContentTransport:
             for violation in cast(list[JsonObject], detail.get("violations") or [])
         ]
         if violations and all(str(v.get("quotaValue") or "0") == "0" for v in violations):
-            # Google answers a model its free tier doesn't include with every quota at once,
-            # none with a value ("limit: 0"): no wait renews it, so the user must choose.
+            # Google answers a model its free tier doesn't include with every quota at once, none
+            # with a value.
             return ModelNotSetUp(
                 f"{self._name}'s free tier doesn't include {self.model}. Choose another"
                 f" {self._name} model in Settings › Model, or turn on billing for your key in"
@@ -514,8 +492,6 @@ class _Reading:
 async def _watched(
     lines: AsyncIterator[str], first: float, longest: float, heard: Heard
 ) -> AsyncIterator[JsonObject]:
-    """Each chunk of a server-sent stream as it comes, raising TimeoutError when the first takes
-    longer than `first` or any later one longer than `longest`."""
     wait = first
     while True:
         try:
@@ -564,7 +540,6 @@ def _details(said: JsonObject) -> list[JsonObject]:
 
 
 def _seconds(delay: str) -> float | None:
-    """Google's Duration, "31s" or "0.5s", in seconds."""
     try:
         return float(delay.removesuffix("s")) if delay.endswith("s") else None
     except ValueError:

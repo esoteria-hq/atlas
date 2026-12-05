@@ -16,12 +16,7 @@ from atlas.skills import management
 from atlas.store import home_moves, task_folders
 
 logger = logging.getLogger(__name__)
-# The move on its way to each cloud computer, by its address: an ask that comes meanwhile waits
-# for it, so no task works among files still moving.
 _moving: dict[str, asyncio.Task[None]] = {}
-# The cloud computers on the release before, which has no move-in, by their address, with how often
-# the machine broker had started them then: not sent the list again until it starts them again,
-# when they wake on the new release.
 _older_releases: dict[str, int] = {}
 
 
@@ -31,12 +26,12 @@ async def move_in_once(
     *,
     now: float,
 ) -> None:
-    """Send `computer` the move list unless it acknowledged one, then keep the skills found in
-    the moved Project folders as the user's own and give a routine with one Project that
-    Project's moved folder. Returns once the move is done, however many ask at once (each waits
-    for the one move); a caller stopped while it waits leaves it going. Never raises: a cloud
-    computer that didn't answer is sent it again on the next ask, one on the older release only
-    once the machine broker next started it."""
+    """Send `computer` the move list unless it acknowledged one, then keep the skills found in the
+    moved Project folders as the user's own and give a routine with one Project that Project's moved
+    folder. Never raises: a cloud computer that didn't answer is sent it again on the next ask, one
+    on the older release only once the machine broker next started it. Returns once the move is
+    done, however many ask at once (each waits for the one move); a caller stopped while it waits
+    leaves it going."""
     address = computer.address
     if address in _older_releases and not _started_since_refusing(computer):
         return
@@ -51,8 +46,6 @@ async def move_in_once(
 
 
 def _started_since_refusing(computer: CloudComputer) -> bool:
-    """Whether a wake since the refusal saw the machine broker start the cloud computer: the
-    asks' own wakes count it, the ask that starts it included, which then sends the list."""
     if computer.wake_recovery.starts == _older_releases.get(computer.address):
         return False
     _older_releases.pop(computer.address, None)
@@ -73,7 +66,6 @@ async def _move_in(database: sqlite3.Connection, computer: CloudComputer, *, now
         try:
             management.install(skill["files"])
         except (ValueError, KeyError, TypeError, UnicodeDecodeError) as error:
-            # A skill of that name is the user's own already, or the package isn't a skill.
             logger.info("A moved Project's skill was not kept: %s", error)
     moved = answer.get("projects", {})
     for project_id, routine_id in home_moves.sole_projects(database):

@@ -16,10 +16,7 @@ from atlas.tools.registry import (
 )
 
 UPDATE_ROUTINE = "UpdateRoutine"
-# Its trigger's types: an app event, GitHub's events, or what a schedule watches
-# (`api.routine_tool`).
 TRIGGER_TYPES = ("event", "github", "page", "feed", "hacker_news", "mail", "web")
-# The GitHub events (`api.contracts.routines.GitHubEvent`).
 _GITHUB_EVENTS = [
     "pr-opened",
     "pr-pushed",
@@ -38,12 +35,8 @@ _GITHUB_EVENTS = [
     "ci-failed",
 ]
 
-# The skill a run reads before `UpdateRoutine` creates or changes a routine; the Routines page's
-# sentence reader and the rewrite of routines saved before it write by it too.
 WRITING_ROUTINES = "writing-routines"
 
-# What the summary of a routine that signs in to a website says: a run
-# never fills a password or other secret, so it leaves a login card rather than signing in itself.
 _SIGN_INS = (
     "Its runs can't type a password or any other secret. When it works on a website the user "
     "signs in to, say in your summary that a run which finds that sign-in has run out does the "
@@ -88,8 +81,6 @@ def held_card(call: Call) -> ActionCard:
             Line("Routine", "id"),
             Line("Name", "name"),
             Line("What it does", "description"),
-            # The one place the app shows an instruction: someone else's message asked for this
-            # change, so the user allows the exact words a run would follow, not a summary of them.
             Line("Instruction", "prompt"),
             Line("Schedule", "schedule"),
             Line("Once at", "at"),
@@ -139,13 +130,10 @@ register(
 
 _MINUTES = {"type": "integer", "minimum": 0}
 
-# UpdateRoutine's writes and starts; get, pause and reversible delete stay direct.
 _WRITES_AND_STARTS = frozenset({"create", "update", "resume", "run"})
 
 
 def _reads_pauses_or_deletes(arguments: JsonObject) -> bool:
-    """Whether the call reads, pauses or reversibly deletes work, which Auto Review leaves
-    alone."""
     return arguments.get("action") not in _WRITES_AND_STARTS
 
 
@@ -398,9 +386,7 @@ register(
         auto_review=AsItRuns(
             "saves, changes, resumes or runs a routine", only_looks=_reads_pauses_or_deletes
         ),
-        # Reading routines never acts for the user.
         acts=lambda args: args.get("action") != "get",
     ),
-    # A follow-up routine of Atlas's own (one with a goal) only keeps its records.
     in_a_run=InARun(keeps_records=lambda args: bool(args.get("goal"))),
 )

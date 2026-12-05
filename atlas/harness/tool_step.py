@@ -24,9 +24,8 @@ if TYPE_CHECKING:
 async def run_tool(
     run: "RunContext", call: ToolCall, offered: frozenset[str]
 ) -> AsyncGenerator[ToolWaiting | ToolComplete]:
-    """Run one call, reporting its step's waits on busy providers as they start and end; save
-    its result, then report it. Calls run together (`tool_batches.together`) each save their
-    own result as they finish."""
+    """Run one call, reporting its step's waits on busy providers as they start and end; save its
+    result, then report it."""
     task = run.tool_context.task
     name, arguments = concrete_call(call.name, call.arguments)
     if task and not tasks.start_step(run.connection, task, call.call_id, name, arguments):

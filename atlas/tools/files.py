@@ -1,13 +1,5 @@
 """Connected-file reading for every Atlas run, through the common supported-file reader (a PDF's
-scanned pages read by looking at them, `file_words`). Drive, OneDrive, email attachments and Slack
-files; long results are saved whole for the session's Read and SearchFiles tools, with
-their start and end shown immediately. A search also names the Drive files Atlas made that match
-but the rep removed from their drive, each with the last version Atlas has, looked for only where
-the search answered in full (`drive_follow_ups.removed_matching`). And, in chat, any file in the
-file shape put into the user's Drive or OneDrive (`UploadFile`), its account and its
-bytes' digest pinned: a published spreadsheet, document or deck not yet a Drive file becomes one,
-placed as the publish step places it (`drive_placing.place`), as the save card the publish step
-brings for Atlas's own work does."""
+scanned pages read by looking at them, `file_words`)."""
 
 import asyncio
 import hashlib
@@ -51,7 +43,6 @@ from atlas.tools.saved import kept
 _NO_FILES = (
     "No files are connected. Ask the user to connect Google or Microsoft on the Connectors page."
 )
-# How much of a file's text is sent to the model; a longer one is saved whole.
 _TEXT_CHARS = 30_000
 _DEFAULT_RESULTS, _MAX_RESULTS = 10, 25
 _TYPES = {
@@ -103,10 +94,6 @@ async def _removed(
     wanted: tuple[str | None, str | None, str | None],
     limit: int,
 ) -> list[JsonObject]:
-    """The Drive files Atlas made that match but the search didn't find because the rep removed
-    them (`removed_matching`), every account's looked for at once: only in an account whose search
-    answered in full, as one that failed or filled its page (`limit`) may just not have reached
-    them."""
     listed = {item.file_id for _, items in searched if not isinstance(items, str) for item in items}
     found = await asyncio.gather(
         *(
@@ -147,8 +134,6 @@ async def connected_file_read(args: JsonObject, context: ToolContext) -> str:
 async def _words(
     name: str, mime_type: str, read: str | bytes, args: JsonObject, context: ToolContext
 ) -> FileWords:
-    """A file's words: its provider's own, or its bytes read by the common reader, a PDF's
-    `pages` as asked. Raises Unreadable."""
     if isinstance(read, str):
         return FileWords(read)
     kind = file_text.readable(mime_type, name)
@@ -165,9 +150,6 @@ async def _words(
 async def _read_slack(
     posted: FileLink, args: JsonObject, context: ToolContext
 ) -> tuple[JsonObject, str, str, bytes]:
-    """Where the Slack file is (its workspace and link), its name and type, and its bytes: from
-    the workspace `workspace` or its link names, else the first that has it. Raises _Refused,
-    slack_files.NotPosted, NotConnected, ProviderError and Unreadable."""
     connected = reachable_from(context, "slack")
     if not connected:
         raise _Refused(NO_SLACK)
@@ -181,8 +163,6 @@ def _posted_in(reach: Reach, found: SlackFile) -> JsonObject:
 
 
 async def _read(args: JsonObject, context: ToolContext) -> tuple[Reach, str, str, str | bytes]:
-    """The reach, the file's name and type, and its words where its provider gives them, else
-    its bytes. Raises _Refused, NotConnected, ProviderError and Unreadable."""
     file_id, message_id = text(args, "file_id"), text(args, "message_id")
     attachment_id = text(args, "attachment_id")
     attachment_name = text(args, "attachment_name")
@@ -309,9 +289,6 @@ async def connected_file_save(args: JsonObject, context: ToolContext) -> str:
 def _drive_file_of(
     context: ToolContext, given: JsonObject, name: str, reach: Reach
 ) -> PublishedFile | None:
-    """The published spreadsheet, document or deck saved under its own name that becomes a Drive
-    file in this drive rather than a copy, as the publish step would have placed it: one that
-    isn't a Drive file yet."""
     published = published_files.find(context.database, str(given.get("published_id") or ""))
     if (
         published is None
@@ -348,16 +325,12 @@ _NO_FILE = f"from is required: the file to put in the drive. {file_sources.ONE_F
 
 
 def _saved_as(name: str, found: FileContent) -> str:
-    """The media type a file goes into the drive as: its own, unless the rep named it with
-    another ending."""
     if PurePosixPath(name).suffix.lower() == PurePosixPath(found.name).suffix.lower():
         return found.mime_type
     return file_sources.guessed(name)
 
 
 def _saved_from(args: JsonObject) -> JsonObject | None:
-    """The file to upload: `from`, or `path` as cards and calls made before the file shape
-    named a cloud computer file."""
     return named(args.get("from")) or named(args.get("path"))
 
 

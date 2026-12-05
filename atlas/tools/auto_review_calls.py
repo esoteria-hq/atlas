@@ -34,21 +34,15 @@ from atlas.tools.toolsets import DRIVES_THE_USERS_COMPUTER
 
 type JsonObject = dict[str, Any]
 
-# The kind of the card a blocked call's retry makes (Allow once, Always allow, Deny).
 AUTO_REVIEW_CARD = "auto_review.action"
 
-# The words when a review fails: the user's, when nothing more is known.
 REVIEW_FAILED = "An error occurred while reviewing this action. Please review it manually."
 
-# Where an app call's card evidence names the vendor's own tool (`apps_api`): its server, name,
-# description and MCP annotations, which the reviewer reads as the call's definition.
 APP_TOOL = "app_tool"
 
-# The names `action_reviews.RETRY_WORDING` leaves out of a call's effect.
 REQUEST_APPROVAL = "request_approval"
 BLOCK_REASON = "block_reason"
 
-# What the model is told of the retry fields.
 RETRY_FIELDS: dict[str, JsonObject] = {
     REQUEST_APPROVAL: {
         "type": "boolean",
@@ -63,12 +57,9 @@ RETRY_FIELDS: dict[str, JsonObject] = {
     },
 }
 
-# What the reviewer is told an input on a website on the cloud computer does: a click, drag,
-# typing, a choice, a key, a file attached or a dialog answered (`AsItRuns`).
 ACTS_ON_A_WEBSITE = "acts on a website on the cloud computer"
 
-# Suffixes under which each name is its own site (acme.co.uk, alice.github.io), short of the full
-# public suffix list: a host under one is told apart by one more label.
+# Suffixes under which each name is its own site, short of the full public suffix list.
 _SHARED_SUFFIXES = frozenset(
     {
         *("co.uk", "org.uk", "ac.uk", "gov.uk", "com.au", "net.au", "org.au", "co.nz", "co.jp"),
@@ -93,17 +84,17 @@ def works_the_users_computer(tool: str) -> bool:
 
 
 def works_a_screen(tool: str) -> bool:
-    """Whether `tool` works a screen: the cloud computer's browser or apps, or an app on the
-    user's own computer. Its input raises its card on its own when blocked, and an Allow once
-    reaches no other input whose site can't be told."""
+    """Whether `tool` works a screen: the cloud computer's browser or apps, or an app on the user's
+    own computer. Its input raises its card on its own when blocked, and an Allow once reaches no
+    other input whose site can't be told."""
     return works_the_computer(tool) or works_the_users_computer(tool)
 
 
 def site_of(evidence: JsonObject | None) -> str | None:
-    """The site a cloud computer input acts on, from the live evidence the engine read of its
-    target (`ToolContext.action_evidence`), never from the model: the registrable domain of the
-    page's host (www.calendly.com is calendly.com), an address's own host for an IP. None when
-    no page is named (a native app's input) or its address has no host."""
+    """The site a cloud computer input acts on, from the live evidence the engine read of its target
+    (`ToolContext.action_evidence`), never from the model: the registrable domain of the page's host
+    (www.calendly.com is calendly.com), an address's own host for an IP. None when no page is named
+    (a native app's input) or its address has no host."""
     if not evidence:
         return None
     source: object = evidence.get("source")
@@ -167,9 +158,6 @@ class ReviewedCall:
     account: str | None
     description: str
     app_tool: JsonObject | None = None
-    # For a command on the cloud computer (`reviewed_calls.COMMAND_TOOLS`): the Shell call as
-    # the reviewer reads it (the command, its folder, `isolated_box` and, for a skill's helper,
-    # its script).
     command: JsonObject | None = None
 
 
@@ -192,8 +180,7 @@ class ReviewAnswer:
 
 def review_failed(why: str = REVIEW_FAILED, *, review_id: str | None = None) -> ReviewAnswer:
     """The answer of a review that gave no verdict (`why`, the user's words): neither blocked nor
-    allowed, so the call comes to the user's card. Recorded under the run running now, as a new
-    review unless `review_id` names the traced one."""
+    allowed, so the call comes to the user's card."""
     running = runs.current.get()
     return ReviewAnswer(
         blocked=False,

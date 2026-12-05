@@ -22,7 +22,6 @@ from atlas.tools.saved import kept
 from atlas.tools.toolsets import BROWSER_ASK_USER
 from atlas.tools.untrusted import FROM_THE_WEB
 
-# The one line saying what an action did to the page (WORKING_RULES says what each means).
 _CHANGE_LINES: dict[PageChange, str] = {
     "navigated": "navigated to {url}",
     "changed": "page changed",
@@ -90,8 +89,7 @@ def page_result(context: ToolContext, page: Page, limit: int) -> JsonObject:
 
 
 def _clock(page: Page) -> str | None:
-    """What zone the page's times are in, when its browser keeps another clock than the user's:
-    browsing from the cloud, it keeps the clock of where the cloud computer is
+    """A browser on the cloud computer keeps the clock of where it browses from
     (docs/adr/2026-11-09-the-cloud-browser-keeps-the-clock-of-where-it-browses-from.md)."""
     user = config.rep_timezone()
     # By current name: Chrome says Asia/Calcutta where the user's computer says Asia/Kolkata.
@@ -121,11 +119,10 @@ async def page_tool(
     limit: int = SHORT_CHARS,
     reads_only: bool = False,
 ) -> str:
-    """Ask the cloud computer and answer the page it gives back, for the model: cut to `limit`,
-    its step named "`done` <page>", or the cloud computer's error. A step that may have acted
-    and got no answer is uncertain, for the rep to reconcile; one that `reads_only` (reading,
-    scrolling, going back, opening an address) changed nothing anyone sees, so it is simply
-    tried again."""
+    """Ask the cloud computer and answer the page it gives back, for the model: cut to `limit`, its
+    step named "`done` <page>", or the cloud computer's error. A step that may have acted and got no
+    answer is uncertain, for the user to reconcile; one that `reads_only` (reading, scrolling, going
+    back, opening an address) changed nothing anyone sees, so it is simply tried again."""
     try:
         with phase("browser_tool", context.session_id):
             page = await ask_cloud_computer(context, ask)
@@ -147,16 +144,11 @@ async def page_tool(
     return json.dumps(result, ensure_ascii=False)
 
 
-# Said on a page step while the Mac route is switched on but no Mac carries it.
 _FELL_BACK = " The user's Mac isn't connected, so browsing from the cloud."
 _SEEN_ON = {"cloud": "the cloud", "mac": "the user's Mac's connection"}
 
 
 def _in_the_way(challenge: Challenge | None, *, fell_back: bool, hands_over: bool) -> str:
-    """What stands in the way and the route it was seen on, and what Atlas does about it, for the
-    step and the model; or, with nothing in the way, only that browsing `fell_back` to the cloud.
-    A run that `hands_over` hands the user the screen itself; a computerUse Subagent reports it
-    blocked, for the run that started it to."""
     if challenge is None:
         return _FELL_BACK if fell_back else ""
     seen = _FELL_BACK if fell_back else f" Seen while browsing from {_SEEN_ON[challenge.route]}."
@@ -170,9 +162,6 @@ def _in_the_way(challenge: Challenge | None, *, fell_back: bool, hands_over: boo
     return f" {words}.{seen} " + then.format(_HAND_OVER if hands_over else _REPORT_IT)
 
 
-# What Atlas does about a challenge: a person is asked to pass a check or CAPTCHA, so Atlas tries
-# it before handing the user the Screen; a refused page asks nothing anyone could try. Each names
-# a tool, so the step the user reads leaves it out (`step_words.shown_summary`).
 _TRY_FIRST = (
     "Try it yourself first: tick its checkbox, press and hold its button (ClickElement or "
     "ClickPoint with mode hold and hold_ms), or work its puzzle or picture with "

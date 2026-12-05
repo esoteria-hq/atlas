@@ -1,8 +1,5 @@
-"""`FetchConnectedActivity`: a read of how the user already works, for its local sources,
-the user's Claude Code and Codex on their Mac (the Coding tool setup). Asked in chat only, it holds
-on its own card first, as Shell on the Mac does: the user's Allow there is the one permission, and
-nothing is read before it. Then it asks the Mac with Files on (`coding_tools.read`), which sends at
-most 40 names and shortened prompts, never a secret, link, path, email or the assistant's replies
+"""`FetchConnectedActivity`: a read of how the user already works, for its local sources, the user's
+Claude Code and Codex on their Mac (the Coding tool setup)
 (docs/adr/2026-11-12-atlas-reads-the-users-coding-tool-setup-after-its-card.md)."""
 
 import json
@@ -26,12 +23,9 @@ from atlas.tools.registry import (
 from atlas.tools.untrusted import FROM_OTHERS
 
 TOOL = "FetchConnectedActivity"
-# The setup is files on the user's Mac, so Files' switch is the one it goes by.
 CONNECTOR = "mac_files"
 _WITHIN_S = 30
-# Each source by the name the user knows it by.
 SOURCES = {"claude_code": "Claude Code", "codex": "Codex"}
-# What the card says each read gives Atlas.
 _READS = {
     "claude_code": "Connector names, plugins, skill and command names, and your recent prompts,"
     " shortened. Never secrets, links, file paths, emails or Claude's replies.",
@@ -58,7 +52,6 @@ async def fetch_connected_activity(args: JsonObject, context: ToolContext) -> st
         named = text(args, "machineId")
         if context.prepare_review is None:
             return tool_error(_NO_PREPARER)
-        # Its card is the ask: nothing is read before the user's Allow, on the Mac it names.
         held = {"source": source, "machineId": named if named in macs else macs[0]}
         return await context.prepare_review(TOOL, held, context)
     answered = await ask_mac(
@@ -77,8 +70,6 @@ async def fetch_connected_activity(args: JsonObject, context: ToolContext) -> st
 
 
 def _said(source: str, mac: str, found: JsonObject) -> JsonObject:
-    """What the Mac found, for the model: each item's kind, title, excerpt and time, the tool's
-    use, and a note saying why there is nothing."""
     label = SOURCES[source]
     items = [_item(each) for each in found["items"]]
     said: dict[str, Any] = {

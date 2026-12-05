@@ -1,9 +1,5 @@
-"""A Canvas's live sources, as its leading `atlas-canvas-sources` block declares them:
-each source an id with a `kind` and a
-`snapshot`. A "connector" source names one of Atlas's tools that reads through one of the user's
-connections and its arguments, which the engine runs when the Canvas opens and on its Refresh; a
-"routine" source is a slot a routine fills with `canvas_set_data`, every value keeping its
-snapshot's shape (docs/adr/2026-11-02-live-canvas-sources-only-read.md)."""
+"""A Canvas's live sources, as its leading `atlas-canvas-sources` block declares them: each source
+an id with a `kind` and a `snapshot` (docs/adr/2026-11-02-live-canvas-sources-only-read.md)."""
 
 import json
 import re
@@ -48,8 +44,8 @@ class Refused(ValueError):
 
 
 def declared(source: str) -> list[Source]:
-    """The sources `source`'s leading block declares, in its order; none without a block.
-    Raises `Refused` for a block that breaks a rule."""
+    """The sources `source`'s leading block declares, in its order; none without a block. Raises
+    `Refused` for a block that breaks a rule."""
     found = _BLOCK.match(source)
     if found is None:
         if PRAGMA in source[:2000]:

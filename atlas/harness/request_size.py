@@ -44,8 +44,7 @@ def input_tokens(request: "ModelRequest") -> int:
         size += sum(
             len(call.name.encode()) + len(call.arguments.encode()) for call in message.tool_calls
         )
-        # Encrypted reasoning is ciphertext OpenAI prices by its own count, never by its length
-        # (Hermes's `strip_opaque_replay_items`): only a measured input prices it.
+        # Encrypted reasoning is ciphertext OpenAI prices by its own count, never by its length.
         reasoning = [_without_ciphertext(item) for item in message.reasoning_items]
         size += len(json.dumps(reasoning).encode())
         size += 32

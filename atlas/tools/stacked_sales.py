@@ -1,8 +1,5 @@
 """Stacked execution, asked by the action decision when a call's card is made
-(`action_decision.when_a_card_is_made`): scoped sales preparation and exact paid campaigns go now
-through receipts, which its executor carries out (`action_decision.carry_out`); other outbound
-effects retain their action-specific review. A Subagent's sends, launches and spends never run
-here: their exact drafts go back to the Subagent for its report, and Atlas puts them on cards."""
+(`action_decision.when_a_card_is_made`)."""
 
 from typing import cast
 
@@ -45,10 +42,9 @@ def eligible(card: Card, run: Run) -> bool:
 
 async def decide(card: Card, context: ToolContext) -> Stacked | None:
     """Stacked execution's answer once authenticated scope (`context.authorize`) permits it: the
-    card goes now through Stacked's receipt, or is refused and dismissed (a repeat of an effect
-    that has a receipt, a refused scope, someone the user left out, an authority that changed).
-    None leaves the existing review policy in place. The model never supplies receipt payloads
-    or an execution flag through a tool argument; scope reads the server-created exact effect."""
+    card goes now through Stacked's receipt, or is refused and dismissed (a repeat of an effect that
+    has a receipt, a refused scope, someone the user left out, an authority that changed). None
+    leaves the existing review policy in place."""
     task = context.task
     if task is None or context.authorize is None or not eligible(card, context.run):
         return None
@@ -80,12 +76,9 @@ async def decide(card: Card, context: ToolContext) -> Stacked | None:
         context,
     )
     if isinstance(decision, str) and card.kind == "email.send":
-        # The email is a card the user decides; declining Stacked execution leaves it for their
-        # click rather than dropping it.
         return None
     if isinstance(decision, str):
         return Stacked(Refused.because(decision, withdraws=dismissed))
-    # Someone the user left out is refused before any card reaches them, waiting or not.
     if problem := _exclusion_problem(card, context):
         return Stacked(Refused.because(problem, withdraws=dismissed))
     if decision is not False:
@@ -103,7 +96,6 @@ async def decide(card: Card, context: ToolContext) -> Stacked | None:
     try:
         guard()
     except AuthorityChanged as error:
-        # Nothing has been dispatched yet, so this is a definite not-done, never an unknown.
         return Stacked(Refused.because(str(error) + " Nothing was sent.", withdraws=dismissed))
     funded = stackless_campaigns.authorizing(
         context.database, context.tool_call_id, card.kind, card.payload, card.connection_id
@@ -113,7 +105,6 @@ async def decide(card: Card, context: ToolContext) -> Stacked | None:
         or card.kind in {"email.send", "instantly.send", "app.launch"}
     ):
         return None
-    # A spend goes only with the user's Approve and passkey (`spend_approval`), never in scope.
     if spend_approval.charge_of(card.kind, card.payload) is not None:
         return None
     return Stacked(GoesNow(card, requested_actions.ASKED, guard))

@@ -1,7 +1,5 @@
 """What a task's Mac app calls (`toolsets.DRIVES_THE_USERS_COMPUTER`) answered, read back from its
-steps: the computer an app call went to, and the element an input aims at. A step stored by a
-tool's old name (`atlas.tool_names`) is read as its tool now. Apart from `mac_apps` so the Auto
-Review gate reads it without the device line."""
+steps: the computer an app call went to, and the element an input aims at."""
 
 import json
 from typing import cast
@@ -11,15 +9,14 @@ from atlas.tool_names import current_name, old_names
 from atlas.tools.registry import JsonObject, ToolContext
 from atlas.tools.toolsets import DRIVES_THE_USERS_COMPUTER
 
-# Each Mac app tool by its name now and every old one, as a task's steps may name it.
 _APP_STEPS = tuple(
     sorted(name for tool in DRIVES_THE_USERS_COMPUTER for name in (tool, *old_names(tool)))
 )
 
 
 def aimed_element(arguments: JsonObject, context: ToolContext) -> JsonObject | None:
-    """The element an app input aims at, as the task's latest read of that app's state named it:
-    the element of that snapshot, else the innermost under the point. None when none did."""
+    """The element an app input aims at, as the task's latest read of that app's state named it: the
+    element of that snapshot, else the innermost under the point. None when none did."""
     for name, said in reversed(answered(context)):
         app = cast(JsonObject, said.get("app") or {})
         if current_name(name) != "ReadMacAppState" or app.get("pid") != arguments.get("pid"):
@@ -35,7 +32,6 @@ def aimed_element(arguments: JsonObject, context: ToolContext) -> JsonObject | N
 
 
 def _holds(frame: object, arguments: JsonObject) -> bool:
-    """Whether an element's frame holds the canvas point the arguments aim at."""
     try:
         box = cast(JsonObject, frame)
         x, y = float(arguments["x"]), float(arguments["y"])

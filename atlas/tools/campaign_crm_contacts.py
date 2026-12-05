@@ -59,8 +59,6 @@ async def ensure(
 
     result: JsonObject
     creation_started = False
-    # Once the CRM accepted the creation, any later problem leaves the contact possibly made:
-    # uncertain, so it's reconciled by an exact read and never created again.
     created_contact = False
     try:
         with guarded(guard):
@@ -196,7 +194,6 @@ async def _authorize(
 
 
 def _link(record: object, word: str, address: str, reach: Reach, context: ToolContext) -> str:
-    """Link the page of the contact at the campaign's address to their CRM record; the page."""
     if not isinstance(record, CrmPerson):
         raise ValueError("Use an actual CRM person record.")
     if address.casefold() in rep_addresses(context.database):

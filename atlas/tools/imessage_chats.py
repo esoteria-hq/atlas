@@ -1,8 +1,5 @@
 """`ListIMessageConversations` and `ReadIMessageActivity`: the user's conversations in Messages on
-their Mac. Chats are listed newest first, or
-found by words of a group's name or by a person in them; activity counts each conversation's
-texts over a window (tapbacks and group events left out), the busiest-lately first. Asked of the
-Mac as they run; times come in UTC and go to the model on the user's clock."""
+their Mac."""
 
 import json
 from datetime import UTC, datetime, tzinfo

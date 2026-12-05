@@ -1,8 +1,4 @@
-"""Whether the profile runs on the user's own Claude subscription (chosen in Settings › Model,
-`model_keys.subscription`, or by config.yaml's `model: claude-subscription`), where the user's own
-Claude Code is, whether it is signed in to a Claude plan (`check`, as Settings chooses it), a
-run's turn and a call beside it there when the Agent SDK (the engine's `claude` extra) and Claude
-Code are installed, and what Atlas says when they aren't or of the work Claude can't do
+"""Whether the profile runs on the user's own Claude subscription, and the turn that runs there
 (docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md)."""
 
 import importlib.util
@@ -28,20 +24,17 @@ if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
     from atlas.harness.openai_transport import ModelReply, ModelRequest
 
-# What the user reads when work that isn't a chat turn has no key while chats run on Claude.
 NEEDS_A_KEY = subscription_choice.NEEDS_A_KEY["claude"]
 NOT_INSTALLED = (
     "Atlas can't use your Claude subscription: Claude Code isn't on this computer. Install it and"
     " run `claude` once to sign in, or choose another in Settings › Model."
 )
-# The engine was installed without its `claude` extra, the Agent SDK a turn runs through.
 NO_AGENT_SDK = (
     "Atlas can't use your Claude subscription: this Atlas was installed without what it needs for"
     " it. In Atlas's folder run `uv sync --extra claude` and restart Atlas, or choose another in"
     " Settings › Model."
 )
 
-# What the sign-in check found of the user's own Claude Code (`check`).
 type SignIn = Literal[
     "signed-in",
     "no-agent-sdk",
@@ -51,7 +44,6 @@ type SignIn = Literal[
     "api-account",
     "unreached",
 ]
-# What Settings › Model says when the check finds the subscription can't run the user's chats.
 SIGN_IN_WORDS: dict[SignIn, str] = {
     "no-agent-sdk": (
         "This Atlas was installed without what it needs to run on your Claude plan. In Atlas's"
@@ -79,9 +71,7 @@ SIGN_IN_WORDS: dict[SignIn, str] = {
 
 logger = logging.getLogger(__name__)
 
-# Where Claude Code's installers put `claude` when it isn't on the engine's PATH: the native
-# installer (`claude.exe` on a PC, which it leaves off the PATH), the old local install, npm's own
-# folder, Homebrew and /usr/local.
+# Claude Code's install places; its native installer leaves `claude.exe` off the PATH.
 INSTALL_PLACES = (
     "~/.local/bin/claude",
     "~/.local/bin/claude.exe",
@@ -91,9 +81,7 @@ INSTALL_PLACES = (
     "/usr/local/bin/claude",
 )
 
-# What the user's Claude Code may see of the engine's environment: what it needs to find the
-# user's login (their home, their Claude Code folder, the token `claude setup-token` gave) and to
-# run. The SDK sets its own CLAUDE_CODE_ENTRYPOINT over the engine's.
+# The SDK sets its own CLAUDE_CODE_ENTRYPOINT over the engine's.
 _CLAUDE_SEES = frozenset(
     {
         "PATH",
@@ -122,7 +110,7 @@ _CLAUDE_SEES = frozenset(
     }
 )
 _CLAUDE_SEES_ALL_OF = ("LC_", "XDG_")
-# A key that would bill the turn to an account instead of the user's plan: always emptied.
+# Either would bill the turn to an API account instead of the user's plan.
 _NEVER = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
 
 
@@ -145,8 +133,8 @@ def sign_in_token(database: sqlite3.Connection) -> SecretStr | None:
 
 async def check(token: SecretStr | None) -> SignIn:
     """Whether the user's own Claude Code can run their chats on a Claude plan, signed in with
-    `token` when one is given: the Agent SDK installed with the engine, Claude Code installed,
-    then one small turn on it (`claude_sign_in`). Atlas never reads Claude Code's login."""
+    `token` when one is given: the Agent SDK installed with the engine, Claude Code installed, then
+    one small turn on it (`claude_sign_in`). Atlas never reads Claude Code's login."""
     if importlib.util.find_spec("claude_agent_sdk") is None:
         return "no-agent-sdk"
     claude = users_claude()
@@ -206,8 +194,8 @@ async def once(
 
 def users_claude() -> Path | None:
     """The user's own Claude Code program: `claude` on the engine's PATH, else where its installers
-    put it; None when it isn't installed. Never the copy the Agent SDK bundles, which would run
-    the turn on a Claude Code the user never installed."""
+    put it; None when it isn't installed. Never the copy the Agent SDK bundles, which the user
+    never installed."""
     if found := shutil.which("claude"):
         return Path(found)
     places = (Path(place).expanduser() for place in INSTALL_PLACES)

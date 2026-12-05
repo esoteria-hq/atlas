@@ -20,11 +20,7 @@ if TYPE_CHECKING:
 
 async def take_corrections(run: "RunContext") -> list[CorrectionTaken]:
     """Store every correction waiting, in the order they came, each as a user message whose sent
-    copy carries the [Now: …] line, and tell each waiting submitter its id.
-
-    A correction is a plain user message wherever it lands: tool results are their own wrapped
-    items (`source_evidence.tool_result`), so nothing in them can pass for the user's words.
-    """
+    copy carries the [Now: …] line, and tell each waiting submitter its id."""
     corrections = run.control.take_corrections()
     if not corrections:
         return []
@@ -54,7 +50,6 @@ async def take_corrections(run: "RunContext") -> list[CorrectionTaken]:
                 correction.taken.set_exception(refused)
             continue
         except BaseException:
-            # The run fails here: no submit waits forever on words it will never take.
             for left in corrections[index:]:
                 if not left.taken.done():
                     left.taken.set_exception(CorrectionRefused(ENDED_FIRST))
@@ -64,10 +59,7 @@ async def take_corrections(run: "RunContext") -> list[CorrectionTaken]:
             correction.taken.set_result(message_id)
     if accepted:
         run.reminding = False
-    # One turn of the event loop, so each waiting prompt.submit answers before the run's next
-    # event.
     await asyncio.sleep(0)  # noqa: TID251 - yields to the event loop, waits for nothing
-    # The user's words start a new turn: the next call writes the note after them.
     run.noted = run.noted and not accepted
     return [CorrectionTaken(message_id, correction.text) for correction, message_id in accepted]
 

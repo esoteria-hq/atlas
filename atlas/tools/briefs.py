@@ -1,4 +1,4 @@
-"""On-demand brief generation and retained brief reads from the rep's chat, and the Grow, Save or
+"""On-demand brief generation and retained brief reads from the user's chat, and the Grow, Save or
 Answer a brief's run writes for its card, or that a meeting's brief Atlas wrote on its own brings
 nothing new (`quiet`)."""
 
@@ -171,9 +171,7 @@ register(
 def category(args: JsonObject, context: ToolContext) -> str:
     """The brief's card's Grow, Save or Answer with its reason, as Atlas chose it, and a morning
     brief's headline, its title; refused whole out of shape, outside a brief's own run, a headline
-    for a meeting's brief, or naming a dollar figure nothing the brief read writes. `quiet` keeps
-    a meeting's brief Atlas wrote on its own from the user, as the Coordinator's drop does: no
-    card, no document (live 2026-11-08 to 11-10 a daily catch-up's briefs repeated the last)."""
+    for a meeting's brief, or naming a dollar figure nothing the brief read writes."""
     task = context.task
     if task is None or not execution_cards.is_brief(context.database, task.id):
         return tool_error("Only a brief's own run says what its card is worth to the user.")
@@ -208,8 +206,6 @@ def category(args: JsonObject, context: ToolContext) -> str:
         briefs.title_by_headline(context.database, task.id, " ".join(headline.split()))
     now = context.clock().timestamp()
     with transaction(context.database):
-        # Each call says whether the brief is quiet: one set quiet earlier in the run and not now
-        # reaches the Coordinator when its run ends, as any brief does.
         coordinator_reports.take_back_drop(context.database, task.id)
         if quiet:
             coordinator_reports.report(context.database, task.id, "done", now)
@@ -222,9 +218,6 @@ def category(args: JsonObject, context: ToolContext) -> str:
 
 
 def _refused_quiet(context: ToolContext, quiet: object) -> str:
-    """Why this brief can't be kept quiet; empty when it can: a meeting's brief Atlas wrote on
-    its own, set against the brief the user was given the last time the meeting met. One the user
-    asked for, the morning brief and a meeting's first brief always reach them."""
     if not isinstance(quiet, bool):
         return "quiet is true or false."
     task = tasks.find(context.database, context.task.id) if context.task else None
@@ -241,7 +234,6 @@ def _refused_quiet(context: ToolContext, quiet: object) -> str:
 
 
 def _refused_headline(headline: object, kind: str | None) -> str:
-    """Why a headline can't head this brief; empty when it can."""
     if kind != "morning":
         return "Only a morning brief takes a headline; a meeting's brief keeps its meeting's name."
     if not isinstance(headline, str) or not headline.strip() or len(headline) > 1000:
@@ -256,8 +248,6 @@ def _refused_headline(headline: object, kind: str | None) -> str:
     return ""
 
 
-# A time of day that passes while the brief is still on Home: the headline writes it as an
-# absolute time.
 _PASSING_TIME = re.compile(
     r"\b(?:this (?:morning|afternoon|evening)|tonight(?:'s)?|morning|afternoon|evening|noon"
     r"|midday|lunch(?:time)?|end of (?:the )?day|eod|later today|in (?:an|a few|\d+) hours?)\b",

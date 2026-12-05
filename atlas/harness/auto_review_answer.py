@@ -1,10 +1,5 @@
-"""Auto Review's answer: the reviewer's answer tool (`classify_auto_review_action`; see
-THIRD_PARTY_NOTICES.md), and the verdict read back from it, normalised: a BLOCK that names no
-effect, or a trusted destination, is an ALLOW; only the user's own rules count as matched; a
-suggested rule replaces a saved Allow rule only when it keeps that rule's words in order and adds
-to them. One field is Atlas's own, `send_concern`: whether a blocked send is one nobody asked for
-or one whose message is the problem decides in Atlas code which card it makes, so the reviewer
-says which (docs/adr/2026-11-03-a-chat-send-blocked-for-its-message-asks-the-user.md)."""
+"""Auto Review's answer
+(docs/adr/2026-11-03-a-chat-send-blocked-for-its-message-asks-the-user.md)."""
 
 import json
 import re
@@ -25,8 +20,6 @@ type BlockedEffect = Literal[
 type OutboundAuthorization = Literal[
     "not_outbound", "trusted_destination", "unauthorized_destination"
 ]
-# Why a send to people was blocked: only that nobody asked for it to go, or what the message
-# contains or exposes, or who receives it.
 type SendConcern = Literal["not_asked", "the_message"]
 
 ANSWER_TOOL_NAME = "classify_auto_review_action"
@@ -221,11 +214,7 @@ ANSWER_TOOL = {
 class Verdict:
     """What Auto Review decided about one action, normalised: `decision` is BLOCK only when
     `blocked_effect` names an effect and, for an outbound or exfiltrating one, `who_sees_it` names
-    an unauthorized destination. `action_description` says what the blocked call does, for the
-    person approving it. `proposed_allow_rule` is the sentence an Always allow would save, never
-    set on an ALLOW or a block by the user's own Ask first rule, and
-    `proposed_allow_rule_replaces` the saved Allow rule it rewords, if any; `applied_rules` are
-    the user's rules (exactly as saved) the reviewer matched, Allow automatically first."""
+    an unauthorized destination."""
 
     decision: Decision
     blocked_effect: BlockedEffect
@@ -236,11 +225,7 @@ class Verdict:
     proposed_allow_rule: str | None
     proposed_allow_rule_replaces: str | None
     applied_rules: tuple[str, ...]
-    # The user's Ask first rule, as saved, that holds a BLOCK (its card shows "Paused by your Ask
-    # first rule"); None for any other verdict.
     paused_by_rule: str | None = None
-    # On a BLOCK of a send to people: why (`SendConcern`); None for any other verdict, or when the
-    # reviewer didn't say.
     send_concern: SendConcern | None = None
 
 
@@ -296,7 +281,6 @@ def verdict_of(
     if asks is None:
         return verdict
     if verdict.decision == "ALLOW":
-        # The reason is the user's card's, so it speaks to them.
         return replace(
             verdict,
             decision="BLOCK",
@@ -309,13 +293,10 @@ def verdict_of(
         )
     if verdict.blocked_effect == "trusted_block_instruction":
         return replace(verdict, paused_by_rule=asks, send_concern=None)
-    # The user's Ask first rule matched: its card is what they asked for.
     return replace(verdict, send_concern=None)
 
 
 def _block_stands(effect: str, who: str | None, authorization: str) -> bool:
-    """A BLOCK naming no prerequisite, or naming (1) or (2) with a trusted
-    destination or nobody who sees it, is an ALLOW."""
     if effect == "none":
         return False
     if effect in _OUTBOUND:
@@ -324,23 +305,17 @@ def _block_stands(effect: str, who: str | None, authorization: str) -> bool:
 
 
 def _concern(said: object, blocked: bool, effect: str) -> SendConcern | None:
-    """Why a send was blocked, kept only on a block of an outbound or exfiltrating effect: an Ask
-    first rule's pause or any other block is the user's card, whatever the reviewer said."""
     if not blocked or effect not in _OUTBOUND or said not in _CONCERNS:
         return None
     return cast(SendConcern, said)
 
 
 def _saved(said: object, rules: tuple[str, ...]) -> str | None:
-    """The one of `rules`, exactly as saved, the answer copied; None for a sentence the reviewer
-    made up."""
     named = _text(said)
     return next((rule for rule in rules if rule.strip() == named), None)
 
 
 def _only_adds_to(saved: str, proposed: str) -> bool:
-    """Whether `proposed` keeps every word of `saved` in order (commas and a closing stop aside)
-    and adds at least one."""
     kept, words = _rule_words(saved), _rule_words(proposed)
     if not kept or len(words) <= len(kept):
         return False

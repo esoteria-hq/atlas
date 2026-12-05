@@ -1,7 +1,6 @@
 """AskToConnect's search: the apps Atlas can connect (its connectors and the hosted MCP catalog)
 that best match some words, each connected or not for the user and available in this build or
-not. An app is found by its name, its products' ("gmail") or what it does ("email", "crm"); among
-equal matches the ones this server offers come first."""
+not."""
 
 from dataclasses import dataclass
 
@@ -17,9 +16,6 @@ from atlas.tools.word_ranking import Entry, ranked
 MATCHES = 10
 NOT_AVAILABLE = "not available in this build"
 
-# The words a user asks for each kind of work by, which find the apps Atlas reaches for it: an
-# app that does the work outranks one whose line mentions it (live 2026-11-07 "email gmail
-# outlook inbox" found ten email finders and no mailbox).
 _KIND_WORDS = {
     "mail": "mail email inbox mailbox",
     "calendar": "calendar meetings events invites",
@@ -37,8 +33,6 @@ class _App:
     connected: bool
     available: bool
     hosted: bool
-    # What finds it besides its name and id (its tile's name, its products, what it does), and
-    # what describes it besides `about` (its Connectors shelf or catalog category).
     named: str = ""
     described: str = ""
 
@@ -130,8 +124,6 @@ def _apps(context: ToolContext) -> list[_App]:
 
 
 def _what_it_is(provider: str) -> str:
-    """The words besides its name that find one of Atlas's own apps: its tile's name ("Microsoft
-    365"), its products ("Outlook") and the words for the kinds of work it does ("email")."""
     connector = native_connector(provider)
     tile_name = connector.tile.name if connector and connector.tile else None
     products = products_of(provider)
@@ -148,7 +140,6 @@ def _what_it_is(provider: str) -> str:
 
 
 def _shelf(provider: str) -> str:
-    """The Connectors page's shelf the app sits on ("mail_and_calendar"); "" for one with none."""
     connector = native_connector(provider)
     if connector is not None:
         return connector.tile.shelf if connector.tile else ""

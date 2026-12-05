@@ -30,27 +30,12 @@ _PAGE = _Look(
     "short page, is how pages are: never fail a page for it. ",
     "Check readability, clipping, overlap and table layout.",
 )
-# A workbook's pages are its print render: Atlas's question about its controls would fail every
-# page, though the workbook's own checks prove them.
 _WORKBOOK = _Look(
     "This is a printed page of a workbook. Filters, frozen panes, hyperlinks and on-screen "
     "column widths don't show in print: never fail a page for those. ",
     "Check spreadsheet text for unreadable content, clipping, overlap and misaligned data. "
     "Tall rows for wrapped text and print pagination alone are not layout defects.",
 )
-# A slide is checked for these defects: "text that
-# overflows its box or is cut off", "low contrast between the text and the background", "empty
-# space, or a crowded slide", "small text that a room cannot read", "template text that is left".
-# Its emptiness is
-# no defect: asked to fail a slide "left mostly empty", the look failed every title slide and every
-# slide of three bullets (run 2026-11-09-13-32-04-8373), as a printed page's blank space below its
-# text once failed every short document. Its template fit and fallback fonts (:299, :301) aren't
-# asked: one slide's picture shows neither. Text running over the title is named, since recap
-# slide 4 on Comparison ran three lines over its title and passed; and the look sees one slide,
-# so a question about the whole deck failed every slide as "only this one slide is visible". A
-# table's empty header row, a blank coloured band over a slide's figures, passed it unnamed. A
-# slot left for the user's photo, as they asked, was failed as template text (PR #262's third run);
-# a slide's own picture fills its slot, cropped to it, as the deck's writer puts it there.
 _SLIDE = _Look(
     "This is one slide of a deck, and you see only this slide: judge what it shows, and never "
     "fail it because the deck's other slides aren't visible. Text that runs over the title or "
@@ -66,8 +51,6 @@ _SLIDE = _Look(
     "or template text left in (Click to add text, Lorem ipsum, Name Title or Position).",
     every_page=True,
 )
-# A storyboard's slides say what goes in each placeholder: the user approves that plan, which
-# the slide question's "template text" failed, leaving the approved deck "Unfinished".
 _STORYBOARD = _Look(
     _SLIDE.frame
     + "It is a storyboard slide: its text says what goes in each placeholder, a plan the user "
@@ -77,10 +60,6 @@ _STORYBOARD = _Look(
     every_page=True,
 )
 _LOOKS: dict[str, _Look] = {".xlsx": _WORKBOOK, ".xls": _WORKBOOK, ".pptx": _SLIDE}
-# Words in square brackets a draft or template leaves for what is still to be written
-# ([quantities], [Customer name], [TBD]): one with a letter in it, so a numbered citation ([1],
-# [12], [3, 4]) is none. PR #276's last slide kept "[quantities]" and its look passed it, though
-# an earlier look in the same run had failed that slide for it.
 _PLACEHOLDER = re.compile(r"\[(?=[^\[\]\n]*[^\W\d_])[^\[\]\n]{1,80}\]")
 
 
@@ -93,12 +72,7 @@ async def inspect_images(
     storyboard: bool = False,
 ) -> None:
     """Look at the rendered pages of the file `name` as the kind of page it is (`_LOOKS`, else a
-    document's printed page; a deck's `storyboard` as one), asking `question` or that kind's
-    own. A failed page fails the layout check and is named with what was seen on it: every one
-    of a deck's, a document's first. A look that can't run leaves the check unavailable, unless
-    a page already failed it. A deck's slide text holding placeholder words in square brackets
-    fails its content check, each slide named, whatever the look says; never a storyboard's,
-    whose plan lines may name what goes there that way."""
+    document's printed page; a deck's `storyboard` as one), asking `question` or that kind's own."""
     if not storyboard:
         _placeholder_text(result)
     if not result.images:
@@ -145,8 +119,6 @@ async def inspect_images(
 
 
 def _placeholder_text(result: Generated) -> None:
-    """Fail the content check of a deck whose slides still hold placeholder words in square
-    brackets (`_PLACEHOLDER`), naming each slide and its placeholders."""
     for number, text in enumerate(result.slide_text, 1):
         left = list(dict.fromkeys(_PLACEHOLDER.findall(text)))
         if left:
@@ -156,15 +128,10 @@ def _placeholder_text(result: Generated) -> None:
             )
 
 
-# Page numbers as a question lists them: "3", "2-3", "2 to 4", "2, 3 and 5".
 _NUMBERS = r"(\d+(?:\s*(?:-|–|to|and|,|&)\s*\d+)*)"
 
 
 def _named(word: str, question: str, pages: int) -> frozenset[int]:
-    """The pages (slides, for `word` slide) the caller's `question` names by number, such as
-    "slide 3", "slides 2-3" or "slides 2 and 5": the look asks it of those alone. Told to pass a
-    slide it wasn't about, the look still failed slide 1 of a question about slide 3 (PR #262's
-    third round). Empty when it names none, or none the file has."""
     named: set[int] = set()
     for listed in re.finditer(rf"\b{word}s?\s+{_NUMBERS}", question, re.IGNORECASE):
         for start, end in re.findall(r"(\d+)(?:\s*(?:-|–|to)\s*(\d+))?", listed[1]):
@@ -173,9 +140,6 @@ def _named(word: str, question: str, pages: int) -> frozenset[int]:
 
 
 def _asked_of(word: str, page: int, pages: int, question: str) -> str:
-    """The caller's `question` as page `page` of `pages` is asked it, `word` naming a page (slide
-    or page): a question about slide 2 failed slides 1 and 3, which it wasn't about (PR #262's
-    third run)."""
     return (
         f"This is {word} {page} of {pages}. If the question is about other {word}s than this one,"
         " pass it. " + question
@@ -183,11 +147,7 @@ def _asked_of(word: str, page: int, pages: int, question: str) -> str:
 
 
 def checks_said(checks: Verification | None) -> str:
-    """What a result tells the model of a file's checks. A finished file whose pages were drawn
-    and looked at says so, so Atlas doesn't draw and look at them again with CheckDocument
-    (.scratch/verification-2026-11-03/issues/49-document-check-twice.md). One whose checks failed
-    or couldn't run is not finished: what went wrong, and what to do. Empty for a kind with no
-    pages to look at or no checks."""
+    """What a result tells the model of a file's checks."""
     if checks is None:
         return ""
     if checks.outcome == "passed":

@@ -1,10 +1,7 @@
-"""Which of the user's own subscriptions, if any, the profile's chats run on: config.yaml's `model:`
-line (`claude-subscription` or `chatgpt-subscription`), the way in without the app, else the
-choice made in Settings › Model (`model_keys.subscription`); and what work that doesn't run there
-says when it has no key (`needs_a_key`). Claude runs a turn through the user's
-own Claude Code (`claude_subscription`), ChatGPT through their own Codex (`codex_subscription`)
-(docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md,
-docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-chatgpt-subscription.md)."""
+"""Which of the user's own subscriptions, if any, the profile's chats run on.
+
+See docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md and
+docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-chatgpt-subscription.md."""
 
 import sqlite3
 from typing import TYPE_CHECKING
@@ -16,14 +13,11 @@ from atlas.store.model_keys import SubscriptionName
 if TYPE_CHECKING:
     from atlas.harness.openai_transport import ModelRequest
 
-# The model choices in the profile's config.yaml that run chat turns on a subscription.
 IN_CONFIG: dict[str, SubscriptionName] = {
     "claude-subscription": "claude",
     "chatgpt-subscription": "chatgpt",
 }
 
-# What the user reads when a model call the subscription can't make (a look at a picture, a coding
-# job's model, a Rerun's replay) has no key while Atlas runs on it.
 NEEDS_A_KEY: dict[SubscriptionName, str] = {
     "claude": (
         "On your Claude subscription Atlas does most of its work, and this still needs an AI key."
@@ -36,8 +30,6 @@ NEEDS_A_KEY: dict[SubscriptionName, str] = {
 }
 
 
-# What a coding job is told on a subscription with no key: Atlas's coding agent calls the model
-# itself, through the model relay, outside any turn the subscription runs.
 CODING_NEEDS_A_KEY: dict[SubscriptionName, str] = {
     "claude": (
         "On your Claude subscription Atlas does most of its work, but a coding job still needs an"

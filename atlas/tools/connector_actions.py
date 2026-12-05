@@ -26,7 +26,6 @@ from atlas.tools.registry import (
     tools_where,
 )
 
-# How an app's action runs, as the effect its row shows; one it never runs has no row.
 _RUNS_AS: dict[Runs, Effect | None] = {
     "reads": "reads",
     "changes": "changes",
@@ -35,31 +34,23 @@ _RUNS_AS: dict[Runs, Effect | None] = {
     "never": None,
 }
 
-# The longest vendor words a row label takes; longer ones label it by its id.
 _LABEL_CHARS = 60
 
-# The order Atlas's own rows read on an account's page, by their tools' names: each kind of work in
-# turn, its reads first. A row not named here comes after them, by its tool's name.
 _PAGE_ORDER = (
-    # Email
     "SearchEmailThreads",
     "ReadEmailThread",
     "EnterSignInCode",
     "SaveEmailDraft",
     "SendEmail",
-    # Calendar
     "ListCalendarEvents",
     "FindFreeTime",
     "EditCalendarEvent",
-    # Files and contacts
     "SearchConnectedFiles",
     "ReadConnectedFile",
     "UploadFile",
     "FindContacts",
-    # Google and Microsoft requests beyond the rows above
     "RunGoogleMethod",
     "RunMicrosoftMethod",
-    # Slack
     "FindSlackPeopleAndChannels",
     "ReadSlackConversation",
     "SearchSlack",
@@ -68,19 +59,15 @@ _PAGE_ORDER = (
     "DeleteSlackMessage",
     "ReactToSlackMessage",
     "SetSlackStatus",
-    # CRMs
     "EditCrmRecord",
-    # People finders
     "FindApolloProspects",
     "FindApolloEmails",
     "RunClayResearch",
-    # Instantly
     "RunInstantlyMethod",
     "ListInstantlyCampaigns",
     "ListInstantlyReplies",
     "CreateInstantlyCampaign",
     "LaunchInstantlyCampaign",
-    # Notion
     "SearchNotion",
     "ReadNotionPage",
     "ListNotionBlocks",
@@ -88,7 +75,6 @@ _PAGE_ORDER = (
     "CreateNotionPage",
     "AppendNotionPage",
     "EditNotionPage",
-    # Linear
     "SearchLinear",
     "ReadLinearIssue",
     "ReadLinearProject",
@@ -98,23 +84,18 @@ _PAGE_ORDER = (
     "CreateLinearProject",
     "EditLinearProject",
     "CreateLinearComment",
-    # Figma
     "ReadFigmaFile",
     "ListFigmaFileItems",
     "DownloadFigmaNode",
     "CreateFigmaComment",
-    # GitHub
     "ListGitHubRepositories",
     "CloneGitHubRepository",
     "PublishGitHubBranch",
-    # Finance
     "ListFinanceActions",
     "RunFinanceRead",
     "ProposeFinanceChange",
     "RequestCardPurchase",
-    # Messaging apps' events
     "ListMessagingEvents",
-    # Public research
     "ReadLinkedInProfile",
     "ReadLinkedInCompany",
     "ListLinkedInCompanyPosts",
@@ -145,8 +126,8 @@ _PAGE_ORDER = (
 
 async def actions_of(using: Using, connection_id: str) -> list[ConnectorAction]:
     """The account's actions in the order its page lists them: Atlas's own tools for each kind of
-    work it does, then its app's actions or its MCP server's tools. Empty for a connection gone
-    or one whose provider this server lacks; an app that doesn't answer lists only Atlas's."""
+    work it does, then its app's actions or its MCP server's tools. Empty for a connection gone or
+    one whose provider this server lacks; an app that doesn't answer lists only Atlas's."""
     try:
         mcp = saved_mcp.get(using.database, connection_id)
     except ValueError:
@@ -170,16 +151,15 @@ async def actions_of(using: Using, connection_id: str) -> list[ConnectorAction]:
 async def call_actions(
     name: str, parsed: JsonObject, context: ToolContext
 ) -> list[CallAction] | str:
-    """The accounts whose action this call uses, as its tool's target finds them (`target_of`;
-    the account its arguments name for a tool with a row that declares none): a read every
-    candidate, so Off can exclude each independently; a call that acts, its one account. A
-    failed search returns its own refusal before a handler can retry it."""
+    """The accounts whose action this call uses, as its tool's target finds them (`target_of`; the
+    account its arguments name for a tool with a row that declares none): a read every candidate, so
+    Off can exclude each independently; a call that acts, its one account. A failed search returns
+    its own refusal before a handler can retry it."""
     target = target_of(name) or (NAMED_ACCOUNT if row_of(name) is not None else None)
     return await target.calls(name, parsed, context) if target else []
 
 
 def _rows() -> list[str]:
-    """Every tool with a row on its account's page, in the page's order (`_PAGE_ORDER`)."""
     ranked = {name: rank for rank, name in enumerate(_PAGE_ORDER)}
     return sorted(
         tools_where(lambda tool: tool.row is not None),
@@ -212,16 +192,12 @@ def app_action(app: App, action: str, about: str) -> ConnectorAction | None:
 
 
 def _mcp_action(tool: JsonObject) -> ConnectorAction:
-    """An MCP tool's effect is read from each call's own arguments, so every row has its level."""
     name = str(tool["name"])
     about = str(tool.get("description", ""))
     return ConnectorAction(name, _said(name, ""), "changes", about=about)
 
 
 def _said(action: str, about: str) -> str:
-    """An action's row label: the vendor's first words for it, else its id as words
-    ("create_person" and "createPerson" read "Create person"); a catalogue method's family first
-    ("Crm products: List"), since its words alone repeat across families."""
     family, _, method = action.rpartition("__")
     first = re.split(r"(?<=[.!?])\s", about.strip(), maxsplit=1)[0].rstrip(".")
     said = first if 0 < len(first) <= _LABEL_CHARS else _as_words(method)

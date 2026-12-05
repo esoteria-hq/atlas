@@ -1,21 +1,6 @@
 """Early wake: as a run begins, guess without a model call whether its work likely needs the cloud
-computer (the browser, its files or a command) and, if so, start the machine's wake then, before
-the first step asks for it. Atlas wakes it on a request
-that needs it, so a question only email, calendar or another app answers never wakes it
-(`docs/specs/2026-10-29-cloud-computer.md`, Early wake).
-
-The guess reads the run's offered tools (no tool registered to run on the cloud computer
-offered, no wake), the words of the user's own request or the routine's saved instructions, and
-the chat's or the routine's earlier runs' steps; never other people's
-words (a wake-up's email), which could name any link. A request that asks about email or the
-calendar wakes it only when its words plainly ask for the machine too (a sign-in, a download, the
-terminal, a browser or website, opening an address), never for a site or link it merely names
-("anything from stripe.com", "the link I sent"), and never for what the chat did before. The
-guess is made as the run takes in the user's words (or a routine's opening), not again on each
-later quantum of the same run. A wrong guess costs machine time and nothing else: the wake passes
-the same pricing and hours gate as a step's, starts in the background, and the machine sleeps
-again when idle as it always does. Each reason is a fixed label, never the user's words, because the
-machine broker logs it."""
+computer (the browser, its files or a command) and, if so, start the machine's wake then, before the
+first step asks for it (docs/specs/2026-10-29-cloud-computer.md)."""
 
 import re
 import sqlite3
@@ -41,7 +26,6 @@ _DOMAIN = (
 _SITE = r"(?:web ?sites?|sites?|web ?pages?|pages?|homepage|links?|portal|url|dashboard)"
 _BROWSE = r"\b(?:open|visit|browse|go to|navigate to|head to|look at|check|click)\b"
 
-# First match wins, so a request that signs in to a portal reads as a sign-in, not as browsing.
 _WORDS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
     (reason, re.compile(pattern, re.IGNORECASE))
     for reason, pattern in (
@@ -63,8 +47,6 @@ _WORDS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
 )
 
 
-# What still asks for the cloud computer in a request about email or the calendar, where naming a
-# site, a link or a quoted phrase is just what to look for: first match wins, as in `_WORDS`.
 _IN_AN_APPS_REQUEST: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
     (reason, re.compile(pattern, re.IGNORECASE))
     for reason, pattern in (
@@ -84,8 +66,6 @@ _IN_AN_APPS_REQUEST: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
     )
 )
 
-# A request about email or the calendar, which apps answer: only `_IN_AN_APPS_REQUEST` wakes the
-# cloud computer for one, and what a chat or a routine did before never does.
 _APPS_ONLY = re.compile(
     r"\b(?:e-?mails?|inbox|mail|mailbox|repl(?:y|ies|ied)|drafts?|calendar|meetings?|invites?"
     r"|schedule|availability|free (?:hour|slot|time))\b",
@@ -137,8 +117,6 @@ def begin(database: sqlite3.Connection, context: ToolContext, offered: frozenset
 
 
 def _guessed(request: str, used: str, used_before: Callable[[], bool]) -> str | None:
-    """Why `request` likely needs the cloud computer: its own words first; then, unless it asks
-    about email or the calendar, the earlier runs' steps (`used` when `used_before`)."""
     if why := from_words(request):
         return why
     if _APPS_ONLY.search(request):
@@ -147,8 +125,6 @@ def _guessed(request: str, used: str, used_before: Callable[[], bool]) -> str | 
 
 
 def _taking_in_words(database: sqlite3.Connection, session_id: str) -> bool:
-    """Whether the run starts on words just written into its session (the user's, or a routine's
-    opening): its newest message is one, not a step or answer of its own from an earlier quantum."""
     row = database.execute(
         "SELECT role FROM messages WHERE session_id=? AND active=1 ORDER BY id DESC LIMIT 1",
         (session_id,),
@@ -161,7 +137,6 @@ def _on_computer(name: str) -> bool:
 
 
 def _chat_used(database: sqlite3.Connection, session_id: str) -> bool:
-    """Whether the chat or any Subagent it started ran a step on the cloud computer."""
     rows = database.execute(
         "WITH RECURSIVE work(id,session_id) AS ("
         "SELECT id,session_id FROM tasks WHERE session_id=? UNION ALL "
@@ -175,7 +150,6 @@ def _chat_used(database: sqlite3.Connection, session_id: str) -> bool:
 
 
 def _routine_used(database: sqlite3.Connection, routine_id: str) -> bool:
-    """Whether an earlier routine run or any Subagent it started used the cloud computer."""
     rows = database.execute(
         "WITH RECURSIVE work(id,session_id) AS ("
         "SELECT t.id,t.session_id FROM tasks t JOIN routine_runs r ON r.task_id=t.id "
@@ -189,7 +163,6 @@ def _routine_used(database: sqlite3.Connection, routine_id: str) -> bool:
 
 
 def _latest_request(database: sqlite3.Connection, session_id: str) -> str:
-    """The newest words the user sent in the session: Atlas's own lines carried into it left out."""
     row = database.execute(
         "SELECT content FROM messages WHERE session_id=? AND role='user' AND active=1 "
         "AND NOT summary AND NOT COALESCE(json_extract(display_metadata,'$.from_atlas'),0) "

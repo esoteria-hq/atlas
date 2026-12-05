@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 
 def closing_kind(database: sqlite3.Connection, task: tasks.Task | None) -> Closing:
     """A Check-in once a top-level task has made `check_in_calls` main model calls since the
-    rep's latest direction; a Subagent's report once it has made `subagent_calls` since its
+    user's latest direction; a Subagent's report once it has made `subagent_calls` since its
     parent's; otherwise a private checkpoint."""
     current = tasks.find(database, task.id) if task else None
     if current is None:

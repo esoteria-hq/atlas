@@ -1,20 +1,4 @@
-"""`CodingAgent`, a coding job: Atlas hands work in a
-repository to a coding agent (Atlas's coding agent, or the user's Claude Code or Codex; which one
-and where is `coding_agent_choice`, the drivers `integrations.coding_agents`, the Codex sign-in
-`coding_agent_sign_in`) and keeps talking to the user. This module is the tool: its actions, what
-the model is told of each, and its card. The user's own Claude Code and Codex are offered only while
-config.yaml switches each on (`_schema`, built when a session pins its tools).
-`launch` (`coding_job_launch`) answers at once; the run waits on the job as on a background command
-(`store.coding_jobs`, read by `api.coding_job_notices`) and is woken with how it ended in its Task
-note (`harness.coding_job_news`). `list` answers the jobs this chat launched (in a routine's run,
-every run of the routine; `coding_job_reads`), `get` one job's state, `dump` writes its full
-transcript to a file on the cloud computer, `reply` sends it more work (the replying run then waits
-on it as after a launch, taking over an ended job an earlier task launched), `cancel` ends one
-(`coding_job_asks`); a launch and a reply hand over images and files, a file the user sent in the
-chat copied onto the cloud computer first (`coding_attachments`). Only the main agent has it: chat,
-a routine's run, a Wake-up and the Coordinator (`toolsets`); no Subagent type does
-(`subagent_types`). A launch and a reply are Auto Reviewed as they run, more strictly when nobody
-asked for the work."""
+"""`CodingAgent`, a coding job."""
 
 import inspect
 from collections.abc import Awaitable, Callable
@@ -49,7 +33,6 @@ async def coding_agent(args: JsonObject, context: ToolContext) -> str:
     return await answered if inspect.isawaitable(answered) else answered
 
 
-# An attachment, as a path, a {"url": "file:///…"}, or a file Atlas reaches.
 _ATTACHMENT: JsonObject = {
     "anyOf": [
         {"type": "string"},
@@ -65,8 +48,6 @@ _ATTACHMENT: JsonObject = {
 }
 
 
-# The user's own coding agents config.yaml switches on (`config_coding_agents`): what the model
-# is offered is built from them, so it never sees one switched off.
 type Own = tuple[UsersAgent, ...]
 
 
@@ -84,7 +65,6 @@ class Action:
 
 
 def _launch_said(own: Own) -> str:
-    """A launch as the model is told of it, naming only the user's own coding agents on."""
     uses = " or ".join(f'"use my {KINDS[agent].name}"' for agent in own)
     their_own = (
         " With no agent, the user's default coding agent does the job (Atlas's coding agent"
@@ -94,7 +74,6 @@ def _launch_said(own: Own) -> str:
         " the chat and remembered: pass where only when the user says where."
     )
     model = " Pass model only when the user explicitly asked for one (models lists them)."
-    # The user's cue for a job on a Mac, in the words of the computer Files names off a Mac.
     computer = "Mac" if files_computer.commands_on_a_mac() else files_computer.word()
     return _LAUNCH.format(
         model=model if own else "", their_own=their_own if own else "", computer=computer
@@ -303,7 +282,6 @@ _AND_MORE = (
     " into the job's repository too, the same ways named, at most 12 MB together on one call."
     " Atlas's coding agent's model calls are Atlas's own; never ask the user for a key for it."
 )
-# How each of the user's own coding agents works, told only while it is switched on.
 _HOW_IT_WORKS: dict[UsersAgent, str] = {
     "claude_code": (
         " The user's own Claude Code works on the Mac under their sign-in there (a Claude Pro or"
@@ -317,7 +295,6 @@ _HOW_IT_WORKS: dict[UsersAgent, str] = {
         " sign-in first."
     ),
 }
-# Every parameter but those built from the user's own coding agents switched on (`_schema`).
 _PROPERTIES: JsonObject = {
     "prompt": {
         "type": "string",
@@ -435,8 +412,6 @@ _PROPERTIES: JsonObject = {
 
 
 def _schema(own: Own) -> JsonObject:
-    """CodingAgent as the model is offered it while `own` of the user's coding agents are switched
-    on: one switched off is never named, nor an action or parameter only they use."""
     actions = {
         name: action
         for name, action in _ACTIONS.items()
@@ -482,8 +457,6 @@ def _schema(own: Own) -> JsonObject:
                 "action": {"type": "string", "enum": list(actions), "description": "What to do."},
                 **_PROPERTIES,
                 **for_their_own,
-                # No enum: a call naming one switched off gets the tool's own words, not a
-                # schema error.
                 "agent": {"type": "string", "description": agent},
                 "where": {
                     "type": "string",
@@ -499,22 +472,17 @@ def _schema(own: Own) -> JsonObject:
 
 
 def _only_looks(arguments: JsonObject) -> bool:
-    """Only a launch and a follow-up are Auto Reviewed: every other action reads a job or changes
-    only how Atlas keeps one."""
     action = _ACTIONS.get(str(arguments.get("action")))
     return action is None or not action.reviewed
 
 
 def _files(given: object) -> str | None:
-    """The images or files a call hands over, each said as its card says a file."""
     named = cast(list[object], given) if isinstance(given, list) else []
     said = [file_shape.said(each) for each in named]
     return ", ".join(each for each in said if each) or None
 
 
 def _card(call: Call) -> ActionCard:
-    """A launch's card names the computer the job runs on, the user's Mac or the cloud computer
-    (`where`); a follow-up's names the job, wherever it runs."""
     arguments = call.arguments
     on_the_mac = arguments.get("where") == MAC
     if arguments.get("action") == "reply":
@@ -543,8 +511,6 @@ register(
     _schema(USERS),
     coding_agent,
     device="cloud computer",
-    # Built from config.yaml's switches when a session pins its tools; a switch changes the prompt
-    # version (`harness.prompt.prompt_version`), so every session pins them again.
     in_toolset=lambda _toolset: _schema(users_coding_agents_on()),
     card=_card,
     namespace="cloud-computer",

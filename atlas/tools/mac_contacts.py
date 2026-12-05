@@ -1,7 +1,5 @@
-"""`FindMacContacts`: people in the user's Mac's own Contacts, read on the Mac at the moment
-Atlas asks (`contacts.find` over the device line). Each
-number comes in international form where the Mac could make one, so Atlas can text it.
-`contacts_find` adds the same people to its accounts' (`mac_people`)."""
+"""`FindMacContacts`: people in the user's Mac's own Contacts, read on the Mac at the moment Atlas
+asks (`contacts.find` over the device line)."""
 
 import json
 from typing import Any

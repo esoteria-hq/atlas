@@ -19,15 +19,11 @@ from atlas.tools.rolodex_routes import MOST_ROUTES, MOST_STEPS, as_steps, routes
 from atlas.tools.saved import kept
 from atlas.tools.wording import counted
 
-# The longest file the model gets whole, in characters, mostly within the 40,000 bytes a result
-# reaches it whole (`task_sources.SOURCE_BYTES`); a longer one comes as its start and end.
 _FILE_CHARS = 32_000
-# log.md is read as its newest headings that fit, at most 40 (live 2026-11-05..10, 40 reached 79K).
 _LOG_HEADINGS = 40
 _MOST_FOUND = 50
 _MISSING = "{path} isn't in the Rolodex: search for the person or company first (SearchRolodex)."
 _KINDS = get_args(Kind)
-# A found page's top block fields a search gives beside its path and name.
 _SAID_OF_A_HIT = (
     "title",
     "company",
@@ -92,7 +88,7 @@ def read_file(args: JsonObject, context: ToolContext) -> str:
         page = pages.read(path)
     except Refused as refused:
         return tool_error(str(refused))
-    if page is None:  # an answer, not a failed call: RULES.md looks before making a page
+    if page is None:
         return answer(path=path, exists=False, message=f"{path} doesn't exist yet. Search first.")
     if path == LOG:
         shown, (newest, every) = _LOG_HEADINGS, rolodex_log.newest(page.text, _LOG_HEADINGS)
@@ -169,7 +165,6 @@ def _found(words: str, limit: int) -> Found:
             page = pages.indexed(holder)
             return Found([Hit(page, "")] if page else [], every_word=True)
     found = pages.search(words, limit)
-    # A handle's pieces ("acme", "com", "555") are no lead: pages holding some are strangers'.
     return Found([], every_word=True) if is_handle(words) and not found.every_word else found
 
 

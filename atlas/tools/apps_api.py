@@ -1,31 +1,5 @@
-"""The shared pair of tools for every app of the apps table, the native sales apps and GitHub's
-MCP server (`docs/adr/2026-10-11-more-apps-share-one-pair-of-tools.md`): `SearchAppActions` finds
-what the user's connected apps can do for their words, `RunAppAction` runs one of those actions in
-one connection. An action is an app's action wherever it comes from (an MCP server's tool list, kept
-an hour per connection by `connections.app_actions`, or an API app's committed catalogue), and
-`app_rules` says what it does.
-
-A free read runs after checking requested provider/account/source scope. Requested sales
-preparation and connected-tool research credits retain exact receipts and execute after scope
-verification. Sending, launching and adding people to sending campaigns always wait for exact
-review. Other work follows the applicable review policy. Compose only reads,
-including its child tasks; changes, spends and launches are refused there. Where the sheet names
-the read of a campaign's status (Smartlead's), people added to a
-campaign it says sends nothing are a change the rep asked for; a read that fails says sending.
-Nothing the model passes says the rep agreed to spend (SignalHire's `spend_credits_confirmed`): it
-is taken out of every call, and out of the schemas search offers. An argument the app's entry
-says Atlas never sends (Gamma's `sharingOptions`) is out of those schemas too, and a call giving
-one is refused with nothing sent. The never-list is never in search results and is refused by
-name with nothing sent. An app reached only when asked (Canva's) is found and called in work the
-rep asked for (or Atlas finishing it), and otherwise only by a run of a routine the rep saved whose
-accepted sources name its connection; a round, an event, a built-in brief or anything else Atlas
-started itself is refused with nothing sent.
-A GitHub call naming a Repository the user didn't pick, or one GitHub's sheet refuses, is refused
-before anything runs or goes on a card, and what other people see there waits on its exact card
-(`atlas.github_sheet`). An argument an action's schema says it doesn't take is refused before
-anything runs or goes on a card. A search's results are held to the app's caps before it runs or
-goes on a card. An answer too long to send whole comes back as its start and end, saved whole in
-`saved/`."""
+"""The shared pair of tools for every app of the apps table, the native sales apps and GitHub's MCP
+server (docs/adr/2026-10-11-more-apps-share-one-pair-of-tools.md)."""
 
 import json
 from dataclasses import replace
@@ -91,7 +65,6 @@ _READING_REACHES_A_CRM = (
     "A Rolodex reading reads only the user's CRM among their apps; chat reads the others when the"
     " user asks."
 )
-# What the search says of how each action it offers runs.
 _RUNS: dict[Runs, str] = {
     "reads": "at once",
     "changes": "requested connected sales preparation runs after scope verification; "
@@ -183,9 +156,6 @@ def _guide_links(found: list[Found], context: ToolContext) -> dict[str, str]:
 
 
 async def _actions(reaches: list[Reach]) -> tuple[dict[str, list[AppAction]], list[JsonObject]]:
-    """Each connected app's actions (several connections' as one), by app id; and the
-    connections whose actions couldn't be read, with why. Each reach is of an app `_app`
-    knows."""
     actions: dict[str, list[AppAction]] = {}
     problems: list[JsonObject] = []
     for reach in reaches:
@@ -229,7 +199,6 @@ def _described(found: Found) -> JsonObject:
 
 
 def _several_connections(reaches: list[Reach]) -> dict[str, list[JsonObject]]:
-    """Each app the rep has several connections to, with each connection as a call names it."""
     by_app: dict[str, list[Reach]] = {}
     for reach in reaches:
         by_app.setdefault(reach.connection.provider, []).append(reach)
@@ -241,9 +210,6 @@ def _several_connections(reaches: list[Reach]) -> dict[str, list[JsonObject]]:
 
 
 def _to_connect(reaches: list[Reach], only: App | None, query: str) -> JsonObject:
-    """When nothing connected fits: the apps the rep could connect that might, by what their
-    tiles say (the one app searched, when it isn't connected), and where they are on the
-    Connectors page."""
     connected = {reach.connection.provider for reach in reaches}
     if only is not None and only.id in connected:
         return {"message": f"No action of {only.name} fits those words; try others."}
@@ -279,8 +245,6 @@ def _to_connect(reaches: list[Reach], only: App | None, query: str) -> JsonObjec
 
 
 def _refused(app: App, action_id: str, runs: str, context: ToolContext) -> str | None:
-    """Why this action is never run here: one the app never offers, or in a Rolodex reading, any
-    app but a CRM and any change, as a reading only reads."""
     if _in_a_reading(context) and not _a_reading_reaches(app):
         return _READING_REACHES_A_CRM
     if runs == "never":
@@ -297,8 +261,6 @@ def _in_a_reading(context: ToolContext) -> bool:
 
 
 def _a_reading_reaches(app: App) -> bool:
-    """Whether a Rolodex reading may reach this app: a CRM, the only app it reads
-    (atlas.rolodex_sources)."""
     return is_crm(app.id)
 
 
@@ -379,7 +341,6 @@ async def apps_api_call(args: JsonObject, context: ToolContext) -> str:
             call = {**args, "arguments": arguments, "connection": reach.connection.id}
             names = await _record_names(context, reach, app, action_id, arguments, listed)
             context = _with_app_tool(context, app, listed[action_id])
-            # Said as its card reads ("Create a contact in HubSpot"), never "Ask one of your apps".
             summary = _change_card(Call(call, context.action_evidence or {})).heading
             return propose(
                 "RunAppAction",
@@ -402,8 +363,6 @@ async def apps_api_call(args: JsonObject, context: ToolContext) -> str:
 
 
 def _with_app_tool(context: ToolContext, app: App, action: AppAction) -> ToolContext:
-    """`context` with the card's evidence naming the vendor's own tool, as Auto Review's reviewer
-    reads it (`auto_review_gate`): its server, name, description and MCP annotations."""
     tool: JsonObject = {
         "server": app.name,
         "name": action.id,
@@ -416,8 +375,6 @@ def _with_app_tool(context: ToolContext, app: App, action: AppAction) -> ToolCon
 async def _run(
     context: ToolContext, reach: Reach, app: App, action_id: str, arguments: JsonObject
 ) -> dict[str, Any]:
-    """The action run on the app: a reviewed card's exactly as the user approved it, else under
-    the run's read guard when it has one."""
     if context.reviewed_card_id:
         with (
             sales_access.exact_review(),
@@ -444,9 +401,6 @@ async def _record_names(
     arguments: JsonObject,
     listed: dict[str, AppAction],
 ) -> dict[str, str] | None:
-    """The names a change card reads its records by: those the work read, and, for a card that
-    waits on the user (one that must be reviewed, or one of Atlas's own work), each other record
-    read once through the app's free read of its kind; None leaves them to `propose`."""
     if context.task is None:
         return None
     if not (levels.waits_on_its_card(context) or context.run.atlas_own):
@@ -464,9 +418,6 @@ async def _record_names(
 async def _exact_card(
     context: ToolContext, reach: Reach, action_id: str, arguments: JsonObject
 ) -> ToolContext:
-    """`context` with the change's card marked for the user's exact click when its app says so
-    (`AppActions.waits_on_card`). Raises ProviderError for a call the app never sends. A card's own
-    run is checked again where its call runs; whether it waits was settled when it was made."""
     if context.reviewed_card_id is not None:
         return context
     if not await reach.apps().waits_on_card(reach, action_id, arguments):
@@ -478,7 +429,6 @@ async def _exact_card(
 def _validate_arguments(
     app: App, action_id: str, arguments: JsonObject, accepts: JsonObject, schema: JsonObject
 ) -> None:
-    """Refuse unknown arguments and invalid native schemas before a card or dispatch."""
     if schema.get("additionalProperties") is False:
         unknown = next((name for name in arguments if name not in accepts), None)
         if unknown is not None:
@@ -498,8 +448,6 @@ def _validate_arguments(
 async def _campaign_read(
     reach: Reach, launch: LaunchAction, arguments: JsonObject
 ) -> dict[str, Any] | None:
-    """The campaign a call of `launch` names, read once through `reach` (its status and its
-    name); None when the launch has no read, the call names no campaign, or the read fails."""
     read, named = launch.while_sending or launch.named_by, arguments.get(launch.campaign)
     if read is None or named is None:
         return None
@@ -510,15 +458,11 @@ async def _campaign_read(
 
 
 def _sending(launch: LaunchAction, read: dict[str, Any] | None) -> bool:
-    """Whether the people a call of `launch` adds get its campaign's emails at once: unless its
-    status `read` says the campaign sends nothing. A launch with no status read, and a read that
-    failed or says no status, count as sending."""
     status = launch.while_sending
     return status is None or read is None or field_at(read, status.status) not in status.quiet
 
 
 async def _changing(context: ToolContext, args: JsonObject) -> ToolContext:
-    """Check requested scope with the selected account evidence before reaching the provider."""
     checked = await within_scope("RunAppAction", args, context)
     if isinstance(checked, str):
         raise AppRefused(checked)
@@ -540,7 +484,6 @@ def _never(app: App, action: str) -> str:
     )
 
 
-# What an action Compose doesn't run would do, in words.
 _WOULD: dict[Runs, str] = {
     "changes": "change something in {app}",
     "spends_credits": "spend the user's credits",
@@ -549,8 +492,6 @@ _WOULD: dict[Runs, str] = {
 
 
 def _in_compose(context: ToolContext) -> bool:
-    """Whether the call belongs to a Compose press: its own run, or a subagent it started (at any
-    depth), which keeps the press's rule that only reads run, as it keeps the press's scope."""
     if context.task is None:
         return context.trigger == "compose"
     return tasks.root(context.database, context.task).trigger == "compose"
@@ -569,13 +510,10 @@ def _not_answering(app: App) -> str:
 
 
 def _app(named: str) -> App | None:
-    """The app of the table with this id or name, any case; never one switched off."""
     return discoverable_app(named)
 
 
 def _no_app(named: str, context: ToolContext) -> str:
-    """Why no app answers to `named`: the run's own tools that work in it, else the apps there
-    are."""
     if named and (own := use_own_tools(named, context.offered)):
         return own
     return f"No app is called {named or 'that'}. {_apps_named()}"
@@ -669,8 +607,6 @@ register(
 
 
 def _change_card(call: Call) -> ActionCard:
-    """An app's change as its card reads it: the shared card of the apps table, from the
-    action's own name and its arguments'."""
     named = str(call.arguments.get("app") or "").strip()
     app = next(
         (app.name for app in every_app() if named.casefold() in (app.id, app.name.casefold())),
@@ -678,8 +614,6 @@ def _change_card(call: Call) -> ActionCard:
     )
     arguments = call.arguments.get("arguments")
     if call.target.get("provider") == "custom_mcp" or named == "custom_mcp":
-        # The custom connection as the user named it: kept on the card, else found by the id its
-        # call names, else its kind as the user reads it, never the raw "custom_mcp".
         app = str(
             call.target.get("account")
             or call.apps.get(str(call.arguments.get("connection") or ""))
@@ -706,8 +640,6 @@ def _change_card(call: Call) -> ActionCard:
 
 
 def _description(call: Call) -> str:
-    """What the app says its action does, as its card keeps it (`_with_app_tool`); "" when it
-    kept none."""
     tool = call.target.get(APP_TOOL)
     described = cast(JsonObject, tool).get("description") if isinstance(tool, dict) else None
     return described if isinstance(described, str) else ""
@@ -722,7 +654,6 @@ register(
     spends_credits=True,
     namespace="apps",
     step=("ask", "one of your apps"),
-    # A change clear of the floor runs once Auto Review allows it (`action_decision.edits`).
     effects=Effects(makes_card=True, auto_review="when its card runs"),
     row=None,
     target=AppCall(),

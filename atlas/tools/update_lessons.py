@@ -1,9 +1,5 @@
-"""UpdateLessons: the user's chat reads LESSONS.md, what Atlas noticed from what the user did with
-its cards, and takes out or corrects a line at the user's word (.scratch/proactivity-lessons/
-spec.md, LESSONS.md). It never adds one: only the weekly Lessons review does. As with memory, only
-the user's own words change it (`ToolContext.memory_writes` "full"), so it is offered where
-UpdateStandingChecks is offered to the user's own runs (their chat, Compose) and never to work
-Atlas started itself, a routine's run or a Subagent."""
+"""UpdateLessons: the user's chat reads LESSONS.md and takes out or corrects a line at the user's
+word."""
 
 import json
 import sqlite3
@@ -114,6 +110,5 @@ register(
     update_lessons,
     namespace="atlas",
     step=("update", "what Atlas noticed"),
-    # Removing or correcting a line keeps only Atlas's own records.
     effects=Effects(acts=lambda arguments: arguments.get("action") != "read"),
 )

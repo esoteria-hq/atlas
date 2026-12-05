@@ -1,9 +1,6 @@
 """The Slack messages a run read: each message a `ReadSlackConversation` or `SearchSlack` result in
-its session showed, as that result's JSON holds it. `SubmitUserFact` checks a Slack message the
-user wrote against these instead of reading Slack's history again, which Slack lets an app outside
-its Marketplace do about once a minute (docs/adr/2026-10-31-each-source-is-read-by-one-job.md). Only
-a result's own fields count: a message's text is a string inside it, so nothing a message says can
-pose as another message, nor as one the user wrote."""
+its session showed, as that result's JSON holds it
+(docs/adr/2026-10-31-each-source-is-read-by-one-job.md)."""
 
 import json
 import sqlite3
@@ -14,7 +11,6 @@ from typing import Any, cast
 from atlas.integrations.slack_web import MessageLink, message_link
 from atlas.tool_names import old_names
 
-# With their old names, which a run that began before they were renamed stored its results under.
 _READS = tuple(
     name for tool in ("ReadSlackConversation", "SearchSlack") for name in (tool, *old_names(tool))
 )
@@ -52,7 +48,6 @@ def read_by_the_run(database: sqlite3.Connection, session_id: str, link: str) ->
 
 
 def _messages(content: str) -> Iterator[SlackRead]:
-    """The messages of one Slack result; none for an error or anything else."""
     try:
         result, _ = _DECODER.raw_decode(content)
     except ValueError:
@@ -73,8 +68,6 @@ def _messages(content: str) -> Iterator[SlackRead]:
 
 
 def _same(found: MessageLink | None, wanted: MessageLink) -> bool:
-    """Whether two links point at one message: one workspace, conversation and `ts`, whatever
-    thread either names."""
     return found is not None and (found.address, found.channel_id, found.ts) == (
         wanted.address,
         wanted.channel_id,

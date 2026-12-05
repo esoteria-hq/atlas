@@ -1,12 +1,4 @@
-"""The Rolodex's index.md as the prompt shows it (.scratch/atlas-memory/spec.md, The Rolodex): its
-own block in the changing tier, frozen with the session like memory, for every run with the
-Rolodex's tools but the reading's (it keeps index.md itself, changing it as it goes) and the
-financial run's (its prompt branches before it). The lines of
-index.md that name a page are shown within `BUDGET` characters; over it, the pages the user was
-most recently in touch with come first (a company's, group's, deal's or topic's touches are its
-people's), and everyone else follows by name under their company, and groups, deals and topics
-by kind, within `MAP_BUDGET` (each company's count of people past that), so a chat knows every
-page there is. A page added while the chat runs is told to it in the Task note (`pages_added`)."""
+"""The Rolodex's index.md as the prompt shows it, frozen with the session like memory."""
 
 import re
 from collections import defaultdict
@@ -19,18 +11,12 @@ from atlas.memory.threats import scan_for_threats
 from atlas.store import rolodex_pages as pages
 from atlas.store.rolodex_index_lines import index_entry
 
-# 6,000 characters of index lines (about 1,500 tokens, some 60 lines of the reading's length) beside
-# USER.md's and MEMORY.md's 4,000 each: the people and companies of a week or two of the user's
-# work, kept in every session's cached prefix, while the rest stay one SearchRolodex away.
+# Characters of index lines.
 BUDGET = 6_000
-# Names under their company for everyone past those lines: about as much again, some 400 names.
 MAP_BUDGET = 6_000
 HEADER = "The Rolodex's index (index.md)"
 PAGES_ADDED = "[Rolodex pages added since this chat began, as index.md lists them]"
-# At most this many added pages in one Task note: a reading writing a hundred pages mid-chat is
-# told as a count past them.
 _MOST_ADDED = 30
-# The tags the block sits between: a line holding one would end the session context early.
 _CONTEXT_TAG = re.compile(rf"<\s*/?\s*{re.escape(session_context.OPEN.strip('<>'))}", re.IGNORECASE)
 _KINDS = (
     ("people/", "People"),
@@ -39,8 +25,6 @@ _KINDS = (
     ("deals/", "Deals"),
     ("topics/", "Topics"),
 )
-# The pages the map names by kind rather than under a company, and the field naming the people
-# whose touches rank each.
 _BY_KIND = {
     "group": ("Groups", "members"),
     "deal": ("Deals", "people"),
@@ -65,8 +49,6 @@ def index_block(names: Collection[str]) -> str:
     if not entries:
         return ""
     recent = _last_in_touch()
-    # Touched pages first, the most recent first, then the rest by when they were last updated;
-    # index.md's order among equals.
     ranked = sorted(entries, key=lambda each: recent.get(each.path, (False, "", "")), reverse=True)
     shown: list[_Entry] = []
     used = 0
@@ -114,8 +96,6 @@ def _named(path: str, name: str | None, shown: str) -> bool:
 
 
 def _entries(text: str) -> list[_Entry]:
-    """index.md's lines that name a page, each page once, a line that reads like instructions
-    replaced by a note saying so."""
     entries: list[_Entry] = []
     seen: set[str] = set()
     for raw in text.splitlines():
@@ -137,9 +117,6 @@ def _entries(text: str) -> list[_Entry]:
 
 
 def _last_in_touch() -> dict[str, tuple[bool, str, str]]:
-    """Each page's rank: whether the user was ever in touch with them, the day they last were
-    (their top block's `last_touch`, from the page index, never the page itself), and the day the
-    page was last updated. A company's, group's, deal's and topic's touches are their people's."""
     rank: dict[str, tuple[bool, str, str]] = {}
     company_of: dict[str, str] = {}
     for indexed in pages.listed("person"):
@@ -195,9 +172,6 @@ def _render(shown: list[_Entry], rest: list[_Entry], names: Collection[str]) -> 
 
 
 def _map(rest: list[_Entry]) -> list[str]:
-    """The pages in `rest` by name under their company's name, companies by name, people with no
-    company, then groups, deals and topics by kind; past `MAP_BUDGET`, each company with its count
-    of people, and each kind's count."""
     listed = {page.path: page for page in pages.listed()}
     people: dict[str, list[str]] = defaultdict(list)
     by_kind: dict[str, list[str]] = {heading: [] for heading, _ in _BY_KIND.values()}

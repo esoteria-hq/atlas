@@ -1,9 +1,7 @@
-"""A waiting card's editable fields rewritten as the rep asked in words ("make it shorter", "say
-Thursday instead"), by one strict-JSON side call: `revised` with the same fields back, each of the
-type it was given, or `unclear` (a short question back) or `cannot` (why not), with the fields as
-they were, so a change Atlas didn't make never reads as one. The answer is only words for the card;
-the caller checks a revision as an edit and nothing is sent
-(docs/adr/2026-10-13-a-spoken-approve-sends-everyday-cards-only.md)."""
+"""A waiting card's editable fields rewritten as the user asked in words, by one strict-JSON side
+call.
+
+See docs/adr/2026-10-13-a-spoken-approve-sends-everyday-cards-only.md."""
 
 import json
 from collections.abc import Mapping
@@ -14,7 +12,6 @@ from atlas.harness.openai_transport import ModelError, ModelRequest, OutputSchem
 from atlas.harness.side_calls import Asking, ask
 from atlas.store.sessions import Message
 
-# A field's value: words, a count, or words by label (a web page's text fields).
 type FieldValue = str | int | dict[str, str]
 type Outcome = Literal["revised", "unclear", "cannot"]
 _OUTCOMES: tuple[Outcome, ...] = ("revised", "unclear", "cannot")
@@ -23,7 +20,7 @@ _OUTCOMES: tuple[Outcome, ...] = ("revised", "unclear", "cannot")
 @dataclass(frozen=True)
 class Revision:
     """What became of the change: `revised` with the draft's `fields` as they now read, or
-    `unclear`/`cannot` with `reason` for the rep (a question back, or what couldn't be done)."""
+    `unclear`/`cannot` with `reason` for the user (a question back, or what couldn't be done)."""
 
     outcome: Outcome
     reason: str | None = None
@@ -50,7 +47,6 @@ INSTRUCTIONS = (
     "For unclear and cannot, fields holds the fields unchanged."
 )
 
-# Room for a low effort's reasoning and a rewritten email.
 _ANSWER_TOKENS = 6000
 _LONGEST_WORDS = 500
 
@@ -95,7 +91,7 @@ async def rewrite(
     words: str,
     today: str,
 ) -> Revision | None:
-    """What the rep's `words` make of the `fields` of a `draft` ("an email"); None when the model
+    """What the user's `words` make of the `fields` of a `draft` ("an email"); None when the model
     failed or answered out of shape: a revision whose fields aren't those fields, or an unclear or
     cannot with no reason to show."""
     asked = {

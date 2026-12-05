@@ -10,7 +10,6 @@ from atlas.tools.arguments import text
 from atlas.tools.registry import JsonObject, ToolContext
 
 RUN_COMPUTER_COMMAND = "RunComputerCommand"
-# The connector commands run through on the user's computer.
 COMMANDS = "mac_commands"
 
 
@@ -19,7 +18,6 @@ class _OnTheLine(Protocol):
     def device_id(self) -> str: ...
 
 
-# What the run's `devices` offer here (`atlas.devices.Devices`, which the harness may not import).
 @runtime_checkable
 class _Line(Protocol):
     def switched_on(self, connector: str) -> Sequence[_OnTheLine]: ...

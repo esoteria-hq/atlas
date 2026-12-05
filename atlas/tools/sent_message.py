@@ -1,12 +1,8 @@
-"""A SendToUser call read as the message the user sees, or as the question its widget asks: a leaf
-the tool, the harness (through the registry) and a session's history share, so each reads a send
-the same way (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md,
-docs/adr/2026-11-02-a-question-goes-last-and-ends-the-turn.md). A text message may list the ids of
-info cards a tool gave this turn (`cards`); written with its cards (`with_cards`), its words are
-its lead, then each card's fallback line
-(docs/adr/2026-11-07-info-cards-show-by-id.md). A text message or a file sent alone may list
-coding jobs by id (`coding_jobs`): each job's card shows under
-its words, never in their place."""
+"""A SendToUser call read as the message the user sees, or as the question its widget asks
+(docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+
+See docs/adr/2026-11-02-a-question-goes-last-and-ends-the-turn.md and
+docs/adr/2026-11-07-info-cards-show-by-id.md."""
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -17,26 +13,16 @@ from atlas.store.published_files import normal_path
 from atlas.store.question_steps import WIDGET, Question, read_widget
 from atlas.tools.toolsets import SENT_UNFINISHED
 
-# A send's result field: what each storyboard it sent is, so it is never taken for the deck.
 STORYBOARD_SENT = "storyboard"
-# A send's result field: every coding job whose card it showed, which the live message and a
-# reopened chat both read (`as_sent`). Those it listed, then those a CodingAgent call in its model
-# step names, then those its turn worked on (`send_to_user`), so "Running the test suite now."
-# beside a reply to the job shows the job's card though it lists none (live run
-# 2026-11-12-23-39-36-5395).
 JOBS_SHOWN = "coding_jobs"
-# A send's result field: each file on the user's Mac it attached whose path the Mac spells another
-# way, by the path the call gave: `/Users/<user>/…` or `file:///Users/<user>/…` goes as the `~/…`
-# the chat's file tile opens (`sent_mac_files`).
 MAC_PATHS = "mac_paths"
 
 
 def ends_turn(arguments: Mapping[str, Any], result: Mapping[str, Any]) -> bool:
     """A send that worked, with `arguments` and `result`, ended the turn: one with end_turn, or a
     widget, which always does, as the user answers next. A file sent unfinished never does, as the
-    user still has to hear what is left; nor does a deck's storyboard, a plan the user still has
-    to be asked about. The run ends on it (`send_to_user`), and words after it are no undelivered
-    reply (`undelivered_reply`)."""
+    user still has to hear what is left; nor does a deck's storyboard, a plan the user still has to
+    be asked about."""
     return (
         SENT_UNFINISHED not in result
         and STORYBOARD_SENT not in result
@@ -44,21 +30,17 @@ def ends_turn(arguments: Mapping[str, Any], result: Mapping[str, Any]) -> bool:
     )
 
 
-# What a message is: words (with any images below them), or one file sent alone.
 type SentType = Literal["text", "attachment"]
 SENT_TYPES: tuple[SentType, ...] = ("text", "attachment")
 
-# The rule on the voice_memo field: a memo is words alone.
 VOICE_MEMO_IS_WORDS = "voice_memo is only for type:text without images: the memo is words alone."
 
-# The most cards one message lists.
 MOST_CARDS = 5
 CARDS_ARE_IDS = (
     f"cards is a list of at most {MOST_CARDS} card ids from this turn's tool results, such as "
     '["AB12C"].'
 )
 _CARDS_ARE_WORDS_TOO = "A voice memo is words alone: send its cards in a message of their own."
-# The most coding jobs one message shows, as one card of a row each.
 MOST_JOBS = 10
 JOBS_ARE_IDS = (
     f"coding_jobs is a list of at most {MOST_JOBS} coding job ids (job_id, from CodingAgent's"
@@ -72,7 +54,7 @@ _WEB = ("http://", "https://")
 @dataclass(frozen=True)
 class SentFile:
     """A file a message carries: a cloud computer file in the spelling a published file records
-    (`~/…`), or a file on the user's Mac as a Mac tool returned its path. `alt` describes it."""
+    (`~/…`), or a file on the user's Mac as a Mac tool returned its path."""
 
     path: str
     alt: str = ""
@@ -90,13 +72,9 @@ class SentMessage:
     attachment: SentFile | None = None
     end_turn: bool = False
     voice_memo: bool = False
-    # The ids of the info cards it lists, upper case, each once, in order.
     cards: tuple[str, ...] = ()
-    # Once written with its cards (`with_cards`): the cards as the wire carries them, and where in
-    # `content` their fallback lines start (the lead before it, the cards' lines after).
     info_cards: tuple[dict[str, Any], ...] = ()
     cards_at: int | None = None
-    # The coding jobs whose cards show under it, by id, each once, in order.
     coding_jobs: tuple[str, ...] = ()
 
     def files(self) -> tuple[SentFile, ...]:
@@ -105,10 +83,10 @@ class SentMessage:
 
 
 def as_sent(message: SentMessage, result: Mapping[str, Any]) -> SentMessage:
-    """`message`, as its SendToUser call's arguments make it, as the send that worked showed it,
-    by what its `result` says: with every coding job whose card it showed, and each file on the
-    user's Mac by its path as the Mac spells it. Unchanged by a result that says nothing more,
-    such as one stored before sends said it."""
+    """`message`, as its SendToUser call's arguments make it, as the send that worked showed it, by
+    what its `result` says: with every coding job whose card it showed, and each file on the user's
+    Mac by its path as the Mac spells it. Unchanged by a result that says nothing more, such as one
+    stored before sends said it."""
     jobs = result.get(JOBS_SHOWN)
     if isinstance(jobs, list):
         shown = tuple(str(job_id) for job_id in cast(list[object], jobs))
@@ -131,8 +109,8 @@ def as_sent(message: SentMessage, result: Mapping[str, Any]) -> SentMessage:
 
 def with_cards(message: SentMessage, cards: Sequence[dict[str, Any]]) -> SentMessage:
     """`message` written with the info cards it showed: its lead, a blank line, then each card's
-    fallback line (`fallback_line`), so
-    whatever reads its words alone reads the cards too. Unchanged with no cards."""
+    fallback line (`fallback_line`), so whatever reads its words alone reads the cards too.
+    Unchanged with no cards."""
     if not cards:
         return message
     lead = message.content.strip()
@@ -204,7 +182,6 @@ def read_sent(args: dict[str, Any]) -> SentMessage | Question | str:
 
 
 def _job_ids(value: object) -> tuple[str, ...] | str:
-    """The coding job ids a text message lists, each once, in order; why they aren't ids."""
     if value is None:
         return ()
     if not isinstance(value, list):
@@ -219,8 +196,6 @@ def _job_ids(value: object) -> tuple[str, ...] | str:
 
 
 def _card_ids(value: object) -> tuple[str, ...] | str:
-    """The card ids a text message lists, upper case and each once, in order; why
-    they aren't ids."""
     if value is None:
         return ()
     if not isinstance(value, list):
@@ -238,7 +213,6 @@ def _card_ids(value: object) -> tuple[str, ...] | str:
 
 def _widget(args: dict[str, Any], content: str) -> Question | str:
     if "questions" in args:
-        # An old question call that asked several questions, or one for typed words.
         return (
             "A widget asks one question with 1 to 6 options to tap. Send the question that "
             "matters most as its own SendToUser widget now and ask the next once the user "
@@ -271,7 +245,6 @@ def _images(value: object) -> tuple[SentFile, ...] | str:
 
 
 def _file(url: object, alt: object) -> SentFile | str:
-    """A file:// URL, or the path a Mac tool returned, as the file it names."""
     if not isinstance(url, str) or not url.strip():
         return "An attachment or image needs its url: a file:// URL or a Mac tool's path."
     named = url.strip()

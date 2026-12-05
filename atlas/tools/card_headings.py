@@ -1,6 +1,5 @@
-"""Apply a call's checked heading to the cards it created, using their fields and chat, and to
-the Atlas card whose work made them, so a card waiting on a draft never keeps the name of what
-woke it (.scratch/proactivity/spec.md)."""
+"""Apply a call's checked heading to the cards it created and to the Atlas card whose work made
+them."""
 
 from typing import TYPE_CHECKING
 
@@ -9,8 +8,8 @@ if TYPE_CHECKING:
 
 
 def give_heading(context: "ToolContext", heading: object) -> None:
-    """The heading the model wrote for the cards this call made, each checked against what it
-    came from: its own fields and the chat. None: the call gave none."""
+    """The heading the model wrote for the cards this call made, each checked against what it came
+    from: its own fields and the chat. None: the call gave none."""
     from atlas.store import approvals, card_headings, sessions
 
     if heading is None:
@@ -31,8 +30,6 @@ def give_heading(context: "ToolContext", heading: object) -> None:
 
 
 def _title_owning_card(context: "ToolContext", heading: str) -> None:
-    """The Atlas card a draft belongs to takes its heading; a saved routine's card keeps the
-    routine's name, and the user's own discussion of a card leaves the card as it is."""
     from atlas.store import execution_cards
 
     if context.task is None:

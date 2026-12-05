@@ -1,6 +1,5 @@
-"""ReactToMessage: a tapback, one emoji on one of the user's messages in their chat, shown
-as a pill on it (`store.reactions`). With end_turn a reaction added is the whole reply and ends
-the turn; one taken off ends nothing, and its result says so."""
+"""ReactToMessage: a tapback, one emoji on one of the user's messages in their chat, shown as a pill
+on it (`store.reactions`)."""
 
 import json
 
@@ -15,7 +14,6 @@ from atlas.tools.registry import (
     tool_error,
 )
 
-# The most one emoji may take.
 _MOST_EMOJI_CHARS = 16
 
 SCHEMA: JsonObject = {
@@ -73,7 +71,6 @@ def react_to_message(args: JsonObject, context: ToolContext) -> str:
     except reactions.Refused as refused:
         return tool_error(str(refused))
     if now is None:
-        # Taking a reaction off is no reply: the turn goes on.
         message = "The reaction is off that message."
         if args.get("end_turn"):
             message += " Taking it off doesn't end your turn: reply if the user needs one."
@@ -82,14 +79,12 @@ def react_to_message(args: JsonObject, context: ToolContext) -> str:
 
 
 def _one_emoji(text: str) -> bool:
-    """Something short with no letters, digits or spaces: an emoji, never words."""
     return 0 < len(text) <= _MOST_EMOJI_CHARS and not any(
         char.isalnum() or char.isspace() for char in text
     )
 
 
 def _ends_turn(call: FinishedCall) -> bool:
-    """A reaction added with end_turn, as its result says."""
     return call.ok and call.result.get("turn") == "ended"
 
 

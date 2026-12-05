@@ -51,7 +51,6 @@ async def check(campaign_id: str, context: ToolContext) -> tuple[bool, list[str]
         gaps.append("A queued recipient is now an exclusion; resolve it before resuming.")
     unsafe = not campaign.stop_on_reply or not matches or excluded
     local = campaigns.find(context.database, campaign_id)
-    # Atlas paused or stopped the queue, yet the provider still sends: its pause didn't land.
     unpaused = (
         local is not None
         and local.status in CAMPAIGNS.group("paused_or_stopped")
@@ -149,9 +148,6 @@ def _replies(
 def _excluded_still_queued(
     campaign_id: str, leads: list[dict[str, Any]], expected: set[str], context: ToolContext
 ) -> bool:
-    """Whether the queue still holds someone the rep has since left out, or whose address bounced
-    elsewhere. The provider no longer emails a lead it marks bounced, unsubscribed or skipped (a
-    negative status), nor, with stop-on-reply, one who replied."""
     queued = [
         lead
         for lead in leads
@@ -200,7 +196,6 @@ async def _lead_events(
                 now=context.clock().timestamp(),
             )
             if kind == "bounce":
-                # Bounce history is address-specific; a corrected address remains a usable contact.
                 campaign_bounces.record(
                     context.database, campaign_id, email, now=context.clock().timestamp()
                 )

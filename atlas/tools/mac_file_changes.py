@@ -1,11 +1,4 @@
-"""`OpenMacFile`, `EditMacFiles`, `CopyFromCloudComputer` and
-`CopyToCloudComputer`: what Atlas does with files on the user's
-Mac, named by `machineId`: scoped ordinary edits/saves (a file on the cloud computer, any file in
-the file shape or a saved result, its digest pinned) execute on the pinned Mac; trash,
-replacement and requested review wait for their action card,
-while opening and copying into Atlas are preparation, in chat or a routine's run (never Compose).
-CopyToCloudComputer also copies, by its `from`, a file the user sent or one Atlas made.
-Anything deleted or replaced goes to the Trash, so the rep can put it back
+"""`OpenMacFile`, `EditMacFiles`, `CopyFromCloudComputer` and `CopyToCloudComputer`
 (docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md)."""
 
 import base64
@@ -64,7 +57,6 @@ async def mac_file_open(args: JsonObject, context: ToolContext) -> str:
 
 
 _ACTIONS = ("rename", "move", "copy", "trash", "make_folder")
-# At most this many files in one call; more is a sign to ask the rep.
 _MOST_FILES = 50
 
 
@@ -111,7 +103,6 @@ async def mac_file_change(args: JsonObject, context: ToolContext) -> str:
         if isinstance(answered, str):
             failed = json.loads(answered)
             if failed.get("uncertain") or not failed.get("code"):
-                # The Mac went quiet or isn't there: what is left would fare no better.
                 return answered if not done else _with_done(answered, done)
             not_done.append({"path": path, "code": failed["code"], "error": failed["error"]})
             continue
@@ -140,7 +131,6 @@ async def mac_file_change(args: JsonObject, context: ToolContext) -> str:
 
 
 def _paths(args: JsonObject) -> list[str]:
-    """`paths` as given (a list, or one path, whose name may hold commas), else `path`."""
     given = args.get("paths")
     if isinstance(given, str):
         given = [given]
@@ -184,22 +174,17 @@ def _with_done(error: str, done: list[JsonObject]) -> str:
     return json.dumps({**json.loads(error), "done": done}, ensure_ascii=False)
 
 
-# A file saved to the Mac goes a chunk at a time, each given up to two minutes.
 _CHUNK = 1024 * 1024
 _CHUNK_WITHIN_S = 120
 _MOST_SAVED = 100 * 1024 * 1024
 
 
 def _source(args: JsonObject) -> JsonObject | None:
-    """The file a save takes: `cloud_path` on the cloud computer, else `from` in the file shape."""
     cloud_path = text(args, "cloud_path")
     return {"path": cloud_path} if cloud_path else named(args.get("from"))
 
 
 def _destination(args: JsonObject, name: str | None) -> str | None:
-    """Where on the Mac a save goes: `computer_path` (a folder when it ends in /, relative to
-    ~/Downloads unless it starts at / or ~), or a card's earlier `folder` and `name`; by default
-    ~/Downloads, under the file's own `name`. None when no name can be had."""
     to = text(args, "computer_path")
     if to is not None and not to.endswith("/"):
         return to if to.startswith(("/", "~")) else f"~/Downloads/{to}"
@@ -232,7 +217,6 @@ async def prepare_save(args: JsonObject, context: ToolContext) -> JsonObject | s
 
 
 async def copy_from_cloud_computer(args: JsonObject, context: ToolContext) -> str:
-    # `text` is only a save card's made before this tool took only files.
     words, source = exact_text(args, "text"), _source(args)
     if (words is None) == (source is None):
         return tool_error(
@@ -304,7 +288,6 @@ async def copy_from_cloud_computer(args: JsonObject, context: ToolContext) -> st
     return json.dumps(result, ensure_ascii=False)
 
 
-# The file shape's ways that name a file in a connected app, which DownloadFile fetches.
 _DOWNLOADED = ("file_id", "message_id")
 
 
@@ -350,8 +333,6 @@ async def copy_to_cloud_computer(args: JsonObject, context: ToolContext) -> str:
 
 
 async def _content_of(given: JsonObject, context: ToolContext) -> tuple[str, bytes] | str:
-    """The name and bytes of the file `given` names, or a saved result's words (its path in
-    saved/); a tool error when it can't be had."""
     path = given.get("path")
     if isinstance(path, str) and (saved := saved_name(path.strip())) is not None:
         lines = saved_results.lines(context.session_id, saved)
@@ -372,7 +353,6 @@ _MACHINE: JsonObject = {
     "description": "The Mac's machineId, from ListMachines or the result that found the file, to"
     " act on that Mac; default the one the user used last.",
 }
-# The computer a copy goes to or comes from.
 _MACHINE_ID: JsonObject = {
     "type": "string",
     "description": "Registered machine identifier, from ListMachines. Required.",
@@ -542,7 +522,6 @@ _TO_CLOUD_COMPUTER: JsonObject = {
 
 _FILES = (Line("Files", "paths"), Line("File", "path"))
 _REPLACES = Line("Replaces one there", "replace")
-# Each change's card: its heading, its yes and its lines.
 _CHANGE_CARDS: dict[str, tuple[str, str, tuple[Line, ...]]] = {
     "rename": ("Rename {path|a file}", "Rename", (Line("Name", "name", was="path"), _REPLACES)),
     "move": ("Move to {to|another folder}", "Move", (*_FILES, Line("To", "to"), _REPLACES)),
@@ -567,7 +546,6 @@ register(
     "OpenMacFile",
     _OPEN,
     mac_file_open,
-    # The engine's own Device only finds and reads files: these are a Mac's Atlas's alone.
     check_fn=files_computer.on_a_mac,
     needs=OnTheMac("mac_files", macs_only=True),
     namespace="mac",
@@ -599,7 +577,6 @@ register(
             Line("To", "computer_path"),
             Line("From", "cloud_path"),
             Line("From", "from", shown=said),
-            # A card made before this tool took only files.
             Line("Name", "name"),
             Line("Folder", "folder"),
             Line("Words", "text"),
@@ -614,12 +591,9 @@ register(
 
 
 def _a_file_atlas_reaches(args: JsonObject) -> bool:
-    """Whether the call copies a file Atlas reaches onto the cloud computer (by its `from`, never
-    a file on the user's computer), Atlas's own private work."""
     return isinstance(args.get("from"), dict) and not args.get("computer_path")
 
 
-# Not only the Mac's: its `from` copies a file Atlas reaches with no Mac connected.
 register(
     "CopyToCloudComputer",
     _TO_CLOUD_COMPUTER,
