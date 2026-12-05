@@ -51,8 +51,8 @@ BASE = {
     ADR: "# Every engine module sits in an import layer\n",
 }
 FIX = (
-    "moves an enforced boundary: record why in a new docs/adr/ file, or name the ADR that covers "
-    "it on a line this change adds here"
+    "moves an enforced boundary: name the ADR that covers each on a line this change adds within "
+    "it, or add a docs/adr/ file that names it"
 )
 
 
@@ -131,7 +131,8 @@ def test_another_task_with_no_owner_fails(tmp_path: Path) -> None:
         "scripts/check_background_tasks.py",
     )
     assert found == [
-        f"scripts/check_background_tasks.py:1: the tasks started with no owner (EXCEPTIONS) {FIX}"
+        "scripts/check_background_tasks.py:1: the tasks started with no owner in EXCEPTIONS "
+        f"(atlas/api/b.py) {FIX}"
     ]
 
 
@@ -246,7 +247,8 @@ def test_an_adr_named_on_one_task_exception_leaves_the_next_failing(tmp_path: Pa
         "scripts/check_background_tasks.py",
     )
     assert found == [
-        f"scripts/check_background_tasks.py:1: the tasks started with no owner (EXCEPTIONS) {FIX}"
+        "scripts/check_background_tasks.py:1: the tasks started with no owner in EXCEPTIONS "
+        f"(atlas/api/c.py) {FIX}"
     ]
 
 
