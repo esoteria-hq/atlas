@@ -65,7 +65,7 @@ describe("Operations' Still open", () => {
       "Q1 offsite venue",
     ]);
     expect(rows[0]).toHaveAccessibleDescription(
-      "Waiting on You, Since 6 days, Due Was due Yesterday, Atlas looks again tomorrow",
+      "Waiting on You, Since 6 days, Due Was due yesterday, Atlas looks again tomorrow",
     );
     expect(rows[0]?.querySelector('[data-whose="user"]')).toHaveTextContent("You");
     expect(rows[1]).toHaveTextContent("Sam Wu");
