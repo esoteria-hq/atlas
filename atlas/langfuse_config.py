@@ -5,7 +5,6 @@ at each copy, so switching it on or off needs no restart
 
 import json
 import logging
-import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -13,7 +12,7 @@ from typing import Any, cast
 
 import yaml
 
-from atlas import config, paths
+from atlas import config, key_file, paths
 from atlas.credential_values import remember
 from atlas.release import release, release_build
 
@@ -49,7 +48,7 @@ def langfuse_settings(config_file: Path | None = None) -> LangfuseSettings | Non
     address = section.get("address")
     if not isinstance(address, str) or not address:
         return None
-    written = _key_file_values(paths.key_file(path.parent))
+    written = key_file.values(_KEYS, paths.key_file(path.parent))
     public_key, secret_key = (written.get(name) or config.secret(name) for name in _KEYS)
     if not public_key or not secret_key:
         return None
@@ -80,7 +79,7 @@ def switch_on(address: str, public_key: str, secret_key: str) -> None:
         )
     section = _section(paths.config_file())
     config.save_line("langfuse", json.dumps({**section, "address": address.rstrip("/")}))
-    _save_keys(f"LANGFUSE_PUBLIC_KEY={public_key}\nLANGFUSE_SECRET_KEY={secret_key}\n")
+    key_file.replace(_KEYS, {"LANGFUSE_PUBLIC_KEY": public_key, "LANGFUSE_SECRET_KEY": secret_key})
 
 
 def switch_off() -> None:
@@ -90,7 +89,7 @@ def switch_off() -> None:
     if "address" in section:
         rest = {name: value for name, value in section.items() if name != "address"}
         config.save_line("langfuse", json.dumps(rest))
-    _save_keys("")
+    key_file.replace(_KEYS, {})
 
 
 def _section(path: Path) -> dict[str, Any]:
@@ -98,38 +97,3 @@ def _section(path: Path) -> dict[str, Any]:
         cast(dict[str, Any], yaml.safe_load(path.read_text()) or {}) if path.is_file() else {}
     )
     return cast(dict[str, Any], document.get("langfuse") or {})
-
-
-def _key_file_values(path: Path) -> dict[str, str]:
-    try:
-        lines = path.read_text().splitlines()
-    except OSError:
-        return {}
-    pairs = (line.partition("=") for line in lines)
-    return {name: value for name, equals, value in pairs if equals and name in _KEYS}
-
-
-def _save_keys(langfuse_lines: str) -> None:
-    """The key file with its Langfuse lines replaced by `langfuse_lines`, replaced whole and
-    readable by the profile's own user only; unchanged, it isn't written."""
-    path = paths.key_file()
-    before = path.read_bytes() if path.is_file() else b""
-    kept = [
-        line
-        for line in before.splitlines(keepends=True)
-        if line.partition(b"=")[0].decode(errors="replace") not in _KEYS
-    ]
-    if langfuse_lines and kept and not kept[-1].endswith(b"\n"):
-        kept[-1] += b"\n"
-    after = b"".join(kept) + langfuse_lines.encode()
-    if after == before:
-        return
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    staged = path.with_name(path.name + ".tmp")
-    descriptor = os.open(staged, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    os.fchmod(descriptor, 0o600)
-    with os.fdopen(descriptor, "wb") as file:
-        file.write(after)
-        file.flush()
-        os.fsync(file.fileno())
-    os.replace(staged, path)

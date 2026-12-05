@@ -17,6 +17,8 @@ from atlas.api.contracts.connections import (
     ConnectionUpdateResult,
 )
 from atlas.api.contracts.connectors import (
+    BuiltInAppsOfferParams,
+    BuiltInAppsOfferResult,
     ConnectorListParams,
     ConnectorListResult,
     OwnAppConnectParams,
@@ -125,6 +127,16 @@ CONNECTOR_OWN_APP_CONNECT = MethodContract(
     " reason in the user's words when the token isn't one or the vendor refuses it; an internal"
     " error when the vendor didn't answer.",
 )
+CONNECTOR_BUILT_IN_OFFER = MethodContract(
+    "connector.built_in.offer",
+    BuiltInAppsOfferParams,
+    BuiltInAppsOfferResult,
+    "The IDs of Esoteria's desktop apps the signed Mac app carries, offered to the Self-hosted"
+    " Atlas it connects to: each one neither this Atlas's environment nor its key file holds is"
+    " kept in the key file, never replacing one, and its connector signs in through it at once"
+    " where nothing else is set up. Answers the names kept; offering again keeps nothing more."
+    " Refused (invalid params) for an ID a shell would read as more than its letters.",
+)
 CONNECTION_REMOVE = MethodContract(
     "connection.remove",
     ConnectionRemoveParams,
@@ -170,6 +182,7 @@ CONNECTION_METHODS = (
     CONNECTOR_OWN_APP_SAVE,
     CONNECTOR_OWN_APP_REMOVE,
     CONNECTOR_OWN_APP_CONNECT,
+    CONNECTOR_BUILT_IN_OFFER,
     CONNECTION_REMOVE,
     MODEL_HEALTH,
     BROWSER_HEALTH,

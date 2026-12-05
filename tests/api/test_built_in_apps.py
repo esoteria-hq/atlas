@@ -1,8 +1,8 @@
 """A downloaded Atlas connecting Google and Microsoft through Esoteria's desktop apps built into it:
 Connect alone on the Connectors list, the consent page with the built-in client and a loopback
 return at the engine's root, the return there connecting, Microsoft's public client never sending
-a secret, the user's own app taking over and handing back, and Esoteria's hosted client winning
-over both."""
+a secret, the user's own app taking over and handing back, Esoteria's hosted client winning
+over both, and a sign-in the app relays from another computer coming back to the relay's port."""
 
 from collections.abc import Generator, Iterator
 from contextlib import contextmanager
@@ -31,6 +31,8 @@ GOOGLE_RETURN = "http://127.0.0.1:8700"
 MICROSOFT_RETURN = "http://localhost:8700"
 OWN_ID = "5678-own.apps.googleusercontent.com"
 OWN_SECRET = "GOCSPX-own-secret"
+# Where the app's sign-in relay listens on the user's computer, Atlas running on another.
+RELAY = 53123
 
 
 class _Vendors(httpx.AsyncBaseTransport):
@@ -81,8 +83,8 @@ def _tile(rpc: Rpc, provider: str) -> dict[str, Any]:
     return next(c for c in rpc.call("connector.list")["connectors"] if c["id"] == provider)
 
 
-def _consent(rpc: Rpc, provider: str) -> dict[str, str]:
-    url: str = rpc.call("connection.start", {"provider": provider})["url"]
+def _consent(rpc: Rpc, provider: str, **relayed: int) -> dict[str, str]:
+    url: str = rpc.call("connection.start", {"provider": provider, **relayed})["url"]
     return dict(parse_qsl(urlsplit(url).query))
 
 
@@ -232,3 +234,42 @@ def test_the_root_with_no_sign_in_says_the_link_expired_without_asking_for_the_t
 
     assert page.status_code == 400 and "expired" in page.text
     assert posted.status_code == 401
+
+
+def test_a_sign_in_the_app_relays_comes_back_to_the_relays_port_and_connects(
+    engine: tuple[TestClient, Rpc], fake_google: FakeGoogle
+) -> None:
+    client, rpc = engine
+    fake_google.accept_code("code-1", "priya@acme.com", name="Priya Rao")
+    consent = _consent(rpc, "google", relay_port=RELAY)
+
+    status, page = _come_back(client, "code-1", consent["state"])
+
+    assert consent["redirect_uri"] == f"http://127.0.0.1:{RELAY}"
+    assert status == 200 and "Connected" in page
+    [exchange] = _token_forms(fake_google, "authorization_code")
+    assert exchange["redirect_uri"] == f"http://127.0.0.1:{RELAY}"
+
+
+def test_microsoft_relayed_comes_back_to_localhost_at_the_relays_port(
+    engine: tuple[TestClient, Rpc],
+) -> None:
+    _, rpc = engine
+
+    consent = _consent(rpc, "microsoft", relay_port=RELAY)
+
+    assert consent["redirect_uri"] == f"http://localhost:{RELAY}"
+
+
+def test_the_users_own_app_comes_back_to_the_engine_however_the_app_relays(
+    engine: tuple[TestClient, Rpc],
+) -> None:
+    _, rpc = engine
+    rpc.call(
+        "connector.own_app.save",
+        {"provider": "google", "client_id": OWN_ID, "client_secret": OWN_SECRET},
+    )
+
+    consent = _consent(rpc, "google", relay_port=RELAY)
+
+    assert consent["redirect_uri"] == "http://localhost:8700/oauth/callback"
