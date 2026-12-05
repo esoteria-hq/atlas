@@ -72,11 +72,21 @@ def answered_by_name(
             unknown.add(name)
         handlers[name] = each.handler
     unanswered = set(methods) - set(handlers)
-    for words, names in (
-        ("answered twice", twice),
-        ("not in the contract", unknown),
-        ("not answered", unanswered),
+    for words, names, fix in (
+        ("answered twice", twice, "Keep one answered_by for each, in one handler module."),
+        (
+            "not in the contract",
+            unknown,
+            "Declare each in its area's contracts/registry_<area>.py and list it in that file's"
+            " tuple, or drop its answered_by.",
+        ),
+        (
+            "not answered",
+            unanswered,
+            "Answer each with answered_by(contract, handler) in its handler module's *_ANSWERS"
+            " tuple; a new area's tuple joins area_handlers.py.",
+        ),
     ):
         if names:
-            raise ValueError(f"Methods {words}: {', '.join(sorted(names))}.")
+            raise ValueError(f"Methods {words}: {', '.join(sorted(names))}. {fix}")
     return handlers
