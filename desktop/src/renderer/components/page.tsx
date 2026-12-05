@@ -490,6 +490,7 @@ export function Tabs<K extends string>({
   moreLabel = "More",
   fold = true,
   look = "segments",
+  snug = false,
 }: {
   tabs: readonly TabSpec<K>[];
   current: K;
@@ -503,6 +504,9 @@ export function Tabs<K extends string>({
   /** Segments on one grey track, or keys apart with the picked one in ink (Connectors'
    * sections, ESO-429). */
   look?: "segments" | "keys";
+  /** Segments 8 px each side of their word with no gap between them, so more fit one line (an
+   * area's kinds in its 300 px right column). */
+  snug?: boolean;
 }) {
   const row = useRef<HTMLDivElement>(null);
   const keys = look === "keys";
@@ -538,7 +542,7 @@ export function Tabs<K extends string>({
         role="tablist"
         aria-label={label}
         onKeyDown={onKey}
-        className={cn("flex flex-wrap", keys ? "gap-1.5" : "gap-0.5")}
+        className={cn("flex flex-wrap", keys ? "gap-1.5" : snug ? "gap-0" : "gap-0.5")}
       >
         {shown.map((tab, i) => {
           const on = tab.key === current;
@@ -553,7 +557,11 @@ export function Tabs<K extends string>({
               // none is picked.
               tabIndex={on || ((inRest || nonePicked) && i === 0) ? 0 : -1}
               onClick={() => onPick(tab.key)}
-              className={keys ? cn(KEY, keyLook(on)) : cn(SEGMENT, segmentLook(on, !!tab.flag))}
+              className={
+                keys
+                  ? cn(KEY, keyLook(on))
+                  : cn(SEGMENT, snug && "px-2", segmentLook(on, !!tab.flag))
+              }
             >
               {tab.icon && <Icon name={tab.icon} size="s" />}
               {tab.label}

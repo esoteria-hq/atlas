@@ -142,8 +142,10 @@ export function StartGallery({
           onPick={setKind}
           label={TABS_NAME}
           moreLabel={MORE_KINDS}
-          // Every kind an area has, four at most, so nothing hides behind `More`.
+          // Every kind an area has, four at most, so nothing hides behind `More`; snug, so `All`
+          // and four kinds fit one line of the right column.
           fold={false}
+          snug
         />
       )}
       {/* All N by the pointer leaves focus here, never on a key (S-72 ruling 1). */}
