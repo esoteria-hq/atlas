@@ -16,7 +16,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, win32 } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import type { PlanName } from "../../src/shared/self-hosting";
 import { findProgram, planPrograms, signInPage } from "../../src/main/self-hosting/plan-programs";
@@ -235,15 +235,20 @@ describe("signing a program in to the plan", () => {
   });
 });
 
-/** Runs a program to its end in `home`: the system's own, tar among them, which Windows keeps on
- * its own Path. */
+/** Windows's own tar on a PC, where Git's GNU tar may come first on the Path. */
+const TAR =
+  process.platform === "win32"
+    ? win32.join(process.env["SystemRoot"] ?? "C:\\Windows", "System32", "tar.exe")
+    : "tar";
+
+/** Runs a program to its end in `home`: the system's own, tar among them (Windows's own on a PC). */
 const runIn =
   (at: string) =>
   (program: string, args: readonly string[]): Promise<number | null> =>
     new Promise((resolve) => {
       const env =
         process.platform === "win32" ? { ...process.env } : { PATH: "/usr/bin:/bin", HOME: at };
-      const child = spawn(program, [...args], { env });
+      const child = spawn(program === "tar" ? TAR : program, [...args], { env });
       child.on("error", () => resolve(null));
       child.on("close", resolve);
     });
@@ -427,7 +432,9 @@ ln -sf "$HOME/.local/share/claude/versions/$2" "$HOME/.local/bin/claude"
     ]);
   });
 
-  it("on a PC puts Codex's program at ~/.local/bin/codex.exe, from its release's archive", async () => {
+  // Git's GNU tar, first on a Path that holds Git's Unix tools, reads `C:\…` as another
+  // computer's, so a PC unpacks with Windows's own.
+  it("on a PC puts Codex's program at ~/.local/bin/codex.exe, unpacked by Windows's own tar", async () => {
     const { home: at } = home();
     const packing = mkdtempSync(join(tmpdir(), "atlas-codex-archive-"));
     writeFileSync(join(packing, "codex-x86_64-pc-windows-msvc.exe"), "MZ codex");
@@ -436,6 +443,7 @@ ln -sf "$HOME/.local/share/claude/versions/$2" "$HOME/.local/bin/claude"
       await runIn(at)("tar", ["-czf", archive, "-C", packing, "codex-x86_64-pc-windows-msvc.exe"]),
     ).toBe(0);
     const bytes = readFileSync(archive);
+    const programs: string[] = [];
 
     await installPlanProgram("chatgpt", {
       home: at,
@@ -444,7 +452,10 @@ ln -sf "$HOME/.local/share/claude/versions/$2" "$HOME/.local/bin/claude"
         writeFileSync(file, bytes);
         return sha256(bytes);
       },
-      run: runIn(at),
+      run: (program, args) => {
+        programs.push(program);
+        return runIn(at)("tar", args);
+      },
       pins: {
         ...PINS,
         chatgpt: {
@@ -459,6 +470,9 @@ ln -sf "$HOME/.local/share/claude/versions/$2" "$HOME/.local/bin/claude"
       },
     });
 
+    expect(programs).toEqual([
+      win32.join(process.env["SystemRoot"] ?? "C:\\Windows", "System32", "tar.exe"),
+    ]);
     expect(readFileSync(join(at, ".local", "bin", "codex.exe"), "utf8")).toBe("MZ codex");
     expect(existsSync(join(at, ".local", "bin", "codex"))).toBe(false);
     expect(findProgram("chatgpt", { Path: "C:\\Windows" }, at, at, "win32")).toBe(
