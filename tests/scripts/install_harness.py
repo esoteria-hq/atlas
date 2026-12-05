@@ -509,6 +509,8 @@ def another_program(kind: str, listens_once: Path | None = None) -> Generator[in
     program that takes the port later does. Yields the port."""
     while True:
         held = socket.socket()
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            held.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         held.bind(("127.0.0.1", 0))
         port = held.getsockname()[1]
         with socket.socket() as after:

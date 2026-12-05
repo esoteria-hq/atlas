@@ -409,8 +409,8 @@ def test_an_engine_given_atlas_chromes_port_leaves_it_and_atlas_chrome_takes_the
     assert service[service.index("--port") + 1] == str(pc.chrome_port)
 
 
-@pytest.mark.parametrize("kind", ["silent", "banner"])
-def test_a_port_another_program_holds_goes_to_no_atlas_chrome_though_it_answers_no_http(
+@pytest.mark.parametrize("kind", ["silent", "banner", "http200"])
+def test_a_port_another_program_holds_goes_to_no_atlas_chrome_whatever_it_answers(
     pc: Computer, kind: str
 ) -> None:
     """8791 held by a program that isn't Atlas's Chrome: here the port Atlas's Chrome chose
@@ -437,6 +437,46 @@ def test_a_port_another_program_holds_goes_to_no_atlas_chrome_though_it_answers_
     assert pc.settings()["chrome_port"] == str(chosen)
     service = runs(task(pc, "chrome"))
     assert service[service.index("--port") + 1] == str(chosen)
+
+
+def test_a_rerun_whose_port_a_program_answering_every_request_took_since_moves_on(
+    pc: Computer,
+) -> None:
+    assert pc.install("-From", str(pc.source)).returncode == 0
+    saved = pc.install_dir / "settings"
+    with another_program("http200") as held:
+        was = f"chrome_port={pc.chrome_port}".encode()
+        saved.write_bytes(saved.read_bytes().replace(was, f"chrome_port={held}".encode()))
+
+        rerun = pc.install("-Machine")
+        chosen = int(pc.settings()["chrome_port"])
+
+    assert rerun.returncode == 0, rerun.stdout + rerun.stderr
+    assert chosen > held
+    moved = (
+        f"Another program on this computer has port {held}, so Atlas's Chrome listens on {chosen}."
+    )
+    assert ["note", moved] in lines(rerun.stdout)
+
+
+def test_a_program_answering_every_request_on_atlas_chromes_port_is_never_taken_for_it(
+    pc: Computer,
+) -> None:
+    """The program takes the port after the installer chose it, before Atlas's Chrome starts."""
+    key = pc.atlas_home / "credentials" / "atlas-chrome.key"
+    with another_program("http200", listens_once=key) as held:
+        ports = f"port={pc.engine_port}\nchrome_port={held}\n"
+        (pc.install_dir / "settings").write_bytes(ports.encode())
+
+        installed = pc.install("-From", str(pc.source), "-Machine")
+
+    assert pc.settings()["chrome_port"] == str(held)
+    assert installed.returncode == 10, installed.stdout + installed.stderr
+    assert lines(installed.stdout)[-1] == [
+        "failed",
+        "10",
+        "Atlas's Chrome didn't start, so Atlas can't browse the web yet.",
+    ]
 
 
 def test_a_second_install_while_one_runs_exits_5_and_a_stale_lock_is_taken(pc: Computer) -> None:
