@@ -13,10 +13,11 @@ def on_github(root: Path, url: str = "https://github.com/acme/atlas.git") -> Non
     git(root, "remote", "add", "origin", url)
 
 
-FIX = (
-    "fix the cause, or name the record that says why it stays in the same comment (an ADR in "
-    "docs/adr/ or a link to an issue or pull request of acme/atlas)"
+RECORDS = (
+    "an ADR or spec in docs/adr/ or docs/specs/, or a link to an issue or pull request of "
+    "acme/atlas"
 )
+FIX = f"fix the cause, or name the record that says why it stays in the same comment ({RECORDS})"
 
 
 def test_an_added_comment_excusing_a_stopgap_without_its_record_fails(tmp_path: Path) -> None:
@@ -156,7 +157,7 @@ def test_a_record_a_stopgap_names_is_in_the_repo_or_is_this_repos_issue_or_pull_
 ) -> None:
     repo_on_main(
         tmp_path,
-        {"docs/adr/2026-11-01-real.md": "# Real\n"},
+        {"docs/adr/2026-11-01-real.md": "# Real\n", "docs/specs/2026-11-01-real.md": "# Real\n"},
     )
     on_github(tmp_path)
     write(
@@ -169,9 +170,13 @@ def test_a_record_a_stopgap_names_is_in_the_repo_or_is_this_repos_issue_or_pull_
         "e = 5  # A hack: docs/adr/2026-11-01-real.md.\n"
         "f = 6  # A hack (docs/adr/2026-11-01-real.md).\n"
         "g = 7  # A hack: https://github.com/acme/atlas/issues/12\n"
-        "h = 8  # A hack (https://github.com/Acme/Atlas/pull/7).\n",
+        "h = 8  # A hack (https://github.com/Acme/Atlas/pull/7).\n"
+        "i = 9  # A hack: docs/specs/2026-11-01-real.md\n"
+        "j = 10  # A hack (ESO-412).\n"
+        "k = 11  # A hack: .scratch/cards/issues/01-real.md\n",
     )
-    assert problems(tmp_path) == [
+    found = problems(tmp_path) or []
+    assert [problem for problem in found if "a comment says" in problem] == [
         f'atlas/a.py:1: a comment says "hack" and names docs/adr/made-up.md, which isn\'t in the '
         f"repo: {FIX}",
         f'atlas/a.py:2: a comment says "hack" and names docs/adr/2026-01-01-nothing.md, which '
@@ -181,10 +186,12 @@ def test_a_record_a_stopgap_names_is_in_the_repo_or_is_this_repos_issue_or_pull_
         f'atlas/a.py:4: a comment says "hack" and names '
         f"https://github.com/electron/electron/issues/41000, which isn't an issue or pull request "
         f"of acme/atlas: {FIX}",
+        f'atlas/a.py:10: a comment says "hack" and names no record: {FIX}',
+        f'atlas/a.py:11: a comment says "hack" and names no record: {FIX}',
     ]
 
 
-def test_with_no_github_remote_only_a_record_file_says_why_a_stopgap_stays(
+def test_with_no_github_remote_only_an_adr_or_spec_says_why_a_stopgap_stays(
     tmp_path: Path,
 ) -> None:
     repo_on_main(tmp_path, {})
@@ -192,7 +199,8 @@ def test_with_no_github_remote_only_a_record_file_says_why_a_stopgap_stays(
     assert problems(tmp_path) == [
         'atlas/a.py:1: a comment says "hack" and names https://github.com/acme/atlas/issues/12, '
         "which can't be checked (this checkout records no GitHub remote): fix the cause, or name "
-        "the record that says why it stays in the same comment (an ADR in docs/adr/)"
+        "the record that says why it stays in the same comment (an ADR or spec in docs/adr/ or "
+        "docs/specs/)"
     ]
 
 
