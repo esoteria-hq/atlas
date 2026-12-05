@@ -33,7 +33,11 @@ def _hubspot(amount: str, close: str) -> CrmEditable:
     }
     stages = {"contractsent": PipelineStage("Contract sent", False, 0.9, "default")}
     return hubspot_changes.editable(
-        hubspot_changes.object_of("deal"), deal, rep="", stages=stages, owner_name=""
+        hubspot_changes.object_of("deal"),
+        deal,
+        rep="",  # allow-word: rep - the parameter's name
+        stages=stages,
+        owner_name="",
     )
 
 
@@ -50,7 +54,7 @@ def _salesforce(amount: object, close: str) -> CrmEditable:
     return salesforce_changes.editable(
         salesforce_changes.object_of("opportunity"),
         opportunity,
-        rep="",
+        rep="",  # allow-word: rep - the parameter's name
         stages={"Proposal": "Proposal"},
     )
 
@@ -68,7 +72,7 @@ def _pipedrive(value: object, close: str) -> CrmEditable:
     return pipedrive_changes.editable(
         pipedrive_changes.object_of("deal"),
         deal,
-        rep="",
+        rep="",  # allow-word: rep - the parameter's name
         stages={"2": Stage("Proposal made", 0.5)},
         owner_name="",
     )
@@ -137,20 +141,20 @@ def test_each_crm_reads_a_deal_the_same_way_for_a_change_and_for_reading() -> No
     hubspot = hubspot_records.record(
         hubspot_changes.object_of("deal"),
         {"id": "1", "properties": {"dealname": "Pilot", "amount": "100", "closedate": ""}},
-        rep="",
+        rep="",  # allow-word: rep - the parameter's name
         associated={},
         stages={},
     )
     salesforce = salesforce_records.record(
         salesforce_changes.object_of("opportunity"),
         {"Id": "006A", "Name": "Pilot", "Amount": 100, "CloseDate": "2026-11-30"},
-        rep="",
+        rep="",  # allow-word: rep - the parameter's name
         linked={},
     )
     pipedrive = pipedrive_records.record(
         pipedrive_changes.object_of("deal"),
         {"id": 1, "title": "Pilot", "status": "open", "value": 100},
-        rep="",
+        rep="",  # allow-word: rep - the parameter's name
         stages={},
     )
 
