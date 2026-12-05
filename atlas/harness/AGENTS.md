@@ -36,6 +36,10 @@ you touch anything in `atlas/harness/`, and open the topic's file before you cha
   `docs/guides/harness/auto-review.md`.
 - Which prompt a run reads is chosen in `build_system_prompt(kind=, surface=)`: the run's kind,
   `run_kind.RunKind`, says which prompt it reads where the surface doesn't, never a tool name.
+  The user's chat on a model server reads the slim prompt (`frozen_prompt.prompt_size`), every
+  other run the full one; a session built slim stores `+slim` in its prompt version, and what
+  depends on the prompt it was built with reads that (`frozen_prompt.frozen_size`), never the
+  provider saved now (`docs/adr/2026-12-04-a-chat-on-the-users-model-server-sends-a-slim-prompt.md`).
 - What counts as progress, honest waiting or a tolerated failure is each tool's own declaration
   (`registry.in_a_run`, `makes_progress`; `docs/guides/tools/tool-declaration.md`), as is what
   `speaking` reads of a call (`speaks`, `keeps_records`) and what a task waits on after a call that
@@ -116,7 +120,10 @@ In order. Each step ends in what fails when it is skipped, or "No check."
    (`surface="financial"`) `financial_prompt.py` with its run section from
    `background_run_text.financial_run` (`prompt._financial`); a card's discussion, a brief's
    discussion and first discovery the main instructions (`prompt.py`, words in `prompt_text.py`;
-   `docs/guides/harness/main-instructions.md`); a Subagent its type's prompt. No check.
+   `docs/guides/harness/main-instructions.md`); a Subagent its type's prompt; the user's chat on
+   a model server the slim prompt (`slim_chat_prompt.py`), whose rules on outside content and
+   approvals are the full prompt's shared sentences, word for word
+   (`tests/harness/test_own_model_prompt.py`). No check.
 2. Record the change in its prompt's sources file, beside the prompts in `atlas/harness/`:
    `chat_prompt_sources.md` every change from v2's artifact, for the chat's prompt and Compose's;
    `coordinator_prompt_sources.md` every source and swap of the Coordinator's prompts, its job's

@@ -24,6 +24,7 @@ from atlas.browser_state import OnTheScreen as OnTheScreen  # for the tools, whi
 from atlas.connection_problems import capture_problems
 from atlas.connector_action_words import Drafts as Drafts  # for the tools, which declare theirs
 from atlas.connector_action_words import Row as Row  # for the tools, which declare theirs
+from atlas.model_providers import PromptSize
 from atlas.skills.catalog import one_look as one_look  # for the harness's prompt rebuilds
 from atlas.source_refs import capture_sources, current_sources
 from atlas.store import devices as stored_devices
@@ -700,12 +701,12 @@ def subagent_tools(kind: RunKind, facts: ToolFacts) -> frozenset[str]:
     )
 
 
-def defined_tools(toolset: str) -> frozenset[str]:
-    """The tools a kind of run defines in every request (`discovery.defined`): a chat's 21
-    always-sent tools less the two dynamic ones, or the shared core and the run's own."""
+def defined_tools(toolset: str, size: PromptSize = "full") -> frozenset[str]:
+    """The tools a kind of run defines in every request (`discovery.defined`, by `size`): a
+    chat's always-sent tools less the two dynamic ones, or the shared core and the run's own."""
     from atlas.tools.discovery import defined
 
-    return defined(toolset)
+    return defined(toolset, size)
 
 
 def capability_names(tools: Sequence[JsonObject], catalog: Sequence[JsonObject]) -> frozenset[str]:

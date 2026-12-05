@@ -39,6 +39,7 @@ from atlas.harness.rep_time import CURRENT_TIME, conversation_started
 from atlas.harness.rolodex_kept import kept_as_it_is
 from atlas.harness.subagent_prompt import utc_offset
 from atlas.harness.subagent_prompt_text import time_section, user_line
+from atlas.model_providers import PromptSize
 from atlas.source_evidence import context_of
 from atlas.store import connector_instructions, custom_mcp, own_addresses, routines, tasks
 from atlas.store.lifecycles import TASKS
@@ -139,7 +140,7 @@ def build(
     live = kind.talks_through_send_to_user
     sections = [
         text.SAFETY,
-        _who_you_are(facts),
+        who_you_are(facts),
         *run,
         text.HOW_A_TURN_WORKS if live else "",
         text.USER_COMMUNICATION_STYLE,
@@ -199,7 +200,7 @@ def build(
     )
 
 
-def _who_you_are(facts: ChatFacts) -> str:
+def who_you_are(facts: ChatFacts) -> str:
     """Who Atlas is, that the user runs it themselves on a self-hosted Atlas (a hosted one keeps
     its bytes), and the user it works for."""
     where = [SELF_HOSTED] if self_hosted() else []
@@ -382,15 +383,17 @@ def _background_delegating(names: frozenset[str], kind: RunKind) -> str:
     return delegating(names, kind, chat=False).replace(HEADING, "#" + HEADING, 1)
 
 
-def tool_catalog(names: frozenset[str], facts: ChatFacts, toolset: str = "chat") -> str:
+def tool_catalog(
+    names: frozenset[str], facts: ChatFacts, toolset: str = "chat", size: PromptSize = "full"
+) -> str:
     """v2's <dynamic_tool_catalog>: the line that it is as the chat began, each of Atlas's
-    namespaces with the tools it holds that the run (of `toolset`) doesn't send and the user's
-    connections serve (`facts.connected_tools`; a newly connected app's are found with
-    GetDynamicTools), then each MCP connector it may call. The
-    atlas namespace opens with a line saying its tools come first, and a namespace says a hint
-    under each of its tools that has one (`registry.CATALOG_HINTS`); one with neither stays a
-    line."""
-    always = defined_tools(toolset) | {GET_DYNAMIC_TOOLS, CALL_DYNAMIC_TOOL}
+    namespaces with the tools it holds that the run (of `toolset`, on the prompt of `size`)
+    doesn't send and the user's connections serve (`facts.connected_tools`; a newly connected
+    app's are found with GetDynamicTools), then each MCP connector it may call. The
+    atlas namespace opens with a line saying its tools come first, and on the full prompt a
+    namespace says a hint under each of its tools that has one (`registry.CATALOG_HINTS`); one
+    with neither stays a line."""
+    always = defined_tools(toolset, size) | {GET_DYNAMIC_TOOLS, CALL_DYNAMIC_TOOL}
     by_namespace: dict[str, list[str]] = {}
     for name in sorted(names - always):
         if facts.connected_tools is not None and name not in facts.connected_tools:
@@ -400,7 +403,7 @@ def tool_catalog(names: frozenset[str], facts: ChatFacts, toolset: str = "chat")
             by_namespace.setdefault(namespace, []).append(name)
     order = ["atlas", *sorted(NAMESPACES - {"atlas"})]
     lines = [
-        _namespace(namespace, by_namespace[namespace])
+        _namespace(namespace, by_namespace[namespace], hints=size == "full")
         for namespace in order
         if namespace in by_namespace
     ]
@@ -414,10 +417,11 @@ def tool_catalog(names: frozenset[str], facts: ChatFacts, toolset: str = "chat")
     )
 
 
-def _namespace(namespace: str, tools: list[str]) -> str:
+def _namespace(namespace: str, tools: list[str], *, hints: bool) -> str:
     opening = f'<namespace id="{namespace}" tools="{",".join(tools)}"'
     said = [ATLAS_TOOLS_FIRST] if namespace == "atlas" else []
-    said += [f"- {tool}: {CATALOG_HINTS[tool]}" for tool in tools if tool in CATALOG_HINTS]
+    if hints:
+        said += [f"- {tool}: {CATALOG_HINTS[tool]}" for tool in tools if tool in CATALOG_HINTS]
     return "\n".join([f"{opening}>", *said, "</namespace>"]) if said else f"{opening}/>"
 
 

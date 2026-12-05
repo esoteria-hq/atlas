@@ -522,7 +522,7 @@ describe("Settings › Model", () => {
           "Where your model server answers: Ollama, LM Studio, llama.cpp or vLLM, on this Mac or another on your network.",
         ),
       ).toBeVisible();
-      expect(form.getByRole("combobox", { name: "Model" })).toHaveValue("qwen3:8b");
+      expect(form.getByRole("combobox", { name: "Model" })).toHaveValue("qwen3:4b");
       expect(
         form.getByText("One your server has that can call tools. Atlas tries it before saving."),
       ).toBeVisible();
@@ -609,7 +609,7 @@ describe("Settings › Model", () => {
 
     it("says plainly when the server has no such model, the command set as code, and keeps nothing", async () => {
       const engine = new FakeEngine();
-      engine.modelKey.servers.set("http://localhost:11434", ["qwen3:4b"]);
+      engine.modelKey.servers.set("http://localhost:11434", ["llama3.1:8b"]);
       const { user, section } = await openModel(engine);
       const form = within(await section.findByRole("form", { name: "Your own key" }));
       await user.selectOptions(form.getByRole("combobox", { name: "Provider" }), "My own model");
@@ -619,9 +619,9 @@ describe("Settings › Model", () => {
 
       const alert = await form.findByRole("alert");
       expect(alert).toHaveTextContent(
-        "Your model server has no model named qwen3:8b. It has qwen3:4b.",
+        "Your model server has no model named qwen3:4b. It has llama3.1:8b.",
       );
-      expect(alert.querySelector("code")?.textContent).toBe("ollama pull qwen3:8b");
+      expect(alert.querySelector("code")?.textContent).toBe("ollama pull qwen3:4b");
       expect(engine.modelKey.saved).toBeNull();
       expect(section.getByText("Atlas's AI")).toBeInTheDocument();
     });

@@ -479,7 +479,7 @@ describe("Which AI should Atlas use?", () => {
 
   it("Set it up on My own model opens the key form on it, and a saved model server goes on", async () => {
     const { user, engine } = await openedOnThisMac();
-    engine.modelKey.servers.set("http://localhost:11434", ["qwen3:8b"]);
+    engine.modelKey.servers.set("http://localhost:11434", ["qwen3:4b"]);
 
     await user.click(within(rowOf("My own model")).getByRole("button", { name: "Set it up" }));
     expect(screen.getByRole("combobox", { name: "Provider" })).toHaveDisplayValue("My own model");

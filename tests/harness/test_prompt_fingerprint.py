@@ -28,6 +28,8 @@ STATE_ONLY: dict[str, str] = {
     "atlas.config": "config.yaml's settings and the key file",
     # Its switches are part of the prompt version itself (`prompt.prompt_version`).
     "atlas.config_coding_agents": "config.yaml's switches for the user's own coding agents",
+    # The slim prompt is part of the prompt version itself (`prompt.prompt_version`).
+    "atlas.model_providers": "which prompt the user's chat reads on their own model's provider",
     "atlas.paths": "where the profile's files are",
     "atlas.browsing_place": "where config.yaml says Atlas browses",
     "atlas.config_profile": "whether a gateway serves the profile, or it is self-hosted",
