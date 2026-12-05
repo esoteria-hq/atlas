@@ -3,7 +3,8 @@
 Onboarding, its permissions, Let Atlas back in, Welcome to Atlas and a Mac's first launch. Moved from `desktop/AGENTS.md`.
 
 - Onboarding (`app/onboarding/`, `docs/adr/2026-11-05-onboarding-connects-nothing.md`): signing
-  in to Atlas asks Google or Microsoft only who the user is, and onboarding connects nothing: the
+  in to Atlas asks Google or Microsoft only who the user is, and onboarding connects nothing but,
+  on a Self-hosted Atlas, the mail it offers (below): the
   mail, like every app, is connected from Connectors (Home offers the account the user signed in with, or Connect email opens it), where a first
   Google or Microsoft connection signs in as the email the user signed in with (`lib/login-hint.ts`,
   `login_hint`) and Google's sheet says how to pass its unverified-app warning. Until this computer
@@ -49,7 +50,7 @@ Onboarding, its permissions, Let Atlas back in, Welcome to Atlas and a Mac's fir
   foot saying Atlas is being set up (`useReachChanges`): the permissions need no server. Open
   Atlas pressed before Atlas is built waits on the Plan's screen, then Home; a computer that has
   finished, and the website, wait on the Plan's screen. A computer never signed in opens on Welcome to Atlas
-  (`SignedOut.tsx`): the orb, one line on what Atlas is, Continue with Google as the ink key over
+  (`SignedOut.tsx`): where Atlas can't run on this computer, the orb, one line on what Atlas is, Continue with Google as the ink key over
   Continue with Microsoft, and a line saying signing in connects nothing, the browser going
   straight to that provider (`signIn.start(provider)`, `provider=` on `/desktop/authorize`). `landing.ts` decides where the window belongs, at launch and after Signed out. Main reads and
   asks through `main/grants.ts` over the system's ports (`systemGrantPorts` in `permissions.ts`),
@@ -61,23 +62,33 @@ Onboarding, its permissions, Let Atlas back in, Welcome to Atlas and a Mac's fir
 - A Mac's first launch (`app/first-launch/`, `main/self-hosting/`,
   `docs/adr/2026-11-30-the-mac-apps-first-launch-sets-up-a-self-hosted-atlas.md`,
   `docs/adr/2026-12-03-a-macs-first-launch-sets-atlas-up-on-that-mac.md`,
-  `docs/adr/2026-12-03-a-windows-pcs-first-launch-sets-atlas-up-on-that-pc.md`): where Atlas can
-  run on this computer (`runsHere`, a Mac, Linux or Windows), Welcome adds Run on this Mac (PC on
-  Windows, `computerWord`), and it and a sign-in (kept apart from `client.json`,
-  `esoteria-sign-in.ts`) both run the app's copy of `scripts/install.sh` (`installer.ts`; the
+  `docs/adr/2026-12-03-a-windows-pcs-first-launch-sets-atlas-up-on-that-pc.md`,
+  `docs/adr/2026-12-05-welcome-has-one-key-and-onboarding-offers-the-mail.md`): where Atlas can
+  run on this computer (`runsHere`, a Mac, Linux or Windows), Welcome has one key, Get started,
+  and no sign-in (its lines say Atlas runs on your Mac, PC or this computer, `computerWord`); it
+  runs the app's copy of `scripts/install.sh` (`installer.ts`; the
   app's resources once packaged, the repository's in development, `ATLAS_INSTALL_FROM` naming the
   code's folder in an unpackaged run; on Windows `install.ps1` under Windows PowerShell, carried
   in main's bundle and written to the app's folder before each run) and Setting up
   Atlas on this Mac (`SettingUpHere.tsx`) follows its step lines as a checklist (`set-up-words.ts`),
   says each exit code in plain words with Try again, and shows Next, which opens Atlas again.
+  Under its keys, Welcome's quiet link "Atlas already runs on another computer? Connect to it"
+  opens Connect to Atlas on another computer (`app/where-atlas-runs/ConnectElsewhere.tsx`), the
+  connect code's box Settings › Where Atlas runs shows too; a code it takes opens Atlas again on
+  that Atlas, with nothing set up here.
   On Linux these screens and updating Atlas say "this computer" where a Mac says "this Mac"
   (`computerWord`, `lib/platform.ts`). Onboarding then shows Which AI should Atlas use?
   (`ChooseAi.tsx`) while the engine says `needs-key`, its rows the two plans, An AI key (the
   providers but the user's own model server) and My own model, whose Set it up opens the same key
   form on My own model; a plan whose program is missing or signed out goes through
   `PlanSetUp.tsx`, which installs the pinned Claude Code or Codex (`plan-installs.ts`) and starts
-  its own sign-in (`plan-programs.ts`). Tests: `tests/renderer/first-launch.test.tsx`,
-  `tests/main/self-hosting-*.test.ts`, `tests/main/esoteria-sign-in.test.ts`.
+  its own sign-in (`plan-programs.ts`). Once the engine has an AI, Connect your mail and calendar
+  (`ConnectMailAndCalendar.tsx`) shows where the engine signs in to Google or Microsoft through
+  Esoteria's built-in desktop app: a row each, whose Connect is a chat's Connect card's sign-in
+  (`useSignInHere`), Connected with the account once it lands, and Not now and Next, which both go
+  on and keep nothing. `steps.ts` reads which screen is due from the engine (`onboardingStep`).
+  Tests: `tests/renderer/first-launch.test.tsx`, `tests/renderer/onboarding-mail.test.tsx`,
+  `tests/main/self-hosting-*.test.ts`.
 - Updating Atlas on this Mac after the app updated itself (`engine-update.ts`,
   `docs/adr/2026-12-01-an-updated-mac-app-updates-the-self-hosted-atlas-it-runs-on.md`): as main
   starts, an engine the installer set up (`installedHere`) that answers a version older than the

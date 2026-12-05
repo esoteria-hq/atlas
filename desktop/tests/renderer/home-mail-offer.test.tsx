@@ -2,7 +2,7 @@
 // signed in to Atlas with, offered filled in (its email, and the mail and calendar one sign-in
 // brings), one key that starts that sign-in right there with the email as its login hint, and Not
 // now, which folds the offer to the single Connect email key on this computer. Onboarding itself
-// still connects nothing (docs/adr/2026-11-05-onboarding-connects-nothing.md).
+// connects nothing here, on Esoteria's server (docs/adr/2026-11-05-onboarding-connects-nothing.md).
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { AccountProvider } from "../../src/contract/generated";

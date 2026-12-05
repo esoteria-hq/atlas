@@ -198,3 +198,23 @@ def test_a_start_that_went_well_or_left_no_log_has_nothing_to_tell(tmp_path: Pat
     log.write_text("[main] the device line started\nDevTools listening on ws://127.0.0.1:1\n")
     assert failed_starts(log) == []
     assert failed_starts(tmp_path / "none.log") == []
+
+
+def test_a_first_launch_runs_evidence_reaches_the_shared_folder_too(tmp_path: Path) -> None:
+    first_launch = (ROOT / ".claude/skills/verify-atlas/first-launch.mjs").as_uri()
+    node(f"""
+import assert from 'node:assert/strict';
+import {{ upFirstLaunch }} from {first_launch!r};
+process.env.ATLAS_VERIFY_SHARED = '/verify-shared';
+const folders = [];
+const run = {{
+  fail: (words) => {{ throw new Error(words); }},
+  runFolders: (dir, shared) => folders.push([dir, shared]),
+  build: async () => undefined,
+  writeState: () => undefined,
+  startDesktop: async (state) => {{ state.cdpPort = 1; }},
+  latest: {str(tmp_path / "latest")!r},
+}};
+await upFirstLaunch({{ id: 'r1', dir: {str(tmp_path / "r1")!r}, flags: {{}}, run }});
+assert.deepEqual(folders, [[{str(tmp_path / "r1")!r}, '/verify-shared']]);
+""")

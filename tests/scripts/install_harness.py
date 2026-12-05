@@ -69,6 +69,12 @@ cp "$FAKES/atlas-engine" .venv/bin/atlas
 [ "$1" = serve ] && echo "engine $$ ${ATLAS_VAULT_KEY:-} $*" >> "$SERVED" && exec sleep 600
 # `atlas model` says what RUNS_ON holds: the line for a profile already on a model that works.
 [ "$1" = model ] && [ -n "${RUNS_ON:-}" ] && echo "$RUNS_ON"
+# `atlas connect --address A` prints a code naming A, or with NO_CONNECT_CODE refuses as where the
+# app here connects to no Atlas on this computer.
+if [ "$1" = connect ]; then
+  [ -n "${NO_CONNECT_CODE:-}" ] && { echo "atlas connect: Atlas isn't set up here" >&2; exit 1; }
+  printf 'The connect code of Atlas on this computer.\\n\\natlas1_secret-for-%s\\n' "$3"
+fi
 if [ "$1" = setup ]; then
   printf '{"server_url": "%s", "token": "made-by-setup", "self_hosted": true}' "$3" \\
     > "$ATLAS_HOME/client.json"

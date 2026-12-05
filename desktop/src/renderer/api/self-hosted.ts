@@ -4,6 +4,7 @@
 // wait for the answer before it chooses its first screen. And what the copy calls the computer
 // that engine runs on: this Mac when it answers on this computer's own address.
 import { queryOptions, useQuery } from "@tanstack/react-query";
+import { onThisComputer } from "../../shared/where-atlas-runs";
 import { deviceWord } from "../lib/platform";
 
 export const selfHostedQuery = () =>
@@ -16,14 +17,12 @@ export function useSelfHosted(): boolean {
   return useQuery(selfHostedQuery()).data ?? false;
 }
 
-const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
-
 const engineHereQuery = () =>
   queryOptions({
     queryKey: ["engine-here"],
     queryFn: async () => {
       const serverUrl = (await window.atlas.connection())?.serverUrl;
-      return serverUrl !== undefined && LOOPBACK.has(new URL(serverUrl).hostname);
+      return serverUrl !== undefined && onThisComputer(serverUrl);
     },
   });
 

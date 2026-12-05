@@ -156,10 +156,10 @@
       "what": "~/.atlas: the server and this computer's token."
     },
     {
-      "key": "esoteria-sign-in.json",
+      "key": "client-here.json",
       "in": "file",
-      "owner": "src/main/self-hosting/esoteria-sign-in.ts",
-      "what": "~/.atlas: an Esoteria sign-in's key kept apart from client.json, until the user chooses where Atlas works, or beside a Self-hosted Atlas."
+      "owner": "src/main/connection.ts",
+      "what": "~/.atlas: this computer's own client.json, set aside while the app uses Atlas on another computer."
     },
     {
       "key": "device.json",

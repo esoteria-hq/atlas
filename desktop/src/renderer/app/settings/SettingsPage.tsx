@@ -1,6 +1,7 @@
 // Settings (old Atlas apps/desktop/src/renderer/views/atlas/SettingsScreen.tsx, SettingsFrame.tsx):
 // the list of sections on the left (Account, Auto-review, What Atlas brings you, Voice and keys,
-// Billing, Invite, Model, Vault, Privacy, This Mac on a Mac, then Updates behind a line) and one
+// Billing, Invite, Model, Vault, Privacy, This Mac on a Mac, Where Atlas runs, then Updates behind
+// a line) and one
 // section at a time beside it in one column, its own title level with Settings', then its groups.
 // Every section is a link
 // (`settings` with its `tab`); a link with no tab, or one the window doesn't show, opens the first.
@@ -27,6 +28,7 @@ import { ReachTab } from "./ReachTab";
 import { type SettingsTab, shownTabs, TABS } from "./settings-parts";
 import { UpdatesTab } from "./UpdatesTab";
 import { VaultTab } from "./VaultTab";
+import { WhereAtlasRunsTab } from "./WhereAtlasRunsTab";
 
 /** Each section's page. */
 const PAGES: Readonly<Record<SettingsTab, () => ReactNode>> = {
@@ -40,6 +42,7 @@ const PAGES: Readonly<Record<SettingsTab, () => ReactNode>> = {
   vault: () => <VaultTab />,
   permissions: () => <PermissionsTab />,
   privacy: () => <PrivacyTab />,
+  where: () => <WhereAtlasRunsTab />,
   updates: () => <UpdatesTab />,
 };
 

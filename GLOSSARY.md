@@ -161,13 +161,17 @@ _Avoid_: proxy, router
 Atlas a user runs on their own computer (a Mac mini) with no Gateway in front: the desktop app connects to it with no Esoteria sign-in, and leaves out what only the Gateway backs (Billing, Invite, Tell us, Sign out). The app sets one up at its first launch on a Mac or Windows PC.
 _Avoid_: local mode, open-source mode, dev server
 
-**First launch**:
-The app's first opening on a Mac, Windows PC or Linux computer never set up: Welcome to Atlas, where the user signs in with Esoteria or presses Run on this Mac (Run on this PC, or Run on this computer on Linux). Either runs the installer (Setting up Atlas on this Mac, PC or computer) and opens Atlas again on the engine it set up, whose onboarding asks which AI Atlas uses first.
-_Avoid_: setup wizard, first run
+**Connect code**:
+One line, `atlas1_…`, that `atlas connect` prints on the computer a Self-hosted Atlas runs on: that Atlas's address and the key to it. Pasted in another computer's app (Settings › Where Atlas runs, or Welcome's Connect to it), it points that app at this Atlas once the app has checked it answers. A secret: whoever has it reaches the user's Atlas.
+_Avoid_: pairing code, invite code, token
 
-**Esoteria sign-in**:
-An Account's key a first launch keeps on the computer apart from its connection (`esoteria-sign-in.json`), beside the Self-hosted Atlas, whose connection it never replaces. It says who the user is and connects nothing yet.
-_Avoid_: account token, login file
+**Where Atlas runs**:
+The computer whose engine the app connects to, where the user's chats, what Atlas knows and their connections live: this computer (This Mac, This PC, This computer), another computer the user owns, or Esoteria's server. Settings › Where Atlas runs shows it and switches it by a Connect code or Use this Mac; switching moves no data.
+_Avoid_: gateway, backend, remote mode
+
+**First launch**:
+The app's first opening on a Mac, Windows PC or Linux computer never set up: Welcome to Atlas, whose one key, Get started, runs the installer (Setting up Atlas on this Mac, PC or computer) and opens Atlas again on the engine it set up, whose onboarding asks which AI Atlas uses, then offers to connect the mail and calendar.
+_Avoid_: setup wizard, first run
 
 **Admin**:
 An Esoteria person who can log into the server; the only people besides the user who can read a user's profile.

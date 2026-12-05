@@ -7,14 +7,17 @@
 // shows while a just-paid Atlas is still being set up, since the permissions are this computer's
 // alone: the foot says so, and Open Atlas then waits on the Plan's screen. Finishing is remembered
 // on this computer (main starts Dictate then) and lands on Home with a word on how to start. On a
-// Self-hosted Atlas with no AI yet (the engine's `needs-key`, as at a first launch that set Atlas
-// up here), Which AI should Atlas use? comes first, until the engine says it has one.
+// Self-hosted Atlas, Which AI should Atlas use? comes first while the engine has no AI (`needs-key`,
+// as at a first launch that set Atlas up here), then Connect your mail and calendar where the
+// engine signs in to Google or Microsoft at one press (`steps.ts`).
 import { useStore } from "@nanostores/react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useEngine } from "../../api/engine-context";
+import { connectorsQuery } from "../../api/connectors";
 import { modelKeyQuery } from "../../api/model-key";
 import { selfHostedQuery } from "../../api/self-hosted";
+import { useSources } from "../../api/sources";
 import { ChooseAi } from "../first-launch";
 import { Orb } from "../../components/orb/Orb";
 import { TakeoverFoot, TakeoverFrame } from "../../components/takeover";
@@ -25,8 +28,10 @@ import { useNavigator } from "../../store/nav";
 import { useReach } from "../../store/reach";
 import { isPlanVerdict } from "../../../shared/sign-in-verdict";
 import { useScreenMeta } from "../shell/screen-meta";
+import { ConnectMailAndCalendar } from "./ConnectMailAndCalendar";
 import { GrantRows, useGrantChecklist } from "./GrantChecklist";
 import { type GrantRow, neededProgress, onboardingRows, readyToGoOn } from "./grant-rows";
+import { onboardingStep } from "./steps";
 import { after } from "../../lib/timers";
 
 /** Lets the welcome toast land after Home has drawn. */
@@ -80,18 +85,46 @@ export function Onboarding() {
   return <OnThisComputer onFinish={finish} finishing={finishing} unfinished={unfinished} />;
 }
 
-/** Onboarding on this computer: Which AI first on a Self-hosted Atlas whose engine has none,
- * then Let Atlas in, or on Linux, which has no permission to ask for, straight on to Home. Blank
- * while either answer is coming, so neither screen flashes first. */
+/** Onboarding on this computer, the screen `onboardingStep` says is due: on a Self-hosted Atlas,
+ * Which AI while its engine has none, then Connect your mail and calendar; then Let Atlas in, or on
+ * Linux, which has no permission to ask for, straight on to Home. Blank while an answer it waits on
+ * is coming, so no screen flashes first. */
 function OnThisComputer(props: Parameters<typeof LetAtlasIn>[0]) {
   const engine = useEngine();
+  const sources = useSources();
+  const [pastMail, setPastMail] = useState(false);
   const selfHosted = useQuery(selfHostedQuery());
   const model = useQuery({ ...modelKeyQuery(engine), enabled: selfHosted.data === true });
-  if (selfHosted.isPending || (selfHosted.data === true && model.isPending))
-    return <TakeoverFrame center>{null}</TakeoverFrame>;
-  if (model.data?.use === "needs-key") return <ChooseAi model={model.data} />;
-  if (onLinux()) return <NothingToAsk onFinish={props.onFinish} unfinished={props.unfinished} />;
-  return <LetAtlasIn {...props} />;
+  const hasAi = !!model.data && model.data.use !== "needs-key";
+  const asksMail = hasAi && !pastMail;
+  const connectors = useQuery({ ...connectorsQuery(sources), enabled: asksMail });
+  const step = onboardingStep({
+    selfHosted: selfHosted.isPending ? undefined : selfHosted.data === true,
+    model: model.isPending ? undefined : (model.data ?? null),
+    // A query never started stays pending, so one onboarding doesn't need reads as failed.
+    connectors: !asksMail
+      ? null
+      : connectors.isPending
+        ? undefined
+        : (connectors.data?.connectors ?? null),
+    pastMail,
+  });
+  switch (step.kind) {
+    case "reading":
+      return <TakeoverFrame center>{null}</TakeoverFrame>;
+    case "choose-ai":
+      return <ChooseAi model={step.model} />;
+    case "connect-mail":
+      return <ConnectMailAndCalendar offers={step.offers} onNext={() => setPastMail(true)} />;
+    case "permissions":
+      if (onLinux())
+        return <NothingToAsk onFinish={props.onFinish} unfinished={props.unfinished} />;
+      return <LetAtlasIn {...props} />;
+    default: {
+      const _exhaustive: never = step;
+      return _exhaustive;
+    }
+  }
 }
 
 /** The website and Linux: nothing to ask, so straight on to Home; if that fails, why, and Open

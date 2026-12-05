@@ -6,7 +6,7 @@
 #
 #   docker run -d --name atlas --restart unless-stopped --cap-add=SYS_ADMIN --stop-timeout 120 \
 #     -p 127.0.0.1:8700:8700 -v atlas-data:/data ghcr.io/esoteria-hq/atlas
-#   docker exec atlas atlas-connect
+#   docker exec atlas atlas connect
 
 FROM ghcr.io/astral-sh/uv:0.11.2@sha256:c4f5de312ee66d46810635ffc5df34a1973ba753e7241ce3a08ef979ddd7bea5 AS uv
 
@@ -51,8 +51,7 @@ RUN apt-get update \
     && chmod 700 /data /documents
 COPY --from=build /opt/atlas /opt/atlas
 RUN ln -s /opt/atlas/cloud_computer/.venv/bin/cloud-computer /usr/local/bin/cloud-computer \
-    && ln -s /opt/atlas/scripts/docker/start.sh /usr/local/bin/atlas-start \
-    && ln -s /opt/atlas/scripts/docker/connect.sh /usr/local/bin/atlas-connect
+    && ln -s /opt/atlas/scripts/docker/start.sh /usr/local/bin/atlas-start
 # HOME is the volume too, so a Claude Code or Codex the user installs (~/.local/bin) and its sign-in
 # stay with their data. The user's documents are a mount of their own at /documents: a mount inside
 # the volume makes Docker create the folders above it as root, which Atlas's user can't write.
