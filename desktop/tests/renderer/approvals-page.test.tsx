@@ -493,6 +493,22 @@ describe("a card with the user's edits in it", () => {
     expect(engine.editing).toHaveLength(said);
     vi.useRealTimers();
   });
+
+  it("renews its hold more than once before the hold the engine answered could lapse", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { engine } = await openApprovals();
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const email = await openCard(user, EMAIL.summary);
+    await user.type(within(email).getByRole("textbox", { name: "Body" }), "!");
+    await waitFor(() => expect(engine.editing).toHaveLength(1));
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(engine.editingHoldSeconds * 1000 - 1_000);
+    });
+
+    expect(engine.editing.filter((said) => said.editing).length).toBeGreaterThanOrEqual(3);
+    vi.useRealTimers();
+  });
 });
 
 describe("a spoken yes while the rep edits", () => {
