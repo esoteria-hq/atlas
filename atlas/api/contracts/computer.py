@@ -155,10 +155,13 @@ class ScreenEndingsParams(BaseModel):
     session_id: str
 
 
+type ScreenStepEnding = Literal["done", "skipped", "closed"]
+
+
 class ScreenEnding(BaseModel):
     model_config = ConfigDict(extra="forbid")
     ask: str
-    ending: Literal["done", "skipped", "closed"]
+    ending: ScreenStepEnding
 
 
 class ScreenEndingsResult(BaseModel):
@@ -177,6 +180,9 @@ class ScreenStateParams(BaseModel):
     session_id: str
 
 
+type ScreenHolder = Literal["atlas", "rep"]
+
+
 class ScreenStateResult(BaseModel):
     """A chat's Screen now, for a window that opens the chat again or reconnects.
 
@@ -192,7 +198,7 @@ class ScreenStateResult(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     computer: ComputerUpdatePayload | None
-    holder: Literal["atlas", "rep"]
+    holder: ScreenHolder
     task_id: str | None
     card_waiting: bool
     ask: str | None
@@ -204,7 +210,7 @@ class ScreenControlResult(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    holder: Literal["atlas", "rep"]
+    holder: ScreenHolder
     message_id: int | None = None
     task_id: str | None = None
     continuation: ScreenContinuation = "not_requested"

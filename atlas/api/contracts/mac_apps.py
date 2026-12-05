@@ -238,6 +238,9 @@ class AppsMoveParams(AppTargetParams):
     y: CanvasY | None = None
 
 
+type ScrollDirection = Literal["up", "down", "left", "right"]
+
+
 class AppsScrollParams(AppTargetParams):
     """`amount` steps (3 when null), each a tenth of the scroll area's visible size."""
 
@@ -246,7 +249,7 @@ class AppsScrollParams(AppTargetParams):
     snapshot: str | None = None
     x: CanvasX | None = None
     y: CanvasY | None = None
-    direction: Literal["up", "down", "left", "right"]
+    direction: ScrollDirection
     amount: Annotated[int, Field(ge=1, le=50)] | None = None
 
 

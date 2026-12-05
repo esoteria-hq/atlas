@@ -75,8 +75,11 @@ class CalendarListParams(Wire):
         return self
 
 
+type CalendarState = Literal["connected", "off"]
+
+
 class CalendarListResult(Wire):
-    calendar: Literal["connected", "off"]
+    calendar: CalendarState
     connection_id: str | None = None
     accounts: list[CalendarAccount]
     meetings: list[Meeting]
@@ -194,6 +197,9 @@ class TimeSpan(Wire):
         return self
 
 
+type RecordingEndedBy = Literal["schedule", "quit", "external"]
+
+
 class RecordingRegisterParams(Wire):
     recording_id: UUID
     meeting_id: str | None = Field(default=None, max_length=100)
@@ -204,7 +210,7 @@ class RecordingRegisterParams(Wire):
     speakers: list[SpeakerTurn] = Field(
         default_factory=lambda: list[SpeakerTurn](), max_length=200000
     )
-    ended_by: Literal["schedule", "quit", "external"] | None = None
+    ended_by: RecordingEndedBy | None = None
     capture_loss_ms: int = Field(default=0, ge=0)
     stalled_ms: int = Field(default=0, ge=0)
     mic_silent: bool = False
@@ -219,13 +225,18 @@ class RecordingRegisterParams(Wire):
         return self
 
 
+type WhosePromise = Literal["user", "theirs", "unclear"]
+type PromiseDoer = Literal["atlas", "you"]
+type PromiseFiled = Literal["pending", "waiting", "done", "failed"]
+
+
 class MeetingPromise(Wire):
     """Something promised in the meeting, with the transcript's words it was said in."""
 
     # Its place among the write-up's promises, which an answer about it names.
     index: int
     # The user's own, someone else's, or no one's for sure.
-    whose: Literal["user", "theirs", "unclear"]
+    whose: WhosePromise
     # The other side of it as the write-up names them: whom the rep promised, or who promised.
     who: str
     task: str
@@ -235,13 +246,16 @@ class MeetingPromise(Wire):
     # A YYYY-MM-DD day, or the words it was said in ("next week").
     due: str | None
     # For the rep's own: Atlas can do it when asked, or only the rep can.
-    doer: Literal["atlas", "you"] | None
+    doer: PromiseDoer | None
     # What Atlas needs from the rep before it can.
     needs: str | None
     # Asked of Atlas (Tell Atlas), and where it stands (`promise_states`): Atlas on it, waiting on
     # the user (a card or question in its chat, or the chat ended with nothing done), done once
     # something of it went out or was made, or failed or stopped with nothing done.
-    filed: Literal["pending", "waiting", "done", "failed"] | None = None
+    filed: PromiseFiled | None = None
+
+
+type RiskBasis = Literal["said", "inferred"]
 
 
 class MeetingRisk(Wire):
@@ -250,14 +264,17 @@ class MeetingRisk(Wire):
     text: str
     # "said": someone in the meeting raised it, in the transcript's words (quote); "inferred":
     # Atlas's own reading of the transcript (no quote).
-    basis: Literal["said", "inferred"]
+    basis: RiskBasis
     quote: str | None
+
+
+type UnbackedSection = Literal["decisions", "actions"]
 
 
 class UnbackedLine(Wire):
     """A line of the write-up the transcript doesn't back, taken out of its parts."""
 
-    section: Literal["decisions", "actions"]
+    section: UnbackedSection
     line: str
 
 
@@ -283,16 +300,19 @@ class WriteUpParts(Wire):
     moments: list[str] | None = None
 
 
+type RecordingState = Literal["pending", "transcribing", "ready", "failed"]
+
+
 class Recording(Wire):
     id: str
     meeting_id: str
     title: str
     started_at: datetime
     ended_at: datetime
-    state: Literal["pending", "transcribing", "ready", "failed"]
+    state: RecordingState
     problem: str | None = None
     turns: list[TranscriptTurn]
-    ended_by: Literal["schedule", "quit", "external"] | None = None
+    ended_by: RecordingEndedBy | None = None
     capture_loss_ms: int = 0
     stalled_ms: int = 0
     mic_silent: bool = False

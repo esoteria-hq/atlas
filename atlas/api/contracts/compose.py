@@ -106,6 +106,20 @@ class ComposeAppActParams(BaseModel):
         return self
 
 
+type ComposeVerb = Literal[
+    "approve",
+    "confirm",
+    "cancel",
+    "not_now",
+    "dismiss",
+    "revise",
+    "next",
+    "value",
+    "phrase",
+    "none",
+]
+
+
 class ComposeAppActResult(BaseModel):
     """What the words ask: phrases showing, a verb on the lit card, or none.
 
@@ -115,18 +129,7 @@ class ComposeAppActResult(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    verb: Literal[
-        "approve",
-        "confirm",
-        "cancel",
-        "not_now",
-        "dismiss",
-        "revise",
-        "next",
-        "value",
-        "phrase",
-        "none",
-    ]
+    verb: ComposeVerb
     # phrase: the ids of the phrases the words fit, from those sent; empty otherwise.
     phrase_ids: list[str]
     # revise: the change, in the rep's words; null otherwise.

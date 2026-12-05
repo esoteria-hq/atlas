@@ -18,11 +18,15 @@ class MetaChallenge(BaseModel):
     challenge: str = Field(alias="hub.challenge", min_length=1, max_length=256)
 
 
+type MessagingProvider = Literal["twilio", "whatsapp_business"]
+type CallbackDirection = Literal["inbound", "status"]
+
+
 class MessagingCallbackEvent(BaseModel):
     model_config = ConfigDict(extra="forbid", populate_by_name=True, allow_inf_nan=False)
-    provider: Literal["twilio", "whatsapp_business"]
+    provider: MessagingProvider
     message_id: str = Field(min_length=1, max_length=512)
-    direction: Literal["inbound", "status"]
+    direction: CallbackDirection
     status: str = Field(min_length=1, max_length=64)
     sender: str = Field(alias="from", default="", max_length=128)
     recipient: str = Field(alias="to", default="", max_length=128)

@@ -28,12 +28,15 @@ type ArtifactDriveProblem = Literal[
 ]
 
 
+type VerificationResult = Literal["passed", "failed", "unavailable", "not_applicable"]
+
+
 class ArtifactVerification(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    structure: Literal["passed", "failed", "unavailable", "not_applicable"]
-    content: Literal["passed", "failed", "unavailable", "not_applicable"]
-    layout: Literal["passed", "failed", "unavailable", "not_applicable"]
-    calculation: Literal["passed", "failed", "unavailable", "not_applicable"]
+    structure: VerificationResult
+    content: VerificationResult
+    layout: VerificationResult
+    calculation: VerificationResult
     pages: int
     warnings: list[str]
 
@@ -184,9 +187,12 @@ class DrivePlaceView(BaseModel):
     url: str
 
 
+type DriveSaveRefusal = Literal["no_drive", "file_missing", "place_failed"]
+
+
 class ArtifactDriveResult(BaseModel):
     """A published file saved to the rep's Drive or OneDrive: where it is, or why it isn't."""
 
     model_config = ConfigDict(extra="forbid")
     place: DrivePlaceView | None = None
-    refused: Literal["no_drive", "file_missing", "place_failed"] | None = None
+    refused: DriveSaveRefusal | None = None

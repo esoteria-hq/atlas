@@ -16,11 +16,14 @@ class WriteUpTellParams(Keyed, RecordingParams):
     answer: str = Field(min_length=1, max_length=4000)
 
 
+type WriteUpTellStatus = Literal["filed", "busy"]
+
+
 class WriteUpTellResult(Wire):
     """`filed`: Atlas runs it as a task in a chat of its own (the same task when it already was);
     `busy`: Atlas's task queue is full, so nothing was filed."""
 
-    status: Literal["filed", "busy"]
+    status: WriteUpTellStatus
     session_id: str | None = None
     task_id: str | None = None
 

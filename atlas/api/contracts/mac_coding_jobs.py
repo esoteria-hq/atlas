@@ -13,6 +13,7 @@ from typing import Annotated, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
+from atlas.api.contracts.coding_jobs import CodingJobRole
 from atlas.api.contracts.project_folders import LONGEST_BRANCH, LONGEST_PATH
 
 # Who does the coding: Atlas's coding agent (OpenCode, which the desktop installs on first use) or
@@ -213,7 +214,7 @@ class CodingTranscriptEntry(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    role: Literal["user", "assistant"]
+    role: CodingJobRole
     text: str
     tools: list[CodingToolStep] = Field(default_factory=list[CodingToolStep])
 
@@ -250,6 +251,9 @@ class CodingChangesOnTheMac(BaseModel):
     files: int
 
 
+type MacCodingArtifactKind = Literal["image", "video"]
+
+
 class CodingArtifactOnTheMac(BaseModel):
     """A screenshot or recording the job's coding agent saved in its repository's
     `atlas-artifacts/`: where it is on the Mac (`~/…`), an image or a video, and its size."""
@@ -257,7 +261,7 @@ class CodingArtifactOnTheMac(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     path: str
-    kind: Literal["image", "video"]
+    kind: MacCodingArtifactKind
     bytes: int
 
 

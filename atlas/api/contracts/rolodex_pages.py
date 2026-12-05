@@ -236,10 +236,13 @@ class PageOwed(BaseModel):
     lapsed: bool
 
 
+type WhoseMove = Literal["user", "them", "none"]
+
+
 class PageStanding(BaseModel):
     model_config = ConfigDict(extra="forbid")
     # Whose move it is: the user's, theirs, or nobody's (where things simply stand).
-    move: Literal["user", "them", "none"]
+    move: WhoseMove
     text: str
 
 
