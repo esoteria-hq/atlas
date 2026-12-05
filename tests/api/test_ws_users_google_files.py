@@ -11,6 +11,9 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from atlas import paths
+from atlas.harness import routine_reading
+from atlas.integrations import google_catalogue
 from atlas.integrations.google import GOOGLE_SCOPES
 from atlas.tools.registry import definitions
 from tests.api.action_decisions import commit
@@ -207,10 +210,32 @@ def test_the_users_own_google_doc_is_refused_as_an_attachment_before_any_card(
     assert fake_google.sent(USER) == []
 
 
-def test_the_model_is_told_drive_shows_atlas_only_the_files_it_made() -> None:
-    tools = {tool["name"]: tool for tool in definitions("chat")}
-    search = tools["SearchConnectedFiles"]["description"]
-    read_one = tools["ReadConnectedFile"]["description"]
+# Every account sees one of these texts, an account that granted all of Drive earlier among them,
+# so each says what is true of both; a search's results and a refusal say which this account is.
+MAY_SEE_ONLY = "Atlas may see only the files it made"
 
-    assert "the files Atlas made in their Google Drive (Google shows Atlas no others)" in search
-    assert "any Google Doc, Sheet or Slides file by its link or id" in read_one
+
+def test_what_every_account_is_told_of_drive_is_true_of_one_that_sees_all_of_it(
+    rpc: Rpc,
+) -> None:
+    tools = {tool["name"]: tool["description"] for tool in definitions("chat")}
+    [google] = [
+        entry for entry in rpc.call("source.list")["catalogue"] if entry["provider"] == "google"
+    ]
+    [drive] = [product for product in google["details"] if product["product"] == "Drive"]
+    told = {
+        "search": tools["SearchConnectedFiles"],
+        "read": tools["ReadConnectedFile"],
+        "catalogue": google_catalogue.NOTES["drive"],
+        "skill": (paths.bundled_skills_dir() / "using-google/references/workflows.md").read_text(),
+        "routine": routine_reading.INSTRUCTIONS,
+        "user": " ".join([*drive["events"], *drive["grants"]]),
+    }
+
+    assert {where: MAY_SEE_ONLY in text for where, text in told.items()} == dict.fromkeys(
+        told, True
+    )
+    assert "any Google Doc, Sheet or Slides file by its link or id" in told["read"]
+    assert google_catalogue.COMMENT_REFUSAL.startswith(
+        "Atlas can't comment in this document: it comments only on the files it made."
+    )
