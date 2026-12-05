@@ -142,17 +142,19 @@ def frozen(
     """The session's frozen prompt and pinned tools, made on its first run (a session stored
     before any ran, such as a chat Atlas started to say something in, is made so too). The prompt
     is built again, for the session's own start date, when the version of the main instructions
-    stored with the session isn't `prompt_version()` (the instructions' fingerprint and the token
-    trials switched on) or `model` isn't the one it was frozen for: its skill list is held to a
-    share of that model's context window. A rebuilt session takes the run's own `instructions`
-    when the run gives them (a page's question always does), so it reads the current words, not
-    those it was first made with. A session pinned with a tool's old name (`atlas.tool_names`)
-    is pinned again with the tool as it is named now (a root task's with its whole toolset),
-    and its prompt built again. A sealed run is pinned only the tools that work now, the Mac's
-    only while a Mac in `devices` serves them (`_working`). The tools are the user's own work's
-    (`pinned_for_the_user`, `from_atlas` saying Atlas's words begin the run) or other work's.
+    stored with the session isn't `prompt_version(size)` (the instructions' fingerprint, the token
+    trials switched on and `+slim` for the slim prompt) or `model` isn't the one it was frozen
+    for: its skill list is held to a share of that model's context window. A rebuilt session
+    takes the run's own `instructions` when the run gives them (a page's question always does),
+    so it reads the current words, not those it was first made with. A session pinned with a
+    tool's old name (`atlas.tool_names`) is pinned again with the tool as it is named now (a root
+    task's with its whole toolset), and its prompt built again. A sealed run is pinned only the
+    tools that work now, the Mac's only while a Mac in `devices` serves them (`_working`). The
+    tools are the user's own work's (`pinned_for_the_user`, `from_atlas` saying Atlas's words
+    begin the run) or other work's.
     The user's chat on the user's own model server is built slim (`prompt_size`), and built
-    again when the user moves to or from one."""
+    again at its next run when the user moves to or from one; until then it is what its stored
+    version says (`frozen_size`)."""
     session = find_session(database, session_id)
     users_own = pinned_for_the_user(
         database,

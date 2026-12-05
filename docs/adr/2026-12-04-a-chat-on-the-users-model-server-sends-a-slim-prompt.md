@@ -5,7 +5,7 @@ Status: accepted (2026-12-04).
 Atlas launches for anyone, including people who run a small model with Ollama, LM Studio or
 llama.cpp on a computer with no graphics card
 (docs/adr/2026-12-03-a-user-can-run-atlas-on-their-own-model-server.md). Every chat request
-carried Atlas's whole prompt and the chat's always-sent tools: about 51,000 tokens by Qwen's
+carried Atlas's full prompt and the chat's always-sent tools: about 51,000 tokens by Qwen's
 tokenizer for a profile with nothing connected (12,800 of sections, 16,300 of the skill list, 850
 of Subagent types, 1,100 of the tool catalog, 19,800 of tool definitions). Such a computer reads a
 prompt at tens of tokens a second, slower as it grows. Measured on 2026-12-04, qwen3:4b in Ollama
@@ -34,7 +34,9 @@ end. Its runner was then killed for memory when it kept that prompt's state for 
   qwen3:4b reasoned its way to SearchComputerFiles, then answered nothing, never reaching for
   CallDynamicTool.
 - **It isn't sent the skill list.** Its prompt has none, so the Task note's "skills changed" list
-  would carry all of them, 21,000 tokens on the first request (`loop._call`).
+  would carry all of them, 21,000 tokens on the first request (`loop._call`). Whether to skip it
+  reads `+slim` from the session's stored prompt version (`frozen_prompt.frozen_size`), not the
+  provider saved now, so a switch during a turn changes nothing until the chat is built again.
 - **The trigger is the provider, not the window.** The cost is reading the prompt, which a large
   window doesn't make cheaper: the measured runs had a 64K window, and the user is told to set
   128K. A window says nothing about a graphics card either. A small model also follows a short
@@ -44,7 +46,8 @@ end. Its runner was then killed for memory when it kept that prompt's state for 
   so saving or removing a model server rebuilds an open chat's prompt and re-pins its tools at its
   next run, as a token trial does.
 - **Every other provider sends exactly what it did.** `tests/harness/test_own_model_prompt.py`
-  compares each provider's chat with Atlas's own, byte for byte, and holds the slim chat to a
+  compares each provider's chat with Atlas's own, byte for byte, and each other kind of run (a
+  routine's run, a Wake-up, a brief, a Subagent, Compose, the Round) on a key and on a model server, and holds the slim chat to a
   budget of 10,000 estimated tokens (`prompt_command.tokens`) for the heaviest sample user.
   `atlas prompt --own-model model-server` prints it.
 
@@ -55,7 +58,7 @@ end. Its runner was then killed for memory when it kept that prompt's state for 
   the user's files tools are now: the request is 8,000 tokens by Qwen's tokenizer (7,800 then),
   and the heaviest sample user's (five apps, a Mac, a cloud computer, a search key) 9,400.
 - The window check keeps its 96K floor: a routine's run, a Wake-up, a brief and a Subagent the
-  chat starts still send the whole prompt on a model server, and a smaller window would refuse
+  chat starts still send the full prompt on a model server, and a smaller window would refuse
   them. Their calls also hold the server while they run, so the chat waits behind them.
 - A model server's chat no longer reads the long sections (Proactivity, Code changes, Where you
   work, the skill list): it follows them only as far as the tools' own descriptions and cards

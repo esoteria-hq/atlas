@@ -27,11 +27,12 @@ the provider's `Provider.prompt` read by `model_keys.prompt_size`, decided in
 `frozen_prompt.prompt_size`): the safety lines, Who you are, short How a turn works, Tools, Rules,
 Untrusted content (the shared sentences, word for word) and Memory sections, Time, `<dynamic_tool_catalog>` by name only, and the closing lines, then the same
 session context; it defines only `discovery.SLIM_CHAT_SENT` and the two dynamic tools, every
-other chat tool in the catalog. A computer without a graphics card read the whole prompt and tools
+other chat tool in the catalog. A computer without a graphics card read the full prompt and tools
 (about 51,000 tokens) for many minutes before a first word
 (docs/adr/2026-12-04-a-chat-on-the-users-model-server-sends-a-slim-prompt.md);
 `tests/harness/test_own_model_prompt.py` holds it to its budget and every other provider's chat
-to the whole prompt, byte for byte. Atlas's own work on a model server still reads the whole one.
+to the full prompt, byte for byte, and each other kind of run to it on any key or model server.
+Atlas's own work on a model server still reads the full one.
 
 A routine's run, a brief's and an Open item's check (Subagent types routineRun, brief and
 openItemCheck) read the chat's prompt:

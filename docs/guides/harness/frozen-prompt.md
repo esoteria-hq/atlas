@@ -27,7 +27,9 @@ The frozen prompt and pinned tools, the session context, rebuilds, token trials,
   switching one rebuilds the prompt at its next run, and its runs record it, so `atlas cost`
   lists them apart. The user's chat on their own model server stores `+slim` after them (the
   slim prompt, `prompt.prompt_version(size)`), so saving or removing a model server rebuilds an
-  open chat's prompt and re-pins its tools at its next run. `task_note_definitions_in_prompt` moves the Task note's field definitions
+  open chat's prompt and re-pins its tools at its next run. Until then the session is what its
+  stored version says: the skills-changed list is skipped for a session stored with `+slim`
+  (`frozen_prompt.frozen_size`), whichever provider is saved now. `task_note_definitions_in_prompt` moves the Task note's field definitions
   (`prompt_text.TASK_NOTE_TERMS`) from every call's note into its section of the cached prompt;
   a note leaves them out whenever the prompt it is sent with holds them.
   A rebuild re-pins the session's tools by the names they have now. A root session rebuilt for
