@@ -26,7 +26,8 @@ export interface AtlasOrb {
   resize(s?: number): void;
   pause(): void;
   resume(): void;
-  /** Ease the light to rest over `ms` (default SETTLE_MS), then stop. resume() moves it again at once. */
+  /** Ease the light to rest over `ms` (default SETTLE_MS), then stop. resume() moves it again at
+   * once. */
   settle(ms?: number): void;
   dispose(): void;
   appear(): void;
