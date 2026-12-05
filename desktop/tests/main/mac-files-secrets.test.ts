@@ -1,5 +1,13 @@
 // Where keys and sign-ins are kept is off-limits to Files on this Mac at any depth.
-import { mkdirSync, readdirSync, realpathSync, statSync, symlinkSync } from "node:fs";
+import {
+  closeSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  realpathSync,
+  statSync,
+  symlinkSync,
+} from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import shared from "../../../atlas/devices/off_limits.json";
@@ -131,6 +139,27 @@ describe("a secret place below the home folder", () => {
     ]);
     expect(readdirSync(mac.at(`${PROJECT}/.ssh`))).toEqual(["config"]);
   });
+
+  it("may be in a folder too big to look through, which is never moved", async () => {
+    const mac = new TestMac();
+    const huge = mac.at("~/Documents/huge");
+    for (let folder = 0; folder <= 100; folder += 1) {
+      mkdirSync(join(huge, String(folder)), { recursive: true });
+      for (let file = 0; file < 1_000; file += 1)
+        closeSync(openSync(join(huge, String(folder), String(file)), "w"));
+    }
+
+    const refused = await mac.refusal("files.change", {
+      action: "move",
+      path: "~/Documents/huge",
+      to: "~/Desktop",
+      name: null,
+      replace: false,
+    });
+
+    expect(refused.code).toBe("off_limits");
+    expect(statSync(huge).isDirectory()).toBe(true);
+  }, 60_000);
 
   it("is never among the files changed that Files reads in the background", async () => {
     const mac = new TestMac();

@@ -151,6 +151,20 @@ describe("what is never changed", () => {
     expect(existsSync(mac.at("~/.ssh/id_ed25519"))).toBe(true);
   });
 
+  it("where passwords are kept, refused before it is looked for, so a refusal never says whether it exists", async () => {
+    const mac = new TestMac();
+    mac.put("~/Work/.env", "TOKEN=1");
+    mkdirSync(mac.at("~/Other"));
+
+    const [there, notThere] = await Promise.all([
+      mac.refusal("files.change", change({ action: "trash", path: "~/Work/.env" })),
+      mac.refusal("files.change", change({ action: "trash", path: "~/Other/.env" })),
+    ]);
+
+    expect(there.code).toBe("off_limits");
+    expect([notThere.code, notThere.message]).toEqual([there.code, there.message]);
+  });
+
   it("anything inside a connected Obsidian vault, which Obsidian's own tools change", async () => {
     const mac = new TestMac();
     mac.put("~/Vault/Acme.md", "note");

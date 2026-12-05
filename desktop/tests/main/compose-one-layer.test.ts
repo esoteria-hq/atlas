@@ -211,6 +211,59 @@ describe("a refusal with no key to fix it brings back what stood (REVIEW-1-3, CP
     expect(compose.engine.decisions).toEqual([]);
   });
 
+  it("a silent microphone says so with its key, and what stood goes", async () => {
+    const compose = composeHarness();
+    await STANDING.answer(compose);
+    compose.voice.final = async () => "";
+    compose.controller.handle({ kind: "prepare" });
+    await settle();
+    compose.controller.micEvent({ takeId: "press-1", kind: "live" });
+    compose.controller.handle({ kind: "begin", latched: false });
+    compose.controller.micEvent({ takeId: "press-1", kind: "audio", pcm: new ArrayBuffer(640) });
+    compose.controller.handle({ kind: "finish" });
+    await settle();
+
+    expect(compose.capsule.view).toMatchObject({
+      kind: "notice",
+      text: "Your microphone is silent.",
+      act: { does: "sound-settings" },
+    });
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(compose.capsule.views.filter((v) => v.kind === "answer").length).toBe(1);
+  });
+
+  it("a microphone lost mid-press says so with no key, over what stood", async () => {
+    const compose = composeHarness();
+    await STANDING.card(compose);
+    compose.controller.handle({ kind: "prepare" });
+    await settle();
+    compose.controller.handle({ kind: "begin", latched: false });
+    compose.controller.micEvent({ takeId: "press-1", kind: "failed", reason: "track_ended" });
+    await settle();
+
+    expect(compose.capsule.view).toMatchObject({
+      kind: "answer",
+      line: "Your microphone stopped. Reconnect it.",
+      card: { waiting: true },
+    });
+  });
+
+  it("a microphone refused mid-press shows its key, and what stood goes", async () => {
+    const compose = composeHarness();
+    await STANDING.card(compose);
+    compose.controller.handle({ kind: "prepare" });
+    await settle();
+    compose.controller.handle({ kind: "begin", latched: false });
+    compose.controller.micEvent({ takeId: "press-1", kind: "failed", reason: "not_allowed" });
+    await settle();
+
+    expect(compose.capsule.view).toMatchObject({
+      kind: "notice",
+      text: "Atlas needs the microphone.",
+      act: { does: "mic-settings" },
+    });
+  });
+
   it("a refusal with a key to fix it shows as built, and what stood goes", async () => {
     const compose = composeHarness();
     await STANDING.answer(compose);
