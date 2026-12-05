@@ -1502,13 +1502,19 @@ export interface WeekNumbers {
   dismissed: number;
 }
 
+/** One standing check. One with an area is what the user asked that area's page to bring */
+export interface StandingCheck {
+  check: string;
+  area: "make" | "sales" | "marketing" | "finance" | "operations" | null;
+}
+
 /** The whole page. A part that can't be read is None, never empty. */
 export interface BringingPage {
   level: "quiet" | "balanced" | "eager";
   hours: WritingHours | null;
   notifications_a_day: number | null;
   default_notifications_a_day: number;
-  standing_checks: string[];
+  standing_checks: StandingCheck[];
   preferences: string[] | null;
   lessons: BringingLesson[] | null;
   week: WeekNumbers;
@@ -1529,9 +1535,11 @@ export interface BringingSetWritingFirstParams {
   notifications_a_day: number | null;
 }
 
+/** With an area, the check is that area's: adding one replaces the area's check. */
 export interface BringingCheckParams {
   request_key?: string | null;
   check: string;
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
 }
 
 export interface BringingRemoveLessonParams {
@@ -8815,13 +8823,13 @@ export interface RpcMethods {
   "brief.generate": { params: BriefParams; result: BriefRunResult };
   /** Read built-in brief switches and delivery time. */
   "brief.settings": { params: EmptyParams; result: BriefSettings };
-  /** Add a standing check in the user's words, as UpdateStandingChecks adds one. */
+  /** Add a standing check in the user's words, as UpdateStandingChecks adds one; with an area, it is that area's Tune and replaces the area's check. */
   "bringing.add_check": { params: BringingCheckParams; result: BringingPage };
   /** Give a line of what Atlas noticed the user's words, read back from the second person it was shown in; its record stays. */
   "bringing.correct_lesson": { params: BringingCorrectLessonParams; result: BringingPage };
   /** The whole page: the level, the hours and the number a day (the user's or the default), the standing checks, the Preferences, what Atlas noticed with each line's record, and this week's number and changes to what Atlas noticed. */
   "bringing.read": { params: BringingReadParams; result: BringingPage };
-  /** Take out the standing check saying these words. */
+  /** Take out the standing check saying these words, the area's with an area. */
   "bringing.remove_check": { params: BringingCheckParams; result: BringingPage };
   /** Take a line out of what Atlas noticed; the weekly review learns it again only from later cards. */
   "bringing.remove_lesson": { params: BringingRemoveLessonParams; result: BringingPage };
