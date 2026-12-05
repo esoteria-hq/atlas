@@ -5888,6 +5888,33 @@ export interface ObsidianWriteResult {
   fingerprint: string;
 }
 
+// atlas.api.contracts.open_items: Open items on the wire: `open_item.list`, what Operations' `Open` draws of each. The items stay
+
+/** The open items from `offset`, at most `limit`; with `area`, only that work area's. */
+export interface OpenItemListParams {
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
+  offset?: number;
+  limit?: number;
+}
+
+export interface OpenItemView {
+  id: string;
+  heading: string;
+  whose_move: "user" | "them" | "atlas" | "none";
+  people: string[];
+  since: number;
+  deadline: number | null;
+  next_check: number | null;
+  area: "make" | "sales" | "marketing" | "finance" | "operations" | null;
+  session_id: string | null;
+}
+
+export interface OpenItemListResult {
+  items: OpenItemView[];
+  total: number;
+  next_offset: number | null;
+}
+
 // atlas.api.contracts.page_asks: Asking about a Rolodex page or a document: the page, the question, and its kept answers.
 
 export type PageAskKind = "person" | "document" | "rolodex";
@@ -9006,6 +9033,8 @@ export interface RpcMethods {
   "notification.ack": { params: NotificationAckParams; result: NotificationAckResult };
   /** Claim useful task notifications once across Devices; suppress the actively viewed chat. */
   "notification.claim": { params: NotificationClaimParams; result: NotificationClaimResult };
+  /** The open items, read-only: each one's heading, whose move it is, since when, its deadline, its next check, its people, the work area of the task that started it and the chat that task is for. The user's moves first, then the nearest deadline, then the oldest; paged, and with an area, only that area's. */
+  "open_item.list": { params: OpenItemListParams; result: OpenItemListResult };
   /** Ask about a person's page or a document, grounded in that page's own record; starts the work before progress events, as meeting.ask does. A page Atlas can't find is refused. */
   "page.ask": { params: PageAskParams; result: PageAnswerResult };
   /** The questions and answers kept on a person's page or a document. */

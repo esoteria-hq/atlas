@@ -46,6 +46,7 @@ from atlas.api.model_key_handlers import MODEL_KEY_ANSWERS
 from atlas.api.month_worth import WORTH_ANSWERS
 from atlas.api.notifications import NOTIFICATION_ANSWERS
 from atlas.api.offer_handlers import OFFER_ANSWERS
+from atlas.api.open_item_list import OPEN_ITEM_ANSWERS
 from atlas.api.own_app_handlers import OWN_APP_ANSWERS
 from atlas.api.page_chat import PAGE_ASK_ANSWERS
 from atlas.api.page_suggestions import PAGE_SUGGESTION_ANSWERS
@@ -119,6 +120,7 @@ AREA_ANSWERS = (
     *WORTH_ANSWERS,
     *NOTIFICATION_ANSWERS,
     *OFFER_ANSWERS,
+    *OPEN_ITEM_ANSWERS,
     *OWN_APP_ANSWERS,
     *PAGE_ASK_ANSWERS,
     *PAGE_SUGGESTION_ANSWERS,

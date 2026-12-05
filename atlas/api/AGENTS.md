@@ -92,8 +92,8 @@ page names: `rg -l '<method>' docs/guides/api`, by the method's name or its modu
   their ground (`page.suggest`), the day's starters (`starters.today`), and the suggestions shown
   and picked (`suggestion.shown`, `suggestion.picked`).
 - `docs/guides/api/tasks.md`: the task runtime's specs, compaction, to-do lists, `task.answer`.
-- `docs/guides/api/rounds.md`: Rounds, the upkeep before each, and how an Open item's check is
-  scheduled.
+- `docs/guides/api/rounds.md`: Rounds, the upkeep before each, how an Open item's check is
+  scheduled, and `open_item.list`.
 - `docs/guides/api/source-observation.md`: source families, `source.list` and its health, Stuck
   cards and lost access, connection assessment, Slack callbacks, `InstantSources`, source
   recovery, first discovery.

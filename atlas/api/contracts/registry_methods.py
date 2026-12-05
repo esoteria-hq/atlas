@@ -26,6 +26,7 @@ from atlas.api.contracts.registry_meetings import MEETING_METHODS
 from atlas.api.contracts.registry_memory import MEMORY_METHODS
 from atlas.api.contracts.registry_model_key import MODEL_KEY_METHODS
 from atlas.api.contracts.registry_offers import OFFER_METHODS
+from atlas.api.contracts.registry_open_items import OPEN_ITEM_METHODS
 from atlas.api.contracts.registry_pages import PAGE_METHODS
 from atlas.api.contracts.registry_passkeys import PASSKEY_METHODS
 from atlas.api.contracts.registry_permission_levels import PERMISSION_LEVEL_METHODS
@@ -72,6 +73,7 @@ METHODS = by_name(
     *MEETING_METHODS,
     *MEMORY_METHODS,
     *OFFER_METHODS,
+    *OPEN_ITEM_METHODS,
     *PAGE_METHODS,
     *PASSKEY_METHODS,
     *PERMISSION_LEVEL_METHODS,
