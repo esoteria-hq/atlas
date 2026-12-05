@@ -5,7 +5,6 @@ change the Mac (docs/adr/2026-10-23-atlas-runs-read-only-commands-on-the-mac-ins
 import json
 import math
 
-from atlas.devices.devices import Devices
 from atlas.tools.arguments import text
 from atlas.tools.on_the_mac import ask_mac, on_mac
 from atlas.tools.registry import JsonObject, ToolContext, tool_error
@@ -59,12 +58,12 @@ async def run_on_mac(command: str, block_ms: int, args: JsonObject, context: Too
     devices = context.devices
     device_id = text(args, "machineId")
     named = context.reviewed_device_id or device_id
-    called = devices.called(named, CONNECTOR) if isinstance(devices, Devices) and named else None
+    called = devices.called(named, CONNECTOR) if devices is not None and named else None
     if called is not None and called.platform != "macos":
         if called.platform == "windows":
             return tool_error(_ONLY_A_MAC)
         return tool_error(_NOT_A_MAC.format(name=called.name))
-    if isinstance(devices, Devices) and devices.switched_on(CONNECTOR):
+    if devices is not None and devices.switched_on(CONNECTOR):
         macs = [d.device_id for d in devices.switched_on(CONNECTOR) if d.platform == "macos"]
         if not macs or (named is not None and named not in macs):
             return tool_error(_ONLY_A_MAC)

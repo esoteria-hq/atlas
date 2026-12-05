@@ -32,6 +32,7 @@ from atlas.tools.cloud_computer_asks import (
     STOPPED,
     Stopped,
     ask_whole_cloud_computer,
+    computer_client,
     saved_secrets,
 )
 from atlas.tools.coding_agent_choice import secrets_for, switched_off
@@ -256,7 +257,7 @@ async def delete(args: JsonObject, context: ToolContext) -> str:
     if job.place == MAC:
         if (refused := await coding_on_the_mac.remove(job, context)) is not None:
             return refused
-    elif isinstance(context.cloud_computer, CloudComputer):
+    elif computer_client(context) is not None:
         folder = f"{NEW_REPOSITORIES}/{job.job_id}"
         with contextlib.suppress(CloudComputerError, Stopped):
             await ask_whole_cloud_computer(
@@ -307,8 +308,8 @@ async def publish_repository(args: JsonObject, context: ToolContext) -> str:
         )
     if not job.ended:
         return tool_error("It is still working: publish it once its run has ended.")
-    lines = reachable(using(context), "repositories")
-    if not lines or not isinstance(context.cloud_computer, CloudComputer):
+    lines, computer = reachable(using(context), "repositories"), computer_client(context)
+    if not lines or computer is None:
         return tool_error(
             "GitHub isn't connected, so there's nowhere to publish it. Ask with AskToConnect"
             " (connector github), once; after they connect, confirm with them before publishing."
@@ -321,7 +322,7 @@ async def publish_repository(args: JsonObject, context: ToolContext) -> str:
                 job.job_id, owner
             ),
         )
-        work = await job_driver(context.cloud_computer, job.agent, context).work(receipt, owner)
+        work = await job_driver(computer, job.agent, context).work(receipt, owner)
     except CloudComputerError as error:
         return tool_error(str(error))
     except Stopped:
@@ -383,8 +384,8 @@ async def heard(job: Job, receipt: CodingJobReceipt, context: ToolContext) -> Re
     Repository has its work pushed and its pull request opened first (no card: the check was the
     launch). When GitHub or the cloud computer can't take that now, the end isn't kept, so the next
     recovery pass tries again and tells the run."""
-    computer = context.cloud_computer
-    assert isinstance(computer, CloudComputer)
+    computer = computer_client(context)
+    assert computer is not None
     agent = job_driver(computer, job.agent, context)
     result = agent.result(receipt)
     if result.ended:

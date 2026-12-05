@@ -14,7 +14,6 @@ from atlas.api import (
     source_handlers,
 )
 from atlas.api.ws import Accounts
-from atlas.devices.devices import Devices
 from atlas.harness.agent import Agent
 from atlas.store import connector_instructions
 from atlas.tools.registry import JsonObject, ToolContext
@@ -33,8 +32,7 @@ async def invoke(
 async def _connector_status(
     agent: Agent, accounts: Accounts, tool: str, args: JsonObject, context: ToolContext
 ) -> str:
-    lines = context.devices if isinstance(context.devices, Devices) else None
-    inventory = source_handlers.describe(context.database, lines)
+    inventory = source_handlers.describe(context.database, context.devices)
     provider = args.get("server_id")
     return json.dumps(
         {

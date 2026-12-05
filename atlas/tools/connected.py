@@ -9,15 +9,14 @@ from atlas.connections.reach import (
     reach_for,
     reachable,
 )
-from atlas.integrations.cloud_computer import CloudComputer
 from atlas.integrations.providers import Providers
 from atlas.store import execution_cards, task_directions, tasks
+from atlas.tools.cloud_computer_asks import computer_client
 from atlas.tools.registry import ToolContext
 
 
 def using(context: ToolContext) -> Using:
     providers = context.providers if isinstance(context.providers, Providers) else Providers()
-    computer = context.cloud_computer
     return Using(
         context.database,
         providers,
@@ -26,7 +25,7 @@ def using(context: ToolContext) -> Using:
         connection_ids=context.provider_connection_ids,
         stopped=context.stopped,
         waiting=context.waiting,
-        cloud_computer=computer if isinstance(computer, CloudComputer) else None,
+        cloud_computer=computer_client(context),
         user_said=_user_said(context),
     )
 

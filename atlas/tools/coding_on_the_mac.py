@@ -14,7 +14,6 @@ from atlas.coding_job_results import ASK_THE_USER, ENDED, SHOW_IT_AND_SUM_UP, fr
 from atlas.connections import coding_job_github
 from atlas.connections.coding_job_github import NotPicked
 from atlas.connections.reach import NotConnected
-from atlas.devices.devices import Answered, Devices, OnTheLine
 from atlas.integrations.coding_agents import model_relay_address
 from atlas.model_providers import ModelWire
 from atlas.store import coding_job_tokens, coding_jobs, mac_execution
@@ -36,7 +35,7 @@ from atlas.tools.computer_commands import COMMANDS
 from atlas.tools.connected import using
 from atlas.tools.mac_shell import ASKED_IN_A_CHAT, NEVER_ALLOWED
 from atlas.tools.on_the_mac import ask_mac, on_mac
-from atlas.tools.registry import JsonObject, ToolContext
+from atlas.tools.registry import Device, DeviceAnswer, JsonObject, ToolContext
 from atlas.tools.tool_outcome import tool_error
 
 CODING_AGENT = "CodingAgent"
@@ -214,7 +213,7 @@ class NotOnTheMac(LookupError):
 
 
 async def _where_it_works(
-    args: JsonObject, context: ToolContext, computer: OnTheLine
+    args: JsonObject, context: ToolContext, computer: Device
 ) -> str | InAFolder | None:
     folder, repo = text(args, "folder"), text(args, "repo")
     if folder is not None:
@@ -240,7 +239,7 @@ async def _where_it_works(
     )
 
 
-async def _project_folders_of(repo: str, context: ToolContext, computer: OnTheLine) -> list[str]:
+async def _project_folders_of(repo: str, context: ToolContext, computer: Device) -> list[str]:
     answered = await asked_projects(context, computer)
     if isinstance(answered, str):
         return []
@@ -252,7 +251,7 @@ async def _project_folders_of(repo: str, context: ToolContext, computer: OnTheLi
     ]
 
 
-async def asked_projects(context: ToolContext, computer: OnTheLine) -> Answered | str:
+async def asked_projects(context: ToolContext, computer: Device) -> DeviceAnswer | str:
     """The Mac's answer to `coding.projects` (`CodingProjectsResult`), a read; else why not."""
     return await ask_mac(
         context,
@@ -463,12 +462,12 @@ async def remove(job: Job, context: ToolContext) -> str | None:
     return json.dumps(said, ensure_ascii=False)
 
 
-def the_mac(args: JsonObject, context: ToolContext, *, not_a_mac: str) -> OnTheLine | str:
+def the_mac(args: JsonObject, context: ToolContext, *, not_a_mac: str) -> Device | str:
     """The Mac with Commands on that coding work goes to: the one its card was decided for or the
     call names, else the one the user used last; else why there is none, in plain words, and
     `not_a_mac` (naming the {computer}) for a computer that isn't a Mac."""
     devices = context.devices
-    if not isinstance(devices, Devices):
+    if devices is None:
         return "This Atlas can't reach the user's computers."
     named = context.reviewed_device_id or text(args, "device_id")
     on = devices.switched_on(COMMANDS)
@@ -480,7 +479,7 @@ def the_mac(args: JsonObject, context: ToolContext, *, not_a_mac: str) -> OnTheL
     return chosen
 
 
-def _computer(args: JsonObject, context: ToolContext) -> OnTheLine | str:
+def _computer(args: JsonObject, context: ToolContext) -> Device | str:
     chosen = the_mac(args, context, not_a_mac=_ONLY_A_MAC)
     return tool_error(chosen + _OFFER) if isinstance(chosen, str) else chosen
 
@@ -492,11 +491,11 @@ async def _attachments(args: JsonObject, context: ToolContext) -> list[JsonObjec
     return await coding_attachments.for_the_mac(*named, context)
 
 
-def _mode(computer: OnTheLine, context: ToolContext) -> str:
+def _mode(computer: Device, context: ToolContext) -> str:
     return mac_execution.mode(context.database, computer.device_id)
 
 
-def _held(computer: OnTheLine, context: ToolContext) -> str | None:
+def _held(computer: Device, context: ToolContext) -> str | None:
     if _mode(computer, context) == "never":
         return tool_error(NEVER_ALLOWED.format(mac=computer.name) + _OFFER)
     return None

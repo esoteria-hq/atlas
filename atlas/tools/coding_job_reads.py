@@ -5,7 +5,6 @@ import json
 from atlas.coding_agent_kinds import KINDS, coding_agent
 from atlas.connections import github
 from atlas.connections.reach import NotConnected, reachable
-from atlas.devices.devices import Devices
 from atlas.integrations.cloud_computer import cloud_computer_configured
 from atlas.integrations.errors import ProviderError
 from atlas.store import coding_jobs, routines, sessions, tasks
@@ -136,7 +135,7 @@ def places(_args: JsonObject, context: ToolContext) -> str:
     devices = context.devices
     on_line = (
         {each.device_id for each in devices.switched_on(COMMANDS)}
-        if isinstance(devices, Devices)
+        if devices is not None
         else set[str]()
     )
     for device in stored_devices.with_connector(context.database, COMMANDS):

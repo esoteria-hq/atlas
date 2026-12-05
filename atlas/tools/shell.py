@@ -13,7 +13,6 @@ import time
 from atlas import files_computer
 from atlas.config import cloud_capabilities
 from atlas.integrations.cloud_computer import (
-    CloudComputer,
     CloudComputerError,
     CommandRun,
     NoAnswer,
@@ -28,6 +27,7 @@ from atlas.tools.cloud_computer_asks import (
     STOPPED,
     Stopped,
     ask_cloud_computer,
+    computer_client,
     run_asker,
     saved_secrets,
 )
@@ -166,8 +166,8 @@ async def _foreground(command: str, time_limit: int, context: ToolContext) -> st
 
 
 async def _stopped(context: ToolContext) -> str:
-    computer = context.cloud_computer
-    if isinstance(computer, CloudComputer):
+    computer = computer_client(context)
+    if computer is not None:
         await computer.stop_commands(run_asker(context))
     return tool_error(STOPPED)
 

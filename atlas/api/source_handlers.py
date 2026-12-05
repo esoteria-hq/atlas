@@ -30,13 +30,13 @@ from atlas.api.contracts.sources import (
 from atlas.api.linear_events import accepted
 from atlas.api.method_answers import answered_by
 from atlas.api.source_health import Health
-from atlas.devices.devices import Devices
 from atlas.integrations.linear_events import for_connection
 from atlas.integrations.providers import products
 from atlas.proactive.capabilities import catalogue
 from atlas.proactive.capability_details import products as product_details
 from atlas.store import device_watches, devices, linear_events, routines, source_positions
 from atlas.store.connections import Connection, list_connections
+from atlas.tools.services import DeviceLine
 
 if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
@@ -54,7 +54,7 @@ async def listing(connection: RpcConnection, params: SourceListParams) -> Source
 
 
 def describe(
-    database: sqlite3.Connection, device_lines: Devices | None, now: float | None = None
+    database: sqlite3.Connection, device_lines: DeviceLine | None, now: float | None = None
 ) -> SourceListResult:
     """The current Profile's declarations and installed health; neither grants read permission."""
     now = time.time() if now is None else now  # noqa: TID251 - written before the clock rule
@@ -154,7 +154,7 @@ _DEVICE_NAMES = {
 _ANY_PLATFORM = {"obsidian"}
 
 
-def _devices(database: sqlite3.Connection, device_lines: Devices | None) -> list[SourceHealth]:
+def _devices(database: sqlite3.Connection, device_lines: DeviceLine | None) -> list[SourceHealth]:
     selected = {(w.device_id, w.connector) for w in device_watches.listed(database) if w.enabled}
     result: list[SourceHealth] = []
     for device in devices.listed(database):

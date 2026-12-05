@@ -133,6 +133,13 @@ _ACTIONS = frozenset(
 )
 
 
+class Unasked:
+    """A cloud computer a test needs the run to have, which nothing asks."""
+
+    def wake_soon(self, reason: str, *, session_id: str) -> None:
+        pass
+
+
 @dataclass(frozen=True)
 class Recorded:
     path: str

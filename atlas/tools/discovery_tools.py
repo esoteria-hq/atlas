@@ -10,7 +10,6 @@ from atlas import files_computer
 from atlas.browser_state import cloud_computer_tools
 from atlas.config import finance_switched_on
 from atlas.connections.reach import Reach
-from atlas.devices.devices import Devices, OnTheLine
 from atlas.store.connections import PROVIDER_NAMES
 from atlas.store.custom_mcp import SavedMcp
 from atlas.tools import custom_mcp
@@ -29,6 +28,7 @@ from atlas.tools.discovery import (
 from atlas.tools.registry import (
     NAMESPACES,
     Account,
+    Device,
     JsonObject,
     Needs,
     OnTheMac,
@@ -473,11 +473,11 @@ def _availability(tool: JsonObject, context: ToolContext) -> JsonObject:
     return status
 
 
-def _reaching(needs: Needs, context: ToolContext) -> tuple[list[Reach], list[OnTheLine]]:
+def _reaching(needs: Needs, context: ToolContext) -> tuple[list[Reach], list[Device]]:
     match needs:
         case OnTheMac(connector):
             devices = context.devices
-            on = devices.switched_on(connector) if isinstance(devices, Devices) else []
+            on = devices.switched_on(connector) if devices is not None else ()
             return [], needs.serving(on)
         case Account(kind, provider):
             reaches = [

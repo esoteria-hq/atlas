@@ -6,7 +6,6 @@ import json
 
 from atlas import files_computer
 from atlas.connector_tiles import mac_app_tile
-from atlas.devices.devices import Answered, Devices
 from atlas.store import mac_execution
 from atlas.tools.action_cards import ActionCard, Call, Line
 from atlas.tools.action_decision.floor import COMPUTER_COMMAND_REFUSED, computer_command_refusal
@@ -15,6 +14,7 @@ from atlas.tools.computer_commands import COMMANDS, RUN_COMPUTER_COMMAND, chosen
 from atlas.tools.on_the_mac import ask_mac, used_last
 from atlas.tools.registry import (
     AsItRuns,
+    DeviceAnswer,
     Effects,
     JsonObject,
     OnTheMac,
@@ -160,7 +160,7 @@ async def stop_computer_command(args: JsonObject, context: ToolContext) -> str:
     )
 
 
-def _on(answered: Answered) -> dict[str, str]:
+def _on(answered: DeviceAnswer) -> dict[str, str]:
     return {"computer": answered.device_name, "machineId": answered.device_id}
 
 
@@ -206,7 +206,7 @@ def _card(call: Call) -> ActionCard:
 
 def _name(context: ToolContext, device: str) -> str:
     devices = context.devices
-    on = devices.switched_on(_CONNECTOR) if isinstance(devices, Devices) else []
+    on = devices.switched_on(_CONNECTOR) if devices is not None else ()
     return next((each.name for each in on if each.device_id == device), "this computer")
 
 

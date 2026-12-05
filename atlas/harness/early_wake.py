@@ -5,7 +5,6 @@ first step asks for it (docs/specs/2026-10-29-cloud-computer.md)."""
 import re
 import sqlite3
 from collections.abc import Callable
-from typing import Protocol, runtime_checkable
 
 from atlas.store import routines, tasks
 from atlas.store.run_kind import started_by_the_user
@@ -73,14 +72,6 @@ _APPS_ONLY = re.compile(
 )
 
 
-@runtime_checkable
-class WakesSoon(Protocol):
-    """A cloud computer that can start its wake ahead of a run's first step
-    (`CloudComputer.wake_soon`)."""
-
-    def wake_soon(self, reason: str, *, session_id: str) -> None: ...
-
-
 def from_words(text: str) -> str | None:
     """Why `text`, a request, likely needs the cloud computer: a link, a sign-in, a download, a
     command or browsing; None when its words name none of them, or when it asks about email or
@@ -107,10 +98,10 @@ def reason(database: sqlite3.Connection, task: tasks.Task, offered: frozenset[st
 
 def begin(database: sqlite3.Connection, context: ToolContext, offered: frozenset[str]) -> None:
     """Start the cloud computer's wake in the background when the run's work likely needs it;
-    returns at once and never raises for the guess (`CloudComputer.wake_soon`)."""
+    returns at once and never raises for the guess (`CloudComputerAccess.wake_soon`)."""
     computer = context.cloud_computer
     task = context.task
-    if task is None or not isinstance(computer, WakesSoon):
+    if task is None or computer is None:
         return
     if _taking_in_words(database, task.session_id) and (why := reason(database, task, offered)):
         computer.wake_soon(why, session_id=task.session_id)

@@ -9,7 +9,7 @@ from atlas.api.contracts.routines import RoutineSourceParams
 from atlas.api.routines import RunAccounts
 from atlas.api.rpc_errors import RpcError
 from atlas.harness.agent import Agent
-from atlas.tools.registry import JsonObject, ToolContext, tool_error
+from atlas.tools.registry import DeviceLine, JsonObject, ToolContext, tool_error
 from atlas.tools.routines import UPDATE_ROUTINE
 
 
@@ -19,7 +19,7 @@ class ToolConnection:
     agent: Agent
     accounts: RunAccounts
     # The user's Devices, so a Files selector is settled as their Mac names it.
-    devices: object | None = None
+    devices: DeviceLine | None = None
 
 
 async def invoke(

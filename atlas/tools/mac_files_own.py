@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from atlas import files_computer
 from atlas.devices import local_folders
-from atlas.devices.devices import ENGINE_DEVICE_ID, Devices
+from atlas.devices.devices import ENGINE_DEVICE_ID
 from atlas.tools.on_the_mac import ask_mac
 from atlas.tools.registry import ToolContext, tool_error
 
@@ -55,7 +55,7 @@ def open_folders(context: ToolContext, device_id: str | None) -> OpenFolders | N
     used last with a folder open; None when the run reaches no Devices, no such Mac is on the line
     or its Atlas doesn't say which are open."""
     devices = context.devices
-    if not isinstance(devices, Devices):
+    if devices is None:
         return None
     named = devices.called(device_id, _CONNECTOR) if device_id is not None else None
     device_id = named.device_id if named is not None else device_id

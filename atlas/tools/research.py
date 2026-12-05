@@ -12,14 +12,14 @@ import httpx
 from atlas.browsing_place import where_atlas_browses
 from atlas.integrations import web_pictures
 from atlas.integrations.cloud_computer import cloud_computer_configured
-from atlas.integrations.tavily import FoundPicture, Tavily, WebError, web_search_configured
-from atlas.integrations.tavily import Page as TavilyPage
+from atlas.integrations.tavily import WebError, web_search_configured
 from atlas.source_refs import record_source
 from atlas.store import published_files
 from atlas.tools import step_words, web_in_the_browser
 from atlas.tools.arguments import addresses, count, flag, text
 from atlas.tools.registry import InARun, JsonObject, Step, ToolContext, register, tool_error
 from atlas.tools.saved import kept
+from atlas.tools.services import FoundPicture, WebPage
 from atlas.tools.untrusted import FROM_THE_WEB, carries_a_secret, secret_refusal
 from atlas.tools.wording import counted
 
@@ -57,7 +57,7 @@ async def web_search(args: JsonObject, context: ToolContext) -> str:
     if _in_atlas_chrome():
         return await _search_in_the_browser(query, time_range, args, context)
     web = context.web
-    if not isinstance(web, Tavily):
+    if web is None:
         return tool_error(_NOT_SET_UP)
     try:
         evidence = await web.search_evidence(
@@ -141,12 +141,7 @@ def _has_cloud_computer(context: ToolContext) -> bool:
 async def web_fetch(args: JsonObject, context: ToolContext) -> str:
     url = text(args, "url")
     web = context.web
-    if (
-        url
-        and isinstance(web, Tavily)
-        and web.found_picture(url)
-        and not _has_cloud_computer(context)
-    ):
+    if url and web is not None and web.found_picture(url) and not _has_cloud_computer(context):
         return await _keep_picture(url, context)
     urls = [url] if url else addresses(args, "urls")
     if not urls:
@@ -161,7 +156,7 @@ async def web_fetch(args: JsonObject, context: ToolContext) -> str:
     if _in_atlas_chrome():
         return _pages_read(await web_in_the_browser.read(urls, context), chars, context, "")
     web = context.web
-    if not isinstance(web, Tavily):
+    if web is None:
         return tool_error(_NOT_SET_UP)
     try:
         pages = await web.extract(urls, fresh=flag(args, "fresh"))
@@ -176,7 +171,7 @@ async def web_fetch(args: JsonObject, context: ToolContext) -> str:
 
 
 def _pages_read(
-    pages: Sequence[TavilyPage] | Sequence[web_in_the_browser.ReadPage],
+    pages: Sequence[WebPage] | Sequence[web_in_the_browser.ReadPage],
     chars: int,
     context: ToolContext,
     browser: str,

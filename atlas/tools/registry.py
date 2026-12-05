@@ -6,7 +6,6 @@ import logging
 import sqlite3
 from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, replace
-from typing import cast
 
 from atlas.browser_state import OnTheScreen as OnTheScreen
 from atlas.connection_problems import capture_problems
@@ -99,6 +98,14 @@ from atlas.tools.sent_message import as_sent as as_sent
 from atlas.tools.sent_message import ends_turn as ends_turn
 from atlas.tools.sent_message import read_sent as read_sent
 from atlas.tools.sent_message import with_cards as with_cards
+from atlas.tools.services import CloudComputerAccess as CloudComputerAccess
+from atlas.tools.services import Device as Device
+from atlas.tools.services import DeviceAnswer as DeviceAnswer
+from atlas.tools.services import DeviceLine as DeviceLine
+from atlas.tools.services import Lookups as Lookups
+from atlas.tools.services import ProviderAccess as ProviderAccess
+from atlas.tools.services import Transcriber as Transcriber
+from atlas.tools.services import WebSearch as WebSearch
 from atlas.tools.skill_guides import connected_connectors as connected_connectors
 from atlas.tools.status_line import STATUS_PHRASES as STATUS_PHRASES
 from atlas.tools.status_line import StatusKind as StatusKind
@@ -174,16 +181,15 @@ def serve_tools_by(served: ServedTools) -> None:
 
 def connectable(context: ToolContext | None, connector: str) -> bool | None:
     """Whether the user can connect `connector` from the Connectors page on this server
-    (`Providers.connectable`); None when the run has no providers to ask."""
-    ask = getattr(context.providers, "connectable", None) if context else None
-    return bool(ask(connector)) if callable(ask) else None
+    (`ProviderAccess.connectable`); None when the run has no providers to ask."""
+    providers = context.providers if context else None
+    return providers.connectable(connector) if providers is not None else None
 
 
 def switched_on_somewhere(context: ToolContext, connector: str) -> bool:
     """Whether a Device on the device line now has `connector` switched on
-    (`Devices.switched_on`); False when the run reaches no Devices."""
-    ask = getattr(context.devices, "switched_on", None)
-    return bool(ask(connector)) if callable(ask) else False
+    (`DeviceLine.switched_on`); False when the run reaches no Devices."""
+    return context.devices is not None and bool(context.devices.switched_on(connector))
 
 
 FILES_FOLDER_READS = frozenset(
@@ -193,41 +199,37 @@ FILES_FOLDER_READS = frozenset(
 
 def off_the_line(names: Collection[str], devices: object | None, *, asked: bool) -> frozenset[str]:
     """The tools among `names` that need a Mac app (`OnTheMac`) the user switched on for a Mac that
-    is off the device line now (`Devices.switched_on`), which a run leaves out of what it offers, so
-    a sleeping Mac is never called."""
-    ask = getattr(devices, "switched_on", None)
-    database = getattr(devices, "database", None)
-    if not callable(ask) or not isinstance(database, sqlite3.Connection):
+    is off the device line now (`DeviceLine.switched_on`), which a run leaves out of what it
+    offers, so a sleeping Mac is never called. `devices` is untyped as the frozen prompt hands it,
+    whose code the prompt's fingerprint pins."""
+    if not isinstance(devices, DeviceLine):
         return frozenset()
     away = frozenset(
         name
         for name in names
         if isinstance(needs := needs_of(name), OnTheMac)
-        and not needs.reaches(cast(list[object], ask(needs.connector)))
-        and stored_devices.with_connector(database, needs.connector)
+        and not needs.reaches(devices.switched_on(needs.connector))
+        and stored_devices.with_connector(devices.database, needs.connector)
     )
     if asked or not files_locked(devices):
         return away
     return away | (FILES_FOLDER_READS & frozenset(names))
 
 
-def files_locked(devices: object | None) -> list[str]:
+def files_locked(devices: DeviceLine | None) -> list[str]:
     """The names of the Macs on the device line with Files on while none of them has a folder of
-    Files open to Atlas (`Devices.files_open`); none while one has, or when the run reaches no
+    Files open to Atlas (`DeviceLine.files_open`); none while one has, or when the run reaches no
     Devices."""
-    switched_on = getattr(devices, "switched_on", None)
-    files_open = getattr(devices, "files_open", None)
-    if not callable(switched_on) or not callable(files_open) or files_open():
+    if devices is None or devices.files_open():
         return []
-    on = cast(list[object], switched_on("mac_files"))
-    return [str(getattr(device, "name", "")) for device in on]
+    return [device.name for device in devices.switched_on("mac_files")]
 
 
 def _mac_away(name: str, context: ToolContext) -> str:
-    unreachable = getattr(context.devices, "unreachable", None)
-    if not isinstance(needs := needs_of(name), OnTheMac) or not callable(unreachable):
+    devices = context.devices
+    if not isinstance(needs := needs_of(name), OnTheMac) or devices is None:
         return ""
-    if not (why := str(unreachable(needs.connector))):
+    if not (why := devices.unreachable(needs.connector)):
         return ""
     away = name in off_the_line((name,), context.devices, asked=True)
     return tool_error(why, **({"next": without_the_users_computer()} if away else {}))

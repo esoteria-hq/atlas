@@ -39,6 +39,7 @@ from atlas.tools.registry import JsonObject, ToolContext, ToolOutcome, tool_erro
 from atlas.tools.subagent_types import offered_in
 from atlas.tools.tool_context import AutoReviewer
 from atlas.tools.toolsets import TOOLSETS
+from tests.fakes.fake_cloud_computer import Unasked
 from tests.fakes.scripted_reviewer import ScriptedReviewer, allow, block, fail, on
 
 NOW = 1791532800.0
@@ -206,7 +207,7 @@ def test_a_call_into_a_coding_jobs_folder_is_refused_and_points_to_the_job(
 ) -> None:
     reviewer = ScriptedReviewer()
     context = replace(
-        _context(database, reviewer), cloud_computer=object(), offered=frozenset({"CodingAgent"})
+        _context(database, reviewer), cloud_computer=Unasked(), offered=frozenset({"CodingAgent"})
     )
 
     decision = _decide(name, arguments, context)
@@ -231,7 +232,7 @@ def test_a_subagents_call_into_a_coding_jobs_folder_is_refused_without_pointing_
     database: sqlite3.Connection, name: str, arguments: JsonObject
 ) -> None:
     context = replace(
-        _context(database, ScriptedReviewer(), parent="chat"), cloud_computer=object()
+        _context(database, ScriptedReviewer(), parent="chat"), cloud_computer=Unasked()
     )
 
     decision = _decide(name, arguments, context)
@@ -276,7 +277,7 @@ def test_a_call_elsewhere_a_jobs_file_attached_to_a_message_and_its_transcript_a
 ) -> None:
     context = replace(
         _context(database, ScriptedReviewer()),
-        cloud_computer=object(),
+        cloud_computer=Unasked(),
         offered=frozenset({"CodingAgent"}),
     )
 
@@ -349,7 +350,7 @@ def test_a_jobs_file_attached_or_uploaded_goes_through_the_decision_as_any_other
     def decided(name: str, arguments: JsonObject, call: str) -> Decision:
         context = replace(
             _context(database, ScriptedReviewer(), call=call),
-            cloud_computer=object(),
+            cloud_computer=Unasked(),
             offered=frozenset({"CodingAgent"}),
         )
         return _decide(name, arguments, context)
@@ -377,7 +378,7 @@ def test_reading_or_copying_a_jobs_file_or_naming_it_outside_an_attachment_stays
 ) -> None:
     context = replace(
         _context(database, ScriptedReviewer()),
-        cloud_computer=object(),
+        cloud_computer=Unasked(),
         offered=frozenset({"CodingAgent"}),
     )
 
@@ -603,7 +604,7 @@ def test_a_command_the_floor_refuses_is_refused_with_no_review(
     database: sqlite3.Connection,
 ) -> None:
     reviewer = ScriptedReviewer()
-    context = replace(_context(database, reviewer), cloud_computer=object())
+    context = replace(_context(database, reviewer), cloud_computer=Unasked())
 
     decision = _decide("Shell", {"command": "gh repo delete northwind/site --yes"}, context)
 
