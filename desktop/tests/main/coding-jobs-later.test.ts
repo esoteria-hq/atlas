@@ -188,8 +188,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
       expect(readFileSync(join(scratch, "shown.log"), "utf8").trim()).toBe("1");
     });
 
-    // Codex starts in macOS's /bin/zsh, which CI's Linux hasn't.
-    it.runIf(process.platform === "darwin")(
+    it(
       "runs Codex's app server on the model the user named, its images as images",
       async () => {
         const { scratch, runner, ended } = mac();
@@ -210,7 +209,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
       },
     );
 
-    it.runIf(process.platform === "darwin")(
+    it(
       "signs the user's Codex in with the key in their environment, in memory alone, when it keeps no sign-in",
       async () => {
         for (const name of ["CODEX_API_KEY", "OPENAI_API_KEY"]) {
@@ -239,7 +238,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
       },
     );
 
-    it.runIf(process.platform === "darwin")(
+    it(
       "keeps the user's Codex on its kept sign-in, a key in their environment notwithstanding",
       async () => {
         const { home, scratch, runner, ended } = mac("commit", {
