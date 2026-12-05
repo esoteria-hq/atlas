@@ -38,6 +38,9 @@ def mixed(*parts: array.array[int]) -> array.array[int]:
 
 # 48 kbps AAC's own noise caps any subtraction: a bleed falls 35 dB lossless, 13.5 dB as AAC.
 FORMATS = pytest.mark.parametrize(("codec", "falls"), [("flac", 25), ("aac", 10)])
+LEARNED_BY = 3 * RATE
+"""The sample by which the canceller has learned a take's bleed, from its start: the bleed is
+measured from there on."""
 
 
 @FORMATS
@@ -55,7 +58,7 @@ def test_the_far_end_heard_on_the_speakers_leaves_the_mic_and_the_user_stays(
     late = cancel_bleed(source, cleaned)
 
     kept_far, kept_mic = read(cleaned)
-    bled_alone = slice(2 * RATE, len(far_talk))
+    bled_alone = slice(LEARNED_BY, len(far_talk))
     user = slice(len(far_talk), len(far))
     assert late == pytest.approx(0.06, abs=0.002)
     assert len(kept_mic) == len(heard_mic)
@@ -119,7 +122,7 @@ def test_bleed_a_bluetooth_speaker_plays_late_still_leaves_the_mic(
     late = cancel_bleed(source, cleaned)
 
     _, kept_mic = read(cleaned)
-    bled_alone = slice(3 * RATE, len(far_talk))
+    bled_alone = slice(LEARNED_BY, len(far_talk))
     assert late == pytest.approx(0.3, abs=0.002)
     assert level(kept_mic[bled_alone]) < level(heard_mic[bled_alone]) - falls
 
@@ -137,7 +140,7 @@ def test_bleed_arriving_between_two_samples_leaves_the_mic(
     cancel_bleed(source, cleaned)
 
     _, kept_mic = read(cleaned)
-    bled_alone = slice(3 * RATE, len(far_talk))
+    bled_alone = slice(LEARNED_BY, len(far_talk))
     assert level(kept_mic[bled_alone]) < level(heard_mic[bled_alone]) - 22
 
 

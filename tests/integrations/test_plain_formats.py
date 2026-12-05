@@ -1,7 +1,7 @@
 """The words of an OpenDocument file, read in time however long its tables run."""
 
 import io
-import time
+import timeit
 import zipfile
 
 from atlas.integrations import plain_formats
@@ -30,13 +30,19 @@ def _ods(rows: int) -> bytes:
     return held.getvalue()
 
 
-def test_a_spreadsheet_of_thousands_of_rows_reads_in_well_under_a_second() -> None:
-    content = _ods(4000)
+def _reading_time(rows: int) -> float:
+    """The quickest of five reads of a spreadsheet of `rows` rows, in seconds."""
+    content = _ods(rows)
+    return min(timeit.repeat(lambda: plain_formats.odf_text(content), number=1, repeat=5))
 
-    began = time.monotonic()
-    words = plain_formats.odf_text(content).splitlines()
-    took = time.monotonic() - began
+
+def test_a_spreadsheet_of_thousands_of_rows_reads_in_time_that_grows_as_its_rows_do() -> None:
+    words = plain_formats.odf_text(_ods(4000)).splitlines()
+    small, large = _reading_time(1000), _reading_time(4000)
 
     assert words[:4] == ["Deals this quarter", "# Deals", "Account 0,0", "Account 1,10"]
     assert words[-1] == "Account 3999,39990" and len(words) == 4002
-    assert took < 5, took
+    assert large < 8 * small, (
+        f"four times the rows took {large / small:.1f} times as long: about 4 reads each row once,"
+        " about 16 reads each against every other, which takes minutes at thousands of rows"
+    )

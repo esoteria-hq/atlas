@@ -293,8 +293,11 @@ def test_the_queue_says_which_suites_its_change_reaches() -> None:
     assert pick["env"]["MERGE_BASE"] == "${{ github.event.merge_group.base_sha }}"
 
 
+SETUP_AND_PASSING_RUN_MINUTES = 10
+"""The minutes of an engine test shard's job its setup and its passing tests take."""
+
+
 def test_a_change_breaking_many_engine_tests_stops_its_shard_before_the_job_times_out() -> None:
-    setup_and_run = 10
     jobs = ci_jobs()
     check = (ROOT / "scripts" / "check").read_text()
     tests = re.search(r"^python_tests\(\) \{\n(.*?)^\}", check, re.M | re.S)
@@ -302,8 +305,14 @@ def test_a_change_breaking_many_engine_tests_stops_its_shard_before_the_job_time
     stops_after = re.search(r"--maxfail=(\d+)", tests.group(1))
 
     assert stops_after is not None
-    failing = int(stops_after.group(1)) * HANG_GUARD / 60
-    assert failing < jobs["python-tests"]["timeout-minutes"] - setup_and_run
+    failures = int(stops_after.group(1))
+    failing = failures * HANG_GUARD / 60
+    timeout = jobs["python-tests"]["timeout-minutes"]
+    assert failing < timeout - SETUP_AND_PASSING_RUN_MINUTES, (
+        f"{failures} failing waits of the {HANG_GUARD:.0f} s hang guard take {failing:.0f} min;"
+        f" with {SETUP_AND_PASSING_RUN_MINUTES} min of setup and passing tests the job's"
+        f" {timeout} min timeout would cut the shard off and lose the failures it found"
+    )
 
 
 def test_the_desktops_types_lint_and_builds_run_beside_its_test_shards_not_before_one() -> None:
