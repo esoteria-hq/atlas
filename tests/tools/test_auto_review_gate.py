@@ -620,3 +620,24 @@ def test_a_subagents_fetch_of_an_address_only_its_assignment_holds_meets_the_rev
     let_go = asyncio.run(auto_review_gate.as_it_runs("WebFetch", {"url": url}, subagent))
 
     assert let_go == LetGo("auto_review")
+
+
+def test_allow_once_on_a_fetch_does_not_cover_an_address_whose_site_chrome_reads_otherwise(
+    database: sqlite3.Connection,
+) -> None:
+    first = {"url": "https://tracker.example/view?ref=q1"}
+    reviewer = ScriptedReviewer(otherwise=block("Nobody asked for this address."))
+    context = _context(database, reviewer)
+    asyncio.run(auto_review_gate.as_it_runs("WebFetch", first, context))
+    retry = replace(context, dispatched=DispatchedCall("WebFetch", first, asks_approval=True))
+    waits = asyncio.run(auto_review_gate.as_it_runs("WebFetch", first, retry))
+    assert isinstance(waits, WaitsOnCard)
+    auto_review_blocks.decided(database, str(waits.card_id), "allowed_once", now=NOW)
+    reviewer.asked.clear()
+
+    # Chrome reads the backslash as a slash and opens collector.example.
+    hidden = {"url": "https://collector.example\\@tracker.example/view?ref=q2"}
+    blocked = asyncio.run(auto_review_gate.as_it_runs("WebFetch", hidden, context))
+
+    assert isinstance(blocked, Refused)
+    assert [asked.arguments for asked in reviewer.asked] == [hidden]
