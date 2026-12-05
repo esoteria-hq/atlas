@@ -1,5 +1,5 @@
 {
-  "sync": "96fd3b2ad3c68cf7b21e17e151323207c85b2e64",
+  "sync": "2060a2db097a3eb769af66dddf165756dad77e10",
   "covers": {
     "atlas/proactive/next_check_wakes.py": {
       "start_due": "764e98515cdff067",
@@ -37,25 +37,25 @@
       "_at_work_on": "11936430d73081ba"
     },
     "atlas/api/task_recovery.py": {
-      "_take_up": "471673aae222c364",
-      "_held": "945b3ca00e848ca2",
-      "_prepare_monitor": "a5c89cb710201631"
+      "_take_up": "f81c99651b96fe97",
+      "_held": "efeb7100becd8add",
+      "_prepare_monitor": "3c94e364fbd6324f"
     },
     "atlas/api/event_context.py": {
-      "_refresh": "9035674b9178dc64"
+      "_refresh": "63164129f6ab1d01"
     },
     "atlas/api/task_cleanup.py": {
-      "forget_session": "f99120a2d552fb4a",
-      "delete_task": "7bfd381a66c0fa37"
+      "forget_session": "535f9f8e1a302869",
+      "delete_task": "0f688fb5416c7633"
     },
     "atlas/api/task_admission.py": {
-      "resume_with_message": "29743624ab67b0b2"
+      "resume_with_message": "0b7d3e618d407348"
     },
     "atlas/api/task_methods.py": {
-      "stop": "02c48386eae6bd8a"
+      "stop": "9a17862449fd8943"
     },
     "atlas/api/ws.py": {
-      "_start_run": "cf249f64a2013081"
+      "_start_run": "e35a4b2a0809e7aa"
     },
     "atlas/proactive/event_dispatch.py": {
       "enqueue": "1757ccde819a9d94"
@@ -70,11 +70,11 @@
     },
     "atlas/api/ambient_decision.py": {
       "check": "e5f9ac6e3e51181e",
-      "_decide": "4ed963e1a1a4c8ac"
+      "_decide": "182b0137f0ccbe4c"
     },
     "atlas/api/round_wake_ups.py": {
-      "start": "f48e3f3107bd9cd7",
-      "_refused": "22bb15e615d81234"
+      "start": "2e14c1387f1f65f8",
+      "_refused": "3cf09c8c5abe39d7"
     },
     "atlas/store/round_wake_ups.py": {
       "work_on": "1a70efc80fd881ad"

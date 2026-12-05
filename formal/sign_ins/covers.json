@@ -1,5 +1,5 @@
 {
-  "sync": "96fd3b2ad3c68cf7b21e17e151323207c85b2e64",
+  "sync": "2060a2db097a3eb769af66dddf165756dad77e10",
   "covers": {
     "atlas/api/secure_forms.py": {
       "submit": "ae5c1d47af328ab7",
@@ -8,17 +8,17 @@
       "end_waiting": "c7c4c5c8f7018a48",
       "on_screen": "ed8d91722ff43e66",
       "_on_screen": "33fd007a7f66e231",
-      "_answering": "1c7e4791fe863403",
-      "_waiting": "3ffee80841345939",
+      "_answering": "81e0ee949300a13d",
+      "_waiting": "ec9f51f8b0c017f8",
       "_settled": "b17adc9d920631a5",
-      "_carry_on": "c484f1406f8eb3c9"
+      "_carry_on": "7b336ae6bbeaf5b7"
     },
     "atlas/api/saved_logins.py": {
       "allow": "eaee546c69e1cd2d",
       "_carry_on": "2dc364e9e22474a3"
     },
     "atlas/api/sign_in_answers.py": {
-      "*": "1821615705efe7c9"
+      "*": "21742ad0759cc0cc"
     },
     "atlas/approvals/secure_form_fills.py": {
       "fill": "30b78405e6fc316a",
@@ -38,7 +38,7 @@
     },
     "atlas/api/screen_control.py": {
       "take_over": "b00c4d666ebf90ec",
-      "hand_back": "9569c7592fef66a8"
+      "hand_back": "20a8a7d6d3b23592"
     },
     "atlas/store/screen_hand_overs.py": {
       "taken": "f728fca6569cd57a",
@@ -47,18 +47,18 @@
     "atlas/api/connect_cards.py": {
       "not_now": "5d3fe4d1cd722a26",
       "carry_on_connected": "3091dd84df9f172d",
-      "reply": "34c2629566f311f1",
+      "reply": "6e28ebbbe800dcfb",
       "_once_done": "2e6a4289044e4434",
-      "_resume": "af8806d9107a9b29"
+      "_resume": "ebb8a2e28cede40c"
     },
     "atlas/store/connect_cards.py": {
       "settle": "d825d417de2d2101",
       "current_request": "384f4327f7678512"
     },
     "atlas/api/task_admission.py": {
-      "take_in_message": "9e8bc841a9f9fd4d",
+      "take_in_message": "00db3fae9798f5a2",
       "resume_answer": "7967ff2c93a78d51",
-      "resume_with_message": "29743624ab67b0b2"
+      "resume_with_message": "0b7d3e618d407348"
     },
     "atlas/store/tasks.py": {
       "continue_task": "5f54725e1c5b0bd6",

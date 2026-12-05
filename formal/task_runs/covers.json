@@ -1,5 +1,5 @@
 {
-  "sync": "96fd3b2ad3c68cf7b21e17e151323207c85b2e64",
+  "sync": "2060a2db097a3eb769af66dddf165756dad77e10",
   "covers": {
     "atlas/store/lifecycles.py": {
       "*": "facc0a18d4607b92"
@@ -49,21 +49,21 @@
       "Agent._task_events": "5c0b582df1f6e304"
     },
     "atlas/api/task_recovery.py": {
-      "TaskRecovery.take_up_ready": "a4178af52d175754",
-      "_take_up": "471673aae222c364",
-      "_fail": "a73959c4a40f789e"
+      "TaskRecovery.take_up_ready": "bc85cf459650388c",
+      "_take_up": "f81c99651b96fe97",
+      "_fail": "99c3c83cd81d873d"
     },
     "atlas/api/task_methods.py": {
-      "continue_task": "13f9a3d3c79fedc2",
-      "stop": "02c48386eae6bd8a"
+      "continue_task": "cbfdc7ed6c7ab058",
+      "stop": "9a17862449fd8943"
     },
     "atlas/api/live_sessions.py": {
-      "LiveSession.start_run": "d6b6e1427a704667",
+      "LiveSession.start_run": "ae3381ec0e3adc7e",
       "LiveSession.interrupt": "34180cf913ddda5e",
-      "LiveSession._forward": "7b8a4b17c9cbcd4e"
+      "LiveSession._forward": "5abcfeeee25b2ede"
     },
     "atlas/api/app.py": {
-      "_profile_database": "cd99d8ac43380fa6"
+      "_profile_database": "0cc4c37d85f7a234"
     }
   }
 }

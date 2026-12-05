@@ -1,5 +1,5 @@
 {
-  "sync": "96fd3b2ad3c68cf7b21e17e151323207c85b2e64",
+  "sync": "2060a2db097a3eb769af66dddf165756dad77e10",
   "covers": {
     "desktop/src/shared/followed-sessions.ts": {
       "*": "20384fd0dd023c03"
@@ -12,7 +12,7 @@
       "EngineClient.dispatch": "8f71ce4e60e89dd3"
     },
     "atlas/api/session_follow.py": {
-      "_session_events_since": "47779b103a56cd21"
+      "_session_events_since": "7865e4e5442f346a"
     },
     "atlas/api/event_buffers.py": {
       "RecentEvents.add": "001f3eeef8cbf59c",
