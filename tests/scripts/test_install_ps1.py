@@ -654,6 +654,126 @@ def test_a_download_whose_sha256_is_the_pinned_one_is_unpacked_in_place(
     assert [p.name for p in (pc.install_dir / "git").iterdir()] == [GIT_VERSION]
 
 
+PYTHON_HOME = "cpython-3.12.13-windows-x86_64-none"
+RUNTIME_FILES = ["msvcp140.dll", "msvcp140_1.dll"]
+RUNTIME_FLOOR = (14, 40)
+
+
+def steps_fetching_runtime_from(folder: Path, url: str) -> Path:
+    """This checkout's steps with the Visual C++ runtime's download at `url`."""
+    shutil.copytree(PARTS, folder)
+    code = folder / "code.ps1"
+    code.write_text(
+        re.sub(r'(?m)^\$RuntimeUrl = ".*"$', f'$RuntimeUrl = "{url}"', code.read_text())
+    )
+    return folder
+
+
+def python_home(pc: Computer, *dlls: tuple[str, bytes]) -> Path:
+    """The Python home uv installs, holding python.exe and `dlls` (name, bytes)."""
+    home = pc.install_dir / "python" / PYTHON_HOME
+    home.mkdir(parents=True)
+    (home / "python.exe").write_text("python")
+    for name, data in dlls:
+        (home / name).write_bytes(data)
+    return home
+
+
+def file_version(path: Path) -> tuple[int, ...]:
+    said = call(
+        "common",
+        f"$v = [Diagnostics.FileVersionInfo]::GetVersionInfo('{path}');"
+        " '{0}.{1}.{2}.{3}' -f $v.FileMajorPart, $v.FileMinorPart, $v.FileBuildPart,"
+        " $v.FilePrivatePart",
+    )
+    return tuple(int(part) for part in said.split("."))
+
+
+def signer_root(path: Path) -> str:
+    """The subject of the root that `path`'s valid signature chains to, or its status."""
+    return call(
+        "common",
+        f"$s = Get-AuthenticodeSignature -LiteralPath '{path}';"
+        " if ($s.Status -ne 'Valid') { $s.Status }"
+        " else { $c = New-Object Security.Cryptography.X509Certificates.X509Chain;"
+        " [void]$c.Build($s.SignerCertificate);"
+        " $c.ChainElements[$c.ChainElements.Count - 1].Certificate.Subject }",
+    )
+
+
+# Python's own vcruntime140.dll: a file Microsoft signed, at a version this test PC has.
+MICROSOFT_DLL = Path(sys.base_prefix) / "vcruntime140.dll"
+
+
+def test_a_runtime_download_microsoft_didnt_sign_is_refused_and_nothing_kept(
+    pc: Computer, tmp_path: Path
+) -> None:
+    served = tmp_path / "vc_redist.x64.exe"
+    served.write_bytes(b"MZ another program")
+    home = python_home(pc)
+    steps = steps_fetching_runtime_from(tmp_path / "steps", served.as_uri())
+
+    refused = pc.install("-From", str(pc.source), "-Machine", ATLAS_INSTALL_PARTS=str(steps))
+
+    assert refused.returncode == 7, refused.stdout + refused.stderr
+    assert lines(refused.stdout)[-1] == [
+        "failed",
+        "7",
+        f"couldn't get the Visual C++ runtime from Microsoft: what {served.as_uri()} served isn't"
+        " signed by Microsoft, so none of it was kept.",
+    ]
+    assert [p.name for p in home.iterdir()] == ["python.exe"]
+    assert [p.name for p in (pc.install_dir / "python").iterdir()] == [PYTHON_HOME]
+
+
+def test_a_python_home_with_microsofts_runtime_at_the_floor_fetches_nothing(
+    pc: Computer, tmp_path: Path
+) -> None:
+    assert file_version(MICROSOFT_DLL) >= RUNTIME_FLOOR
+    current = MICROSOFT_DLL.read_bytes()
+    home = python_home(pc, ("msvcp140.dll", current))
+    served = tmp_path / "vc_redist.x64.exe"
+    served.write_bytes(b"MZ another program")
+    steps = steps_fetching_runtime_from(tmp_path / "steps", served.as_uri())
+
+    installed = pc.install("-From", str(pc.source), ATLAS_INSTALL_PARTS=str(steps))
+
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+    assert (home / "msvcp140.dll").read_bytes() == current
+    assert sorted(p.name for p in home.iterdir()) == ["msvcp140.dll", "python.exe"]
+
+
+def test_a_microsoft_file_older_than_the_floor_is_refused_with_its_version() -> None:
+    version = ".".join(str(part) for part in file_version(MICROSOFT_DLL))
+
+    said = call("code", f"Get-RuntimeFileProblem '{MICROSOFT_DLL}' ([version]'99.0')")
+
+    assert said == f"Microsoft's vcruntime140.dll is {version}, older than the 99.0 Atlas needs"
+    assert call("code", f"Get-RuntimeFileProblem '{MICROSOFT_DLL}' ([version]'14.0')") == ""
+
+
+def test_the_runtime_comes_from_microsoft_and_only_the_files_python_lacks_go_beside_it(
+    pc: Computer,
+) -> None:
+    """Microsoft's real download, so this test needs the internet: a Python home with its own
+    vcruntime140.dll and a msvcp140.dll older than the floor (one with no version) gets Microsoft's
+    msvcp140.dll and msvcp140_1.dll, signed by Microsoft at the floor or newer, and nothing else."""
+    own = MICROSOFT_DLL.read_bytes()
+    home = python_home(pc, ("vcruntime140.dll", own), ("msvcp140.dll", b"an old runtime"))
+
+    installed = pc.install("-From", str(pc.source))
+
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+    assert sorted(p.name for p in home.iterdir()) == sorted(
+        ["python.exe", "vcruntime140.dll", *RUNTIME_FILES]
+    )
+    assert (home / "vcruntime140.dll").read_bytes() == own
+    for name in RUNTIME_FILES:
+        assert file_version(home / name) >= RUNTIME_FLOOR, name
+        assert signer_root(home / name).startswith("CN=Microsoft Root Certificate Authority"), name
+    assert [p.name for p in (pc.install_dir / "python").iterdir()] == [PYTHON_HOME]
+
+
 # An old PowerShell and Windows 10 on ARM can't be staged on a test PC, so these two ask the check
 # itself.
 def test_an_old_powershell_is_refused_with_its_reason() -> None:
