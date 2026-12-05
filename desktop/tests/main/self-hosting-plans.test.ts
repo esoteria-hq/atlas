@@ -61,6 +61,10 @@ esac
 exit 2
 `;
 
+/** Whether the stand-ins, which are sh scripts, run here: Windows runs a program only as an .exe, so
+ * a PC's lookup and install are tested on their own. */
+const STAND_INS_RUN = process.platform !== "win32";
+
 function home(): { home: string; bin: string } {
   const folder = mkdtempSync(join(tmpdir(), "atlas-plans-"));
   const bin = join(folder, ".local", "bin");
@@ -100,7 +104,9 @@ describe("checking the user's own programs", () => {
     const { home: at, bin } = home();
     place(bin, "codex", CODEX);
 
-    expect(findProgram("chatgpt", { PATH: "/usr/bin:/bin" }, at, at)).toBe(join(bin, "codex"));
+    expect(findProgram("chatgpt", { PATH: "/usr/bin:/bin" }, at, at, "darwin")).toBe(
+      join(bin, "codex"),
+    );
   });
 
   it("on a PC finds each program's .exe on the Path, else in ~/.local/bin, where its installer leaves it off the Path", () => {
@@ -123,33 +129,41 @@ describe("checking the user's own programs", () => {
     mkdirSync(homebrew, { recursive: true });
     place(homebrew, "codex", CODEX);
 
-    expect(findProgram("chatgpt", { PATH: "/usr/bin:/bin" }, at, at)).toBe(join(homebrew, "codex"));
+    expect(findProgram("chatgpt", { PATH: "/usr/bin:/bin" }, at, at, "darwin")).toBe(
+      join(homebrew, "codex"),
+    );
   });
 
-  it("Claude Code is signed in only to a Claude plan, never with a key", async () => {
-    const { home: at, bin } = home();
-    place(bin, "claude", CLAUDE);
-    const check = () => programs(at).check("claude");
+  it.runIf(STAND_INS_RUN)(
+    "Claude Code is signed in only to a Claude plan, never with a key",
+    async () => {
+      const { home: at, bin } = home();
+      place(bin, "claude", CLAUDE);
+      const check = () => programs(at).check("claude");
 
-    expect(await check()).toBe("signed-out");
-    writeFileSync(join(bin, "claude-signed-in"), "console");
-    expect(await check()).toBe("signed-out");
-    writeFileSync(join(bin, "claude-signed-in"), "claude.ai");
-    expect(await check()).toBe("signed-in");
-  });
+      expect(await check()).toBe("signed-out");
+      writeFileSync(join(bin, "claude-signed-in"), "console");
+      expect(await check()).toBe("signed-out");
+      writeFileSync(join(bin, "claude-signed-in"), "claude.ai");
+      expect(await check()).toBe("signed-in");
+    },
+  );
 
   // Driven 2026-11-30, run 2026-11-30-04-28-07-139: the first check after setting up read a
   // signed-in Claude Code as signed out; a reload read it signed in.
-  it("Claude Code's status reads signed in though it says something else on its error output", async () => {
-    const { home: at, bin } = home();
-    place(bin, "claude", CLAUDE);
-    writeFileSync(join(bin, "claude-signed-in"), "claude.ai");
-    writeFileSync(join(bin, "first-run"), "");
+  it.runIf(STAND_INS_RUN)(
+    "Claude Code's status reads signed in though it says something else on its error output",
+    async () => {
+      const { home: at, bin } = home();
+      place(bin, "claude", CLAUDE);
+      writeFileSync(join(bin, "claude-signed-in"), "claude.ai");
+      writeFileSync(join(bin, "first-run"), "");
 
-    expect(await programs(at).check("claude")).toBe("signed-in");
-  });
+      expect(await programs(at).check("claude")).toBe("signed-in");
+    },
+  );
 
-  it("Codex is signed in only with ChatGPT, never with a key", async () => {
+  it.runIf(STAND_INS_RUN)("Codex is signed in only with ChatGPT, never with a key", async () => {
     const { home: at, bin } = home();
     place(bin, "codex", CODEX);
     const check = () => programs(at).check("chatgpt");
@@ -163,7 +177,7 @@ describe("checking the user's own programs", () => {
 });
 
 describe("signing a program in to the plan", () => {
-  it.each<[PlanName, string, string, string]>([
+  it.runIf(STAND_INS_RUN).each<[PlanName, string, string, string]>([
     ["claude", "claude", CLAUDE, "https://claude.ai/oauth/authorize?code=true&state=s1"],
     [
       "chatgpt",
@@ -191,7 +205,7 @@ describe("signing a program in to the plan", () => {
     },
   );
 
-  it("Back stops a sign-in going, and nothing is opened after", async () => {
+  it.runIf(STAND_INS_RUN)("Back stops a sign-in going, and nothing is opened after", async () => {
     const { home: at, bin } = home();
     place(bin, "codex", CODEX);
     const opened: string[] = [];
@@ -221,12 +235,15 @@ describe("signing a program in to the plan", () => {
   });
 });
 
-/** Runs a program to its end in `home`. */
+/** Runs a program to its end in `home`: the system's own, tar among them, which Windows keeps on
+ * its own Path. */
 const runIn =
   (at: string) =>
   (program: string, args: readonly string[]): Promise<number | null> =>
     new Promise((resolve) => {
-      const child = spawn(program, [...args], { env: { PATH: "/usr/bin:/bin", HOME: at } });
+      const env =
+        process.platform === "win32" ? { ...process.env } : { PATH: "/usr/bin:/bin", HOME: at };
+      const child = spawn(program, [...args], { env });
       child.on("error", () => resolve(null));
       child.on("close", resolve);
     });
@@ -234,50 +251,53 @@ const runIn =
 const sha256 = (bytes: string | Buffer) => createHash("sha256").update(bytes).digest("hex");
 
 describe("installing a missing program", () => {
-  it("installs Claude Code by its own install step, from a build that matches its pinned sum", async () => {
-    const { home: at } = home();
-    const build = `#!/bin/sh
+  it.runIf(STAND_INS_RUN)(
+    "installs Claude Code by its own install step, from a build that matches its pinned sum",
+    async () => {
+      const { home: at } = home();
+      const build = `#!/bin/sh
 [ "$1" = install ] || exit 2
 mkdir -p "$HOME/.local/share/claude/versions" "$HOME/.local/bin"
 printf '%s' "$2" > "$HOME/.local/share/claude/versions/installed"
 cp "$0" "$HOME/.local/share/claude/versions/$2"
 ln -sf "$HOME/.local/share/claude/versions/$2" "$HOME/.local/bin/claude"
 `;
-    const fetched: string[] = [];
+      const fetched: string[] = [];
 
-    await installPlanProgram("claude", {
-      home: at,
-      computer: "darwin-arm64",
-      download: async (url, file) => {
-        fetched.push(url);
-        writeFileSync(file, build);
-        return sha256(build);
-      },
-      run: runIn(at),
-      pins: {
-        ...PINS,
-        claude: {
-          version: "2.1.332",
-          builds: {
-            "darwin-arm64": {
-              url: "https://downloads.claude.ai/claude-code-releases/2.1.332/darwin-arm64/claude",
-              sha256: sha256(build),
+      await installPlanProgram("claude", {
+        home: at,
+        computer: "darwin-arm64",
+        download: async (url, file) => {
+          fetched.push(url);
+          writeFileSync(file, build);
+          return sha256(build);
+        },
+        run: runIn(at),
+        pins: {
+          ...PINS,
+          claude: {
+            version: "2.1.332",
+            builds: {
+              "darwin-arm64": {
+                url: "https://downloads.claude.ai/claude-code-releases/2.1.332/darwin-arm64/claude",
+                sha256: sha256(build),
+              },
             },
           },
         },
-      },
-    });
+      });
 
-    expect(fetched).toEqual([
-      "https://downloads.claude.ai/claude-code-releases/2.1.332/darwin-arm64/claude",
-    ]);
-    expect(readFileSync(join(at, ".local/share/claude/versions/installed"), "utf8")).toBe(
-      "2.1.332",
-    );
-    expect(findProgram("claude", { PATH: "/usr/bin" }, at, at)).toBe(
-      join(at, ".local", "bin", "claude"),
-    );
-  });
+      expect(fetched).toEqual([
+        "https://downloads.claude.ai/claude-code-releases/2.1.332/darwin-arm64/claude",
+      ]);
+      expect(readFileSync(join(at, ".local/share/claude/versions/installed"), "utf8")).toBe(
+        "2.1.332",
+      );
+      expect(findProgram("claude", { PATH: "/usr/bin" }, at, at, "darwin")).toBe(
+        join(at, ".local", "bin", "claude"),
+      );
+    },
+  );
 
   it("refuses a build that doesn't match its pinned sum, and runs nothing of it", async () => {
     const { home: at } = home();
@@ -335,7 +355,9 @@ ln -sf "$HOME/.local/share/claude/versions/$2" "$HOME/.local/bin/claude"
 
     const codex = join(at, ".local", "bin", "codex");
     expect(readFileSync(codex, "utf8")).toBe(CODEX);
-    expect(statSync(codex).mode.toString(8).slice(-3)).toBe("755");
+    // Windows has no file modes: a program runs by its .exe name.
+    if (process.platform !== "win32")
+      expect(statSync(codex).mode.toString(8).slice(-3)).toBe("755");
     expect(existsSync(join(at, ".local", "bin", "codex.atlas-partial"))).toBe(false);
   });
 

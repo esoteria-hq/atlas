@@ -47,7 +47,7 @@ describe("where the helper unpacks itself", () => {
     startHelper({ onKeyEvent: () => undefined });
 
     expect(spawned.map((options) => options.env?.[UNPACKS])).toEqual([`${resources}\\helper`]);
-    expect(helperEnvironment()["PATH"]).toBe(process.env["PATH"]);
+    expect(helperEnvironment()).toEqual({ ...process.env, [UNPACKS]: `${resources}\\helper` });
     expect(process.env[UNPACKS]).toBeUndefined();
   });
 });
