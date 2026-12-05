@@ -271,7 +271,10 @@ async def _keep_picture(url: str, context: ToolContext) -> str:
 
 
 def _web_address(url: str) -> bool:
-    parts = urlsplit(url)
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return False
     return parts.scheme in ("http", "https") and bool(parts.hostname)
 
 
