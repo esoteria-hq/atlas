@@ -1,7 +1,4 @@
-"""WebSearch and WebFetch: searching the web through Perplexity's search when the server has its
-key, else Tavily, and reading a page through Tavily (`atlas.integrations.tavily`), when the server
-has a Tavily key; with none, through Atlas's browser when it has one (`web_in_the_browser`: Atlas's
-Chrome on a self-hosted Atlas)."""
+"""WebSearch and WebFetch."""
 
 import hashlib
 import json

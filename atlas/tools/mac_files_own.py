@@ -1,8 +1,5 @@
 """What work Atlas starts on its own may reach of the user's Mac with the tools that reach the whole
-Mac at the user's request (`SearchComputerFiles`, `ListComputerFolder`, `Read` with a `machineId`):
-only the folders the user leaves on for Files, as Manage Files promises ("any file on this Mac when
-you ask, and on its own the folders you leave on")
-(docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md)."""
+Mac (docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md)."""
 
 from dataclasses import dataclass
 

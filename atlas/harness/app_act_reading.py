@@ -1,9 +1,5 @@
-"""The rep's words over Atlas's own window read as what they ask there: one of the say phrases
-showing (two or more when they fit about equally, so the rep is asked which), a verb on the lit card
-(approve, not_now to set it aside until the morning, dismiss to remove it for good, revise with the
-change in words, next, value with the figure, the currency only when the words name one, and its
-book), or none, when they ask something else and run as an ordinary Compose press
-(docs/adr/2026-10-13-a-spoken-approve-sends-everyday-cards-only.md;
+"""The user's words over Atlas's own window read as what they ask there: a say phrase, a verb on the
+lit card, or none (docs/adr/2026-10-13-a-spoken-approve-sends-everyday-cards-only.md;
 docs/adr/2026-10-14-inside-atlas-compose-works-the-page.md)."""
 
 import json
@@ -237,7 +233,7 @@ def commits_plainly(words: str, yes_word: str | None) -> bool:
 def currency_named(words: str, code: object) -> str | None:
     """The reader's currency, kept only when the words name it: its code, a dollar with the word
     saying which, or another currency's word or sign; None otherwise, so the figure takes the
-    deal's own currency or the rep is asked, never an assumed one."""
+    deal's own currency or the user is asked, never an assumed one."""
     if not isinstance(code, str) or not _ISO_CODE.fullmatch(code := code.strip().upper()):
         return None
     said = set(_folded(words))

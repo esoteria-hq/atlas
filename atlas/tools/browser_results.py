@@ -121,7 +121,7 @@ async def page_tool(
 ) -> str:
     """Ask the cloud computer and answer the page it gives back, for the model: cut to `limit`, its
     step named "`done` <page>", or the cloud computer's error. A step that may have acted and got no
-    answer is uncertain, for the rep to reconcile; one that `reads_only` (reading, scrolling, going
+    answer is uncertain, for the user to reconcile; one that `reads_only` (reading, scrolling, going
     back, opening an address) changed nothing anyone sees, so it is simply tried again."""
     try:
         with phase("browser_tool", context.session_id):

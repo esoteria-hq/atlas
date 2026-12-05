@@ -1,4 +1,4 @@
-"""On-demand brief generation and retained brief reads from the rep's chat, and the Grow, Save or
+"""On-demand brief generation and retained brief reads from the user's chat, and the Grow, Save or
 Answer a brief's run writes for its card, or that a meeting's brief Atlas wrote on its own brings
 nothing new (`quiet`)."""
 

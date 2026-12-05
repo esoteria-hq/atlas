@@ -121,7 +121,7 @@ def add_tools(provider: str, label: str, names: dict[str, str]) -> None:
 
 
 def moment(args: JsonObject, name: str) -> datetime | None:
-    """A day or a time the rep gave, in the rep's zone unless it names its own."""
+    """A day or a time the user gave, in the user's zone unless it names its own."""
     value = text(args, name)
     if not value:
         return None

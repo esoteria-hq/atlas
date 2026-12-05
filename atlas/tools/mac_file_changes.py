@@ -1,8 +1,4 @@
-"""`OpenMacFile`, `EditMacFiles`, `CopyFromCloudComputer` and `CopyToCloudComputer`: what Atlas does
-with files on the user's Mac, named by `machineId`: scoped ordinary edits/saves (a file on the cloud
-computer, any file in the file shape or a saved result, its digest pinned) execute on the pinned
-Mac; trash, replacement and requested review wait for their action card, while opening and copying
-into Atlas are preparation, in chat or a routine's run (never Compose)
+"""`OpenMacFile`, `EditMacFiles`, `CopyFromCloudComputer` and `CopyToCloudComputer`
 (docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md)."""
 
 import base64

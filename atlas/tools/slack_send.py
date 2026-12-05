@@ -1,9 +1,5 @@
 """A Slack message as the user, for DraftExternalMessage's Slack draft card
-(`tools.external_messages`) and `SendSlackMessage`: to a channel, a thread, a person (a DM) or a few
-people (a group DM), with any files in the file shape, pinned through file sources before any card,
-proposed as a `slack.send` card in the workspace the conversation is in, naming the message a
-top-level one in a DM answers (`replying_to`); a DM or group DM to anyone Left out on their Rolodex
-page is refused before the card."""
+(`tools.external_messages`) and `SendSlackMessage`."""
 
 import json
 from typing import Any, cast
@@ -36,7 +32,7 @@ from atlas.tools.registry import (
 )
 from atlas.tools.slack_results import Refused, answer_or_why, in_link, located, nobody, why_not
 
-# Slack opens a group DM with at most 8 people besides the rep.
+# Slack opens a group DM with at most 8 people besides the user.
 _MOST_PEOPLE = 8
 
 
@@ -146,8 +142,8 @@ DESTINATION = Target(
 
 async def destination(args: JsonObject, reaches: list[Reach]) -> tuple[Reach, Place | Unopened]:
     """The workspace the message goes from and where in it: a link's thread in the link's workspace;
-    a channel in the one workspace it is in; people in the workspace named, else the rep's first, in
-    the DM or group DM they have or one to open after Approve. Raises Refused, CantPost,
+    a channel in the one workspace it is in; people in the workspace named, else the user's first,
+    in the DM or group DM they have or one to open after Approve. Raises Refused, CantPost,
     NotConnected, Unclear and ProviderError."""
     channel, link = text(args, "channel"), text(args, "link")
     people = addresses(args, "people")

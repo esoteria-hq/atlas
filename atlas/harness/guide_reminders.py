@@ -1,6 +1,4 @@
-"""The guide reminder: after a step's app calls succeed, the newest tool result tells the model, for
-each app whose connector guide the conversation hasn't opened, to load that guide before its next
-call of the app's tools
+"""The guide reminder
 (docs/adr/2026-11-16-an-apps-tool-result-reminds-atlas-to-load-its-guide.md)."""
 
 import logging

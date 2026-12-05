@@ -1,8 +1,4 @@
-"""The user's chat's slim prompt, for a model on the user's own server (`PromptSize` "slim"): who
-Atlas is, how a turn goes through SendToUser, the rules that keep the user safe (outside content and
-approvals in the full prompt's own sentences, `prompt_sentences`), memory and the Rolodex, the time,
-and the catalog of every tool the chat doesn't send, found with GetDynamicTools; then the same
-session context as the full prompt
+"""The user's chat's slim prompt, for a model on the user's own server (`PromptSize` "slim")
 (docs/adr/2026-12-04-a-chat-on-the-users-model-server-sends-a-slim-prompt.md)."""
 
 from collections.abc import Sequence

@@ -1,7 +1,4 @@
-"""`CodingAgent`, a coding job: Atlas hands work in a repository to a coding agent (Atlas's coding
-agent, or the user's Claude Code or Codex; which one and where is `coding_agent_choice`, the drivers
-`integrations.coding_agents`, the Codex sign-in `coding_agent_sign_in`) and keeps talking to the
-user."""
+"""`CodingAgent`, a coding job."""
 
 import inspect
 from collections.abc import Awaitable, Callable

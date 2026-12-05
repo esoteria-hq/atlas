@@ -1,7 +1,4 @@
-"""Retain campaign intentions with actual selected connections and effective skill versions; a
-campaign Atlas runs on a paid Sales quote (the first planned on it, which alone it funds) checks
-addresses only when the rep asks, and one its quote's Atlas mailboxes send is planned to send from
-them."""
+"""Retain campaign intentions with actual selected connections and effective skill versions."""
 
 import json
 from dataclasses import asdict, replace

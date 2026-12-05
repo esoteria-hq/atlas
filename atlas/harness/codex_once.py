@@ -1,6 +1,4 @@
-"""A model call beside a run (a title, a summary, a review, a side model's answer) made on the
-user's own ChatGPT subscription: one Codex turn on a fresh thread with no tools at all, told the
-request's instructions and messages, its words returned as the transport's reply
+"""A model call beside a run made on the user's own ChatGPT subscription
 (docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-chatgpt-subscription.md)."""
 
 import json

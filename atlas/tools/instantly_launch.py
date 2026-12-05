@@ -1,6 +1,4 @@
-"""`LaunchInstantlyCampaign`, chat and a routine's run: proposes an `instantly.send` card starting a
-campaign Atlas made sending (its emails, how many people, the sending accounts and the schedule,
-read from Instantly now) and returns at once
+"""`LaunchInstantlyCampaign`, chat and a routine's run
 (docs/adr/2026-10-09-proposing-never-blocks-a-run.md)."""
 
 import json

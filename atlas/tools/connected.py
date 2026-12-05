@@ -1,4 +1,4 @@
-"""The run's way to the rep's connections (`atlas.connections`), from its ToolContext."""
+"""The run's way to the user's connections (`atlas.connections`), from its ToolContext."""
 
 from atlas.connections.reach import (
     NotConnected,

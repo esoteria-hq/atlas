@@ -1,7 +1,4 @@
-"""What `FindProspectCompanies` and `FindProspects` offer the model and read from its call: the
-company filters both take, the hiring filters of a company search and the people filters of a
-people search, each named in the words Blitz's searches use (its industries, funding stages,
-levels and departments) without ever naming Blitz."""
+"""What `FindProspectCompanies` and `FindProspects` offer the model and read from its call."""
 
 from typing import cast
 

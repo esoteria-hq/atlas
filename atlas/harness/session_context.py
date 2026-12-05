@@ -1,8 +1,4 @@
-"""The session context: what one session's frozen prompt holds that another session of its kind
-doesn't (the day it started, the user's memory, the Rolodex's index, its folder, its own
-instructions or assignment), frozen after the instructions every session of that kind shares and
-sent as the conversation's first message
-(docs/adr/2026-11-05-the-session-context-is-the-first-message.md)."""
+"""The session context (docs/adr/2026-11-05-the-session-context-is-the-first-message.md)."""
 
 from collections.abc import Iterable
 

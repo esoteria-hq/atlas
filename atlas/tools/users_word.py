@@ -1,9 +1,5 @@
-"""`users_word`: the user's own words, quoted exactly from what they said in this chat, Compose
-session or discussion of a card, which a tool takes as the user asking for a change Atlas
-wouldn't make on its own: the Rolodex's page tools, and memory keeping what the user said to forget
-(docs/adr/2026-10-25-a-forgotten-person-stays-forgotten.md); and whether a Rolodex note holds
-the words the user wrote in its run's chat (`in_their_chat`), whose words a reading gives as the
-user's word."""
+"""`users_word`: the user's own words, quoted exactly, which a tool takes as the user asking for a
+change Atlas wouldn't make on its own."""
 
 import sqlite3
 

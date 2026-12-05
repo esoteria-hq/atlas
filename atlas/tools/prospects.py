@@ -1,7 +1,4 @@
-"""Prospect lists from chat: `FindApolloProspects` keeps people found in Apollo (free) as a named
-list, `ReadProspectList` reads a list a page at a time (kept, has an email, fits by its research
-answer) or names the user's lists, `EditProspectList` drops or keeps rows by number, name or rule
-(Atlas's own record, so no card); someone the user left out is never kept."""
+"""Prospect lists from chat."""
 
 import json
 from dataclasses import asdict
@@ -244,7 +241,7 @@ def _lists(context: ToolContext) -> str:
 
 
 def no_list_named(context: ToolContext, named: str) -> str:
-    """For the model: no list is called `named`, and the rep's lists (the newest 20)."""
+    """For the model: no list is called `named`, and the user's lists (the newest 20)."""
     names = ", ".join(f"“{listed.name}”" for listed in prospect_lists(context.database)[:20])
     return f"No prospect list is called {named}. " + (
         f"The user's lists: {names}." if names else "The user has none yet."

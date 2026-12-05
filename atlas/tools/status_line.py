@@ -1,7 +1,4 @@
-"""The Status line's words: what a SetStatus call sets it to, and the phrase a step fills it with
-when Atlas set none: every tool is one kind of work (its namespace's, unless it declares its own
-where it registers), each kind has a few phrases ("is digging around" for a web search), and none is
-ever a tool's name."""
+"""The Status line's words."""
 
 from __future__ import annotations
 

@@ -1,8 +1,4 @@
-"""How Atlas starts the user's own Codex for a chat on their ChatGPT subscription: `codex
-app-server` with every tool of Codex's own switched off, sandboxed read-only, asking nothing and
-keeping nothing, in an empty folder of the profile's, its environment holding none of the engine's
-keys and no OpenAI key, and the model entry Atlas pins (`MODEL_ENTRY`): Codex's own entry for the
-model offers its tools only through code mode, a program Codex runs, which Atlas never starts
+"""How Atlas starts the user's own Codex for a chat on their ChatGPT subscription
 (docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-chatgpt-subscription.md)."""
 
 import json

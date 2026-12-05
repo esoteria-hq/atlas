@@ -1,7 +1,5 @@
-"""Rolodex notes: a run that may not change Rolodex pages (one someone else's message started, or
-Atlas's own work) leaves what it heard about a person, company or group with `LeaveRolodexNote`,
-and the next reading applies or rejects each with `SettleRolodexNote`
-(docs/adr/2026-10-30-only-the-users-own-runs-and-the-reading-write-rolodex-pages.md)."""
+"""Rolodex notes: what a run that may not change Rolodex pages heard, left for the next reading
+(`LeaveRolodexNote`)."""
 
 import json
 from typing import cast

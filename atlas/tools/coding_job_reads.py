@@ -1,11 +1,4 @@
-"""`CodingAgent`'s reads that ask nothing of a job where it runs, its read-only
-actions: `list` (this chat's jobs, or every job, archived ones only when asked), `find_by_pr` (the
-job whose work went to a pull request, and who started it), `models` (what a coding agent may be
-told to use, only when the user asked for a model), `repositories` (the Repositories the user
-picked, searchable), `places` (where a job can run now: the cloud computer and each of the user's
-Macs with Commands on, awake or not), `projects` (the user's Project folders on their Mac, read
-there with `coding.projects`) and `list_artifacts` (the screenshots and recordings a job saved,
-as last read)."""
+"""`CodingAgent`'s reads that ask nothing of a job where it runs, its read-only actions."""
 
 import json
 

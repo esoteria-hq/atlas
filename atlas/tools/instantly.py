@@ -141,9 +141,9 @@ async def instantly_replies(args: JsonObject, context: ToolContext) -> str:
 
 
 def workspace(context: ToolContext, name: str | None) -> Reach:
-    """The rep's Instantly workspace named `name`, else their only one; for an operation of a
+    """The user's Instantly workspace named `name`, else their only one; for an operation of a
     campaign Atlas runs from its quote's Atlas mailboxes, naming the workspace they were bought in,
-    the rep's Atlas-supplied workspace (`stackless_campaigns.atlas_run`). Raises NotConnected,
+    the user's Atlas-supplied workspace (`stackless_campaigns.atlas_run`). Raises NotConnected,
     naming the workspaces when there are several and none was named."""
     run = stackless_campaigns.atlas_run(context.database, context.tool_call_id)
     if run is not None and name == run[1].connection_id:

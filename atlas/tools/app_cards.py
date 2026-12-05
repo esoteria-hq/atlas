@@ -18,7 +18,7 @@ async def propose_spend(
     context: ToolContext, reach: Reach, app: App, action: str, arguments: JsonObject
 ) -> str:
     """A cost card for calling `action` of `app` with `arguments` through `reach`, as the tool's
-    answer; or, when the app says the rep has fewer credits left than it surely costs, no card and
+    answer; or, when the app says the user has fewer credits left than it surely costs, no card and
     why, in words."""
     estimate = cost(app, action, arguments)
     balance = await credits_left(reach, app, action)

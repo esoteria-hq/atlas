@@ -1,6 +1,4 @@
-"""Gemini's generateContent API's transport, for a user's own Gemini key: the call the Responses
-API's transport would send (`OpenAITransport.responses_body`), said again as a
-`streamGenerateContent` request (`contents_request`), streamed back as the same parts
+"""Gemini's generateContent API's transport, for a user's own Gemini key
 (docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md)."""
 
 import asyncio

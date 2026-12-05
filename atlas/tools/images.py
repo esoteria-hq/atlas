@@ -1,9 +1,5 @@
-"""`GenerateImage`: a picture OpenAI's image model makes from a description when the user asks
-for one, published as the task's file, which the chat shows
-under the answer, and costed as a model call: held and settled against the task's spending
-(`allowances`), and recorded as a traced call of its run (`paid_calls`), which the run's Trace,
-`atlas cost` and the spend alarm read
-(docs/adr/2026-11-02-atlas-makes-pictures-with-openais-image-model.md)."""
+"""`GenerateImage`: a picture OpenAI's image model makes from a description when the user asks for
+one (docs/adr/2026-11-02-atlas-makes-pictures-with-openais-image-model.md)."""
 
 import asyncio
 import hashlib

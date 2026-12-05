@@ -32,7 +32,7 @@ _REF = "The pay button's number on the page, the N in [N]."
 
 @dataclass(frozen=True)
 class _Card:
-    """One card the rep could pay with: who pays, through which account, as Pay with lists it,
+    """One card the user could pay with: who pays, through which account, as Pay with lists it,
     what `pay_with` may call it, and what the purchase card keeps of it."""
 
     provider: str

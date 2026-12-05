@@ -88,7 +88,7 @@ STALLED = (
 
 @dataclass(frozen=True)
 class Refusal:
-    """A call refused without running: its result for the model, what the rep reads of the step,
+    """A call refused without running: its result for the model, what the user reads of the step,
     and whether the Task pauses because Atlas called an already refused call again."""
 
     output: str

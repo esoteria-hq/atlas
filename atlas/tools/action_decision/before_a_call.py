@@ -1,7 +1,4 @@
-"""The action decision before a call runs (`decide_call`): given the concrete call and the context
-dispatch carries (the run, the user's settings and the turn's state in its database), whether it
-runs now and what let it go, waits on its card, repeats a card it already has, is refused, or is
-left to its Open item's check."""
+"""The action decision before a call runs (`decide_call`)."""
 
 import json
 

@@ -1,6 +1,4 @@
-"""Which coding agent does a coding job, and where (`CodingAgent`): the one the launch names, else
-the user's default (Atlas's coding agent unless they said "always use my Claude Code" or "always use
-my Codex", `store.coding_agent_choices`)
+"""Which coding agent does a coding job, and where (`CodingAgent`)
 (docs/adr/2026-11-13-the-users-own-coding-agents-are-off-until-a-legal-ok.md)."""
 
 import json

@@ -1,9 +1,4 @@
-"""The user's money apps: `ListFinanceActions` lists the actions of Atlas's catalogue for each
-finance app the user connected (and the profile hasn't switched off), with their arguments, and
-`RunFinanceRead` runs one of an app's reads at once, on every account the user connected there or
-the one named; both in chat, Compose, proactive and child runs
-(docs/adr/2026-10-12-every-finance-change-waits-for-a-finance-card.md;
-docs/adr/2026-11-18-the-round-never-reads-money-apps.md)."""
+"""The user's money apps (docs/adr/2026-10-12-every-finance-change-waits-for-a-finance-card.md)."""
 
 import json
 
@@ -270,8 +265,8 @@ def named(reaches: list[Reach], account: str | None) -> list[Reach]:
 
 
 def account_name(reach: Reach) -> str:
-    """The account as the rep and model know it: its address (or name), with the organisation or
-    company it is in where it is in one (QuickBooks', Xero's), so a rep's two Xero organisations
+    """The account as the user and model know it: its address (or name), with the organisation or
+    company it is in where it is in one (QuickBooks', Xero's), so a user's two Xero organisations
     are told apart."""
     address = reach.account or reach.connection.name
     return f"{address} ({reach.crm.name})" if reach.crm else address

@@ -1,7 +1,4 @@
-"""What the model reads with each of the user's messages: the session's start date, each message's
-[Now: …] (with the time on the user's calendar when it is set to another zone), the accounts
-connected when it was sent and what became of the cards the user decided since their last
-message."""
+"""What the model reads with each of the user's messages."""
 
 import sqlite3
 from collections.abc import Sequence
@@ -18,7 +15,7 @@ CURRENT_TIME = "The current date and time are on the [Now: …] line of each mes
 
 
 def conversation_started(started_at: datetime, zone: ZoneInfo | None) -> str:
-    """The system prompt's date line: the day the session started on the rep's calendar."""
+    """The system prompt's date line: the day the session started on the user's calendar."""
     local, label = _on_rep_clock(started_at, zone)
     return f"Conversation started: {local:%A, %B %d, %Y} ({label})"
 
@@ -61,7 +58,7 @@ def decided_line(outcomes: Sequence[str]) -> str:
 
 
 def on_rep_clock(moment: datetime, zone: ZoneInfo | None) -> str:
-    """A moment as the [Now: …] line says it: weekday, date and time in the rep's zone, then the
+    """A moment as the [Now: …] line says it: weekday, date and time in the user's zone, then the
     zone named."""
     local, label = _on_rep_clock(moment, zone)
     return f"{local:%A, %B %d, %Y, %H:%M} ({label})"
@@ -87,7 +84,7 @@ def on_rep_clock_at(at: float, zone: ZoneInfo | None) -> str:
 
 
 def stamp(at: float, zone: ZoneInfo | None) -> str:
-    """A recorded time, in seconds, as a short ISO 8601 stamp on the rep's clock (UTC while the
+    """A recorded time, in seconds, as a short ISO 8601 stamp on the user's clock (UTC while the
     zone is unknown)."""
     return datetime.fromtimestamp(at, zone or UTC).isoformat(timespec="minutes")
 

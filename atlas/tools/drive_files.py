@@ -213,7 +213,7 @@ def unfinished_checks(checks: Verification | None) -> bool:
 
 
 def asked(context: ToolContext, task: tasks.Task) -> bool:
-    """Whether the rep's request covers placing a Drive file, or replacing one's content: any work
+    """Whether the user's request covers placing a Drive file, or replacing one's content: any work
     but Atlas's own."""
     root = tasks.root(context.database, task)
     return not execution_cards.atlas_initiated(context.database, root.id)

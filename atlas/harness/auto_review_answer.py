@@ -1,8 +1,5 @@
-"""Auto Review's answer: the reviewer's answer tool (`classify_auto_review_action`; see
-THIRD_PARTY_NOTICES.md), and the verdict read back from it, normalised: a BLOCK that names no
-effect, or a trusted destination, is an ALLOW; only the user's own rules count as matched; a
-suggested rule replaces a saved Allow rule only when it keeps that rule's words in order and adds to
-them (docs/adr/2026-11-03-a-chat-send-blocked-for-its-message-asks-the-user.md)."""
+"""Auto Review's answer
+(docs/adr/2026-11-03-a-chat-send-blocked-for-its-message-asks-the-user.md)."""
 
 import json
 import re

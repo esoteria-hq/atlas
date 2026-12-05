@@ -1,7 +1,4 @@
-"""The rest of Instantly, in chat and a routine's run: `SearchInstantlyMethods` finds a method in
-Instantly's shipped catalogue (`integrations/catalogues/instantly.json`), `RunInstantlyMethod` runs
-one in one workspace: reads run directly; requested scoped edits, pauses and lead additions to
-paused campaigns can execute through exact receipts after scope verification."""
+"""The rest of Instantly, in chat and a routine's run."""
 
 import json
 

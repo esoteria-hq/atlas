@@ -1,9 +1,4 @@
-"""A file a tool's arguments name in the file shape (`file_sources.SHAPE`): the shape an argument
-gives (`named`) and how its card's line says it (`said`), who asks for it (`asking`: the run's
-connections, session and task), the files an argument names pinned for a card (`pinned`), and a
-file's bytes for a tool's private work (`file_bytes`): through file sources, except that a file
-on the cloud computer alone is read as the run's other cloud computer reads are, with the task's
-projects and ended by Stop."""
+"""A file a tool's arguments name in the file shape (`file_sources.SHAPE`)."""
 
 import hashlib
 from pathlib import PurePosixPath

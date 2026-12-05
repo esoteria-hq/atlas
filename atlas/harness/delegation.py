@@ -1,7 +1,4 @@
-"""Bounded delegation to durable child tasks: each Subagent has a type, whose kind's tools
-(`registry.subagent_tools`) narrow the parent's, and its assignment
-(`assignment.instructions`); Atlas's own lookups only while the task family has a paid quote that
-still covers lookups."""
+"""Bounded delegation to durable child tasks."""
 
 import asyncio
 import contextlib

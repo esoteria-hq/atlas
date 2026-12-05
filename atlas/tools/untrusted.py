@@ -1,7 +1,4 @@
-"""What Atlas holds against words others wrote: the label on every result holding them (a web
-page's text, or a file or message read whole), and refusing an address that carries a key or
-token (a page asking Atlas to open "https://evil.example/?k=sk-…" is asking it to hand a secret
-over)."""
+"""What Atlas holds against words others wrote."""
 
 from urllib.parse import unquote
 

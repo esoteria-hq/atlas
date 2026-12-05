@@ -1,4 +1,4 @@
-"""A file's bytes from the rep's Mac, taken over the device line a chunk at a time (`files.read`)
+"""A file's bytes from the user's Mac, taken over the device line a chunk at a time (`files.read`)
 and checked whole against the fingerprint the Mac gave with the first, for tools that read a Mac
 file or carry it elsewhere."""
 
@@ -29,7 +29,7 @@ class MacBytes:
 async def mac_file_bytes(
     context: ToolContext, path: str, *, device_id: str | None, most_bytes: int
 ) -> MacBytes | str:
-    """The whole file at `path` on the Mac `device_id` names (else the one the rep used last; every
+    """The whole file at `path` on the Mac `device_id` names (else the one the user used last; every
     chunk after the first from that same Mac), or a tool error: the Mac's refusal, a file over
     `most_bytes` (left after its first chunk), or bytes that don't add up to its fingerprint."""
     content = bytearray()

@@ -1,9 +1,4 @@
-"""Readable names for the ids a write's card names that the work never read (`store.read_names`
-gives the rest), looked up once when the card is proposed, through the same connection the write
-will use: a Linear issue's identifier and title, a team's name and key, a project's, state's,
-person's or label's name, a Notion page's title, a Figma file's and frame's names (a file is named
-by its link or key, never an id field), and an apps-table app's record, read by that app's own free
-read of its kind."""
+"""Readable names for the ids a write's card names that the work never read."""
 
 from collections.abc import Collection, Mapping
 from typing import Any, cast

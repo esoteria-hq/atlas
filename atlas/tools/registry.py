@@ -173,7 +173,7 @@ def serve_tools_by(served: ServedTools) -> None:
 
 
 def connectable(context: ToolContext | None, connector: str) -> bool | None:
-    """Whether the rep can connect `connector` from the Connectors page on this server
+    """Whether the user can connect `connector` from the Connectors page on this server
     (`Providers.connectable`); None when the run has no providers to ask."""
     ask = getattr(context.providers, "connectable", None) if context else None
     return bool(ask(connector)) if callable(ask) else None

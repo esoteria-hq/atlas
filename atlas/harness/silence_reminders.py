@@ -1,6 +1,4 @@
-"""The two silence reminders, for a chat turn the user opened: one when the turn began with tool
-calls and no text SendToUser (its start-of-turn acknowledgement reminder), one after several tool
-calls with no SendToUser (its send-to-user silence reminder)
+"""The two silence reminders, for a chat turn the user opened
 (docs/adr/2026-11-04-a-silent-turn-is-reminded-to-send.md)."""
 
 import json

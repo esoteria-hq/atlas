@@ -1,11 +1,5 @@
 """What Atlas writes into the conversation, once, when the model must hear it, and never rebuilds
-after the history (docs/adr/2026-10-22-the-conversation-is-written-once.md): the Task note at a
-run's start, after the user's words it takes in, with a request Atlas makes (the undelivered-reply
-reminder among them) and right after a compaction's summary; and, on the newest tool result while
-the run works, news of what the model hasn't heard: the cards the user decided, its Subagents'
-changes, and its background commands' and coding jobs' news and GitHub's of a coding job's pull
-request (`command_news`, `coding_job_news`, `github_event_news`), which a woken run's Task note
-carries instead, as a Comeback's carries what it knows (`comeback_news`)."""
+after the history (docs/adr/2026-10-22-the-conversation-is-written-once.md)."""
 
 import json
 import sqlite3

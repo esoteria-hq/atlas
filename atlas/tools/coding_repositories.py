@@ -1,8 +1,5 @@
-"""Where a coding job's repository is on the cloud computer, the one step that puts it there: the
-user's picked Repository, its default branch (or the branch the launch's `starting_ref` names) with
-all its history fetched through the server with the GitHub connection's token
-(`connections.coding_job_github`), uploaded as a git bundle and cloned into `~/coding-jobs/<job id>`
-with no remote (docs/adr/2026-11-12-a-new-project-is-published-only-on-the-users-answer.md)."""
+"""Where a coding job's repository is on the cloud computer, the one step that puts it there
+(docs/adr/2026-11-12-a-new-project-is-published-only-on-the-users-answer.md)."""
 
 import shlex
 from dataclasses import dataclass

@@ -1,5 +1,5 @@
 """Reconcile owned campaign mailbox messages through authenticated connected provider reads; a
-campaign in the rep's Atlas-supplied workspace is checked in Atlas's words, never its supplier's
+campaign in the user's Atlas-supplied workspace is checked in Atlas's words, never its supplier's
 name."""
 
 import json

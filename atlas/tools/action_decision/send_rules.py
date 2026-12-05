@@ -1,9 +1,5 @@
 """The Allow automatically rule for sends to exactly a draft card's recipients, in the user's words
-("Send emails from sam@acme.com to dana@acme.com without a draft card"): the one sentence a draft
-card's menu offers and its Allow these recipients carries (`api.draft_mode`), and a Lessons offer's
-yes saves (`api.lessons_review_offers`); and whether the user's rules of that shape cover every
-recipient of a draft card (`covered`), which lets a draft of Atlas's own work go as its direct send
-would (`sends.goes_now`)."""
+("Send emails from sam@acme.com to dana@acme.com without a draft card")."""
 
 import sqlite3
 from typing import cast

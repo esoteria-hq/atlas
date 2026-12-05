@@ -1,7 +1,4 @@
-"""The scope check a call passes under its task before it acts (`within_scope`): the gate
-(`ToolContext.authorize`, `request_scope.check`: code, never a model) says whether the task still
-owns its run, and a call it lets go carries a guard that stops each request once that changes or the
-user's directions do."""
+"""The scope check a call passes under its task before it acts (`within_scope`)."""
 
 from dataclasses import replace
 

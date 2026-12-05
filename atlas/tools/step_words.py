@@ -1,7 +1,4 @@
-"""What the step line says to the user: plain words for every tool step, while it runs and once it
-ran, from the words each tool declares where it registers (`registry.Step`), never the tool's name;
-the wording helpers those declarations use for who or what from a call's arguments; and what the
-model is thinking about before its next step (`thought_line`)."""
+"""What the step line says to the user."""
 
 from __future__ import annotations
 
@@ -83,7 +80,7 @@ def thought_line(summary: str) -> str:
 
 
 def shown_summary(summary: str) -> str:
-    """A step's result as the rep reads it beside the step's words: without the sentences that name
+    """A step's result as the user reads it beside the step's words: without the sentences that name
     a tool, a field or the LLM wiki, which were written for the model ("Load exact parameters with
     read_file."), and said to the user, never about them ("Ask the user to connect Slack on the
     Connectors page." shows as "Connect Slack on the Connectors page.")."""
@@ -132,7 +129,7 @@ def _as_after_you(verb: str) -> str:
 
 
 def asked(name: str, arguments: JsonObject, *, atlas_mailboxes: bool = False) -> str:
-    """What a call of `name` does, as the rep would ask for it ("Make a Linear issue"); a tool with
+    """What a call of `name` does, as the user would ask for it ("Make a Linear issue"); a tool with
     no words of its own "Work on your ask"."""
     verb, rest = _words(name, arguments, atlas_mailboxes)
     return f"{verb.capitalize()} {rest}"

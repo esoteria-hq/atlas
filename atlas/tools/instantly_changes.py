@@ -1,7 +1,5 @@
 """Which changes `RunInstantlyMethod` makes in Instantly, enforced here and never left to the
-prompt: editing and pausing a campaign Atlas made (`store.made_campaigns`), and adding leads to one
-that isn't sending, prepare approval cards; launching one, and adding leads to one that is sending
-(or may be), go to the rep as an `instantly.send` card (`Sends`)."""
+prompt."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -31,8 +29,8 @@ class Refused(Exception):
 
 @dataclass(frozen=True)
 class Sends:
-    """The change would start the campaign emailing people, so it waits for the rep's Launch:
-    launching it (`body` None), or adding `body`'s leads, without those the rep left out (their
+    """The change would start the campaign emailing people, so it waits for the user's Launch:
+    launching it (`body` None), or adding `body`'s leads, without those the user left out (their
     emails, `left_out`), to it while it is sending."""
 
     campaign_id: str
@@ -43,7 +41,7 @@ class Sends:
 @dataclass(frozen=True)
 class Change:
     """The change as it goes to Instantly, and the leads left out of it (their emails) because
-    the rep left them out."""
+    the user left them out."""
 
     body: JsonObject | None
     left_out: list[str]
@@ -56,7 +54,7 @@ async def allowed(
     parameters: JsonObject,
     body: JsonObject,
 ) -> Change | Sends:
-    """The permitted change `method` would prepare for the rep's yes, or a sending change for
+    """The permitted change `method` would prepare for the user's yes, or a sending change for
     Launch. Raises Refused, ProviderError, httpx errors (reading the campaign or the sending
     accounts)."""
     if method.id == "createCampaign":

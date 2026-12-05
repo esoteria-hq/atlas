@@ -1,7 +1,5 @@
 """The commands a shell line on the user's own computer runs, read the way a shell splits them, for
-the floor (`floor.computer_command_refusal`): each simple command's words with quotes and
-backslashes removed, commands inside `$(…)`, backticks, `sh -c`, `eval`, `cmd /c`, PowerShell's
-`-Command`, `osascript`'s `do shell script` and `find -exec` included."""
+the floor (`floor.computer_command_refusal`)."""
 
 import re
 from collections.abc import Callable, Iterable

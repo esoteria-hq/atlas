@@ -1,7 +1,5 @@
-"""Whether a tool call is in the user's own chat, where they are there to see what it does
-(`in_users_chat`), and whether the user is there at all (`user_is_there`): their chat, or a login
-card's sign-in work their Continue on the card started (docs/specs/2026-10-29-cloud-computer.md;
-docs/adr/2026-10-29-a-run-nobody-watches-leaves-a-login-card.md)."""
+"""Whether a tool call is in the user's own chat, and whether the user is there at all
+(docs/specs/2026-10-29-cloud-computer.md)."""
 
 from atlas.store import login_cards, waits
 from atlas.tools.registry import ToolContext

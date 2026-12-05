@@ -1,7 +1,5 @@
 """Which of an account's actions a tool call is (`ConnectorAction`, `CallAction`), and what a tool
-declares to find it (`AccountTarget`, `register(target=...)`): the types the registry and the
-targets (`call_targets`) share, kept apart from the user's connections, which the registry never
-imports."""
+declares to find it (`AccountTarget`, `register(target=...)`)."""
 
 from __future__ import annotations
 

@@ -1,8 +1,5 @@
 """How a tool saves a result too long to send whole, as a file in `saved/` that `Read` and
-`SearchFiles` open (`atlas.tools.file_tools`): `kept` for a text too long to send (the model gets
-its start and end, and the whole of it is saved), `answered` for an API's JSON answer (laid out a
-field a line when it is cut), `saved_whole` for a result whose parts were each cut to fit (email,
-Slack), `saved_file` for a result the model asked to have as a file."""
+`SearchFiles` open (`atlas.tools.file_tools`)."""
 
 import json
 import logging

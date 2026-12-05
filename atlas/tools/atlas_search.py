@@ -1,7 +1,4 @@
-"""`FindProspectCompanies` and `FindProspects` (chat and its Subagents): Atlas finds companies, and
-the people at them, itself, on Esoteria's Blitz key (`integrations.blitz`), inside an accepted Sales
-quote (`atlas_lookup_gate`); asked for more than the quote's line has room for, a search finds that
-much and says the rest needs a new quote."""
+"""`FindProspectCompanies` and `FindProspects` (chat and its Subagents)."""
 
 import json
 from collections.abc import Awaitable, Callable

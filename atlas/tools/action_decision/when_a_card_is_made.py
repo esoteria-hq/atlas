@@ -1,8 +1,4 @@
-"""The action decision when a call's card is made (`decide_card`): given the card the call proposed,
-its run, the user's settings and the turn's state, and the reviewer, whether its action goes now and
-what let it go, waits for the user (on its own card, or on an Auto Review card holding it), is asked
-about in the chat, waits in a Subagent's parent's chat, goes back to a Subagent as its draft, is
-left to a Round's Open item's check, or is refused."""
+"""The action decision when a call's card is made (`decide_card`)."""
 
 import json
 

@@ -1,7 +1,4 @@
-"""`FindProspectEmails` and `FindProspectPhones` (chat and its Subagents): Atlas finds people's work
-emails, and US people's phones, itself, from their LinkedIn profiles, on Esoteria's Blitz key
-(`integrations.blitz`), inside an accepted Sales quote (`atlas_lookup_gate`), never looking up more
-than the quote's line allows: those past it are counted, for a new quote."""
+"""`FindProspectEmails` and `FindProspectPhones` (chat and its Subagents)."""
 
 import json
 import sqlite3

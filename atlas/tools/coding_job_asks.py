@@ -1,7 +1,4 @@
-"""`CodingAgent`'s actions that ask one job where it runs: `get` (how it stands), `reply` (more
-work, the replying run then waiting on it as after a launch, taking over an ended job an earlier
-task launched), `cancel`, `dump` (its full transcript to a file), `delete` and `publish_repository`
-(a new project's work made a Repository on the user's GitHub)."""
+"""`CodingAgent`'s actions that ask one job where it runs."""
 
 import contextlib
 import json

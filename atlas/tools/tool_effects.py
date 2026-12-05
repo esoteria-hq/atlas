@@ -1,11 +1,5 @@
 """The gates a call goes through on its way to running, as each tool declares them where it
-registers (`Effects`, `register(effects=...)`), and the rules dispatch reads of them: Atlas's own
-private work (`private_work`), a call on one of the user's computers (`on_users_computer`), a call
-that waits on its card (`held_for_review`), a tool that makes a card and so takes its `heading`
-(`makes_cards`), a tool that can change something (`changes_something`), when Auto Review
-checks a call (`AsItRuns`, or when its card runs), whether a working call carried out
-something the user asked for (`acts`), the Open items a call names (`NamesOpenItems`) and the
-thread it acts on (`ActsInThread`)."""
+registers."""
 
 from __future__ import annotations
 

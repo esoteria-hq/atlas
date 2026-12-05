@@ -1,4 +1,4 @@
-"""The run's way to the rep's Mac (`atlas.devices`), from its ToolContext: an ask's answer, or why
+"""The run's way to the user's Mac (`atlas.devices`), from its ToolContext: an ask's answer, or why
 no Mac gave one, in words for the model."""
 
 import asyncio
@@ -188,7 +188,7 @@ def on_mac(answered: Answered) -> dict[str, str]:
 
 
 def used_last(context: ToolContext, connector: str) -> str | None:
-    """The Mac with `connector` switched on that the rep used last: a change goes to it alone,
+    """The Mac with `connector` switched on that the user used last: a change goes to it alone,
     never on to another when it goes quiet."""
     devices = context.devices
     if not isinstance(devices, Devices):

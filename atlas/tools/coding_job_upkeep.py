@@ -1,7 +1,4 @@
-"""`CodingAgent`'s actions that change only how Atlas keeps a job, never its work:
-`rename` (its title, used verbatim wherever it shows), `archive` and `unarchive` (kept from lists,
-its pull request left open), and `watch` and `unwatch` (a chat told when a job it didn't launch
-ends a run: once, or, with `confirm`, every later run too, the job then this chat's own)."""
+"""`CodingAgent`'s actions that change only how Atlas keeps a job, never its work."""
 
 import json
 

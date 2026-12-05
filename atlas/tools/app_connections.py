@@ -1,7 +1,4 @@
-"""Which of the user's connections an app call reaches (`app_connection`): the one it names, else
-their only one, and only where this run may reach it (`may_reach`: an app reached only when the user
-asks, as Canva's terms say, outside a run they asked for or a routine naming it, never), and an
-action run only when the user asks for it (`unasked`: GitHub's merge) likewise."""
+"""Which of the user's connections an app call reaches (`app_connection`)."""
 
 import json
 import re

@@ -1,8 +1,4 @@
-"""The user's own model key on the way out: whose key a profile's model call goes out on
-(`model_keys.use`), the transport that carries it on the user's (the Responses API's for OpenAI,
-DeepSeek and Kimi, with each API's own differences; the Messages API's for Anthropic and OpenRouter;
-generateContent's for Gemini, `model_providers`), what the user is told when the key is missing or
-refused, and the one cheap call that checks a key as it is saved
+"""The user's own model key on the way out
 (docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md)."""
 
 import logging

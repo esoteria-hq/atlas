@@ -1,7 +1,4 @@
-"""A Subagent's assignment, closing its prompt (`subagent_prompt`): the prompt its parent wrote;
-where the task came from, labelled by origin (the user's own words, a routine the user accepted,
-or Atlas's own look at a change) as context and never as a new request; the parent task's
-accepted Sales quote from the server's records, when it has one; and the Subagent's rules."""
+"""A Subagent's assignment, closing its prompt (`subagent_prompt`)."""
 
 import sqlite3
 from datetime import UTC, datetime

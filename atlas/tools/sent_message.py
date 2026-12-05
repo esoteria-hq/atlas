@@ -1,7 +1,5 @@
-"""A SendToUser call read as the message the user sees, or as the question its widget asks: a leaf
-the tool, the harness (through the registry) and a session's history share, so each reads a send the
-same way (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md,
-docs/adr/2026-11-02-a-question-goes-last-and-ends-the-turn.md)."""
+"""A SendToUser call read as the message the user sees, or as the question its widget asks
+(docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md)."""
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace

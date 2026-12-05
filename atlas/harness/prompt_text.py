@@ -1,5 +1,4 @@
-"""The main instructions' fixed texts: how they write, each section's words (split where a section
-names a tool the session may not have) and each surface's own section.
+"""The main instructions' fixed texts.
 
 Rewritten from Hermes's texts (`agent/prompt_builder.py`, commit 517b5e1); see
 THIRD_PARTY_NOTICES.md."""

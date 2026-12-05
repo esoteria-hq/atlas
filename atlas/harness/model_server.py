@@ -1,9 +1,4 @@
-"""The check of the user's own model server before Atlas keeps it, in Settings › Model: which of the
-address with `/v1` or without it serves the model list, `/v1` asked first (the idea of Hermes
-Agent's endpoint test, which tries both), that the model is on it, one small Responses API call with
-a tool, and the window the server runs the model with, read where the server says it: Ollama's
-`/api/ps` once that call loaded the model, no larger than the window `/api/show` says it was trained
-for; vLLM's `max_model_len` in its list; llama.cpp's `/props`
+"""The check of the user's own model server before Atlas keeps it, in Settings › Model
 (docs/adr/2026-12-03-a-user-can-run-atlas-on-their-own-model-server.md)."""
 
 import logging

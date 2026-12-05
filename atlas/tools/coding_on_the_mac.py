@@ -1,12 +1,5 @@
-"""A coding job on the user's Mac (`CodingAgent` with where mac): any of the three coding agents,
-run there by the desktop app as one long-running job in an Atlas folder of its own
-(`~/Atlas/coding-jobs/<job id>`), never in the user's own checkout: a picked Repository cloned
-there, or a side copy of one of the user's Project folders (`folder`, or a `repo` the user never
-picked whose origin a Project folder names), either from the launch's `starting_ref` when it names
-one, the branch it ends on (its Work branch unless it made another) pushed with the user's own
-sign-in on the Mac, its pull request opened with their `gh` when that is signed in
-(docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md,
-docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md)."""
+"""A coding job on the user's Mac
+(docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md)."""
 
 import hashlib
 import json

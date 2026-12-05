@@ -1,6 +1,4 @@
-"""The Messages API's transport, for a user's own Anthropic or OpenRouter key: the call the
-Responses API's transport would send (`OpenAITransport.responses_body`), said again as a Messages
-API request (`messages_request`), streamed back as the same parts
+"""The Messages API's transport, for a user's own Anthropic or OpenRouter key
 (docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md)."""
 
 import asyncio

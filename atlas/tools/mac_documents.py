@@ -1,7 +1,5 @@
-"""`ListChangedComputerDocuments`: the documents in the folders the user lets Atlas read on its own
-(Desktop, Documents, Downloads, iCloud Drive, each switched on or off on the Mac), changed in a
-span, newest first, a page at a time, on the computer its machineId names while a Mac and the
-computer Atlas runs on both answer; read each with Read and its machineId."""
+"""`ListChangedComputerDocuments`: the documents changed in a span in the folders the user lets
+Atlas read on its own."""
 
 import json
 from datetime import UTC, datetime

@@ -1,7 +1,4 @@
-"""`CodingAgent`'s `launch`: a new coding job on the cloud computer, or on the user's Mac
-(`coding_on_the_mac`), with the coding agent and place `coding_agent_choice` settles, the Repository
-`coding_repositories` sets up, the user's named secrets and the images and files it hands over
-(`coding_attachments`)."""
+"""`CodingAgent`'s `launch`: a new coding job on the cloud computer or on the user's Mac."""
 
 import hashlib
 import json

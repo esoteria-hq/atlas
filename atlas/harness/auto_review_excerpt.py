@@ -1,8 +1,4 @@
-"""The chat excerpt Auto Review reads (THIRD_PARTY_NOTICES.md): the user's last 2 messages and last
-2 answers to Atlas's question cards as the only trusted instructions, Atlas's last 4 messages as
-untrusted narration, each cut at 4,000 characters; and for work on the cloud computer, every earlier
-browser or computer input and text output since the user's request, untrusted too, screenshots left
-out."""
+"""The chat excerpt Auto Review reads."""
 
 import json
 from collections.abc import Sequence

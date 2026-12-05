@@ -1,8 +1,5 @@
 """The action decision applied on the card a call proposed (`apply_proposed`), for the adapters of
-the run's desk (`tool_context.CardDesk`), never for dispatch itself: the card is decided when it is
-made (`action_decision.when_a_card_is_made.decide_card`), that decision applied
-(`action_decision.carry_out`), and what only the API does after it asked of the adapter
-(`Settles`)."""
+the run's desk (`tool_context.CardDesk`), never for dispatch itself."""
 
 from typing import Protocol
 

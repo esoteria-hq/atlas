@@ -1,8 +1,5 @@
 """The fence on what a write-up changes in the user's CRM
-(docs/adr/2026-11-09-a-write-up-updates-the-deal-in-the-crm.md): a write-up run admitted while the
-user's switch is off, or as a rewrite, is given no EditCrmRecord (`WITHHELD`), and this refuses its
-other ways into the CRM, the CRM's own change actions through RunAppAction, before any card is
-made."""
+(docs/adr/2026-11-09-a-write-up-updates-the-deal-in-the-crm.md)."""
 
 import json
 import re

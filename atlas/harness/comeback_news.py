@@ -1,11 +1,5 @@
 """What a Comeback's turn is told, for the model alone
-(docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md): its hidden wake
-names the Open item of this chat that came due, and that nobody wrote; the Task note its run
-writes first carries, once, what it knows as it starts (the item as a check's Wake-up reads it,
-then what the item is, how long ago the user last wrote, how often Atlas wrote there on its own
-since, what it last said and when it last came back, the chat's other open items) and the
-request (`WOKEN`) that makes it news, not a click: it owes no reply
-(`undelivered_reply.for_news`)."""
+(docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
 
 import sqlite3
 from datetime import UTC, datetime

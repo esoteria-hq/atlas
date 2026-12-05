@@ -1,5 +1,4 @@
-"""SearchPastChats and ReadTranscript: Atlas recalls earlier sessions of every source, and of the
-current one only what compression compacted.
+"""SearchPastChats and ReadTranscript.
 
 Ports Hermes's `tools/session_search_tool.py` (commit 517b5e1); see THIRD_PARTY_NOTICES.md."""
 

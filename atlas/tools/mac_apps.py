@@ -1,7 +1,4 @@
-"""The Mac app tools (`toolsets.DRIVES_THE_USERS_COMPUTER`): one app on the user's own computer
-driven in the background through Atlas there (the connector Apps), each call one ask over the device
-line that the desktop answers with a Helper command (`atlas/api/contracts/mac_apps.py`,
-desktop/native/contract.md)
+"""The Mac app tools (`toolsets.DRIVES_THE_USERS_COMPUTER`)
 (docs/adr/2026-10-30-atlas-drives-apps-on-the-users-computer-through-the-helper.md)."""
 
 import json

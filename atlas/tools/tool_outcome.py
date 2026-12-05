@@ -21,7 +21,7 @@ _SUMMARY_CHARS = 200
 
 @dataclass(frozen=True)
 class ToolOutcome:
-    """One call's result: `output` goes back to the model, `ok` and `summary` to the rep.
+    """One call's result: `output` goes back to the model, `ok` and `summary` to the user.
 
     `ends_run`: the call ends the run once the round's calls are done (`EndsRun`).
     `parks`: the call didn't run, because other work is at work on an Open item it names

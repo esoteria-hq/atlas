@@ -19,7 +19,7 @@ type Ask[T] = Callable[[CloudComputer, Asker], Awaitable[T]]
 
 
 class Stopped(Exception):
-    """The rep pressed Stop while Atlas waited on its cloud computer."""
+    """The user pressed Stop while Atlas waited on its cloud computer."""
 
 
 def saved_secrets(context: ToolContext) -> dict[str, str]:
@@ -32,7 +32,7 @@ def saved_secrets(context: ToolContext) -> dict[str, str]:
 
 
 async def ask_cloud_computer[T](context: ToolContext, ask: Ask[T]) -> T:
-    """`ask` of the run's cloud computer, given up on when the rep presses Stop (`Stopped`). Raises
+    """`ask` of the run's cloud computer, given up on when the user presses Stop (`Stopped`). Raises
     CloudComputerError with its reason in words for the model."""
     computer = cast(CloudComputer | None, context.cloud_computer)
     if computer is None:
@@ -87,7 +87,7 @@ def run_asker(context: ToolContext) -> Asker:
 
 
 async def or_stop[T](context: ToolContext, waiting: Awaitable[T]) -> T:
-    """`waiting`'s result, unless the rep presses Stop first (`Stopped`, and it is cancelled)."""
+    """`waiting`'s result, unless the user presses Stop first (`Stopped`, and it is cancelled)."""
     asked = asyncio.ensure_future(waiting)
     if context.stopped is None:
         return await asked

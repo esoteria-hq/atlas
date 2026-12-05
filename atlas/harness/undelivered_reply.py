@@ -1,10 +1,5 @@
-"""The undelivered-reply step reminder, for a chat turn the user opened, by typing or by a click on
-a chat card, and for a chat run a helper's report woke, whose turn is what it wrote since it woke:
-when the run sent a message that didn't end the turn and then ended on plain words with no call, it
-is told once that nobody saw them and makes one more call to send them or end quietly (also with no
-work after the message, since a correction written straight after one is news)
-(docs/adr/2026-11-07-an-undelivered-result-is-reminded-once.md;
-docs/adr/2026-11-11-a-chat-tells-every-update-and-never-narrates-a-wait.md)."""
+"""The undelivered-reply step reminder
+(docs/adr/2026-11-07-an-undelivered-result-is-reminded-once.md)."""
 
 import json
 import sqlite3

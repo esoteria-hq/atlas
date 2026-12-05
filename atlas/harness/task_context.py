@@ -1,10 +1,5 @@
 """The task state the Task note carries, written into the conversation when the model must hear it
-(docs/adr/2026-10-22-the-conversation-is-written-once.md): how the task started, what is current at
-this call (the time, the connected accounts, what the run can use), its authority (`task_authority`:
-the user's own directions, the routine's mandate, Atlas's standing purpose, the accepted quote, the
-change that started it), and what has happened, as a short status card: each card the user decided
-with what they did with it and the Open item its work belongs to, and for work nobody asked for, the
-cards the user dismissed lately."""
+(docs/adr/2026-10-22-the-conversation-is-written-once.md)."""
 
 import json
 import logging

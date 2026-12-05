@@ -1,8 +1,4 @@
-"""What Atlas's own lookup tools share (`atlas_search`, `atlas_lookups`): the gate every one passes
-before asking anything (Atlas's lookups switched on, and an accepted Sales quote of the task's still
-covering the step: `sales_quotes.covering`), asking Blitz one call at a time inside that quote
-(`asked`), charging it (`charged`), and reading a search a page at a time until it has found enough,
-the quote's line is used or a call is refused."""
+"""What Atlas's own lookup tools share (`atlas_search`, `atlas_lookups`)."""
 
 import asyncio
 import math
@@ -66,7 +62,7 @@ async def asked[T](
 ) -> tuple[Asking, T] | str:
     """Blitz's answer to `ask(how many)`, for up to `most` of the room `quote`'s line has left, with
     the claim to charge it to (`charged`); why nothing was asked or charged, for the model:
-    PAST_THE_QUOTE when the line has no room, STOPPED after the rep's Stop, the Profile's Blitz
+    PAST_THE_QUOTE when the line has no room, STOPPED after the user's Stop, the Profile's Blitz
     share used up, or Blitz's refusal. An answer that was lost is recorded uncharged and asked for
     once more; Blitz busy (its 429) is waited on as long as it asks, up to `_BUSY_TRIES` times, and
     asked again."""

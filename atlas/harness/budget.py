@@ -1,6 +1,8 @@
-"""One execution quantum: main model calls, then a no-tools closing call. Its wrap-up request
-rewords Hermes's `MAX_ITERATIONS_SUMMARY_REQUEST` (commit 517b5e1); see THIRD_PARTY_NOTICES.md
-(docs/adr/2026-10-14-long-tasks-are-guarded-as-hermes-guards-them.md)."""
+"""One execution quantum: main model calls, then a no-tools closing call
+(docs/adr/2026-10-14-long-tasks-are-guarded-as-hermes-guards-them.md).
+
+Its wrap-up request rewords Hermes's `MAX_ITERATIONS_SUMMARY_REQUEST` (commit 517b5e1); see
+THIRD_PARTY_NOTICES.md."""
 
 from dataclasses import dataclass
 from typing import Literal

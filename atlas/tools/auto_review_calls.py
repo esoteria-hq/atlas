@@ -1,10 +1,5 @@
 """What dispatch and the harness share of Auto Review (GLOSSARY: Auto Review), a leaf the registry
-imports: which tools' calls it checks, as each tool declares where it registers
-(`Effects.auto_review`; `store.reviewed_calls` says which act on the cloud computer), the two retry
-fields those tools take (`request_approval`, `block_reason`), the call the run's reviewer is asked
-about, a skill the user invoked as the reviewer reads it, and the answer it gives back (a failed
-review's, `review_failed`, whatever failed: the model, or no reviewer in the run)
-(docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md)."""
+imports (docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md)."""
 
 import ipaddress
 import uuid

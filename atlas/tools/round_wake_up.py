@@ -1,7 +1,4 @@
-"""The `StartWakeUp` tool: the hourly round has an Open item it found needing work now worked, and
-the hourly tidy-up has a card it found out of date redone, by the same Wake-up an app's change
-starts, naming the item, why now and what it read; the engine admits it
-(`atlas.api.round_wake_ups`) and answers started (perhaps waiting at pickup) or refused with why."""
+"""The `StartWakeUp` tool."""
 
 from atlas.tools.registry import JsonObject, ToolContext, register, tool_error
 

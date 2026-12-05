@@ -1,10 +1,5 @@
-"""A run's turn on the user's own ChatGPT subscription, whatever its kind: a chat, a Wake-up, a
-routine's run, the Coordinator, a Subagent
-(docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-chatgpt-subscription.md): the
-user's own Codex, started as `codex app-server` with every tool of its own off (`codex_program`), is
-offered Atlas's tools alone, as dynamic tools, and runs the turn while Atlas decides every call it
-makes: Codex asks Atlas to run each one (`item/tool/call`) and waits, and the call goes through the
-one tool path (`tool_step.run_tool`) as on a key."""
+"""A run's turn on the user's own ChatGPT subscription, whatever its kind
+(docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-chatgpt-subscription.md)."""
 
 import json
 import logging

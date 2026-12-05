@@ -1,7 +1,5 @@
 """The shared pair of tools for every app of the apps table, the native sales apps and GitHub's MCP
-server (`docs/adr/2026-10-11-more-apps-share-one-pair-of-tools.md`): `SearchAppActions` finds what
-the user's connected apps can do for their words, `RunAppAction` runs one of those actions in one
-connection."""
+server (docs/adr/2026-10-11-more-apps-share-one-pair-of-tools.md)."""
 
 import json
 from dataclasses import replace

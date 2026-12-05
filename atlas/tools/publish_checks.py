@@ -1,8 +1,5 @@
-"""The checks every file Atlas publishes goes through, however it was made: an Office file or
-PDF from the cloud computer is drawn, its pages looked at and its text read back, as
-`WriteDocument`'s are, and a workbook recalculated; what failed or couldn't run leaves it
-unfinished, said to the model so it fixes the file or tells the user (`documents.unfinished`;
-docs/adr/2026-10-29-files-atlas-makes-stay-in-atlas.md)."""
+"""The checks every file Atlas publishes goes through, however it was made
+(docs/adr/2026-10-29-files-atlas-makes-stay-in-atlas.md)."""
 
 import base64
 from pathlib import PurePosixPath

@@ -86,8 +86,8 @@ class ToolComplete:
 
 @dataclass(frozen=True)
 class ProviderWait:
-    """Atlas waiting before it tries a busy provider again: the provider as the rep knows it
-    ("Slack"), why in the rep's words ("it's busy"), and for how many seconds."""
+    """Atlas waiting before it tries a busy provider again: the provider as the user knows it
+    ("Slack"), why in the user's words ("it's busy"), and for how many seconds."""
 
     provider: str
     reason: str
@@ -123,14 +123,14 @@ class Compacting:
 
 @dataclass(frozen=True)
 class Compacted:
-    """Compression is done: every message the rep sees up to `through` (an id) is compacted."""
+    """Compression is done: every message the user sees up to `through` (an id) is compacted."""
 
     through: int
 
 
 @dataclass(frozen=True)
 class CorrectionTaken:
-    """The run took a message the rep sent while it worked: it is stored under `message_id`
+    """The run took a message the user sent while it worked: it is stored under `message_id`
     and the model reads it from the next call on."""
 
     message_id: int

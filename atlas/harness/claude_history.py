@@ -1,6 +1,4 @@
-"""What a run's turn on the user's Claude subscription tells Claude first: the conversation so far
-as Atlas's record holds it, the input the Responses API's call would send
-(`OpenAITransport.responses_body`) written out as text
+"""What a run's turn on the user's Claude subscription tells Claude first
 (docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md)."""
 
 import json

@@ -1,8 +1,4 @@
-"""Whether the profile runs on the user's own Claude subscription (chosen in Settings › Model,
-`model_keys.subscription`, or by config.yaml's `model: claude-subscription`), where the user's own
-Claude Code is, whether it is signed in to a Claude plan (`check`, as Settings chooses it), a
-run's turn and a call beside it there when the Agent SDK (the engine's `claude` extra) and Claude
-Code are installed, and what Atlas says when they aren't or of the work Claude can't do
+"""Whether the profile runs on the user's own Claude subscription, and the turn that runs there
 (docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md)."""
 
 import importlib.util

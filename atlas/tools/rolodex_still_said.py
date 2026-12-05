@@ -1,8 +1,4 @@
-"""The pages tied to a Rolodex change that still say a figure it replaced: a correction made on
-one page (an amount, a date, a count, in its words or in a deal of its top block) names the linked
-pages still holding the old figure, however each spells it ("40000", "40,000", "40k"), so the run
-brings them in line in the same ask rather than leaving the person's page saying what the
-company's no longer does."""
+"""The pages tied to a Rolodex change that still say a figure it replaced."""
 
 from collections.abc import Mapping
 from typing import Any, TypedDict, cast

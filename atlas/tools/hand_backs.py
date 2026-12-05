@@ -1,7 +1,5 @@
 """A card of work nobody asked for (a Wake-up, an Open item's check) hands the user nothing to do by
-hand: what needs them is a card with its button, a draft or an approval for an action Atlas
-prepared, the Connect card for a missing connection, a question for a decision only they can make
-(docs/adr/2026-11-16-a-card-of-work-nobody-asked-for-hands-back-nothing.md)."""
+hand (docs/adr/2026-11-16-a-card-of-work-nobody-asked-for-hands-back-nothing.md)."""
 
 import re
 

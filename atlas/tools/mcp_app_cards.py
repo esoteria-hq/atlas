@@ -1,6 +1,4 @@
-"""An MCP App card for a chat's custom or hosted MCP step: when the tool names a `ui://` app
-(`_meta.ui.resourceUri`), its page is read from the same server, and kept with the tool's arguments
-and answer for the chat to show under the reply, sealed
+"""An MCP App card for a chat's custom or hosted MCP step
 (docs/adr/2026-11-02-mcp-app-cards-run-sealed-and-call-back-through-the-engine.md)."""
 
 import base64

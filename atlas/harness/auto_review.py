@@ -1,7 +1,4 @@
-"""Auto Review: one side call that checks an action that can change something before it runs, with
-the reviewer prompt (`auto_review_prompt.txt`; THIRD_PARTY_NOTICES.md) on the reviewer model
-models.yaml's `llm.reviewer` names
-(docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md)."""
+"""Auto Review: one side call that checks an action that can change something before it runs."""
 
 import asyncio
 import json

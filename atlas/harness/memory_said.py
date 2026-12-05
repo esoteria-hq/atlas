@@ -1,6 +1,4 @@
-"""What a run's memory saves were learned from (`atlas.memory.daily.Said`): the newest message the
-user wrote in the session their own words started, its id, where (chat, Compose, their discussion of
-a card) and when on the engine's clock, in the user's time zone
+"""What a run's memory saves were learned from (`atlas.memory.daily.Said`)
 (docs/adr/2026-10-30-who-may-change-memory.md)."""
 
 import sqlite3

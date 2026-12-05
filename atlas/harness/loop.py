@@ -1,6 +1,6 @@
 """One run's turns: call the model, run the tools it calls, and repeat until it answers or is
 stopped; a history grown too large is compressed before the call that would carry it, and the
-rep's corrections are taken in as they come."""
+user's corrections are taken in as they come."""
 
 import logging
 import sqlite3
@@ -107,7 +107,7 @@ type ToolAnswers = Callable[[str, str], ToolOutcome]
 class RunContext:
     """What one run's turns share: the session and the database it is stored in, the model they
     call and what every call sends besides the history (compression swaps the instructions), the
-    tools' context, and the control through which the rep stops the run or corrects it."""
+    tools' context, and the control through which the user stops the run or corrects it."""
 
     connection: sqlite3.Connection
     transport: OpenAITransport

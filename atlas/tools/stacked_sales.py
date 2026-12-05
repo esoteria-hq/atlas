@@ -1,7 +1,5 @@
 """Stacked execution, asked by the action decision when a call's card is made
-(`action_decision.when_a_card_is_made`): scoped sales preparation and exact paid campaigns go now
-through receipts, which its executor carries out (`action_decision.carry_out`); other outbound
-effects retain their action-specific review."""
+(`action_decision.when_a_card_is_made`)."""
 
 from typing import cast
 

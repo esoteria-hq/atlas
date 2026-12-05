@@ -79,8 +79,8 @@ type Clock = Callable[[], datetime]
 
 @dataclass(frozen=True)
 class Run:
-    """A run that has started: the rep's message is stored, `events` streams the rest, and
-    `control` stops it or hands it the rep's corrections."""
+    """A run that has started: the user's message is stored, `events` streams the rest, and
+    `control` stops it or hands it the user's corrections."""
 
     message_id: int
     events: AsyncIterator[RunEvent]
@@ -219,7 +219,7 @@ class Agent:
     async def revise_draft(
         self, draft: str, fields: Mapping[str, draft_revising.FieldValue], words: str
     ) -> draft_revising.Revision | None:
-        """What the rep's `words` make of a waiting card's `fields`: rewritten, or unclear or not
+        """What the user's `words` make of a waiting card's `fields`: rewritten, or unclear or not
         possible with the reason; None when unusable."""
         today = self._clock().astimezone(rep_timezone() or UTC).strftime("%A %Y-%m-%d")
         return await draft_revising.rewrite(

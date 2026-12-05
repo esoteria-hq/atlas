@@ -1,9 +1,5 @@
-"""What UpdateRolodex's forget keeps beside the folder: a mark of each page, handle and line it
-forgets, so no write brings them back, and none of the Rolodex notes about them, which the next
-reading would otherwise be handed (docs/adr/2026-10-25-a-forgotten-person-stays-forgotten.md);
-and what it takes, said before (`takes`, on its card) and after (`went`, in its answer), so the
-user is told which lines of which pages go
-(docs/adr/2026-11-16-a-forget-of-lines-goes-at-once-only-in-the-users-words.md)."""
+"""What UpdateRolodex's forget keeps beside the folder
+(docs/adr/2026-10-25-a-forgotten-person-stays-forgotten.md)."""
 
 import json
 import sqlite3

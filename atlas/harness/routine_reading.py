@@ -1,8 +1,4 @@
-"""Bounded interpretation of a routine sentence the user typed, without scheduling work: its name,
-its description for the user, its instruction (changed from the saved one when the user edits a
-routine), when it runs (a schedule with the public pages or web topic it watches, a one-off time or
-an app event), its end date and the apps its runs must reach (`needs`, which code checks against the
-connections: `atlas.api.routine_needs`)."""
+"""Bounded interpretation of a routine sentence the user typed, without scheduling work."""
 
 import json
 from datetime import UTC, datetime

@@ -1,8 +1,7 @@
-"""The texts compression sends: the summarizer's instructions and request, and the summary's
-frame.
+"""The texts compression sends.
 
-Drawn from Hermes's texts in `agent/context_compressor.py` (commit 517b5e1) and rewritten for
-Atlas; see THIRD_PARTY_NOTICES.md."""
+Drawn from Hermes's texts in `agent/context_compressor.py` (commit 517b5e1) and rewritten for Atlas;
+see THIRD_PARTY_NOTICES.md."""
 
 SUMMARY_PREFIX = (
     "[EARLIER CONVERSATION, SUMMARISED] Older turns were replaced by this summary, which a "

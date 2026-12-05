@@ -1,10 +1,4 @@
-"""The receipt of each call Auto Review checks as it runs (`Effects.auto_review`, `AsItRuns`: an
-action or command on the cloud computer that could commit something, a Subagent launched or steered,
-a routine or trigger saved, a saved routine resumed or run now, a skill saved), kept by dispatch
-once the call ran (`store.reviewed_calls`), with what `auto_review_gate.as_it_runs` said let it go:
-the reviewer's ALLOW, on the first of the user's Allow automatically rules it applied or on its own;
-the user's Allow on this exact call's Auto Review card; or their Allow once on a call of its kind
-earlier in the turn."""
+"""The receipt of each call Auto Review checks as it runs."""
 
 import logging
 import sqlite3

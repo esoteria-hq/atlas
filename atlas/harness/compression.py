@@ -96,7 +96,7 @@ class CompressionPlan:
 @dataclass(frozen=True)
 class Compaction:
     """A finished compression: the session's rebuilt system prompt, and the newest message the
-    rep sees that it compacted."""
+    user sees that it compacted."""
 
     instructions: str
     compacted_through: int

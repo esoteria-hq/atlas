@@ -1,7 +1,7 @@
-"""`UpdateMemory` and `RecallMemory`, the memory tools over Atlas's memory. Ports Hermes's
-`tools/memory_tool.py` (commit 517b5e1); see THIRD_PARTY_NOTICES.md
-(docs/adr/2026-10-30-who-may-change-memory.md;
-docs/adr/2026-10-25-a-forgotten-person-stays-forgotten.md)."""
+"""`UpdateMemory` and `RecallMemory`, the memory tools over Atlas's memory
+(docs/adr/2026-10-30-who-may-change-memory.md).
+
+Ports Hermes's `tools/memory_tool.py` (commit 517b5e1); see THIRD_PARTY_NOTICES.md."""
 
 import asyncio
 import json

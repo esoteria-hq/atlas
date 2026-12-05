@@ -1,7 +1,4 @@
-"""`SearchIMessages`, `ReadIMessageConversation` and `SendIMessage`: the user's texts (iMessage and
-SMS alike), read in Messages on their Mac at the moment Atlas asks (`atlas.devices`), never copied
-ahead of time; texts use the `imessage.send` card unless the user's text settings and Auto Review
-let it go at once (`action_decision.sends`)."""
+"""`SearchIMessages`, `ReadIMessageConversation` and `SendIMessage`."""
 
 import json
 import re

@@ -1,5 +1,5 @@
 """`RunClayResearch`: researching each company on a prospect list in Clay against the user's
-question, with the research function the rep built there
+question, with the research function the user built there
 (docs/adr/2026-10-09-proposing-never-blocks-a-run.md)."""
 
 import json

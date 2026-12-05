@@ -1,7 +1,5 @@
-"""Which of the user's chats opened an Open item, as a chat's turn reads it, and the refusal of a
-write that would make another chat's item its own: that item's check comes back to the chat that
-opened it (`comebacks.opened_in`,
-docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
+"""Which of the user's chats opened an Open item, and the refusal of a write that would make another
+chat's item its own (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
 
 import sqlite3
 

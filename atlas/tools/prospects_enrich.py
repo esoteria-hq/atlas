@@ -1,7 +1,4 @@
-"""`FindApolloEmails`: getting work emails for a prospect list from Apollo, which spends the rep's
-credits, so it proposes a `credits.spend` card (Apollo, how many people, the estimate and the rep's
-balance, and how many on the list the rep left out were dropped from it first) and returns at once
-(docs/adr/2026-10-09-proposing-never-blocks-a-run.md)."""
+"""`FindApolloEmails`: work emails for a prospect list from Apollo, on a `credits.spend` card."""
 
 import json
 from typing import Any, cast

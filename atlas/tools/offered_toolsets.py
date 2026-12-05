@@ -1,8 +1,4 @@
-"""The toolsets as a run is offered them (`OfferedToolsets`, which `toolsets.TOOLSETS` is): each
-listed toolset less, as it is read, the tools that drive the cloud computer's screen and, for the
-runs that never ask, the tools that may wait on the user, both as the tools declare where they
-register and as the toolset's run kind says (`run_kind.RunKind`), and from every run but the user's
-own conversation, saving a skill and, unless the run drives the screen, Take over."""
+"""The toolsets as a run is offered them (`OfferedToolsets`, which `toolsets.TOOLSETS` is)."""
 
 from collections.abc import Iterator, MutableMapping
 

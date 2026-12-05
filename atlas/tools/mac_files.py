@@ -1,8 +1,5 @@
 """`SearchComputerFiles` and `ListComputerFolder`, and `Read` with a Mac's `machineId`
-(`read_on_mac`): files anywhere on the user's Mac, found with its own Spotlight and read at the
-moment Atlas asks (`atlas.devices`), never copied ahead of time
-(docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md); a PDF's scanned pages and a
-picture are read by looking at them (`file_words`)."""
+(`read_on_mac`) (docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md)."""
 
 import json
 import mimetypes

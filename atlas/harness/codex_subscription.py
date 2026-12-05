@@ -1,7 +1,4 @@
-"""Whether the profile runs on the user's own ChatGPT subscription (chosen in Settings › Model,
-`model_keys.subscription`, or by config.yaml's `model: chatgpt-subscription`), where the user's own
-Codex is, whether it is signed in with ChatGPT (`check`, as Settings chooses it), a run's turn and
-a call beside it there when Codex is installed, and what Atlas says when it isn't
+"""Whether the profile runs on the user's own ChatGPT subscription, and the turn that runs there
 (docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-chatgpt-subscription.md)."""
 
 import asyncio

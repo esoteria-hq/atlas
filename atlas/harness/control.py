@@ -1,8 +1,6 @@
-"""RunControl: reaching into a run from outside it: stopping it, yielding it while the engine
-restarts, cutting its model call short for a stop, and handing it the user's corrections, which wait
-for the step going (docs/adr/2026-11-04-a-message-sent-while-atlas-works-waits-for-the-step.md),
-unless the model call going is stuck: then a correction cuts it short
-(docs/adr/2026-11-07-a-message-sent-to-a-stuck-model-call-cuts-it-short.md)."""
+"""RunControl: reaching into a run from outside it
+(docs/adr/2026-11-04-a-message-sent-while-atlas-works-waits-for-the-step.md;
+docs/adr/2026-11-07-a-message-sent-to-a-stuck-model-call-cuts-it-short.md)."""
 
 import asyncio
 from collections.abc import AsyncGenerator, Callable
@@ -37,7 +35,7 @@ class HandedOver(CorrectionRefused):
 
 @dataclass(eq=False)
 class Correction:
-    """A message the rep sent while the run works, waiting for the run to take it."""
+    """A message the user sent while the run works, waiting for the run to take it."""
 
     text: str
     status: CorrectionStatus

@@ -1,4 +1,4 @@
-"""`FindContacts`: people in the rep's contacts, the people they've emailed and their company's
+"""`FindContacts`: people in the user's contacts, the people they've emailed and their company's
 directory, in every connected account, and in the Contacts app on a Mac that has it switched on
 (`mac_contacts.mac_people`)."""
 

@@ -1,8 +1,4 @@
-"""The authority a task carries, which the Task note (`task_context`) reads: how its work started
-(`origin`), the user's own directions, the routine they accepted, Atlas's standing purpose for work
-it starts itself, the paid quote they accepted (from the server's records only), the limits carried
-down from the original task or routine, and the change that started the run (evidence, never a
-request)."""
+"""The authority a task carries, which the Task note (`task_context`) reads."""
 
 import json
 import sqlite3

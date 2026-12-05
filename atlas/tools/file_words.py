@@ -1,7 +1,5 @@
 """A file's words as the tools that read one give them (`ReadMessageFile`, `Read`,
-`ReadConnectedFile`): the common reader's text, and for a PDF the pages asked for in page order,
-each scanned page (no text of its own: a signed contract, a faxed order) rendered and read by a look
-asking for its text, its words marked as read from a picture."""
+`ReadConnectedFile`)."""
 
 import asyncio
 import base64
@@ -56,7 +54,7 @@ async def picture_words(
 @dataclass(frozen=True)
 class FileWords:
     """The words a read gives, and `said`: what its message adds after "Read <file>." ("" when
-    nothing), counts for the rep and how to read on for the model."""
+    nothing), counts for the user and how to read on for the model."""
 
     text: str
     said: str = ""

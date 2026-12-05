@@ -65,7 +65,7 @@ class _Refused(Exception):
 
 @dataclass(frozen=True)
 class _Sorted:
-    """A list's kept rows: to add, left out by the rep, and without an email."""
+    """A list's kept rows: to add, left out by the user, and without an email."""
 
     adding: list[ProspectRow]
     left_out: list[ProspectRow]

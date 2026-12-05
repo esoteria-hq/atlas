@@ -52,7 +52,7 @@ def edited_in_place(placed: DriveFile) -> str:
 @dataclass(frozen=True)
 class Looked:
     """A Drive file this tool call already looked for in the drive, so isn't looked for again:
-    `removed` when the rep removed it."""
+    `removed` when the user removed it."""
 
     placed: DriveFile
     removed: bool
@@ -61,7 +61,7 @@ class Looked:
 @dataclass(frozen=True)
 class Before:
     """What a `WriteDocument` from a published file may do: `refused` (why not, for the model),
-    or go ahead, `gone` the Drive file the rep removed, so the edit becomes a new one, or
+    or go ahead, `gone` the Drive file the user removed, so the edit becomes a new one, or
     `replacing` the OneDrive Word or PowerPoint Drive file of `published`, whose content the edit
     replaces (`drive_replacing`); `looked` the Drive file it looked for."""
 
@@ -74,9 +74,9 @@ class Before:
 
 async def before_edit(context: ToolContext, source: object, name: str | None) -> Before:
     """Whether `WriteDocument` from `source`, making `name`, may make its new file: refused for a
-    published file whose Google Drive file or OneDrive Excel workbook is still in the rep's drive,
+    published file whose Google Drive file or OneDrive Excel workbook is still in the user's drive,
     which is edited in place unless this work made it (a new version within the same work replaces
-    it), or which can't be reached to tell; with `gone` the Drive file of one the rep removed; with
+    it), or which can't be reached to tell; with `gone` the Drive file of one the user removed; with
     `replacing` a OneDrive Word or PowerPoint Drive file kept under its name."""
     file = _published(context, source)
     placed = drive_files.find(context.database, file.id) if file else None
@@ -128,7 +128,7 @@ def _named(placed: DriveFile) -> str:
 
 async def gone_before_call(context: ToolContext, reach: Reach, file_id: str) -> str | None:
     """Why an API edit of `file_id` in `reach`'s drive isn't made: it is a Drive file Atlas made
-    that the rep removed from their drive. None for any other file, or one Atlas can't check now
+    that the user removed from their drive. None for any other file, or one Atlas can't check now
     (the edit itself then says what's wrong)."""
     provider = reach.connection.provider
     if provider not in ("google", "microsoft"):
@@ -164,7 +164,7 @@ def made_by_atlas(context: ToolContext, reach: Reach, file_id: str) -> bool:
 
 async def edited_at_once(context: ToolContext, reach: Reach, file_id: str) -> bool:
     """Whether a requested API edit of the OneDrive file `file_id` runs without a card: a Drive file
-    Atlas made that only the rep sees now. Any other OneDrive file keeps its card."""
+    Atlas made that only the user sees now. Any other OneDrive file keeps its card."""
     made = drive_files.newest_of(context.database, "microsoft", reach.account, file_id)
     return made is not None and await files.only_the_rep_sees(reach, file_id)
 
@@ -172,7 +172,7 @@ async def edited_at_once(context: ToolContext, reach: Reach, file_id: str) -> bo
 async def still_there(
     context: ToolContext, placed: DriveFile | None, looked: Looked | None = None
 ) -> DriveFile | None:
-    """`placed`, the Drive file a new version would go into, unless the rep removed it from their
+    """`placed`, the Drive file a new version would go into, unless the user removed it from their
     drive: the new version then becomes a new Drive file, the removed one left as it is. One this
     tool call already `looked` for isn't looked for again."""
     if placed is None:
@@ -199,7 +199,7 @@ async def removed_matching(
 ) -> list[JsonObject]:
     """The Drive files Atlas made in `reach`'s drive whose name `named` matches as Drive matches a
     name (from the start of a word), of `kind` when given, that the search didn't find (not in
-    `listed`) because the rep removed them: each with the last version Atlas has, its
+    `listed`) because the user removed them: each with the last version Atlas has, its
     `published_id`."""
     provider = reach.connection.provider
     if not named or provider not in ("google", "microsoft"):
@@ -232,7 +232,7 @@ async def _removed(context: ToolContext, placed: DriveFile) -> bool:
 
 def said_gone(result: str, gone: DriveFile | None) -> str:
     """The `WriteDocument` result, saying, once it made its new file, that the Drive file `gone`
-    was removed from the rep's drive."""
+    was removed from the user's drive."""
     if gone is None:
         return result
     found: JsonObject = json.loads(result)

@@ -1,8 +1,5 @@
 """GetDynamicTools's handler: a bounded catalog read by namespace, by tool or by a pattern over
-names, with current connection hints and each connector namespace's status; tool_search's word
-search by a tool's name, task words and description in simple word forms (each look logged); the
-browser and computer working rules with their tools, and the reach check the capability line
-names apps by."""
+names."""
 
 import json
 import logging

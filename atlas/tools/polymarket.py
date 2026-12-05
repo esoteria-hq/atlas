@@ -1,4 +1,4 @@
-"""Public market evidence through the rep's explicit Profile source switch."""
+"""Public market evidence through the user's explicit Profile source switch."""
 
 import json
 

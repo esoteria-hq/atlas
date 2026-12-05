@@ -1,7 +1,4 @@
-"""The card a call proposed, as a typed value dispatch reads (`Proposal`): a handler that proposes a
-card for the user, or asks for a waiting draft to go on the user's typed "send it", says so here
-(`proposes`) beside the result the model reads, and dispatch reads it inside the call's capture
-(`capture_proposal`) to apply the action decision on that card (`actions.apply_proposed`)."""
+"""The card a call proposed, as a typed value dispatch reads (`Proposal`)."""
 
 from collections.abc import Generator
 from contextlib import contextmanager

@@ -110,7 +110,7 @@ def capped(
 
 
 def unconfirmed(app: App, arguments: Mapping[str, object]) -> dict[str, object]:
-    """`arguments` without the one saying the rep agreed to spend (`App.confirms_spending`)."""
+    """`arguments` without the one saying the user agreed to spend (`App.confirms_spending`)."""
     return {name: value for name, value in arguments.items() if name != app.confirms_spending}
 
 
@@ -121,7 +121,7 @@ def never_sent(app: App, arguments: Mapping[str, object]) -> str | None:
 
 
 def offered_schema(app: App, schema: Mapping[str, object]) -> dict[str, object]:
-    """An action's input `schema` as Atlas offers it: without the argument saying the rep agreed
+    """An action's input `schema` as Atlas offers it: without the argument saying the user agreed
     to spend, nor those Atlas never sends, among its properties or those it requires."""
     withheld = {app.confirms_spending, *app.never_arguments} - {None}
     properties, required = schema.get("properties"), schema.get("required")

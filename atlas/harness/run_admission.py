@@ -1,7 +1,5 @@
-"""Whether a run `Agent.run` admits starts at once or is queued ready for Task recovery to start
-later, and what its chat is told then: any run while Forget everything runs (`forget_hold`,
-docs/adr/2026-11-09-forget-everything-holds-new-work.md), and a new top-level one when the work
-running is at its limit, failed instead when the queue is full too."""
+"""Whether a run starts at once or is queued for Task recovery to start later
+(docs/adr/2026-11-09-forget-everything-holds-new-work.md)."""
 
 import sqlite3
 from collections.abc import AsyncIterator

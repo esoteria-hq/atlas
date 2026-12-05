@@ -1,7 +1,5 @@
-"""A chat run that talks to the user only through SendToUser: the messages it sent, as events, and
-nothing of what it wrote outside them, its reasoning included
-(docs/adr/2026-11-11-a-chat-tells-every-update-and-never-narrates-a-wait.md;
-docs/adr/2026-11-16-a-woken-runs-words-reach-the-user-only-through-send-to-user.md)."""
+"""A chat run that talks to the user only through SendToUser
+(docs/adr/2026-11-11-a-chat-tells-every-update-and-never-narrates-a-wait.md)."""
 
 import sqlite3
 from collections.abc import AsyncGenerator, Callable, Mapping

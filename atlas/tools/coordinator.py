@@ -1,7 +1,5 @@
 """The Coordinator's decisions on the reports its first message numbered
-(docs/adr/2026-10-31-background-work-reports-to-a-coordinator.md): `ShowReport` puts a
-report's card in front of the user, as drafted or reworded under the card checks, and
-`DropReport` keeps it from them, with a reason only Admins read."""
+(docs/adr/2026-10-31-background-work-reports-to-a-coordinator.md)."""
 
 import json
 import re
