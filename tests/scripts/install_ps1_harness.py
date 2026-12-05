@@ -12,7 +12,7 @@ import shutil
 import subprocess
 import sys
 import threading
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -334,7 +334,7 @@ class GitHub:
 
 
 @contextmanager
-def github(folder: Path, refs: bytes = GITHUB_REFS) -> Iterator[GitHub]:
+def github(folder: Path, refs: bytes = GITHUB_REFS) -> Generator[GitHub]:
     files: dict[str, bytes] = {}
 
     class Answers(BaseHTTPRequestHandler):
