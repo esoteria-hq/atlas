@@ -9,7 +9,7 @@
 // is told of (`../glances`).
 import { execFile } from "node:child_process";
 import { realpathSync } from "node:fs";
-import { homedir, platform as hostPlatform, tmpdir, userInfo } from "node:os";
+import { homedir, tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import { app, net, powerMonitor, shell } from "electron";
 import type { DeviceAsk, DeviceRefusalCode, FilesOpenParams } from "../../contract/generated";
@@ -127,7 +127,7 @@ export async function startDeviceLine({
               untar,
             }),
           box:
-            hostPlatform() === "linux"
+            process.platform === "linux"
               ? linuxJobBox({
                   home,
                   accountHome,

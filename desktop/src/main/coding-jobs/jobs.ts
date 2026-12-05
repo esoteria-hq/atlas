@@ -256,19 +256,14 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
   /** Runs a command line in the user's shell, its output and errors together. */
   const run = (command: string, cwd: string) => collected(ports.shell(command), cwd, env);
 
-  /** What the job's box is made for (`job-box.ts`), its commands' PATH unknown. */
-  const boxedJob = (id: string, agent: MacCodingAgent, project: ProjectGit | null): BoxedJob => ({
-    folder: folderOf(id),
-    agent,
-    temp: tempOf(id),
-    project,
-    path: undefined,
-  });
+  /** What the job's box is made for (`job-box.ts`). */
+  const boxedJob = (id: string, agent: MacCodingAgent, project: ProjectGit | null, path?: string) =>
+    ({ folder: folderOf(id), agent, temp: tempOf(id), project, path }) satisfies BoxedJob;
   /** A command line in the box's shell inside the job's box, as the job's coding agent runs. */
   const boxedCommand = async (kept: Kept, command: string) => {
-    const job = boxedJob(kept.job_id, kept.agent, projectGit(kept.project));
     const path = (await boxEnvOf(kept)).PATH;
-    return inBox(ports.box, { ...job, path }, (ports.boxShell ?? ports.shell)(command));
+    const job = boxedJob(kept.job_id, kept.agent, projectGit(kept.project), path);
+    return inBox(ports.box, job, (ports.boxShell ?? ports.shell)(command));
   };
   /** What the job left working outside its process group ends with it, unless its box ended it. */
   const strays = ports.box?.holdsAll ? null : { stop: stopStrays, now: stopStraysNow };
