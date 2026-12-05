@@ -177,6 +177,13 @@ export class Helper implements ComposeHelper {
     void this.client.request({ cmd: "announce", text: words, priority: "high" });
   }
 
+  /** Whether a screen reader runs (Windows alone: main/announcer.ts); no when the helper can't
+   * say. */
+  async screenReader(): Promise<boolean> {
+    const reply = await this.client.request({ cmd: "screen-reader" });
+    return reply.ok && reply["on"] === true;
+  }
+
   /** The front app's process id; null when the helper can't tell. */
   async frontmostPid(): Promise<number | null> {
     const reply = await this.client.request({ cmd: "frontmost" });
