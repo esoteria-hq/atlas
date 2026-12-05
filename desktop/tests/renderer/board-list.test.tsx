@@ -20,7 +20,6 @@ import {
   holding,
   NOW,
   must,
-  started,
 } from "./board-fixtures";
 import {
   CoverFace,
@@ -287,10 +286,12 @@ describe("a .csv (live run F1, S-27 (3))", () => {
   });
 
   it("on Finance, is one List tile in Made, with or without a document row", () => {
-    for (const documents of [[], [doc("cash-doc", { session: "chat-f", file: "cash" })]]) {
+    for (const documents of [
+      [],
+      [doc("cash-doc", { session: "chat-f", area: "finance", file: "cash" })],
+    ]) {
       const reads = emptyReads("finance", {
-        started: [started("s", "finance", "chat-f")],
-        files: [file("cash", "Cash by week.csv", "chat-f", { kind: "text" })],
+        files: [file("cash", "Cash by week.csv", "chat-f", { area: "finance", kind: "text" })],
         documents,
       });
       const shelves = boardShelves(reads);
@@ -310,15 +311,14 @@ describe("a .csv (live run F1, S-27 (3))", () => {
     const user = userEvent.setup();
     for (const [documents, to] of [
       [
-        [doc("cash-doc", { session: "chat-f", file: "cash" })],
+        [doc("cash-doc", { session: "chat-f", area: "finance", file: "cash" })],
         { section: "documents", id: "cash-doc" },
       ],
       [[], { section: "session", id: "chat-f" }],
     ] as const) {
       const navigator = createNavigator();
       const reads = emptyReads("finance", {
-        started: [started("s", "finance", "chat-f")],
-        files: [file("cash", "Cash by week.csv", "chat-f", { kind: "text" })],
+        files: [file("cash", "Cash by week.csv", "chat-f", { area: "finance", kind: "text" })],
         documents,
       });
       const { unmount } = draw(

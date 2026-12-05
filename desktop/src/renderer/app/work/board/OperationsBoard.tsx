@@ -17,7 +17,7 @@ export function OperationsBoard({ reads, shelves, arrived }: BoardProps) {
   const { now } = reads;
   return (
     <>
-      <UnderWayShelf area={reads.area} running={shelves.underWay} progress={reads.progress} />
+      <UnderWayShelf running={shelves.underWay} progress={reads.progress} />
       <RoutinesShelf routines={shelves.routines} now={now} />
       <TodayShelf meetings={shelves.today} now={now} />
       <OpenRows items={shelves.open} />

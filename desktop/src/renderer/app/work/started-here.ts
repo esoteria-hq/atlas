@@ -1,11 +1,9 @@
-// What the user started from an area page (FIX-SPEC-AREAS 4.1 and 9, A; RULINGS-AREAS S-3, S-4):
-// one record a start, made from the area's box or its start tiles, kept with the page copy (one
-// sign-in's, api/page-copy.ts), newest first. An area keeps its newest 200, with no time limit, so a
-// sheet or a piece made here weeks ago still finds its way to `Lists` or `Made` (S-4). A chat's id
-// arrives only once the engine opens it, so a record is written at the press and its chat is filled
-// in when the chat opens (`followChat`). The board (app/work/board/) reads these records: a running
-// tile while the chat's tasks work (`jobWorks`), and the chat ids that place a published file on this
-// area. With areas ask 1 (V29) the engine's own `area` on tasks and chats replaces this local rule.
+// The starts the user made on an area page with a starter, kept only to order `Start something`
+// by last use and to show what a start made last time (starter-order.ts): one record a start,
+// kept with the page copy (one sign-in's, api/page-copy.ts), newest first, an area's newest 200.
+// A chat's id arrives only once the engine opens it, so a record is written at the press and its
+// chat is filled in when the chat opens (`followChat`). Where a chat's work belongs is the engine's
+// `area`, never these. With `can.list`'s `last_used_at` (areas ticket 08) they go.
 import { type QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
 import { kept } from "../../api/page-copy";
 import { after } from "../../lib/timers";
@@ -18,10 +16,8 @@ export interface StartedHere {
   /** The window's own id for this start, made at the press. */
   id: string;
   area: AreaId;
-  /** The starter pressed or chosen as the box's start key; null for `Anything`. */
-  starterId: string | null;
-  /** Everything said to Atlas at the start, as sent. */
-  words: string;
+  /** The starter pressed or chosen as the box's start key. */
+  starterId: string;
   /** The chat it started; null until the engine opens it. */
   session: string | null;
   /** When it was started, in ms. */
@@ -75,10 +71,11 @@ const write = (queries: QueryClient, edit: (set: StartedHereSet) => StartedHereS
   if (next !== was) queries.setQueryData(STARTED_HERE_KEY, next);
 };
 
-/** Records a start made on `area`'s page; returns the record's id, for `noteSession`. */
+/** Records a start made with a starter on `area`'s page; returns the record's id, for
+ * `noteSession`. */
 export function noteStarted(
   queries: QueryClient,
-  start: { area: AreaId; starterId: string | null; words: string; session?: string | null },
+  start: { area: AreaId; starterId: string; session?: string | null },
   now: number = Date.now(),
 ): string {
   const id = newId(now);
@@ -87,7 +84,6 @@ export function noteStarted(
       id,
       area: start.area,
       starterId: start.starterId,
-      words: start.words,
       session: start.session ?? null,
       at: now,
     }),
@@ -139,9 +135,4 @@ export function followChat(
 /** `area`'s records, newest first. */
 export function useStartedHere(area: AreaId): readonly StartedHere[] {
   return useQuery(startedHereQuery()).data?.[area] ?? [];
-}
-
-/** The chats started on `area`'s page, for placing what they made. */
-export function startedChats(records: readonly StartedHere[]): ReadonlySet<string> {
-  return new Set(records.flatMap((one) => (one.session ? [one.session] : [])));
 }

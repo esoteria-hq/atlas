@@ -29,7 +29,7 @@ export function SalesBoard({ reads, shelves, arrived }: BoardProps) {
   return (
     <>
       <TodayShelf meetings={shelves.today} now={now} />
-      <UnderWayShelf area={reads.area} running={shelves.underWay} progress={reads.progress} />
+      <UnderWayShelf running={shelves.underWay} progress={reads.progress} />
       <RoutinesShelf routines={shelves.routines} now={now} />
       <Shelf
         id="campaigns"

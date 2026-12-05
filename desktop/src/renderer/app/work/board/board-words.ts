@@ -27,8 +27,6 @@ export const FEWER = "Fewer";
 
 /** The running tile (4.2). */
 export const RUNNING = "Atlas is on it.";
-/** The most of what was said a running tile shows when no starter names it. */
-export const SAID_MOST = 60;
 
 /** The campaign tile (4.2, 8.1). */
 export const CAMPAIGN = {

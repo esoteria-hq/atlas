@@ -3,6 +3,7 @@
 // page wraps the board in its one roving grid (`useRovingList({ columns: true })`), so every tile
 // is one `button` that carries no keys (A-R6), and arrows walk across shelves. A shelf with nothing
 // is not drawn; an area with nothing on its board draws nothing at all.
+import { useStore } from "@nanostores/react";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useCampaigns } from "../../../api/campaigns";
@@ -16,7 +17,7 @@ import { useNow } from "../../../lib/use-now";
 import { useReachNow } from "../../../store/reach";
 import { useAddedHere } from "../added-here";
 import type { Area } from "../areas";
-import { type StartedHere, startedChats, startedHereQuery } from "../started-here";
+import { useChatStores } from "../../session";
 import { type AreaView, useArea } from "../use-area";
 import {
   type BoardProps,
@@ -40,7 +41,6 @@ export interface AreaBoardProps {
   view: AreaView;
 }
 
-const NONE: readonly StartedHere[] = [];
 /** How many of each Rolodex list a board reads: a shelf shows a row of them and counts the rest. */
 const BOARD_ROWS = 24;
 
@@ -55,14 +55,10 @@ function restOfDay(now: number): [number, number] {
 export function useBoardReads({ area, view }: AreaBoardProps): BoardReads {
   const engine = useEngine();
   const now = useNow(60_000);
-  const startedSet = useQuery(startedHereQuery()).data ?? {};
-  const started = startedSet[area.id] ?? NONE;
-  const elsewhere = new Set(
-    Object.entries(startedSet).flatMap(([id, records]) =>
-      id === area.id || !records ? [] : [...startedChats(records)],
-    ),
+  const chats = useStore(useChatStores().sessions.$sessions).sessions.filter(
+    (chat) => chat.area === area.id,
   );
-  const { working, progress } = useWorking(started);
+  const { working, progress } = useWorking(chats.map((chat) => chat.id));
   const added = useAddedHere(area.id);
   const routines = useRoutines().data?.routines ?? [];
   const campaigns = useCampaigns().data ?? [];
@@ -87,8 +83,7 @@ export function useBoardReads({ area, view }: AreaBoardProps): BoardReads {
   return {
     area,
     now,
-    started,
-    startedElsewhere: elsewhere,
+    chats,
     working,
     progress,
     added,
@@ -124,9 +119,7 @@ export function useBoardHolds(area: Area): boolean {
 
 /** The reads whose work ended since the last draw: they open into their place (4.2, 7). */
 function useArrived(shelves: BoardShelves, reads: BoardReads): ReadonlySet<string> {
-  const runningNow = shelves.underWay
-    .flatMap((one) => (one.session ? [one.session] : []))
-    .join(" ");
+  const runningNow = shelves.underWay.map((chat) => chat.id).join(" ");
   const [last, setLast] = useState(runningNow);
   const [ended, setEnded] = useState<ReadonlySet<string>>(new Set());
   if (last !== runningNow) {

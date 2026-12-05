@@ -2,7 +2,12 @@
 // feed it. Each shelf's things, in its order; a shelf with nothing is drawn nowhere. What only a
 // coming read feeds (`Going out`, `Open`, `Deals`, the balances, RULINGS-AREAS S-5) arrives here as
 // null and draws nothing until its read answers.
-import type { ArtifactView, CampaignView, RolodexPageEntry } from "../../../../contract/generated";
+import type {
+  ArtifactView,
+  CampaignView,
+  RolodexPageEntry,
+  SessionListEntry,
+} from "../../../../contract/generated";
 import type { Connector } from "../../../api/connectors";
 import type { DocSummary } from "../../../api/documents";
 import { chatOf } from "../../../api/published-files";
@@ -14,7 +19,6 @@ import { type Piece, pieceKindOf, piecesFrom } from "../../make";
 import type { AddedHere } from "../added-here";
 import type { AreaMoney } from "../area-money";
 import type { Area, AreaId } from "../areas";
-import { type StartedHere, startedChats } from "../started-here";
 import { campaignsUnderWay } from "./CampaignTile";
 import { balancesOf, type Figure, figuresOf, type FinancePicture } from "./FigureTile";
 import { meetingsToday } from "./MeetingTile";
@@ -66,14 +70,15 @@ export interface RunProgress {
   step: string | null;
 }
 
+/** A chat the engine says is this area's, as the chat list sends it. */
+export type AreaChat = Pick<SessionListEntry, "id" | "title" | "preview">;
+
 /** What the board reads, from the window's queries. */
 export interface BoardReads {
   area: Area;
   now: number;
-  /** The starts made on this area's page, newest first. */
-  started: readonly StartedHere[];
-  /** The chats started on every other area's page: what they made is theirs alone (S-10). */
-  startedElsewhere: ReadonlySet<string>;
+  /** The chats the engine says are this area's (`session.list`'s `area`), newest first. */
+  chats: readonly AreaChat[];
   /** The chats whose work goes on now. */
   working: ReadonlySet<string>;
   /** How far each working chat has got, when its task says (A-R34); absent for most. */
@@ -114,7 +119,7 @@ export type StagedEntry = RolodexPageEntry & {
 
 /** The board's things, shelf by shelf. */
 export interface BoardShelves {
-  underWay: StartedHere[];
+  underWay: AreaChat[];
   campaigns: CampaignView[];
   lists: Piece[];
   people: RolodexPageEntry[];
@@ -131,12 +136,19 @@ export interface BoardShelves {
   routines: Routine[];
 }
 
-/** The chats whose files are this area's: its campaigns' on Sales, and those started on its page
- * (S-3, S-4). Areas ask 1 (V29) replaces this with the engine's `area` on a file. */
-export function chatsOf(reads: Pick<BoardReads, "area" | "campaigns" | "started">): Set<string> {
-  const chats = new Set(startedChats(reads.started));
-  if (reads.area.id === "sales") for (const c of reads.campaigns) chats.add(c.session_id);
-  return chats;
+/** The chats of the user's campaigns (`campaign.list`'s `session_id`). */
+export const campaignChats = (campaigns: readonly Pick<CampaignView, "session_id">[]) =>
+  new Set(campaigns.map((c) => c.session_id));
+
+/** Whether a thing made in `chat` is this area's: the engine's `area` on it; with none, on Sales,
+ * made in a campaign's chat (S-10). */
+export function isHere(
+  reads: Pick<BoardReads, "area" | "campaigns">,
+  area: string | null | undefined,
+  chat: string | null | undefined,
+): boolean {
+  if (area) return area === reads.area.id;
+  return reads.area.id === "sales" && !!chat && campaignChats(reads.campaigns).has(chat);
 }
 
 /** A file Atlas wrote to be read: a `.doc.md`, a text document, a PDF (RULINGS-AREAS S-22). */
@@ -167,12 +179,12 @@ const pieceOf = (file: ArtifactView, kind: Piece["kind"]): Piece => ({
  * other kind (picture, deck, canvas, video, other) goes to `Made`, even when `document.list` returns
  * it. Nothing is on the page twice: `boardShelves` drops a read whose file is a piece. */
 export function piecesOf(
-  reads: Pick<BoardReads, "area" | "campaigns" | "started" | "files">,
+  reads: Pick<BoardReads, "area" | "campaigns" | "files">,
   readFiles: ReadonlySet<string> = new Set(),
 ): { lists: Piece[]; made: Piece[] } {
-  const chats = chatsOf(reads);
   const mine = reads.files.filter(
-    (file) => chats.has(chatOf(file)) && !(isWritten(file) && readFiles.has(file.id)),
+    (file) =>
+      isHere(reads, file.area, chatOf(file)) && !(isWritten(file) && readFiles.has(file.id)),
   );
   // A sheet is a sheet whatever kind the engine gives it (a CSV comes as text).
   const sheets = mine.filter(isSheetFile).map((file) => pieceOf(file, "sheet"));
@@ -233,12 +245,7 @@ export function dealsOf(pages: readonly RolodexPageEntry[]): StagedEntry[] {
 /** Operations' reads also hold today's meeting briefs, and lead with them (A-R23): what Atlas
  * wrote unasked for the day comes first, then the rest newest first. */
 function readsFor(reads: BoardReads): DocSummary[] {
-  const here = chatsOf(reads);
-  const elsewhere = new Set(reads.startedElsewhere);
-  // A campaign's chat is Sales' (S-10): its documents are never another area's.
-  if (reads.area.id !== "sales") for (const c of reads.campaigns) elsewhere.add(c.session_id);
-  for (const chat of here) elsewhere.delete(chat);
-  const placed = readsOf(reads.area, reads.documents, { here, elsewhere });
+  const placed = readsOf(reads.area, reads.documents, campaignChats(reads.campaigns));
   if (reads.area.id !== "operations") return placed;
   const isBrief = (doc: DocSummary) => doc.kind === "pre" && doc.forDate === reads.today;
   const briefs = reads.documents.filter(isBrief).sort(newestUnreadFirst);
@@ -307,9 +314,7 @@ export function boardShelves(reads: BoardReads): BoardShelves {
   );
   const moneyApps = ofCategory(reads.connected, "finance");
   return {
-    underWay: holds("underWay")
-      ? reads.started.filter((one) => !!one.session && reads.working.has(one.session))
-      : [],
+    underWay: holds("underWay") ? reads.chats.filter((chat) => reads.working.has(chat.id)) : [],
     campaigns: holds("campaigns") ? campaignsUnderWay(reads.campaigns) : [],
     lists: holds("lists") ? lists : [],
     people: holds("people") ? peopleOf(reads.pages) : [],

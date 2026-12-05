@@ -5,17 +5,7 @@ import { fireEvent, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { type BoardReads, boardShelves, BoardView } from "../../src/renderer/app/work/board";
 import { connector } from "./work-fixtures";
-import {
-  campaign,
-  doc,
-  draw,
-  emptyReads,
-  file,
-  meeting,
-  must,
-  page,
-  started,
-} from "./board-fixtures";
+import { campaign, chat, doc, draw, emptyReads, file, meeting, must, page } from "./board-fixtures";
 
 const READS: BoardReads[] = [
   emptyReads("sales", {
@@ -31,7 +21,7 @@ const READS: BoardReads[] = [
     documents: [doc("call", { session: "chat-c1", from: "Call with Contoso" })],
   }),
   emptyReads("finance", {
-    started: [started("s", "finance", "chat-f")],
+    chats: [chat("chat-f")],
     working: new Set(["chat-f"]),
     money: {
       realized: false,

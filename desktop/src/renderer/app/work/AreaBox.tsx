@@ -6,8 +6,7 @@
 // there are words. Return with `Anything` starts a chat with the words; with an unfinished starter,
 // with its words then the user's. A starter that acts in another app puts its whole sentence in the
 // field as words the user can edit, its title the chip; Return starts it, Escape clears it. Every
-// start tells Atlas its area and starter, and is recorded (started-here.ts). Nothing goes outward from
-// the box.
+// start tells Atlas its area and starter, which the chat keeps. Nothing goes outward from the box.
 import { useQueryClient } from "@tanstack/react-query";
 import type { FormEvent, KeyboardEvent, Ref } from "react";
 import { AskFrame, AskSend } from "../../components/ask-frame";
@@ -63,7 +62,7 @@ export function escaped(box: BoxState): BoxState {
 }
 
 /** Starts a chat from `area`'s page with `text`, telling Atlas the area and the starter; false
- * when the chat could not start. The start is recorded. */
+ * when the chat could not start. A start's use is recorded for ordering the starts. */
 export function useStartHere(
   area: Pick<Area, "id">,
 ): (text: string, starterId: string | null) => boolean {
@@ -73,7 +72,7 @@ export function useStartHere(
   return (text, starterId) => {
     if (!startSession(chat, navigator, text, { from: { area: area.id, starter: starterId } }))
       return false;
-    followChat(queries, chat, noteStarted(queries, { area: area.id, starterId, words: text }));
+    if (starterId) followChat(queries, chat, noteStarted(queries, { area: area.id, starterId }));
     return true;
   };
 }

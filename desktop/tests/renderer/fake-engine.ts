@@ -578,9 +578,10 @@ export class FakeEngine extends FakeStacklessEngine {
     ...this.cardHandlers,
     ping: (_params, { answer }) => answer({}),
     ...screenHandlers(this),
-    "session.create": ({ request_key }, { socket, answer }) => {
+    "session.create": ({ request_key, area }, { socket, answer }) => {
       const made = () => `session-${++this.sessionsOpened}`;
       const sessionId = this.requestKeys.chatNamed(request_key ?? null, made);
+      this.stored.startedFrom(sessionId, area);
       this.liveSession(sessionId).sockets.add(socket);
       answer({ session_id: sessionId, epoch: this.epoch });
     },

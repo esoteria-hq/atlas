@@ -15,7 +15,7 @@ export function MarketingBoard({ reads, shelves, offline, arrived }: BoardProps)
   const { now } = reads;
   return (
     <>
-      <UnderWayShelf area={reads.area} running={shelves.underWay} progress={reads.progress} />
+      <UnderWayShelf running={shelves.underWay} progress={reads.progress} />
       <RoutinesShelf routines={shelves.routines} now={now} />
       <MadeShelf made={shelves.made} now={now} documents={reads.documents} />
       <GoingOutRows going={shelves.goingOut} />

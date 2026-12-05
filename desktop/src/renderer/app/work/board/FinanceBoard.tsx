@@ -16,7 +16,7 @@ export function FinanceBoard({ reads, shelves, offline, arrived }: BoardProps) {
   const { now } = reads;
   return (
     <>
-      <UnderWayShelf area={reads.area} running={shelves.underWay} progress={reads.progress} />
+      <UnderWayShelf running={shelves.underWay} progress={reads.progress} />
       <RoutinesShelf routines={shelves.routines} now={now} />
       <Shelf id="money" label={SHELF.money} items={shelves.money} keyOf={(f) => f.id}>
         {(figure) => (

@@ -8,10 +8,8 @@ import type { Routine } from "../../../api/routines";
 import { useNavigator } from "../../../store/nav";
 import { openPiece, type Piece, pieceKindOf, PieceTile } from "../../make";
 import { useMe } from "../../calendar";
-import type { Area } from "../areas";
-import type { StartedHere } from "../started-here";
 import { SHELF } from "./board-words";
-import type { RunProgress } from "./board-data";
+import type { AreaChat, RunProgress } from "./board-data";
 import { ListTile } from "./ListTile";
 import { briefOf, guestFaces, guestWords, joinsNow, MeetingTile } from "./MeetingTile";
 import { ReadTile } from "./ReadTile";
@@ -34,12 +32,10 @@ export function useOpenPiece(documents: readonly Pick<DocSummary, "id" | "file">
 }
 
 export function UnderWayShelf({
-  area,
   running,
   progress,
 }: {
-  area: Area;
-  running: readonly StartedHere[];
+  running: readonly AreaChat[];
   /** How far each chat has got, when its task says (A-R34). */
   progress?: ReadonlyMap<string, RunProgress> | undefined;
 }) {
@@ -48,10 +44,10 @@ export function UnderWayShelf({
     <Shelf id="underWay" label={SHELF.underWay} items={running} keyOf={(one) => one.id}>
       {(one) => (
         <RunningTile
-          title={runningTitle(area, one)}
-          record={one}
-          progress={one.session ? (progress?.get(one.session) ?? null) : null}
-          onOpen={() => navigator.go("session", { id: one.session ?? undefined })}
+          title={runningTitle(one)}
+          chat={one}
+          progress={progress?.get(one.id) ?? null}
+          onOpen={() => navigator.go("session", { id: one.id })}
         />
       )}
     </Shelf>
