@@ -188,15 +188,13 @@ async def change(reach: Reach, payload: JsonObject) -> Changed:
         raise ProviderError(
             "failed", f"{name} in {crm} has no stage {values['stage']} any more; nothing changed."
         )
-    old = cast(dict[str, str], payload["old"])
-    for field in values:
-        held = record.values.get(field, "")
-        if field in old and not same(field, held, old[field]) and (held or old[field]):
-            raise ProviderError(
-                "failed",
-                f"{name}'s {LABELS[field].lower()} in {crm} is now {held or 'empty'}, not"
-                f" {old[field] or 'empty'} as the card showed; nothing changed.",
-            )
+    if (moved := _changed_since_card(payload, record)) is not None:
+        field, held, showed = moved
+        raise ProviderError(
+            "failed",
+            f"{name}'s {LABELS[field].lower()} in {crm} is now {held or 'empty'}, not"
+            f" {showed or 'empty'} as the card showed; nothing changed.",
+        )
     if values:
         await client.write(reach, record, values)
     note_id, note_problem = "", ""
@@ -217,6 +215,19 @@ async def change(reach: Reach, payload: JsonObject) -> Changed:
         if not same(field, now.values.get(field, ""), value)
     )
     return Changed(now, differs, note_id, note_problem)
+
+
+def _changed_since_card(
+    payload: JsonObject, record: CrmEditable
+) -> tuple[CrmField, str, str] | None:
+    """A field the card changes that someone changed in the CRM since the card showed it, with
+    what the CRM holds now and what the card showed: writing it would undo their change."""
+    old = cast(dict[str, str], payload["old"])
+    for field in _changed(payload):
+        held = record.values.get(field, "")
+        if field in old and not same(field, held, old[field]) and (held or old[field]):
+            return field, held, old[field]
+    return None
 
 
 def same(field: CrmField, held: str, wanted: str) -> bool:
