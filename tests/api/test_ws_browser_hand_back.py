@@ -40,15 +40,20 @@ def wakes_since(fake_openai: FakeOpenAI, asked: int) -> int:
     return sum(woken_by_the_hand_back(conversation(r)[-1]) for r in fake_openai.requests[asked:])
 
 
-def sent_it_myself(fake_openai: FakeOpenAI, rpc: Rpc, computer: FakeCloudComputer) -> Json:
+def settled(fake_openai: FakeOpenAI) -> None:
     settle = fake_openai.settle
     assert isinstance(settle, Settle)
+    settle.engine.passes(2)
+    settle()
+
+
+def sent_it_myself(fake_openai: FakeOpenAI, rpc: Rpc, computer: FakeCloudComputer) -> Json:
     hold_what_reaches_people(fake_openai)
     card = rosas_card(fake_openai, rpc, computer)
     decide(rpc, card, "do_it_myself")
     updates_until_settled(rpc)
     rpc.call("screen.take_over", {"session_id": card["session_id"]})
-    settle()
+    settled(fake_openai)
     fake_openai.reply("I can see your message went to Rosa.", when=woken_by_the_hand_back)
     return card
 
@@ -56,13 +61,6 @@ def sent_it_myself(fake_openai: FakeOpenAI, rpc: Rpc, computer: FakeCloudCompute
 def handing_back(card: Json, ask: object) -> Json:
     named = {} if ask is None else {"ask": ask}
     return {"session_id": card["session_id"], "continue_session": True, "ending": "done", **named}
-
-
-def settled(fake_openai: FakeOpenAI) -> None:
-    settle = fake_openai.settle
-    assert isinstance(settle, Settle)
-    settle.engine.passes(2)
-    settle()
 
 
 def test_handing_back_after_the_subagent_reported_wakes_atlas_once(

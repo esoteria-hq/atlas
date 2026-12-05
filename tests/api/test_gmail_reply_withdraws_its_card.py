@@ -20,7 +20,7 @@ from tests.api.test_cards_belong_to_open_items import live
 from tests.api.test_news_joins_a_card import live_card
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
-from tests.fakes.fake_openai import FakeOpenAI, ToolCall
+from tests.fakes.fake_openai import FakeOpenAI, ToolCall, woken_by
 from tests.fakes.google_data import Mail
 from tests.waits import HANG_GUARD
 
@@ -100,8 +100,9 @@ def test_the_users_own_gmail_reply_withdraws_the_reply_card_and_the_card_says_wh
 ) -> None:
     watching_gmail(rpc, browser, fake_google, fake_openai)
     reply_card = {**RESULT, "title": "Dana wants pricing"}
-    fake_openai.reply(ToolCall("UpdateOpenItems", file_call(REPLY_OWED)))
-    fake_openai.reply(ToolCall("PublishResultCard", on_its_item(reply_card)))
+    asked = woken_by("Could you send me your pricing?")
+    fake_openai.reply(ToolCall("UpdateOpenItems", file_call(REPLY_OWED)), when=asked)
+    fake_openai.reply(ToolCall("PublishResultCard", on_its_item(reply_card)), when=asked)
     mailbox = fake_google.mailbox("rep@acme.com")
     mailbox.add(
         Mail(

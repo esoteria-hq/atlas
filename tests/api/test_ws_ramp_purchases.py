@@ -18,6 +18,7 @@ from atlas.integrations.cloud_computer_types import Page
 from atlas.integrations.providers import Providers
 from atlas.store.db import connect
 from tests.api.action_decisions import woken_told
+from tests.api.campaign_reviews import after_the_wake
 from tests.api.cloud_computers import name_cloud_computer
 from tests.api.finance_chat import connect as connect_ramp
 from tests.api.finance_chat import switch_finance
@@ -111,7 +112,7 @@ def test_paying_with_the_ramp_agent_card_waits_for_approve_then_fills_the_checko
     fake_cloud_computer: FakeCloudComputer,
     clock: MovableClock,
 ) -> None:
-    _, events = propose(fake_openai, rpc)
+    session_id, events = propose(fake_openai, rpc)
 
     card = card_of(events)
     assert (card["kind"], card["status"]) == ("finance.buy", "pending")
@@ -172,7 +173,7 @@ def test_paying_with_the_ramp_agent_card_waits_for_approve_then_fills_the_checko
     clock.now += timedelta(seconds=30)
     rpc.call("approval.list")
     assert len(fills(fake_cloud_computer)) == 1
-    rpc.settle_review_turns()
+    after_the_wake(rpc, session_id)
     told = woken_told(fake_openai.requests)
     assert "with your Ramp Agent Card ending 5678" in told
 
@@ -414,7 +415,7 @@ def test_no_agent_card_number_or_security_code_reaches_the_model_the_database_lo
     session_id, events = propose(fake_openai, rpc)
     decide(rpc, card_of(events), "approve")
     updates_until_settled(rpc)
-    rpc.settle_review_turns()
+    after_the_wake(rpc, session_id)
     fake_openai.reply("Booked.")
     rpc.submit(session_id, "Did it go through?")
     rpc.call("session.history", {"session_id": session_id})

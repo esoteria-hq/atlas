@@ -17,7 +17,7 @@ from tests.api.rpc import Rpc, RpcError
 from tests.api.test_gmail_reply_withdraws_its_card import gmail_tells_atlas, until, watching_gmail
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
-from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
+from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation, woken_by
 from tests.fakes.google_data import Mail
 
 PROMOTED = "Promoted to VP of Sales."
@@ -45,10 +45,13 @@ def dana_says_im_promoted(
     watching_gmail(rpc, browser, google, model)
     write_entries(home, "USER.md", "Account executive at Acme")
     save = {"action": "write", "section": "Notes", "fact": PROMOTED}
+    asked = woken_by(DANAS_WORDS)
     for call in [first] if first else []:
-        model.reply(call)
-    model.reply(ToolCall("UpdateMemory", save if words is None else {**save, "words": words}))
-    model.reply("Dana congratulated the user; nothing needs doing.")
+        model.reply(call, when=asked)
+    model.reply(
+        ToolCall("UpdateMemory", save if words is None else {**save, "words": words}), when=asked
+    )
+    model.reply("Dana congratulated the user; nothing needs doing.", when=asked)
     google.mailbox("rep@acme.com").add(
         Mail(
             "promotion",
