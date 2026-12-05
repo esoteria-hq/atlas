@@ -9,6 +9,7 @@ import { useStore } from "@nanostores/react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { McpAppCard, McpAppPage } from "../../../contract/generated";
+import { APPS_ON_YOUR_COMPUTER } from "../../../shared/app-views";
 import { useAskedCards, type McpAppShown } from "../../api/asked-cards";
 import { Skeleton } from "../../components/page";
 import { Button } from "../../components/ui/button";
@@ -256,15 +257,14 @@ function ViewFailed({
   servedError: unknown;
   onRetry: () => void;
 }) {
-  const own =
-    servedError instanceof Error && servedError.message.includes("your computer")
-      ? servedError.message
-      : null;
+  const needsTheApp = servedError instanceof Error && servedError.message === APPS_ON_YOUR_COMPUTER;
   const waits = useKeysWait();
   return (
     <div role="status" className="flex min-h-24 flex-col items-start gap-2 px-3 pb-3">
-      <p className="m-0 text-body text-ink-2">{own ?? couldNotOpen(card.server)}</p>
-      {!own && (
+      <p className="m-0 text-body text-ink-2">
+        {needsTheApp ? APPS_ON_YOUR_COMPUTER : couldNotOpen(card.server)}
+      </p>
+      {!needsTheApp && (
         <Button variant="ghost" size="sm" disabled={waits} onClick={onRetry}>
           {TRY_AGAIN}
         </Button>

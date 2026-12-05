@@ -4,12 +4,12 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { McpAppCard, McpAppPage } from "../../src/contract/generated";
+import { APPS_ON_YOUR_COMPUTER } from "../../src/shared/app-views";
 import { webBridge } from "../../web/bridge";
 import { FakeEngine } from "./fake-engine";
 import { engineDoes, openSessionPage } from "./open-session";
 
 const NAME = "Company CRM's view";
-const APPS_ON_YOUR_COMPUTER = "Apps show in Atlas on your computer.";
 
 const PAGE: McpAppPage = {
   id: "page-1",
