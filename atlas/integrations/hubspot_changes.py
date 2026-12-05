@@ -7,7 +7,14 @@ from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from typing import Any, cast
 
 from atlas.integrations import hubspot_records
-from atlas.integrations.crm_types import CrmDeal, CrmEditable, CrmField, CrmObject, CrmPerson
+from atlas.integrations.crm_types import (
+    CrmDeal,
+    CrmEditable,
+    CrmField,
+    CrmObject,
+    CrmPerson,
+    day_text,
+)
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.hubspot import PipelineStage
 
@@ -70,7 +77,7 @@ def editable(
         values: dict[CrmField, str] = {
             "stage": record.stage_label,
             "amount": text("amount"),
-            "close_date": record.close_date,
+            "close_date": day_text(record.close_date),
             "next_step": text("hs_next_step"),
         }
         return CrmEditable(object.word, record, record.name, owner_name, values, own)

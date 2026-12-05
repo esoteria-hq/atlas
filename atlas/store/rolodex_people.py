@@ -52,7 +52,7 @@ class Deal:
     crm_stage: str | None
     amount: float | None
     currency: str | None
-    close: str | None
+    close: datetime.date | None
     next_step: str | None
     people: tuple[str, ...]
     crm: Mapping[str, str] | None
@@ -414,7 +414,7 @@ def _deal(company: IndexedPage, deal: Mapping[str, Any]) -> Deal:
         crm_stage=_text(deal.get("crm_stage")),
         amount=float(amount) if isinstance(amount, int | float) else None,
         currency=_text(deal.get("currency")),
-        close=_text(deal.get("close")),
+        close=_day(deal.get("close")),
         next_step=_text(deal.get("next_step")),
         people=tuple(f"{p}.md" for p in people if isinstance(p, str)),
         crm=cast("Mapping[str, str]", crm) if isinstance(crm, dict) else None,
@@ -570,3 +570,15 @@ def free_slug(slug: str) -> str:
 
 def _text(value: object) -> str | None:
     return None if value is None else str(value)
+
+
+def _day(value: object) -> datetime.date | None:
+    """A page's date as YAML reads it (a date, or a time on it) or as written year first."""
+    if isinstance(value, datetime.datetime):
+        return value.date()
+    if isinstance(value, datetime.date):
+        return value
+    try:
+        return datetime.date.fromisoformat(str(value)[:10]) if value is not None else None
+    except ValueError:
+        return None

@@ -358,10 +358,7 @@ def _today(now: float) -> datetime.date:
 
 
 def _closes_in(deal: Deal, today: datetime.date) -> int | None:
-    try:
-        return (datetime.date.fromisoformat(deal.close[:10]) - today).days if deal.close else None
-    except ValueError:
-        return None
+    return (deal.close - today).days if deal.close else None
 
 
 def _day_words(day: datetime.date) -> str:

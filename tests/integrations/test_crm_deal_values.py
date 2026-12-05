@@ -2,7 +2,6 @@
 model as the record stands."""
 
 import json
-from dataclasses import asdict
 from typing import Any
 
 import pytest
@@ -15,7 +14,7 @@ from atlas.integrations import (
     salesforce_changes,
     salesforce_records,
 )
-from atlas.integrations.crm_types import CrmEditable, CrmRecord
+from atlas.integrations.crm_types import CrmEditable, CrmRecord, as_json
 from atlas.integrations.hubspot import PipelineStage
 from atlas.integrations.pipedrive import Stage
 
@@ -76,7 +75,7 @@ def _pipedrive(value: object, close: str) -> CrmEditable:
 
 
 def _shown(record: CrmRecord) -> dict[str, Any]:
-    return json.loads(json.dumps(asdict(record)))
+    return json.loads(json.dumps(as_json(record)))
 
 
 @pytest.mark.parametrize(
@@ -155,9 +154,8 @@ def test_each_crm_reads_a_deal_the_same_way_for_a_change_and_for_reading() -> No
         stages={},
     )
 
-    assert [
-        (_shown(r)["amount"], _shown(r)["close_date"]) for r in (hubspot, salesforce, pipedrive)
-    ] == [
+    read = [record for record in (hubspot, salesforce, pipedrive) if record is not None]
+    assert [(_shown(r)["amount"], _shown(r)["close_date"]) for r in read] == [
         ("100", ""),
         ("100", "2026-11-30"),
         ("100", ""),
