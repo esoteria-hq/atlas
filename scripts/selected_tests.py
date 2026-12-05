@@ -137,7 +137,6 @@ KNOWN_DYNAMIC: dict[tuple[str, str], str] = {
     ),
     ("tests/api/loop_passes.py", "__import__"): BY_STRING,
     ("tests/store/test_lifecycles.py", "import_module"): BY_STRING,
-    ("tests/harness/test_model_error_words.py", "import_module"): BY_LISTING,
     ("tests/api/test_verify_atlas_chats.py", "run_path"): BY_FOLDER,
     ("tests/api/test_verify_atlas_chats.py", "spec_from_file_location"): BY_FOLDER,
     ("tests/api/test_verify_atlas_computer.py", "import_module"): BY_FOLDER,

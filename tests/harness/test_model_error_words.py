@@ -5,9 +5,9 @@ Checked on `plainly`, every message the engine writes as a constant, and every `
 kind of one) raised inside an `except`."""
 
 import ast
-import importlib
 import re
 from collections.abc import Iterator
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -34,6 +34,7 @@ _CONSTANT_PARTS = (
 )
 
 
+@cache
 def _sources() -> list[tuple[Path, ast.Module]]:
     return [(path, ast.parse(path.read_text())) for path in sorted(ENGINE.rglob("*.py"))]
 
@@ -89,7 +90,7 @@ def _messages() -> Iterator[tuple[str, int, ast.expr, list[ast.ExceptHandler]]]:
     for path, tree in sources:
         visitor = _Messages(kinds)
         visitor.visit(tree)
-        module = ".".join(path.relative_to(ENGINE.parent).with_suffix("").parts)
+        module = _module_of(path)
         for message, handlers in visitor.found:
             yield module, message.lineno, message, handlers
 
@@ -106,11 +107,60 @@ def _carries_the_error(message: ast.expr, handlers: list[ast.ExceptHandler]) -> 
 def _written_as_constant(module: str, message: ast.expr) -> str | None:
     if not all(isinstance(node, _CONSTANT_PARTS) for node in ast.walk(message)):
         return None
-    try:
-        said = eval(ast.unparse(message), vars(importlib.import_module(module)))
-    except (NameError, AttributeError):
-        return None  # a local name, not a constant
-    return said if isinstance(said, str) else None
+    return _value(module, message)
+
+
+@cache
+def _trees() -> dict[str, ast.Module]:
+    return {_module_of(path): tree for path, tree in _sources()}
+
+
+def _module_of(path: Path) -> str:
+    return ".".join(path.relative_to(ENGINE.parent).with_suffix("").parts).removesuffix(".__init__")
+
+
+@cache
+def _names(module: str) -> dict[str, ast.expr | str]:
+    """A module's top-level names: a constant's expression, or the dotted name it imports."""
+    found: dict[str, ast.expr | str] = {}
+    for node in _trees()[module].body:
+        if isinstance(node, ast.Assign) and isinstance(target := node.targets[0], ast.Name):
+            found[target.id] = node.value
+        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            for alias in node.names:
+                found[alias.asname or alias.name] = f"{node.module}.{alias.name}"
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                found[alias.asname or alias.name] = alias.name
+    return found
+
+
+def _value(module: str, node: ast.expr | str) -> str | None:
+    """The string `node` is in `module`, read from the engine's source; None for anything that
+    isn't a constant (a local name, a module, a call)."""
+    match node:
+        case str(dotted):
+            owner, _, name = dotted.rpartition(".")
+            known = owner in _trees() and name in _names(owner)
+            return _value(owner, _names(owner)[name]) if known else None
+        case ast.Constant(value=str(text)):
+            return text
+        case ast.Name(id=name) if name in _names(module):
+            return _value(module, _names(module)[name])
+        case ast.Attribute(value=ast.Name(id=alias), attr=attr):
+            owner = _names(module).get(alias)
+            return _value(module, f"{owner}.{attr}") if isinstance(owner, str) else None
+        case ast.BinOp(left=left, op=ast.Add(), right=right):
+            parts = [_value(module, left), _value(module, right)]
+            return None if None in parts else "".join(str(part) for part in parts)
+        case ast.JoinedStr(values=values):
+            parts = [
+                _value(module, part.value if isinstance(part, ast.FormattedValue) else part)
+                for part in values
+            ]
+            return None if None in parts else "".join(str(part) for part in parts)
+        case _:
+            return None
 
 
 @pytest.mark.parametrize("status", [None, 400, 401, 403, 404, 408, 409, 413, 422, 429, 500, 503])
