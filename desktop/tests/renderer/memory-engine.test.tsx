@@ -1,5 +1,5 @@
 // What Atlas knows read from the engine (memory.overview, memory.files).
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { eventually } from "./eventually";
 import { FakeEngine } from "./fake-engine";
@@ -250,6 +250,20 @@ it("an engine that can't read memory at all says so", async () => {
   await openKnows(engine);
 
   expect(await screen.findByRole("alert")).toHaveTextContent("Atlas couldn't read Memory.");
+});
+
+it("reads Memory again once the window's own socket opens again", async () => {
+  const engine = engineThatKnows();
+  engine.whatAtlasKnows.failing = true;
+  await openKnows(engine);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Atlas couldn't read Memory.");
+  engine.whatAtlasKnows.failing = false;
+
+  await act(async () => engine.drop());
+  act(() => void window.dispatchEvent(new Event("online")));
+
+  expect(await screen.findByRole("button", { name: /^Acme renews in May\./ })).toBeInTheDocument();
+  expect(screen.queryByText(/Atlas couldn't read Memory/)).toBeNull();
 });
 
 it("counts the lines Atlas keeps, not its log, and says the rep's own word plainly", async () => {
