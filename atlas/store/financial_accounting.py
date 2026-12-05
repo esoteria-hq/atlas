@@ -235,14 +235,13 @@ def in_play(database: sqlite3.Connection) -> dict[str, InPlay]:
     common = f"WITH RECURSIVE {_DRAFTED_WORK}, {_SET_ASIDE}, {_COUNTING} "
     rows = database.execute(
         f"{common}SELECT o.id,o.book,o.currency,o.aggregate_cents,"
-        "COALESCE((SELECT SUM(l.amount_cents) FROM financial_ledger l WHERE l.outcome_id=o.id),0),"
-        "COALESCE(json_extract(o.assessment,'$.goal_status'),'active') "
-        "FROM financial_outcomes o WHERE o.aggregate_cents IS NOT NULL AND "
+        "COALESCE((SELECT SUM(l.amount_cents) FROM financial_ledger l WHERE l.outcome_id=o.id),0) "
+        "FROM financial_outcomes o WHERE o.aggregate_cents IS NOT NULL AND o.closed=0 AND "
         "o.book!='answer' AND o.id IN (SELECT outcome FROM counting)"
     ).fetchall()
     found: dict[str, InPlay] = {}
-    for outcome, book, currency, amount, realized, goal_status in rows:
-        remaining = max(0, amount - realized) if goal_status == "active" else 0
+    for outcome, book, currency, amount, realized in rows:
+        remaining = max(0, amount - realized)
         if remaining:
             found[outcome] = InPlay(book, currency, remaining)
     return _once_per_work(found, database.execute(f"{common}{_WORK}").fetchall())

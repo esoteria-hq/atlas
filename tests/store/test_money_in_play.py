@@ -22,6 +22,7 @@ from atlas.store import (
     sessions,
 )
 from atlas.store.db import connect
+from atlas.store.financial_models import Evidence
 from atlas.store.month_worth import month_of
 from tests.api.rolodex_page_seeds import write_pilot
 from tests.store.test_financial import (
@@ -105,6 +106,32 @@ def test_a_finding_kept_before_goals_were_tracked_keeps_its_money_in_play() -> N
         )
 
         assert _money(database) == (_IN_PLAY, 74_000_000)
+
+
+def test_a_closed_goal_an_earlier_clear_left_live_stays_out_of_play_until_research_reopens_it() -> (
+    None
+):
+    reopened = "order-7 is back on: it pays 800 USD; direct costs 50 USD."
+    with closing(connect()) as database:
+        key = prepare(database)
+        apply(database, key, finding())
+        database.execute("UPDATE financial_outcomes SET closed=1")
+
+        assert _money(database) == ([], 0)
+        apply(database, key, finding())
+        assert _money(database) == ([], 0)
+        apply(
+            database,
+            key,
+            finding().model_copy(
+                update={"reopen_evidence": Evidence(source="receipt", quote=reopened)}
+            ),
+            evidence=reopened,
+        )
+        assert _money(database) == (
+            [{"book": "grow", "currency": "USD", "amount_cents": 75_000}],
+            75_000,
+        )
 
 
 def test_a_draft_the_user_dismissed_puts_nothing_in_play_until_they_bring_it_back() -> None:
