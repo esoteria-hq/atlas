@@ -1,5 +1,7 @@
-// The fake engine's request keys (atlas/api/request_keys.py): each request under a key is carried out once.
-// The same key again answers as it first did, and the key is taken off before the fake's handlers see
+// The fake engine's request keys (atlas/api/request_keys.py): each request under a key is carried
+// out once.
+// The same key again answers as it first did, and the key is taken off before the fake's handlers
+// see
 // it. After `restarted`, a key that was done is refused ALREADY_ANSWERED and one cut off midway
 // OUTCOME_UNKNOWN; Forget everything cut off runs again under its key (`RUN_AGAIN_WHEN_UNKNOWN`).
 import {

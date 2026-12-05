@@ -1,4 +1,5 @@
-// A card returned to waiting after its connection turned its send back: a reminder, and "{Yes} now".
+// A card returned to waiting after its connection turned its send back: a reminder, and "{Yes}
+// now".
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ApprovalCard, McpConnectionView } from "../../src/contract/generated";

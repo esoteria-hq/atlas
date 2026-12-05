@@ -1,4 +1,5 @@
-// The fake engine's Tell us (feedback.send): the notes the user sent, kept and refused as the engine does.
+// The fake engine's Tell us (feedback.send): the notes the user sent, kept and refused as the
+// engine does.
 import { RPC_ERROR_CODES } from "../../src/contract/generated";
 import type { FakeEngine } from "./fake-engine";
 

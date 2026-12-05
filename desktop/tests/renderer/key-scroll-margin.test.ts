@@ -1,11 +1,13 @@
-// In a keyboard-led window a key keeps 8 px between itself and the top or foot of a box that scrolls it.
+// In a keyboard-led window a key keeps 8 px between itself and the top or foot of a box that
+// scrolls it.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 
 const css = readFileSync(join(__dirname, "../../src/renderer/app/main-window.css"), "utf8")
   .replace(/\/\*[\s\S]*?\*\//g, "")
-  // One space for any run of white space, none inside a list's parentheses: the formatter may break a long selector list.
+  // One space for any run of white space, none inside a list's parentheses: the formatter may break
+  // a long selector list.
   .replace(/\s+/g, " ")
   .replace(/\( /g, "(")
   .replace(/,? \)/g, ")");

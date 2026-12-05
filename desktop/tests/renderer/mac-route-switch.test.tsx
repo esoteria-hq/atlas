@@ -1,4 +1,5 @@
-// Routing the cloud computer's browsing through this Mac is a tile among this Mac's apps on Connectors.
+// Routing the cloud computer's browsing through this Mac is a tile among this Mac's apps on
+// Connectors.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { connector, FakeConnectors } from "./fake-connectors";

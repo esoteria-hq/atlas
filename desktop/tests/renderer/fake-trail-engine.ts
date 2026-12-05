@@ -1,5 +1,7 @@
-// What Atlas did as the engine serves it (`trail.*`): the records a test seeds and every published file,
-// live first, then newest first, `pageSize` at a time behind an "at|id" cursor; rows marked seen stay seen.
+// What Atlas did as the engine serves it (`trail.*`): the records a test seeds and every published
+// file,
+// live first, then newest first, `pageSize` at a time behind an "at|id" cursor; rows marked seen
+// stay seen.
 import type {
   ArtifactView,
   RpcMethods,

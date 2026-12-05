@@ -1,4 +1,5 @@
-// A walking key pressed on a list, or on a key aimed at it, lands on the list's stop and the page stays put.
+// A walking key pressed on a list, or on a key aimed at it, lands on the list's stop and the page
+// stays put.
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { ROVING_ROW, useRovingList } from "../../src/renderer/components/use-roving-list";

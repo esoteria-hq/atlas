@@ -128,7 +128,8 @@ describe("a chord refused", () => {
         refusal({ chord: chord("KeyE", { ctrl: true }), which: "dictate", other, platform }),
       ).toBe("Ctrl+E moves or edits text when you type.");
     }
-    // The logo key is Super on Linux and Win on Windows, where Win with a letter is the system's own.
+    // The logo key is Super on Linux and Win on Windows, where Win with a letter is the system's
+    // own.
     expect(
       refusal({
         chord: chord("KeyC", { meta: true }),

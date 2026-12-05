@@ -1,4 +1,5 @@
-// A card's keys by where it is and what it offers: no Not now in a chat, Allow once only beside Always allow.
+// A card's keys by where it is and what it offers: no Not now in a chat, Allow once only beside
+// Always allow.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";

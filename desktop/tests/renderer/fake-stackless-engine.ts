@@ -1,4 +1,5 @@
-// The fake engine's side of Atlas's own service: the user's balance, mailboxes, business address and Tell us.
+// The fake engine's side of Atlas's own service: the user's balance, mailboxes, business address
+// and Tell us.
 import { FakeAtlasBalance } from "./fake-atlas-balance";
 import { FakeAtlasMailboxes } from "./fake-atlas-mailboxes";
 import { FakeBusinessAddress } from "./fake-business-address";

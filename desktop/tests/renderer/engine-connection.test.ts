@@ -1,4 +1,5 @@
-// The chat socket's lifecycle as its users see it: its state, dropped and dialled again, and catching up.
+// The chat socket's lifecycle as its users see it: its state, dropped and dialled again, and
+// catching up.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RpcRequest, RpcSuccess, SessionEvent } from "../../src/contract/generated";
 import { type ConnectionState, EngineClient, NotSentError } from "../../src/shared/engine-client";

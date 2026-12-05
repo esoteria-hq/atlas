@@ -1,4 +1,5 @@
-// The Finance card in the chat and on Approvals: a change in one of the user's money apps, then its result.
+// The Finance card in the chat and on Approvals: a change in one of the user's money apps, then its
+// result.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard, FinanceChange } from "../../src/contract/generated";

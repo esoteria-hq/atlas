@@ -1,4 +1,5 @@
-// Sales' `Today`: today's meetings with a prospect or client from the Rolodex, first on Sales' board.
+// Sales' `Today`: today's meetings with a prospect or client from the Rolodex, first on Sales'
+// board.
 import { describe, expect, it } from "vitest";
 import { boardShelves, BoardView } from "../../src/renderer/app/work/board";
 import { withPipeline } from "../../src/renderer/app/work/board/board-data";

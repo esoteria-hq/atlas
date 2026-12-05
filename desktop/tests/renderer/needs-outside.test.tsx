@@ -1,4 +1,5 @@
-// What needs the user reaches main for the Dock and the menu bar, and a yes or Not now there goes at once.
+// What needs the user reaches main for the Dock and the menu bar, and a yes or Not now there goes
+// at once.
 import { act, waitFor } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";

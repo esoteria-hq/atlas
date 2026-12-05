@@ -87,7 +87,10 @@ describe("a coding job's box profile", () => {
   });
 });
 
-/** As sandbox-exec decides: the last `file-read*` rule whose regex or subpath matches wins, else `(allow default)`. */
+/**
+ * As sandbox-exec decides: the last `file-read*` rule whose regex or subpath matches wins, else
+ * `(allow default)`.
+ */
 function readsFile(profile: string): (path: string) => boolean {
   const filter = /\((regex #"((?:[^"\\]|\\.)*)"|subpath "((?:[^"\\]|\\.)*)")\)/g;
   const rules = profile.split("\n").flatMap((line) => {

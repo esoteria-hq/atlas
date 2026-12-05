@@ -33,7 +33,10 @@ export interface MainWindowOptions {
   engine?: FakeEngine;
   /** What main knows of the user's server; null when Atlas isn't set up. */
   server?: ServerConnection | null;
-  /** Over what the build's map serves; a test that gives `routines` or `documents` serves that whole group. */
+  /**
+   * Over what the build's map serves; a test that gives `routines` or `documents` serves that whole
+   * group.
+   */
   sources?: Partial<AtlasSources>;
   platform?: string;
   fullScreen?: boolean;
@@ -46,7 +49,10 @@ export interface MainWindowOptions {
   pageCopy?: CopyShelf;
 }
 
-/** Main's answer on whether the server takes this computer's sign-in, and how many times the window asked. */
+/**
+ * Main's answer on whether the server takes this computer's sign-in, and how many times the window
+ * asked.
+ */
 export const signIn: { verdict: SignInVerdict; asked: number } = {
   verdict: "signed-in",
   asked: 0,
@@ -105,7 +111,10 @@ export async function openMainWindow(options: MainWindowOptions = {}) {
     />,
   );
   await settle();
-  /** The user says these words with the Compose key over the window: what the window answers they did. */
+  /**
+   * The user says these words with the Compose key over the window: what the window answers they
+   * did.
+   */
   const say = async (
     words: string,
     dropped?: () => boolean,
@@ -117,7 +126,10 @@ export async function openMainWindow(options: MainWindowOptions = {}) {
     });
     return outcome;
   };
-  /** `openSignIn`: the sign-in pages the window asked main to open in the user's browser; `compose`: what the window last said of its screen. */
+  /**
+   * `openSignIn`: the sign-in pages the window asked main to open in the user's browser; `compose`:
+   * what the window last said of its screen.
+   */
   return { user: userEvent.setup(), engine, computer, openSignIn, compose, say };
 }
 
@@ -143,7 +155,10 @@ export async function settle(): Promise<void> {
   });
 }
 
-/** Goes to one of the rail's pages as the user would: its row, the Work menu for an area, or the account row's menu. */
+/**
+ * Goes to one of the rail's pages as the user would: its row, the Work menu for an area, or the
+ * account row's menu.
+ */
 export async function railTo(user: ReturnType<typeof userEvent.setup>, page: string | RegExp) {
   const rail = within(await screen.findByRole("navigation", { name: "Atlas" }));
   const row = rail.queryByRole("button", { name: page });
@@ -164,7 +179,9 @@ export async function openAccountMenu(user: ReturnType<typeof userEvent.setup>) 
   return screen.findByRole("menu", { name: "Account and settings" });
 }
 
-/** Settings open at one section, reached as the user does: the account row's menu, then the section. */
+/**
+ * Settings open at one section, reached as the user does: the account row's menu, then the section.
+ */
 export async function settingsTo(user: ReturnType<typeof userEvent.setup>, section: string) {
   await railTo(user, "Settings");
   await user.click(
@@ -175,7 +192,10 @@ export async function settingsTo(user: ReturnType<typeof userEvent.setup>, secti
   return screen.findByRole("region", { name: section, hidden: true });
 }
 
-/** The card named `name` on Needs you or Home, open: a card that is only a line is opened from it first. */
+/**
+ * The card named `name` on Needs you or Home, open: a card that is only a line is opened from it
+ * first.
+ */
 export async function openCard(
   user: ReturnType<typeof userEvent.setup>,
   name: string | RegExp,
@@ -209,7 +229,10 @@ export const rowOf = (title: string) =>
 export const actOf = (title: string) =>
   new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(, new)?$`);
 
-/** Found by the card's printed title, an older "<kind>: <title>" name, or the summary its description says. */
+/**
+ * Found by the card's printed title, an older "<kind>: <title>" name, or the summary its
+ * description says.
+ */
 export function lineFor(name: string | RegExp): HTMLElement {
   const words = typeof name === "string" ? name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") : null;
   const said: RegExp = words !== null ? new RegExp(`(^|: )${words}(,|$)`) : (name as RegExp);
@@ -240,7 +263,10 @@ export function openedUnder(row: HTMLElement): HTMLElement | null {
   return row.closest("li")?.querySelector<HTMLElement>("[data-open-row]") ?? null;
 }
 
-/** On Home a result is a line until opened, so the line is clicked first and its body under it returned. */
+/**
+ * On Home a result is a line until opened, so the line is clicked first and its body under it
+ * returned.
+ */
 export async function shownCard(name: string | RegExp): Promise<HTMLElement> {
   const found = await waitFor(() => {
     const open = screen.queryByRole("region", { name: cardOf(name) });

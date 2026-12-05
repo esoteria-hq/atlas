@@ -1,4 +1,5 @@
-// Closing Home's stopping card puts focus on its row from React's commit, never from an animation frame.
+// Closing Home's stopping card puts focus on its row from React's commit, never from an animation
+// frame.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";

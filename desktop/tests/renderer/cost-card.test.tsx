@@ -1,4 +1,5 @@
-// The cost card in the chat and on Approvals: what Atlas would spend credits on, then what it spent.
+// The cost card in the chat and on Approvals: what Atlas would spend credits on, then what it
+// spent.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type {

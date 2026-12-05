@@ -1,4 +1,5 @@
-// Settings' Billing: the Plan and its price, the next payment, the card, the invoices and Stripe's page.
+// Settings' Billing: the Plan and its price, the next payment, the card, the invoices and Stripe's
+// page.
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { AccountView, BillingView, PlanView } from "../../src/contract/generated";

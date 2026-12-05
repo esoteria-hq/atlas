@@ -1,4 +1,5 @@
-// A link in Atlas's answer to a place in the app opens that page or section; an unknown place stays words.
+// A link in Atlas's answer to a place in the app opens that page or section; an unknown place stays
+// words.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";

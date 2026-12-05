@@ -1,4 +1,5 @@
-// An email card shows the email as it will arrive: its marks, short links, the email it answers, its files.
+// An email card shows the email as it will arrive: its marks, short links, the email it answers,
+// its files.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard, EmailDraft, EmailReplyingTo } from "../../src/contract/generated";

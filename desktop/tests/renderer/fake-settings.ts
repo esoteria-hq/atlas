@@ -1,4 +1,5 @@
-// Fakes behind Settings, as the engine would answer them, and main's update state; every change is kept.
+// Fakes behind Settings, as the engine would answer them, and main's update state; every change is
+// kept.
 import type { UpdateState } from "../../src/preload/bridge";
 import type { Device, SettingsRead } from "../../src/renderer/api/settings";
 import type { AtlasSources } from "../../src/renderer/api/sources";

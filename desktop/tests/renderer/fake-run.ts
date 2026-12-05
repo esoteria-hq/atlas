@@ -1,4 +1,5 @@
-// One run the stand-in engine is answering: the test sends Atlas's messages, or streams a reply and runs steps.
+// One run the stand-in engine is answering: the test sends Atlas's messages, or streams a reply and
+// runs steps.
 import type {
   ApprovalCard,
   HistoryPart,

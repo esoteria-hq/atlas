@@ -1,4 +1,5 @@
-// A connected account's Manage page lists its actions, each with its toggle and level, saved by the engine.
+// A connected account's Manage page lists its actions, each with its toggle and level, saved by the
+// engine.
 import { screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { connector, FakeConnectors } from "./fake-connectors";

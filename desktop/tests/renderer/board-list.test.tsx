@@ -1,4 +1,5 @@
-// A list tile: the sheet's first 3 rows by 3 columns as its peek, its row count, no read before near view.
+// A list tile: the sheet's first 3 rows by 3 columns as its peek, its row count, no read before
+// near view.
 import { screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ListTile, peekOf } from "../../src/renderer/app/work/board/ListTile";

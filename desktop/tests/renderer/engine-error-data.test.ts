@@ -1,4 +1,5 @@
-// An answered JSON-RPC error keeps its `data` on the EngineError; a request never answered has none.
+// An answered JSON-RPC error keeps its `data` on the EngineError; a request never answered has
+// none.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RpcRequest } from "../../src/contract/generated";
 import { EngineClient, EngineError } from "../../src/shared/engine-client";

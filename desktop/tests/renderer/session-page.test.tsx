@@ -135,7 +135,8 @@ describe("the Session page", () => {
     const box = messageBox() as HTMLTextAreaElement;
     expect(box).toHaveFocus();
 
-    // Chromium leaves a returning box's caret at the start of the kept words, jsdom at their end: put it where Chromium does.
+    // Chromium leaves a returning box's caret at the start of the kept words, jsdom at their end:
+    // put it where Chromium does.
     box.setSelectionRange(0, 0);
     await user.click(screen.getByRole("button", { name: "Acme" }));
     expect(box.selectionStart).toBe("And the renewal".length);

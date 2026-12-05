@@ -1,4 +1,5 @@
-// A first launch on a Mac that can run Atlas itself (docs/adr/2026-12-05-welcome-has-one-key-and-onboarding-offers-the-mail.md).
+// A first launch on a Mac that can run Atlas itself
+// (docs/adr/2026-12-05-welcome-has-one-key-and-onboarding-offers-the-mail.md).
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ServerConnection } from "../../src/preload/bridge";

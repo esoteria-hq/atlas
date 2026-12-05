@@ -1,4 +1,5 @@
-// File cards: each file Atlas names on a MEDIA: line is a card in its reply, opened in the side pane.
+// File cards: each file Atlas names on a MEDIA: line is a card in its reply, opened in the side
+// pane.
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ArtifactView } from "../../src/contract/generated";

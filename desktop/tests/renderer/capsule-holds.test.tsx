@@ -1,4 +1,5 @@
-// While the capsule holds the words over Atlas's window, the window prints no say line and no page cue.
+// While the capsule holds the words over Atlas's window, the window prints no say line and no page
+// cue.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";

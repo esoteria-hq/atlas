@@ -1,4 +1,5 @@
-// The desktop's crash reports go to the user's own Atlas server and leave this computer once it keeps them.
+// The desktop's crash reports go to the user's own Atlas server and leave this computer once it
+// keeps them.
 import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,7 +13,10 @@ import { DESKTOP_VERSION } from "../../src/shared/client-version";
 
 const SERVER = { serverUrl: "https://atlas.example", token: "desktop-key" };
 
-/** Crashpad's folder: a finished report on a Mac (`pending`), one on Windows (`reports`) and one being written (`new`). */
+/**
+ * Crashpad's folder: a finished report on a Mac (`pending`), one on Windows (`reports`) and one
+ * being written (`new`).
+ */
 function crashFolder(): string {
   const dir = mkdtempSync(join(tmpdir(), "atlas-crashes-"));
   for (const [folder, name] of [

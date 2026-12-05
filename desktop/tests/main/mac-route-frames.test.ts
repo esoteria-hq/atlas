@@ -1,4 +1,5 @@
-// The tunnel frames against the cloud computer's shared examples (cloud_computer/tests/tunnel_frames.json).
+// The tunnel frames against the cloud computer's shared examples
+// (cloud_computer/tests/tunnel_frames.json).
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, test } from "vitest";

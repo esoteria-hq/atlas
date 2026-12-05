@@ -1,4 +1,5 @@
-// The fake engine's Atlas balance (`balance.read`): the $1,000.00 testing grant, until a test sets another.
+// The fake engine's Atlas balance (`balance.read`): the $1,000.00 testing grant, until a test sets
+// another.
 import type { AtlasBalance } from "../../src/contract/generated";
 import type { FakeEngine } from "./fake-engine";
 

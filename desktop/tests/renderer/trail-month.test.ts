@@ -1,4 +1,5 @@
-// What Atlas did's month line counts every say-so an action went on, so its parts add up to the total.
+// What Atlas did's month line counts every say-so an action went on, so its parts add up to the
+// total.
 import { describe, expect, it } from "vitest";
 import type { MonthBy } from "../../src/renderer/api/trail";
 import { byWords, monthSaid } from "../../src/renderer/app/trail/trail-words";

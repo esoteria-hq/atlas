@@ -1,4 +1,5 @@
-// Connecting with a key through the engine: the key drawer, refused words, the connector's questions.
+// Connecting with a key through the engine: the key drawer, refused words, the connector's
+// questions.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { KeyProvider } from "../../src/contract/generated";

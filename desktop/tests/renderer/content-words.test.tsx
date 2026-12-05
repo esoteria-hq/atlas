@@ -1,4 +1,5 @@
-// A line Atlas writes as one string marks meeting names and clock times in it as the user's content.
+// A line Atlas writes as one string marks meeting names and clock times in it as the user's
+// content.
 import { render } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { withContent } from "../../src/renderer/components/content-words";

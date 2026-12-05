@@ -1,4 +1,5 @@
-// What main tells the window about onboarding and permissions, over this computer's remembered state.
+// What main tells the window about onboarding and permissions, over this computer's remembered
+// state.
 import { describe, expect, it, vi } from "vitest";
 import type { GrantStates } from "../../src/preload/bridge";
 import type { DesktopState } from "../../src/main/desktop-state";

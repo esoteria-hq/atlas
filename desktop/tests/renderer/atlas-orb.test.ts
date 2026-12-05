@@ -1,4 +1,5 @@
-// The one orb engine on a page: one animation frame draws every running orb, each as it would alone.
+// The one orb engine on a page: one animation frame draws every running orb, each as it would
+// alone.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Engine = typeof import("../../src/renderer/components/orb/atlas-orb.js");

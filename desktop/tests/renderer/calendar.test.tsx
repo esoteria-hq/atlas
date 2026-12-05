@@ -1,4 +1,5 @@
-// The Calendar: the month with the chosen day beside it, a meeting open to its documents, and the keyboard.
+// The Calendar: the month with the chosen day beside it, a meeting open to its documents, and the
+// keyboard.
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Meeting } from "../../src/renderer/api/meetings";
@@ -6,7 +7,10 @@ import { FakeDocuments } from "./fake-documents";
 import { FakeMeetings } from "./fake-meetings";
 import { openMainWindow, railTo, statuses } from "./open-main-window";
 
-/** The innermost element whose whole text matches: the line's names and times are separate text nodes. */
+/**
+ * The innermost element whose whole text matches: the line's names and times are separate text
+ * nodes.
+ */
 const whole = (want: string | RegExp) => (_: string, element: Element | null) => {
   const says = (node: Element) =>
     typeof want === "string" ? node.textContent === want : want.test(node.textContent ?? "");

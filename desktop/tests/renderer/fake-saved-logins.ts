@@ -1,4 +1,5 @@
-// The fake engine's saved-login rows, as atlas/api/saved_logins.py carries them out; every press kept.
+// The fake engine's saved-login rows, as atlas/api/saved_logins.py carries them out; every press
+// kept.
 import {
   RPC_ERROR_CODES,
   type SavedLoginRow,

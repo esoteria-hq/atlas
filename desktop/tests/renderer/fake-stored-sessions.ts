@@ -1,4 +1,5 @@
-// The fake engine's stored sessions, by id: their messages and titles, session.list and session.search.
+// The fake engine's stored sessions, by id: their messages and titles, session.list and
+// session.search.
 import {
   type HistoryMessage,
   type HistoryPart,

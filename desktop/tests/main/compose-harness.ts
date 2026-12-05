@@ -243,7 +243,10 @@ export class FakeComposeEngine implements ComposeEngine {
       for (const listener of [...this.cardListeners]) listener(event.payload.card);
   }
 
-  /** The run ends complete with `text`; `acted` when a step carried out what the user asked, `checked_in` when it ended in a Check-in. */
+  /**
+   * The run ends complete with `text`; `acted` when a step carried out what the user asked,
+   * `checked_in` when it ended in a Check-in.
+   */
   answer(
     text: string,
     status: "complete" | "error" | "interrupted" | "yielded" = "complete",
@@ -281,7 +284,10 @@ export class FakeComposeEngine implements ComposeEngine {
   }
 }
 
-/** By default it takes the words at once and answers `answer`; `silent` never takes them, `holding` answers only on `answerNow`. */
+/**
+ * By default it takes the words at once and answers `answer`; `silent` never takes them, `holding`
+ * answers only on `answerNow`.
+ */
 export class FakeAtlasWindow implements AtlasWindowPort {
   front = false;
   takes = true;
@@ -328,7 +334,10 @@ export class FakeAtlasWindow implements AtlasWindowPort {
   }
 }
 
-/** `teach`: taught as on a computer that never pressed; `sends`: "at once" sends what a press heard on review, "by hand" leaves it to the test. */
+/**
+ * `teach`: taught as on a computer that never pressed; `sends`: "at once" sends what a press heard
+ * on review, "by hand" leaves it to the test.
+ */
 export function composeHarness({
   teach = false,
   accessibility = true,

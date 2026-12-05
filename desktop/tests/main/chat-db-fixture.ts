@@ -116,7 +116,9 @@ export interface AttachedFile {
   fromMe?: boolean;
 }
 
-/** More texts in the database at `path`, each at its time to the nanosecond, as Messages keeps it. */
+/**
+ * More texts in the database at `path`, each at its time to the nanosecond, as Messages keeps it.
+ */
 export function addTexts(
   path: string,
   texts: { id: number; chat: number; text: string; at: string; fromMe?: boolean }[],
@@ -132,7 +134,10 @@ export function addTexts(
   db.close();
 }
 
-/** One row of Messages' message table; a tapback is `associated_message_type` 2000–2999, taken back 3000–3999. */
+/**
+ * One row of Messages' message table; a tapback is `associated_message_type` 2000–2999, taken back
+ * 3000–3999.
+ */
 export interface MessageRow {
   id: number;
   chat: number;

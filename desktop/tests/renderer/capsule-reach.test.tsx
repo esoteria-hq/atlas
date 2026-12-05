@@ -1,4 +1,5 @@
-// A card while Atlas is out of reach: its keys wait in place, nothing is invited, and its line says why.
+// A card while Atlas is out of reach: its keys wait in place, nothing is invited, and its line says
+// why.
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { spokenFor } from "../../src/renderer/app/capsule/Capsule";

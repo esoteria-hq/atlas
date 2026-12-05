@@ -1,4 +1,5 @@
-// Settings › Where Atlas runs (docs/adr/2026-12-05-the-app-connects-to-atlas-on-another-computer-by-a-connect-code.md).
+// Settings › Where Atlas runs
+// (docs/adr/2026-12-05-the-app-connects-to-atlas-on-another-computer-by-a-connect-code.md).
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { AtlasBridge } from "../../src/preload/bridge";

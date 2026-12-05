@@ -264,7 +264,8 @@ describe("what a coding job on this Mac says", { timeout: 30_000 }, () => {
 });
 
 describe("a coding job's Stop on this Mac", { timeout: 30_000 }, () => {
-  // macOS's lsof finds a process that left the job's group with launchd as its parent, which CI's Linux hasn't.
+  // macOS's lsof finds a process that left the job's group with launchd as its parent, which CI's
+  // Linux hasn't.
   it.runIf(process.platform === "darwin")(
     "ends with the job a process it started that left its group and its parent",
     async () => {

@@ -1,4 +1,5 @@
-// Connecting GitHub with a device code: the code to type on GitHub's page, its yes, its no, its expiry.
+// Connecting GitHub with a device code: the code to type on GitHub's page, its yes, its no, its
+// expiry.
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";

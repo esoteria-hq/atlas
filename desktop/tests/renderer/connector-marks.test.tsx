@@ -1,4 +1,5 @@
-// The mark each app wears on Add an app: its vendor's logo, else the set's glyph, else its first letter.
+// The mark each app wears on Add an app: its vendor's logo, else the set's glyph, else its first
+// letter.
 import { screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { McpPresetView } from "../../src/contract/generated";

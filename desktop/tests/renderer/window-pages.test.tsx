@@ -23,7 +23,8 @@ describe("the window's own pages", () => {
     expect(pageView("approvals")).toBe(ApprovalsPage);
   });
 
-  // React holds a Suspense fallback 300 ms, so a page clicked before its code loaded drew nothing that long.
+  // React holds a Suspense fallback 300 ms, so a page clicked before its code loaded drew nothing
+  // that long.
   it("draw a lazy page at once once its code was asked for ahead", async () => {
     const Rolodex = lazyPage(async () => () => <p>Everyone</p>);
     await loadPageAhead(Rolodex);

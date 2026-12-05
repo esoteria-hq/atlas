@@ -1,4 +1,5 @@
-// verify-atlas's say: only a verify run offers it on window.atlas, and it hands the words to Compose.
+// verify-atlas's say: only a verify run offers it on window.atlas, and it hands the words to
+// Compose.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AtlasBridge, PressOutcome } from "../../src/preload/bridge";
 

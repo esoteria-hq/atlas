@@ -1,4 +1,5 @@
-// What a window stored just before Atlas quits reaches the disk on each quit Electron emits quit events for.
+// What a window stored just before Atlas quits reaches the disk on each quit Electron emits quit
+// events for.
 import { describe, expect, it } from "vitest";
 import { writeStoredOnQuit } from "../../src/main/stored-on-quit";
 

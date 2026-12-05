@@ -1,4 +1,5 @@
-// The Approvals page: every card waiting for the user's yes, its keys, what was decided, and the rail's count.
+// The Approvals page: every card waiting for the user's yes, its keys, what was decided, and the
+// rail's count.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { setPressUndoMs, undoHeard } from "../../src/renderer/store/voice";

@@ -115,7 +115,8 @@ describe("choosing the keys on a Mac", () => {
   });
 });
 
-// Linux has no helper, so Dictate is Alt+Shift+Space and every key a tap (docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md).
+// Linux has no helper, so Dictate is Alt+Shift+Space and every key a tap
+// (docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md).
 describe("the keys on Linux", () => {
   const onLinux = async () => {
     const keys = new FakeKeys();

@@ -35,7 +35,8 @@ function electronNames(): string[] {
   return [...names];
 }
 
-// Read as its index.js reads it (path.txt), without loading it: a module loaded before its mock keeps its exports.
+// Read as its index.js reads it (path.txt), without loading it: a module loaded before its mock
+// keeps its exports.
 const dist = join(DESKTOP, "node_modules/electron");
 const named = join(dist, "path.txt");
 const binary = join(dist, "dist", existsSync(named) ? readFileSync(named, "utf8") : "electron");

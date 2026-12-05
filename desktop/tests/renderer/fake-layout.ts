@@ -1,4 +1,5 @@
-// A screen's layout for the window under test, which jsdom has none of: the page, a long list's parts, scrolling.
+// A screen's layout for the window under test, which jsdom has none of: the page, a long list's
+// parts, scrolling.
 // Without it a long list draws nothing, since nothing is in view.
 import { act, screen } from "@testing-library/react";
 import { onTestFinished, vi } from "vitest";
@@ -109,7 +110,10 @@ export function fakeLayout({
   });
 }
 
-/** Chromium's `moveBefore` keeps a moved part's focus and jsdom lacks it, so a moved part keeps focus here. */
+/**
+ * Chromium's `moveBefore` keeps a moved part's focus and jsdom lacks it, so a moved part keeps
+ * focus here.
+ */
 function moveKeepingFocus() {
   const element = Element.prototype;
   if ("moveBefore" in element) return;

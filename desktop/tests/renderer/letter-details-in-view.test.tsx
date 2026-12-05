@@ -1,4 +1,5 @@
-// Details opening in a card group's open letter brings that letter into view, never the whole group.
+// Details opening in a card group's open letter brings that letter into view, never the whole
+// group.
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it } from "vitest";

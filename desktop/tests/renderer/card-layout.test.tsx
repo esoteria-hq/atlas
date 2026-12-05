@@ -125,7 +125,8 @@ describe("the money caption", () => {
   const MONEY = "Money leaves your account, so it always asks.";
 
   it("isn't said even on a card the engine says pays: why a card asks is never said", async () => {
-    // A quote's amount and passkey already say it pays from the Atlas balance (docs/adr/2026-11-06-cards-say-each-thing-once.md).
+    // A quote's amount and passkey already say it pays from the Atlas balance
+    // (docs/adr/2026-11-06-cards-say-each-thing-once.md).
     const quote: ApprovalCard = {
       ...QUOTE_CARD,
       charge: { shop: "Atlas", amount: "Up to $5.00", method: "Your Atlas balance" },

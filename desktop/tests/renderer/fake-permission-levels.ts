@@ -1,4 +1,5 @@
-// The fake engine's connected accounts' actions (permission_levels.*), kept as the engine keeps them.
+// The fake engine's connected accounts' actions (permission_levels.*), kept as the engine keeps
+// them.
 import type { ConnectorActionView, PermissionLevelsView } from "../../src/contract/generated";
 import type { FakeEngine } from "./fake-engine";
 

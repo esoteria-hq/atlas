@@ -24,7 +24,10 @@ import { offLimitsOn } from "../../src/main/mac-files/off-limits";
 
 export const JOB = "job-0123456789abcdef01234567";
 
-/** The real python3, not macOS's /usr/bin/python3, whose xcrun shim writes caches outside a job's box. */
+/**
+ * The real python3, not macOS's /usr/bin/python3, whose xcrun shim writes caches outside a job's
+ * box.
+ */
 const PYTHON = execFileSync("python3", ["-c", "import sys; print(sys.executable)"], {
   encoding: "utf8",
 }).trim();

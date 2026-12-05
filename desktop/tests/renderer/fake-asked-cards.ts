@@ -1,4 +1,5 @@
-// The fake engine's asked cards of one kind: every chat's cards, oldest first, each change sent as its event.
+// The fake engine's asked cards of one kind: every chat's cards, oldest first, each change sent as
+// its event.
 export class FakeAskedCards<Card extends { id: string; session_id: string }> {
   /** Every chat's cards, oldest first. */
   readonly cards: Card[] = [];

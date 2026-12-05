@@ -168,7 +168,8 @@ it("rounds the home key's ring on the folded rail only", async () => {
   expect(within(rail()).getByRole("button", { name: "Atlas home" })).toHaveClass("rounded-full");
 });
 
-// jsdom draws no layout, so each box is stubbed: a box and its rows, whose tops move up as it scrolls.
+// jsdom draws no layout, so each box is stubbed: a box and its rows, whose tops move up as it
+// scrolls.
 type Row = readonly [HTMLElement, number, number];
 const rect = (top: number, bottom: number) =>
   ({ top, bottom, height: bottom - top, left: 0, right: 64, width: 64, x: 0, y: top }) as DOMRect;

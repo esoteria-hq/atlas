@@ -1,4 +1,5 @@
-// A file Atlas made, opened beside the Trail's list: what it is, its preview, Download and Save to Drive.
+// A file Atlas made, opened beside the Trail's list: what it is, its preview, Download and Save to
+// Drive.
 // Drawing PDF pages needs a real browser, so these tests stop where the PDF arrives.
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

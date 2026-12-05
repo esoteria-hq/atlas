@@ -1,4 +1,5 @@
-// The sentence a spoken word gets when its card changed under it is one sentence in the window and the capsule.
+// The sentence a spoken word gets when its card changed under it is one sentence in the window and
+// the capsule.
 import { describe, expect, it } from "vitest";
 import { CARD_CHANGED as WINDOW } from "../../src/renderer/app/shell/heard";
 import { CARD_CHANGED as SHARED } from "../../src/shared/heard-words";

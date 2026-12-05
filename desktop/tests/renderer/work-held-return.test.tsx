@@ -16,7 +16,10 @@ const said = (engine: FakeEngine) =>
 
 const REPEAT_MS = 35;
 
-/** As the browser does: the first keydown presses a focused button; each repeat goes to whatever holds focus then. */
+/**
+ * As the browser does: the first keydown presses a focused button; each repeat goes to whatever
+ * holds focus then.
+ */
 async function holdReturn(key: HTMLElement) {
   await act(async () => {
     fireEvent.keyDown(document.body, { key: "Tab", code: "Tab" });

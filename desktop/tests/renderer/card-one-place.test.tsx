@@ -390,7 +390,8 @@ describe("on Home", () => {
     await openMainWindow({ engine });
 
     const card = await shownCard("Atlas can't read the pilot thread");
-    // Its kind word is left out once where it came from is named (docs/adr/2026-11-06-cards-say-each-thing-once.md).
+    // Its kind word is left out once where it came from is named
+    // (docs/adr/2026-11-06-cards-say-each-thing-once.md).
     expect(topLineOf(card)).not.toMatch(/^Retry/);
     inLayout(card, {
       top: "An app's change",

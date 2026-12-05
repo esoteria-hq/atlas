@@ -20,7 +20,10 @@ import {
 import { IDLE_MS, MAX_STREAMS } from "../../src/main/mac-route/streams";
 
 const SERVER = { serverUrl: "https://dana.atlas.example.com", token: "user-token" };
-/** Node reads a socket 64 KiB at a time and Bun 256 KiB: about 0.8 MiB past the credit under bun test. */
+/**
+ * Node reads a socket 64 KiB at a time and Bun 256 KiB: about 0.8 MiB past the credit under bun
+ * test.
+ */
 const STILL_READING = 2 * 1024 * 1024;
 const EXAMPLE = "93.184.216.34";
 

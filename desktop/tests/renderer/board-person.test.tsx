@@ -1,4 +1,5 @@
-// Person and vendor tiles: Sales' people and Operations' vendors, with the Rolodex's initials and words.
+// Person and vendor tiles: Sales' people and Operations' vendors, with the Rolodex's initials and
+// words.
 import { fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";

@@ -1,4 +1,5 @@
-// Home folder paths: whose a `~/` path on a MEDIA: line is, the cloud computer's or the user's Mac's.
+// Home folder paths: whose a `~/` path on a MEDIA: line is, the cloud computer's or the user's
+// Mac's.
 import { waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ArtifactView } from "../../src/contract/generated";

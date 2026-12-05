@@ -1,4 +1,5 @@
-// The chat's Cloud computer entry: it opens the Screen, says the computer's state, and never wakes it.
+// The chat's Cloud computer entry: it opens the Screen, says the computer's state, and never wakes
+// it.
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { ComputerLifecycle } from "../../src/contract/generated";

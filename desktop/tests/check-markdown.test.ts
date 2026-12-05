@@ -22,7 +22,8 @@ function checkMarkdown(files: Record<string, string>) {
   );
 }
 
-// Prettier 3.9.9 changed lines 4, 5, 9 and 13 of this file; `bun fmt` changes only line 9, the code block it can format.
+// Prettier 3.9.9 changed lines 4, 5, 9 and 13 of this file; `bun fmt` changes only line 9, the code
+// block it can format.
 const PLANTED = [
   "# t",
   "",

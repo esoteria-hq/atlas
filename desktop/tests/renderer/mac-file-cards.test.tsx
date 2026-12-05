@@ -1,4 +1,5 @@
-// Mac file cards: a file on the user's Mac that Atlas names on a MEDIA: line is a card in its reply.
+// Mac file cards: a file on the user's Mac that Atlas names on a MEDIA: line is a card in its
+// reply.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";

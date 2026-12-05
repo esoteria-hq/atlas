@@ -1,4 +1,5 @@
-// Whether Atlas can be reached: the checking and offline banner, the Signed out takeover and the health line.
+// Whether Atlas can be reached: the checking and offline banner, the Signed out takeover and the
+// health line.
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { AtlasBridge } from "../../src/preload/bridge";

@@ -1,4 +1,5 @@
-// A Canvas open anywhere but a chat or Make: no Point at a part, and a reply key opens its chat unsent.
+// A Canvas open anywhere but a chat or Make: no Point at a part, and a reply key opens its chat
+// unsent.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";

@@ -1,4 +1,5 @@
-// A Finding Home showed today stays in Today for the rest of the day once opened, drawn from the copy.
+// A Finding Home showed today stays in Today for the rest of the day once opened, drawn from the
+// copy.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { routineRun } from "./fake-atlas-work";

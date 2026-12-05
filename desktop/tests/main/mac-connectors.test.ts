@@ -437,7 +437,8 @@ describe("Files on this Mac", () => {
     });
   });
 
-  // System Settings lists Atlas for a folder only once macOS has asked, so the tile's key asks macOS first.
+  // System Settings lists Atlas for a folder only once macOS has asked, so the tile's key asks
+  // macOS first.
   it("Files' Open settings asks macOS into the folders, and opens System Settings only if one stays refused", async () => {
     const { connectors, ports, refused, opened } = mac();
     await connectors.switchOn("mac_files");
@@ -489,7 +490,8 @@ describe("Files on this Mac", () => {
     expect(now?.needsPermission).toBe(true);
   });
 
-  // macOS answers a folder's prompt after the press told the engine of the switch, so the engine hears again.
+  // macOS answers a folder's prompt after the press told the engine of the switch, so the engine
+  // hears again.
   it("tells the engine again once macOS has answered for the folders the user pressed for", async () => {
     const { connectors, ports } = mac();
     const toldLast = () => Math.max(...vi.mocked(ports.switched).mock.invocationCallOrder);

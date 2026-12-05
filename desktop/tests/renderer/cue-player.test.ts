@@ -1,4 +1,5 @@
-// The press's sounds in the capsule: one context built once, every cue a buffer played at once, never thrown.
+// The press's sounds in the capsule: one context built once, every cue a buffer played at once,
+// never thrown.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CuePlayer } from "../../src/renderer/app/capsule/cue-player";
 import { CUE_TONES, renderCue } from "../../src/renderer/app/capsule/cue-spec";

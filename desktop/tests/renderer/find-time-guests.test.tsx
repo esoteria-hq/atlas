@@ -1,4 +1,5 @@
-// Find a time reads the guests' calendars from the engine: busy times stay clear, an unseen guest is named.
+// Find a time reads the guests' calendars from the engine: busy times stay clear, an unseen guest
+// is named.
 import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";

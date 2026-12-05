@@ -1,4 +1,5 @@
-// Every place the renderer moves focus: a call after a wait goes through `focusFree`, every other is named here.
+// Every place the renderer moves focus: a call after a wait goes through `focusFree`, every other
+// is named here.
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { expect, it } from "vitest";
@@ -42,7 +43,10 @@ const FOLD_KEY = "the fold key's own focus, kept as the key moves on a fold (10.
 const LONG_LIST =
   "Home or End in a long list: after its scroll lands, then a frame (measured, accepted)";
 
-/** Every call of `showFocus`: one after a wait checks the rule; one a frame after the user's own key is `FRAME`. */
+/**
+ * Every call of `showFocus`: one after a wait checks the rule; one a frame after the user's own key
+ * is `FRAME`.
+ */
 const SHOWN_CALLS: readonly (readonly [string, string, typeof RULE | typeof FRAME])[] = [
   ["app/calendar/MonthGrid.tsx", "if (day instanceof HTMLElement) showFocus(day);", FRAME],
   ["app/shell/keep-place.ts", "if (shown) showFocus(row);", RULE],
@@ -203,7 +207,9 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
   ],
 ];
 
-/** The `autoFocus` props: each mounts on the user's own press, so none can take focus after a read. */
+/**
+ * The `autoFocus` props: each mounts on the user's own press, so none can take focus after a read.
+ */
 const AUTO_FOCUS: readonly (readonly [string, string])[] = [
   ["app/approvals/WorthLine.tsx", "Your figure, on the user's press to type one"],
   ["app/approvals/card-revision.tsx", "What should change?, on Change it in words"],
@@ -258,7 +264,9 @@ const isShown = (line: string) => /\bshowFocus\(/.test(line) && !/function showF
 const OTHER_WAIT =
   /\bawait\b|\bafter\(|\bsetTimeout\(|\bwhenIdle\(|\.then\(|\buse(Layout)?Effect\(|\brequestAnimationFrame\(/;
 
-/** Whether every line of `file` whose code is `call` sits one `nextFrame(` after a key handler opens,
+/**
+ * Whether every line of `file` whose code is `call` sits one `nextFrame(` after a key handler
+ * opens,
  * with no other wait between; false when no line is. */
 function oneFrameAfterKey(file: string, call: string): boolean {
   const lines = FILES.find((each) => each.name === file)?.lines ?? [];

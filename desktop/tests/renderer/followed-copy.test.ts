@@ -1,4 +1,5 @@
-// A read the page copy restored keeps its copy, not a failure, when the engine names its page first.
+// A read the page copy restored keeps its copy, not a failure, when the engine names its page
+// first.
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vitest";
 import { followed, followPages } from "../../src/renderer/api/followed-pages";

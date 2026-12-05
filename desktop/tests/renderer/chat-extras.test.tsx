@@ -1,4 +1,5 @@
-// The chat pieces the engine backs one by one: files on a message, a session's marks, the task's progress.
+// The chat pieces the engine backs one by one: files on a message, a session's marks, the task's
+// progress.
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { FakeChatExtras } from "./fake-chat-extras";

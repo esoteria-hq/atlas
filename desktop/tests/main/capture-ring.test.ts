@@ -1,4 +1,5 @@
-// The ring around the window Compose photographed (ported from old Atlas dictation/capture-flash.ts).
+// The ring around the window Compose photographed (ported from old Atlas
+// dictation/capture-flash.ts).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CaptureRing, ringFrame } from "../../src/main/compose/capture-ring";
 

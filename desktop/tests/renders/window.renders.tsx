@@ -43,7 +43,10 @@ async function quietWindow() {
   return engine;
 }
 
-/** Testing Library's user-event waits on a timer only Jest's fake clock runs, so presses go in as the events they make. */
+/**
+ * Testing Library's user-event waits on a timer only Jest's fake clock runs, so presses go in as
+ * the events they make.
+ */
 async function press(target: HTMLElement): Promise<void> {
   await act(async () => {
     fireEvent.click(target);

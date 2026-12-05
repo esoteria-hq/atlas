@@ -90,7 +90,9 @@ export const WORK_AREA = { x: 0, y: 25, width: 1440, height: 875 };
 export const EXTERNAL = { x: 1440, y: 25, width: 1920, height: 1055 };
 export type Area = typeof WORK_AREA;
 
-/** The built-in display alone unless a test plugs in another; the pointer stays on the built-in one. */
+/**
+ * The built-in display alone unless a test plugs in another; the pointer stays on the built-in one.
+ */
 export const screens = { areas: [] as Area[] };
 const overlap = (a: Area, b: Area) =>
   Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) *

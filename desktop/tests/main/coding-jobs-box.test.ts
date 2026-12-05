@@ -379,7 +379,8 @@ describe.runIf(process.platform === "darwin")(
     );
 
     it("reads back what it wrote in its own temporary folder by any name, but no key-named file in another", () => {
-      // pip run from its wheel copies its certificate bundle here as `tmp<random>cacert.pem` and reads it back.
+      // pip run from its wheel copies its certificate bundle here as `tmp<random>cacert.pem` and
+      // reads it back.
       writeFileSync(join(otherTemp, "key.pem"), "OFF-LIMITS-SECRET");
       const own = boxed(
         `printf CERTIFICATES > "$TMPDIR/tmpk2j4w9cacert.pem" && cat "$TMPDIR/tmpk2j4w9cacert.pem"`,
@@ -560,7 +561,8 @@ describe.runIf(process.platform === "darwin")(
         : "takes a screenshot of a local page with headless Chromium (skipped: no Chromium here, neither Playwright's nor Google Chrome)",
       { timeout: 60_000 * Math.max(chromiums.length, 1) },
       async () => {
-        // Chrome keeps its single-instance socket in TMPDIR and won't start until its folder is in Application Support.
+        // Chrome keeps its single-instance socket in TMPDIR and won't start until its folder is in
+        // Application Support.
         const page = join(ownTemp, "page.html");
         writeFileSync(page, "<h1>inside the box</h1>");
         const made: Record<string, string> = {};
@@ -654,7 +656,10 @@ describe.runIf(process.platform === "darwin")(
   },
 );
 
-/** Removes the stale single-instance socket folders a boxed Chrome made since `since`, which the box keeps it from removing. */
+/**
+ * Removes the stale single-instance socket folders a boxed Chrome made since `since`, which the box
+ * keeps it from removing.
+ */
 function removeStaleSingletons(since: number): void {
   const temp = realpathSync(tmpdir());
   for (const name of readdirSync(temp)) {

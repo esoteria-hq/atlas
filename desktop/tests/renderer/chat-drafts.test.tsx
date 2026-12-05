@@ -1,4 +1,5 @@
-// Unsent drafts leave with the user who signs out and with a deleted chat, and survive an update restart.
+// Unsent drafts leave with the user who signs out and with a deleted chat, and survive an update
+// restart.
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { DraftSnapshot } from "../../src/preload/drafts";

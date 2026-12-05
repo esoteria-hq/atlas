@@ -347,7 +347,8 @@ describe("the page copy in the window", () => {
     expect(screen.getByRole("button", { name: "Remind me" })).toBeDisabled();
   });
 
-  // An email is never kept on this computer (docs/adr/2026-10-24-the-desktop-keeps-a-page-copy.md), so it is read as the pointer comes to Show.
+  // An email is never kept on this computer (docs/adr/2026-10-24-the-desktop-keeps-a-page-copy.md),
+  // so it is read as the pointer comes to Show.
   it("reads a card's thread as the pointer comes to Show the thread, never keeping it", async () => {
     const shelf = memoryShelf();
     const { PRICING_DRAFT } = await import("./fake-execution-reviews");

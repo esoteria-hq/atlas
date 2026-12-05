@@ -1,4 +1,5 @@
-// Atlas's questions in a chat answered by voice: an option picks it, any other words are the user's answer.
+// Atlas's questions in a chat answered by voice: an option picks it, any other words are the user's
+// answer.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { PromptSubmitParams, TaskView } from "../../src/contract/generated";

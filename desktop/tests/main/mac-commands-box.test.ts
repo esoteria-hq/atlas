@@ -1,4 +1,5 @@
-// The box on real macOS: read-only commands work, and every change, reach-out or password read fails.
+// The box on real macOS: read-only commands work, and every change, reach-out or password read
+// fails.
 import { execFileSync, spawn } from "node:child_process";
 import {
   existsSync,
@@ -16,7 +17,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { hasSandboxExec, macCommands, runProcess } from "../../src/main/mac-commands/run";
 import { LEAVES_ITS_SESSION, SLIPS_AWAY_AND_WORKS, stillRunning } from "./processes";
 
-// Real processes, some refused only after macOS has looked: slower than 5 s while other tests share the Mac.
+// Real processes, some refused only after macOS has looked: slower than 5 s while other tests share
+// the Mac.
 describe.runIf(process.platform === "darwin")("the box on this Mac", { timeout: 30_000 }, () => {
   const home = realpathSync(mkdtempSync(join(tmpdir(), "atlas-box-home-")));
   const scratchRoot = realpathSync(mkdtempSync(join(tmpdir(), "atlas-box-scratch-")));

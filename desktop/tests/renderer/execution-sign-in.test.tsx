@@ -1,4 +1,5 @@
-// A protected sign-in is a card of its own with its own cloud computer; work goes on only after Hand back.
+// A protected sign-in is a card of its own with its own cloud computer; work goes on only after
+// Hand back.
 import { within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -23,7 +24,8 @@ it("a helper's sign-in on Home: Take over that helper's computer, then Hand back
   const { user } = await openMainWindow({ engine });
   const card = within(await shownCard("Pricing follow-up"));
   expect(card.getByText("Paused")).toBeVisible();
-  // Its top line names where its work came from, not "Sign-in" (docs/adr/2026-11-06-cards-say-each-thing-once.md).
+  // Its top line names where its work came from, not "Sign-in"
+  // (docs/adr/2026-11-06-cards-say-each-thing-once.md).
   expect(card.queryByText("Sign-in")).toBeNull();
   expect(engine.screenControl).toEqual([]);
   await user.click(await card.findByRole("button", { name: "Take over" }));

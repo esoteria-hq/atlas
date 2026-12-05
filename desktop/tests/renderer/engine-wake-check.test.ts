@@ -1,4 +1,5 @@
-// Waking, the network returning or the window coming to the front checks the engine's socket at once.
+// Waking, the network returning or the window coming to the front checks the engine's socket at
+// once.
 // After sleep the OS may kill the socket without a close, and the heartbeat would wait 60 s.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RpcRequest } from "../../src/contract/generated";

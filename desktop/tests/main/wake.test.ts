@@ -1,4 +1,5 @@
-// The computer waking from sleep, or its screen unlocked, reaches every window and main's own connections.
+// The computer waking from sleep, or its screen unlocked, reaches every window and main's own
+// connections.
 import { EventEmitter } from "node:events";
 import { beforeEach, expect, it, vi } from "vitest";
 

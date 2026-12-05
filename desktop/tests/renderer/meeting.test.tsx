@@ -1,4 +1,5 @@
-// A meeting's page (ported from old Atlas MeetingScreen.tsx, MeetingDocs.tsx and MeetingIdentity.tsx).
+// A meeting's page (ported from old Atlas MeetingScreen.tsx, MeetingDocs.tsx and
+// MeetingIdentity.tsx).
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Meeting } from "../../src/renderer/api/meetings";

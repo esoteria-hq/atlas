@@ -1,4 +1,5 @@
-// A yes word under way, gone through or not, as Home's results and a card from an older engine say it.
+// A yes word under way, gone through or not, as Home's results and a card from an older engine say
+// it.
 import { describe, expect, it } from "vitest";
 import { notThrough, underWay, wentThrough } from "../../src/shared/yes-word";
 

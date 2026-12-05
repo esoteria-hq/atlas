@@ -1,4 +1,5 @@
-// The fake engine's Atlas mailboxes (atlas_mailbox.list) and a waiting Quote card's months for them.
+// The fake engine's Atlas mailboxes (atlas_mailbox.list) and a waiting Quote card's months for
+// them.
 import type { AtlasMailbox, QuoteMonthsParams, SalesQuote } from "../../src/contract/generated";
 import { RPC_ERROR_CODES } from "../../src/contract/generated";
 import type { FakeEngine } from "./fake-engine";

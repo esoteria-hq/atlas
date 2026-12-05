@@ -1,4 +1,5 @@
-// Mail.app on this Mac: its accounts, recent messages read without marking them read, and drafts never sent.
+// Mail.app on this Mac: its accounts, recent messages read without marking them read, and drafts
+// never sent.
 import { describe, expect, it } from "vitest";
 import { appleMail, mailAccess, MAIL_SCRIPTS } from "../../src/main/apple-mail/mail";
 import { DeviceRefused } from "../../src/main/device/asks";

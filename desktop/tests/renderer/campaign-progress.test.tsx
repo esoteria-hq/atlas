@@ -1,4 +1,5 @@
-// A campaign in the chat's task progress: one line of what it may do and has sent, and its own Stop.
+// A campaign in the chat's task progress: one line of what it may do and has sent, and its own
+// Stop.
 import { screen, within, waitFor } from "@testing-library/react";
 import { expect, it } from "vitest";
 import userEvent from "@testing-library/user-event";

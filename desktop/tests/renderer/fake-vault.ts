@@ -1,4 +1,5 @@
-// The user's Vault as the engine serves it to Settings › Vault (vault.*), each entry kept as the engine keeps it.
+// The user's Vault as the engine serves it to Settings › Vault (vault.*), each entry kept as the
+// engine keeps it.
 import type {
   ContactDetails,
   LoginDetails,

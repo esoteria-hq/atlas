@@ -1,5 +1,6 @@
 // Find a time by voice: its say phrases said over Atlas's window do what clicking them does.
-// A click sends at once, with no Undo (docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md).
+// A click sends at once, with no Undo
+// (docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md).
 import { act, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";

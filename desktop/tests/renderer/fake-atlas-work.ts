@@ -1,4 +1,5 @@
-// The work behind Atlas cards, as the engine lists it (`execution.list`), seeded into the fake engine.
+// The work behind Atlas cards, as the engine lists it (`execution.list`), seeded into the fake
+// engine.
 import type { ArtifactView, ExecutionCard, TaskView } from "../../src/contract/generated";
 import type { FakeEngine } from "./fake-engine";
 

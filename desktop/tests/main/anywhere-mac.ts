@@ -1,4 +1,5 @@
-// A Mac's home folder made for one test, a mounted drive and Spotlight over both, for Files anywhere on this Mac.
+// A Mac's home folder made for one test, a mounted drive and Spotlight over both, for Files
+// anywhere on this Mac.
 import {
   mkdirSync,
   mkdtempSync,
@@ -127,7 +128,10 @@ export class TestMac {
     throw new Error("Expected a refusal");
   }
 
-  /** Spotlight's free-text search, loosely: every word in a file's words or name, case and accents aside. */
+  /**
+   * Spotlight's free-text search, loosely: every word in a file's words or name, case and accents
+   * aside.
+   */
   private spotlight(): AnywhereSpotlight {
     return {
       search: async (query, scopes) => {

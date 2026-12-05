@@ -1,4 +1,5 @@
-// The fake engine's side of the user's connections: what it offers, lists and signs in, and its methods.
+// The fake engine's side of the user's connections: what it offers, lists and signs in, and its
+// methods.
 import {
   RPC_ERROR_CODES,
   type ConnectionInviteResult,

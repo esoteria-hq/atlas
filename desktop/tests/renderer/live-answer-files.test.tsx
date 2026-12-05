@@ -1,4 +1,5 @@
-// The files a live answer made without naming them get cards at its end, as a reloaded answer shows them.
+// The files a live answer made without naming them get cards at its end, as a reloaded answer shows
+// them.
 import { within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";

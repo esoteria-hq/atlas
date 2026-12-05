@@ -1,4 +1,5 @@
-// The fake engine's business address: none saved until a test or the user saves one, spaces collapsed.
+// The fake engine's business address: none saved until a test or the user saves one, spaces
+// collapsed.
 import type { BusinessAddress } from "../../src/contract/generated";
 import type { FakeEngine } from "./fake-engine";
 

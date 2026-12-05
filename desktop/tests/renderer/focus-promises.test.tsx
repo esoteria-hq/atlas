@@ -1,4 +1,5 @@
-// Routines' `focusWhenDrawn` and the folded rail's `toComposer` check where focus is now before taking it.
+// Routines' `focusWhenDrawn` and the folded rail's `toComposer` check where focus is now before
+// taking it.
 import { QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";

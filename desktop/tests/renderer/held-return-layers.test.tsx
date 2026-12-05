@@ -1,4 +1,5 @@
-// A held Return's repeats in a box that sends on Return are refused by two layers, each tested alone.
+// A held Return's repeats in a box that sends on Return are refused by two layers, each tested
+// alone.
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PromptField } from "../../src/renderer/components/ui/prompt-field";

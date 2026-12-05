@@ -1,4 +1,5 @@
-// A session compressed while Atlas answers: the compacting line, the whole chat, no edit on what it summarized.
+// A session compressed while Atlas answers: the compacting line, the whole chat, no edit on what it
+// summarized.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";

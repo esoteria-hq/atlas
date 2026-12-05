@@ -1,4 +1,5 @@
-// The capsule: the orb saying what Atlas is doing, the waking wave, notices, and the sheet with its answer.
+// The capsule: the orb saying what Atlas is doing, the waking wave, notices, and the sheet with its
+// answer.
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { CapsuleView } from "../../src/preload/bridge";

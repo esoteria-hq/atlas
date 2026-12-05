@@ -1,4 +1,5 @@
-// The fake engine's card attention (atlas/api/card_attention.py): Not now until 8am, Dismiss, Bring back.
+// The fake engine's card attention (atlas/api/card_attention.py): Not now until 8am, Dismiss, Bring
+// back.
 import {
   RPC_ERROR_CODES,
   type ApprovalCard,

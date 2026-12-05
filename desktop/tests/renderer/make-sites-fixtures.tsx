@@ -20,7 +20,10 @@ export const BANNED = new RegExp(
   "i",
 );
 
-/** `held` until it settles, `refused` for these ids, and `works` for more of a job's work than its summary. */
+/**
+ * `held` until it settles, `refused` for these ids, and `works` for more of a job's work than its
+ * summary.
+ */
 export interface JobWork {
   held?: Promise<unknown>;
   refused?: readonly string[];

@@ -1,4 +1,5 @@
-// The engine's connector catalogue as the fake engine lists it in connector.list; some a test adds itself.
+// The engine's connector catalogue as the fake engine lists it in connector.list; some a test adds
+// itself.
 import type { ConnectorView } from "../../src/contract/generated";
 
 /** A connector as the engine's catalogue has it, before whether it is offered and the user's

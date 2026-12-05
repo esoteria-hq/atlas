@@ -1,4 +1,5 @@
-// Counts React's commits and component renders through the DevTools hook, so it loads before react-dom.
+// Counts React's commits and component renders through the DevTools hook, so it loads before
+// react-dom.
 // Adapted from T3 Code's apps/web/test/renderCounter.ts (MIT; THIRD_PARTY_NOTICES.md).
 
 interface Fiber {
@@ -42,7 +43,8 @@ interface CounterState {
   counts: Map<string, number>;
 }
 
-// The setup file and a test file may load this twice; React reports to the hook that existed when react-dom loaded.
+// The setup file and a test file may load this twice; React reports to the hook that existed when
+// react-dom loaded.
 const STATE = Symbol.for("atlas.renderCounter");
 const holder = globalThis as { [STATE]?: CounterState };
 const state = (holder[STATE] ??= { on: false, commits: 0, everCommitted: 0, counts: new Map() });

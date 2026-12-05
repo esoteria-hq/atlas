@@ -1,4 +1,5 @@
-// A stuck card's own Screen is stopped as the card goes and started again if React shows the card again.
+// A stuck card's own Screen is stopped as the card goes and started again if React shows the card
+// again.
 import { expect, it } from "vitest";
 import type { EngineClient } from "../../src/renderer/api";
 import { createScreen } from "../../src/renderer/store/screen";

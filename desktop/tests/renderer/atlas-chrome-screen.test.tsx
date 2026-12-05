@@ -1,4 +1,5 @@
-// A self-hosted Atlas browsing in its own hidden Chrome: no stream, and Take over shows Atlas's browser.
+// A self-hosted Atlas browsing in its own hidden Chrome: no stream, and Take over shows Atlas's
+// browser.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { BrowserPlace } from "../../src/contract/generated";

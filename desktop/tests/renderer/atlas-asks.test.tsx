@@ -1,4 +1,5 @@
-// Atlas's questions as one card inside its answer, answered as the user's next message or through task.answer.
+// Atlas's questions as one card inside its answer, answered as the user's next message or through
+// task.answer.
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { TaskView } from "../../src/contract/generated";

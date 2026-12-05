@@ -1,4 +1,5 @@
-// The capsule lab never reaches a real microphone: the capsule mounts once its tone replaces getUserMedia.
+// The capsule lab never reaches a real microphone: the capsule mounts once its tone replaces
+// getUserMedia.
 import { act } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { gainFor, installLab, mountCapsule, standInInstalled } from "../lab/lab-stand-ins";

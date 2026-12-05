@@ -1,4 +1,5 @@
-// A key that acts takes only a fresh press: one guard per window refuses a held Return's or Space's repeats.
+// A key that acts takes only a fresh press: one guard per window refuses a held Return's or Space's
+// repeats.
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { jsx } from "react/jsx-runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -18,7 +19,9 @@ const repeat = (element: Element, init: Partial<KeyboardEventInit> = {}) =>
   fireEvent.keyDown(element, { key: "Enter", code: "Enter", repeat: true, ...init });
 const fresh = (element: Element) => fireEvent.keyDown(element, { key: "Enter", code: "Enter" });
 
-/** One repeat of a held Return as the browser sends it; jsdom presses nothing itself, so this does. */
+/**
+ * One repeat of a held Return as the browser sends it; jsdom presses nothing itself, so this does.
+ */
 function heldRepeat(element: Element) {
   if (repeat(element) && element instanceof HTMLButtonElement) element.click();
 }

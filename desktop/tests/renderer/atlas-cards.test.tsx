@@ -1,4 +1,5 @@
-// Atlas cards on the desktop, one thing each: a result, a question, a stuck card and an approval card.
+// Atlas cards on the desktop, one thing each: a result, a question, a stuck card and an approval
+// card.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";

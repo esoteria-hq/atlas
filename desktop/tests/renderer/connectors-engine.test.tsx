@@ -1,4 +1,5 @@
-// Connectors from the engine: the tiles this Atlas really offers, signing in, connections, and Remove.
+// Connectors from the engine: the tiles this Atlas really offers, signing in, connections, and
+// Remove.
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";

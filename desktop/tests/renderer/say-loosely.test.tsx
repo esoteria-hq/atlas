@@ -1,4 +1,5 @@
-// Loose words said over Atlas's window (docs/adr/2026-10-14-inside-atlas-compose-works-the-page.md).
+// Loose words said over Atlas's window
+// (docs/adr/2026-10-14-inside-atlas-compose-works-the-page.md).
 import { act, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PageAnswer, PageRef } from "../../src/renderer/api/page-ask";

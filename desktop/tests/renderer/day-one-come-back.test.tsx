@@ -1,4 +1,5 @@
-// On a come-back, an area page on its day one puts focus on the start that was left, not in the box.
+// On a come-back, an area page on its day one puts focus on the start that was left, not in the
+// box.
 import { QueryClient } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { act } from "react";

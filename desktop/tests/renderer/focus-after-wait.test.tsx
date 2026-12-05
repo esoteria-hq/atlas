@@ -1,4 +1,5 @@
-// Focus after a wait takes one rule (`focusFree` in `app/shell/keep-place.ts`): only from nothing or what held it.
+// Focus after a wait takes one rule (`focusFree` in `app/shell/keep-place.ts`): only from nothing
+// or what held it.
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient } from "@tanstack/react-query";
 import type userEvent from "@testing-library/user-event";

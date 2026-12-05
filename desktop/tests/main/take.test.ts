@@ -496,7 +496,8 @@ describe("a Dictate take", () => {
     expect(take.helper.pastes).toBe(1);
     expect(take.clipboard.text).toBe("Thanks!");
     expect(take.voice.outcome).toBe("pasted");
-    // Many apps never tell the Mac which field has the cursor, so a note would show after nearly every good paste.
+    // Many apps never tell the Mac which field has the cursor, so a note would show after nearly
+    // every good paste.
     expect(take.capsule.views).not.toContainEqual(expect.objectContaining({ kind: "notice" }));
   });
 

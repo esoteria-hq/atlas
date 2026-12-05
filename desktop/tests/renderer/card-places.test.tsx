@@ -608,7 +608,8 @@ describe("a question card", () => {
     await workWaiting(engine, waitingTask({ session_id: "job-job", updated_at: ASKED_AT }));
 
     const card = await shownCard(QUESTION.question);
-    // Its top line never says "Question" once where it came from is named (docs/adr/2026-11-06-cards-say-each-thing-once.md).
+    // Its top line never says "Question" once where it came from is named
+    // (docs/adr/2026-11-06-cards-say-each-thing-once.md).
     expect(topLineOf(card)).not.toContain("Question");
     expect(topLineOf(card)).not.toContain(ASKED_CLOCK);
     expect(within(card).getByRole("heading")).toHaveTextContent(QUESTION.question);

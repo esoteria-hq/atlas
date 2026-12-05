@@ -1,4 +1,5 @@
-// A fake of this computer's permissions and onboarding behind window.atlas, and the apps Atlas reaches here.
+// A fake of this computer's permissions and onboarding behind window.atlas, and the apps Atlas
+// reaches here.
 import {
   type AtlasBridge,
   GRANT_KEYS,

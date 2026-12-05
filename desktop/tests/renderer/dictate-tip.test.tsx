@@ -1,4 +1,5 @@
-// The Dictate tip names this computer's dictate key (docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md).
+// The Dictate tip names this computer's dictate key
+// (docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md).
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { HEALTHY, type KeysHealth } from "../../src/shared/key-health";

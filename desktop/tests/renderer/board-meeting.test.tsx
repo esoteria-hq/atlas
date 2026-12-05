@@ -1,4 +1,5 @@
-// Meeting tiles: Operations' `Today` holds the rest of the user's day, each tile its time, people and brief.
+// Meeting tiles: Operations' `Today` holds the rest of the user's day, each tile its time, people
+// and brief.
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";

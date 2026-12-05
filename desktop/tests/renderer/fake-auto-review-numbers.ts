@@ -1,4 +1,5 @@
-// The fake engine's Auto Review numbers (auto_review.numbers): nothing checked until a test sets them.
+// The fake engine's Auto Review numbers (auto_review.numbers): nothing checked until a test sets
+// them.
 import type { AutoReviewNumbersView } from "../../src/contract/generated";
 import type { FakeEngine } from "./fake-engine";
 

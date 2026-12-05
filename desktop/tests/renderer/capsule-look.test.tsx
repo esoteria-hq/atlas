@@ -1,4 +1,5 @@
-// The capsule's look: the meeting offer, the held answer, the bar, the check-in, the unasked card, the light.
+// The capsule's look: the meeting offer, the held answer, the bar, the check-in, the unasked card,
+// the light.
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";

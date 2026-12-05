@@ -1,4 +1,5 @@
-// The fake engine's draft card menu, as the engine keeps it: drafts off, and a draft's send rule saved.
+// The fake engine's draft card menu, as the engine keeps it: drafts off, and a draft's send rule
+// saved.
 import {
   type ApprovalCard,
   type ApprovalSendRuleResult,

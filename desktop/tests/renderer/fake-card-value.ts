@@ -1,4 +1,5 @@
-// The fake engine's approval.value: the user's own figure for a card replaces Atlas's, as the engine keeps it.
+// The fake engine's approval.value: the user's own figure for a card replaces Atlas's, as the
+// engine keeps it.
 import {
   type ApprovalValueParams,
   RPC_ERROR_CODES,

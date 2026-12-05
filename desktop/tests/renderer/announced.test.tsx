@@ -1,4 +1,5 @@
-// Main's announcements are said by the main window, since on Windows Narrator hears only the focused window.
+// Main's announcements are said by the main window, since on Windows Narrator hears only the
+// focused window.
 import { act, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {

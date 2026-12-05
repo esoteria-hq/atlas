@@ -1,4 +1,5 @@
-// A routine Atlas saved in a chat shows no card there (docs/adr/2026-11-06-cards-say-each-thing-once.md).
+// A routine Atlas saved in a chat shows no card there
+// (docs/adr/2026-11-06-cards-say-each-thing-once.md).
 // Saving needs no yes (docs/adr/2026-10-29-routines-save-without-a-yes.md).
 import { act, screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";

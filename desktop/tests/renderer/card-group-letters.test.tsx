@@ -1,4 +1,5 @@
-// An open letter's chip shown only where it differs from the head's; a returned card never in a group.
+// An open letter's chip shown only where it differs from the head's; a returned card never in a
+// group.
 import { screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";

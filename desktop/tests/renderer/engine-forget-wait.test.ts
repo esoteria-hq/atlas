@@ -1,4 +1,5 @@
-// Forget everything and saving the user's own model server wait for the engine's answer, however long.
+// Forget everything and saving the user's own model server wait for the engine's answer, however
+// long.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ModelKeyView, RpcRequest } from "../../src/contract/generated";
 import { EngineClient } from "../../src/shared/engine-client";

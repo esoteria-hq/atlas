@@ -1,5 +1,6 @@
 // The packaged Windows helper unpacks itself at its first start (AtlasHelper.csproj).
-// Into the app's own folder, never .NET's default %TEMP%\.net, where each build's copy outlived the app.
+// Into the app's own folder, never .NET's default %TEMP%\.net, where each build's copy outlived the
+// app.
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const spawned = vi.hoisted(() => [] as { env?: NodeJS.ProcessEnv }[]);

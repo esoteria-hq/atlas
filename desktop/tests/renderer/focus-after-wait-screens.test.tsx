@@ -1,4 +1,5 @@
-// Focus after a wait on a takeover: its first key takes focus once, when the screen shows, never again.
+// Focus after a wait on a takeover: its first key takes focus once, when the screen shows, never
+// again.
 import { act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { PlanView } from "../../src/contract/generated";

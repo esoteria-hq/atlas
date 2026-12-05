@@ -1,4 +1,5 @@
-// The browsers and computers signed in to the user's Account, signed out one by one, never all at once.
+// The browsers and computers signed in to the user's Account, signed out one by one, never all at
+// once.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { AccountView } from "../../src/contract/generated";

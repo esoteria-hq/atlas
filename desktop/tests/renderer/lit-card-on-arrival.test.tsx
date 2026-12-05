@@ -1,4 +1,5 @@
-// A chat arrives with its lit card in view, and a spoken verb acts only while that card's main key shows.
+// A chat arrives with its lit card in view, and a spoken verb acts only while that card's main key
+// shows.
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";

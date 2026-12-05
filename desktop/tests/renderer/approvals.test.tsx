@@ -1,4 +1,5 @@
-// Approval cards in the chat: the email inside Atlas's reply, edited in place, then its settled line.
+// Approval cards in the chat: the email inside Atlas's reply, edited in place, then its settled
+// line.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";

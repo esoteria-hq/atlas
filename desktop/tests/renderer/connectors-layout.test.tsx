@@ -1,4 +1,5 @@
-// Connectors' layout: connected first as cards, banners for what stopped, Add an app with section keys.
+// Connectors' layout: connected first as cards, banners for what stopped, Add an app with section
+// keys.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { McpConnectionView } from "../../src/contract/generated";

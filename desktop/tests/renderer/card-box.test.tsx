@@ -1,4 +1,5 @@
-// The website's card box: the gateway's SetupIntent, Stripe's Payment Element, and the card made the Plan's.
+// The website's card box: the gateway's SetupIntent, Stripe's Payment Element, and the card made
+// the Plan's.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { openCardBox } from "../../web/card-box";
 

@@ -1,4 +1,5 @@
-// Connecting Google through the user's own app on a Self-hosted Atlas: the steps, the return address, the keys.
+// Connecting Google through the user's own app on a Self-hosted Atlas: the steps, the return
+// address, the keys.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";

@@ -1,4 +1,5 @@
-// Say phrases said over Atlas's window (docs/adr/2026-10-14-inside-atlas-compose-works-the-page.md).
+// Say phrases said over Atlas's window
+// (docs/adr/2026-10-14-inside-atlas-compose-works-the-page.md).
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";

@@ -1,4 +1,5 @@
-// An area's reads: a document is placed by the chat it was started from, then by the skill that wrote it.
+// An area's reads: a document is placed by the chat it was started from, then by the skill that
+// wrote it.
 import { describe, expect, it } from "vitest";
 import { boardShelves } from "../../src/renderer/app/work/board";
 import { readsOf } from "../../src/renderer/app/work/board/reads-of";

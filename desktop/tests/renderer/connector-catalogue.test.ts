@@ -1,4 +1,5 @@
-// The engine's connector catalogue: every entry the fake engine lists is the engine's own, by its id.
+// The engine's connector catalogue: every entry the fake engine lists is the engine's own, by its
+// id.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";

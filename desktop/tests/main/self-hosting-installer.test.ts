@@ -1,4 +1,5 @@
-// Setting Atlas up on this computer runs the app's copy of scripts/install.sh and follows its step lines.
+// Setting Atlas up on this computer runs the app's copy of scripts/install.sh and follows its step
+// lines.
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

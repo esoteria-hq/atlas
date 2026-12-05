@@ -235,7 +235,10 @@ export function holding(name: string, base = fakeSources()) {
   return { sources, asked: base.asked, release, refuse };
 }
 
-/** Whether anything matching `selector` was ever in `container` from now on, even if taken out again. */
+/**
+ * Whether anything matching `selector` was ever in `container` from now on, even if taken out
+ * again.
+ */
 export function everDrawn(container: Element, selector: string) {
   let seen = container.querySelector(selector) !== null;
   const look = (records: MutationRecord[]) => {

@@ -1,4 +1,5 @@
-// This computer's passkey in the renderer tests: the fake engine's passkey.* side and window.atlas.passkey.
+// This computer's passkey in the renderer tests: the fake engine's passkey.* side and
+// window.atlas.passkey.
 import {
   RPC_ERROR_CODES,
   type ApprovalCard,

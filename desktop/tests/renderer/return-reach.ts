@@ -89,7 +89,10 @@ function definition(text: string, name: string): string | null {
   return end < 0 ? rest : rest.slice(0, end + 1);
 }
 
-/** In itself, through a function defined in its file (one level), or through a name imported from a file that reads Return. */
+/**
+ * In itself, through a function defined in its file (one level), or through a name imported from a
+ * file that reads Return.
+ */
 export function handlerReadsReturn(expression: string, file: Source, files: Source[]): boolean {
   if (READS_RETURN.test(expression)) return true;
   const imported = importsOf(file, files);
@@ -110,7 +113,10 @@ const KNOWN = /^(button|a|summary|input|select|textarea)$/;
 const ACTING_ROLE =
   /\brole=["'](button|link|menuitem|menuitemradio|menuitemcheckbox|option|tab|checkbox|radio|switch)["']/;
 
-/** Elements that take focus and act on a plain Return themselves, which the guard knows as acting only when marked. */
+/**
+ * Elements that take focus and act on a plain Return themselves, which the guard knows as acting
+ * only when marked.
+ */
 export function unmarkedReturnElements(files: Source[]): string[] {
   return files.flatMap((file) =>
     openingTags(file.text).flatMap(({ tag, attrs, line }) => {
@@ -124,7 +130,9 @@ export function unmarkedReturnElements(files: Source[]): string[] {
   );
 }
 
-/** Files drawing a multi-line field that read Return, each said with whether it carries the mark. */
+/**
+ * Files drawing a multi-line field that read Return, each said with whether it carries the mark.
+ */
 export function multiLineReturnFields(files: Source[]): string[] {
   const multiLine = /<textarea\b|<Textarea\b|<PromptField\b|contentEditable/;
   return files

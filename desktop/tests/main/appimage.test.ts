@@ -150,7 +150,8 @@ describe("installing an update to Atlas's own AppImage", () => {
     expect(await startedWith(started)).toBe("\n");
   });
 
-  // electron-updater ran the new copy from Atlas and waited for it to end; an ordinary Quit stays closed.
+  // electron-updater ran the new copy from Atlas and waited for it to end; an ordinary Quit stays
+  // closed.
   it("starts nothing when not to relaunch", async () => {
     const { folder, image, started } = standIn();
     const update = join(folder, "Atlas-0.1.11.AppImage");

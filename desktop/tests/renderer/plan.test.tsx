@@ -7,7 +7,8 @@ import { FakeEngine } from "./fake-engine";
 import { openMainWindow, settingsTo, signIn } from "./open-main-window";
 
 const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
-// Stripe's dates are Unix instants; in New York each falls after midnight UTC, so a UTC formatter prints the next day.
+// Stripe's dates are Unix instants; in New York each falls after midnight UTC, so a UTC formatter
+// prints the next day.
 const ZONE = process.env.TZ;
 beforeAll(() => {
   process.env.TZ = "America/New_York";

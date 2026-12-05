@@ -1,4 +1,5 @@
-// Every countdown says a card's yes the same way, as the engine says it on the card (`outcome.yes`).
+// Every countdown says a card's yes the same way, as the engine says it on the card
+// (`outcome.yes`).
 import { expect, it } from "vitest";
 import { actableOf } from "../../src/renderer/app/approvals/card-voice";
 import { engineOutcome } from "./fake-card-outcome";

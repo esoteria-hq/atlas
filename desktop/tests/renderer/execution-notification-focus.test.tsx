@@ -1,4 +1,5 @@
-// Only the Atlas cards on screen in the focused window acknowledge their work's notices; a line doesn't.
+// Only the Atlas cards on screen in the focused window acknowledge their work's notices; a line
+// doesn't.
 import { screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { eventually } from "./eventually";

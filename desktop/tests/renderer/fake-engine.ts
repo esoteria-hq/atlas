@@ -155,9 +155,14 @@ export class FakeEngine extends FakeStacklessEngine {
   readonly sourceSetups = new FakeSourceSetups(this);
   readonly tasks = this.work.tasks;
   readonly todoItems = this.work.todoItems;
-  /** The user as `rep.get` answers: their name, mailbox, computers and time zone. allow-word: rep */
+  /**
+   * The user as `rep.get` answers: their name, mailbox, computers and time zone. allow-word: rep
+   */
   rep: RepView = { name: null, mailbox: null, addresses: [], devices: [], timezone: null };
-  /** Atlas's memory of the user, as `rep.export` holds it and `rep.forget` empties it. allow-word: rep */
+  /**
+   * Atlas's memory of the user, as `rep.export` holds it and `rep.forget` empties it.
+   * allow-word: rep
+   */
   memory: ExportedMemory = { about_you: [], notes: [], your_voice: null };
   discovery = structuredClone(NO_DISCOVERY);
   readonly discoveriesSeen: string[] = [];

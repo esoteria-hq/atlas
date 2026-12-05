@@ -29,7 +29,8 @@ async function makeTwoVersions(engine: FakeEngine) {
     session_id: run.sessionId,
     created_at: now - 10,
   });
-  // Driven by the clock: on the wall clock the window's 3 s read raced waitFor's own 3 s and failed.
+  // Driven by the clock: on the wall clock the window's 3 s read raced waitFor's own 3 s and
+  // failed.
   await act(() => vi.advanceTimersByTimeAsync(MAKING_EVERY_MS + 100));
   return { ...window, run };
 }

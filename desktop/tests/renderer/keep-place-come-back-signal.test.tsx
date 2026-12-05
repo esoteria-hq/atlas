@@ -1,4 +1,5 @@
-// One come-back signal: `$comingBackTo` says a page is being come back to for every place it was left on.
+// One come-back signal: `$comingBackTo` says a page is being come back to for every place it was
+// left on.
 import { useStore } from "@nanostores/react";
 import { act, render, screen } from "@testing-library/react";
 import { atom, type WritableAtom } from "nanostores";

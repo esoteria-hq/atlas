@@ -1,4 +1,5 @@
-// A lost connection's Reconnect opens that connection, not the first of its kind, wherever it is offered.
+// A lost connection's Reconnect opens that connection, not the first of its kind, wherever it is
+// offered.
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard, McpConnectionView } from "../../src/contract/generated";

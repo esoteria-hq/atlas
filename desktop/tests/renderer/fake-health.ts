@@ -1,4 +1,5 @@
-// The fake engine's reads for the top bar's health line: model.health and browser.health, none until set.
+// The fake engine's reads for the top bar's health line: model.health and browser.health, none
+// until set.
 import type { FakeEngine } from "./fake-engine";
 
 type HealthMethod = "model.health" | "browser.health";

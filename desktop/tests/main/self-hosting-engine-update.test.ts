@@ -1,4 +1,5 @@
-// After the app updated itself, a Self-hosted Atlas the installer set up is brought to the app's version.
+// After the app updated itself, a Self-hosted Atlas the installer set up is brought to the app's
+// version.
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

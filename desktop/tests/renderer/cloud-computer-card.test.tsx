@@ -1,4 +1,5 @@
-// The cloud computer's card in a chat is its hand-over card alone; Atlas's own browsing draws no card.
+// The cloud computer's card in a chat is its hand-over card alone; Atlas's own browsing draws no
+// card.
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ComputerState } from "../../src/contract/generated";

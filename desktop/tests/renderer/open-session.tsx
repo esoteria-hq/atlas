@@ -57,7 +57,10 @@ export async function wait(ms: number): Promise<void> {
 
 export const sessionLog = () => screen.getByRole("log", { name: "Messages" });
 
-/** One entry per message: who said it ("you" or "atlas"), then what it shows, less words only a screen reader hears. */
+/**
+ * One entry per message: who said it ("you" or "atlas"), then what it shows, less words only a
+ * screen reader hears.
+ */
 export const said = () =>
   [...sessionLog().querySelectorAll("article")].map((message) => {
     const seen = message.cloneNode(true) as HTMLElement;

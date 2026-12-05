@@ -1,4 +1,5 @@
-// Main reads the user's Account from the gateway with this computer's key, and signs its Devices out there.
+// Main reads the user's Account from the gateway with this computer's key, and signs its Devices
+// out there.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   emailInvite,

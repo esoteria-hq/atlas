@@ -298,7 +298,8 @@ describe("onboarding", () => {
   });
 });
 
-// This computer's permissions use the minute a new Atlas takes to build (docs/adr/2026-11-13-onboarding-asks-for-folders-and-requires-four.md).
+// This computer's permissions use the minute a new Atlas takes to build
+// (docs/adr/2026-11-13-onboarding-asks-for-folders-and-requires-four.md).
 describe("onboarding while a new Atlas is set up", () => {
   async function settingUp(computer: FakeComputer) {
     vi.useFakeTimers();

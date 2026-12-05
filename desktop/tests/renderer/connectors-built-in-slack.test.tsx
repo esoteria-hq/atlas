@@ -1,4 +1,5 @@
-// Connecting Slack on a downloaded Atlas that carries Esoteria's desktop Slack app: Connect at once.
+// Connecting Slack on a downloaded Atlas that carries Esoteria's desktop Slack app: Connect at
+// once.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";

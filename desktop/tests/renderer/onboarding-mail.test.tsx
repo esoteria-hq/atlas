@@ -1,4 +1,5 @@
-// Onboarding's Connect your mail and calendar (docs/adr/2026-12-05-welcome-has-one-key-and-onboarding-offers-the-mail.md).
+// Onboarding's Connect your mail and calendar
+// (docs/adr/2026-12-05-welcome-has-one-key-and-onboarding-offers-the-mail.md).
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { Provider } from "../../src/contract/generated";

@@ -1,4 +1,5 @@
-// The fake engine's stuck-card fixes and Connect cards, as the engine's stuck_fixes and connect_cards do.
+// The fake engine's stuck-card fixes and Connect cards, as the engine's stuck_fixes and
+// connect_cards do.
 import {
   RPC_ERROR_CODES,
   type ConnectCard,

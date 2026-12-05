@@ -1,4 +1,5 @@
-// The approvals store's waits for set-aside cards: one per card, and none once nothing shows the list.
+// The approvals store's waits for set-aside cards: one per card, and none once nothing shows the
+// list.
 import { afterEach, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
 import type { EngineClient } from "../../src/renderer/api";

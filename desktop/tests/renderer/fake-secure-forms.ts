@@ -1,4 +1,5 @@
-// The fake engine's Secure Forms, as atlas/api/secure_forms.py carries them out, kept as asked cards.
+// The fake engine's Secure Forms, as atlas/api/secure_forms.py carries them out, kept as asked
+// cards.
 import {
   RPC_ERROR_CODES,
   type SecureForm,

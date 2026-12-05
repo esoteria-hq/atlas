@@ -1,4 +1,5 @@
-// The fake engine's calendar and recordings, and acting on a write-up: Tell Atlas, the user's verdict, a rewrite.
+// The fake engine's calendar and recordings, and acting on a write-up: Tell Atlas, the user's
+// verdict, a rewrite.
 import type {
   AnsweredAsk,
   ApprovalCard,

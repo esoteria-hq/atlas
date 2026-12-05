@@ -1,4 +1,5 @@
-// The list view: its head and waiting card, its columns, the sources it tried, and no key that buys or sends.
+// The list view: its head and waiting card, its columns, the sources it tried, and no key that buys
+// or sends.
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";

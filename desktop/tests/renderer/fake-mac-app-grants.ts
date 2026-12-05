@@ -1,4 +1,5 @@
-// The apps on the user's Mac they always allow, as the engine serves them to Settings › Auto-review.
+// The apps on the user's Mac they always allow, as the engine serves them to Settings ›
+// Auto-review.
 import type { AppsComputer, MacAppGrant, RpcMethods } from "../../src/contract/generated";
 
 type Method = "mac_app_grants.list" | "mac_app_grants.remove";

@@ -1,4 +1,5 @@
-// A key under the keyboard wears the 2 px ink outline, so every focus outline Calendar's sheet draws is 2 px ink.
+// A key under the keyboard wears the 2 px ink outline, so every focus outline Calendar's sheet
+// draws is 2 px ink.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -83,7 +84,8 @@ it("no focus outline in Calendar's sheet is thinner than 2 px", () => {
       expect(Number(width)).toBeGreaterThanOrEqual(2);
 });
 
-// Chromium shows a pointer's focus as visible once any key is pressed, so a day rule must ask for keyboard-led.
+// Chromium shows a pointer's focus as visible once any key is pressed, so a day rule must ask for
+// keyboard-led.
 it("no rule sets an outline or a corner on a focused day key unless the window is keyboard-led", () => {
   const rules = [...css.matchAll(/([^{};]+)\{([^{}]*)\}/g)].flatMap(
     ([, selector = "", body = ""]) =>

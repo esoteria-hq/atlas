@@ -1,4 +1,5 @@
-// Help › Save a debug report…: the user chooses whether the open chat goes in and where the file goes.
+// Help › Save a debug report…: the user chooses whether the open chat goes in and where the file
+// goes.
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

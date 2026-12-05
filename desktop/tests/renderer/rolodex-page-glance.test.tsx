@@ -1,4 +1,5 @@
-// A Rolodex page read short first (docs/adr/2026-11-07-a-rolodex-page-leads-with-a-short-overview.md).
+// A Rolodex page read short first
+// (docs/adr/2026-11-07-a-rolodex-page-leads-with-a-short-overview.md).
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";

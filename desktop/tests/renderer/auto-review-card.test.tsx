@@ -1,4 +1,5 @@
-// An Auto Review card in Atlas's reply and on Approvals: the blocked action, its keys, a failed review.
+// An Auto Review card in Atlas's reply and on Approvals: the blocked action, its keys, a failed
+// review.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard, AutoReviewBlock } from "../../src/contract/generated";

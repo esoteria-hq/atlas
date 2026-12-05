@@ -1,4 +1,5 @@
-// Updating the Self-hosted Atlas after the Mac app updated (docs/adr/2026-12-01-an-updated-mac-app-updates-the-self-hosted-atlas-it-runs-on.md).
+// Updating the Self-hosted Atlas after the Mac app updated
+// (docs/adr/2026-12-01-an-updated-mac-app-updates-the-self-hosted-atlas-it-runs-on.md).
 import { act, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ServerConnection } from "../../src/preload/bridge";

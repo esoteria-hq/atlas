@@ -1,4 +1,5 @@
-// The Rolodex's pages behind the fake engine, answering as the engine does (atlas/api/rolodex_pages.py).
+// The Rolodex's pages behind the fake engine, answering as the engine does
+// (atlas/api/rolodex_pages.py).
 import {
   RPC_ERROR_CODES,
   type ListTab,

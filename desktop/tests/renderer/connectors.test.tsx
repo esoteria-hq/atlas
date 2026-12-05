@@ -1,4 +1,5 @@
-// Connectors, adding apps: what Atlas can reach by kind on Add an app, found by a word, each Connect's drawer.
+// Connectors, adding apps: what Atlas can reach by kind on Add an app, found by a word, each
+// Connect's drawer.
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Routine } from "../../src/renderer/api/routines";

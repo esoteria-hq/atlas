@@ -1,4 +1,5 @@
-// A come-back made with a key puts focus on the row that was left, lit; one without a key gives the list.
+// A come-back made with a key puts focus on the row that was left, lit; one without a key gives the
+// list.
 import { QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";

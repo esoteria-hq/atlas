@@ -1,4 +1,5 @@
-// A chat's long job inside Atlas's reply: a line for where it stands, a helper's sign-in, a question.
+// A chat's long job inside Atlas's reply: a line for where it stands, a helper's sign-in, a
+// question.
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { TaskView } from "../../src/contract/generated";

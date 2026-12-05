@@ -1,4 +1,5 @@
-// The fake engine's asks about a person's page or a document, and what Atlas suggests asking on any page.
+// The fake engine's asks about a person's page or a document, and what Atlas suggests asking on any
+// page.
 import type {
   AnsweredAsk,
   AskedPage,

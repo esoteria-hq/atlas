@@ -1,4 +1,5 @@
-// One stand-in WebSocket the desktop opens to the fake engine: it opens, carries frames and closes a microtask later.
+// One stand-in WebSocket the desktop opens to the fake engine: it opens, carries frames and closes
+// a microtask later.
 import type { ProfileEvent, RpcRequest, ServerFrame } from "../../src/contract/generated";
 
 /** What a socket tells the engine it belongs to: each request, and that it is gone; whether the

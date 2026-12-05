@@ -407,7 +407,8 @@ it("on Linux names no key another app holds: Dictate and Compose with every key 
   expect(row("Compose")?.accelerator).toBeUndefined();
 });
 
-// Linux's tray (StatusNotifierItem) hears no click and can't pop a menu up: it opens the menu set on the icon.
+// Linux's tray (StatusNotifierItem) hears no click and can't pop a menu up: it opens the menu set
+// on the icon.
 it("on Linux sets its menu on the icon and keeps it current as the Dictate key changes", () => {
   vi.stubGlobal("process", { ...process, platform: "linux" });
   const { state } = menu();

@@ -1,4 +1,5 @@
-// A decision whose answer never came: the card says it is waiting to confirm, and settles once told.
+// A decision whose answer never came: the card says it is waiting to confirm, and settles once
+// told.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
 import { EngineClient } from "../../src/shared/engine-client";

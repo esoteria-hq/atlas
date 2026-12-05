@@ -47,7 +47,10 @@ export function did(record: Pick<WireRecord, "id" | "text" | "by" | "at"> & Part
   });
 }
 
-/** An unread document made `minutes` ago: a routine's report, or by `kind` a chat's file or one of Atlas's own. */
+/**
+ * An unread document made `minutes` ago: a routine's report, or by `kind` a chat's file or one of
+ * Atlas's own.
+ */
 export function report(
   engine: FakeEngine,
   name: string,

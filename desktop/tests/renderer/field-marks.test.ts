@@ -1,4 +1,5 @@
-// Two focus marks by kind: a focused text field is raised with no outline; a key wears the 2 px ink outline.
+// Two focus marks by kind: a focused text field is raised with no outline; a key wears the 2 px ink
+// outline.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";

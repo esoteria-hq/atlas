@@ -1,4 +1,5 @@
-// A chat's approval card notifies like any other, except while that chat is on screen in a focused window.
+// A chat's approval card notifies like any other, except while that chat is on screen in a focused
+// window.
 import { afterEach, expect, it, vi } from "vitest";
 import { eventually } from "./eventually";
 import type { TaskNotification } from "../../src/contract/generated";

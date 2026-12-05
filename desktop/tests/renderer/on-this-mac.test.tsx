@@ -1,4 +1,5 @@
-// The apps Atlas reaches only on the user's own Mac are tiles on the Connectors page like any other.
+// The apps Atlas reaches only on the user's own Mac are tiles on the Connectors page like any
+// other.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";

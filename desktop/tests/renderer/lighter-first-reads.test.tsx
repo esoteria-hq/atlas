@@ -1,4 +1,5 @@
-// The two heaviest first reads ask for less, as T3 Code caps its first loads and reads the rest on open.
+// The two heaviest first reads ask for less, as T3 Code caps its first loads and reads the rest on
+// open.
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { HistoryMessage, TaskView } from "../../src/contract/generated";

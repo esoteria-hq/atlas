@@ -273,7 +273,8 @@ it("a connection Atlas lost access to sits open, says what it needs and opens it
   expect(card.getByText("Google")).toBeVisible();
   expect(card.queryByText(/^connect$/)).toBeNull();
   expect(card.queryByText("Stuck")).toBeNull();
-  // Not its kind word again: its top line says where it came from (docs/adr/2026-11-06-cards-say-each-thing-once.md).
+  // Not its kind word again: its top line says where it came from
+  // (docs/adr/2026-11-06-cards-say-each-thing-once.md).
   expect(card.getAllByText("Reconnect")).toHaveLength(1);
   await user.click(card.getByRole("button", { name: "Reconnect" }));
   expect(await screen.findByRole("dialog", { name: /Google/ })).toBeVisible();

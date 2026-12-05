@@ -1,4 +1,5 @@
-// A bubble the browser wrapped is as wide as its widest line; one drawn unwrapped is left to the browser.
+// A bubble the browser wrapped is as wide as its widest line; one drawn unwrapped is left to the
+// browser.
 import { layout, prepare } from "@chenglou/pretext";
 import { expect, it } from "vitest";
 import { fittedWidth } from "../../src/renderer/app/session/bubble-fit";

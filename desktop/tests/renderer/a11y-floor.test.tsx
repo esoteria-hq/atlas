@@ -1,4 +1,5 @@
-// The accessibility floor: a document's headings sit under the page's one h1; a message's keys are one toolbar.
+// The accessibility floor: a document's headings sit under the page's one h1; a message's keys are
+// one toolbar.
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";

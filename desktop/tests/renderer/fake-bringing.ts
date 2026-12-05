@@ -1,4 +1,5 @@
-// Settings › What Atlas brings you as the engine serves it (bringing.*), each change kept in `changes`.
+// Settings › What Atlas brings you as the engine serves it (bringing.*), each change kept in
+// `changes`.
 import type { BringingPage, RpcMethods } from "../../src/contract/generated";
 
 type Method =

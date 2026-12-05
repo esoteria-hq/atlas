@@ -1,4 +1,5 @@
-// Corrections on the Session page: the user sends while Atlas works, and the message shows in the reply.
+// Corrections on the Session page: the user sends while Atlas works, and the message shows in the
+// reply.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { RPC_ERROR_CODES } from "../../src/contract/generated";

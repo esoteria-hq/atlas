@@ -1,4 +1,5 @@
-// The fake engine's changes in words (approval.revise, approval.revise_undo), as the engine makes them.
+// The fake engine's changes in words (approval.revise, approval.revise_undo), as the engine makes
+// them.
 import type {
   ApprovalCard,
   ApprovalReviseParams,

@@ -48,13 +48,15 @@ describe("one fresh-press guard per page", () => {
       "renderer/app/approvals/email-thread.tsx", // an email's HTML, sandboxed with no scripts
       "renderer/app/files/SealedPage.tsx", // a Canvas: canvas/runtime.tsx mounts with the guard
       "renderer/app/files/kept-canvas-frames.tsx", // the same Canvas frames, drawn ahead
-      // An app's own page (MCP Apps): its keys are the view's; main keeps a second Escape and Cmd+K only.
+      // An app's own page (MCP Apps): its keys are the view's; main keeps a second Escape and Cmd+K
+      // only.
       "renderer/app/views/view-keeper.ts",
     ]);
   });
 
   it("nothing hears a key before the guard or presses on a key the guard never sees", () => {
-    // Every window capture listener hears a key, whatever the order; only stopImmediatePropagation hides one.
+    // Every window capture listener hears a key, whatever the order; only stopImmediatePropagation
+    // hides one.
     expect(
       FILES.flatMap(({ name, text }) =>
         /\b(window|document|win)\.addEventListener\(\s*["']key(down|up)["'][^;]*?(\btrue\b|capture)/.test(

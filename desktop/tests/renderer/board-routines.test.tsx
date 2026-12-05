@@ -1,4 +1,5 @@
-// The `Routines` shelf: a routine placed by this area's `Add routine` press, with its cadence and runs.
+// The `Routines` shelf: a routine placed by this area's `Add routine` press, with its cadence and
+// runs.
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";

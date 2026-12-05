@@ -31,7 +31,10 @@ async function builtStyles(): Promise<string> {
   return compiler.build([...classes]);
 }
 
-/** jsdom's selector engine misreads Tailwind's escaped class names, so every class is renamed to a plain one first. */
+/**
+ * jsdom's selector engine misreads Tailwind's escaped class names, so every class is renamed to a
+ * plain one first.
+ */
 function widthsOf(els: readonly Element[], css: string): string[][] {
   const names = plainClasses();
   const style = document.createElement("style");

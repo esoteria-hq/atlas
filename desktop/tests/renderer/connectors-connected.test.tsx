@@ -1,4 +1,5 @@
-// Connectors' connected apps: what needs the user first, Manage, a held disconnect, files, the rail's count.
+// Connectors' connected apps: what needs the user first, Manage, a held disconnect, files, the
+// rail's count.
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

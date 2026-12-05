@@ -1,4 +1,5 @@
-// What a connector Atlas reaches without a sign-in says in its Manage panel's head and its Status row.
+// What a connector Atlas reaches without a sign-in says in its Manage panel's head and its Status
+// row.
 import { describe, expect, it } from "vitest";
 import type { Connector } from "../../src/renderer/api/connectors";
 import {

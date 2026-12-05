@@ -15,7 +15,10 @@ export async function say(compose: Harness, words: string): Promise<void> {
   await settle();
 }
 
-/** A press whose run drafted these cards (an invite by default), heard `meanwhile` while it still worked, then ended. */
+/**
+ * A press whose run drafted these cards (an invite by default), heard `meanwhile` while it still
+ * worked, then ended.
+ */
 export async function drafted(
   cards = [draftedCard()],
   meanwhile: (engine: Harness["engine"]) => void = () => undefined,

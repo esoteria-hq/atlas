@@ -3,7 +3,10 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const DESKTOP = fileURLToPath(new URL("..", import.meta.url));
-/** The import rules read a file's module from disk, which `--stdin` lacks: on, a probe at a path no file holds fails. */
+/**
+ * The import rules read a file's module from disk, which `--stdin` lacks: on, a probe at a path no
+ * file holds fails.
+ */
 const MODULE_GRAPH = [
   "import/named",
   "import/namespace",
@@ -28,7 +31,10 @@ interface Diagnostic {
   labels?: { span: { line: number } }[];
 }
 
-/** What `bun lint` says of `code` were it the file at `path` (under desktop/); `rules` as `--rule` takes them. */
+/**
+ * What `bun lint` says of `code` were it the file at `path` (under desktop/); `rules` as `--rule`
+ * takes them.
+ */
 export function lintProbe(path: string, code: string, rules: string[] = []): Finding[] {
   const run = spawnSync(
     "bun",

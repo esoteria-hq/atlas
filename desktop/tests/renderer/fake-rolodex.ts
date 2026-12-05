@@ -1,4 +1,5 @@
-// The Rolodex's CSV upload behind the fake engine, answering as the engine does, and rolodex.changed.
+// The Rolodex's CSV upload behind the fake engine, answering as the engine does, and
+// rolodex.changed.
 import {
   RPC_ERROR_CODES,
   type ProfileEventFrame,

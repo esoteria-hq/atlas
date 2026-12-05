@@ -1,4 +1,5 @@
-// A Comeback's reply in its chat, once per Comeback (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md).
+// A Comeback's reply in its chat, once per Comeback
+// (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md).
 import { screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HistoryComeback, HistoryPart, MessageRole } from "../../src/contract/generated";

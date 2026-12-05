@@ -1,4 +1,5 @@
-// The fake engine's Screen methods: taking over and handing back the cloud computer, and its live view.
+// The fake engine's Screen methods: taking over and handing back the cloud computer, and its live
+// view.
 import type { RpcMethod } from "../../src/contract/generated";
 import type { Handler } from "./fake-approval-cards-engine";
 import { asksToTakeOver } from "../../src/renderer/store/screen";

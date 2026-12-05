@@ -38,7 +38,8 @@ describe("a Result opened on Home", () => {
     const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
 
     const card = await openResult(user, PRIYA_TEXT);
-    // Each thing is said once (docs/adr/2026-11-06-cards-say-each-thing-once.md): the row, never the body under it.
+    // Each thing is said once (docs/adr/2026-11-06-cards-say-each-thing-once.md): the row, never
+    // the body under it.
     const row = screen.getByRole("button", { name: actOf(PRIYA_TEXT) });
     expect(row).toHaveTextContent(`Allowed by your rule “${RULE}”`);
     expect(row).toHaveTextContent("$48,000 Grow");

@@ -1,4 +1,5 @@
-// A computer signed out keeps its server but has no key, so the app doesn't dial the engine's chat socket.
+// A computer signed out keeps its server but has no key, so the app doesn't dial the engine's chat
+// socket.
 import { afterEach, expect, it, vi } from "vitest";
 import { eventually } from "./eventually";
 import type { AtlasBridge } from "../../src/preload/bridge";

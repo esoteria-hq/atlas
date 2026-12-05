@@ -1,4 +1,5 @@
-// Coming back to Calendar from a meeting opened by pointer: Command-[ is a come-back made with a key.
+// Coming back to Calendar from a meeting opened by pointer: Command-[ is a come-back made with a
+// key.
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MenuCommand } from "../../src/renderer/app/shell/use-menu-commands";

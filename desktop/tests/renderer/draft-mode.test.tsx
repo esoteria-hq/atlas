@@ -1,4 +1,5 @@
-// An email or Slack draft card's approval menu: Allow these recipients, Send without a draft, Manage rules.
+// An email or Slack draft card's approval menu: Allow these recipients, Send without a draft,
+// Manage rules.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";

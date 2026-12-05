@@ -93,7 +93,8 @@ describe("waiting for permission on a Mac (a card)", () => {
     }
   });
 
-  // macOS asks for each folder only when Atlas asks, so the card asks (docs/adr/2026-11-13-onboarding-asks-for-folders-and-requires-four.md).
+  // macOS asks for each folder only when Atlas asks, so the card asks
+  // (docs/adr/2026-11-13-onboarding-asks-for-folders-and-requires-four.md).
   it("Files' folders are asked for from the card: Allow, no System Settings and no reopen", async () => {
     const { user } = await waiting({
       ...ON_THIS_MAC,

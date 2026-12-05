@@ -8,7 +8,10 @@ import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo, rowOf } from "./open-main-window";
 import { openFromRail, sessionLog } from "./open-session";
 
-/** As the browser sends it: a keydown with `repeat` set and, unless refused, the press a button takes on Return. */
+/**
+ * As the browser sends it: a keydown with `repeat` set and, unless refused, the press a button
+ * takes on Return.
+ */
 function heldRepeat(element: Element) {
   const pressed = fireEvent.keyDown(element, { key: "Enter", code: "Enter", repeat: true });
   if (pressed && element instanceof HTMLButtonElement) element.click();

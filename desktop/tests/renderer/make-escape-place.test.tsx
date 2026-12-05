@@ -1,4 +1,5 @@
-// Escape from an opened piece: back on the gallery with focus on the tile and main's scroll where it was.
+// Escape from an opened piece: back on the gallery with focus on the tile and main's scroll where
+// it was.
 import { screen, waitFor } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";

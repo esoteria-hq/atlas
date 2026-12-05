@@ -442,7 +442,8 @@ describe("a page you come back to returns to where you left it (R4, R5, R6)", ()
     page.main.scrollTop = 547;
     go("connectors");
     await frames();
-    // A browser keeps the rows in view still as content above them shrinks, unless the pane's overflow-anchor is none.
+    // A browser keeps the rows in view still as content above them shrinks, unless the pane's
+    // overflow-anchor is none.
     world.own = (main) => {
       if (getComputedStyle(main).getPropertyValue("overflow-anchor") !== "none")
         main.scrollTop -= 38;

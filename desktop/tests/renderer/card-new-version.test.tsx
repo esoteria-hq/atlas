@@ -1,4 +1,5 @@
-// A waiting card takes a new version of its draft live; a card holding the user's edits asks which to keep.
+// A waiting card takes a new version of its draft live; a card holding the user's edits asks which
+// to keep.
 import { screen, within } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";

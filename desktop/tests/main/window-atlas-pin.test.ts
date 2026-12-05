@@ -124,7 +124,10 @@ async function used(path: string, member: unknown): Promise<string[]> {
   return lines;
 }
 
-/** The message's wording is the JavaScript engine's (V8 in the app, JavaScriptCore under bun test), so only its presence is checked. */
+/**
+ * The message's wording is the JavaScript engine's (V8 in the app, JavaScriptCore under bun test),
+ * so only its presence is checked.
+ */
 function thrown(error: unknown): string {
   if (!(error instanceof Error)) return `throws ${String(error)}`;
   expect(error.message).not.toBe("");

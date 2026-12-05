@@ -1,4 +1,5 @@
-// A document opened from a row behind Home's fold puts focus back on that row when Escape closes it.
+// A document opened from a row behind Home's fold puts focus back on that row when Escape closes
+// it.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { publishedFile } from "./fake-atlas-work";

@@ -1,4 +1,5 @@
-// What the fake engine's two heaviest first reads leave out when the desktop asks, as the engine does.
+// What the fake engine's two heaviest first reads leave out when the desktop asks, as the engine
+// does.
 import {
   RPC_ERROR_CODES,
   type ExecutionCard,

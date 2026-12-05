@@ -1,4 +1,5 @@
-// A Canvas opens in the side pane in a sealed frame, follows new versions, and sends parts and replies.
+// A Canvas opens in the side pane in a sealed frame, follows new versions, and sends parts and
+// replies.
 import { focusManager } from "@tanstack/react-query";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";

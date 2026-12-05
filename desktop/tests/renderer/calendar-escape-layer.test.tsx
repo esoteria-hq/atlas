@@ -1,4 +1,5 @@
-// Find a time and the New meeting form close on one Escape wherever focus is, as a card or sheet does.
+// Find a time and the New meeting form close on one Escape wherever focus is, as a card or sheet
+// does.
 import { screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";

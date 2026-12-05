@@ -1,4 +1,5 @@
-// The engine saying a chat's turn state (`turn.state`); a test that never says one drives an older engine.
+// The engine saying a chat's turn state (`turn.state`); a test that never says one drives an older
+// engine.
 import type { ProfileEventFrame, Turn, TurnStatePayload } from "../../src/contract/generated";
 import type { FakeEngine } from "./fake-engine";
 

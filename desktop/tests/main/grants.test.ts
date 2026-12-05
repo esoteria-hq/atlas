@@ -32,7 +32,10 @@ interface MacNow {
   foldersAnswer: GrantState;
 }
 
-/** The running helper keeps its first answer (AXIsProcessTrusted's cache); a read comes from a helper started for it. */
+/**
+ * The running helper keeps its first answer (AXIsProcessTrusted's cache); a read comes from a
+ * helper started for it.
+ */
 function mac(change: Partial<MacNow> = {}) {
   const now: MacNow = {
     mic: "not-determined",
@@ -275,7 +278,8 @@ describe("asking for a permission", () => {
     expect(opened).toEqual([`${PANE}Privacy_Microphone`]);
   });
 
-  // macOS's prompt only lists Atlas and offers its own Open System Settings, often behind the window.
+  // macOS's prompt only lists Atlas and offers its own Open System Settings, often behind the
+  // window.
   it("a first Turn on clears an old switch, shows macOS's prompt and opens the switch's page", async () => {
     const { ports, did, opened } = mac();
 
@@ -311,7 +315,8 @@ describe("asking for a permission", () => {
     expect(opened).toEqual([`${PANE}Privacy_ScreenCapture`]);
   });
 
-  // System Settings can show a switch on that reads off here, so Turn on clears Atlas's entry first.
+  // System Settings can show a switch on that reads off here, so Turn on clears Atlas's entry
+  // first.
   it("a later Turn on still off clears the switch again, asks again and opens its page", async () => {
     const { ports, did, opened } = mac();
     await askGrant(ports, "accessibility");

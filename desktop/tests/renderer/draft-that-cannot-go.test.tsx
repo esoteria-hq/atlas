@@ -1,4 +1,5 @@
-// A draft that cannot go says so before the yes: Reconnect is its main key, and no yes is drawn or heard.
+// A draft that cannot go says so before the yes: Reconnect is its main key, and no yes is drawn or
+// heard.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";

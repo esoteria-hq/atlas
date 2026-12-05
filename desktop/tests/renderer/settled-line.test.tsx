@@ -103,7 +103,10 @@ async function outcomeOf(shown: ReturnType<typeof within>) {
   return outcomeNow(shown);
 }
 
-/** Read now, for a `waitFor` to retry: a wait inside one keeps looking in a card that was drawn anew. */
+/**
+ * Read now, for a `waitFor` to retry: a wait inside one keeps looking in a card that was drawn
+ * anew.
+ */
 function outcomeNow(shown: ReturnType<typeof within>) {
   const said = shown.getByRole("status");
   const pill = said.querySelector("[data-tone]");

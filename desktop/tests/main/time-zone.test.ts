@@ -1,4 +1,5 @@
-// The zone this computer's clock is in, read fresh each time, and the watch that tells the engine when it moves.
+// The zone this computer's clock is in, read fresh each time, and the watch that tells the engine
+// when it moves.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readTimeZone, watchTimeZone } from "../../src/main/device/time-zone";
 

@@ -1,4 +1,5 @@
-// `Made`: a piece from a chat started on this area is drawn with Make's own tile; a sheet goes to `Lists`.
+// `Made`: a piece from a chat started on this area is drawn with Make's own tile; a sheet goes to
+// `Lists`.
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";

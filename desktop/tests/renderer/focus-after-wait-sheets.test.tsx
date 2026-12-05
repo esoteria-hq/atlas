@@ -1,4 +1,5 @@
-// Focus after a wait: a sheet or row that takes focus once drawn takes it only when focus is free (`focusFree`).
+// Focus after a wait: a sheet or row that takes focus once drawn takes it only when focus is free
+// (`focusFree`).
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { ApprovalCard, NotificationTarget } from "../../src/contract/generated";
