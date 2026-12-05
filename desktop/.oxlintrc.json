@@ -23,7 +23,8 @@
     { "name": "set-aside", "specifier": "./lint/restricted-syntax.mjs" },
     { "name": "memos", "specifier": "./lint/restricted-syntax.mjs" },
     { "name": "effect-reads", "specifier": "./lint/restricted-syntax.mjs" },
-    { "name": "edges", "specifier": "./lint/restricted-syntax.mjs" }
+    { "name": "edges", "specifier": "./lint/restricted-syntax.mjs" },
+    { "name": "query-reads", "specifier": "./lint/restricted-syntax.mjs" }
   ],
   "categories": {
     "correctness": "off",
@@ -631,8 +632,46 @@
             "selector": "CallExpression[callee.name=/^use(Layout)?Effect$/]:has(CallExpression[callee.property.name='then'] > Identifier[name=/^set[A-Z]/])",
             "message": "This effect reads something and copies the answer into state: read it with useQuery (api/plan.ts reads main through window.atlas that way), which owns loading, failing and a read that lands after the page has gone; a value main changes later is invalidated on its event."
           }
+        ],
+        "query-reads/no-restricted-syntax": [
+          "error",
+          {
+            "selector": "ObjectExpression:matches(CallExpression[callee.name=/^(useQuery|useInfiniteQuery|useSuspenseQuery|queryOptions|infiniteQueryOptions)$/] > ObjectExpression, :has(> Property[key.name=/^(queryKey|queryFn|retryDelay)$/])) > Property[key.name='retry']:not([value.type='Literal'][value.raw='false'])",
+            "message": "A failed read isn't asked again on a timer: leave retry and refetchInterval out, and show the failure with Try again (ReadFailed, components/page.tsx). A read that follows something changing (a running task) or retries on purpose adds its file to READS_AGAIN in lint/config.mjs, saying why."
+          },
+          {
+            "selector": "ObjectExpression:matches(CallExpression[callee.name=/^(useQuery|useInfiniteQuery|useSuspenseQuery|queryOptions|infiniteQueryOptions)$/] > ObjectExpression, :has(> Property[key.name=/^(queryKey|queryFn|retryDelay)$/])) > Property[key.name='refetchInterval']",
+            "message": "A failed read isn't asked again on a timer: leave retry and refetchInterval out, and show the failure with Try again (ReadFailed, components/page.tsx). A read that follows something changing (a running task) or retries on purpose adds its file to READS_AGAIN in lint/config.mjs, saying why."
+          }
         ]
       }
+    },
+    {
+      "files": [
+        "src/renderer/api/read-again.ts",
+        "src/renderer/api/files.ts",
+        "src/renderer/api/meeting.ts",
+        "src/renderer/api/coding-jobs.ts",
+        "src/renderer/api/chat-extras.ts",
+        "src/renderer/api/custom-mcp.ts",
+        "src/renderer/api/documents.ts",
+        "src/renderer/api/first-discovery.ts",
+        "src/renderer/api/invite.ts",
+        "src/renderer/api/plan.ts",
+        "src/renderer/api/starters.ts",
+        "src/renderer/api/teaching.ts",
+        "src/renderer/app/session/use-tasks.ts",
+        "src/renderer/app/session/TaskCosts.tsx",
+        "src/renderer/app/session/TaskTodos.tsx",
+        "src/renderer/app/meeting/MeetingTaskProgress.tsx",
+        "src/renderer/app/connectors/SourceMonitoring.tsx",
+        "src/renderer/app/work/board/RunningTile.tsx",
+        "src/renderer/app/approvals/SetAsideCards.tsx",
+        "src/renderer/app/trail/Watching.tsx",
+        "src/renderer/app/files/DocPane.tsx",
+        "src/renderer/app/files/CanvasFrame.tsx"
+      ],
+      "rules": { "query-reads/no-restricted-syntax": "off" }
     },
     {
       "files": ["src/renderer/app/cards/set-aside-toast.ts"],
