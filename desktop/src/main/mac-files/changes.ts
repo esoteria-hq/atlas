@@ -47,8 +47,8 @@ const HOME_FOLDERS = [
 
 /** The uploads Atlas begins are named in hex (`uuid4().hex`); anything else could be a path. */
 const UPLOAD = /^[0-9a-f]{8,64}$/;
-/** Entries looked at, at most, for where passwords are kept before a folder is changed; a folder with
- * more, or one that can't be read, counts as holding one. */
+/** Entries looked at, at most, for where passwords are kept before a folder is changed; a folder
+ * with more, or one that can't be read, counts as holding one. */
 const MOST_LOOKED = 100_000;
 
 export function macFileChanges(

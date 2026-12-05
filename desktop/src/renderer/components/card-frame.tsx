@@ -550,7 +550,7 @@ const FOOT_GAP_PX = 16;
 const LEFT_GAP_PX = 12;
 
 /** Whether the foot `row`'s say hint takes a line of its own: when its words up to the first quoted
- * phrase don't fit beside the keys and the left's other parts. Measured again as the row resizes. */
+ * phrase don't fit beside the keys and the left's other parts. Measured as the row resizes. */
 function useSayOnItsOwnLine(
   row: RefObject<HTMLDivElement | null>,
   {

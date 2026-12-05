@@ -13,8 +13,8 @@ const PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin";
 const KEEP_BYTES = 256 * 1024;
 /** sandbox-exec's own exit when it can't apply a profile; it says why after "sandbox-exec:". */
 const NO_BOX = 65;
-/** zsh's arguments that run `command` under a hard cap of `seconds` of CPU time, which still holds a
- * process that slips out of the run's family, where stopping the family can't reach it. */
+/** zsh's arguments that run `command` under a hard cap of `seconds` of CPU time, which still holds
+ * a process that slips out of the run's family, where stopping the family can't reach it. */
 const cpuCapped = (seconds: number, command: string): string[] => [
   "-c",
   'ulimit -H -t "$1" && ulimit -S -t "$1" && shift && eval "$1"',

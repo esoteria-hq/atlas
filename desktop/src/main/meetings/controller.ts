@@ -44,8 +44,8 @@ interface Offer {
   expires: number;
   scheduled: boolean;
 }
-/** A scheduled meeting's reminder that ran out unanswered: `waiting` to ask once more as the meeting
- * starts, then `askedAgain`, when running out again is Not now. */
+/** A scheduled meeting's reminder that ran out unanswered: `waiting` to ask once more as the
+ * meeting starts, then `askedAgain`, when running out again is Not now. */
 type Reminder = { stage: "waiting"; meeting: Meeting } | { stage: "askedAgain" };
 const CHECK_IN_MS = 2 * 60 * 60_000;
 const ANSWER_MS = 60_000;
