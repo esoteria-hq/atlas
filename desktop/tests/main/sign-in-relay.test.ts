@@ -201,6 +201,25 @@ describe("the sign-in relay", () => {
     expect(logged).toHaveLength(1);
   });
 
+  it("tells an IT admin whether they approved Atlas, handing nothing on", async () => {
+    const { relay, handedOn, browser } = world();
+    const port = await listening(relay);
+    const adminState = `v1.dana.${"c".repeat(64)}`;
+
+    const approved = await browser(port, `/?admin_consent=True&tenant=contoso&state=${adminState}`);
+    const refused = await browser(
+      port,
+      `/?admin_consent=True&error=access_denied&error_description=AADSTS65004&state=${adminState}`,
+    );
+
+    expect(approved.status).toBe(200);
+    expect(approved.text).toContain("<h1>Approved</h1>");
+    expect(approved.text).toContain("Atlas is approved for your company.");
+    expect(refused.text).toContain("<h1>Not approved</h1>");
+    expect(refused.text).not.toContain("Atlas is approved");
+    expect(handedOn).toEqual([]);
+  });
+
   it("doesn't listen where Atlas runs on this computer or Esoteria's server", async () => {
     const here = world({ serverUrl: "http://127.0.0.1:8700", token: "t", selfHosted: true });
     expect(await here.relay.port()).toBeNull();
