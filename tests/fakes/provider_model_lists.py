@@ -295,6 +295,33 @@ def takes_no_tools(host: str, model: str) -> httpx2.Response:
             )
 
 
+def refuses_thinking(host: str) -> httpx2.Response:
+    """The provider's answer to a call that asks a model for the reasoning effort or thinking a
+    chat asks for, from a model that takes none."""
+    match host:
+        case "api.anthropic.com" | "openrouter.ai":
+            return httpx2.Response(
+                400,
+                json={
+                    "type": "error",
+                    "error": {
+                        "type": "invalid_request_error",
+                        "message": "This model does not support the effort parameter.",
+                    },
+                },
+            )
+        case "generativelanguage.googleapis.com":
+            return _google(
+                400, "INVALID_ARGUMENT", "Thinking level is not supported for this model."
+            )
+        case _:
+            return _openai_error(
+                400,
+                "Unsupported parameter: 'reasoning.effort' is not supported with this model.",
+                "unsupported_parameter",
+            )
+
+
 def _openai_error(status: int, message: str, code: str) -> httpx2.Response:
     return httpx2.Response(
         status,

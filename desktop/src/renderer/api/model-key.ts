@@ -20,12 +20,17 @@ export type ModelsAsked = { key: string; address: string; asked: number };
 /** The models to choose from for `provider`; for the user's own model server (`server`), only once
  * an address is typed. An answer is kept only while the form that asked is open: its `asked`
  * counts from 0 again in the next one, where the saved key may differ. */
-export const modelListQuery = (
-  engine: EngineClient,
-  provider: ModelProviderName,
-  { key, address, asked }: ModelsAsked,
-  server: boolean,
-) =>
+export const modelListQuery = ({
+  engine,
+  provider,
+  asked: { key, address, asked },
+  server,
+}: {
+  engine: EngineClient;
+  provider: ModelProviderName;
+  asked: ModelsAsked;
+  server: boolean;
+}) =>
   queryOptions({
     queryKey: ["model_key.models", provider, server ? address : "", asked] as const,
     queryFn: () =>

@@ -1,37 +1,53 @@
-"""The small call that tries the model the user chose before Settings › Model keeps it: one short
-request that offers the model a tool, through the API Atlas's calls on that provider go through
-(`Provider.wire`). A model the provider doesn't have, or one that can't take a tool, is refused in
-the user's words, so a typo or a model Atlas can't run fails at Save rather than at the first chat
+"""The small call that tries the model the user chose before Settings › Model keeps it: a chat's
+call with one tool and one short question, written by the code that writes a chat's call on that
+provider (`own_model.sent`), with the chat's reasoning effort, thinking and answer length, so a
+model that passes Save takes a chat's calls too. A model the provider doesn't have, one that can't
+take a tool, or one that refuses a chat's settings is refused in the user's words, so a typo or a
+model Atlas can't run fails at Save rather than at the first chat
 (docs/adr/2026-12-05-the-model-choice-lists-what-the-users-key-can-run.md). The user's own model
 server is tried by its own check (`model_server.check`)."""
 
 import logging
-from typing import Any
+from collections.abc import Callable
 from urllib.parse import quote
 
 import httpx2
 from pydantic import BaseModel, ConfigDict, SecretStr, ValidationError
 
+from atlas import config
 from atlas.harness import own_model
-from atlas.model_providers import Provider
+from atlas.harness.generate_content_transport import free_tier_excludes
+from atlas.harness.loop import RUN_ANSWER_TOKENS
+from atlas.harness.openai_transport import ModelRequest
+from atlas.model_providers import ModelWire, Provider
+from atlas.store.sessions import JsonObject, Message
 
 logger = logging.getLogger(__name__)
 
 # The tool the try offers; a scripted provider knows the try by it.
 TRY_TOOL = "Ready"
-_DESCRIPTION = "Say Atlas can work with this model."
-_ASKED = f"Call the {TRY_TOOL} tool with the word ready."
-# Gemini refuses an object with no properties, and one naming `additionalProperties`.
-_PARAMETERS: dict[str, Any] = {
-    "type": "object",
-    "properties": {"word": {"type": "string"}},
-    "required": ["word"],
+# As a chat's tools are offered (`tools.registry.definitions`).
+_TOOL: JsonObject = {
+    "type": "function",
+    "name": TRY_TOOL,
+    "description": "Say Atlas can work with this model.",
+    "parameters": {
+        "type": "object",
+        "properties": {"word": {"type": "string"}},
+        "required": ["word"],
+    },
+    "strict": False,
 }
-# Enough for a reply to begin; a model that thinks first may stop early, and still answered.
-_MOST_TOKENS = 64
-_CALL_SECONDS = 60.0
+_INSTRUCTIONS = "Atlas is checking it can work with this model. Answer by calling the tool."
+_ASKED = f"Call the {TRY_TOOL} tool with the word ready."
+# The try's prompt cache, apart from every chat's.
+_SCOPE = "model-try"
+# A model thinking at a chat's effort may take a while to call the tool.
+_CALL_SECONDS = 120.0
 # The most of a provider's own words the user reads when it won't run the model for another reason.
 _MOST_SAID = 300
+# A provider too slow, or too busy, to try the model now: try again, as after its own failure.
+_BUSY = (408, 429)
 
 
 class ModelUnfit(ValueError):
@@ -40,7 +56,8 @@ class ModelUnfit(ValueError):
 
 
 class ModelUnreached(ValueError):
-    """The provider couldn't be asked, or failed on its side; the message says to try again."""
+    """The provider couldn't be asked, was too busy or failed on its side; the message says to
+    try again."""
 
 
 class _Error(BaseModel):
@@ -59,11 +76,13 @@ class _Errored(BaseModel):
 
 
 async def try_model(chosen: Provider, model: str, key: SecretStr) -> None:
-    """One small call to `model` on `key` that offers it a tool. Raises ModelUnfit when the
-    provider has no such model for the key, the model can't take a tool or the provider refuses
-    the call, and ModelUnreached when it can't be asked."""
+    """One call to `model` on `key` as a chat's would go, offering it a tool. Raises ModelUnfit
+    when the provider has no such model for the key, the model can't take a tool or a chat's
+    settings, or the provider refuses the call, and ModelUnreached when it can't be asked or
+    can't answer now."""
     assert chosen.base_url is not None, "a model server is tried by `model_server.check`"
-    url, body = _CALLS[chosen.wire](chosen.base_url, model)
+    url = _URLS[chosen.wire](chosen.base_url, model)
+    body = own_model.sent(chosen, model, _request(), _SCOPE)
     headers = own_model.key_headers(chosen, key.get_secret_value())
     try:
         async with httpx2.AsyncClient(transport=own_model.http(), timeout=_CALL_SECONDS) as client:
@@ -78,19 +97,38 @@ async def try_model(chosen: Provider, model: str, key: SecretStr) -> None:
     if answer.status_code < 400:
         return
     said = _said(answer)
-    logger.warning(
-        "%s wouldn't run %s: %s %s", chosen.shown, model, answer.status_code, said[:_MOST_SAID]
-    )
+    # The words refusing a key can carry part of it, as OpenAI's 401 does.
+    logged = "" if answer.status_code in own_model.REFUSED else said[:_MOST_SAID]
+    logger.warning("%s wouldn't run %s: %s %s", chosen.shown, model, answer.status_code, logged)
+    if free_tier_excludes(answer.status_code, answer.content):
+        raise ModelUnfit(
+            f"{chosen.shown}'s free tier doesn't include {model}. Choose another {chosen.shown}"
+            " model, or turn on billing for your key in Google AI Studio."
+        )
     raise _refusal(chosen, model, answer.status_code, said)
+
+
+def _request() -> ModelRequest:
+    """The try as a chat's call goes: its effort, its reasoning summaries, its answer length."""
+    chat = config.language_model()
+    return ModelRequest(
+        _INSTRUCTIONS,
+        [Message("user", _ASKED)],
+        chat.effort.run,
+        RUN_ANSWER_TOKENS,
+        [_TOOL],
+        cache_scope=_SCOPE,
+        reasoning_summary=chat.reasoning_summary,
+    )
 
 
 def _refusal(chosen: Provider, model: str, status: int, said: str) -> ModelUnfit | ModelUnreached:
     lowered = said.lower()
-    if status >= 500:
+    if status >= 500 or status in _BUSY:
         return ModelUnreached(
             f"{chosen.shown} had a problem trying {model}. Try again in a moment."
         )
-    if status in (401, 403) and "model" not in lowered:
+    if status in own_model.REFUSED and "model" not in lowered:
         return ModelUnfit(
             f"{chosen.shown} refused that key. Check you copied all of it, or make a new one at"
             f" {chosen.keys_page}."
@@ -123,48 +161,12 @@ def _said(answer: httpx2.Response) -> str:
         return ""
 
 
-def _responses(base_url: str, model: str) -> tuple[str, dict[str, Any]]:
-    return f"{base_url}/responses", {
-        "model": model,
-        "store": False,
-        "input": [{"role": "user", "content": _ASKED}],
-        "tools": [
-            {
-                "type": "function",
-                "name": TRY_TOOL,
-                "description": _DESCRIPTION,
-                "parameters": _PARAMETERS,
-            }
-        ],
-        "max_output_tokens": _MOST_TOKENS,
-    }
-
-
-def _messages(base_url: str, model: str) -> tuple[str, dict[str, Any]]:
-    return f"{base_url}/v1/messages", {
-        "model": model,
-        "max_tokens": _MOST_TOKENS,
-        "messages": [{"role": "user", "content": _ASKED}],
-        "tools": [{"name": TRY_TOOL, "description": _DESCRIPTION, "input_schema": _PARAMETERS}],
-    }
-
-
-def _generate_content(base_url: str, model: str) -> tuple[str, dict[str, Any]]:
-    return f"{base_url}/models/{quote(model, safe='')}:generateContent", {
-        "contents": [{"role": "user", "parts": [{"text": _ASKED}]}],
-        "tools": [
-            {
-                "functionDeclarations": [
-                    {"name": TRY_TOOL, "description": _DESCRIPTION, "parameters": _PARAMETERS}
-                ]
-            }
-        ],
-        "generationConfig": {"maxOutputTokens": _MOST_TOKENS},
-    }
-
-
-_CALLS = {
-    "responses": _responses,
-    "messages": _messages,
-    "generate-content": _generate_content,
+# Where a chat's call on each API goes, but not streamed: the SDKs add `/responses` and
+# `/v1/messages` to the address; Gemini's model is in its path.
+_URLS: dict[ModelWire, Callable[[str, str], str]] = {
+    "responses": lambda base_url, _: f"{base_url}/responses",
+    "messages": lambda base_url, _: f"{base_url}/v1/messages",
+    "generate-content": lambda base_url, model: (
+        f"{base_url}/models/{quote(model, safe='')}:generateContent"
+    ),
 }

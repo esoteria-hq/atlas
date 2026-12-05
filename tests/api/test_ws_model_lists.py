@@ -8,6 +8,7 @@ reference documents (`tests/fakes/provider_model_lists.py`)."""
 
 import base64
 import json
+import logging
 from collections.abc import Iterator
 from typing import Any
 
@@ -19,7 +20,7 @@ from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.harness import own_model
 from tests.api.rpc import Rpc, RpcError
 from tests.fakes import provider_model_lists as lists
-from tests.fakes.fake_model_providers import FakeProviders
+from tests.fakes.fake_model_providers import FakeProviders, Quota
 from tests.fakes.fake_model_server import FakeModelServer, Served
 
 KEYS = {
@@ -269,3 +270,73 @@ def test_a_model_the_provider_wont_run_for_another_reason_is_refused_in_its_word
         "OpenAI won't run gpt-4o-search-preview for Atlas. It said: The requested model"
     )
     assert rpc.call("model_key.get", {})["provider"] is None
+
+
+@pytest.mark.parametrize("provider", list(KEYS))
+def test_a_model_that_refuses_a_chats_reasoning_settings_is_refused_at_save(
+    rpc: Rpc, providers: FakeProviders, provider: str
+) -> None:
+    providers.unthinking.add("a-model-that-thinks-not")
+
+    with pytest.raises(RpcError, match="won't run a-model-that-thinks-not for Atlas") as refused:
+        rpc.call(
+            "model_key.save",
+            {"provider": provider, "model": "a-model-that-thinks-not", "key": KEYS[provider]},
+        )
+
+    assert refused.value.code == RpcErrorCode.INVALID_PARAMS
+    assert rpc.call("model_key.get", {})["provider"] is None
+
+
+@pytest.mark.parametrize(
+    ("provider", "busy"),
+    [
+        ("gemini", Quota("day").answer()),
+        ("gemini", Quota("minute").answer()),
+        ("openai", httpx2.Response(429, json={"error": {"message": "Rate limit reached"}})),
+        ("anthropic", httpx2.Response(408, json={"error": {"message": "Request timed out"}})),
+    ],
+)
+def test_a_provider_too_busy_to_try_the_model_says_try_again_in_a_moment(
+    rpc: Rpc, providers: FakeProviders, provider: str, busy: httpx2.Response
+) -> None:
+    providers.refusals["a-busy-model"] = busy
+
+    with pytest.raises(RpcError, match="Try again in a moment") as refused:
+        rpc.call(
+            "model_key.save", {"provider": provider, "model": "a-busy-model", "key": KEYS[provider]}
+        )
+
+    assert refused.value.code == RpcErrorCode.UNAVAILABLE
+    assert "won't run" not in str(refused.value.message)
+
+
+def test_a_gemini_model_its_free_tier_leaves_out_is_refused_plainly(
+    rpc: Rpc, providers: FakeProviders
+) -> None:
+    providers.refusals["gemini-4-carbon"] = Quota("none").answer()
+
+    with pytest.raises(RpcError, match="Gemini's free tier doesn't include gemini-4-carbon") as no:
+        rpc.call(
+            "model_key.save",
+            {"provider": "gemini", "model": "gemini-4-carbon", "key": KEYS["gemini"]},
+        )
+
+    assert no.value.code == RpcErrorCode.INVALID_PARAMS
+
+
+@pytest.mark.parametrize("status", [401, 403])
+def test_a_refusal_of_the_key_at_the_try_logs_none_of_the_providers_words(
+    rpc: Rpc, providers: FakeProviders, caplog: pytest.LogCaptureFixture, status: int
+) -> None:
+    said = "Incorrect API key provided: sk-proj-****-key. You can find your API key at platform."
+    providers.refusals["gpt-6-luna"] = httpx2.Response(status, json={"error": {"message": said}})
+    caplog.set_level(logging.DEBUG)
+
+    with pytest.raises(RpcError, match="refused that key"):
+        rpc.call(
+            "model_key.save", {"provider": "openai", "model": "gpt-6-luna", "key": KEYS["openai"]}
+        )
+
+    assert "sk-proj-" not in caplog.text
+    assert "Incorrect API key" not in caplog.text

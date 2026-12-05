@@ -10,7 +10,11 @@ import type {
 } from "../../../contract/generated";
 import { FIELD } from "./settings-parts";
 
-/** The choice's value for Another model…: no model is named with a line break. */
+/** The model the user chose: one the choice offers, or a name typed under Another model…. */
+export type ChosenModel = { from: "choice" | "typed"; name: string };
+
+/** Another model…'s option in the choice, apart from every model's: no model is named with a line
+ * break. */
 const ANOTHER = "\n";
 
 /** The models offered: the provider's list once read, else Atlas's suggestions, the first the one
@@ -50,36 +54,32 @@ export function modelWords({
 
 export function ModelChoice({
   choices,
-  model,
-  typing,
+  chosen,
   disabled,
-  onPick,
-  onType,
+  onChoose,
 }: {
   choices: ModelChoiceView[];
-  model: string;
-  /** Another model… is chosen: the box takes the name. */
-  typing: boolean;
+  chosen: ChosenModel;
   disabled: boolean;
-  onPick: (picked: { model: string; typing: boolean }) => void;
-  onType: (model: string) => void;
+  onChoose: (chosen: ChosenModel) => void;
 }) {
+  const typed = chosen.from === "typed";
   const kept =
-    !typing && model && !choices.some((each) => each.name === model)
-      ? [{ name: model, shown: null, recommended: false }]
+    !typed && chosen.name && !choices.some((each) => each.name === chosen.name)
+      ? [{ name: chosen.name, shown: null, recommended: false }]
       : [];
   return (
     <span className="flex flex-col items-end gap-2">
       <select
         aria-label="Model"
         className={FIELD}
-        value={typing ? ANOTHER : model}
+        value={typed ? ANOTHER : chosen.name}
         disabled={disabled}
         onChange={(event) =>
-          onPick(
+          onChoose(
             event.target.value === ANOTHER
-              ? { model: "", typing: true }
-              : { model: event.target.value, typing: false },
+              ? { from: "typed", name: "" }
+              : { from: "choice", name: event.target.value },
           )
         }
       >
@@ -90,16 +90,16 @@ export function ModelChoice({
         ))}
         <option value={ANOTHER}>Another model…</option>
       </select>
-      {typing && (
+      {typed && (
         <input
           aria-label="Model name"
           className={FIELD}
           type="text"
-          value={model}
+          value={chosen.name}
           disabled={disabled}
           spellCheck={false}
           placeholder="As your provider names it"
-          onChange={(event) => onType(event.target.value)}
+          onChange={(event) => onChoose({ from: "typed", name: event.target.value })}
         />
       )}
     </span>

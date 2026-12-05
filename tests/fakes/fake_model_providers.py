@@ -7,8 +7,8 @@ OpenAI's Responses API, for the user's own OpenAI key, goes to `openai` (a `Fake
 is given. A request with no tools is a side call (a chat's title, a summary) and takes
 `side_reply`, never a scripted reply meant for a run. Each provider's model list answers as its
 API reference documents one (`provider_model_lists.LISTS`), and Save's small call to try a model
-(`model_tries`) is answered on its own, refused for a model in `missing` or `toolless` as that
-provider refuses one, never taking a reply scripted for a run.
+(`model_tries`) is answered on its own, refused for a model in `missing`, `toolless` or
+`unthinking` as that provider refuses one, never taking a reply scripted for a run.
 
     fake = FakeProviders(keys={"sk-ant-good-key"})
     fake.reply("Hel", "lo")                               # one text block, two deltas
@@ -22,6 +22,7 @@ provider refuses one, never taking a reply scripted for a run.
     fake.requests                                        # each Messages request: (headers, body)
     fake.missing.add("gpt-6-lunar")                       # no such model for any key
     fake.toolless.add("deepseek-flash")                   # a model that takes no tools
+    fake.unthinking.add("gpt-4o")                         # refuses a chat's reasoning settings
     fake.tries                                           # each model tried: "<host> <model>"
 """
 
@@ -34,7 +35,12 @@ import httpx2
 
 from atlas.harness.model_tries import TRY_TOOL
 from tests.fakes.fake_openai import FakeOpenAI
-from tests.fakes.provider_model_lists import LISTS, no_such_model, takes_no_tools
+from tests.fakes.provider_model_lists import (
+    LISTS,
+    no_such_model,
+    refuses_thinking,
+    takes_no_tools,
+)
 
 
 @dataclass(frozen=True)
@@ -161,6 +167,8 @@ class FakeProviders(httpx2.AsyncBaseTransport):
     # Models no provider has, and models that take no tools.
     missing: set[str] = field(default_factory=set[str])
     toolless: set[str] = field(default_factory=set[str])
+    # Models that refuse a call asking for reasoning effort or thinking, as a chat's calls do.
+    unthinking: set[str] = field(default_factory=set[str])
     # What the provider answers a try of a model for another reason, by the model.
     refusals: dict[str, httpx2.Response] = field(default_factory=dict[str, httpx2.Response])
     tries: list[str] = field(default_factory=list[str])
@@ -238,6 +246,8 @@ class FakeProviders(httpx2.AsyncBaseTransport):
             return takes_no_tools(host, model)
         if model in self.refusals:
             return self.refusals[model]
+        if model in self.unthinking and _thinks(body):
+            return refuses_thinking(host)
         call = {"word": "ready"}
         if host == GOOGLE:
             said = {"functionCall": {"name": TRY_TOOL, "args": call}}
@@ -275,6 +285,14 @@ def _a_try(content: bytes) -> bool:
         for one in cast("list[dict[str, Any]]", each.get("functionDeclarations") or [each])
     ]
     return names == [TRY_TOOL]
+
+
+def _thinks(body: dict[str, Any]) -> bool:
+    """Whether the call asks for reasoning effort or thinking, in any provider's words."""
+    generation = cast("dict[str, Any]", body.get("generationConfig") or {})
+    return bool({"reasoning", "output_config", "thinking"} & body.keys()) or (
+        "thinkingConfig" in generation
+    )
 
 
 def _key(headers: httpx2.Headers) -> str:
