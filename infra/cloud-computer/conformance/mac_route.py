@@ -36,7 +36,8 @@ from cloud_computer.tunnel_frames import (
     decode,
     encode,
 )
-from run import ask, give_back_this_months_hours, wait_for_service
+from hours import give_back_this_months_hours
+from run import ask, wait_for_service
 from websockets.asyncio.client import ClientConnection, connect
 from websockets.exceptions import ConnectionClosed
 

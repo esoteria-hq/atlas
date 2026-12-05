@@ -12,7 +12,8 @@ import time
 from pathlib import Path
 from typing import Any
 
-from run import ask, give_back_this_months_hours, task_display, wait_for_service
+from hours import give_back_this_months_hours
+from run import ask, task_display, wait_for_service
 
 PYTHON = "/opt/cloud-computer/current/.venv/bin/python"
 CONTROL = "/run/cloud-computer-control/control.sock"
