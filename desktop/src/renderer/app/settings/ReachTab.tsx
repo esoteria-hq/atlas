@@ -46,8 +46,8 @@ export function ReachTab() {
           Connectors
         </Button>{" "}
         → the app → Manage. An action set to Always allow there goes without your rules, except a
-        send once Atlas has read an email, web page or file in that chat, or started the work
-        itself.
+        send in a routine, a Wake-up or a chat where Atlas has read what others wrote, such as an
+        email, a web page or a Slack message.
       </p>
     </SettingsFrame>
   );
