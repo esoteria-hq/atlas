@@ -117,7 +117,7 @@ def seen_logins(
     logins = cli_logins.opened(data)
     folders: list[tuple[int, str]] = []
     try:
-        bound_over = seen.folder if sandboxed and isinstance(seen, InHome) else None
+        bound_over = _home_bound_over(seen, sandboxed=sandboxed)
         cli_logins.prepare_home(logins, bound_over)
         if bound_over is not None:
             folders = cli_logins.home_folders(logins)
@@ -143,15 +143,21 @@ def seen_logins(
 
 def _coding_job_logins(data: Path, seen: InHome | OldFolders, *, sandboxed: bool) -> SeenLogins:
     environment = {"GIT_CONFIG_GLOBAL": os.devnull}
-    if not (sandboxed and isinstance(seen, InHome)):
+    if (bound_over := _home_bound_over(seen, sandboxed=sandboxed)) is None:
         return SeenLogins(environment=environment)
     logins = cli_logins.opened(data)
     try:
-        cli_logins.prepare_home(logins, seen.folder)
+        cli_logins.prepare_home(logins, bound_over)
         folders = cli_logins.coding_job_folders(logins)
     finally:
         os.close(logins)
     return SeenLogins(folders=folders, hidden=cli_logins.HOME_FOLDERS, environment=environment)
+
+
+def _home_bound_over(seen: InHome | OldFolders, *, sandboxed: bool) -> Path | None:
+    """The home folder a sandbox binds the kept home folders over, which alone may move the home
+    folder's own into them: a command run unsandboxed reaches past any binding."""
+    return seen.folder if sandboxed and isinstance(seen, InHome) else None
 
 
 def sandbox_arguments(

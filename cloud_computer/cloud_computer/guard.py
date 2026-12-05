@@ -71,32 +71,47 @@ def add_guard(app: FastAPI, service: Service, key_hash: str, recovery: Recovery)
         if route is None or request.method != route.method:
             return await call_next(request)
         body = Body(await request.body())
-        if service.activity.sleeping and route.asleep == "revoked":
-            return await held_revocation(request, service, recovery)
-        if route.asleep == "served":
-            return await _guard_request(service, route, body, request, call_next)
-        passive = route.passive == "always"
-        if route.passive == "unless_waking":
-            with suppress(ValueError, AttributeError):
-                passive = body.named().get("wake") is False
-        try:
-            if service.activity.sleeping:
-                raise SleepHeld
-            if passive:
-                return await _guard_request(service, route, body, request, call_next)
-            with service.activity.in_use():
-                return await _guard_request(service, route, body, request, call_next)
-        except SleepHeld:
-            return JSONResponse(
-                Refusal(
-                    error="The cloud computer is going to sleep; wake it before working."
-                ).model_dump(),
-                status_code=503,
-                headers={"Atlas-Machine-State": "sleeping"},
-            )
+        return await _while_awake(service, route, body, request, call_next, recovery)
 
 
-async def _guard_request(
+async def _while_awake(
+    service: Service,
+    route: Route,
+    body: Body,
+    request: Request,
+    call_next: Next,
+    recovery: Recovery,
+) -> Response:
+    if service.activity.sleeping and route.asleep == "revoked":
+        return await held_revocation(request, service, recovery)
+    if route.asleep == "served":
+        return await _under_its_lease(service, route, body, request, call_next)
+    try:
+        if service.activity.sleeping:
+            raise SleepHeld
+        if _leaves_idle(route, body):
+            return await _under_its_lease(service, route, body, request, call_next)
+        with service.activity.in_use():
+            return await _under_its_lease(service, route, body, request, call_next)
+    except SleepHeld:
+        return JSONResponse(
+            Refusal(
+                error="The cloud computer is going to sleep; wake it before working."
+            ).model_dump(),
+            status_code=503,
+            headers={"Atlas-Machine-State": "sleeping"},
+        )
+
+
+def _leaves_idle(route: Route, body: Body) -> bool:
+    if route.passive == "unless_waking":
+        with suppress(ValueError, AttributeError):
+            return body.named().get("wake") is False
+        return False
+    return route.passive == "always"
+
+
+async def _under_its_lease(
     service: Service, route: Route, body: Body, request: Request, call_next: Next
 ) -> Response:
     task_id: str | None = None
@@ -123,10 +138,10 @@ async def _guard_request(
     if route.writes_files:
         await service.refresh_file_holds()
     with holds.using(task_id) if holds is not None else nullcontext():
-        return await _guard_surface(service, route, body, request, call_next)
+        return await _on_its_browser(service, route, body, request, call_next)
 
 
-async def _guard_surface(
+async def _on_its_browser(
     service: Service, route: Route, body: Body, request: Request, call_next: Next
 ) -> Response:
     if route.surface == "none":
@@ -138,9 +153,7 @@ async def _guard_surface(
         return JSONResponse({"error": "Invalid request."}, status_code=422)
     if task_id is not None and (not isinstance(task_id, str) or not 0 < len(task_id) <= 128):
         return JSONResponse({"error": "Invalid task identity."}, status_code=422)
-    passive = route.passive == "always" or (
-        route.passive == "unless_waking" and named.get("wake") is False
-    )
+    passive = _leaves_idle(route, body)
     try:
         async with service.browsers.select(
             task_id,
@@ -156,7 +169,7 @@ async def _guard_surface(
                 owned.session_id = named["session_id"]
             if passive:
                 return await call_next(request)
-            response = await _taking_turns(
+            response = await _in_its_turn(
                 service,
                 route,
                 body,
@@ -230,7 +243,7 @@ async def _lands_on(service: Service, route: Route, body: Body) -> str:
     return service.browser.page_url
 
 
-async def _taking_turns(
+async def _in_its_turn(
     service: Service, route: Route, body: Body, request: Request, call_next: Next
 ) -> Response:
     if not route.takes_turn:
@@ -240,7 +253,7 @@ async def _taking_turns(
     try:
         asker = Asker.model_validate_json(body.raw)
     except ValidationError:
-        return await call_next(request)
+        return JSONResponse({"error": "Invalid request."}, status_code=422)
     service.workspaces.asked_in(asker.task_id, asker.folder)
     try:
         await service.turns.take(asker.session_id, asker.trigger)

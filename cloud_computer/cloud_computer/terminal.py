@@ -9,8 +9,9 @@ import shlex
 import signal
 from collections.abc import Callable
 from contextvars import ContextVar
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, Protocol, cast
+from typing import Annotated, Any, Protocol, cast
 
 from pydantic import AfterValidator, TypeAdapter
 
@@ -50,6 +51,7 @@ _TASK_FOLDER: TypeAdapter[str | None] = TypeAdapter(TaskFolder)
 _SECRETS: TypeAdapter[dict[str, str]] = TypeAdapter(
     Annotated[dict[str, str], AfterValidator(command_secrets.checked)]
 )
+_APPS_A_PERSON_LOGS_IN_FROM = frozenset({"terminal"})
 
 
 class Terminal(Protocol):
@@ -394,7 +396,7 @@ class LocalTerminal:
             command_id=command_id,
             command=command,
             timeout=3600,
-            cli_logins=app == "terminal",
+            cli_logins=app in _APPS_A_PERSON_LOGS_IN_FROM,
             folder=folder,
         )
         token = _GUI.set(display)
@@ -631,7 +633,7 @@ async def _serve_runner(socket: Path, terminal: LocalTerminal) -> None:
                         int(request["display"]),
                         app,
                         request.get("path"),
-                        _TASK_FOLDER.validate_python(request.get("folder")),
+                        _rechecked(request).folder,
                     )
                 ).model_dump()
             elif operation == "forget":
@@ -678,14 +680,15 @@ async def _serve_runner(socket: Path, terminal: LocalTerminal) -> None:
                 await terminal.stop(str(request["session_id"]), str(only) if only else None)
                 reply = {}
             else:
+                rechecked = _rechecked(request)
                 ran = await terminal.run(
                     str(request["session_id"]),
                     str(request["command"]),
                     int(request["time_limit"]),
                     request.get("task_id"),
                     cli_logins=request.get("cli_logins") is True,
-                    folder=_TASK_FOLDER.validate_python(request.get("folder")),
-                    secrets=_SECRETS.validate_python(request.get("secrets") or {}),
+                    folder=rechecked.folder,
+                    secrets=rechecked.secrets,
                     coding_job=request.get("coding_job") is True,
                 )
                 reply = ran.model_dump()
@@ -701,6 +704,22 @@ async def _serve_runner(socket: Path, terminal: LocalTerminal) -> None:
     os.chmod(socket, 0o660)
     async with server:
         await server.serve_forever()
+
+
+@dataclass(frozen=True)
+class _Rechecked:
+    folder: str | None
+    secrets: dict[str, str]
+
+
+def _rechecked(request: dict[str, Any]) -> _Rechecked:
+    """A request's task folder and secrets checked again by the runner: it binds the folder
+    writable, so it must stay in the home folder, and the service forwarding both runs as the
+    browser's user."""
+    return _Rechecked(
+        _TASK_FOLDER.validate_python(request.get("folder")),
+        _SECRETS.validate_python(request.get("secrets") or {}),
+    )
 
 
 async def _read(

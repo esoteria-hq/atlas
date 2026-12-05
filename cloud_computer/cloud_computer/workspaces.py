@@ -13,7 +13,7 @@ from pydantic import TypeAdapter, ValidationError
 
 from cloud_computer.contracts import FileDeleted, MovedIn, MoveList
 from cloud_computer.contracts_base import DOWNLOADS, HOME, TaskFolder, task_digest
-from cloud_computer.file_flags import NOFOLLOW
+from cloud_computer.file_flags import NOFOLLOW, OPENS_FOLDERS
 from cloud_computer.file_holds import FileHolds
 from cloud_computer.files import FileRefusal, Files, opened_folder
 from cloud_computer.moving_in import MovingIn
@@ -42,7 +42,7 @@ class Workspaces:
             folder = self._data / name
             folder.mkdir(exist_ok=True, mode=0o770)
             return folder
-        with self._made_below_tasks(task_id, name):
+        with self._made_below_tasks_without_links(task_id, name):
             return self.task_root(task_id) / name
 
     def task_root(self, task_id: str | None) -> Path:
@@ -62,7 +62,7 @@ class Workspaces:
         home = self.home()
         if task_folder == HOME:
             return home
-        self._made(PurePosixPath(task_folder).parts)
+        self._made_without_links(PurePosixPath(task_folder).parts)
         return home / task_folder
 
     def downloads(self) -> tuple[Path, str]:
@@ -150,14 +150,14 @@ class Workspaces:
         if task_id is None or task_folder is None or self._asked_in.get(task_id) == task_folder:
             return
         self._asked_in[task_id] = task_folder
-        if os.name == "nt":
+        if not OPENS_FOLDERS:
             root = self.task_root(task_id)
             root.mkdir(parents=True, exist_ok=True)
             staged = root / f"{FOLDER}.{os.getpid()}"
             staged.write_text(task_folder, encoding="utf-8")
             os.replace(staged, root / FOLDER)
             return
-        with self._made_below_tasks(task_id) as root:
+        with self._made_below_tasks_without_links(task_id) as root:
             partial = f"{FOLDER}.{os.getpid()}"
             with suppress(FileNotFoundError):
                 os.unlink(partial, dir_fd=root)
@@ -187,7 +187,7 @@ class Workspaces:
             return None
         digest = task_digest(task_id)
         if (moved := self._moved_tasks().get(digest)) is not None:
-            self._made((*PurePosixPath(moved).parts, DOWNLOADS))
+            self._made_without_links((*PurePosixPath(moved).parts, DOWNLOADS))
             work = self.home() / moved
             return work, work / DOWNLOADS
         work = self.task_root(task_id) / "work"
@@ -206,21 +206,22 @@ class Workspaces:
             self._files.clear()
         return self._moved
 
-    def _made(self, parts: tuple[str, ...]) -> None:
+    def _made_without_links(self, parts: tuple[str, ...]) -> None:
         named = "/".join(parts)
         refused = FileRefusal(f"~/{named} is a link, not a folder, so Atlas doesn't work there.")
         with opened_folder(self.home(), parts, refused, make=True):
             pass
 
     @contextmanager
-    def _made_below_tasks(self, task_id: str, *parts: str) -> Generator[int]:
+    def _made_below_tasks_without_links(self, task_id: str, *parts: str) -> Generator[int]:
         tasks = self._data / "tasks"
         tasks.mkdir(exist_ok=True, mode=0o770)
         digest = task_digest(task_id)
         refused = FileRefusal(
             "This task's folder is a link, not a folder, so Atlas doesn't work there."
         )
-        with opened_folder(tasks.resolve(), (digest, *parts), refused, make=True) as fd:
+        on_its_disk = tasks.resolve()
+        with opened_folder(on_its_disk, (digest, *parts), refused, make=True) as fd:
             yield fd
 
     def _legacy_folders(self, task_id: str | None) -> tuple[Path, Path]:
