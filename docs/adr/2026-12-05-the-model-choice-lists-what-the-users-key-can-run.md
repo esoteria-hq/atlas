@@ -78,3 +78,39 @@ can't call tools, failed at the user's first chat.
   free tier it counts as one of the day's requests.
 - The name rules for OpenAI and Gemini need a new family added when the provider ships one that
   can't call tools; until then the list offers it and Save refuses it plainly.
+
+## Amended 2026-12-05: Save's try decides before the name rules
+
+Neither OpenAI's nor Google's model list says whether a model calls tools.
+OpenAI's `/v1/models` gives `id`, `object`, `created`, `owned_by` and `shutdown_date`
+(developers.openai.com/api/reference/resources/models/methods/list). Gemini's `models.list`
+gives names, version, token limits, `supportedGenerationMethods`, sampling defaults and `thinking`
+(aistudio.google.com/api-reference/models), and a method name like `generateContent` says nothing
+of function calling. Both read 2026-12-05. So the name rules stayed the only signal before Save,
+and a family missing from them was offered every time, refused at every Save.
+
+- **Save keeps what its try found of the model itself** (`store.tried_models`: provider, model,
+  `runs`, `tried_at`, the latest try only). It ran a chat's call with a tool: `runs` 1. The
+  provider said the model can't: `runs` 0 (`model_tries.ModelCantRun`). That is a refusal naming
+  tools or function calling, or OpenAI's "not supported with the Responses API", which is how its
+  audio, search, transcription and realtime models answered a try live on 2026-12-05.
+- **Every other refusal is not kept**: the key, the account (OpenAI's "organization must be
+  verified"), Gemini's free tier, a busy provider, a chat's settings. Each of these belongs to
+  the key, the moment or Atlas's settings, so it says nothing about the model for later.
+- **The list reads the kept outcome first** for every provider. A model refused once is no
+  longer offered, and a model a name rule leaves out that ran is offered. A model never tried
+  falls back to the provider's own rule. "Another model…" still takes any name. Saving it tries
+  it again, and the latest try replaces the old one.
+
+Considered:
+
+- **Mark unverified models "untested" instead of hiding.** On a live OpenAI key on 2026-12-05,
+  all 53 models the name rules keep would carry the mark, so the mark tells the user nothing.
+- **Drop the name rules for the kept outcomes.** OpenAI's list had 100 models and 47 of them
+  can't run (images, speech, embeddings and more). Without the rules, each of those would have
+  to fail one Save before it left the list.
+- **Try each listed model when the list opens.** That is still one paid call per model on every
+  open (see Considered options above).
+
+The name rules still need a new family that can't run. Without one, the first Save of that
+family's model is refused, and from then on the model is out of that profile's list.
