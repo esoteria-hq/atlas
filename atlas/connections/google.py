@@ -425,17 +425,18 @@ class _Drive:
             raise ProviderError("not_found", refusal) from error
 
     async def readable(self, line: Line, file_id: str) -> FileItem:
-        """The file Drive shows Atlas, else the Doc, Sheet or Slides file its own app reads."""
+        """The file Drive shows Atlas, else the Doc, Sheet or Slides file its own app reads. An
+        account that granted all of Drive sees every file the user can open there, so a file Drive
+        doesn't show it is none of theirs."""
         http, file_id = line.http, google_documents.file_id(file_id)
         try:
             return await self.item(line, file_id)
         except ProviderError as error:
-            if error.kind != "not_found":
+            if error.kind != "not_found" or all_of_drive(line.scopes):
                 raise
         found = await line.call(lambda token: google_documents.item(http, token, file_id))
         if found is None:
-            refusal = _NOT_FOUND if all_of_drive(line.scopes) else _CANT_OPEN
-            raise ProviderError("not_found", refusal)
+            raise ProviderError("not_found", _CANT_OPEN)
         return found
 
     async def download(self, line: Line, file_id: str) -> bytes:
@@ -447,11 +448,8 @@ class _Drive:
         Doc or Slides file Drive doesn't show Atlas as its own app gives its words."""
         http, file_id = line.http, found.file_id
         if found.mime_type in (google_drive.GOOGLE_DOC, google_drive.GOOGLE_SLIDES):
-            try:
+            if not found.drive_hides:
                 return await self._exported(line, found)
-            except ProviderError as error:
-                if error.kind != "not_found":
-                    raise
             read = (
                 google_documents.doc_text
                 if found.mime_type == google_drive.GOOGLE_DOC

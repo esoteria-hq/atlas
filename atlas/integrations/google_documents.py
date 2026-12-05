@@ -48,7 +48,7 @@ async def item(http: httpx.AsyncClient, access_token: str, file_id: str) -> File
         properties = cast(Json, found.get("properties") or {})
         name = str(found.get("title") or properties.get("title") or "")
         link = f"https://docs.google.com/{app}/d/{file_id}/edit"
-        return FileItem(file_id, name, mime_type, "", "", link)
+        return FileItem(file_id, name, mime_type, "", "", link, drive_hides=True)
     return None
 
 
