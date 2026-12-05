@@ -1,9 +1,8 @@
-"""The authority a task carries, which the Task note (`task_context`) reads: how its work
-started (`origin`), the user's own directions, the routine they accepted, Atlas's standing purpose
-for work it starts itself, the paid quote they accepted (from the server's records only), the
-limits carried down from the original task or routine, and the change that started the run
-(evidence, never a request). A later check finishing a task the user asked for carries that
-task's authority, no more and no less."""
+"""The authority a task carries, which the Task note (`task_context`) reads: how its work started
+(`origin`), the user's own directions, the routine they accepted, Atlas's standing purpose for work
+it starts itself, the paid quote they accepted (from the server's records only), the limits carried
+down from the original task or routine, and the change that started the run (evidence, never a
+request)."""
 
 import json
 import sqlite3
@@ -49,8 +48,7 @@ _MANDATE = ("name", "instruction")
 
 @dataclass(frozen=True)
 class Authority:
-    """A task's authority. `request_context` is what the user's request was sent with (what was
-    on screen or in the chat), only for work the user asked for or a check continuing it."""
+    """A task's authority."""
 
     origin: Origin
     user_directions: list[task_directions.Direction]
@@ -83,8 +81,8 @@ def replaying(
     *,
     answers: Callable[[str, str], ToolOutcome],
 ) -> Generator[None]:
-    """Restore recorded trust for exactly one throwaway replay task. The caller must pass the
-    same recorded-answer callback to its Agent; the harness enforces its identity before turns."""
+    """Restore recorded trust for exactly one throwaway replay task. The caller must pass the same
+    recorded-answer callback to its Agent; the harness enforces its identity before turns."""
     if not callable(answers):
         raise ValueError("Replay authority requires recorded tool answers")
     replay = _Replay(database, task_id, authority, answers)
@@ -114,9 +112,7 @@ def assert_replay_answers(
 
 
 def of(database: sqlite3.Connection, task: tasks.Task) -> Authority:
-    """The authority of `task`'s work, read from its root (a Subagent works within its parent's).
-    A check continuing another task whose task is gone (its chat deleted) keeps the request its
-    routine recorded when it was scheduled."""
+    """The authority of `task`'s work, read from its root (a Subagent works within its parent's)."""
     replay = _replay.get()
     if (
         replay is not None
@@ -158,7 +154,6 @@ def _started(database: sqlite3.Connection, task: tasks.Task) -> WorkOrigin:
 
 
 def _own(database: sqlite3.Connection, root: tasks.Task, started: WorkOrigin) -> Authority:
-    """The authority of work that is no continuation of another task's."""
     if started.origin == "user_request":
         return Authority(
             origin="user_request",
@@ -198,8 +193,6 @@ def _own(database: sqlite3.Connection, root: tasks.Task, started: WorkOrigin) ->
 
 
 def _recorded(database: sqlite3.Connection, started: WorkOrigin) -> Authority:
-    """A continuation's original authority once its task is gone: the request its routine
-    recorded when Atlas scheduled it, or its Open item kept when that work first wrote it."""
     if started.routine_id is None and started.open_item_id is not None:
         kept = next_check_authority.of(database, started.open_item_id)
         item = open_items.get(database, started.open_item_id)
@@ -223,7 +216,6 @@ def _recorded(database: sqlite3.Connection, started: WorkOrigin) -> Authority:
 def _mandate(
     database: sqlite3.Connection, root: tasks.Task, routine_id: str | None
 ) -> JsonObject | None:
-    """The routine as the run was admitted with it, else as it stands."""
     card = execution_cards.find(database, root.id)
     definition: JsonObject = json.loads(card.definition_json) if card else {}
     if not definition and routine_id and (routine := routines.find(database, routine_id)):
@@ -236,8 +228,6 @@ _EMPTY: tuple[object, ...] = (None, "", {}, [])
 
 
 def _inherited(database: sqlite3.Connection, started: WorkOrigin) -> JsonObject | None:
-    """The limits an automatic routine, or an Open item's Next check, carries down from the work
-    that scheduled it or wrote the item; None for a routine the user made, or none."""
     if started.routine_id is None and started.open_item_id is not None:
         kept = next_check_authority.of(database, started.open_item_id)
         limits: object = kept.limits if kept else None
@@ -255,18 +245,12 @@ def _joined(original: JsonObject | None, own: JsonObject | None) -> JsonObject |
 
 
 def _started_by(database: sqlite3.Connection, root: tasks.Task) -> str | None:
-    """What started a run no routine mandate describes: the change a wake-up began with, else
-    the instruction a scheduled check began with (Atlas's own words, evidence of what it is for,
-    never a request)."""
     if root.trigger == "event":
         return _first_words(database, root)
     return root.instruction or None
 
 
 def _first_words(database: sqlite3.Connection, task: tasks.Task) -> str | None:
-    """What the task's first message was sent as (the request with what was on screen, or the
-    change that started a wake-up); for a routine's run, the change that started it alone, never
-    the rest of its first message (what earlier runs recorded)."""
     start = routines.start_of(database, task.id)
     if start is not None:
         return start.what_changed

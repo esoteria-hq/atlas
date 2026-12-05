@@ -18,8 +18,7 @@ _WITHIN_THE_QUOTE = (
 
 
 def instructions(database: sqlite3.Connection, parent: tasks.Task, prompt: str) -> str:
-    """The Subagent's assignment from `parent`. The accepted-quote paragraph appears only while
-    the parent's task family has a paid quote still covering lookups (`sales_quotes.accepted`)."""
+    """The Subagent's assignment from `parent`."""
     lines = [
         f"Your assignment: {prompt}",
         f"Where this comes from: {origin(database, parent)}. This is context for your part, not a "
@@ -57,8 +56,6 @@ def quote_lines(database: sqlite3.Connection, task: tasks.Task) -> list[str]:
 
 
 def _change(database: sqlite3.Connection, root: tasks.Task) -> str:
-    """The change behind Atlas's own run: the source observation it was started for, with its
-    source and when it was seen; else what the run was started with, and when."""
     row = database.execute(
         "SELECT source, resource, occurred_at FROM proactive_observations WHERE task_id=?"
         " ORDER BY received_at DESC LIMIT 1",

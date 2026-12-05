@@ -1,13 +1,6 @@
 """What became of each card the user decided, as the [Cards decided since the user's last message:
-…] line tells the model: the card's id and target, then how far it got, from what the engine
-decided became of it (`store.card_outcomes`). A send the provider
-accepted (with its receipt) is told apart from a change confirmed done (with what it made), so the
-model never takes an email handed to Gmail for one delivered; then the user's edits (each edited
-field with what it says now: its own words whole up to `WORDS_CHARS`, past it their start and the
-whole saved in the session's saved results; a card's files by their names), a dismissal, or why it
-failed or its outcome is unknown; a card Atlas withdrew says why, expired before the user answered
-it or cancelled by their new message (as `card_outcome` decided) apart from any other withdrawal.
-`what_went` is what a sent card carried, for the Task note."""
+…] line tells the model: the card's id and target, then how far it got, from what the engine decided
+became of it (`store.card_outcomes`)."""
 
 import json
 import logging
@@ -63,9 +56,7 @@ def outcome_lines(database: sqlite3.Connection, cards: list[Card]) -> list[str]:
 
 
 def outcome(card: Card, *, provider: str | None = None, ending: Ending | None = None) -> str:
-    """What became of a card, as the line tells the model. `provider` names who took a send (the
-    connection's provider, "Gmail" or "Slack"); without it the card's account stands in. `ending`
-    is why it closed other than at the user's plain no (`card_outcomes.endings`)."""
+    """What became of a card, as the line tells the model."""
     became = _became(card, provider, ending)
     target = _target(card)
     return f"card {card.id}, {card.summary}" + (f" to {target}" if target else "") + f": {became}"
@@ -112,7 +103,6 @@ def _why(card: Card) -> str:
 
 
 def _done(card: Card, provider: str | None) -> str:
-    """How far an approved card got: the provider accepted it, or it was confirmed done."""
     accepted = card.outcome.get("provider_accepted") if card.outcome else None
     if accepted or facts(card.kind).handed_on:
         done = f"{accepted or provider or card.account or 'the provider'} accepted it"
@@ -135,9 +125,6 @@ def _done(card: Card, provider: str | None) -> str:
 
 
 def _target(card: Card) -> str:
-    """Who or what the card reaches (`card_recipients`): its recipients, else the place it names
-    where that is (a Slack conversation in its workspace, a CRM record in its CRM), or else the
-    account it acts in."""
     reached = recipients(card.kind, card.payload, card.account)
     if reached:
         return ", ".join(reached)
@@ -192,7 +179,6 @@ def saved_in_its_session(card: Card) -> Save:
 
 
 def _edit(card: Card, field: str) -> str:
-    """One field the user edited, with what it says now; its own words quoted (`words`)."""
     value: object = card.payload[field]
     if field in WORDS_FIELDS and isinstance(value, str):
         told = words(card, field, saved_in_its_session(card))

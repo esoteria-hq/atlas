@@ -98,24 +98,8 @@ def _no_listener(_session_id: str, _title: str) -> None:
 
 
 class Agent:
-    """Runs the agent for one profile: every run's model calls go through `openai`.
-
-    Without a client (no key for the model's API on the server) each run ends with status
-    "error" saying so.
-    Each title a session gets goes to `on_title` (`atlas.harness.titles`). `providers`, `devices`,
-    `cloud_computer`, `web`, `blitz` and `transcriber` pass through to every run's tools untouched;
-    `after_run` is awaited with the session's id when each run ends, however it ends (the cloud
-    computer lets go of its browser). `turn_ended` is called with it right after the run's end is
-    kept on its task, with no await between, so a card settling later sees the turn over and
-    wakes the chat itself (`ApprovalDesk.turn_ended`). Titles run beside the runs as one-off
-    tasks (`one_offs`,
-    the engine's, else its own until `aclose`).
-    `tool_answers` is a Rerun's alone: every tool call is answered by it, and no tool runs.
-    Auto Review checks each run's calls that can change something, on the route each review
-    takes as it is made (`auto_review.reviewer`: the Claude subscription, the user's own key, else
-    the reviewer `reviewer_openai` reaches); with none of them the review fails, and so becomes a
-    card (`tools.tool_context.AutoReviewer`).
-    """
+    """Runs the agent for one profile: every run's model calls go through `openai`. Without a client
+    (no key for the model's API on the server) each run ends with status "error" saying so."""
 
     def __init__(
         self,
@@ -278,9 +262,9 @@ class Agent:
         drop_notes_holding(self._connection, MEMORY_CHANGED)
 
     def steer(self, task_id: str, text: str) -> Correction | None:
-        """Hand the run of `task_id` going in this engine `text` before its next model call, as
-        the user cutting in reaches a chat; None when it isn't running here or no longer takes
-        messages. Raises HandedOver once it ended waiting on the user's Hand back."""
+        """Hand the run of `task_id` going in this engine `text` before its next model call, as the
+        user cutting in reaches a chat; None when it isn't running here or no longer takes messages.
+        Raises HandedOver once it ended waiting on the user's Hand back."""
         control = self._controls.get(task_id)
         if control is None:
             return None
@@ -324,9 +308,8 @@ class Agent:
         surface: Surface | None = None,
         hidden: bool = False,
     ) -> tasks.Task:
-        """Store a run Atlas starts itself (a change it noticed, `from_atlas` in `run`) and its
-        new task, which task pickup runs later; nothing runs here. `surface` as `run`'s.
-        `hidden`: its words are for the model alone (a click on a chat card waking Atlas)."""
+        """Store a run Atlas starts itself (a change it noticed, `from_atlas` in `run`) and its new
+        task, which task pickup runs later; nothing runs here."""
         now, zone = self._clock(), rep_timezone()
         with transaction(self._connection):
             self._frozen(session_id, trigger, toolset, None, now, zone, surface, from_atlas=True)
@@ -375,11 +358,8 @@ class Agent:
         input_kind: task_directions.InputKind = "typed",
     ) -> Run:
         """Store authenticated instructions and admit durable work; resumption preserves steps and
-        narrowed children share root scope and cost tracking. `from_atlas`: `text` is Atlas's own
-        words on what started the run, stored marked so and recorded as no direction. `surface`: a
-        new session's prompt section when not its trigger's (a card's discussion reads Chat's).
-        `answer_authority`: the direction an `answer_text` records when not the words alone.
-        `input_kind`: typed or spoken, kept so speech never makes a typed yes (`typed_yes`)."""
+        narrowed children share root scope and cost tracking. `input_kind`: typed or spoken, kept so
+        speech never makes a typed yes (`typed_yes`)."""
         now, zone, control = self._clock(), rep_timezone(), RunControl()
         model = self._model_of(
             subagent_type or (resume_task.subagent_type if resume_task else None)
@@ -489,8 +469,6 @@ class Agent:
         answer_filter: Callable[[str], str] | None,
         model: str,
     ) -> AsyncGenerator[RunEvent]:
-        """The task's tool loop on `model` over the session's frozen prompt and the tools it may use
-        now (`frozen_prompt.on_the_line`), each message with its pictures (`sent_pictures`)."""
         task_authority.assert_replay_answers(self._connection, task.id, self._tool_answers)
         prompt, tools, catalog = pinned
         tools, run = frozen_prompt.on_the_line(tools, catalog, self._tool_context(task, control))
@@ -565,16 +543,11 @@ class Agent:
     def _not_started(
         self, task: tasks.Task, why: run_admission.NotStarted, message_id: int, control: RunControl
     ) -> Run:
-        """A run queued or failed instead of started: its ending alone. A failed one (the queue
-        full) is never run, so the pictures kept for it go."""
         if why == "full":
             self._first_pictures.pop(task.id, None)
         return Run(message_id, run_admission.told(why), control)
 
     def _replaced(self, task: tasks.Task, now: float) -> int:
-        """A new chat message's task, `task`, begins: the chat's messages still waiting to begin
-        stop (`run_admission.replaced`), the pictures kept for them going with their messages
-        for its run to send. Its message's id."""
         if task.trigger == "chat" and task.parent_id is None:
             for each in run_admission.replaced(self._connection, task, now=now):
                 if (kept := self._first_pictures.pop(each, None)) is not None:
@@ -588,9 +561,6 @@ class Agent:
         message_id: int,
         pictures: Sequence[Picture],
     ) -> tuple[int, Sequence[Picture]]:
-        """The message and pictures this run sends: those a resumed task was first sent with,
-        if it never ran with them; kept for the run that sends them, Task recovery's for a
-        Subagent or a run queued instead of started (`run_admission`), until it does."""
         if resumed is not None and resumed.id in self._first_pictures:
             message_id, pictures = self._first_pictures.pop(resumed.id)
         if pictures:
@@ -764,9 +734,6 @@ class Agent:
         )
 
     def _model_of(self, subagent_type: str | None) -> str:
-        """The model a run of `subagent_type` uses: its type's own, else the profile's. A type's
-        model on another API whose key isn't set runs on the profile's: the agent's own client
-        reaches only that model's API (the video types aren't offered without theirs)."""
         default = self._language_model.model
         model = subagent_models().get(subagent_type, default) if subagent_type else default
         api = api_of(model)
@@ -775,9 +742,6 @@ class Agent:
         return default
 
     def _transport_for(self, model: str) -> OpenAITransport:
-        """`model`'s transport: through its own API's client when the key file has its key,
-        else the client the agent was given (its API's, as `_model_of` chose; every model's, in
-        tests)."""
         if model not in self._transports:
             if api_of(model) is GEMINI:
                 key = secret(GEMINI.key_name)

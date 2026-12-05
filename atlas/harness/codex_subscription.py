@@ -89,8 +89,8 @@ def chosen(database: sqlite3.Connection | None) -> bool:
 
 
 def users_codex() -> Path | None:
-    """The user's own Codex program: `codex` on the engine's PATH, else where its installers put
-    it; None when it isn't installed. Atlas never bundles one."""
+    """The user's own Codex program: `codex` on the engine's PATH, else where its installers put it;
+    None when it isn't installed."""
     if found := shutil.which("codex"):
         return Path(found)
     places = (Path(place).expanduser() for place in INSTALL_PLACES)
@@ -98,8 +98,8 @@ def users_codex() -> Path | None:
 
 
 def work_folder() -> tempfile.TemporaryDirectory[str]:
-    """A fresh folder of the profile's for one Codex: the model entry it reads, and the empty
-    folder it works in. Gone once closed."""
+    """A fresh folder of the profile's for one Codex: the model entry it reads, and the empty folder
+    it works in. Gone once closed."""
     home = paths.codex_dir()
     home.mkdir(parents=True, exist_ok=True)
     return tempfile.TemporaryDirectory(prefix="session-", dir=home)

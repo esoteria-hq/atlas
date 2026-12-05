@@ -1,11 +1,5 @@
 """The gate before a consequential tool call: code, never a model
-(docs/adr/2026-10-23-no-model-checks-actions-cards-do.md). A call runs while its task still owns its
-run. What reaches people, spends or is protected waits on its own card by the rules the tools and
-the action decision's edit policy (`action_decision.edits`) hold; a card Atlas made for sales work
-(`stacked_sales_action`) runs without the user's click only for a CRM edit, a change in one of the
-user's apps that the app says needs no card, a correction to a campaign Atlas runs, the paused draft
-such a campaign makes as it launches, or an effect the server's records show the accepted quote
-covers."""
+(docs/adr/2026-10-23-no-model-checks-actions-cards-do.md)."""
 
 from typing import Any, cast
 

@@ -1,7 +1,6 @@
-"""The guide reminder: after a step's app calls succeed, the newest tool result tells the
-model, for each app whose connector guide the conversation hasn't opened, to load that guide
-before its next call of the app's tools. Recomputed from the history every step, so it comes
-again on later steps until the guide is loaded, and again after a compaction drops the load
+"""The guide reminder: after a step's app calls succeed, the newest tool result tells the model, for
+each app whose connector guide the conversation hasn't opened, to load that guide before its next
+call of the app's tools
 (docs/adr/2026-11-16-an-apps-tool-result-reminds-atlas-to-load-its-guide.md)."""
 
 import logging
@@ -28,9 +27,9 @@ type GuidesOf = Callable[[str, str], Mapping[str, str]]
 def after_step(
     connection: sqlite3.Connection, context: ToolContext, offered: frozenset[str]
 ) -> list[str]:
-    """The reminders the run's newest step calls for (`due`), the guides of its calls as the
-    tool lookup names them (`registry.call_guides`), each logged as it is
-    injected. None for a run not offered Skill, which can't load a guide."""
+    """The reminders the run's newest step calls for (`due`), the guides of its calls as the tool
+    lookup names them (`registry.call_guides`), each logged as it is injected. None for a run not
+    offered Skill, which can't load a guide."""
     if "Skill" not in offered:
         return []
     history = active_messages(connection, context.session_id)

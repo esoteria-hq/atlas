@@ -1,18 +1,6 @@
 """A run's turn on the user's own Claude subscription, whatever its kind: a chat, a Wake-up, a
 routine's run, the Coordinator, a Subagent
-(docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md). The
-Claude Agent SDK starts the user's own `claude` program on their own login, offered the run's own
-Atlas tools alone, and Claude runs the turn while Atlas decides every call it makes, each through
-the one tool path (`tool_step.run_tool`) as on a key. Each Claude session is fresh and is told the
-conversation so far from Atlas's record (`claude_history`), which stays the only history,
-compressed before a session as before a call: each step Claude takes is saved as an assistant
-message with its call before the call runs, then the call's result, and a call that ends or holds
-the turn (a question, a card, a park) ends Claude's session there.
-
-A message the user sends while Claude works is taken in once the step going finishes, and a fresh
-session carries on from it; a Stop ends the session at once. Once the quantum's steps are spent,
-Claude's session ends and the run makes the loop's closing call (`loop.wrap_up`): a checkpoint,
-a Check-in, or a Subagent's report at its limit."""
+(docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md)."""
 
 import asyncio
 import json
@@ -156,9 +144,7 @@ async def claude_turns(
 ) -> AsyncGenerator[RunEvent]:
     """The chat run's turn on Claude, the user's own `claude` program, ending with one
     MessageComplete: its answer, a call that ended or held the turn, a Stop, or what kept Claude
-    from finishing. Before each session the run takes in the user's messages waiting and writes
-    its Task note, as before a model call; `request` is the call the run would make next, whose
-    history Claude is told."""
+    from finishing."""
     early_wake.begin(run.connection, run.tool_context, offered)
     total = Usage()
     while True:
@@ -185,7 +171,6 @@ async def claude_turns(
 
 
 def _steps_left(run: "RunContext") -> int:
-    """The steps the run's quantum has left, as the loop's budget counts its calls."""
     task = run.tool_context.task
     spent = tasks.find(run.connection, task.id) if task else None
     return execution_policy().iterations - (spent.iterations if spent else 0)
@@ -367,8 +352,6 @@ class _Turn:
                 self._seen.add(block.id)
 
     async def _step(self, asked: _Asked) -> AsyncGenerator[RunEvent]:
-        """Save Claude's step with its call, then run the call as the loop does and answer Claude
-        with its result, unless the call ended the turn or something stopped it first."""
         run, call = self._run, asked.call
         task = run.tool_context.task
         if not self._save(stored.Message("assistant", self._words, tool_calls=[call])):
@@ -410,9 +393,6 @@ class _Turn:
             yield event
 
     def _after(self, asked: _Asked, done: ToolComplete | None, before: str) -> list[RunEvent]:
-        """What follows a call that ran: the turn's end when the run was stopped, its task stalled
-        or the call parked; a fresh session when the user's message waits; the turn's end when
-        the call ended or held it; otherwise its result goes back to Claude."""
         run, task = self._run, self._run.tool_context.task
         current = tasks.find(run.connection, task.id) if task else None
         if run.control.stop_requested:
@@ -441,8 +421,6 @@ class _Turn:
         return []
 
     def _finished(self, result: ResultMessage | None) -> list[RunEvent]:
-        """Claude ended its turn: its last words saved as its answer; a fresh session instead when
-        the user's message waits; what went wrong when Claude's turn failed."""
         words, to_type = self._delivered(self._words)
         self._words = ""
         if words.strip() and not self._save(stored.Message("assistant", words)):
@@ -470,9 +448,6 @@ class _Turn:
         return [self._end(answered)]
 
     def _delivered(self, words: str) -> tuple[str, bool | None]:
-        """Claude's last words as the user is shown them, as the loop delivers a reply: a Compose
-        press's without its opening line saying what kind of answer it is (whether they are
-        text to type), then through the surface's filter."""
         to_type = None
         if self._run.tool_context.run.in_compose:
             kind, words = declared_kind(words)
@@ -481,8 +456,6 @@ class _Turn:
         return (filtered(words) if filtered else words), to_type
 
     def _save(self, message: stored.Message) -> bool:
-        """Save Claude's step as the run's reply, with the usage of the calls that wrote it;
-        False, saving nothing, once the run no longer owns its task."""
         run, task = self._run, self._run.tool_context.task
         message = replace(
             stopped_calls.kept(run, message),
@@ -506,7 +479,6 @@ class _Turn:
         return True
 
     def _record_left(self) -> None:
-        """Record the usage of Claude's calls no saved step took (a refused tool's)."""
         for key in [key for key in self._usage if key not in self._recorded]:
             self._record(self._usage[key], None)
             self._recorded.add(key)
@@ -525,7 +497,6 @@ class _Turn:
         self.total += usage
 
     def _result(self, call: ToolCall) -> str:
-        """The call's result as the run saved it, wrapped as the model reads every result."""
         for kept in reversed(active_history(self._run.connection, self._run.session_id)):
             message = kept.message
             if message.role == "tool" and message.tool_call_id == call.call_id:
@@ -549,10 +520,6 @@ class _Turn:
         return SoFar(self._model, text=self._words)
 
     def _options(self, instructions: Path) -> ClaudeAgentOptions:
-        """The user's own Claude Code with Atlas's tools alone: none of its own, none of the
-        user's settings, connectors or MCP servers, any other tool refused, nothing kept of the
-        session, and none of the engine's keys in its environment, an Anthropic key included
-        that would bill the call to an account instead of the plan."""
         tools = [
             SdkMcpTool(
                 name=str(tool["name"]),
@@ -619,8 +586,6 @@ def _function_tools(tools: object) -> list[JsonObject]:
 
 
 def _schema(parameters: object) -> dict[str, Any]:
-    """A tool's parameters as a JSON Schema object the SDK passes on whole: one with no
-    `properties` would be read as a map of parameter names to types."""
     schema = cast(dict[str, Any], parameters) if isinstance(parameters, dict) else {}
     return {"type": "object", **schema, "properties": schema.get("properties", {})}
 

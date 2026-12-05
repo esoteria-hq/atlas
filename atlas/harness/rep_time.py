@@ -40,14 +40,11 @@ def api_content(
     calendar_zone: ZoneInfo | None = None,
 ) -> str:
     """The user's text as sent to the model: then a blank line, the [Now: …] line (with the time on
-    the user's calendar when it is set to another zone: `beside_calendar`) and, when there are
-    any, a [Connected when sent: …] line naming each connected account (`address (Provider)`,
-    `address (Slack, Workspace)`, with `needs reconnecting` when it does) and a [Cards decided
-    since the user's last message: …] line saying what became of each (`approval_outcomes`).
-
-    Saved as the message's `api_content`, so every later run resends what was true when it was
-    sent.
-    """
+    the user's calendar when it is set to another zone: `beside_calendar`) and, when there are any,
+    a [Connected when sent: …] line naming each connected account (`address (Provider)`, `address
+    (Slack, Workspace)`, with `needs reconnecting` when it does) and a [Cards decided since the
+    user's last message: …] line saying what became of each (`approval_outcomes`). Saved as the
+    message's `api_content`, so every later run resends what was true when it was sent."""
     lines = [
         f"{text}\n\n[Now: {on_rep_clock(now, zone)}{beside_calendar(now, zone, calendar_zone)}]"
     ]
@@ -115,8 +112,6 @@ def connected_label(connection: Connection) -> str:
 
 
 def _on_rep_clock(moment: datetime, zone: ZoneInfo | None) -> tuple[datetime, str]:
-    """The moment in the rep's zone, and the zone named as Hermes does: IANA name,
-    abbreviation and UTC offset. UTC, said to be a stand-in, while the zone is unknown."""
     if zone is None:
         return moment.astimezone(UTC), _UNKNOWN_ZONE
     local = moment.astimezone(zone)

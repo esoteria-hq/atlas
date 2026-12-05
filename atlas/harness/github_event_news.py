@@ -1,8 +1,5 @@
 """News from GitHub of a coding job's pull request, worded for the model: CI failing there (the
-failing check, its summary and link), a review, or a comment, each with who wrote it. Taken once
-(`store.github_events`), on the newest tool result while the run works or in the Task note of the
-run woken to hear it, as a coding job's end is (`coding_job_news`). A reviewer's or commenter's
-words are theirs, evidence and never the user's request."""
+failing check, its summary and link), a review, or a comment, each with who wrote it."""
 
 import sqlite3
 
@@ -21,6 +18,5 @@ WOKEN = (
 
 
 def take(connection: sqlite3.Connection, task_id: str) -> list[str]:
-    """Each line of GitHub news the task's run hasn't been told, now counted as told. In the
-    transaction that writes them into the conversation."""
+    """Each line of GitHub news the task's run hasn't been told, now counted as told."""
     return github_events.take_news(connection, task_id)

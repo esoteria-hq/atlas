@@ -16,8 +16,7 @@ type Billing = Literal["uncached", "cached", "cache_write", "output"]
 
 @dataclass(frozen=True)
 class PeakHours:
-    """When a price's listed rates apply: these UTC hours, [start, end), Monday to Friday. A call
-    sent at any other time is billed at `off_peak` × every rate."""
+    """When a price's listed rates apply: these UTC hours, [start, end), Monday to Friday."""
 
     hours: tuple[tuple[int, int], ...]
     off_peak: Decimal
@@ -32,13 +31,7 @@ class PeakHours:
 
 @dataclass(frozen=True)
 class Price:
-    """A model's list price in USD per 1M tokens.
-
-    A request sending more than `long_context_above` input tokens (cached and cache-write
-    included) is billed whole at the long-context step: every input rate × `long_context_input`
-    and the output rate × `long_context_output`. With `peak`, the rates are the peak ones and a
-    call sent off-peak is billed at their off-peak share.
-    """
+    """A model's list price in USD per 1M tokens."""
 
     input: Decimal
     cached: Decimal
@@ -59,9 +52,9 @@ class Price:
         reasoning_tokens: int,
         at: datetime | None = None,
     ) -> Usage:
-        """One call's usage, priced at the rates in force when it was sent, `at`; without a
-        time, at the listed (peak) rates, which an estimate made before a call uses so it never
-        falls short. `input_tokens` excludes the cached and cache-write ones."""
+        """One call's usage, priced at the rates in force when it was sent, `at`; without a time, at
+        the listed (peak) rates, which an estimate made before a call uses so it never falls short.
+        `input_tokens` excludes the cached and cache-write ones."""
         usage = Usage(
             input_tokens=input_tokens,
             cached_tokens=cached_tokens,
@@ -74,8 +67,7 @@ class Price:
         return replace(usage, cost_usd=float(cost / _TOKENS_PER_RATE))
 
     def parts(self, usage: Usage) -> dict[Billing, float]:
-        """What `usage` cost in USD for each kind of token billed; together, `bill`'s cost. A
-        price with peak hours splits the cost billed in the listed rates' proportions."""
+        """What `usage` cost in USD for each kind of token billed; together, `bill`'s cost."""
         costs: dict[Billing, Decimal] = self._costs(usage)
         listed = sum(costs.values(), Decimal(0))
         if self.peak and listed:
@@ -84,7 +76,6 @@ class Price:
         return {kind: float(cost / _TOKENS_PER_RATE) for kind, cost in costs.items()}
 
     def _costs(self, usage: Usage) -> dict[Billing, Decimal]:
-        """Each kind of token's cost in USD per `_TOKENS_PER_RATE`, at the call's step."""
         input_step, output_step = self._steps(
             usage.input_tokens + usage.cached_tokens + usage.cache_write_tokens
         )

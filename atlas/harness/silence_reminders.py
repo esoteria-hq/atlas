@@ -1,8 +1,6 @@
-"""The two silence reminders, for a chat turn the user opened: one when the turn began with
-tool calls and no text SendToUser (its start-of-turn acknowledgement reminder), one after several
-tool calls with no SendToUser (its send-to-user silence reminder). Either goes once, as news on the
-newest tool result, and the calls are counted again from it. Helpers, runs nobody watches, hidden
-wakes and a turn after a turn-ending send get neither
+"""The two silence reminders, for a chat turn the user opened: one when the turn began with tool
+calls and no text SendToUser (its start-of-turn acknowledgement reminder), one after several tool
+calls with no SendToUser (its send-to-user silence reminder)
 (docs/adr/2026-11-04-a-silent-turn-is-reminded-to-send.md)."""
 
 import json
@@ -82,11 +80,7 @@ def after_step(connection: sqlite3.Connection, session_id: str, *, delegates: bo
 
 
 def due(history: Sequence[Message], *, delegates: bool) -> str:
-    """The reminder the next call's newest tool result carries, or "" for none. `history` is the
-    session's active messages with their notes; `delegates` says the run can start a Subagent.
-    The turn is read back to its opening: the user's own message opens one the reminders cover;
-    a hidden or Atlas-written message, a summary, a turn-ending send or a reply with no calls
-    before any user message means a turn nobody opened, which they don't."""
+    """The reminder the next call's newest tool result carries, or "" for none."""
     calls, counting, acknowledged = 0, True, False
     for message in reversed(history):
         if message.role == "user":
@@ -118,7 +112,6 @@ def due(history: Sequence[Message], *, delegates: bool) -> str:
 
 
 def _acknowledges(name: str, arguments: str) -> bool:
-    """A text SendToUser, or a reaction: what counts as the turn's acknowledgement."""
     if name == REACT_TO_MESSAGE:
         return True
     if name != SEND_TO_USER:

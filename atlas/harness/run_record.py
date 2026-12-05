@@ -66,8 +66,6 @@ def _begun(
 
 
 def _memory_text(path: Path) -> str | None:
-    """A memory file as the run found it, bytes that aren't text shown as U+FFFD; None when it isn't
-    there or can't be opened, which the run itself survives (memory's own reader refuses it)."""
     try:
         return path.read_bytes().decode(errors="replace")
     except OSError:
@@ -98,8 +96,6 @@ def ended(
 
 
 def _subagent_ended(database: sqlite3.Connection, task_id: str) -> None:
-    """One engine.log line when a Subagent's work ends, beside the line its start wrote
-    (`delegation`), so a developer can follow dispatch in the log."""
     task = tasks.find(database, task_id)
     if task is None or task.parent_id is None or not tasks.terminal(task):
         return
@@ -160,7 +156,6 @@ def settle_interrupted(database: sqlite3.Connection, *, now: float) -> None:
 
 
 def _flagged(database: sqlite3.Connection, run_id: str, *, now: float) -> None:
-    """The ended run's marks from its Trace (`run_marks.flag`) and its outcome for the user."""
     ended_run = runs.find(database, run_id)
     if ended_run is not None:
         run_marks.flag(database, ended_run, now=now)
@@ -168,8 +163,6 @@ def _flagged(database: sqlite3.Connection, run_id: str, *, now: float) -> None:
 
 
 def _recorded_usage(database: sqlite3.Connection, run_id: str) -> Usage:
-    """What the run's recorded model calls used, its side calls among them; a paid call that
-    isn't a model's (a picture) is left out, as a run that ended well leaves it out of its line."""
     return sum(
         (
             call.usage
@@ -185,7 +178,6 @@ _LOGGED = "Logged with its run "
 
 
 def _logged(running: runs.Running, failure: BaseException) -> None:
-    """The crash's traceback, once, as an ERROR stamped with its run and session."""
     token = runs.current.set(running)
     try:
         logger.error("run %s crashed", running.id, exc_info=failure)
@@ -201,7 +193,6 @@ def logged_with_its_run(failure: BaseException) -> bool:
 
 
 def _concluded(database: sqlite3.Connection, run_id: str, *, now: float) -> None:
-    """Keep how a run Atlas started itself came out for the user, however it ended."""
     ended_run = runs.find(database, run_id)
     outcome = run_outcomes.decided(database, ended_run, now=now) if ended_run else None
     if outcome is not None:

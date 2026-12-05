@@ -1,8 +1,6 @@
 """The prompt of a Compose press: v2's shared rules, the sections that hold in any run
-(`chat_sections`), with Compose's own short surface text, then its per-session blocks as the
-chat's prompt has them (`chat_instructions`). A press asks for one thing and gets one result,
-its final reply, which the capsule shows directly; it reads no SOUL.md and has no SendToUser turn
-rules (.scratch/atlas-harness-v2/spec.md, Other runs)."""
+(`chat_sections`), with Compose's own short surface text, then its per-session blocks as the chat's
+prompt has them (`chat_instructions`)."""
 
 import re
 from collections.abc import Collection, Sequence
@@ -121,7 +119,6 @@ _SHELL_ON_THEIR_COMPUTER = (
 
 
 def _for_compose(section: str) -> str:
-    """A chat section with its chat-only words said for a Compose press (`_IN_COMPOSE`)."""
     for chat_words, compose_words in _IN_COMPOSE:
         section = section.replace(chat_words, compose_words)
     return section

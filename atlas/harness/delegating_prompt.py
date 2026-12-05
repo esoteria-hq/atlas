@@ -1,9 +1,6 @@
-"""The "Delegating and multitasking" section
-(docs/specs/2026-11-01-subagents.md): Atlas coordinates, handing anything past a quick lookup to a
-Subagent, in every run but Compose, whose answer goes into the app in front within one Press. The
-one copy of these rules: the chat's v2 prompt, the main instructions and every background run read
-them from here, each line worded for who is there (a chat's user, or nobody) and given only with
-the tools it names (issue 59)."""
+"""The "Delegating and multitasking" section (docs/specs/2026-11-01-subagents.md): Atlas
+coordinates, handing anything past a quick lookup to a Subagent, in every run but Compose, whose
+answer goes into the app in front within one Press."""
 
 from collections.abc import Collection
 
@@ -88,8 +85,6 @@ def _diagnosing(chat: bool) -> str:
 
 
 def _stopping(names: Collection[str]) -> str:
-    """The stop rule, for a chat: StopSubagent is looked up when it isn't among the run's
-    direct tools, and background commands are stopped only with AwaitShell."""
     shells = (
         "Then stop background Shell commands you started for that work with AwaitShell, by "
         "their shell_id, retry"
@@ -183,11 +178,8 @@ _THE_SCREEN = (
 
 
 def _hands_over(names: Collection[str]) -> str:
-    """What the chat does on a computerUse report and the steps only the user can do, and
-    dispatching the Subagent again after a hand-back: the chat, not its helper, hands the user the
-    screen, last in the sign-in order (`tools/sign_in_order.py`;
-    docs/adr/2026-11-19-the-chat-hands-the-user-the-screen.md).
-    A tool is named only where the run has it."""
+    """The chat, not its helper, hands the user the screen
+    (docs/adr/2026-11-19-the-chat-hands-the-user-the-screen.md)."""
     vault = " (FillVaultLogin)" if "FillVaultLogin" in names else ""
     return (
         "- When a computerUse Subagent returns, read its report before acting. If it stopped "
@@ -252,11 +244,7 @@ def delegating(
     videos: bool = True,
 ) -> str:
     """The section for a run offered `Task`, a chat's (`chat`) or a background run's, under
-    `heading`; "" for a run without it. Compose is never given it. A line naming a tool comes
-    only with it, and the lines on looking at the Screen and handing it to the user only for a
-    `kind` that doesn't drive it;
-    `videos` says whether the video line belongs here (the chat's v2 prompt has its own, in Where
-    you work)."""
+    `heading`; "" for a run without it."""
     if "Task" not in names:
         return ""
     sends = "SendToUser" in names

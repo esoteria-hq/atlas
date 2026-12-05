@@ -1,20 +1,5 @@
 """Hermes's tool-call loop guardrails (`agent/tool_guardrails.py`, commit 517b5e1), kept per Task
-since its latest direction (docs/adr/2026-10-14-long-tasks-are-guarded-as-hermes-guards-them.md).
-
-A repeat gets a note appended to its result (from the 2nd identical result or failure; at the 3rd
-failure of one tool; at the 3rd lap of a repeating cycle). Past the limits the call is refused
-without running, and calling a refused call again pauses the Task as stalled (a sealed run,
-which no one can Continue, ends failed instead: `task_endings.finished`). Hermes refuses only
-in unattended runs; Atlas refuses in every run. Hermes lets a working change reset only the
-failure counts; Atlas lets it reset the same-result counts too, so a reread after real work is a
-new look. The counts are stored with the Task, so they carry
-across execution quanta and restarts, and a new direction (a rep message, a Correction, Continue,
-a parent's direction to a Subagent) starts them afresh. Each run makes at most
-`web_searches_per_run` web searches (Hermes's `loop_web_search_cap`): a search past it is
-refused, never pausing the Task, and the run's next call answers from what it found
-(`searched_out`, the "searched" closing call), as Hermes ends the turn there. Failed navigation
-has a two-attempt ceiling; another successful navigation is a read, not a reset for that failure.
-"""
+since its latest direction (docs/adr/2026-10-14-long-tasks-are-guarded-as-hermes-guards-them.md)."""
 
 import hashlib
 import json
@@ -46,8 +31,6 @@ _NAVIGATION_FAILURE_LIMIT = 2
 
 
 def _stagnation_inputs() -> frozenset[str]:
-    """The page inputs whose unchanged page counts towards the browser's stagnation guard: not
-    a navigation, which reads a page afresh."""
     return page_inputs() - {"OpenUrl", "GoBack", "MoveInHistory"}
 
 
@@ -205,7 +188,6 @@ class _Counts:
         return None
 
     def _after(self, key: tuple[str, str], observation: Observation) -> str:
-        """Hermes's after_call and observe_call: count the call and say what it repeats."""
         name, policy = observation.name, self.policy
         if observation.result.startswith("download:"):
             if (
@@ -299,8 +281,6 @@ class _Counts:
         return ""
 
     def _laps(self, period: int) -> int:
-        """How many trailing laps of `period` calls repeat the last one exactly (Hermes's
-        `_detect_identical_cycle`; period 1 is its identical-call streak)."""
         history = self.history
         if len(history) < period:
             return 0
@@ -416,7 +396,6 @@ class LoopGuard:
 
 
 def _covered(covers: Covers, key: tuple[str, str]) -> tuple[Covers, str, str]:
-    """What a refusal sets aside: these arguments of the tool, or the whole tool."""
     name, signature = key
     return covers, name, signature if covers == "call" else ""
 
@@ -426,7 +405,6 @@ def _say(code: str, tool: str, count: int, **more: object) -> str:
 
 
 def _recovery_hint(tool: str, count: int) -> str:
-    """Hermes's `_tool_failure_recovery_hint`."""
     common = (
         f"{tool} has failed {count} times on this task. This looks like a loop. Do not switch to "
         "text-only replies; keep using tools, but diagnose before retrying. First inspect the "
@@ -451,14 +429,11 @@ def _ordinal(count: int) -> str:
 
 
 def _asked(arguments: str) -> Mapping[str, Any]:
-    """A call's arguments as an object; {} when the model sent none."""
     parsed = _parsed(arguments)
     return cast(dict[str, Any], parsed) if isinstance(parsed, dict) else {}
 
 
 def _signature(arguments: str) -> str:
-    """Hermes's canonical-arguments hash; arguments that aren't a JSON object are hashed as sent,
-    so two different garbled calls never count as the same one."""
     parsed = _parsed(arguments)
     return _hash(cast(dict[str, Any], parsed) if isinstance(parsed, dict) else arguments)
 
@@ -471,7 +446,6 @@ def _parsed(text: str) -> object:
 
 
 def _hash(value: object) -> str:
-    """Hermes's canonical JSON hash; surrogatepass keeps unpaired surrogates from web pages."""
     canonical = json.dumps(
         value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=str
     )

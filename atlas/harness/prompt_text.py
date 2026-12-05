@@ -1,14 +1,8 @@
-"""The main instructions' fixed texts: how they write, each section's words (split where a
-section names a tool the session may not have) and each surface's own section.
+"""The main instructions' fixed texts: how they write, each section's words (split where a section
+names a tool the session may not have) and each surface's own section.
 
-The words are the reviewed design's (`.scratch/instructions-rewrite/design/part1.json`), rewritten
-from Hermes's texts (`agent/prompt_builder.py`, commit 517b5e1; see THIRD_PARTY_NOTICES.md), with
-the identity, rules, money, initiative and wake-up parts of system prompt v1 merged in
-(`.scratch/system-prompt-v1-port/spec.md`, which says where each keeps today's wording).
-Sessions freeze the prompt built from them; the version stored with each session is their
-fingerprint (`prompt_fingerprint`), so a frozen prompt is built again at its next run when these
-words change, never mid-action.
-"""
+Rewritten from Hermes's texts (`agent/prompt_builder.py`, commit 517b5e1); see
+THIRD_PARTY_NOTICES.md."""
 
 from atlas.harness import chat_sections as v2
 from atlas.harness.prompt_sentences import (

@@ -1,8 +1,6 @@
 """Whether the user's own Claude Code is signed in to a Claude plan, asked as Settings › Model
 chooses their Claude subscription: the smallest real turn on it (no tools, a one-word answer, the
-smallest model) read for the sign-in it ran on. Atlas never reads Claude Code's login, only what
-the turn says of it: signed out, it answers `authentication_failed` while its init still reports
-`apiKeySource: none`; on an API key the init names the key's source
+smallest model) read for the sign-in it ran on
 (docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md)."""
 
 import asyncio

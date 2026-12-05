@@ -1,20 +1,10 @@
 """A run's turn on the user's own ChatGPT subscription, whatever its kind: a chat, a Wake-up, a
 routine's run, the Coordinator, a Subagent
 (docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-chatgpt-subscription.md): the
-user's own Codex, started as `codex app-server` with every tool of its own off
-(`codex_program`), is offered Atlas's tools alone, as dynamic tools, and runs the turn while Atlas
-decides every call it makes: Codex asks Atlas to run each one (`item/tool/call`) and waits, and the
-call goes through the one tool path (`tool_step.run_tool`) as on a key. Each Codex thread is fresh
-and is told the chat so far from Atlas's record (`claude_history.first_message`), which stays the
-only history: each step is saved as an assistant message with its call before the call runs, then
-the call's result, and a call that ends or holds the turn (a question, a card, a park) interrupts
-Codex's turn there. Every approval Codex asks for is declined, and a tool of Codex's own starting
-anyway ends the turn.
-
-A message the user sends while Codex works is taken in once the step going finishes, and a fresh
-thread carries on from it; a Stop ends Codex at once. Once the quantum's steps are spent, Codex's
-turn ends and the run makes the loop's closing call (`loop.wrap_up`): a checkpoint, a Check-in, or
-a Subagent's report at its limit."""
+user's own Codex, started as `codex app-server` with every tool of its own off (`codex_program`), is
+offered Atlas's tools alone, as dynamic tools, and runs the turn while Atlas decides every call it
+makes: Codex asks Atlas to run each one (`item/tool/call`) and waits, and the call goes through the
+one tool path (`tool_step.run_tool`) as on a key."""
 
 import json
 import logging
@@ -108,11 +98,9 @@ def refused_words(account: codex_program.Account) -> str | None:
 async def codex_turns(
     run: "RunContext", offered: frozenset[str], request: Callable[[], ModelRequest], codex: Path
 ) -> AsyncGenerator[RunEvent]:
-    """The run's turn on Codex, the user's own `codex` program, ending with one MessageComplete:
-    its answer, a call that ended or held the turn, a Stop, what kept Codex from finishing, or the
-    loop's closing call once the quantum's steps are spent. Before each thread the run compresses
-    its history when due, takes in the user's messages waiting and writes its Task note, as before
-    a model call; `request` is the call the run would make next, whose history Codex is told."""
+    """The run's turn on Codex, the user's own `codex` program, ending with one MessageComplete: its
+    answer, a call that ended or held the turn, a Stop, what kept Codex from finishing, or the
+    loop's closing call once the quantum's steps are spent."""
     early_wake.begin(run.connection, run.tool_context, offered)
     total = Usage()
     while True:
@@ -139,7 +127,6 @@ async def codex_turns(
 
 
 def _steps_left(run: "RunContext") -> int:
-    """The steps the run's quantum has left, as the loop's budget counts its calls."""
     task = run.tool_context.task
     spent = tasks.find(run.connection, task.id) if task else None
     return execution_policy().iterations - (spent.iterations if spent else 0)
@@ -211,7 +198,6 @@ class _Turn:
             yield ending
 
     def _refused(self, codex: codex_program.Opened) -> MessageComplete | None:
-        """The turn's end before it starts when Codex isn't signed in with ChatGPT."""
         if (words := refused_words(codex.account)) is None:
             return None
         logger.warning("Codex isn't signed in with ChatGPT: %s", codex.account)
@@ -299,8 +285,6 @@ class _Turn:
                 pass
 
     async def _decline(self, method: str, asked: object) -> None:
-        """Decline an approval Codex asks for, in its answer's own words; refuse anything else it
-        asks of Atlas (a question of its own, a sign-in refresh)."""
         assert self._connection is not None
         logger.warning("declined Codex's %s", method)
         if (declined := codex_program.DECLINE.get(method)) is not None:
@@ -309,8 +293,6 @@ class _Turn:
             await self._connection.refuse(asked, codex_program.DECLINED)
 
     async def _call(self, asked: object, params: JsonObject) -> AsyncGenerator[RunEvent]:
-        """Run the call Codex asked for as the loop does, unless it isn't one of Atlas's tools,
-        and answer Codex with its result, unless the call ended the turn."""
         assert self._connection is not None
         name = str(params.get("tool") or "")
         if name not in self._names or params.get("namespace"):
@@ -326,8 +308,6 @@ class _Turn:
             await self._connection.answer(asked, _answer(self._result(call), success=True))
 
     async def _step(self, call: ToolCall) -> AsyncGenerator[RunEvent]:
-        """Save Codex's step with its call, then run the call as the loop does, unless something
-        stopped it first. The turn has ended after it unless the result goes back to Codex."""
         run = self._run
         task = run.tool_context.task
         if _steps_left(run) <= 0:
@@ -372,9 +352,6 @@ class _Turn:
             yield event
 
     def _after(self, call: ToolCall, done: ToolComplete | None, before: str) -> list[RunEvent]:
-        """What follows a call that ran: the turn's end when the run was stopped, its task stalled
-        or the call parked; a fresh thread when the user's message waits; the turn's end when the
-        call ended or held it; otherwise nothing, and its result goes back to Codex."""
         run, task = self._run, self._run.tool_context.task
         current = tasks.find(run.connection, task.id) if task else None
         if run.control.stop_requested:
@@ -402,8 +379,6 @@ class _Turn:
         return []
 
     def _finished(self, turn: JsonObject) -> list[RunEvent]:
-        """Codex ended its turn: its last words saved as its answer; a fresh thread instead when
-        the user's message waits; what went wrong when Codex's turn failed."""
         words, to_type = self._delivered(self._words)
         self._words = ""
         if words.strip() and not self._save(stored.Message("assistant", words)):
@@ -428,9 +403,6 @@ class _Turn:
         return [self._end(answered)]
 
     def _delivered(self, words: str) -> tuple[str, bool | None]:
-        """Codex's last words as the user is shown them, as the loop delivers a reply: a Compose
-        press's without its opening line saying what kind of answer it is (whether they are text
-        to type), then through the surface's filter."""
         to_type = None
         if self._run.tool_context.run.in_compose:
             kind, words = declared_kind(words)
@@ -439,8 +411,6 @@ class _Turn:
         return (filtered(words) if filtered else words), to_type
 
     def _save(self, message: stored.Message) -> bool:
-        """Save Codex's step as the run's reply, with the usage of the calls that wrote it;
-        False, saving nothing, once the run no longer owns its task."""
         run, task = self._run, self._run.tool_context.task
         message = replace(
             stopped_calls.kept(run, message),
@@ -462,8 +432,6 @@ class _Turn:
         return True
 
     def _record_left(self, message_id: int | None = None) -> None:
-        """Record the usage of Codex's calls no saved step took yet, for `message_id`. The user's
-        own plan pays for it: kept at no cost to Esoteria."""
         taken, self._usage = self._usage, []
         for usage in taken:
             record_usage(
@@ -478,7 +446,6 @@ class _Turn:
             self.total += usage
 
     def _result(self, call: ToolCall) -> str:
-        """The call's result as the run saved it, wrapped as the model reads every result."""
         for kept in reversed(active_history(self._run.connection, self._run.session_id)):
             message = kept.message
             if message.role == "tool" and message.tool_call_id == call.call_id:
@@ -511,7 +478,6 @@ def _function_tools(tools: object) -> list[JsonObject]:
 
 
 def _dynamic(tool: JsonObject) -> JsonObject:
-    """One of Atlas's tools as Codex is offered it: a dynamic tool Codex asks Atlas to run."""
     parameters = tool.get("parameters")
     schema = cast(JsonObject, parameters) if isinstance(parameters, dict) else {}
     return {

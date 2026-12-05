@@ -1,8 +1,7 @@
 """A waiting card's editable fields rewritten as the rep asked in words ("make it shorter", "say
 Thursday instead"), by one strict-JSON side call: `revised` with the same fields back, each of the
 type it was given, or `unclear` (a short question back) or `cannot` (why not), with the fields as
-they were, so a change Atlas didn't make never reads as one. The answer is only words for the card;
-the caller checks a revision as an edit and nothing is sent
+they were, so a change Atlas didn't make never reads as one
 (docs/adr/2026-10-13-a-spoken-approve-sends-everyday-cards-only.md)."""
 
 import json

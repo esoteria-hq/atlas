@@ -1,8 +1,4 @@
-"""The Rolodex reading's own sections: a run that reads the user's sources into the Rolodex's
-pages, with no one to talk to (.scratch/rolodex-wiki/spec.md, Reading); and its check's, a run
-that checks what the reading wrote against its sources before it lands. `background_prompts`
-puts them between v2's shared sections; background_prompt_sources.md says where each line comes
-from."""
+"""The Rolodex reading's own prompt sections, and its check's."""
 
 from collections.abc import Collection
 

@@ -1,9 +1,6 @@
 """Compression's free first pass (Hermes's `_prune_old_tool_results`, agent/context_compressor.py):
 before anything is summarized, the old tool results a request sends are pruned, with no model
-call. A result the same as a later one becomes a stub naming that call; one over `LONG_CHARS`
-becomes one line saying how long it was and where the whole of it is saved. The originals stay for
-the user's history and SearchPastChats (.scratch/context-and-cache/spec.md, Compression and context
-size)."""
+call."""
 
 import logging
 from collections.abc import Sequence
@@ -30,8 +27,7 @@ def pruned(
     browser_history: bool = False,
 ) -> list[tuple[int, str]]:
     """What each of `older`'s tool results reads as once pruned (its id and its new model text),
-    leaving out those that stay as they are. `later` is the recent tail, whose results a repeat
-    may point to."""
+    leaving out those that stay as they are."""
     sent = [(stored, _model_text(stored)) for stored in [*older, *later]]
     browser = browser_tools() if browser_history else frozenset[str]()
     shorter: list[tuple[int, str]] = []

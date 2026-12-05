@@ -1,6 +1,6 @@
-"""Initiative, clarification and task-specific delegation within the requested outcome, for a run
-in a chat that doesn't talk through SendToUser (a card's discussion); the user's chat reads v2's
-prompt (`chat_instructions`). Its subagent report note is every chat's."""
+"""Initiative, clarification and task-specific delegation within the requested outcome, for a run in
+a chat that doesn't talk through SendToUser (a card's discussion); the user's chat reads v2's prompt
+(`chat_instructions`)."""
 
 from atlas.harness.prompt_sentences import (
     A_DISMISSAL_HOLDS,

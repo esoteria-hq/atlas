@@ -1,11 +1,5 @@
-"""The Coordinator's prompt and its hourly round's, in v2's style
-(.scratch/atlas-harness-v2/spec.md, "The Coordinator"): each run's own opening and job, the
-safety preamble, the standing job and the work Atlas starts on its own (the v2 artifact's "Moved to
-the wake-up and round surfaces"), "you may not have the full picture", then v2's shared
-sections in `chat_sections`' words where they hold for a run nobody reads. Neither run has a turn
-to give the user, only cards, so neither gets SendToUser's turn rules. What the Coordinator does is
-unchanged (docs/adr/2026-10-31-background-work-reports-to-a-coordinator.md). Each source and swap
-is in coordinator_prompt_sources.md; `subagent_prompt.build` puts `build`'s sections first."""
+"""The Coordinator's prompt and its hourly round's
+(docs/adr/2026-10-31-background-work-reports-to-a-coordinator.md)."""
 
 from collections.abc import Collection
 
@@ -239,9 +233,8 @@ ROUND_FULL_PICTURE = _FULL_PICTURE.format(
 
 
 def build(kind: str, names: Collection[str], *, user: str, time: str) -> list[str]:
-    """The sections of a Coordinator run's prompt (`kind` "coordinator" or "coordinatorRound"),
-    up to its memory; a section or line that names a tool comes only with it. `user` is the line
-    naming the user, `time` the Time section."""
+    """The sections of a Coordinator run's prompt (`kind` "coordinator" or "coordinatorRound"), up
+    to its memory; a section or line that names a tool comes only with it."""
     tools = frozenset(names)
     if kind == "coordinator":
         return [
@@ -388,8 +381,6 @@ def _round_memory(tools: frozenset[str]) -> str:
 
 
 def _people(tools: frozenset[str]) -> str:
-    """When the Coordinator reads the Rolodex: before it judges a report about someone.
-    It changes no page and leaves no note; a report's run already left what it learned."""
     if "SearchRolodex" not in tools:
         return ""
     return (

@@ -79,8 +79,7 @@ def authority(state: dict[str, Any]) -> task_authority.Authority | None:
 def restore(
     database: sqlite3.Connection, home: Path, session_id: str, state: dict[str, Any]
 ) -> None:
-    """Restore only a Rerun's throwaway copy. Later messages stay stored but inactive; original
-    history survives compression, and today's prompt rebuild uses the original instructions."""
+    """Restore only a Rerun's throwaway copy."""
     (home / "config.yaml").write_text(state.get("config", ""))
     with transaction(database):
         database.execute("DELETE FROM connections")

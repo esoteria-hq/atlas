@@ -1,15 +1,5 @@
-"""The memory upkeep's two hand-overs with the Rolodex reading (.scratch/atlas-memory/spec.md, The
-Rolodex and Memory upkeep). In: what the reading found the user wrote themselves in their own
-mail or Slack (`atlas.memory.handover`), shown to the upkeep's side call beside the user's
-messages to Atlas, a learning resting on one of them learned from that email or Slack message.
-Out: a fact about another person, company or group the user said to Atlas becomes a Rolodex note
-left by the upkeep, the user's own words, which the next reading applies to their page as **You
-said**.
-
-Each source is read by one job: the upkeep reads the user's chats, Compose and card discussions
-and never their inbox or Slack; the reading reads mail and Slack and never the chats
-(docs/adr/2026-10-31-each-source-is-read-by-one-job.md).
-"""
+"""The memory upkeep's two hand-overs with the Rolodex reading
+(docs/adr/2026-10-31-each-source-is-read-by-one-job.md)."""
 
 import sqlite3
 from collections.abc import Callable, Sequence
@@ -41,10 +31,9 @@ def shown(handed: Learned, local: Callable[[float], datetime]) -> dict[str, Any]
 
 
 def said_in(handed: Learned | None, words: str, *, inferred: bool) -> Said | None:
-    """What a learning resting on a handed-over line was learned from: the user's own email or
-    Slack message, its words theirs, `inferred` when the upkeep read it from them rather than the
-    user saying it outright. None when the line isn't one this pass read or the words aren't in
-    it."""
+    """What a learning resting on a handed-over line was learned from: the user's own email or Slack
+    message, its words theirs, `inferred` when the upkeep read it from them rather than the user
+    saying it outright."""
     if handed is None or not own_words_hold(words, handed.said.words):
         return None
     return replace(handed.said, words=words, status="you_said", inferred=inferred)
@@ -58,10 +47,7 @@ def leave_notes(
     now: float,
 ) -> int:
     """Leave a Rolodex note for each learning about someone else scoped beyond the task at hand,
-    whom the model named: the user's own words, left by the upkeep. None whose claim or words
-    `kept_out` refuses (a detail the user's Vault holds), as the next reading would put it on a
-    page. The same subject, kind and claim from the same message's words isn't noted again,
-    so a pass run again after a crash leaves each once. How many it left."""
+    whom the model named: the user's own words, left by the upkeep."""
     left = 0
     for answered, learning in kept:
         about = str(answered.get("about") or "").strip()

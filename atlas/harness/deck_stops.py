@@ -1,8 +1,6 @@
 """The `slides` skill's storyboard stop, held in code for the user's chat: a new deck's `build`,
 `fix` or `finish` brief starts a Subagent only once the user answered the storyboard the chat sent
-them, or when the brief quotes the user's own words asking for one shot. Told "go ahead, your own
-style" (an answer to the template question), the chat briefed its builder "do NOT stop for
-template or storyboard approval" (PR #262's third run, 1 of 2)."""
+them, or when the brief quotes the user's own words asking for one shot."""
 
 import json
 import re
@@ -48,8 +46,6 @@ def unapproved_build(prompt: str, history: Sequence[Message]) -> str | None:
 
 
 def _storyboard_answered(history: Sequence[Message]) -> bool:
-    """Whether, after the chat's newest storyboard brief, a message reached the user and the
-    user answered it in their own words."""
     briefed = sent = False
     for message in history:
         if message.role == "user" and _the_users(message):
@@ -66,7 +62,6 @@ def _storyboard_answered(history: Sequence[Message]) -> bool:
 
 
 def _the_users(message: Message) -> bool:
-    """A message the user wrote or picked, not Atlas's own words (a Subagent's report, a wake)."""
     return not message.summary and not message.display_metadata.from_atlas
 
 
@@ -81,7 +76,6 @@ def _phase_of(arguments: str) -> str:
 
 
 def _one_shot_asked(prompt: str, history: Sequence[Message]) -> bool:
-    """Whether the brief quotes, as its one shot, words the user wrote in this chat."""
     quoted = _ONE_SHOT.search(prompt)
     words = _even(quoted[1]) if quoted else ""
     return len(words) >= 3 and any(

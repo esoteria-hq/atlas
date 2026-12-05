@@ -1,11 +1,5 @@
-"""The Task note: trusted bookkeeping after separately labelled reference evidence.
-
-Written once into the conversation, after the message it follows, when the model must hear it:
-a run's start, the user's words it took in, a compaction's summary, a request Atlas makes
-(docs/adr/2026-10-22-the-conversation-is-written-once.md). Only authenticated authority and
-application guidance enter the trusted developer part; reference state, changed Memory and
-changed skills remain evidence (the 2026-10-17 Task-note ADR).
-"""
+"""The Task note: trusted bookkeeping after separately labelled reference evidence
+(docs/adr/2026-10-22-the-conversation-is-written-once.md)."""
 
 import json
 import sqlite3
@@ -62,9 +56,7 @@ def task_note(
     prompt, or a note in `history`), the Rolodex pages added since then, LESSONS.md after it for a
     run of Atlas's own work (`lessons_note`), the skills changed since the session began, the chat's
     Connector custom instructions and routines changed since then, then whatever the call must do
-    next: the Subagents' report, the wrap-up (`closing_request`) or the To-do reminder. With the
-    run's `context`, the state's time is its clock's and it carries the live capability line for the
-    run's tools."""
+    next: the Subagents' report, the wrap-up (`closing_request`) or the To-do reminder."""
     evidence: dict[str, object] = {}
     parts = [
         task_instructions(
@@ -150,8 +142,6 @@ def skill_changes(skill_note: str, frozen_prompt: str, history: Sequence[Message
 
 
 def _changed_since_loaded(live: list[JsonObject], history: Sequence[Message]) -> list[str]:
-    """The names of the skills a `Skill` result in `history` loaded whose newest load there
-    has a version other than the one the live catalog lists for that name."""
     loaded = dict(skill_loads(history))
     versions = {str(skill.get("name")): skill.get("version") for skill in live}
     return [
@@ -160,7 +150,6 @@ def _changed_since_loaded(live: list[JsonObject], history: Sequence[Message]) ->
 
 
 def _listed(text: str) -> list[JsonObject]:
-    """The JSON list of skills that `text` starts with; [] when it doesn't."""
     try:
         listed: object = json.JSONDecoder().raw_decode(text.lstrip())[0]
     except ValueError:
@@ -173,21 +162,14 @@ def _listed(text: str) -> list[JsonObject]:
 
 
 def _told_memory(history: Sequence[Message]) -> list[str]:
-    """What the session's earlier Task notes said of memory: the reference context of each note in
-    `history` that carried changed memory, oldest first."""
     return _told(history, MEMORY_CHANGED)
 
 
 def _told(history: Sequence[Message], heading: str) -> list[str]:
-    """The reference context of each earlier Task note in `history` that carried `heading`,
-    oldest first."""
     contexts = (context_of(note.evidence) for message in history for note in message.notes)
     return [context for context in contexts if heading in context]
 
 
 def _reads_memory(task: tasks.Task | None, frozen_prompt: str) -> bool:
-    """Whether the run's prompt carries memory, so memory changed since it was frozen is news to
-    it: every run's but a Subagent's and the tidy-up's, whose prompts hold none (`subagent_prompt`,
-    `background_prompts.tidy_up`) unless one does (the financial run's blocks)."""
     without = task is not None and (task.subagent_type is not None or task.toolset == "tidy_up")
     return not without or holds_memory(frozen_prompt)

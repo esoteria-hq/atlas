@@ -1,29 +1,5 @@
-"""The memory upkeep: once an hour, any hour of the day, as the engine's `memory.upkeep` job
-(`api.upkeep_jobs`), Atlas learns from what the user said to it since it last looked
-(.scratch/atlas-memory/spec.md, Memory upkeep).
-
-It reads the messages past its stored progress in every session the user's own words started
-(chat, Compose, their discussion of a card), and the "you said" lines the Rolodex reading handed
-over from the user's own mail and Slack; never the inbox or Slack itself
-(`atlas.harness.memory_handovers`). It also reads the Glances past its own mark, for the user
-alone, a batch a call until caught up or the run has made its calls (`GLANCE_CALLS_A_RUN`): only
-what the user typed in one may become a learning, about
-the user, with the Glance as evidence; what they read and what others wrote never does
-(docs/adr/2026-11-05-both-hourly-jobs-read-glances.md). With nothing new from the user and no new
-Glance it makes no model call. Otherwise one side call at the `memory_upkeep`
-effort, given those, USER.md and MEMORY.md as they are now, the Archived memory lines sharing the
-most words with what the user said and the "don't relearn" markers of what the user forgot,
-answers with learnings; code keeps only those whose words the user really wrote in the message
-named, leaves out what the user said to forget (and the memory writer checks again under its
-lock), leaves a Rolodex note for each about someone else, applies the rest through the memory
-writer (`atlas.memory.upkeep`) and then records how far it read. A pass that dies before that is
-read again by the next, and its learnings, known by message and words, are not added twice. Memory
-never repeats a detail the user's Vault holds: the writer refuses such a learning, and while the
-Vault can't be opened, or a memory file can't be read or holds text outside its sections, a pass
-asks nothing and leaves its messages for the next
-(`store.vault.memory_refusal`). Atlas in chat still saves at once; the upkeep catches what it
-didn't.
-"""
+"""The memory upkeep: once an hour, Atlas learns from what the user said to it since it last looked
+(docs/adr/2026-11-05-both-hourly-jobs-read-glances.md)."""
 
 import json
 import logging
@@ -240,8 +216,6 @@ class MemoryUpkeep:
         return counts
 
     async def _pass_once(self, job_run_id: int) -> tuple[dict[str, int], bool]:
-        """One call over what is new, in counts, and whether Glances past its batch wait, for
-        another call now."""
         database = self._database
         read = memory_upkeep.new_messages(
             database, DISCUSSIONS, budget=READ_AT_ONCE, reply_chars=_REPLY_CHARS
@@ -337,10 +311,6 @@ class MemoryUpkeep:
         return done, seen.more
 
     def _learning(self, answered: dict[str, Any], sources: "_Sources") -> Learning | None:
-        """A learning the model answered, kept only when its words are in the user's message it
-        names (to Atlas, in their own mail or Slack as the reading handed it over, or typed in a
-        Glance), that message is still kept, and it brings back nothing the user said to forget
-        nor a line they took out with Remove after saying it (`upkeep.taken_out`)."""
         words = str(answered["words"]).strip()
         named = _named(answered["message_id"], sources)
         if isinstance(named, str) and named in sources.glances:
@@ -383,8 +353,6 @@ class MemoryUpkeep:
     def _said(
         self, answered: dict[str, Any], message: NewMessage | None, words: str
     ) -> Said | None:
-        """What a learning resting on the user's message to Atlas was learned from; None when the
-        words aren't in it or it is gone."""
         if message is None or not handover.own_words_hold(words, message.words):
             return None
         if not memory_upkeep.exists(self._database, message.id):
@@ -399,8 +367,6 @@ class MemoryUpkeep:
         )
 
     def _typed(self, answered: dict[str, Any], glance: KeptGlance, words: str) -> Said | None:
-        """What a learning resting on what the user typed in a Glance was learned from; None when
-        its words aren't in the Glance, the Glance is gone, or it is about someone else or heard."""
         if answered["kind"] not in _GLANCE_KINDS or not handover.own_words_hold(words, glance.text):
             return None
         if glances.read(self._database, glance.id) is None:
@@ -418,8 +384,6 @@ class MemoryUpkeep:
         )
 
     def _forgotten(self, text: str) -> bool:
-        """Whether `text` brings back something the user said to forget; a name a page the
-        Rolodex keeps goes by may be said."""
         kept = [
             str(name)
             for page in pages.listed()
@@ -461,8 +425,6 @@ class _Sources:
 
 
 def _named(message_id: int | str, sources: _Sources) -> int | str:
-    """The id a learning names, as its source is kept by: a chat message's is a number, which a
-    model may answer in quotes ("41"), since the ids of the other two sources are strings."""
     if (
         isinstance(message_id, str)
         and message_id.strip().isdecimal()
@@ -476,8 +438,6 @@ def _named(message_id: int | str, sources: _Sources) -> int | str:
 def _archived_closest(
     read: list[NewMessage], handed: list[Learned], seen: list[KeptGlance]
 ) -> list[dict[str, Any]]:
-    """The Archived memory lines sharing the most words with what the user said, in chat or mail,
-    or what the Glances hold."""
     said = "\n".join(
         [message.words for message in read if message.by == "user"]
         + [each.said.words for each in handed]
@@ -487,7 +447,6 @@ def _archived_closest(
 
 
 def _answered(text: str) -> list[dict[str, Any]]:
-    """The learnings in the model's answer; none when it isn't the shape asked for."""
     try:
         parsed: object = json.loads(text)
     except ValueError:

@@ -1,9 +1,7 @@
 """Gemini's own API for the two video Subagent types, which run on Gemini
 (docs/specs/2026-11-01-subagents.md): Gemini doesn't take Responses API requests, so its one call,
 the instructions, the history and any video or picture sent with a message, goes to its
-`generateContent`. A video Subagent has no tools, so a call is one reply of text. Each call is
-traced as an OpenAI call is (`traces.begin`, `traces.ended`), its video kept only as its media type,
-size and fingerprint, and held against the spending cap (`allowances.reserve`)."""
+`generateContent`."""
 
 import json
 import logging
@@ -139,10 +137,6 @@ class GeminiTransport(OpenAITransport):
             )
 
     def _used(self, answer: dict[str, Any], taken: datetime) -> Usage:
-        """What the call used, as Gemini reported it (`usageMetadata`): its prompt count holds the
-        cached tokens, and it counts its thinking (`thoughtsTokenCount`) apart from the answer
-        (`candidatesTokenCount`) and bills both as output, so output is their sum, the thinking
-        among it as `Usage` counts reasoning."""
         reported: dict[str, Any] = answer.get("usageMetadata") or {}
         cached = int(reported.get("cachedContentTokenCount", 0))
         thoughts = int(reported.get("thoughtsTokenCount", 0))
@@ -157,10 +151,6 @@ class GeminiTransport(OpenAITransport):
 
 
 def _recorded(body: dict[str, Any], model: str, scope: str) -> dict[str, Any]:
-    """What the call's Trace keeps of `body`, in the shape every Trace has (`traces.begin`): its
-    system instruction as `instructions` and its contents, each as sent, as `input`. `scope` is
-    whose call it was, `<profile>:<cache_scope>`: an OpenAI call sends it as its prompt cache key,
-    which Gemini doesn't take, so it isn't sent (`run_marks` reads it)."""
     return {
         "model": model,
         "instructions": body["systemInstruction"]["parts"][0]["text"],
@@ -171,7 +161,6 @@ def _recorded(body: dict[str, Any], model: str, scope: str) -> dict[str, Any]:
 
 
 def _refused(response: httpx.Response) -> tuple[int | None, str | None, str]:
-    """A refused call's status, Gemini's code for why (`INVALID_ARGUMENT`) and its message."""
     try:
         answered: Any = response.json()
     except ValueError:
@@ -206,7 +195,6 @@ def _content(message: Message) -> dict[str, Any]:
 
 
 def _text(answer: dict[str, Any]) -> str | None:
-    """The reply's words, every part of its first candidate; None for a reply with none."""
     candidates = cast(list[dict[str, Any]], answer.get("candidates") or [])
     if not candidates:
         logger.warning("Gemini gave no answer: %s", _feedback(answer))
@@ -217,5 +205,4 @@ def _text(answer: dict[str, Any]) -> str | None:
 
 
 def _feedback(answer: dict[str, Any]) -> str:
-    """Why Gemini gave no answer, as it said (`promptFeedback`: a block reason)."""
     return json.dumps(answer.get("promptFeedback") or {})

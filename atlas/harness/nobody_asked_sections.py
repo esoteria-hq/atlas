@@ -1,7 +1,6 @@
-"""The chat's sections as work nobody asked for reads them (`RunKind.nobody_asked`: a Wake-up
-and an Open item's check): its own Autonomy and its own routines rule, in place of the chat's
-"offer it and wait for a yes" (docs/adr/2026-11-14-work-nobody-asked-for-does-first.md). Every
-other run reads the chat's (`chat_sections`)."""
+"""The chat's sections as work nobody asked for reads them (`RunKind.nobody_asked`: a Wake-up and an
+Open item's check): its own Autonomy and its own routines rule, in place of the chat's "offer it and
+wait for a yes" (docs/adr/2026-11-14-work-nobody-asked-for-does-first.md)."""
 
 from atlas.harness.chat_sections import (
     AUTONOMY,

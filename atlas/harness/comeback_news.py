@@ -67,16 +67,11 @@ def take(
 
 
 def _unsourced(connection: sqlite3.Connection, task: tasks.Task) -> str:
-    """What the note says for an item that names no sources: what the chat read, else
-    `UNSOURCED`."""
     read = _reads(connection, task.session_id)
     return f"{READ_HERE} {'; '.join(read)}." if read else UNSOURCED
 
 
 def _reads(connection: sqlite3.Connection, session_id: str) -> list[str]:
-    """What the chat's turns read that worked, as the call named it ("ReadRolodexFile
-    companies/turku-grand.md"), each once, in the order last read, the newest `_READS_NAMED`: a
-    Read tool's or WebFetch's call, by its first argument that is words."""
     history = active_messages(connection, session_id)
     failed = {
         message.tool_call_id
@@ -99,7 +94,6 @@ def _reads(connection: sqlite3.Connection, session_id: str) -> list[str]:
 
 
 def _item(connection: sqlite3.Connection, item_id: str) -> str:
-    """What the item is: its text, next step, who it waits on and when it is done, each it has."""
     item = open_items.get(connection, item_id)
     if item is None:
         return ""
@@ -130,8 +124,6 @@ def _deadline(
     now: float,
     zone: ZoneInfo | None,
 ) -> str:
-    """The item's deadline, to say once, while it is within the hour and no Comeback of the chat
-    wrote within that hour; "" otherwise."""
     item = open_items.get(connection, item_id)
     if item is None or item.deadline is None or not now < item.deadline <= now + _LAST_HOUR:
         return ""
@@ -177,7 +169,6 @@ def _others(
 
 
 def _ago(seconds: float) -> str:
-    """How long, in whole minutes under an hour, whole hours under two days, else whole days."""
     minutes = max(0, int(seconds // 60))
     if minutes < 60:
         return "1 minute" if minutes == 1 else f"{minutes} minutes"

@@ -1,10 +1,7 @@
 """The Messages API's transport, for a user's own Anthropic or OpenRouter key: the call the
 Responses API's transport would send (`OpenAITransport.responses_body`), said again as a Messages
 API request (`messages_request`), streamed back as the same parts
-(docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md).
-
-A thinking block is stored as the reasoning item it came as and sent back unchanged with its
-assistant turn, to the same model only, as the Messages API asks of a turn with tool use."""
+(docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md)."""
 
 import asyncio
 import json
@@ -241,8 +238,8 @@ class MessagesTransport:
     async def stream(
         self, request: ModelRequest, *, heard: Heard = None
     ) -> AsyncGenerator[StreamPart]:
-        """As `OpenAITransport.stream`: text deltas, reasoning and function calls in order, then
-        one ModelReply. Raises ModelError; ModelNotSetUp when the provider refuses the key or the
+        """As `OpenAITransport.stream`: text deltas, reasoning and function calls in order, then one
+        ModelReply. Raises ModelError; ModelNotSetUp when the provider refuses the key or the
         account has no credit; ContextOverflow before any delta for a request too large."""
         body = self._shape.responses_body(request)
         sent = messages_request(
@@ -334,8 +331,6 @@ _TOO_LONG_FOR_USER = (
 
 
 async def _watched(events: AsyncIterator[Any], limits: Limits, heard: Heard) -> AsyncIterator[Any]:
-    """`events` as they come, raising TimeoutError when the first takes longer than the wait for
-    a first token, or any later one longer than the longest silence a call may keep."""
     wait = limits.first_token
     thinking = False
     while True:
@@ -374,8 +369,6 @@ def _parts(event: Any) -> list[StreamPart]:
 
 
 def _status(error: anthropic.APIStatusError) -> int:
-    """The HTTP status `error` stands for: the response's, or, for an error event sent mid-stream
-    after a 200, the one its type names."""
     if error.status_code != 200:
         return error.status_code
     sent: object = error.body

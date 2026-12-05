@@ -1,10 +1,8 @@
-"""The chat excerpt Auto Review reads (THIRD_PARTY_NOTICES.md): the user's last 2 messages and
-last 2 answers to Atlas's question cards as the only trusted instructions, Atlas's last 4
-messages as untrusted narration, each cut at 4,000 characters; and for work on the cloud
-computer, every earlier browser or computer input and text output since the user's request,
-untrusted too, screenshots left out. A tool result (an email, a web page, an app's event) and any
-message Atlas wrote in the user's place is never the user's. The whole excerpt holds at most
-`EXCERPT_CHARS`, cut by `within_budget`."""
+"""The chat excerpt Auto Review reads (THIRD_PARTY_NOTICES.md): the user's last 2 messages and last
+2 answers to Atlas's question cards as the only trusted instructions, Atlas's last 4 messages as
+untrusted narration, each cut at 4,000 characters; and for work on the cloud computer, every earlier
+browser or computer input and text output since the user's request, untrusted too, screenshots left
+out."""
 
 import json
 from collections.abc import Sequence
@@ -29,8 +27,8 @@ EXCERPT_CHARS = (USER_MESSAGES + ATLAS_MESSAGES + QUESTION_ANSWERS) * MESSAGE_CH
 
 @dataclass(frozen=True)
 class ComputerStep:
-    """One earlier step of work on the cloud computer: a call Atlas made (its tool and arguments)
-    or the text it got back. Never a picture: none is stored in the conversation."""
+    """One earlier step of work on the cloud computer: a call Atlas made (its tool and arguments) or
+    the text it got back. Never a picture: none is stored in the conversation."""
 
     kind: Literal["input", "output"]
     content: str
@@ -49,10 +47,7 @@ class Excerpt:
 
 
 def excerpt_of(messages: Sequence[Message]) -> Excerpt:
-    """The excerpt of a session's messages, oldest first. A user message that answers Atlas's
-    question card is that card's answer ("Q: … / A: …"), not one of the user's messages; one
-    Atlas wrote (`from_atlas`, compression's summary) is neither. What the user's message stores
-    is read, never the framing sent to the model in its place (Compose's screen text)."""
+    """The excerpt of a session's messages, oldest first."""
     users: list[str] = []
     answers: list[str] = []
     atlas: list[str] = []
@@ -84,10 +79,8 @@ def excerpt_of(messages: Sequence[Message]) -> Excerpt:
 
 def computer_steps(messages: Sequence[Message], *, leaving_out: str) -> tuple[ComputerStep, ...]:
     """The browser and computer calls of the session's messages since the user's latest request,
-    each followed by what it gave back, oldest first; the newest `COMPUTER_STEPS`, each cut at
-    4,000 characters. The call under review (`leaving_out`, its call id) is not one of them. An
-    answer to a question card is no new request; words Atlas started a run with are, and in a
-    Subagent's session so is its assignment."""
+    each followed by what it gave back, oldest first; the newest `COMPUTER_STEPS`, each cut at 4,000
+    characters."""
     steps: list[ComputerStep] = []
     computer_calls: set[str] = set()
     asked = False
@@ -111,9 +104,6 @@ def computer_steps(messages: Sequence[Message], *, leaving_out: str) -> tuple[Co
 
 
 def _questions(message: Message) -> list[str] | None:
-    """The questions a message's question step asked, None when it made no such step: an
-    AskUserQuestion, a chat's SendToUser widget, or a call stored under the old `ask_user`
-    (`atlas.tool_names`), which reads as a widget."""
     asked: list[str] | None = None
     for call in message.tool_calls:
         name, written = current_call(call.name, call.arguments)

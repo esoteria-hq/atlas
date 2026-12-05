@@ -1,6 +1,5 @@
-"""News of the run's background commands, worded for the model: the line a command's watch
-matched, and how a command ended with its output's end. Taken once (`background_commands`), on the
-newest tool result while the run works or in the Task note of the run woken to hear it."""
+"""News of the run's background commands, worded for the model: the line a command's watch matched,
+and how a command ended with its output's end."""
 
 import sqlite3
 
@@ -16,8 +15,7 @@ WOKEN = (
 
 
 def take(connection: sqlite3.Connection, task_id: str) -> list[str]:
-    """One line for each piece of news the task's run hasn't been told, now counted as told. In
-    the transaction that writes them into the conversation."""
+    """One line for each piece of news the task's run hasn't been told, now counted as told."""
     lines: list[str] = []
     for news in background_commands.take_news(connection, task_id):
         named = _named(news)

@@ -32,13 +32,9 @@ def for_request(
     now: float,
     recorded: Mapping[str, str],
 ) -> list[Message]:
-    """Project only older large page snapshots; original stored messages stay readable.
-
-    Keep at least the latest two page observations whole. Older snapshots change in batches of
-    four so a trial can measure both smaller context and the cost of prefix-cache invalidation.
-    Outcomes and source metadata remain evidence; uncertain/pending results never compact.
-    Already-pruned general-compression output and recorded exact outcomes take precedence.
-    """
+    """Project only older large page snapshots; original stored messages stay readable. Keep at
+    least the latest two page observations whole. Already-pruned general-compression output and
+    recorded exact outcomes take precedence."""
     candidates = [
         (index, payload)
         for index, message in enumerate(history)

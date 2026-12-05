@@ -1,7 +1,5 @@
-"""Atlas looks at a picture: one side call shows the model a picture and a question, and only
-its answer goes back to the tool that asked. The picture goes as the model takes it
-(`atlas.pictures`), with words for what it is: Atlas's own screen (a web page in its browser) or
-the rep's own picture or page. It is never stored, and the call is recorded as task `vision`."""
+"""Atlas looks at a picture: one side call shows the model a picture and a question, and only its
+answer goes back to the tool that asked."""
 
 import sqlite3
 from collections.abc import Callable

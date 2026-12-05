@@ -18,10 +18,10 @@ if TYPE_CHECKING:
 
 
 def waits(run: "RunContext", total: Usage, resets_at: float | None) -> MessageComplete | None:
-    """The run's ending when its task now waits for the plan to reset at `resets_at` (Unix
-    seconds, None when the plan didn't say): a yield its task carries on from, nothing it did
-    lost or done again. None when the turn ends saying so instead: the user's own turn, or a task
-    that no longer owns its run."""
+    """The run's ending when its task now waits for the plan to reset at `resets_at` (Unix seconds,
+    None when the plan didn't say): a yield its task carries on from, nothing it did lost or done
+    again. None when the turn ends saying so instead: the user's own turn, or a task that no longer
+    owns its run."""
     task, of = run.tool_context.task, run.tool_context.run
     if (
         task is None

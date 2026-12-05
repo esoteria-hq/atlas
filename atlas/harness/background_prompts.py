@@ -1,9 +1,5 @@
-"""The prompts of the jobs code starts beside the user's work, in v2's style
-(.scratch/atlas-harness-v2/spec.md, Other runs): the Rolodex reading's, its check's and the
-hourly tidy-up's frozen prompts, and the shared job sections the memory upkeep's side call reads
-too. Each reuses v2's shared sections where they apply (`chat_sections`) and says the rest in its
-own few lines; background_prompt_sources.md says where each line comes from. None of them reads
-SOUL.md."""
+"""The prompts of the jobs code starts beside the user's work: the Rolodex reading's, its check's
+and the hourly tidy-up's, and the job sections they share."""
 
 from collections.abc import Collection, Sequence
 
@@ -185,5 +181,4 @@ def tidy_up(
 
 
 def _joined(parts: Sequence[str], context: Sequence[str] = ()) -> str:
-    """The parts every session of the job shares, then its session context (`session_context`)."""
     return session_context.appended("\n\n".join(part for part in parts if part), context)

@@ -1,9 +1,6 @@
 """The proactive runs' own sections, which they read on the chat's prompt: running a routine (an
 Open item's check; what a saved routine's run is told), looking into a change (a Wake-up) and a
-round's work (the Coordinator's round, `coordinator_prompt`), split from `prompt_text` for size.
-The same rules hold for these words: sessions freeze the prompt built from them, and a change to
-them changes the main instructions' fingerprint (`prompt_fingerprint`).
-"""
+round's work (the Coordinator's round, `coordinator_prompt`), split from `prompt_text` for size."""
 
 from atlas.harness.prompt_sentences import (
     READING_IS_NOT_ANSWERING,

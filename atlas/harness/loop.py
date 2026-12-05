@@ -184,10 +184,7 @@ class RunContext:
 
 
 async def run_turns(run: RunContext) -> AsyncGenerator[RunEvent]:
-    """Run one quantum, ending with an answer, blocker, Stop or private checkpoint yield. A run
-    offered SendToUser talks only through it (`speaking.spoken`). On the user's Claude
-    or ChatGPT subscription the run's turn runs on Claude or Codex (`claude_subscription.turns`,
-    `codex_subscription.turns`, `on_subscription`)."""
+    """Run one quantum, ending with an answer, blocker, Stop or private checkpoint yield."""
     offered = capability_names(run.tools, run.tool_context.tool_catalog)
     run.speaks = SEND_TO_USER in offered
     if run.speaks and (stored := active_history(run.connection, run.session_id)):
@@ -231,7 +228,7 @@ def on_subscription(run: RunContext) -> SubscriptionName | None:
 async def wrap_up(run: RunContext, total: Usage) -> AsyncGenerator[RunEvent]:
     """The quantum's closing call once its steps are spent, as the loop makes it: a private
     checkpoint the task carries on from, a Check-in with the user, or a Subagent's report at its
-    limit (`closing_kind`). A run's turn on Claude ends here at its step cap."""
+    limit (`closing_kind`)."""
     run.closing = closing_kind(run.connection, run.tool_context.task)
     reply = None
     async for event in _reply_events(run, True, total):
@@ -250,8 +247,7 @@ async def compress_due(
     run: RunContext, *, grace: bool = False
 ) -> AsyncIterator[Compacting | Compacted]:
     """Compress the history first when the run's next call would reach the threshold; a failed
-    compression is logged and the call goes as it is. A run's turn on Claude does it before each
-    Claude session."""
+    compression is logged and the call goes as it is."""
     plan = run.compressor.plan(run.session_id, request=_request(run, grace))
     if plan is None:
         return
@@ -368,10 +364,6 @@ def _answered(
     *,
     to_type: bool | None,
 ) -> MessageComplete:
-    """The run's ending on `reply` (which ended the run when it made calls): its words, else the
-    to-do reminder's `held` answer, else the words `owed` before the undelivered-reply reminder.
-    Words after that reminder are sent for it, unless the reminder keeps them private
-    (`undelivered_reply.Due`, `speaking`)."""
     text = reply.text if reply.text.strip() or not held else held
     told: Literal["sent", "private"] | None = None
     if owed is not None and owed[1].private:
@@ -390,10 +382,6 @@ def _answered(
 
 
 def _model_off(run: RunContext, task: tasks.Task, error: ModelNotSetUp, *, pressed: bool) -> bool:
-    """The run met a model nobody can call: the problem is kept, and its task waits for the model
-    unless a Compose press ran it. The user's own run raises it for their line at once; work
-    nobody asked for waits a minute, as one failed background call is no outage (`model_holds`).
-    Whether the task now waits."""
     raises = run.tool_context.run.users_words
     if pressed:
         model_holds.noted(
@@ -407,8 +395,6 @@ def _model_off(run: RunContext, task: tasks.Task, error: ModelNotSetUp, *, press
 
 
 def _tried_later(run: RunContext, task: tasks.Task, error: ModelError) -> bool:
-    """Whether the run's failed call is set to be tried later (`task_progress.defer`), as often
-    as its route allows a model too busy (`ModelError.most_tries`)."""
     most = error.most_tries(execution_policy().model_api_attempts, side=False)
     return task_progress.defer(
         run.connection, task, now=run.now(), asked=error.retry_after, most=most
@@ -518,17 +504,12 @@ async def _reply_events(
 
 
 def _delivered(run: RunContext, text: str) -> str:
-    """A call's words as the user is shown them and the session keeps them: a Compose press's
-    without the opening line saying what kind of answer it is, then through the surface's
-    filter."""
     if run.tool_context.run.in_compose:
         text = declared_kind(text)[1]
     return run.answer_filter(text) if run.answer_filter else text
 
 
 def _checkpoint_events(run: RunContext, reply: ModelReply, total: Usage) -> list[RunEvent]:
-    """End the quantum with its closing call's reply: a private checkpoint the task yields with,
-    or the answer of a Check-in or a Subagent's limit, saved and shown as the run's own."""
     valid = checkpoints.fits(reply.text) and not reply.tool_calls
     answers = run.closing != "checkpoint"
     if not answers or not valid or run.control.stop_requested or run.control.has_corrections:
@@ -569,8 +550,6 @@ def _record_closing(run: RunContext, reply: ModelReply) -> None:
 
 
 def _closing_answer(run: RunContext, reply: ModelReply) -> bool:
-    """Save a Check-in's or a Subagent's closing reply as the run's answer; a Check-in is also
-    saved as the task's checkpoint, and the task then waits on the rep. False saves nothing."""
     task = run.tool_context.task
     with transaction(run.connection):
         if run.closing == "check-in" and not (
@@ -659,14 +638,6 @@ async def _tool_round(
 async def _model_call(
     run: RunContext, *, grace: bool
 ) -> AsyncIterator[StreamPart | Compacting | Compacted | CorrectionTaken]:
-    """One model call on the active history, as `control.model_call` streams it.
-
-    The history is compressed first when the request would reach the threshold; a request
-    OpenAI refuses as too large is compressed and sent once more. A compression that fails
-    before the call is logged and the call goes as it is; after a refusal it ends the run. The
-    summary call is never cut short (Hermes keeps compression atomic): a stop meanwhile is seen
-    as the model call starts, and a correction waits for it. Raises ModelError and CallCancelled.
-    """
     async for event in compress_due(run, grace=grace):
         yield event
     try:
@@ -700,9 +671,6 @@ async def _compress(
 
 
 async def _call(run: RunContext, *, grace: bool) -> AsyncIterator[StreamPart | CorrectionTaken]:
-    """Take in the corrections waiting, then stream the model call that reads them. The slim
-    prompt lists no skills, so a session built with it isn't sent the list as changed: about
-    20,000 tokens."""
     run.skill_note = (
         ""
         if frozen_prompt.frozen_size(run.connection, run.session_id) == "slim"
@@ -741,11 +709,8 @@ async def _call(run: RunContext, *, grace: bool) -> AsyncIterator[StreamPart | C
 
 
 def _request(run: RunContext, grace: bool) -> ModelRequest:
-    """The next call: the frozen system prompt and the active history, well formed, with what
-    was written into the conversation; each call is the one before plus what happened since
-    (docs/adr/2026-10-22-the-conversation-is-written-once.md). On the grace call the wrap-up
-    request, with tools it may not call; a private checkpoint's goes after the history."""
-
+    """Each call is the one before plus what happened since
+    (docs/adr/2026-10-22-the-conversation-is-written-once.md)."""
     return ModelRequest(
         run.instructions,
         model_history(run),
@@ -761,7 +726,6 @@ def _request(run: RunContext, grace: bool) -> ModelRequest:
 
 
 def _save_reply(run: RunContext, reply: ModelReply) -> None:
-    """Save a finished reply with its usage, which names the message it was stored as."""
     now = run.now()
     with transaction(run.connection):
         if run.tool_context.task and not tasks.same_execution(

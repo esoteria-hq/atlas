@@ -1,8 +1,6 @@
-"""News of the run's coding jobs, worded for the model: how each ended, with its branch, the
-commits it made, its pull request (or why nothing was pushed), where its full transcript was
-written, the screenshots and recordings its summary names and its coding agent's summary.
-Taken once (`store.coding_jobs`), on the newest tool result while the run works or in the Task
-note of the run woken to hear it, as a background command's news is (`command_news`)."""
+"""News of the run's coding jobs, worded for the model: how each ended, with its branch, the commits
+it made, its pull request (or why nothing was pushed), where its full transcript was written, the
+screenshots and recordings its summary names and its coding agent's summary."""
 
 import sqlite3
 
@@ -74,7 +72,7 @@ _CHATS_JOBS = (
 def in_the_chat(connection: sqlite3.Connection, session_id: str) -> str:
     """The chat's coding jobs (launched or watched in it) that aren't archived, the newest
     `NAMED_IN_THE_NOTE`, one line each with its id, title and state, for its Task note; "" for a
-    chat with none. Archiving leaves a job out of lists."""
+    chat with none."""
     listed = [job for job in coding_jobs.in_the_chat(connection, session_id) if not job.archived_at]
     if not listed:
         return ""
@@ -86,9 +84,8 @@ def in_the_chat(connection: sqlite3.Connection, session_id: str) -> str:
 
 
 def take(connection: sqlite3.Connection, task_id: str) -> list[str]:
-    """One line for each coding job whose end the task's run hasn't been told, and for each job
-    its chat watches whose run ended untold, now counted as told. In the transaction that writes
-    them into the conversation."""
+    """One line for each coding job whose end the task's run hasn't been told, and for each job its
+    chat watches whose run ended untold, now counted as told."""
     own = coding_jobs.take_news(connection, task_id)
     task = tasks.find(connection, task_id)
     watched = coding_jobs.take_watched(connection, task.session_id) if task else []
@@ -102,9 +99,6 @@ def take(connection: sqlite3.Connection, task_id: str) -> list[str]:
 
 
 def _started_by(job: Job, *, watched: bool) -> str:
-    """Who started the run that ended (a run you did not start is not
-    the answer to your last reply), and the runaway notice after `RUNAWAY` runs in a row nobody
-    watched."""
     said = ""
     if watched:
         by = _STARTERS.get(job.run_by or "", "Atlas's own work")

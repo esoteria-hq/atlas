@@ -1,10 +1,8 @@
 """How Atlas starts the user's own Codex for a chat on their ChatGPT subscription: `codex
 app-server` with every tool of Codex's own switched off, sandboxed read-only, asking nothing and
 keeping nothing, in an empty folder of the profile's, its environment holding none of the engine's
-keys and no OpenAI key, and the model entry Atlas pins (`MODEL_ENTRY`): Codex's own entry for
-the model offers its tools only through code mode, a program Codex runs, which Atlas never starts.
-`opened` starts it and reads who it is signed in as (`account/read`), which Atlas reads instead of
-the login itself
+keys and no OpenAI key, and the model entry Atlas pins (`MODEL_ENTRY`): Codex's own entry for the
+model offers its tools only through code mode, a program Codex runs, which Atlas never starts
 (docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-chatgpt-subscription.md)."""
 
 import json
@@ -231,8 +229,8 @@ async def start_thread(
     codex: Opened, tools: list[JsonObject], instructions: str
 ) -> tuple[str, str]:
     """A fresh thread on `codex` offered `tools` (Atlas's, as dynamic tools, or none), told
-    `instructions` in place of Codex's own: read-only, asking nothing, keeping nothing, in its
-    empty folder. Its id and the model it runs on."""
+    `instructions` in place of Codex's own: read-only, asking nothing, keeping nothing, in its empty
+    folder."""
     started = await codex.connection.request(
         "thread/start",
         {
@@ -251,8 +249,8 @@ async def start_thread(
 @asynccontextmanager
 async def opened(codex: Path, folder: Path) -> AsyncGenerator[Opened]:
     """The user's Codex started with its own tools off, its work folder an empty one in `folder`,
-    and asked who it is signed in as; ended on leaving. Raises OSError when it can't be started
-    and CodexBroke when it ends or refuses before it answers."""
+    and asked who it is signed in as; ended on leaving. Raises OSError when it can't be started and
+    CodexBroke when it ends or refuses before it answers."""
     work = folder / "work"
     work.mkdir(exist_ok=True)
     argv = arguments(codex, write_models(folder))
@@ -292,6 +290,5 @@ def _account(found: object) -> tuple[Account, str | None]:
 
 
 def _version(user_agent: object) -> str | None:
-    """Codex's version from its user agent (`atlas/0.172.0 (…)`)."""
     found = re.match(r"[^/\s]+/(\d[\w.\-+]*)", user_agent) if isinstance(user_agent, str) else None
     return found.group(1) if found else None

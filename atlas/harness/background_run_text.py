@@ -1,7 +1,6 @@
 """The first section of each background Subagent's prompt (routineRun's, openItemCheck's, brief's
 and financial's), all in one layout
-(docs/adr/2026-10-31-background-work-reports-to-a-coordinator.md). A line that names a tool comes
-only with the tool; subagent_prompt_sources.md lists each swap."""
+(docs/adr/2026-10-31-background-work-reports-to-a-coordinator.md)."""
 
 from collections.abc import Collection, Iterable
 
@@ -43,7 +42,6 @@ _WORK_SO_FAR = (
 def _lines(
     heading: str, opening: str, bullets: Iterable[tuple[str, str]], names: Collection[str]
 ) -> str:
-    """`heading`, `opening` and each bullet whose tool is in `names` ("" needs none)."""
     kept = [f"- {text}" for tool, text in bullets if not tool or tool in names]
     return "\n".join([heading, opening, *kept])
 
@@ -144,8 +142,7 @@ def open_item_check(names: Collection[str]) -> str:
 def brief_run(names: Collection[str]) -> str:
     """The morning brief or a meeting brief, on its schedule or asked for by the user: its skill
     (the user's own version when they have one) is its assignment, and the brief it writes is its
-    result. It has a routine run's tools, as a brief the user saved as a routine would, and the
-    routine run's lines for them."""
+    result."""
     cards = ", a draft's card" if "DraftExternalMessage" in names else ""
     return _lines(
         "## Brief run",

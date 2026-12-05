@@ -1,9 +1,8 @@
 """Which of the user's own subscriptions, if any, the profile's chats run on: config.yaml's `model:`
-line (`claude-subscription` or `chatgpt-subscription`), the way in without the app, else the
-choice made in Settings › Model (`model_keys.subscription`); and what work that doesn't run there
-says when it has no key (`needs_a_key`). Claude runs a turn through the user's
-own Claude Code (`claude_subscription`), ChatGPT through their own Codex (`codex_subscription`)
-(docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md,
+line (`claude-subscription` or `chatgpt-subscription`), the way in without the app, else the choice
+made in Settings › Model (`model_keys.subscription`); and what work that doesn't run there says when
+it has no key (`needs_a_key`)
+(docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md;
 docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-chatgpt-subscription.md)."""
 
 import sqlite3

@@ -70,9 +70,8 @@ def stop(run: "RunContext", cut: SoFar, usage: Usage) -> list[RunEvent]:
 
 
 def cut_short(run: "RunContext", cut: SoFar) -> list[RunEvent]:
-    """Keep what a model call a correction cut short finished, as a stop does: its words and
-    calls, marked interrupted, each call answered as not run. A call that finished nothing
-    leaves nothing behind."""
+    """Keep what a model call a correction cut short finished, as a stop does: its words and calls,
+    marked interrupted, each call answered as not run."""
     if run.tool_context.task and not tasks.same_execution(run.connection, run.tool_context.task):
         return []
     finished = cut.kept()

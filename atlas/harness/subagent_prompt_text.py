@@ -1,6 +1,5 @@
-"""The words of every Subagent type's prompt, and the run sections of the background types,
-written in the routine run's layout. Each change is listed in subagent_prompt_sources.md;
-`subagent_prompt` assembles them."""
+"""The words of every Subagent type's prompt, and the run sections of the background types, written
+in the routine run's layout."""
 
 from collections.abc import Collection
 
@@ -161,10 +160,8 @@ _NO_NAME = (
 
 
 def user_line(name: str | None, addresses: Collection[str] = ()) -> str:
-    """The user line with the name Account shows
-    (`store.users_name`); with none, that the name is unknown and never guessed (D1 bug 13). Then
-    the user's own email `addresses` (`store.own_addresses`), so an address of theirs is never
-    taken for someone else's."""
+    """The user line with the name Account shows (`store.users_name`); with none, that the name is
+    unknown and never guessed (D1 bug 13)."""
     who = f"Your user is {name}" if name else _NO_NAME
     line = (
         f"{who}; when acting through their accounts and apps, such as Slack, speak as them and "
@@ -179,10 +176,9 @@ def user_line(name: str | None, addresses: Collection[str] = ()) -> str:
 
 
 def time_section(zone: str | None, offset: str, started: str = "", *, cloud_computer: bool) -> str:
-    """Time, for the user's `zone` (None while unknown, when the cloud computer keeps
-    UTC) at its `offset` from UTC when the prompt was built, then the day the session `started`
-    (`rep_time.started_line`) when given: the date line, in the section about time. The
-    clock's words come only for a profile with a `cloud_computer`."""
+    """Time, for the user's `zone` (None while unknown, when the cloud computer keeps UTC) at its
+    `offset` from UTC when the prompt was built, then the day the session `started`
+    (`rep_time.started_line`) when given: the date line, in the section about time."""
     clock = ""
     if cloud_computer:
         clock = (

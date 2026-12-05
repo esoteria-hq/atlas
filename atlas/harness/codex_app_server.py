@@ -1,7 +1,5 @@
 """The user's own Codex as Atlas talks to it: `codex app-server`, JSON-RPC 2.0 over its stdin and
-stdout, one JSON message a line. `Connection` asks it (`request`), tells it (`notify`), answers the
-requests it makes of Atlas (`answer`, `refuse`) and hands over every other message in order
-(`next`). Tests stand in for the program with `use_server`
+stdout, one JSON message a line
 (docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-chatgpt-subscription.md)."""
 
 import asyncio
@@ -106,8 +104,8 @@ def use_server(start: Start | None) -> None:
 
 
 async def start(argv: list[str], env: dict[str, str], cwd: Path) -> AppServer:
-    """Codex started as `argv` with only `env` and in `cwd`. Raises OSError when the program
-    can't be started."""
+    """Codex started as `argv` with only `env` and in `cwd`. Raises OSError when the program can't
+    be started."""
     return await _start[0](argv, env, cwd)
 
 

@@ -1,13 +1,9 @@
 """The rep's words over Atlas's own window read as what they ask there: one of the say phrases
-showing (two or more when they fit about equally, so the rep is asked which), a verb on the lit
-card (approve, not_now to set it aside until the morning, dismiss to remove it for good, revise
-with the change in words, next, value with the figure, the currency only when the words name one,
-and its book), or none, when they ask something else and run as an ordinary Compose press. A
-card's plain words are read here without a model call; anything else takes one cheap side call,
-and a call that fails reads as none. A phrase that sends, or the lit card's approve, is taken from
-loose words only with a plain send word (or the card's yes word) and nothing holding it back,
-checked here after the model answers, as the currency is
-(docs/adr/2026-10-13-a-spoken-approve-sends-everyday-cards-only.md,
+showing (two or more when they fit about equally, so the rep is asked which), a verb on the lit card
+(approve, not_now to set it aside until the morning, dismiss to remove it for good, revise with the
+change in words, next, value with the figure, the currency only when the words name one, and its
+book), or none, when they ask something else and run as an ordinary Compose press
+(docs/adr/2026-10-13-a-spoken-approve-sends-everyday-cards-only.md;
 docs/adr/2026-10-14-inside-atlas-compose-works-the-page.md)."""
 
 import json
@@ -269,8 +265,7 @@ def currency_named(words: str, code: object) -> str | None:
 
 async def read(asking: Asking, words: str, shown: Shown = A_LIT_CARD) -> AppAct:
     """What the words ask where they were said; NONE when they ask something else or can't be
-    read. A card's plain words with no card lit stay that verb unless a phrase fits, so the window
-    can say there is no card."""
+    read."""
     stand_in = plain_verb(words, shown.yes_word if shown.card_lit else None)
     if shown.confirm_waits:
         if " ".join(_folded(words)) in _CANCEL_CONFIRM:
@@ -341,8 +336,6 @@ def _act(answer: dict[str, object], said: str, shown: Shown) -> AppAct:
 
 
 def _phrases(ids: object, said: str, shown: Shown) -> AppAct:
-    """The phrases chosen, when every id is one sent; one that sends runs only on plain words,
-    while two or more run nothing, so the guard waits for the rep to say which."""
     showing = {phrase.id: phrase for phrase in shown.phrases}
     if not isinstance(ids, list) or not ids:
         return NONE
@@ -356,6 +349,5 @@ def _phrases(ids: object, said: str, shown: Shown) -> AppAct:
 
 
 def _folded(words: str) -> list[str]:
-    """Case, punctuation, apostrophes and "please" set aside, as the window folds words."""
     plain = re.sub(r"['‘’]", "", words.lower())
     return [word for word in re.split(r"[\W_]+", plain) if word and word != "please"]

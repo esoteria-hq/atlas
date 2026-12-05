@@ -1,7 +1,6 @@
 """What follows a run's step, read from the run alone: whether a Subagent's call leaves it waiting
-on the user's Hand back, the note that nudges the user's conversation to delegate, and whether a
-run ending on words gets the to-do or the undelivered-reply reminder. The loop asks after each of
-its calls; a run's turn on Claude asks whether a call hands over."""
+on the user's Hand back, the note that nudges the user's conversation to delegate, and whether a run
+ending on words gets the to-do or the undelivered-reply reminder."""
 
 from typing import TYPE_CHECKING
 
@@ -37,10 +36,9 @@ def hands_over(run: "RunContext", call: ToolCall) -> bool:
 
 
 def nudge(run: "RunContext", names: list[str], *, started: bool) -> None:
-    """In the user's own conversation (its kind's, whose prompt tells it to delegate), the note
-    its newest tool result gets: once its first Subagent started, `HANDED_OFF`; once its own
-    second round passed with none started, `DELEGATE_NOW`. Each is sent once a run. Background
-    runs and Subagents have no user to tell they're on it, so get neither."""
+    """In the user's own conversation (its kind's, whose prompt tells it to delegate), the note its
+    newest tool result gets: once its first Subagent started, `HANDED_OFF`; once its own second
+    round passed with none started, `DELEGATE_NOW`. Each is sent once a run."""
     if not run.tool_context.run.kind.own_conversation or run.handed_off:
         return
     if started:

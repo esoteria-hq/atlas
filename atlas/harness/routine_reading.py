@@ -1,11 +1,8 @@
 """Bounded interpretation of a routine sentence the user typed, without scheduling work: its name,
 its description for the user, its instruction (changed from the saved one when the user edits a
-routine), when it runs (a schedule with the public pages or web topic it watches, a one-off time
-or an app event), its end date and the apps its runs must reach (`needs`, which code checks
-against the connections: `atlas.api.routine_needs`). The reader writes the draft by the
-writing-routines skill, whose text its caller pastes after its instructions (`instructions`), as
-Atlas reads it before saving a routine in chat. It is given the tools a routine's run can use
-(`tool_catalog`) only to judge what the work needs; a routine names no tools."""
+routine), when it runs (a schedule with the public pages or web topic it watches, a one-off time or
+an app event), its end date and the apps its runs must reach (`needs`, which code checks against the
+connections: `atlas.api.routine_needs`)."""
 
 import json
 from datetime import UTC, datetime

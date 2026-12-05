@@ -86,11 +86,8 @@ class Stalled(TimeoutError):
 
 
 class _Watch:
-    """The silence the call is in and the timer on it. Until the model begins answering, the
-    timer is a deadline from sending that nothing heard moves: DeepSeek keeps a request queued
-    for the model alive with keep-alive lines for up to 10 minutes, and a chat sat on one for 5
-    (live 2026-11-07), so only the model beginning ends that wait. After, anything
-    heard puts the timer back."""
+    """The silence the call is in and the timer on it. DeepSeek keeps a queued request alive with
+    keep-alive lines for up to 10 minutes."""
 
     def __init__(self, limits: Limits, begin_by: float | None) -> None:
         self.limits = limits
@@ -154,12 +151,9 @@ async def watched(
     begin_by: float | None = None,
     on_event: Heard = None,
 ) -> AsyncGenerator[ResponseStreamEvent]:
-    """`events` as they come, raising Stalled when the model hasn't begun answering
-    (`FIRST_TOKEN`) by `begin_by` (loop time; by default `limits.first_token` from now), or when
-    the connection stays silent past `limits` after, or while it thinks quietly. After it begins,
-    anything heard counts, an event or a keep-alive line. Only the wait is timed, never what the
-    caller does with an event. `on_event` is told the silence the call is in after each event
-    (never a keep-alive line, which is a model still waiting to begin). Call it before reading
+    """`events` as they come, raising Stalled when the model hasn't begun answering (`FIRST_TOKEN`)
+    by `begin_by` (loop time; by default `limits.first_token` from now), or when the connection
+    stays silent past `limits` after, or while it thinks quietly. Call it before reading
     `events`."""
     watch = _Watch(limits, begin_by)
     response = events.response
@@ -185,11 +179,9 @@ async def watched(
 
 
 async def close_stream(events: openai.AsyncStream[ResponseStreamEvent]) -> None:
-    """Close the generator openai reads `events` through, here, on the loop that runs it. It
-    holds its stream in a cycle with itself and stops at `[DONE]` without closing the readers
-    below it (httpx's response bytes among them), so a call that ends, breaks or is cancelled
-    left them all for the garbage collector, which finalized them from whatever thread it ran on
-    and once crashed a test process (ESO-324). Closed, its readers are freed and closed here too."""
+    """Close the generator openai reads `events` through, here, on the loop that runs it. The SDK's
+    stream stops at `[DONE]` without closing the readers below it, leaving them to the garbage
+    collector."""
     reader = events._iterator  # pyright: ignore[reportPrivateUsage] - openai offers no public close for its reader, only for the response
     # Typed as an iterator, made by an async generator function (its `__stream__`).
     await cast(AsyncGenerator[ResponseStreamEvent], reader).aclose()

@@ -48,9 +48,8 @@ class RunMessages:
         *,
         input_kind: task_directions.InputKind = "typed",
     ) -> tasks.Task:
-        """Store the user's instruction, preceding outcomes and new task authority together;
-        words from Atlas itself grant no authority. `delegated`: a Subagent's delegation key,
-        type and title, and whether it is readonly."""
+        """Store the user's instruction, preceding outcomes and new task authority together; words
+        from Atlas itself grant no authority."""
         message = Message(
             "user",
             text,

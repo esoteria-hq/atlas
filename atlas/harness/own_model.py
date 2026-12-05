@@ -1,12 +1,9 @@
 """The user's own model key on the way out: whose key a profile's model call goes out on
 (`model_keys.use`), the transport that carries it on the user's (the Responses API's for OpenAI,
-DeepSeek and Kimi, with each API's own differences; the Messages API's for Anthropic and
-OpenRouter; generateContent's for Gemini, `model_providers`), what the user is told when the key
-is missing or refused, and the one cheap call that checks a key as it is saved
-(docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md).
-
-A call on the user's key costs Esoteria nothing, so it is priced at nothing: its tokens are kept,
-its cost is the user's provider's to bill."""
+DeepSeek and Kimi, with each API's own differences; the Messages API's for Anthropic and OpenRouter;
+generateContent's for Gemini, `model_providers`), what the user is told when the key is missing or
+refused, and the one cheap call that checks a key as it is saved
+(docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md)."""
 
 import logging
 import sqlite3
@@ -295,8 +292,6 @@ def _transport(
 
 
 def _server_says(error: ModelError, server: ServerModel) -> ModelError | None:
-    """What a call the user's own model server failed raises in its place, said of their server;
-    None to raise it as it is: an overflow (compression's), an output cut off, a busy server."""
     if isinstance(error, ModelTooSlow):
         status: int | None = 408
     elif type(error) is ModelError:

@@ -1,7 +1,5 @@
-"""How a run's end leaves its task: finished, waiting on the user or its helpers, or yielded for
-its next quantum, a busy provider or the engine's restart (a restart yield). A chat or Compose
-turn whose reply reached the user ends with its cards still waiting: each yes runs its stored
-action without the model, which hears the outcome with the user's next message
+"""How a run's end leaves its task: finished, waiting on the user or its helpers, or yielded for its
+next quantum, a busy provider or the engine's restart (a restart yield)
 (docs/adr/2026-10-09-proposing-never-blocks-a-run.md)."""
 
 import sqlite3
@@ -33,18 +31,14 @@ def waits_on_the_user(
 ) -> waits.Wait | None:
     """What the task waits on once a call that ended the run worked, as its tool declares
     (`register(waits_on=...)`): an answer to a question (a SendToUser widget among them; a message
-    with end_turn waits on nothing), a sign-in, or what it waited on before. A call that put up a
-    Connect card waits on the user's answer to it, whichever tool made it (`missing_app`)."""
+    with end_turn waits on nothing), a sign-in, or what it waited on before."""
     return "answer" if connect_card else waits_on(name, arguments) or waiting
 
 
 def lost(
     connection: sqlite3.Connection, task: tasks.Task, control: RunControl, *, now: float
 ) -> bool:
-    """Whether the run no longer owns `task`, telling `control` how to end when it doesn't. A run
-    whose lease only ran out (the engine stalled past it, and nobody took the task or stopped it)
-    gives the task back ready as a restart does, so it is taken up again where it stopped; any
-    other loss stops the run."""
+    """Whether the run no longer owns `task`, telling `control` how to end when it doesn't."""
     if tasks.owned(connection, task, now=now):
         return False
     if tasks.owned(connection, task):
@@ -64,10 +58,7 @@ def yielded(
 ) -> MessageComplete:
     """Leave the task as a run that ended "yielded" (`event`) says, and the event the wire sends:
     "yielded" with no text, or "interrupted" or "error" when the task couldn't be left to carry
-    on. A restart yield after the run asked the user something (`waiting`) leaves the task waiting
-    on that, as a finished run would; otherwise the task is ready for the next engine. A run that
-    parked behind other work on an Open item (`parked`) ends the same way: ready, for pickup to
-    hold until that work ends."""
+    on."""
     if event.restarting or event.parked:
         if waiting:
             finished(connection, task, replace(event, status="interrupted"), waiting, now=now)
@@ -114,12 +105,9 @@ def finished(
     *,
     now: float,
 ) -> None:
-    """Leave the task as a run that ended "complete", "error" or "interrupted" says: waiting on
-    what the run asked (`waiting`), its approval cards or its Subagents, else completed, failed
-    or stopped. A sealed run that would be left stuck (its loop guard stalled it, say) ends
-    failed: nobody can carry it on. A chat turn that answered waits only on a card whose yes
-    carries its work on (`action_reviews.carries_on_waiting`). Nothing changes once another
-    execution owns the task."""
+    """Leave the task as a run that ended "complete", "error" or "interrupted" says: waiting on what
+    the run asked (`waiting`), its approval cards or its Subagents, else completed, failed or
+    stopped. Nothing changes once another execution owns the task."""
     if not tasks.same_execution(connection, task):
         return
     children = [child for child in tasks.children(connection, task.id) if not child.superseded]
@@ -177,9 +165,7 @@ def finished(
 
 
 def _nobody_continues(task: tasks.Task) -> bool:
-    """Whether `task` is a sealed run's own (a Rolodex reading, the tidy-up, the Coordinator's,
-    financial research): it shows in no list of tasks, so no one can press the Continue or Try
-    again a stuck wait needs, and it ends failed instead
+    """Nobody can continue a sealed run, so it ends failed instead of waiting
     (docs/adr/2026-11-16-a-run-nobody-can-continue-ends-instead-of-waiting.md)."""
     return run_kind.kind_of(
         task.toolset, task.subagent_type, subagent=task.parent_id is not None

@@ -29,7 +29,7 @@ def not_started(
     connection: sqlite3.Connection, task: tasks.Task, *, now: float, resumed: bool
 ) -> NotStarted | None:
     """Why `task`'s run doesn't start now, with the task left ready (or failed, when the queue is
-    full) in the same transaction; None when it starts. Its chat is told `NOT_STARTED[why]`."""
+    full) in the same transaction; None when it starts."""
     forgetting = not forget_hold.free()
     if not forgetting and (
         resumed
@@ -61,11 +61,10 @@ def held(task: tasks.Task) -> bool:
 
 
 def replaced(connection: sqlite3.Connection, task: tasks.Task, *, now: float) -> list[str]:
-    """The chat's earlier messages Forget everything holds before they began, stopped as the
-    user's new one `task` comes while it runs: its run reads the whole chat, theirs included, or
-    asks again in place of one (Ask it again), so each would run once more after it for a message
-    already answered or gone. Their ids. Outside Forget everything nothing is stopped: a message
-    queued for a free place runs as it always has."""
+    """The chat's earlier messages Forget everything holds before they began, stopped as the user's
+    new one `task` comes while it runs: its run reads the whole chat, theirs included, or asks again
+    in place of one (Ask it again), so each would run once more after it for a message already
+    answered or gone."""
     if forget_hold.free():
         return []
     waiting = [

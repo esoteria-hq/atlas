@@ -1,12 +1,10 @@
 """The task state the Task note carries, written into the conversation when the model must hear it
-(docs/adr/2026-10-22-the-conversation-is-written-once.md): how the task started, what is
-current at this call (the time, the connected accounts, what the run can use), its authority
-(`task_authority`: the user's own directions, the routine's mandate, Atlas's standing purpose,
-the accepted quote, the change that started it), and what has happened,
-as a short status card: each card the user decided with what they did with it and the Open item
-its work belongs to, and for work nobody asked for, the cards the user dismissed lately.
-Whatever is long becomes one line and the saved result holding the whole of it; nothing is cut
-without saying so and where it is."""
+(docs/adr/2026-10-22-the-conversation-is-written-once.md): how the task started, what is current at
+this call (the time, the connected accounts, what the run can use), its authority (`task_authority`:
+the user's own directions, the routine's mandate, Atlas's standing purpose, the accepted quote, the
+change that started it), and what has happened, as a short status card: each card the user decided
+with what they did with it and the Open item its work belongs to, and for work nobody asked for, the
+cards the user dismissed lately."""
 
 import json
 import logging
@@ -89,12 +87,7 @@ def instructions(
     evidence: dict[str, object] | None = None,
     terms_in_prompt: bool = False,
 ) -> str:
-    """The task's state for the Task note. A recorded step whose call is in `in_history` (the
-    call ids of the tool results the request sends) is named only; another keeps one line and
-    where its whole outcome is saved. With the run's `context`, the time is its clock's and the
-    live capability line (`registry.capability_line`) for its tools (`tool_names`) comes first.
-    The note defines its fields (`TASK_NOTE_TERMS`) unless `terms_in_prompt` says the prompt
-    it is sent with does."""
+    """The task's state for the Task note."""
     if task is None:
         return ""
     current = tasks.find(database, task.id)
@@ -191,8 +184,6 @@ CHANGED_MEANWHILE = (
 def _changed_meanwhile(
     database: sqlite3.Connection, task: tasks.Task, now: float
 ) -> dict[str, object]:
-    """What other work changed on what this run works on since its task began
-    (`open_item_runs.changed_meanwhile`), which a run carrying on after it waited never saw."""
     changes = open_item_runs.changed_meanwhile(database, task, now=now)
     return {"changed_meanwhile": {"note": CHANGED_MEANWHILE, "changes": changes}} if changes else {}
 
@@ -208,8 +199,6 @@ ARRIVED_WITH = (
 def _arrived_with(
     database: sqlite3.Connection, task: tasks.Task, zone: ZoneInfo | None
 ) -> dict[str, object]:
-    """The changes that joined this Wake-up after the one its first message is about
-    (`observations.joined`), which its first message never names."""
     if task.parent_id is not None:
         return {}
     changes = [
@@ -222,9 +211,6 @@ def _arrived_with(
 def _dismissed_lately(
     database: sqlite3.Connection, task: tasks.Task, now: float, zone: ZoneInfo | None
 ) -> dict[str, object]:
-    """The cards the user dismissed lately, newest first, for work their own words didn't start,
-    so it doesn't offer one again (`dismissed_repeats` refuses a repeated reply whatever it
-    reads, and however long ago it was dismissed or saved to Drafts)."""
     if run_kind.started_by_the_user(database, task):
         return {}
     dismissed = [
@@ -242,9 +228,6 @@ def _dismissed_lately(
 
 
 def _sending(database: sqlite3.Connection) -> dict[str, object]:
-    """What a send reads before it picks its draft card or a send now (SENDING): the user's Auto
-    Review rules as they saved them, and each account whose drafts they turned off. The rules are
-    the user's own words, so they enter the trusted part; the time they are read is the run's."""
     rules = auto_review_rules(database)
     sending: dict[str, object] = {
         "auto_review_rules": {
@@ -263,15 +246,11 @@ def _sending(database: sqlite3.Connection) -> dict[str, object]:
 
 
 def _called(action: str) -> str:
-    """How the Task note names an account's sends whose drafts are off: as their send declares
-    (`registry.drafts_of`), else by the action's id."""
     drafts = drafts_of(action)
     return drafts.called if drafts else action
 
 
 def _origin(current: tasks.Task, root: tasks.Task, origin: str) -> str:
-    """How the note names the task's start: a Subagent's job; the user's chat or Compose request;
-    else its authority's origin (a routine, a check finishing a user's task, Atlas's own)."""
     if current.parent_id:
         return "subagent"
     if origin == "user_request":
@@ -313,9 +292,6 @@ class _Saving:
 def _cards(
     database: sqlite3.Connection, task: tasks.Task, saving: _Saving, zone: ZoneInfo | None
 ) -> list[dict[str, object]]:
-    """Each card the task prepared: what it was, its target (account and what it was for), how
-    it ended, its receipt (where it was recorded), what it carried, and when; a decided one also
-    what the user did with it (`_decided`)."""
     item = _open_item(database, task, zone)
     found = {
         row[0]: row[1:]
@@ -348,9 +324,6 @@ def _cards(
 def _decided(
     card: approvals.Card, item: dict[str, object] | None, saving: _Saving
 ) -> dict[str, object]:
-    """What the user did with a decided card: for a sent one, what went after their edits
-    (`approval_outcomes.what_went`, its own words in place of the payload's); the fields they
-    edited; and the Open item the card's work belongs to, as it stands now."""
     decided: dict[str, object] = {}
     went = what_went(card, saving.path) if card.status == "sent" else {}
     if went:
@@ -368,8 +341,6 @@ def _decided(
 def _open_item(
     database: sqlite3.Connection, task: tasks.Task, zone: ZoneInfo | None
 ) -> dict[str, object] | None:
-    """The Open item the Atlas card owning the task's work belongs to, as it stands now; None for
-    work no Open item owns (briefs, write-ups, the user's own requests)."""
     owner = execution_cards.owning_card(database, task.id)
     card = execution_cards.find(database, owner) if owner else None
     item = open_items.get(database, card.open_item_id) if card and card.open_item_id else None
@@ -387,9 +358,6 @@ def _open_item(
 
 
 def _actions(saving: _Saving, outcomes: list[dict[str, object]]) -> dict[str, str]:
-    """`action_cards`: the reviewed outcomes as JSON, whole within ACTIONS_CHARS, newest kept
-    first (a payload too long alone becomes a line); `action_cards_earlier` says where the rest
-    is saved."""
     whole = redact(json.dumps(outcomes))
     if len(whole) <= ACTIONS_CHARS:
         return {"action_cards": whole}
@@ -416,9 +384,6 @@ def _actions(saving: _Saving, outcomes: list[dict[str, object]]) -> dict[str, st
 def _directions(
     saving: _Saving, directions: list[task_directions.Direction], zone: ZoneInfo | None
 ) -> list[object]:
-    """The newest of the user's directions word for word within DIRECTIONS_CHARS, each with when
-    it was given, after a line saying where the earlier ones are; the newest alone cut to fit
-    when even it is longer."""
     given = [(redact(direction.text), direction.created_at) for direction in directions]
     kept: list[tuple[str, float]] = []
     used = 0
@@ -444,7 +409,6 @@ def _directions(
 def _checkpoint(
     database: sqlite3.Connection, task: tasks.Task, saving: _Saving, zone: ZoneInfo | None
 ) -> dict[str, str] | None:
-    """The task's latest checkpoint, Atlas's own note, with when it was written."""
     generation, body = checkpoints.latest(database, task.id)
     if not body:
         return None
@@ -465,9 +429,6 @@ def _steps(
     saving: _Saving,
     zone: ZoneInfo | None,
 ) -> list[object]:
-    """Recorded tool outcomes, which override model checkpoint claims, each with when its result
-    came back: a step whose result the request sends is named; another keeps a line and where
-    its whole outcome is saved."""
     rows = database.execute(
         "SELECT s.call_id,s.name,s.status,s.output,m.created_at,m.source_refs "
         "FROM task_steps s LEFT JOIN messages m ON m.id=(SELECT original.id FROM messages original "
@@ -499,8 +460,6 @@ def _steps(
 def _children(
     database: sqlite3.Connection, current: tasks.Task, saving: _Saving, zone: ZoneInfo | None
 ) -> list[dict[str, object]]:
-    """Each Subagent's outcome: its whole report (within the report bound) until the parent has
-    been told it, then one line and where the whole report is saved."""
     reported = subagent_reports.reported_subagents(database, current.id)
     outcomes: list[dict[str, object]] = []
     for child in tasks.children(database, current.id):
@@ -549,9 +508,9 @@ def child_blocker(database: sqlite3.Connection, child: tasks.Task) -> str:
 
 
 def worked_for(database: sqlite3.Connection, child: tasks.Task, now: float) -> str:
-    """How long a Subagent has worked, in words, measured from its runs (a run still going counts
-    to `now`, or to when its task ended): what its parent tells the user, never the Subagent's own
-    guess (`.scratch/verification-2026-11-03/issues/69-a-helpers-time-is-measured.md`)."""
+    """How long a Subagent has worked, in words, measured from its runs (a run still going counts to
+    `now`, or to when its task ended): what its parent tells the user, never the Subagent's own
+    guess."""
     until = child.updated_at if tasks.terminal(child) else now
     seconds = sum(
         max(0.0, (run.ended_at if run.ended_at is not None else until) - run.started_at)
@@ -561,8 +520,6 @@ def worked_for(database: sqlite3.Connection, child: tasks.Task, now: float) -> s
 
 
 def _duration(seconds: float) -> str:
-    """Seconds under a minute, then minutes, then hours, for how long a result was
-    held."""
     if seconds < 60:
         whole = round(seconds)
         return "1 second" if whole == 1 else f"{whole} seconds"
@@ -573,8 +530,6 @@ def _duration(seconds: float) -> str:
 
 
 def _fitted(saving: _Saving, state: dict[str, object], head: int) -> str:
-    """The state as JSON; past NOTE_CHARS (with the `head` before it) the oldest step lines
-    become one line saying how many there were and where they are saved."""
     note = json.dumps(state, ensure_ascii=False)
     steps = cast(list[object], state["recorded_steps"])
     folded = 0

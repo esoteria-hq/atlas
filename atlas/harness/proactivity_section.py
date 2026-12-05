@@ -1,7 +1,5 @@
-"""The chat's Proactivity section (`chat_sections` holds the rest of its words). The user's chat
-reads it whole; a run nobody watches that reads the chat's prompt (a Wake-up, a routine's run, a
-brief, an Open item's check) reads it without what only the user's chat is told: it alone is
-come back to (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
+"""The chat's Proactivity section (`chat_sections` holds the rest of its words)
+(docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
 
 from atlas.harness.prompt_sentences import STANDING_JOB_BEYOND_EACH_REQUEST
 

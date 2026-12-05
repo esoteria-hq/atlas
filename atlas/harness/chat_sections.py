@@ -1,8 +1,6 @@
 """The words of the chat's prompt: the "Atlas System Prompt v2" artifact's sections in order,
-brought up to date with main, and Atlas's own sections
-on memory, the Rolodex, where things go and briefs (Proactivity is `proactivity_section`'s). Each
-swap and drop from the artifact, and each section Atlas wrote, is listed in
-chat_prompt_sources.md; `chat_instructions` assembles them with the per-turn blocks."""
+brought up to date with main, and Atlas's own sections on memory, the Rolodex, where things go and
+briefs (Proactivity is `proactivity_section`'s)."""
 
 from collections.abc import Collection, Sequence
 
@@ -667,9 +665,7 @@ _MEMORY_RULES = (
 
 def memory(tools: Collection[str], *, users_own: bool = True) -> str:
     """The chat's Memory section, for a run with `tools`: what memory is, the records it keeps
-    (`what_you_keep`), its two files and its rules. A run the user's own words didn't start
-    (`users_own` False: a Wake-up, a routine's run, a brief's, an Open item's check) saves into
-    Heard, not yet kept, and mentions no save to a user who isn't there."""
+    (`what_you_keep`), its two files and its rules."""
     if users_own:
         return "\n".join([memory_is(tools), *_MEMORY_RULES])
     rules = [
@@ -792,8 +788,7 @@ _PLACES: tuple[tuple[str, str], ...] = (
 
 def where_things_go(names: Collection[str], *, users_own: bool = True) -> str:
     """Where things go, each place only with the tool that keeps things there (Compose's has no
-    brief switch or skills); "" with none. The chat keeps them all. A run the user's own words
-    didn't start keeps what it learns, its people in Rolodex notes when it changes no page."""
+    brief switch or skills); "" with none."""
     places = [line for tool, line in _PLACES if tool in names]
     if "UpdateRolodex" not in names and "LeaveRolodexNote" in names:
         places.insert(0, PEOPLE_GO_TO_THE_ROLODEX.format(tool="LeaveRolodexNote"))

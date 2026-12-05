@@ -64,10 +64,10 @@ SOURCES: tuple[str, ...] = (
 
 @cache
 def fingerprint() -> str:
-    """The version stored with each session whose prompt was built now (`prompt.prompt_version`
-    adds the token trials switched on): sixteen hex digits over every source's code, its
-    docstrings, comments and layout left out, and every registered tool's declared description
-    and parameters. The same engine always gives the same one."""
+    """The version stored with each session whose prompt was built now (`prompt.prompt_version` adds
+    the token trials switched on): sixteen hex digits over every source's code, its docstrings,
+    comments and layout left out, and every registered tool's declared description and parameters.
+    The same engine always gives the same one."""
     return digest({name: _source(name) for name in SOURCES}, declarations())
 
 
@@ -87,8 +87,6 @@ def _source(name: str) -> str:
 
 
 def _code(text: str) -> str:
-    """The module's syntax tree, without its docstrings: what it does and says, however it is
-    laid out or commented."""
     tree = ast.parse(text)
     for node in ast.walk(tree):
         if isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef):

@@ -1,6 +1,4 @@
-"""The one model transport: Responses API calls from stored history, streamed back, usage priced.
-
-The API is the model's (`model_apis`): OpenAI's, or another that speaks the Responses API."""
+"""The one model transport: Responses API calls from stored history, streamed back, usage priced."""
 
 import asyncio
 import hashlib
@@ -189,14 +187,8 @@ class ModelReply:
 
 
 def client_from_config(model: str | None = None) -> AsyncOpenAI | None:
-    """The production client for `model`'s API (the configured model's by default), keyed from
-    the key file; None when its key is not set.
-
-    The task and auxiliary callers own bounded retry eligibility; the SDK never retries behind
-    their durable attempt accounting. It connects within `model_connect_seconds` and waits at
-    most `model_idle_seconds` for any read; a model call sets its own read wait, the backstop to
-    the transport's watch on the call's silence.
-    """
+    """The production client for `model`'s API (the configured model's by default), keyed from the
+    key file; None when its key is not set."""
     api = api_of(model or config.language_model().model)
     key = config.secret(api.key_name)
     if not key:
@@ -208,11 +200,7 @@ def client_from_config(model: str | None = None) -> AsyncOpenAI | None:
 
 class OpenAITransport:
     """Calls one model's Responses API with `store: false`, sending the whole history each time.
-
-    Atlas owns the history (docs/adr/2026-10-09-atlas-owns-chat-history.md): reasoning comes back
-    with every reply, encrypted from OpenAI and as text from Kimi, and is resent with the history
-    on later calls.
-    """
+    Atlas owns the history (docs/adr/2026-10-09-atlas-owns-chat-history.md)."""
 
     # `stream` tells `heard` of each model event: a run can tell a stuck call from a working one.
     reports_events = True
@@ -228,14 +216,8 @@ class OpenAITransport:
         clock: Callable[[], datetime] = utc_now,
     ) -> None:
         """Without a client (no key on the server) every call fails with a ModelError saying so.
-        Each call's prompt cache key is `<profile>:<the request's cache_scope>`. With `database`,
-        a call goes out on the user's own model key while the profile's runs on one
-        (`own_model`, which dates a refusal of the key by `clock`); `own` is that route itself,
-        for the user's own OpenAI model.
-
         Raises ValueError for a model with no list price in `pricing.PRICES` or no API in
-        models.yaml.
-        """
+        models.yaml."""
         if client is not None:
             remember(client.api_key)
         self.model = model
@@ -261,10 +243,9 @@ class OpenAITransport:
         return self._client is not None
 
     def relayed(self) -> RelayModel | str:
-        """The model a coding job's calls through the model relay go to: the user's own key while
-        a run's call would go out on it and its provider speaks the Responses API, else Atlas's
-        key from the key file. Else why none can, in the user's words: on a subscription, that
-        a coding job still needs a key."""
+        """The model a coding job's calls through the model relay go to: the user's own key while a
+        run's call would go out on it and its provider speaks the Responses API, else Atlas's key
+        from the key file."""
         try:
             own = self._own.transport() if self._own is not None else None
         except YourKeyNeeded as needed:
@@ -279,7 +260,7 @@ class OpenAITransport:
     def relayed_messages(self) -> "MessagesRelay | str":
         """The user's own key a coding job's calls through the model relay's Messages API door go
         out on: while a run's call would go out on it and its provider speaks that API (Anthropic,
-        OpenRouter). Else why not, in the user's words."""
+        OpenRouter)."""
         from atlas.harness.messages_transport import MessagesTransport
 
         try:
@@ -301,23 +282,14 @@ class OpenAITransport:
     async def stream(
         self, request: ModelRequest, *, heard: Heard = None
     ) -> AsyncGenerator[StreamPart]:
-        """Stream one model call: its text deltas, each reasoning item as it starts and is
-        finished, and each function call as it is finished, in order, then exactly one ModelReply;
-        `heard` is told of each event the API sends (`model_call_limits.watched`).
-
-        Raises ModelError when the call fails, which can happen after some deltas were yielded:
-        retryable when nothing was heard from the API (no event, no keep-alive line) past its
-        `model_call_limits.Limits` (before the model began answering, after, or while it thought
-        quietly), or the stream ended before the reply did;
-        OutputLimitReached when the reply hit its output limit; ContextOverflow, before any
-        delta, when the request is too large for the model. A call OpenAI
-        refuses reasoning summaries for goes again without them, and so does every later one.
-        AllowanceUsedUp, with nothing sent, while the builder says the Model allowance is used up
-        and the call would go on Atlas's key: a call on the user's own key costs Esoteria nothing.
-        On the user's Claude or ChatGPT subscription a call the plan can make goes to Claude or
-        Codex instead (`claude_subscription.serves`, `codex_subscription.serves`), and only its
-        reply is yielded.
-        """
+        """Stream one model call: its text deltas, each reasoning item as it starts and is finished,
+        and each function call as it is finished, in order, then exactly one ModelReply; `heard` is
+        told of each event the API sends (`model_call_limits.watched`). Raises ModelError when the
+        call fails, which can happen after some deltas were yielded: retryable when nothing was
+        heard from the API (no event, no keep-alive line) past its `model_call_limits.Limits`
+        (before the model began answering, after, or while it thought quietly), or the stream ended
+        before the reply did; OutputLimitReached when the reply hit its output limit;
+        ContextOverflow, before any delta, when the request is too large for the model."""
         if claude_subscription.serves(request, self._database):
             # On the user's own plan: no Model allowance, no key, no Trace of Atlas's.
             body = self.responses_body(request)
@@ -458,7 +430,6 @@ class OpenAITransport:
         raise cut_off(failure)
 
     def _limits(self, policy: config.ExecutionPolicy) -> Limits:
-        """The call's time limits: the user's own model server's longer ones on that route."""
         return Limits.of(
             policy,
             quiet_thinking=self._api.encrypted_reasoning,
@@ -473,20 +444,17 @@ class OpenAITransport:
         return usable_tokens(self.model, answer_tokens, reasoning_tokens, budget=self._budget)
 
     def _unavailable(self, request: ModelRequest) -> bool:
-        """The call asked for reasoning summaries, and OpenAI refuses them for this process."""
         return request.reasoning_summary != "none" and self._summaries_refused
 
     def estimated_cost(self, request: ModelRequest, tokens: int | None = None) -> float:
         """The cost reserved before dispatch: the request's estimated input tokens (`tokens`, or
-        `request_size.input_tokens`), all uncached, and its whole answer and reasoning headroom.
-        A spending cap counts it until the call settles, so it is no larger than that."""
+        `request_size.input_tokens`), all uncached, and its whole answer and reasoning headroom."""
         tokens = input_tokens(request) if tokens is None else tokens
         return _reserved(self._price, tokens, request.answer_tokens)
 
     def responses_body(self, request: ModelRequest) -> dict[str, Any]:
-        """The Responses API call's keyword arguments for `request`, but `stream`: what is sent
-        and what its Trace records. A frozen prompt's session context goes as the first message,
-        so every session of one kind sends the same instructions (`session_context`)."""
+        """The Responses API call's keyword arguments for `request`, but `stream`: what is sent and
+        what its Trace records."""
         instructions, context = session_context.split(request.instructions)
         body: dict[str, Any] = {
             "model": self.model,
@@ -526,21 +494,15 @@ class OpenAITransport:
         return body
 
     def _tools(self, request: ModelRequest) -> Sequence[JsonObject]:
-        """The tools the call is sent: none when it may call none and the API can't be told so,
-        or to a model on the user's own server that calls none (its server refuses them)."""
         if self._server is not None and not self._server.acts:
             return ()
         return request.tools if request.calls_allowed or self._api.no_calls_choice else ()
 
     @property
     def _sees(self) -> bool:
-        """Whether the model takes pictures: every model but one on the user's own server that
-        its check found takes none."""
         return self._server is None or self._server.sees
 
     def _reasoning(self, request: ModelRequest) -> dict[str, str]:
-        """The call's reasoning settings: its effort as the API names it, and the summaries asked
-        for, when the API writes them and hasn't refused them."""
         effort = self._api.effort(request.effort)
         summarized = self._api.encrypted_reasoning and not self._summaries_refused
         if request.reasoning_summary == "none" or not summarized:
@@ -548,10 +510,8 @@ class OpenAITransport:
         return {"effort": effort, "summary": request.reasoning_summary}
 
     async def reply(self, request: ModelRequest) -> ModelReply:
-        """One call's finished reply, for a side call nobody watches stream.
-
-        Raises ModelError when the call fails.
-        """
+        """One call's finished reply, for a side call nobody watches stream. Raises ModelError when
+        the call fails."""
         reply: ModelReply | None = None
         async for part in self.stream(request):
             if isinstance(part, ModelReply):
@@ -593,8 +553,6 @@ _EARLIER_STEPS = "These steps were taken earlier in the conversation, before I t
 def _input_items(
     message: Message, model: str, api: ModelApi, *, sees: bool = True
 ) -> list[ResponseInputItemParam]:
-    """`message` as the Responses API takes it; to a model that takes no pictures (`sees`), its
-    pictures go as a note saying so, which the model passes on to the user."""
     sent = redact(message.content if message.api_content is None else message.api_content)
     if message.summary:
         sent = summary_evidence(sent, message.source_refs)
@@ -678,16 +636,12 @@ def placeholder_thought(call_id: str) -> ResponseReasoningItemParam:
 
 
 def _sent(body: dict[str, Any]) -> dict[str, Any]:
-    """The body as it goes over the wire: what was left out is not sent, and it streams."""
     return {key: value for key, value in body.items() if not isinstance(value, Omit)} | {
         "stream": True
     }
 
 
 def _written(notes: Sequence[StoredNote]) -> list[ResponseInputItemParam]:
-    """Task notes written after a message, as sent after it: labelled evidence on the user
-    channel, then the trusted part as the developer (the 2026-10-17 Task-note ADR). News rides
-    its tool result (`tool_result`)."""
     items: list[ResponseInputItemParam] = []
     for note in notes:
         if note.evidence:
@@ -724,7 +678,6 @@ def _text_format(output: OutputSchema | None) -> ResponseTextConfigParam | Omit:
 def _with_picture(
     items: list[ResponseInputItemParam], picture: Picture | None
 ) -> list[ResponseInputItemParam]:
-    """`items` with the picture, when there is one, beside the words of the last (user) item."""
     if picture is None:
         return items
     *before, last = items
@@ -756,8 +709,6 @@ def _with_item(reply: ModelReply, item: object) -> ModelReply:
 def _traced(
     reply: ModelReply, streamed: str, thoughts: list[str], *, unavailable: bool
 ) -> traces.Output:
-    """What the call answered, as its Trace keeps it: the text as it streamed when the reply was
-    never finished, and what the model thought, or that its summaries were unavailable."""
     return traces.Output(
         reply.text or streamed,
         [(call.call_id, call.name, call.arguments) for call in reply.tool_calls],
@@ -768,20 +719,16 @@ def _traced(
 
 
 def _taken(created_at: float | None) -> datetime | None:
-    """When the API took the call, whose rates it is billed at; None (billed at the listed, peak
-    rates) when it doesn't say."""
     return datetime.fromtimestamp(created_at, UTC) if created_at else None
 
 
 def least_reserved(model: str, answer_tokens: int) -> float:
     """The least a call on `model` answering in `answer_tokens` reserves against a spending cap:
-    `OpenAITransport.estimated_cost` with no input. A cap left below it can pay for no call."""
+    `OpenAITransport.estimated_cost` with no input."""
     return _reserved(price_of(model), 0, answer_tokens)
 
 
 def _reserved(price: Price, tokens: int, answer_tokens: int) -> float:
-    """A call's reservation: `tokens` of input, all uncached, and its whole answer and reasoning
-    headroom."""
     return price.bill(
         input_tokens=tokens,
         cached_tokens=0,

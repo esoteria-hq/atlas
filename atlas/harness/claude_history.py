@@ -1,8 +1,6 @@
 """What a run's turn on the user's Claude subscription tells Claude first: the conversation so far
 as Atlas's record holds it, the input the Responses API's call would send
-(`OpenAITransport.responses_body`) written out as text. Each turn starts a fresh Claude session, so
-Atlas keeps the only history; a call beside a run (a title, a summary, a review) is told its
-request's messages the same way (`one_shot`)
+(`OpenAITransport.responses_body`) written out as text
 (docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md)."""
 
 import json
@@ -25,9 +23,9 @@ _PICTURE = "(a picture)"
 
 def first_message(items: Sequence[JsonObject], opening: str = _OPENING) -> str:
     """The chat so far after `opening`, each of the Responses API input `items` one tagged block in
-    order: the user's words, Atlas's notes (the session context and Task notes), the words and
-    calls of Atlas's earlier steps and each call's result; reasoning is left out, as it went only
-    to the model that wrote it. Codex's turns open it with their own words (`codex_turns`)."""
+    order: the user's words, Atlas's notes (the session context and Task notes), the words and calls
+    of Atlas's earlier steps and each call's result; reasoning is left out, as it went only to the
+    model that wrote it."""
     return "\n\n".join([opening, *_blocks(items), _CLOSING])
 
 

@@ -26,9 +26,9 @@ class MessageDelta:
 
 @dataclass(frozen=True)
 class MessageRetract:
-    """The reply's last words, `text`, are taken back: the model call that wrote them was given
-    up and none of it kept (it stopped at its output limit and is asked again, or it failed and
-    is tried later). They are the end of the words streamed since the last step."""
+    """The reply's last words, `text`, are taken back: the model call that wrote them was given up
+    and none of it kept (it stopped at its output limit and is asked again, or it failed and is
+    tried later). They are the end of the words streamed since the last step."""
 
     text: str
 
@@ -54,11 +54,9 @@ class Reacted:
 
 @dataclass(frozen=True)
 class StatusLine:
-    """The Status line beside the orb changed: `text` is what Atlas is doing in a few words, in
-    the third person ("is checking your calendar"), from its own SetStatus or else the phrase for
-    the step it runs; None clears it, as the run's end does (GLOSSARY: Status line).
-    `on_cloud_computer` is whether a step on the cloud computer runs now (its own screen step, or
-    a hand-off to a helper there), whatever the words say."""
+    """The Status line beside the orb changed: `text` is what Atlas is doing in a few words, in the
+    third person ("is checking your calendar"), from its own SetStatus or else the phrase for the
+    step it runs; None clears it, as the run's end does (GLOSSARY: Status line)."""
 
     text: str | None
     on_cloud_computer: bool = False
@@ -66,8 +64,8 @@ class StatusLine:
 
 @dataclass(frozen=True)
 class ToolStart:
-    """A tool call is about to run, or a stop kept it from running and its ToolComplete follows
-    at once. `arguments` is empty when the model sent no JSON object."""
+    """A tool call is about to run, or a stop kept it from running and its ToolComplete follows at
+    once. `arguments` is empty when the model sent no JSON object."""
 
     call_id: str
     name: str
@@ -78,10 +76,7 @@ class ToolStart:
 
 @dataclass(frozen=True)
 class ToolComplete:
-    """A tool call finished: whether it worked, and one short line saying what happened.
-    `ends_run`: its tool ends the run once the round's calls are done (a question). `parks`: it
-    didn't run, other work being at work on an Open item it names, so the run gives its task back
-    ready at once (`ToolOutcome.parks`)."""
+    """A tool call finished: whether it worked, and one short line saying what happened."""
 
     call_id: str
     name: str
@@ -120,8 +115,8 @@ class Thinking:
 @dataclass(frozen=True)
 class ToolWaiting:
     """The step `call_id` is waiting on a busy provider (`wait`, the latest of its waits still
-    going), or no longer is (None). Only between the step's ToolStart and ToolComplete, and a
-    wait always ends (None) before the ToolComplete."""
+    going), or no longer is (None). Only between the step's ToolStart and ToolComplete, and a wait
+    always ends (None) before the ToolComplete."""
 
     call_id: str
     wait: ProviderWait | None
@@ -150,15 +145,7 @@ class CorrectionTaken:
 
 @dataclass(frozen=True)
 class MessageComplete:
-    """A run's last event: how it ended, the reply's text, and what failed when status is error.
-
-    `text` is what the run's last model call wrote: the answer, after any tool steps; when a
-    stop cut that call short, what it wrote before the stop. After a to-do reminder, `held` is
-    the answer the reminder followed, and `text` is `held` when the last call wrote nothing.
-    `usage` totals the run's model calls that finished; a failed or cut-short call reports none.
-    Internal yielded text may hold a checkpoint for the harness; the public yielded event always
-    has empty text.
-    """
+    """A run's last event: how it ended, the reply's text, and what failed when status is error."""
 
     status: RunStatus
     text: str

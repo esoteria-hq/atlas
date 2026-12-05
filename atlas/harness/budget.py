@@ -1,7 +1,6 @@
-"""One execution quantum: main model calls, then a no-tools closing call. It is an internal task
-checkpoint, or Hermes's wrap-up (`MAX_ITERATIONS_SUMMARY_REQUEST`, reworded) once the task has
-worked a long time since its latest direction: a Check-in with the rep, or a Subagent's report at
-its limit (docs/adr/2026-10-14-long-tasks-are-guarded-as-hermes-guards-them.md)."""
+"""One execution quantum: main model calls, then a no-tools closing call. Its wrap-up request
+rewords Hermes's `MAX_ITERATIONS_SUMMARY_REQUEST` (commit 517b5e1); see THIRD_PARTY_NOTICES.md
+(docs/adr/2026-10-14-long-tasks-are-guarded-as-hermes-guards-them.md)."""
 
 from dataclasses import dataclass
 from typing import Literal

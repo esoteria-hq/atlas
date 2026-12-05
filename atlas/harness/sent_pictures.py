@@ -1,8 +1,7 @@
 """The pictures each session's messages were sent with, kept in this process's memory and never
-stored, so a later run of the session sends each message with its pictures as its first run did
-and the model API's prompt cache still serves it
-(docs/adr/2026-11-05-the-session-context-is-the-first-message.md). A restart, or the sessions
-used least recently past `BUDGET`, forget theirs: their messages then go with words alone."""
+stored, so a later run of the session sends each message with its pictures as its first run did and
+the model API's prompt cache still serves it
+(docs/adr/2026-11-05-the-session-context-is-the-first-message.md)."""
 
 from collections import OrderedDict
 from collections.abc import Mapping, Sequence

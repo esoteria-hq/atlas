@@ -1,15 +1,5 @@
-"""Auto Review for a run's tool calls: the run's reviewer (`auto_review.check`) given its inputs
-as the engine holds them, never as the model says them. The chat excerpt is read from the root
-task's session (a Subagent's own session holds Atlas's assignment, not the user's words), with the
-user's answers to question cards; for a call working the cloud computer, the earlier computer
-steps of the session doing that work; for a routine, trigger or standing check save,
-`write_provenance` from whether the user's own words started the work (the call's run,
-`run_kind.Run`); for an update, resume or run of a saved routine, the
-routine as saved and what the call changes; the user's
-Auto Review rules as saved; on a routine's run, the firing routine from the task's authority
-(`task_authority`, which a Rerun replays as recorded); and the skill the user invoked for
-the request (a saved skill they asked to test, `teaching.test`) as its name and instructions.
-The answer goes back to dispatch (`tools.auto_review_gate`) in the tools' own terms."""
+"""Auto Review for a run's tool calls: the run's reviewer (`auto_review.check`) given its inputs as
+the engine holds them, never as the model says them."""
 
 import sqlite3
 import uuid
@@ -99,8 +89,6 @@ class RunReviews:
 
 
 def _excerpt(database: sqlite3.Connection, call: ReviewedCall, context: ToolContext) -> Excerpt:
-    """The root chat's excerpt; for a call working the cloud computer, with the earlier steps of
-    that work, read from the session doing it (a Subagent's own, when it is one's)."""
     chat = _chat_of(context)
     messages = _as_its_root_reads(database, chat, context)
     excerpt = auto_review.excerpt_of(messages)
@@ -114,9 +102,6 @@ def _excerpt(database: sqlite3.Connection, call: ReviewedCall, context: ToolCont
 
 
 def _write_provenance(call: ReviewedCall, context: ToolContext) -> WriteProvenance | None:
-    """Where a routine, trigger or standing check save came from: `user` when the user's own chat
-    or Compose words started the work, else `untrusted`; None for any other call or outside a
-    task."""
     saves = (call.tool == "UpdateRoutine" and call.arguments.get("action") in _ROUTINE_WRITES) or (
         call.tool == "UpdateStandingChecks" and call.arguments.get("action") == "add"
     )
@@ -140,10 +125,6 @@ _SAVED_ROUTINE_CALLS = frozenset({"update", "resume", "run"})
 def _saved_routine(
     call: ReviewedCall, context: ToolContext
 ) -> tuple[dict[str, object] | None, dict[str, object] | None]:
-    """For an update, resume or run now of a saved routine: the routine as saved (its name,
-    instruction, trigger, whether it's on and its end), and, for an update, each field the call
-    changes with its saved and new values. (None, None) for any other call, or a routine the
-    engine can't find."""
     routine_id = call.arguments.get("id")
     if (
         call.tool != "UpdateRoutine"
@@ -175,9 +156,6 @@ def _saved_routine(
 def _as_its_root_reads(
     database: sqlite3.Connection, chat: str, context: ToolContext
 ) -> list[Message]:
-    """The root chat's messages as its own task reads them. A Subagent's run reads a session's
-    history as of its own task (`model_task_context`), which would hide its root's turn going
-    on now, and with it the user's words that authorize the call."""
     root = tasks.root(database, context.task) if context.task else None
     token = model_task_context.set(root.id if root else None)
     try:
@@ -187,8 +165,7 @@ def _as_its_root_reads(
 
 
 def _started_by_atlas(context: ToolContext) -> bool:
-    """Whether the call's work is Atlas's own, started from what it noticed: a Comeback's too,
-    a turn of its own in the user's chat that nobody asked for, though it runs as a chat turn
+    """A Comeback is Atlas's own work, though it runs as a chat turn
     (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
     if context.run.atlas_own:
         return True
@@ -197,7 +174,6 @@ def _started_by_atlas(context: ToolContext) -> bool:
 
 
 def _chat_of(context: ToolContext) -> str:
-    """The session holding the user's words for the call: its root task's."""
     if context.task is None:
         return context.session_id
     return tasks.root(context.database, context.task).session_id
@@ -212,9 +188,6 @@ def _rules(database: sqlite3.Connection) -> RuleSentences:
 
 
 def _firing_routine(context: ToolContext) -> FiringRoutine | None:
-    """The routine whose run makes the call, as the engine admitted it; None for any other run.
-    Read from the task's authority, not its run: the mandate is the authority's, and a Rerun
-    restores the authority as recorded (`task_authority.replaying`)."""
     if context.task is None:
         return None
     authority = task_authority.of(context.database, context.task)

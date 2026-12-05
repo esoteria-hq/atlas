@@ -1,15 +1,7 @@
 """Gemini's generateContent API's transport, for a user's own Gemini key: the call the Responses
 API's transport would send (`OpenAITransport.responses_body`), said again as a
 `streamGenerateContent` request (`contents_request`), streamed back as the same parts
-(docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md).
-
-Gemini signs the first function call of each reply, or with none its words, with a thought
-signature it must be sent back with (aistudio.google.com/docs/thought-signatures): each is stored
-as a reasoning item naming the call it came on and resent on that call, to the same model only; a
-call another model made goes with the value Google documents for one it didn't sign. Its free
-tier's limits answer 429 naming the quota used up: a minute's is tried again when Google says, a
-day's when it renews at midnight Pacific time; a model the free tier doesn't include answers every
-quota at a limit of 0, and waits for the user to choose another."""
+(docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md)."""
 
 import asyncio
 import json
@@ -264,9 +256,9 @@ class GenerateContentTransport:
     async def stream(
         self, request: ModelRequest, *, heard: Heard = None
     ) -> AsyncGenerator[StreamPart]:
-        """As `OpenAITransport.stream`: text deltas, reasoning and function calls in order, then
-        one ModelReply. Raises ModelError; ModelNotSetUp when Google refuses the key;
-        ContextOverflow for a request longer than the model's window."""
+        """As `OpenAITransport.stream`: text deltas, reasoning and function calls in order, then one
+        ModelReply. Raises ModelError; ModelNotSetUp when Google refuses the key; ContextOverflow
+        for a request longer than the model's window."""
         summaries = request.reasoning_summary != "none"
         sent = contents_request(
             self._shape.responses_body(request), effort=request.effort, summaries=summaries
@@ -347,9 +339,6 @@ class GenerateContentTransport:
             )
 
     def _usage(self, reported: JsonObject) -> Usage:
-        """What the call used, as Gemini reported it (`usageMetadata`): its prompt count holds
-        the cached tokens, and its thinking is counted apart from the answer, both billed as
-        output."""
         cached = int(reported.get("cachedContentTokenCount", 0))
         thoughts = int(reported.get("thoughtsTokenCount", 0))
         return self._price.bill(
@@ -364,9 +353,6 @@ class GenerateContentTransport:
         return f"{self._name} error: {str(said.get('message') or '')[:2000]}"
 
     def _refused(self, status: int, said: JsonObject) -> ModelError:
-        """The error a refused call stands for, in the user's words: the key refused (Google
-        answers a key it doesn't take with a 400), the free tier's limit for the minute or the
-        day, a conversation too long, or the status said plainly."""
         if _refuses_key(status, said) or status in (401, 403):
             return ModelNotSetUp(plainly(401), cause=f"{self._name} refused the key", status=401)
         if status == 429:
@@ -514,8 +500,6 @@ class _Reading:
 async def _watched(
     lines: AsyncIterator[str], first: float, longest: float, heard: Heard
 ) -> AsyncIterator[JsonObject]:
-    """Each chunk of a server-sent stream as it comes, raising TimeoutError when the first takes
-    longer than `first` or any later one longer than `longest`."""
     wait = first
     while True:
         try:
@@ -564,7 +548,6 @@ def _details(said: JsonObject) -> list[JsonObject]:
 
 
 def _seconds(delay: str) -> float | None:
-    """Google's Duration, "31s" or "0.5s", in seconds."""
     try:
         return float(delay.removesuffix("s")) if delay.endswith("s") else None
     except ValueError:

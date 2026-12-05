@@ -1,12 +1,8 @@
-"""The texts compression sends: the summarizer's instructions and request, and the summary's frame.
+"""The texts compression sends: the summarizer's instructions and request, and the summary's
+frame.
 
 Drawn from Hermes's texts in `agent/context_compressor.py` (commit 517b5e1) and rewritten for
-Atlas: `SUMMARY_PREFIX`, `_SUMMARY_END_MARKER`, the summarizer preamble and section template of
-`_build_summary_prompt` and `_summary_template_sections`, and `_temporal_anchoring_rule`; see
-THIRD_PARTY_NOTICES.md. A summary stored with the frame's older words reads with these
-(`202610161805_the_user_in_stored_history.sql`); what marks a summary is its row's `summary`
-flag, never its words.
-"""
+Atlas; see THIRD_PARTY_NOTICES.md."""
 
 # Opens the summary as the model reads it, ahead of the messages still sent.
 SUMMARY_PREFIX = (

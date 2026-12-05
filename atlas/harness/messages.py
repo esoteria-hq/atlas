@@ -1,9 +1,7 @@
-"""Shape rules checked before every send. The message type is atlas.store.sessions.Message.
+"""Shape rules checked before every send.
 
-Hermes's positional tool-call pairing (`agent/agent_runtime_helpers.py`
-`_pair_tool_calls_positionally`, commit 517b5e1): every call is answered exactly once, by the
-results right after it.
-"""
+Follows Hermes's positional tool-call pairing (`agent/agent_runtime_helpers.py`, commit 517b5e1);
+see THIRD_PARTY_NOTICES.md."""
 
 import json
 from collections.abc import Sequence
@@ -17,12 +15,10 @@ UNANSWERED_RESULT = json.dumps(
 
 
 def well_formed(history: Sequence[Message]) -> list[Message]:
-    """The history as it may be sent: each call answered by exactly one result right after it.
-
-    A result that doesn't follow its call, or answers it twice, is dropped; a call without one
-    gets UNANSWERED_RESULT. The stored history is left as it is, so the same history always
-    sends the same bytes.
-    """
+    """The history as it may be sent: each call answered by exactly one result right after it. A
+    result that doesn't follow its call, or answers it twice, is dropped; a call without one gets
+    UNANSWERED_RESULT. The stored history is left as it is, so the same history always sends the
+    same bytes."""
     sent: list[Message] = []
     pending: dict[str, ToolCall] = {}
 

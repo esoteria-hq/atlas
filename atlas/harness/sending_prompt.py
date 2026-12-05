@@ -1,8 +1,6 @@
 """The words on sending, approvals and Auto Review rules: when an email, Slack message or text goes
 on its draft card (DraftExternalMessage) and when it goes now (SendEmail, SendSlackMessage,
-SendIMessage), and what to do after Auto Review blocks an action. Part of the main instructions
-(`prompt_text.py`); a change to them changes `prompt_fingerprint`, which rebuilds a frozen prompt.
-"""
+SendIMessage), and what to do after Auto Review blocks an action."""
 
 from atlas.harness.prompt_sentences import (
     A_CHANGE_IS_A_NEW_CARD,

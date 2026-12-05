@@ -145,8 +145,8 @@ def sign_in_token(database: sqlite3.Connection) -> SecretStr | None:
 
 async def check(token: SecretStr | None) -> SignIn:
     """Whether the user's own Claude Code can run their chats on a Claude plan, signed in with
-    `token` when one is given: the Agent SDK installed with the engine, Claude Code installed,
-    then one small turn on it (`claude_sign_in`). Atlas never reads Claude Code's login."""
+    `token` when one is given: the Agent SDK installed with the engine, Claude Code installed, then
+    one small turn on it (`claude_sign_in`). Atlas never reads Claude Code's login."""
     if importlib.util.find_spec("claude_agent_sdk") is None:
         return "no-agent-sdk"
     claude = users_claude()
@@ -206,8 +206,7 @@ async def once(
 
 def users_claude() -> Path | None:
     """The user's own Claude Code program: `claude` on the engine's PATH, else where its installers
-    put it; None when it isn't installed. Never the copy the Agent SDK bundles, which would run
-    the turn on a Claude Code the user never installed."""
+    put it; None when it isn't installed."""
     if found := shutil.which("claude"):
         return Path(found)
     places = (Path(place).expanduser() for place in INSTALL_PLACES)

@@ -1,8 +1,5 @@
-"""The APIs a model runs on, each a Responses API, and what each takes differently from OpenAI's.
-
-models.yaml's `llm.apis` names each model's API
-(docs/adr/2026-10-24-models-run-on-any-responses-api.md).
-"""
+"""The APIs a model runs on, each a Responses API, and what each takes differently from OpenAI's
+(docs/adr/2026-10-24-models-run-on-any-responses-api.md)."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -124,8 +121,8 @@ OWN_KEY_APIS: dict[str, ModelApi] = {**MODEL_APIS, "server": SERVER}
 
 
 def api_of(model: str) -> ModelApi:
-    """The API models.yaml names for `model`. Raises ValueError for a model it lists under no
-    API, or under one this module doesn't know."""
+    """The API models.yaml names for `model`. Raises ValueError for a model it lists under no API,
+    or under one this module doesn't know."""
     name = config.model_api(model)
     api = MODEL_APIS.get(name)
     if api is None:

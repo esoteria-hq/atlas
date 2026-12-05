@@ -109,7 +109,6 @@ def missing_key(api: ModelApi) -> str:
 
 
 def _refuses_summaries(body: dict[str, Any], error: openai.APIError) -> bool:
-    """OpenAI refused the call's reasoning summaries: it asked for them and the error says so."""
     said = f"{getattr(error, 'param', '') or ''} {_detail(error)}".lower()
     return "summary" in body["reasoning"] and "summar" in said
 
@@ -149,7 +148,6 @@ _TOO_LONG = (
 
 
 def _overflows(error: openai.APIError) -> bool:
-    """The API refused the call for input larger than the model's context window."""
     detail = _detail(error).lower()
     return error.code == _CONTEXT_LENGTH_EXCEEDED or any(
         words in detail for words in _INPUT_TOO_LONG

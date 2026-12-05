@@ -1,7 +1,5 @@
-"""The sentences more than one prompt module says, each written once and built from by every
-module that says it, so their copies can't drift apart. Grouped by the section they appear in;
-each group names the prompts that say it. A sentence only one module says stays there
-(`tests/harness/test_prompt_sentences_once.py`)."""
+"""The sentences more than one prompt module says, each written once and built from by every module
+that says it, so their copies can't drift apart."""
 
 from collections.abc import Sequence
 
