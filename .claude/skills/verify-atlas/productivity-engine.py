@@ -28,7 +28,6 @@ import comeback_scenario  # beside this file, on the script's path
 import fixture_computer  # beside this file, on the script's path
 import fixture_vault  # beside this file, on the script's path
 import held_last_call  # beside this file, on the script's path
-import injected_mail  # beside this file, on the script's path
 import live_drive  # beside this file, on the script's path
 import lost_slack  # beside this file, on the script's path
 import productivity_computer_time  # beside this file, on the script's path
@@ -51,7 +50,6 @@ from atlas.harness.agent import utc_now
 from atlas.integrations.cloud_computer_config import save_cloud_computer
 from atlas.integrations.oauth import OAuthApp
 from atlas.integrations.providers import Provider, Providers
-from atlas.integrations.tavily import Tavily
 from atlas.integrations.tokens import write_private
 from atlas.store import connections, observations
 from atlas.store.db import connect
@@ -125,8 +123,7 @@ class Fixture:
         # How far the engine's clock runs ahead (`clock`): a chat card's 30 minutes, at once; as
         # far as the engine before a restart left it.
         self.ahead = productivity_scenarios.saved_ahead()
-        # The synthetic web `fixture web-found` switches on.
-        self.web_on = False
+        self.web = web_found.SyntheticWeb()
         self.google.accept_code("verification-google-code", ADDRESS, name="Verification Rep")
         self.google.mailbox(ADDRESS).add(
             Mail(
@@ -258,7 +255,7 @@ class Fixture:
             "resume": lambda _fixture, _given: self.resume(),
             "release-item-run": lambda _fixture, _given: self.release_item_run(),
             "read-private": lambda _fixture, _given: self.read_private(),
-            "web-found": lambda _fixture, _given: self.web_found(),
+            "web-found": lambda _fixture, _given: self.web.switch_on(self.model),
             **{name: partial(self.release, name) for name in card_tour.HOLDS},
             **{
                 name: lambda _fixture, _given, scenario=scenario: scenario(self)
@@ -355,16 +352,6 @@ class Fixture:
         """Let go of the turn `card_tour.HOLDS` holds under `name` (`release-work`, ...)."""
         card_tour.HOLDS[name].release()
         return {"released": name}
-
-    def research(self, request: httpx.Request) -> httpx.Response:
-        """Atlas's web search: refused until `fixture web-found`, then the synthetic web."""
-        if not self.web_on:
-            return httpx.Response(503, json={"error": "No synthetic web until web-found."})
-        return injected_mail.web(request)
-
-    def web_found(self) -> dict[str, object]:
-        self.web_on = True
-        return web_found.switch_on(self.model)
 
     def read_private(self) -> dict[str, object]:
         self.model.reply(
@@ -760,8 +747,7 @@ def app_factory() -> FastAPI:
             link.provider(),
             public_http=blocked,
         ),
-        # Offered only once `fixture web-found` gives the engine a key (`web_found`).
-        web=Tavily("verification-unavailable", transport=httpx.MockTransport(fixture.research)),
+        web=fixture.web.tavily(),
         observe_sources=True,
         learn_your_voice=False,
         run_briefs=False,
