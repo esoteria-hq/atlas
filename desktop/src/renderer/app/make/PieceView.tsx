@@ -1,10 +1,13 @@
 // An opened piece (FIX-SPEC-R6 S13; REDESIGN-R6 5.4), in place of the gallery with the box above:
-// the piece as a plain sheet on the paper ground at the left, as large as fits; at the right its
-// details, under its versions when it has two or more; under them R5's three-key foot, More at the
-// left (Open the chat, Save to Drive, Delete) and Download as the one black key, which ⌘Return
-// presses, and beside the keys the page's one invitation, to say what to change. Delete takes two
-// presses in place, 4 s apart at most; no dialog, and no Undo, since the engine keeps no deleted
-// file. Escape closes it (Rule B), and so does the Close key in the ground's corner.
+// over it `Ask about this`, which puts focus in that box, whose words go to the piece's chat; the
+// piece as a plain sheet on the paper ground at the left, as large as fits; at the right its
+// details (what was asked, the chat that made it, when, the drive it is saved in), under its
+// versions when it has two or more; under them R5's three-key foot, More at the left (Open the
+// chat, Save to Drive, Delete) and Download as the one black key, which ⌘Return presses, and beside
+// the keys the page's one invitation, to say what to change. Delete takes two presses in place, 4 s
+// apart at most; no dialog, and no Undo, since the engine keeps no deleted file. Escape closes it
+// (Rule B), and so does the Close key in the ground's corner. No Show in Finder: a piece is kept
+// by the engine, on no folder of this computer.
 import { useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@nanostores/react";
 import { type ReactNode, useEffect, useId, useState } from "react";
@@ -24,6 +27,7 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { useComposeKey } from "../../lib/compose-key";
+import { pastWhenOf } from "../../lib/time";
 import { after } from "../../lib/timers";
 import { attempt } from "../../lib/attempt";
 import { useNavigator } from "../../store/nav";
@@ -37,6 +41,7 @@ import { DRIVE } from "../files/DriveFileKey";
 import { fileWord, sizeOf } from "../files/file-words";
 import { usePicture } from "../files/PictureViewer";
 import { viewedPicture } from "../files/viewed-pictures";
+import { useChatStores } from "../session";
 import { CloseKey } from "./CloseKey";
 import { KIND_MARK } from "./kinds";
 import { MAKE_WORDS } from "./make-words";
@@ -53,6 +58,7 @@ export function PieceView({
   changing,
   onClose,
   onDeleted,
+  onAsk,
   canvas,
 }: {
   piece: Piece;
@@ -63,6 +69,8 @@ export function PieceView({
   onClose: () => void;
   /** The piece is gone: back to the gallery. */
   onDeleted: () => void;
+  /** `Ask about this`: focus to the box, whose words go to the piece's chat. */
+  onAsk: () => void;
   /** Atlas's own Canvas worked in place (S34, Builder C's), drawn in place of the plain one. */
   canvas?: ReactNode;
 }) {
@@ -94,6 +102,12 @@ export function PieceView({
         <h2 id={titleId} className="sr-only">
           {shown.name}
         </h2>
+        <div className="flex justify-end">
+          <Button type="button" variant="quiet" size="sm" onClick={onAsk}>
+            <Icon name="spark" size="xs" />
+            {MAKE_WORDS.askAbout}
+          </Button>
+        </div>
         <div className="flex gap-6 max-[760px]:flex-col">
           <div
             aria-current="true"
@@ -177,18 +191,31 @@ function Picture({ file }: { file: ArtifactView }) {
 }
 
 /** What the shown version is and its size, then what was asked and, for a picture, its ratio and
- * what it was made from; for a piece made elsewhere, the file's name. */
+ * what it was made from; for a piece made elsewhere, the file's name and the chat that made it.
+ * Then when it was made, and the drive it is saved in once saved there. */
 function Details({ piece, file }: { piece: Piece; file: ArtifactView }) {
   const made = piece.made;
-  const rows: [string, string][] = made
-    ? [
-        [MAKE_WORDS.askedFor, made.words],
-        ...(made.kind === "picture" ? [[MAKE_WORDS.ratio, made.ratio] as [string, string]] : []),
-        ...(made.kind === "picture" && made.files.length
-          ? [[MAKE_WORDS.madeFrom, made.files.join(", ")] as [string, string]]
-          : []),
-      ]
-    : [["Name", file.name]];
+  const chat = useStore(useChatStores().sessions.$sessions).sessions.find(
+    (one) => one.id === chatOf(file),
+  );
+  const rows: [string, string][] = [
+    ...(made
+      ? [
+          [MAKE_WORDS.askedFor, made.words] as [string, string],
+          ...(made.kind === "picture" ? [[MAKE_WORDS.ratio, made.ratio] as [string, string]] : []),
+          ...(made.kind === "picture" && made.files.length
+            ? [[MAKE_WORDS.madeFrom, made.files.join(", ")] as [string, string]]
+            : []),
+        ]
+      : [
+          ["Name", file.name] as [string, string],
+          ...(chat?.title ? [[MAKE_WORDS.madeBy, chat.title] as [string, string]] : []),
+        ]),
+    [MAKE_WORDS.madeAt, pastWhenOf(file.created_at * 1000)],
+    ...(file.drive_file
+      ? [[MAKE_WORDS.savedIn, DRIVE[file.drive_file.provider]] as [string, string]]
+      : []),
+  ];
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-center gap-2.5">

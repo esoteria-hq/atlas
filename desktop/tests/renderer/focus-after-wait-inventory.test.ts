@@ -32,7 +32,8 @@
 // on a choice goes, and the Right arrow on the row and the Left arrow on an area move focus between
 // them in their own key handlers, the areas shown first with no wait: 74 then 75 (the account
 // menu's key keeps the shared `MenuChoice` line). The area page's `All N` under the box goes with
-// its line of starts, and its two presses into the gallery with it: 73.
+// its line of starts, and its two presses into the gallery with it: 73. An opened file's Ask about
+// this puts focus in Make's box on its press: 75.
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { expect, it } from "vitest";
@@ -128,6 +129,7 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
   ["app/make/MakePage.tsx", "field.current?.focus({ preventScroll: true });", STATE],
   ["app/make/MakePage.tsx", "box.focus();", FRAME],
   ["app/make/MakePage.tsx", "field.current?.focus();", PRESS],
+  ["app/make/MakePage.tsx", "onAsk={() => field.current?.focus()}", PRESS],
   ["app/make/MakePage.tsx", "tile?.focus({ preventScroll: true });", FRAME],
   ["app/make/MakePage.tsx", "field.current?.focus();", PRESS],
   ["app/make/MakePage.tsx", "?.focus({ preventScroll: true }),", FRAME],
@@ -279,7 +281,7 @@ const listed = FOCUS_CALLS.map(([file, call]) => `${file}: ${call}`).sort();
 it("every .focus( in the renderer is behind the one rule or named and counted here", () => {
   const found = calls(/\.focus\(/);
   expect(found).toEqual(listed);
-  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(74);
+  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(75);
   expect(found.filter((call) => call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(7);
 });
 
