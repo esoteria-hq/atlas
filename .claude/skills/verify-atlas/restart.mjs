@@ -56,9 +56,9 @@ export async function restart(which, state, env, run) {
     fail,
     fixtures,
   } = run;
-  if (state.website || state.kept !== undefined || state.binding || ((state.installed || state.firstLaunch) && which === "engine"))
+  if (state.kept !== undefined || state.binding || ((state.installed || state.firstLaunch) && which === "engine"))
     fail(
-      "restart is for a throwaway desktop run (no --website, --keep or --cloud-binding); an --installed or first-launch run's engine is its service's",
+      "restart is for a throwaway desktop run (no --keep or --cloud-binding); an --installed or first-launch run's engine is its service's",
     );
   const logs = join(state.dir, "logs");
   if (which === "engine") {

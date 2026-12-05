@@ -1,6 +1,7 @@
 """scripts/formal.py holds the code a formal model describes to that model, and each model's
 breaks to its current text. Running TLC and Lean themselves is CI's `formal` job."""
 
+import json
 from pathlib import Path
 
 import pytest
@@ -9,6 +10,7 @@ from formal import (
     MODELS,
     breaks,
     broken,
+    check_covers,
     covered_source,
     digest,
     model_file,
@@ -152,3 +154,24 @@ def test_parallel_check_reports_a_failure_after_running_every_model(
 
     assert formal.main() == 1
     assert sorted(seen) == ["broken", "healthy"]
+
+
+def test_a_stale_model_names_its_own_skill(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _repo(tmp_path)
+    record = tmp_path / "formal" / "desk_press" / "covers.json"
+    record.parent.mkdir(parents=True)
+    covers = {"desk.py": {"Desk.settle": digest(covered_source(root, "desk.py", "Desk.settle"))}}
+    record.write_text(json.dumps({"sync": "0" * 40, "skill": "formal-desk", "covers": covers}))
+    _repo(tmp_path, DESK.replace("return 1", "return 10"))
+
+    assert not check_covers(root, update=False)
+    assert "/formal-desk" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("record", sorted(Path("formal").glob("*/covers.json")), ids=str)
+def test_every_model_names_a_skill_that_exists(record: Path) -> None:
+    skill = json.loads(record.read_text()).get("skill")
+    assert skill, f'{record}: add "skill": the .claude/skills folder that checks this model'
+    assert Path(".claude/skills", skill, "SKILL.md").is_file(), f"{record}: no skill {skill}"

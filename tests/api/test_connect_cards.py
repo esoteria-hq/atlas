@@ -1,4 +1,4 @@
-"""The Connect card in a chat (GLOSSARY: Connect card): Atlas asks for a connector the request
+"""The Connect card in a chat: Atlas asks for a connector the request
 needs and stops; connecting it is the rep's reply and Atlas carries on, and so is Not now, after
 which Atlas does what it can without it."""
 

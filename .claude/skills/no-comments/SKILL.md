@@ -34,11 +34,11 @@ Sicko's edits are the only uncommitted diff, so reverting one can't touch anythi
    scope it missed: one hiding a correctness or safety rule gets its symbol flagged `MUST KILL`,
    and stays when it is in this repo's form.
    Before accepting a kill or a keep that rests on a bare `IMPORTANT` or `do not remove`, trace the
-   symbol or run the **why** skill on it. An unclear kill stays deleted; a keep that is refuted or
+   symbol or read `.claude/skills/why/SKILL.md` and follow it on it. An unclear kill stays deleted; a keep that is refuted or
    still unclear is deleted. Reject a bad report once: revert its files with `git restore` and rerun
    with its fault named. A second bad report ends the run, reported open.
 3. Fix the small accepted flags directly: delete the dead path, drop the parameter, call the real
-   API. When any fix needs a new shape, run the **architect** skill once over the accepted set and
+   API. When any fix needs a new shape, read `.claude/skills/architect/SKILL.md` and follow it once over the accepted set and
    the code around it, and stop at its sketch; step 4 builds it.
 4. Build the smallest fix of the root cause inside the scope, and remove every workaround a flag
    names. When the root cause is outside the scope, land the smallest fix inside it and report the

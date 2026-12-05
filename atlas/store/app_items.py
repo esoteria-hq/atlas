@@ -1,4 +1,4 @@
-"""The app item an Atlas card is about (GLOSSARY: App item): its app, title, state, people and a
+"""The app item an Atlas card is about: its app, title, state, people and a
 link that opens it there, built by the engine from what the app sent, never from the model
 (`.scratch/card-system/spec.md` decisions 3 and 6). Each app with events describes how its items
 look (`app_item_descriptions`); any other app shows its app, title and link. The item is built when

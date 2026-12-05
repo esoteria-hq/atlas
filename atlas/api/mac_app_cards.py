@@ -1,5 +1,5 @@
-"""What the user's answer on a card asking to use an app on their computer does (GLOSSARY: App
-permission card; `tools.mac_app_permission` raises it): Allow lets the request use the app, and
+"""What the user's answer on a card asking to use an app on their computer does
+(`tools.mac_app_permission` raises it): Allow lets the request use the app, and
 Always allow (a click only) keeps it allowed until the user removes it in Settings
 (`store.mac_app_grants`), each having the run make its call again, which Auto Review still
 checks; Don't allow is the call's refusal."""

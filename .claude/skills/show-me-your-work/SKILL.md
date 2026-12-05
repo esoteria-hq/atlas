@@ -1,6 +1,7 @@
 ---
 name: show-me-your-work
 description: Keep a decision log for long or unattended work, one TSV row per decision (what, why, evidence, result), checked at the end by a different model. Use for a full-send list and other unwatched runs, or work the developer reviews after stepping away.
+disable-model-invocation: true
 ---
 
 # Show me your work

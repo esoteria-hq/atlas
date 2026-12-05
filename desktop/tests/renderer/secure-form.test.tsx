@@ -1,4 +1,4 @@
-// The Secure Form in a chat (GLOSSARY: Secure Form): a form with a secret field is a row under
+// The Secure Form in a chat: a form with a secret field is a row under
 // Atlas's reply ("Opens a secure form", Open), and Open shows its fields in a panel (a password as
 // a hidden input) with Cancel and Submit; a form with no secret field shows its fields and Submit
 // inline. Neither offers Do it on the screen; the panel's Cancel declines the form, and Escape only

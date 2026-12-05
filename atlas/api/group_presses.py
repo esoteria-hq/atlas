@@ -1,5 +1,5 @@
-"""A card group's one press wakes its chat once (GLOSSARY: Card group;
-docs/adr/2026-11-09-one-card-for-many-approvals.md): each card the press decided keeps its
+"""A card group's one press wakes its chat once
+(docs/adr/2026-11-09-one-card-for-many-approvals.md): each card the press decided keeps its
 settled outcome here until every one of them has its final outcome (sent, failed, dismissed, or
 unknown once Atlas has looked for it), and then the chat is woken once (`chat_wakes`), told the
 last card that wakes and hearing the others as news. A card tried again while its press waits

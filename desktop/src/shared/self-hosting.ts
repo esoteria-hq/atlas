@@ -43,8 +43,8 @@ export type SetUp =
   | { readonly phase: "failed"; readonly code: number | null; readonly reason?: CantRunHere };
 
 /** A plan the user already pays for, which Atlas reaches through their own program on this
- * computer: Claude through Claude Code, ChatGPT through Codex (GLOSSARY: Claude subscription,
- * ChatGPT subscription). The names are the engine's (`model_key.use_subscription`). */
+ * computer: Claude through Claude Code, ChatGPT through Codex.
+ * The names are the engine's (`model_key.use_subscription`). */
 export type PlanName = "claude" | "chatgpt";
 
 /** The plan's program on this computer: not installed, installed but not signed in to the plan

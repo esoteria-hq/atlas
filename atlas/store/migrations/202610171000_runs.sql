@@ -1,4 +1,4 @@
--- One row per run (GLOSSARY: Run), begun as the harness starts it and ended on every way it can
+-- One row per run, begun as the harness starts it and ended on every way it can
 -- end. Its Trace hangs from it; deleting the session deletes its runs.
 CREATE TABLE runs (
     id TEXT PRIMARY KEY,

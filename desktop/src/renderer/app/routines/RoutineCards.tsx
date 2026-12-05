@@ -329,7 +329,7 @@ export function RoutineCard({
 }
 
 /** Why a stuck routine can't run, and the one button that fixes it, or its question with a box
- * for the answer (GLOSSARY: Stuck routine). */
+ * for the answer. */
 function StuckLine({
   stuck,
   onFix,

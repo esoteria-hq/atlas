@@ -10,7 +10,7 @@ disable-model-invocation: true
 the developer's pace. The goal is that they understand it, not that you change anything.**
 
 Teach sits on top of `how` and `why`. Get your bearings on what the work is and what it touches,
-then run `how` for how it works and `why` for why it's that way. Those do their own digging.
+then read `.claude/skills/how/SKILL.md` and `.claude/skills/why/SKILL.md` and follow them: `how` for how it works, `why` for why it's that way. Those do their own digging.
 Blend what they find into one plain explanation, lead with what matters to the developer, and go
 deeper when they ask. Reword freely for teaching, with one exception: keep `why`'s confidence
 language intact (its hedges are findings, not style).
@@ -38,9 +38,9 @@ language intact (its hedges are findings, not style).
    a short series instead of one diagram: each redraws the last and adds one part, so the reader
    watches the system assemble. A single simple point needs no figure.
 
-Write every response through the **unslop** skill, in plain spoken words, the way you'd explain it
+Write every response through the unslop skill (read `.claude/skills/unslop/SKILL.md` and follow it), in plain spoken words, the way you'd explain it
 to a colleague. Tight, not terse. State the concrete mechanism, not a metaphor or a preview of
-what's coming. Give each concept one name and keep it (Atlas's names are in `GLOSSARY.md`).
+what's coming. Give each concept one name and keep it (the words the code already uses).
 
 **Reply:** the explanation itself, never a report about what you did. Lead with the main point,
 then what it is, how it works and why, and the threads worth chasing with `how` or `why`.

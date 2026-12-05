@@ -3,7 +3,7 @@
 // sign-in fails, or a card is withdrawn with no reason; and so a recipe can reach a first run's
 // screens: a computer never signed in (`never-signed-in`) and a just-paid Atlas still being built
 // (`setting-up`, then `built`), each by rewriting the run's own sign-in file and reopening the
-// app. Never on a kept profile or a website run.
+// app. Never on a kept profile.
 import { spawn } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import net from "node:net";
@@ -211,11 +211,9 @@ async function cardTask(home, cardId) {
   }
 }
 
-/** Why `state`'s run takes no fault: a kept profile holds real accounts, and a website run has no
- * desktop app. Null when it takes one. */
+/** Why `state`'s run takes no fault: a kept profile holds real accounts. Null when it takes one. */
 export function faultRefusal(state) {
   if (state.kept !== undefined) return "faults are for throwaway runs, never a kept profile";
-  if (state.website) return "faults are for the desktop app's runs, not a website run";
   return null;
 }
 

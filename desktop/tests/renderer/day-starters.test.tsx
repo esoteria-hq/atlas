@@ -244,9 +244,10 @@ describe("a list's Atlas line offers the page's top suggestion", () => {
     hoursAgo: 2,
   };
   const NOW = new Date(2026, 9, 9, 9, 30);
+  const cueNow = () => document.querySelector("[data-ask-cue]");
   const cue = () =>
     waitFor(() => {
-      const found = document.querySelector("[data-ask-cue]");
+      const found = cueNow();
       expect(found).not.toBeNull();
       return found as HTMLElement;
     });
@@ -267,8 +268,8 @@ describe("a list's Atlas line offers the page's top suggestion", () => {
       sources: { ...new FakeTrail([ENTRY], NOW).sources, suggestAsks: suggests.suggestAsks },
     });
     await searchTo(user, "What Atlas did");
-    await waitFor(async () =>
-      expect(await cue()).toHaveTextContent(/and ask\s*“Check Priya got the answers”$/),
+    await waitFor(() =>
+      expect(cueNow()).toHaveTextContent(/and ask\s*“Check Priya got the answers”$/),
     );
     // A list sends no subject: the engine finds the people its lines name.
     expect(suggests.asked[0]?.subject).toBeUndefined();

@@ -1,6 +1,6 @@
 """The endings of the kinds of file Atlas reads beyond pictures, audio and Office: data, web pages,
 code, notebooks, email files and the older and unusual formats below, each with the media type
-Atlas keeps a file with it as. One table for the files a rep may send
+Atlas keeps a file with it as. One table for the files the user may send
 (`store.message_files.KINDS`), the common reader (`integrations.file_text`) and a published
 file's preview (`store.published_files`). Imports nothing of Atlas, so the store and the
 integrations both read it."""

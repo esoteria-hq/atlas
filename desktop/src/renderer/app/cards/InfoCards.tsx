@@ -1,4 +1,4 @@
-// Info cards under Atlas's reply in a chat (GLOSSARY: Info card): what its `show_info_cards`
+// Info cards under Atlas's reply in a chat: what its `show_info_cards`
 // steps showed, in the order Atlas gave them, each top line ending in when Atlas showed it. A
 // headline ("Headlines", the title, "{source} · {when} · {why}", Open), a product ("Product", a
 // picture tile, the name, "{price} · {seller} · Rated {rating} · {availability}", Open) and a shipment

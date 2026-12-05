@@ -292,8 +292,8 @@ class Recording(Wire):
     capture_loss_ms: int = 0
     stalled_ms: int = 0
     mic_silent: bool = False
-    # Its transcript found the far end coming back through the user's speakers into their mic
-    # (GLOSSARY, Speaker bleed): the page suggests headphones next time.
+    # Its transcript found the far end coming back through the user's speakers into their mic:
+    # the page suggests headphones next time.
     speaker_bleed: bool = False
     # Transcribed, and not one turn with words.
     skipped: WhyUnwritten | None = None

@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 type Book = Literal["grow", "save"]
 # Whose figure it is: Atlas's, worked out from a deal, or the rep's own word (approval.value).
 type SaidBy = Literal["atlas", "rep"]
-# A card's Grow, Save or Answer (GLOSSARY: Card category): the longer-term outcome its work
+# A card's Grow, Save or Answer: the longer-term outcome its work
 # supports. It never sets a worth or counts toward the Month line.
 type ProductivityCategory = Literal["grow", "save", "answer"]
 

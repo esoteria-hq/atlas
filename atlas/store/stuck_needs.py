@@ -1,4 +1,4 @@
-"""A stuck card's need line (GLOSSARY: Stuck card): the first line under its heading, one plain
+"""A stuck card's need line: the first line under its heading, one plain
 sentence saying what Atlas needs from the user and why ("Connect GitHub so Atlas can read why main
 is failing"), which its one main key does. What happened goes in the card's message, folded under
 Details. Live 2026-11-07 a check's card led with "The failed job's annotation and traceback are

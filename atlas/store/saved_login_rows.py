@@ -1,4 +1,4 @@
-"""Saved-login rows (GLOSSARY: Saved-login row): each fill of a saved login a chat made, from the
+"""Saved-login rows: each fill of a saved login a chat made, from the
 Vault or a password manager, and each ask before a Vault login fills a website it isn't saved for.
 A fill starts `filling` and settles once, `filled` or `failed` with the reason. An ask starts
 `asking` and settles once: the user's Allow claims it (`filling`, then as a fill), Don't allow

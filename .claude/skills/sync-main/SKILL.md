@@ -1,6 +1,7 @@
 ---
 name: sync-main
 description: "Bring this worktree up to date with GitHub's main: the right branch, then the packages. Use when asked to pull, sync or update from main."
+disable-model-invocation: true
 ---
 
 Run each git command alone with literal arguments (the worktree guard rejects compound ones).

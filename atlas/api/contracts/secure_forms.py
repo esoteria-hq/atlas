@@ -1,4 +1,4 @@
-"""The Secure Form on the wire (GLOSSARY: Secure Form): a run asks the user to type private
+"""The Secure Form on the wire: a run asks the user to type private
 values that go straight into fields on its cloud computer's page. The card shows each field
 (password inputs for secrets), Submit, Dismiss and Do it on the screen. Values travel only on
 `secure_form.submit`, which the engine never stores, logs or answers back; the card shows only

@@ -341,5 +341,17 @@ def test_every_column_naming_a_session_task_or_run_is_decided(
                 named.add(f"{table}.{name}")
 
     keeps = {f"{holder.table}.{holder.column}" for holder in finished_work.KEEPS_IT}
-    assert keeps.isdisjoint(finished_work.GOES_WITH_IT)
-    assert named == keeps | finished_work.GOES_WITH_IT
+    declared = keeps | finished_work.GOES_WITH_IT
+    assert keeps.isdisjoint(finished_work.GOES_WITH_IT), (
+        f"{keeps & finished_work.GOES_WITH_IT} both keep the work and go with it: take each out "
+        "of one of KEEPS_IT and GOES_WITH_IT in atlas/store/finished_work.py"
+    )
+    assert named <= declared, (
+        f"{sorted(named - declared)} name a session, task or run and aren't declared: add each "
+        "to atlas/store/finished_work.py, to KEEPS_IT when a row there keeps the work it names "
+        "(say why), else to GOES_WITH_IT"
+    )
+    assert declared <= named, (
+        f"{sorted(declared - named)} are no column now: take them out of "
+        "atlas/store/finished_work.py"
+    )

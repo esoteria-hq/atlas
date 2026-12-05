@@ -9,7 +9,7 @@ A Wake-up's stage, observations and their admission, what an event's run reads, 
   release writes them. Readers ask the stage's groups (`unadmitted`, `handled`), never the five.
   A cancel never reaches a Wake-up that started work.
 
-- Every row of the Wake-up inbox ends visibly (GLOSSARY: Wake-up's end), read by
+- Every row of the Wake-up inbox ends visibly, read by
   `store/wake_up_ends.py` from the row and the work it started, with no state of its own: new
   (pending), waiting with why and since when (its stage, a held one's paused routine, or its
   task's wait on a limit), asleep with the Decision model's why (cancelled where
@@ -21,7 +21,7 @@ A Wake-up's stage, observations and their admission, what an event's run reads, 
   `trail_reviewed`, each entry naming its task), told (its last run's Run outcome is card shown
   or held) or nothing (quiet, or its card refused). `atlas trace why` and `atlas trace proactive`
   show it on each kept change, with the run to `atlas trace show`.
-- The Cards log (`store.cards_log`, GLOSSARY) reads what became of everything Atlas brought on its
+- The Cards log (`store.cards_log`) reads what became of everything Atlas brought on its
   own from what is already stored, and keeps nothing: an Atlas card gets a line only when it was
   on screen on its own (a Finding with no draft of its work's, a question card, a stuck card),
   each approval card and Result of its work or of a Comeback gets one, and a Wake-up that ended
@@ -37,7 +37,7 @@ A Wake-up's stage, observations and their admission, what an event's run reads, 
   trace cards [--days N]` prints it with the weekly number (`cards_log_view.render`). `atlas trace
   misses [--days 28] [--out <file>]` (`trace_misses.py`) writes a profile's misses as noise-eval
   cases (`evals/noise/README.md`, Misses into cases).
-- The Lessons review (`api.lessons_review`, GLOSSARY; the `lessons.review` job, weekly) is the
+- The Lessons review (`api.lessons_review`; the `lessons.review` job, weekly) is the
   one reader of the Cards log that changes anything: it edits LESSONS.md
   (`docs/adr/2026-11-19-lessons-are-atlass-own-file-under-the-users-preferences.md`). Code counts
   and the model judges. `store.lesson_rules` names each card line of the last 28 days c1, c2, …
@@ -53,8 +53,8 @@ A Wake-up's stage, observations and their admission, what an event's run reads, 
   (`store.lessons_review.learned`, opening Settings' What Atlas brings you), never an action or
   a card, and a run finding review changes since the job last ended well asks nothing. Forget everything cuts a running review off. `atlas lessons review` makes
   the job due now.
-- The same call may answer one Lessons offer (GLOSSARY;
-  `docs/adr/2026-11-19-lessons-become-rules-only-by-the-users-yes-on-an-offer.md`):
+- The same call may answer one Lessons offer
+  (`docs/adr/2026-11-19-lessons-become-rules-only-by-the-users-yes-on-an-offer.md`):
   `api.lessons_review_offers` tells the model whether one may be made and what was offered
   before, `store.lesson_offers` counts its cited cards against each offer's bar and words the card,
   and `approvals.lesson_offers` makes the `lessons.offer` card in a session of Atlas's own and
@@ -77,7 +77,7 @@ Across the engine:
   acknowledged) is admitted by `proactive/event_dispatch.py`, to the accepted event routine that
   owns it (`store/event_ownership.py`) or as ambient work. Authentication, deduplication and echo
   marking are correctness controls; nothing drops a valid event as irrelevant. An email or Slack
-  routine's filters (GLOSSARY: Routine filter) are checked just before admission
+  routine's filters are checked just before admission
   (`api/routine_filters.py`): a match they turn away was never that routine's.
 
 - What a run started by an event reads about it is Atlas's own words, never the user's

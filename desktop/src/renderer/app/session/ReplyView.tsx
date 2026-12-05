@@ -197,8 +197,7 @@ function ReplyEnding({ reply, words }: { reply: Reply; words: string }) {
 }
 
 /** The reply's parts in order: its messages (the keys beside each, while `keys`), words,
- * corrections and cards, a card group made in it drawn once, where its first card was (GLOSSARY:
- * Card group). */
+ * corrections and cards, a card group made in it drawn once, where its first card was. */
 function ReplyParts({
   litGroup,
   onGroup,

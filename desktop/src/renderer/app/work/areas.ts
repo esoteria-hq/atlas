@@ -25,7 +25,7 @@ import {
 
 export type AreaId = "make" | "sales" | "marketing" | "finance" | "operations";
 
-/** Words a test proves start a kind of work Atlas does (GLOSSARY, proposed: Starter). */
+/** Words a test proves start a kind of work Atlas does. */
 export interface Starter {
   /** Stable: the id of the skill it rests on. */
   id: string;

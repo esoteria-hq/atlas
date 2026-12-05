@@ -1,13 +1,14 @@
 ---
 name: blast-radius
 description: "Find what a change could break somewhere else before it ships, beyond the diff, and prove the one fact it's safe because of by running real code instead of writing it up. Use for 'blast radius of X', 'what could this break', or reviewing a small diff you don't trust."
+disable-model-invocation: true
 ---
 
 # Blast radius
 
 Find what a change breaks somewhere else, before it ships. Use for "blast radius of X", "what could this break", or reviewing a small diff you don't trust yet.
 
-The `review` skill checks a change against `CODING_STANDARDS.md` and the ticket it came from. Blast radius checks what the change breaks somewhere else.
+The `review` skill checks a change against the repo's standards and the ticket it came from. Blast radius checks what the change breaks somewhere else.
 
 Listing the callers is not the job. The agent can grep those in a second. The job is the breakage grep won't show you.
 
@@ -23,7 +24,7 @@ For each fact the change's safety depends on, get it as far down this list as is
 2. You pointed at the line. A real `file:line`, or the library's own source.
 3. You showed the bad case can't happen. You walked the failure step by step and it doesn't reach.
 4. You ran it. A script or test that calls the real code and fails loud if you're wrong.
-5. You reproduced it in the running app (the `verify-atlas` skill).
+5. You reproduced it in the running app (read `.claude/skills/verify-atlas/SKILL.md` and follow it).
 
 Step 4 is usually one small script that imports the same library the app ships and calls the exact function you're worried about. Run Python through `scripts/test.sh` or `uv run`, so it never touches a real `~/.atlas`.
 
@@ -44,6 +45,6 @@ Step 4 is usually one small script that imports the same library the app ships a
 - **Cleared.** What you checked and why it's fine.
 - **Before you merge.** The cheapest test or repro that catches the real bug, including the script you wrote.
 
-Write it through the `unslop` skill, cite real code, and strip anything private before it goes anywhere public.
+Write it through the unslop skill (read `.claude/skills/unslop/SKILL.md` and follow it), cite real code, and strip anything private before it goes anywhere public.
 
 **Reply:** the writeup above, with the one safety fact either proven or marked unproven.

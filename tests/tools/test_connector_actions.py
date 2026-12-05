@@ -76,6 +76,22 @@ def test_a_tool_always_asks_only_when_it_makes_a_card_on_a_row_that_acts() -> No
     assert "BuyTestDeals" not in registered_names()
 
 
+def test_a_send_that_makes_its_own_card_and_declares_no_drafts_fails_as_it_registers() -> None:
+    with pytest.raises(ValueError, match=r"declare drafts=Drafts\(card=, called=\)"):
+        register(
+            "SendTestNote",
+            {"description": "Send a note.", "parameters": {"type": "object"}},
+            _nothing,
+            needs=Account("crm"),
+            namespace="apps",
+            step=("send", "a note"),
+            row=("Send notes", "sends"),
+            effects=Effects(makes_card=True),
+        )
+
+    assert "SendTestNote" not in registered_names()
+
+
 def test_only_the_send_rows_of_email_and_slack_make_drafts() -> None:
     assert tools_where(lambda tool: tool.drafts is not None) == {"SendEmail", "SendSlackMessage"}
     with pytest.raises(ValueError, match="its row is no send"):

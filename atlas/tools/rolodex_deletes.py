@@ -1,9 +1,9 @@
 """Deleting from the Rolodex is a destructive delete, which the floor keeps on its card whatever
-else would let it go (AGENTS.md, "When a card comes"; `action_decision.floor`). Which
-`UpdateRolodex` calls delete (`deletes`): a forget of whole pages, which can't be undone, a
-write deleting a person, company or group page that no page it writes takes in (a merge deletes
-one page into another and deletes no one, `unmerged`), and an undo of the change that made a page
-(`undone`); which forget, of lines too, waits on its
+else would let it go (docs/guides/tools/action-decision.md, "Cards: the full rules";
+`action_decision.floor`). Which `UpdateRolodex` calls delete (`deletes`): a forget of whole
+pages, which can't be undone, a write deleting a person, company or group page that no page it
+writes takes in (a merge deletes one page into another and deletes no one, `unmerged`), and an
+undo of the change that made a page (`undone`); which forget, of lines too, waits on its
 card in Atlas's own work (`forgets`); how their card reads (`card`), naming each page that goes by
 its name (`names`), its summary "Delete from your Rolodex: …" (`named`); why one can't go while a
 page tied to what it deletes would still name it (`still_tied`); how the user's yes carries it

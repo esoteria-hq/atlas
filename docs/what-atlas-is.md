@@ -25,7 +25,7 @@ theirs.
   lands as a **card** on Needs you, a **document** in Documents, or a **result** in Home's
   Today's output.
 
-The rules for when a card comes are in `AGENTS.md`, "When a card comes, and when it doesn't".
+The rules for when a card comes are in `docs/guides/tools/action-decision.md`, "Cards: the full rules".
 
 ## What a user can do today
 
@@ -72,6 +72,5 @@ keep their card. `AGENTS.md` and `docs/adr/` hold the rest.
 ## Where to look next
 
 - `AGENTS.md`: how Atlas works and the rules every change keeps.
-- `GLOSSARY.md`: the project's words.
 - `docs/adr/`: every decision already made, and why. Something Atlas decided against is here.
 - `CONTRIBUTING.md`: building, testing and running your own Atlas.

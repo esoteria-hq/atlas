@@ -298,6 +298,50 @@ const EFFECT_READS = [
   `${EFFECT}:has(CallExpression[callee.property.name='then'] > Identifier[name=/^set[A-Z]/])`,
 ].map((selector) => ({ selector, message: EFFECT_READ }));
 
+/** A failed read isn't asked again on a timer: the page says it failed, with Try again. A query's
+ * options (an argument of a query hook or factory, or an object holding a queryKey, queryFn or
+ * retryDelay) set no `retry` but false and no `refetchInterval`, except in READS_AGAIN's files. */
+const QUERY_OPTIONS =
+  "ObjectExpression:matches(" +
+  "CallExpression[callee.name=/^(useQuery|useInfiniteQuery|useSuspenseQuery|queryOptions|infiniteQueryOptions)$/] > ObjectExpression, " +
+  ":has(> Property[key.name=/^(queryKey|queryFn|retryDelay)$/]))";
+const QUERY_READS = [
+  `${QUERY_OPTIONS} > Property[key.name='retry']:not([value.type='Literal'][value.raw='false'])`,
+  `${QUERY_OPTIONS} > Property[key.name='refetchInterval']`,
+].map((selector) => ({
+  selector,
+  message:
+    "A failed read isn't asked again on a timer: leave retry and refetchInterval out, and show " +
+    "the failure with Try again (ReadFailed, components/page.tsx). A read that follows something " +
+    "changing (a running task) or retries on purpose adds its file to READS_AGAIN in " +
+    "lint/config.mjs, saying why.",
+}));
+/** The files whose reads are asked again on purpose, and why. */
+const READS_AGAIN = {
+  "src/renderer/api/read-again.ts": "asks again a read Atlas never answered, three times",
+  "src/renderer/api/files.ts": "asks again while the engine still draws a file's pages",
+  "src/renderer/api/meeting.ts": "reads a meeting again while what was recorded lands",
+  "src/renderer/api/coding-jobs.ts": "follows a coding job's steps while it is under way",
+  "src/renderer/api/chat-extras.ts": "follows a chat's marks while it is open",
+  "src/renderer/api/custom-mcp.ts": "follows the catalog of connectors",
+  "src/renderer/api/documents.ts": "follows a brief Atlas is writing",
+  "src/renderer/api/first-discovery.ts": "follows the first discovery until it ends",
+  "src/renderer/api/invite.ts": "follows the invite's state",
+  "src/renderer/api/plan.ts": "follows the plan, every five minutes",
+  "src/renderer/api/starters.ts": "reads the starters again once they go stale",
+  "src/renderer/api/teaching.ts": "follows a taught task while it is recorded",
+  "src/renderer/app/session/use-tasks.ts": "follows a chat's running tasks",
+  "src/renderer/app/session/TaskCosts.tsx": "follows a running task's costs",
+  "src/renderer/app/session/TaskTodos.tsx": "follows a running task's to-do list",
+  "src/renderer/app/meeting/MeetingTaskProgress.tsx": "follows a meeting's task while it runs",
+  "src/renderer/app/connectors/SourceMonitoring.tsx": "follows the sources' health",
+  "src/renderer/app/work/board/RunningTile.tsx": "follows a running task on the board",
+  "src/renderer/app/approvals/SetAsideCards.tsx": "follows the cards set aside as they come back",
+  "src/renderer/app/trail/Watching.tsx": "follows the sources' health",
+  "src/renderer/app/files/DocPane.tsx": "follows a document Atlas changes while it is read",
+  "src/renderer/app/files/CanvasFrame.tsx": "follows a canvas a follow-up writes while it is open",
+};
+
 /** Main tells a window on its edge's event, so renaming the event there can't strand a sender. */
 const EDGE_SENDS = [
   "CallExpression[callee.property.name='send'][callee.object.property.name='webContents']",
@@ -471,7 +515,8 @@ const config = {
     "./lint/ui-looks.mjs",
     "./lint/you-might-not-need-an-effect.mjs",
     "./lint/hidden-consoles.mjs",
-    ...["locales", "set-aside", "memos", "effect-reads", "edges"].map((name) => ({
+    "./lint/tests.mjs",
+    ...["locales", "set-aside", "memos", "effect-reads", "edges", "query-reads"].map((name) => ({
       name,
       specifier: "./lint/restricted-syntax.mjs",
     })),
@@ -515,8 +560,10 @@ const config = {
         "set-aside/no-restricted-syntax": ["error", ...SET_ASIDE],
         "memos/no-restricted-syntax": ["error", ...MEMOS],
         "effect-reads/no-restricted-syntax": ["error", ...EFFECT_READS],
+        "query-reads/no-restricted-syntax": ["error", ...QUERY_READS],
       },
     },
+    { files: Object.keys(READS_AGAIN), rules: { "query-reads/no-restricted-syntax": "off" } },
     {
       files: ["src/renderer/app/cards/set-aside-toast.ts"],
       rules: { "set-aside/no-restricted-syntax": "off" },
@@ -537,6 +584,11 @@ const config = {
     { files: ["src/main/update-identity.ts"], rules: { "hidden-consoles/windows-hide": "off" } },
     // It runs on Linux alone, which opens no console.
     { files: ["src/main/appimage.ts"], rules: { "hidden-consoles/windows-hide": "off" } },
+
+    {
+      files: ["tests/**/*.{ts,tsx}"],
+      rules: { "tests/wait-reads-at-once": "error", "tests/typing-fakes-the-date": "error" },
+    },
 
     // no-restricted-syntax, built in: the storage selectors on shipped code, the waits in tests.
     { files: ["tests/**/*.tsx"], rules: { "no-restricted-syntax": ["error", ...TEST_WAITS] } },

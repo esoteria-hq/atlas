@@ -123,6 +123,7 @@ describe("sessions in the rail", () => {
       ),
     );
     await waitFor(async () => {
+      // eslint-disable-next-line tests/wait-reads-at-once -- the scroll is tried again with its check
       await scrollPageTo(0);
       expect(first()).toHaveTextContent("Question 0");
     });

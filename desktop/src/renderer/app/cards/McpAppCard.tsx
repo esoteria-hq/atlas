@@ -1,5 +1,5 @@
-// MCP App cards in a chat (GLOSSARY: MCP App card;
-// docs/adr/2026-11-02-mcp-app-cards-run-sealed-and-call-back-through-the-engine.md): the view a
+// MCP App cards in a chat
+// (docs/adr/2026-11-02-mcp-app-cards-run-sealed-and-call-back-through-the-engine.md): the view a
 // custom or hosted MCP step answered with, under that reply's words. Main
 // serves its page sealed, opened to just the https origins it declared; the frame's sandbox lets
 // its scripts run without Atlas's window, socket or `window.atlas`; and what it says comes only

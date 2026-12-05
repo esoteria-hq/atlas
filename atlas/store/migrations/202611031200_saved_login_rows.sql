@@ -1,4 +1,4 @@
--- A saved-login row (GLOSSARY: Saved-login row): a chat filling a login from the Vault or a
+-- A saved-login row: a chat filling a login from the Vault or a
 -- password manager, or asking first for a website a Vault login isn't saved for. The row holds
 -- what it shows and how it ended, never a value: the username is read from the Vault when shown
 -- (atlas/store/saved_login_rows.py).

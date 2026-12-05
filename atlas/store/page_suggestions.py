@@ -36,7 +36,7 @@ _ASK_CHARS = 500
 # Kept suggestions older than this are cleared as new ones are kept.
 _KEPT_FOR = 30 * 86400
 # A card's own words: said over the window, a say phrase with the same words would beat the lit
-# card's verb (GLOSSARY: Say phrase), so no suggestion is labelled one.
+# card's verb, so no suggestion is labelled one.
 _CARD_WORDS = frozenset(
     {
         "yes",

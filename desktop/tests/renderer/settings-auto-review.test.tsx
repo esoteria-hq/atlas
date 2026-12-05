@@ -50,7 +50,7 @@ describe("Settings → Auto-review", () => {
     expect(within(section).queryByRole("region", { name: "Its hands" })).toBeNull();
   });
 
-  // The floor keeps its card whatever a rule says (GLOSSARY: Floor, atlas/tools/floor.py), and an
+  // The floor keeps its card whatever a rule says, and an
   // action set to Always allow on its connector skips the check in code, so no rule sees it.
   it("names the whole floor as tags, and points to each app's own actions in Connectors", async () => {
     const { user, section } = await openAutoReview();

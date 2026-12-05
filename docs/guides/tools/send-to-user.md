@@ -81,8 +81,8 @@ and its result says so).
   (`sent_message.with_cards`, `cards_at` where the lines start).
 
 - `info_cards.py`: `ShowInfoCards {cards}`, chat only (a routine run reports on its result card
-  and has none), a product or shipment Atlas found as info cards under its reply (GLOSSARY: Info
-  card): 1 to 10, each a `product` (name, price as the page
+  and has none), a product or shipment Atlas found as info cards under its reply:
+  1 to 10, each a `product` (name, price as the page
   shows it, seller, url, optional `rating` out of 5 and `availability`) or a `shipment` (item,
   carrier, status, the tracking page's url, optional `arrival`). Every `url` must be an http or
   https address with a host; any other, or any card the model refuses, refuses the whole call and

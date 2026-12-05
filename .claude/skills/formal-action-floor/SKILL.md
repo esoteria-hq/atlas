@@ -1,6 +1,7 @@
 ---
 name: formal-action-floor
-description: "Check a change to the action decision's floor, send policy or edit policy against the Lean proof in formal/action_floor. Use when `scripts/formal.py covers` names floor.py, sends.py, edits.py or at_once, when adding a tool whose effects change access, delete, email a list or tell people, or when asked whether a setting can let money, a delete, an access change or a send to many go without a card."
+description: "Check a change to the action decision's floor, send policy or edit policy against the Lean proof in formal/action_floor. Use when `scripts/formal.py covers` names it, when adding a tool whose effects change access, delete, email a list or tell people, or when asked whether a setting can let money, a delete, an access change or a send to many go without a card."
+disable-model-invocation: true
 ---
 
 # The action floor proof
@@ -67,7 +68,7 @@ of the theorem it names to fail. The second holds the real code to the table.
    `scripts/formal.py covers --update` and commit the record on its own, so `sync` names a
    commit on the branch.
 
-For drift across many commits, use `/maintain-formal-verification-skill`.
+For drift across many commits, read `.claude/skills/maintain-formal-verification-skill/SKILL.md` and follow it.
 
 ## What it leaves out
 

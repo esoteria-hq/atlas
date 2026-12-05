@@ -32,6 +32,11 @@ REP = re.compile(r"(?<!\")\brep(?:s|['’]s)?\b(?! in reserve)(?!\")", re.IGNORE
 THEIR_COMPUTER = re.compile(r"\b[Tt]heir (?:computer|PC)\b")
 WRONG_WORDS = (REP, THEIR_COMPUTER)  # allow-word: rep
 STARTED = datetime(2026, 10, 16, 9, 30, tzinfo=UTC)
+# What a failure tells the developer to write instead.
+FIX = (
+    'Write "the user" (and "the user\'s computer") in every word the model reads: the words '
+    "found are listed by where they are."
+)
 
 
 def _said(text: str) -> list[str]:
@@ -74,7 +79,7 @@ def test_no_tool_definition_says_rep(toolset: str) -> None:
         if (words := [w for text in _descriptions(tool) for w in _said(text)])
     }
 
-    assert said == {}
+    assert said == {}, FIX
 
 
 def _prompt(trigger: Trigger, toolset: str, **given: Any) -> str:
@@ -119,14 +124,14 @@ def test_no_system_prompt_says_rep(surface: str, isolated_home: Path) -> None:
 
     # Compose's skills are listed in its <agent_skills> block alone.
     assert ("<agent_skills>" if surface == "compose" else "# Skills") in text
-    assert _said(text) == []
+    assert _said(text) == [], FIX
 
 
 def test_the_rolodex_readings_prompt_never_says_rep(isolated_home: Path) -> None:
     text = _prompt("job", "rolodex_reading", surface="rolodex")
 
     assert "# Keeping the Rolodex" in text
-    assert _said(text) == []
+    assert _said(text) == [], FIX
 
 
 # The runs nobody watches that read a prompt of their own, each with a heading only it has, so the
@@ -150,7 +155,7 @@ def test_no_background_runs_prompt_says_rep(run: str, isolated_home: Path) -> No
     text = _prompt(trigger, toolset, **given)
 
     assert heading in text
-    assert _said(text) == []
+    assert _said(text) == [], FIX
 
 
 def test_no_bundled_skill_says_rep() -> None:
@@ -165,4 +170,5 @@ def test_no_bundled_skill_says_rep() -> None:
 
     said = {name: words for name, text in texts.items() if (words := _said(text))}
 
-    assert bundled and said == {}
+    assert bundled
+    assert said == {}, FIX

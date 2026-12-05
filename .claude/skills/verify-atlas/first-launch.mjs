@@ -12,8 +12,8 @@ import { installedEngine, installerRunEnvironment } from "./installed.mjs";
 
 /** Starts the run's app on an empty profile; `run` holds the driver's own steps. */
 export async function upFirstLaunch({ id, dir, flags, run }) {
-  if (flags.fixture || flags.website || flags.keep !== undefined || flags["cloud-binding"])
-    run.fail("--first-launch sets Atlas up with the installer: no fixture, --website, --keep or binding");
+  if (flags.fixture || flags.keep !== undefined || flags["cloud-binding"])
+    run.fail("--first-launch sets Atlas up with the installer: no fixture, --keep or binding");
   const home = join(dir, "home");
   run.runFolders(dir, process.env.ATLAS_VERIFY_SHARED);
   mkdirSync(home, { recursive: true });

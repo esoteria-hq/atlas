@@ -1,4 +1,4 @@
-"""Connect cards over the socket (GLOSSARY: Connect card): `connect_card.list`,
+"""Connect cards over the socket: `connect_card.list`,
 `connect_card.not_now` and `connect_card.save_key`, the `connect.card` event, and the user's reply
 each one is. Not now, or connecting the connector (noticed by the recovery loop,
 `carry_on_connected`, or at once when the card's own Save connects it with a key), settles the

@@ -1,4 +1,4 @@
-"""The tries of checked sends (GLOSSARY.md): which approved cards went out as a send Atlas checks
+"""The tries of checked sends: which approved cards went out as a send Atlas checks
 before asking, when each one's latest try began and ended, what a calendar change touches as it
 stood before the card's first try, and whether Atlas still checks whether it went
 (`approvals.checked_sends`): only a card with a try here can be looked for at the provider."""

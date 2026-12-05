@@ -49,7 +49,7 @@ Preconditions:
   `2026-11-03-06-07-21-43335`); `execution.list` reads `cards: []` and `session.list`
   `sessions: []`. Capture Home screenshot/snapshot. Driven 2026-11-03, run
   `2026-11-03-06-07-21-43335` (scripted: real engine and UI, no live-model judgment).
-- **Every row ends visibly** (GLOSSARY: Wake-up's end). After any scenario and `fixture settle`,
+- **Every row ends visibly**. After any scenario and `fixture settle`,
   `verify exec uv run atlas trace proactive --since 2h` prints each kept change with its end and
   run. After `quiet`, ENG-42's rows read `done, nothing: PRIVATE: no useful change; quiet is
   allowed.`; after `own-ask`, `done, asked: an answer to its question`, and once Needs you's
@@ -293,7 +293,7 @@ Preconditions:
     change matched the version Atlas had and was dropped: one observation, no model call holding
     the ask. Driven 2026-11-25, runs `2026-11-25-17-15-35-35` (fixed) and `2026-11-25-17-16-54-35`
     (main), Linux container, scripted.
-- **The Cards log and Seen** (`proactive-cards-log`; GLOSSARY: Cards log, Seen). `up --fixture
+- **The Cards log and Seen** (`proactive-cards-log`). `up --fixture
   productivity` (no `fixture connect` needed), then `verify exec uv run python
   .claude/skills/verify-atlas/seed-cards-log.py` (eight Wake-ups of Atlas's own work started by
   emails, each holding a draft, a Finding `Wingtip raised a Series B`, and an email left asleep
@@ -349,7 +349,7 @@ Preconditions:
   container, scripted). News on the item can't be driven here: the fixture's Gmail tells the
   engine of no new email (`fixture newer-email` adds none to `proactive_observations`), so news
   is `tests/api/test_when_a_yes_fails.py`'s.
-- **The Lessons review** (`proactive-lessons-review`; GLOSSARY: Lessons review). `up --fixture
+- **The Lessons review** (`proactive-lessons-review`). `up --fixture
   productivity`, `fixture connect`, then `verify exec uv run python
   .claude/skills/verify-atlas/seed-lessons.py` (five CI failure emails from GitHub, one a day for
   five days on five pull requests, each with a draft the user saw an hour after it came and left).
@@ -370,7 +370,7 @@ Preconditions:
   empty answer and writes nothing. Driven 2026-11-19, run `2026-11-19-14-03-51-18` (Linux
   container, scripted: real engine and UI, no live-model judgment; the model's judgment is
   `evals/lessons/`).
-- **The one-time Eager offer** (`proactive-eager-offer`; GLOSSARY: Lessons offer). `up --fixture
+- **The one-time Eager offer** (`proactive-eager-offer`). `up --fixture
   productivity`, then `verify exec uv run python -c "from atlas.memory.store import MemoryStore;
   MemoryStore().add('memory', 'Wants Atlas to be more proactive and flag more on its own.',
   'preferences')"` (an old general ask for more, saved before such a save was refused) and
@@ -396,7 +396,7 @@ Preconditions:
   made up (its scores are empty), so the real model waking is expected. Move the result the gate
   writes under `evals/noise/results/` out of the repo. Driven 2026-11-19, run
   `2026-11-19-14-40-29-20` (Linux container, scripted), the live gate on the Mac: woke 5 of 5.
-- **Lessons offers** (`proactive-lessons-offer`; GLOSSARY: Lessons offer). One offer a run, so one
+- **Lessons offers** (`proactive-lessons-offer`). One offer a run, so one
   run each. `up --fixture productivity`, `fixture connect`, then `verify exec uv run python
   .claude/skills/verify-atlas/seed-lessons.py dana` (eight replies to Dana Lee, each seen and sent
   as Atlas wrote it) and `fixture lessons-review '{"offer":{"kind":"send_without_asking",
@@ -510,7 +510,7 @@ Preconditions:
   `2026-11-26-20-07-12-35` and `2026-11-26-20-10-05-35`). Pay amounts driven 2026-11-25, runs
   `2026-11-25-07-11-07-19` and `2026-11-25-07-13-46-20`; before, both signed `Not known` (run
   `2026-11-25-06-55-25-19`).
-- **A payment's tag** ([pay_tags.py](../pay_tags.py); GLOSSARY: Card category). After `fixture
+- **A payment's tag** ([pay_tags.py](../pay_tags.py)). After `fixture
   connect`: `fixture pay-late-fee` (Tailspin's renewal invoice; a computerUse Subagent presses
   `Pay $1,200`, and the card's money research says Save, the $45 late fee paying by Friday
   avoids) and `fixture pay-says-grow` (Litware's, whose research says Grow at $1,200 first and,

@@ -1,5 +1,5 @@
--- What a source reader saw and deliberately did not keep as an Observation, and why (GLOSSARY:
--- Passed over): enough to tell "never seen" from "seen and passed over", never an item's body.
+-- What a source reader saw and deliberately did not keep as an Observation, and why:
+-- enough to tell "never seen" from "seen and passed over", never an item's body.
 -- Kept 90 days like Observations; gone with its connection and by Forget everything
 -- (.scratch/proactivity-explained/spec.md).
 CREATE TABLE passed_over (

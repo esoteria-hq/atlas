@@ -1,6 +1,7 @@
 ---
 name: formal-wake-ups
-description: "Check a change to Atlas's proactive work on an Open item (an app's Wake-up, the Round's StartWakeUp, a due Next check and its Comeback) against the TLA+ model in formal/wake_ups. Use when `scripts/formal.py covers` names next_check_wakes, comebacks, next_checks, open_item_runs, event_dispatch, events.enqueue, observations' receive, admit or cancel, ambient_decision, task_recovery's pickup, event_context._refresh, forget_session, resume_with_message or round_wake_ups; or when asked whether one email can start two Wake-ups, two runs can work one item at once, or a due check can be lost, dropped or cut short."
+description: "Check a change to Atlas's proactive work on an Open item (a Wake-up, a due Next check, its Comeback) against the TLA+ model in formal/wake_ups. Use when `scripts/formal.py covers` names it, or when asked whether one email can start two Wake-ups, two runs can work one item at once, or a due check can be lost or cut short."
+disable-model-invocation: true
 ---
 
 # The Wake-ups model
@@ -91,7 +92,7 @@ It installs the pinned Java and TLC the first time, checks the model, then appli
 
 TLC prints the shortest trace to the bad state. Retell it to the user as steps in the code's
 words, one line each, with what changed after each: the item's Next check, each task's status,
-the chat's newest turn. To see a trace or the user's flow as a chart, use `/statechart`; the
+the chat's newest turn. To see a trace or the user's flow as a chart, read `.claude/skills/statechart/SKILL.md` and follow it; the
 flow's own chart and how to draw it again are in `formal/wake_ups/flow/`. Each action is one of
 these (task ids: 1 and 2 are the work each check time's firing started, 100 the email's Wake-up,
 101 the Round's, 102 the user's turn in the chat):
@@ -139,7 +140,7 @@ When covered code changed:
    the records whose models you confirmed, and commit `covers.json` on its own, so `sync` names a
    commit on the branch. Move it only after the model describes the code at HEAD.
 
-For drift across many commits, use `/maintain-formal-verification-skill`.
+For drift across many commits, read `.claude/skills/maintain-formal-verification-skill/SKILL.md` and follow it.
 
 ## What it leaves out
 

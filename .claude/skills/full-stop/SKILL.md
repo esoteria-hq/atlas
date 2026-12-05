@@ -1,6 +1,7 @@
 ---
 name: full-stop
 description: Take a bug or feature, or a list of them, to PRs that are ready to merge, and leave the merge to the user. Use when the user says "full stop", even as a closing "Full stop.".
+disable-model-invocation: true
 ---
 
 # Full stop

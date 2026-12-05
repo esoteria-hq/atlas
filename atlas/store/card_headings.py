@@ -139,7 +139,7 @@ def action_words(action: str) -> str:
 
 
 # A wake-up card's heading until its run writes one, by what changed: in the rep's terms, with
-# Atlas never its subject (GLOSSARY: Card heading). `{app}` is the connection's app.
+# Atlas never its subject. `{app}` is the connection's app.
 HOLDING: dict[str, str] = {
     "atlas.check": "Something you have going on needs a look",
     "atlas.commitment": "A promise to follow through on",

@@ -1,4 +1,4 @@
-"""The user's permission level for the account's action a call is (GLOSSARY: Permission level), as
+"""The user's permission level for the account's action a call is, as
 the action decision applies it before the call runs (`action_decision.levels`): Off refuses, Needs
 approval keeps the call on its card, Always allow lets a card's change run with no review where the
 floor allows (`action_decision.floor`), and Auto-review leaves the call to Auto Review

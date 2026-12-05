@@ -83,7 +83,6 @@ atlas/
 ├── AGENTS.md                    # hub for coding agents: what Atlas is, global rules, routing table
 ├── CLAUDE.md                    # one line: see AGENTS.md
 ├── README.md
-├── GLOSSARY.md                  # the project's words (§11)
 ├── THIRD_PARTY_NOTICES.md       # Hermes MIT notice for anything copied
 ├── docs/
 │   ├── adr/                     # one file per decision, named YYYY-MM-DD-slug.md (never numbered)
@@ -785,7 +784,7 @@ Never on the desktop.
   files over 2,000 lines).
 - Evals: one folder per question, run against weaker models too; results committed.
 
-## 11. Glossary seeds (for GLOSSARY.md)
+## 11. Glossary seeds
 
 **Profile** — one person's isolated Atlas on the server. **Capsule** — the floating pill for
 Dictate and Compose. **Orb** — the main window's talk-to-Atlas view. **Dictate** — speech typed

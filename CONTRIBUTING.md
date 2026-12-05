@@ -19,10 +19,11 @@ Thanks for helping. Everyone who takes part follows the [code of conduct](CODE_O
 2. **Fork the repository and make a branch** from `main`.
 3. **Build and test** with the steps below. Write the test first: a failing test that shows the
    bug or the missing behaviour, then the change that makes it pass.
-4. **Read the rules for the part you change.** `AGENTS.md` points to the guide for each part
-   (engine, tools, desktop, API) and `CODING_STANDARDS.md` holds the standards every change
-   keeps. `GLOSSARY.md` has the project's words: use them.
-5. **Run `scripts/check changed`** before you push. It runs what your change can break.
+4. **Read the guide for the part you change.** Each part (`atlas/`, `atlas/tools/`, `desktop/`,
+   `atlas/api/`) has an `AGENTS.md` naming the files that hold its detail. Use the words the
+   code already uses; `scripts/glossary_words.json` lists phrases to avoid and the term to say.
+5. **Run `scripts/check changed`** before you push. It runs what your change can break and the
+   checks that hold the standards every change keeps.
 6. **Open the pull request** and fill in its template: what changed and why, what you tried in
    the running app (or why nothing could be), and before and after pictures for a screen
    change.

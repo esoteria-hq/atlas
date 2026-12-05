@@ -1,6 +1,7 @@
 ---
 name: swarm
 description: Fan out several agents at once, collect their results and return one report. Use for "swarm this", verifying one change on several cases in parallel, races between approaches, and splitting an exploration.
+disable-model-invocation: true
 ---
 
 # Swarm
@@ -28,7 +29,7 @@ slice or race arm, how to verify, and what to report. Results are `PASS`, `ISSUE
 with evidence; a worker that can prove a defect reports `ISSUES` and lists every one it can
 prove, not only the first.
 
-**Verifying Atlas with `verify-atlas`.** Each verifier works in its own worktree at the PR's head
+**Verifying Atlas with `verify-atlas`.** Each verifier reads `.claude/skills/verify-atlas/SKILL.md`, follows it, and works in its own worktree at the PR's head
 commit (`git switch --detach <commit>` after `git fetch origin <branch>`), so builds don't
 collide: runs share `desktop/out` only within one worktree. Each brings up its own run, drives its
 slice of cases on the user's path, saves screenshots and `rpc` reads, and runs `down`.

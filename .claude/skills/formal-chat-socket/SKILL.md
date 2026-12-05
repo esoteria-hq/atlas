@@ -1,6 +1,7 @@
 ---
 name: formal-chat-socket
-description: "Check a change to how a window follows a chat's events or how a press runs once against the TLA+ models in formal/chat_events and formal/request_keys. Use when `scripts/formal.py covers` names followed-sessions.ts, the EngineClient's catch-up or lost-request code, request-keys.ts, sent-once.ts, session_follow.py, event_buffers.py, live_sessions.py's sending or request_keys.py, or when asked whether a window can miss, repeat or reorder an event, or a press run twice."
+description: "Check a change to how a window follows a chat's events or how a press runs once against the TLA+ models in formal/chat_events and formal/request_keys. Use when `scripts/formal.py covers` names them, or when asked whether a window can miss, repeat or reorder an event, or a press run twice."
+disable-model-invocation: true
 ---
 
 # The chat socket models
@@ -78,7 +79,7 @@ delivered late), fix it, and keep the property.
 3. Check both models, commit the code, then `scripts/formal.py covers --update` and commit the
    record on its own, so `sync` names a commit on the branch.
 
-For drift across many commits, use `/maintain-formal-verification-skill`.
+For drift across many commits, read `.claude/skills/maintain-formal-verification-skill/SKILL.md` and follow it.
 
 ## What it leaves out
 

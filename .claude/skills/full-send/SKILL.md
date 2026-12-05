@@ -1,6 +1,7 @@
 ---
 name: full-send
 description: Take a bug or feature, or a list of them, from the report to merged PRs with nobody watching. Use when the user says "full send".
+disable-model-invocation: true
 ---
 
 # Full send
@@ -20,7 +21,7 @@ stops before the merge), none of the grant below applies.
   model with the keys `verify-atlas up` loads (a few cents a run), screenshots, the built app on
   this Mac.
 
-It does not cover: deploying or releasing (`scripts/deploy`, a desktop tag, the server), anything
+It does not cover: deploying or releasing (`scripts/release.py`, a desktop tag), anything
 in production, a kept `verify-atlas` profile's real accounts (a yes on a card there reaches real
 people), deleting data, pushing to `main` or to any other branch, closing or editing other PRs,
 or getting around branch protection (`--admin`). Those go through **Asking** below.
@@ -32,11 +33,11 @@ agents that didn't write it. The steps below are each item's.
 
 Keep working from step 1 to step 7. Ending your turn while CI runs stops the work, because
 nobody prompts you again: wait with the watcher (step 5). In this worktree, run each git command
-alone with literal arguments (`AGENTS.md`, Shell).
+alone with literal arguments.
 
 1. **Restate the goal.** Write the user's goal, the problem behind it and the smallest change you
    expect to meet it. If the evidence rules out what they asked for, show it and stop (Asking).
-   Bring the worktree up to date with the `sync-main` skill and start a branch named for the
+   Bring the worktree up to date by reading `.claude/skills/sync-main/SKILL.md` and following it, and start a branch named for the
    change. Several related fixes in one request share one branch and one PR.
 2. **Build and prove it with poteto-mode.** Read `.claude/skills/poteto-mode/SKILL.md`, pick the
    playbook for this kind of work (bug fix, feature, refactoring, perf issue) and follow its steps
@@ -48,7 +49,7 @@ alone with literal arguments (`AGENTS.md`, Shell).
 3. **Get a verdict from agents that didn't write it.** (An item's owner in a list skips this step:
    the coordinator runs it.) Spawn two fresh subagents in one message, each briefed with the goal, the
    branch and the merge base:
-   - a reviewer that runs the `review` skill (Standards and Spec) over the diff;
+   - a reviewer that reads `.claude/skills/review/SKILL.md` and follows it (Standards and Spec) over the diff;
    - a verifier in its own worktree at the branch head that brings up its own `verify-atlas` run
      (in that worktree's Linux container unless a case needs the Mac), drives the load-bearing
      cases from the request, and reports `PASS`, `ISSUES` (every issue it can show, with
@@ -97,7 +98,7 @@ All of these hold on the PR's latest commit:
   touches this PR's files or the code they call (`git diff <old-main> origin/main --name-only`
   against the PR's files). When something does, rebase, push and wait for green again; otherwise
   merge without chasing every move of `main`.
-- `CODING_STANDARDS.md` Definition of done items 4–7 hold: docs, glossary, ADR, notices.
+- The PR template's Definition of done holds.
 
 ## CI failures
 

@@ -1,4 +1,4 @@
-"""Each connected account's actions' permission levels (GLOSSARY: Permission level), as the user
+"""Each connected account's actions' permission levels, as the user
 sets them on the account's Connectors page: a toggle, a level (Always allow, Auto-review, Needs
 approval) and, on an action that makes drafts, Drafts off. An action the user never changed is
 on, on Auto-review, with its drafts on. Off is the toggle: the level the row had stays kept while

@@ -1,5 +1,5 @@
-// The parts of an approval card's view around its body, in the one card layout (GLOSSARY: Card
-// layout): its top line (the app or site it acts in, then its kind, its tag or state pill), its
+// The parts of an approval card's view around its body, in the one card layout:
+// its top line (the app or site it acts in, then its kind, its tag or state pill), its
 // title, why it failed on one line under it, and the summary under it, a tool's write or a raw request with the exact call under Details, the source its
 // settled line names, and the one caption under the card (its risk, else why it always asks).
 import type { ReactNode } from "react";
@@ -155,7 +155,7 @@ export const DRAFTS = kindsWhere((facts) => facts.family === "draft");
 
 /** A tool's write, line by line as the engine drew it from its call (before → after where it
  * changes something), or a raw Google or Microsoft request: where it acts, and the exact call
- * under Details (GLOSSARY: Details). The summary is the card's sub, under its title. */
+ * under Details. The summary is the card's sub, under its title. */
 export function RequestShown({ card }: { card: ApprovalCard }) {
   return (
     <div className="flex flex-col gap-2">

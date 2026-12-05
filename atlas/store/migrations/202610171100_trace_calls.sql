@@ -1,4 +1,4 @@
--- Each model call exactly as sent and what came back, under its run (GLOSSARY: Trace). A call's
+-- Each model call exactly as sent and what came back, under its run. A call's
 -- request keeps its texts (instructions, each input item, the tools) as fingerprints into
 -- trace_texts, so the history resent on every call is stored once. Texts belong to Traces alone:
 -- prompt rebuilds and migrations never delete them; a text goes when no call points to it.

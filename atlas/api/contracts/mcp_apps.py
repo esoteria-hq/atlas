@@ -1,4 +1,4 @@
-"""MCP App cards on the wire (GLOSSARY: MCP App card): the app a custom or hosted MCP tool answered
+"""MCP App cards on the wire: the app a custom or hosted MCP tool answered
 with, shown under that step's reply in a sealed frame, and the tool calls the app makes, which the
 engine runs only after the user's click in it, only for a read of that connection
 (docs/adr/2026-11-02-mcp-app-cards-run-sealed-and-call-back-through-the-engine.md)."""

@@ -1,4 +1,4 @@
-"""What became of one line of the Cards log (GLOSSARY: Cards log), decided once (`fate`) from the
+"""What became of one line of the Cards log, decided once (`fate`) from the
 facts `cards_log` gathered from the store, with no database and no clock of its own. The order is
 the rule: what the user did beats what Atlas did, which beats what nobody did; whether the user saw
 the card splits only what nobody did, since only a seen card teaches

@@ -1,4 +1,4 @@
-// A chat's coding jobs (GLOSSARY: Coding job), read with `coding_job.list` and kept live by
+// A chat's coding jobs, read with `coding_job.list` and kept live by
 // `coding_job.card`, which a message of Atlas's shows by id (SendToUser `coding_jobs`): never an
 // asked card, so a job starting or working never puts its launch under the run going. And a job's
 // own work for its view (`coding_job.work`), read again every few seconds while it runs.

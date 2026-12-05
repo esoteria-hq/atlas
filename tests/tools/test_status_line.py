@@ -1,5 +1,5 @@
 """Every tool step fills the Status line with a phrase for its kind of work, never a tool's name
-(`status_line`, GLOSSARY: Status line)."""
+(`status_line`)."""
 
 import re
 

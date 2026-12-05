@@ -1,4 +1,4 @@
-"""A routine's filters checked before it is handed a message (GLOSSARY: Routine filter): that an
+"""A routine's filters checked before it is handed a message: that an
 email passed sender authentication (`mail_authentication`), who an email or Slack message is
 from, by code, then what it is about, by one short side call. A "no" turns the message away from
 that routine, so it reaches the routines left or ambient work. An unsure verdict, a failed check

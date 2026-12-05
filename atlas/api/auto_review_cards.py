@@ -1,5 +1,5 @@
-"""What the user's decision on a card Auto Review made or kept does beyond any card's (GLOSSARY:
-Auto Review): Always allow first saves the reviewer's suggested sentence to Allow automatically,
+"""What the user's decision on a card Auto Review made or kept does beyond any card's:
+Always allow first saves the reviewer's suggested sentence to Allow automatically,
 in place of the saved rule it rewords when the reviewer named one
 (`proposed_allow_rule_replaces`);
 each decision is kept beside its block (`store.auto_review_blocks`), and a Deny keeps the action

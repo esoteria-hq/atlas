@@ -1,5 +1,5 @@
 """Stuck cards: an Atlas card whose work can't go on, with why in plain words and the fix the
-engine can carry out (GLOSSARY: Stuck card; `.scratch/card-system/spec.md` decisions 1, 6 and 7).
+engine can carry out.
 Being stuck surfaces the card whatever its quiet choice, makes it need the rep and notifies once for
 each new reason; the rep's fix or Stop takes it off. `refusal` is the engine's check that a fix
 Atlas chose is one it can carry out."""

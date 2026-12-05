@@ -550,8 +550,8 @@ custom connection IDs, and connecting creates no monitoring. Credential generati
 revisions invalidate stale reviews. Verify through the real engine API with scripted provider
 HTTP, renderer flows and the public transport boundary; keep scripted and live evidence distinct.
 
-MCP App cards (GLOSSARY: MCP App card;
-`docs/adr/2026-11-02-mcp-app-cards-run-sealed-and-call-back-through-the-engine.md`): a chat's
+MCP App cards
+(`docs/adr/2026-11-02-mcp-app-cards-run-sealed-and-call-back-through-the-engine.md`): a chat's
 custom MCP step whose tool names a `ui://` app keeps its page (`tools/mcp_app_cards.py`,
 `store/mcp_app_cards.py`); `LiveSession` publishes it as `mcp_app.card` after the step's
 tool.complete (`app_shown`), and `mcp_app.list` reads a chat's (`mcp_app_cards.py`).

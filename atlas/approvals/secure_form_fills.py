@@ -1,4 +1,4 @@
-"""Filling a Secure Form (GLOSSARY: Secure Form) with what the user typed, held in the engine's
+"""Filling a Secure Form with what the user typed, held in the engine's
 memory only, as `PrivateValue`s that no text, JSON or pickled form shows.
 
 The values go to the cloud computer's private fill (`CloudComputer.private.fill`) and only a

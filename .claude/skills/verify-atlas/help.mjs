@@ -3,7 +3,7 @@ import { FAULT_NAMES } from "./faults.mjs";
 
 export const HELP = `atlas-verify.mjs <command> [--run <id>]   (every command but up acts on the latest run)
 
-  up [--no-build] [--onboarding] [--fixture productivity|stackless|first-discovery|hosted-mcp|four-apis|nine-apis|own-key|own-app|built-in|own-slack|live-productivity|live-first-look|live-crm|live-briefs|live-suggestions|two-macs|switched-off-computer] [--website]   start a throwaway Atlas:
+  up [--no-build] [--onboarding] [--fixture productivity|stackless|first-discovery|hosted-mcp|four-apis|nine-apis|own-key|own-app|built-in|own-slack|live-productivity|live-first-look|live-crm|live-briefs|live-suggestions|two-macs|switched-off-computer]   start a throwaway Atlas:
                                 profile, engine, built desktop app; --onboarding opens it on onboarding, as a
                                 computer that hasn't onboarded; --fixture runs the engine on scripted model and
                                 supplier transports (productivity: proactive cards; stackless: Atlas's own
@@ -15,15 +15,9 @@ export const HELP = `atlas-verify.mjs <command> [--run <id>]   (every command bu
                                 by \`fixture before <day> <minutes>\`) and live-suggestions (one corpus user's
                                 day on a synthetic Google: features/suggestions.md)
                                 use the real billed model with synthetic providers.
-                                --website builds the website and drives it in a clean headless Chrome
-                                instead of the desktop, behind the real gateway with a fake Google sign-in and a
-                                fake Stripe; --plan free|none|guest|ending|invited is the user's Plan there (free: no
-                                end; none: Start your Atlas, paid on the fake Stripe; guest: a Free plan given at
-                                sign-in; ending: free for two minutes; invited: no Plan, with two other users'
-                                invite links, their codes in gateway/invites.json)
   up --cloud-binding <private-json>   real model and cloud computer, with a private test broker socket
   up --as-rep                   the app as a rep's install shows it: developer mode off (no Task details or
-                                costs); not with --website
+                                costs)
   up --real-helper              the voice keys as this Mac has them: the built helper
                                 (desktop/native/mac/.build/debug/atlas-helper), or the key-trouble line when
                                 none is built; without it a stand-in helper arms the keys (key-helper.mjs)
@@ -86,11 +80,10 @@ export const HELP = `atlas-verify.mjs <command> [--run <id>]   (every command bu
                                 answer to a run's Stop until release-stops
   fault ${FAULT_NAMES}
                                 make a throwaway run misbehave on purpose (features/README.md, Fault
-                                switches); never a kept profile or a website run
+                                switches); never a kept profile
   reload                        reload the main window, so it reads again what was seeded under it
   restart engine|app            stop the engine (same port) or the app (new DevTools port) and start it
-                                again on the same profile; not for --website, --keep or --cloud-binding
-  go <path>                     a website run's browser to that path at the website (/plan, /#billing)
+                                again on the same profile; not for --keep or --cloud-binding
   seed                          the sample world: seed-contacts.csv through rolodex.upload_csv (as a drop on
                                 Connectors makes it), its people and companies as Rolodex pages
                                 (seed-rolodex.py), seed-world.py's cards, then reload

@@ -1,4 +1,4 @@
-// Needs you's Set aside list (GLOSSARY: Card attention): the cards the user put off with Not now,
+// Needs you's Set aside list: the cards the user put off with Not now,
 // approval cards and Atlas's own, newest first, each its heading, when it comes back and Bring it
 // back now. Live 2026-10-20 a card set aside was nowhere until 8am, so a rep who changed their
 // mind had no way to it. A refusal says why on its row, which stays. None set aside: nothing drawn.

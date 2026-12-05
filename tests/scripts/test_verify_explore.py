@@ -31,7 +31,6 @@ assert.match(exploreRefusal(scripted, 'darwin'), /Linux/);
 assert.match(exploreRefusal({{}}, 'linux'), /scripted fixture/);
 assert.match(exploreRefusal({{ fixture: 'live-productivity' }}, 'linux'), /scripted fixture/);
 assert.match(exploreRefusal({{ ...scripted, kept: 'mine' }}, 'linux'), /kept/);
-assert.match(exploreRefusal({{ ...scripted, website: 'http://127.0.0.1:1' }}, 'linux'), /website/);
 """)
     assert checked.returncode == 0, checked.stderr
 

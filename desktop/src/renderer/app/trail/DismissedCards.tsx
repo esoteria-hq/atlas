@@ -1,4 +1,4 @@
-// What Atlas did's Dismissed list (GLOSSARY: Card attention): the cards the rep dismissed, and the
+// What Atlas did's Dismissed list: the cards the user dismissed, and the
 // Atlas cards Atlas withdrew saying why ("Withdrawn by Atlas: …"), newest first, each its heading,
 // when and Bring back (`trail.bring_back`): an Atlas card returns to Home
 // with the approval cards its Dismiss took along, an approval card waits for a yes again; one

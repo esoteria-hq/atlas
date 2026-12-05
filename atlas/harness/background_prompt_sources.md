@@ -1,5 +1,7 @@
 # Background job prompts: where each line comes from
 
+Prompt modules: `background_prompts.py`, `rolodex_prompt.py`.
+
 The three jobs code starts beside the user's work keep what they do and read their prompts in v2's
 style (`.scratch/atlas-harness-v2/spec.md`, Other runs): the memory upkeep's side call
 (`memory_upkeep.INSTRUCTIONS`), the Rolodex reading (`background_prompts.rolodex_reading`, its own

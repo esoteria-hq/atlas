@@ -10,7 +10,7 @@ Verify every task output by checking the real thing directly. Do not infer from 
 
 **Why:** Unverified work has unknown correctness. Indirect verification (file mtimes, output freshness, agent self-reports, cached screenshots) feels cheaper than direct observation. Acting on a wrong inference costs far more than checking the source.
 
-In Atlas the real thing is the running app: drive the change with the `verify-atlas` skill on the user's own path, and confirm it on screen and in the engine (`CODING_STANDARDS.md`, Definition of done item 2). Passing tests are a proxy.
+In Atlas the real thing is the running app: drive the change by reading `.claude/skills/verify-atlas/SKILL.md` and following it on the user's own path, and confirm it on screen and in the engine (CI's `evidence` check, `scripts/check_pr_evidence.py`, reads the run id). Passing tests are a proxy.
 
 Check the real thing, not a proxy:
 - Check process liveness directly, not indirectly through derived state
@@ -21,4 +21,4 @@ Check the real thing, not a proxy:
 
 The strongest proof is a deterministic script that re-runs the same comparison, not a one-time eyeball. Write the script, run it, and keep its output as an artifact a reviewer can re-run instead of trusting your word.
 
-Keep the artifact visible for the human. Commit it only for large or complex work where the trail has to be auditable later, like a big port or migration (the **show-me-your-work** skill).
+Keep the artifact visible for the human. Commit it only for large or complex work where the trail has to be auditable later, like a big port or migration (read `.claude/skills/show-me-your-work/SKILL.md` and follow it).

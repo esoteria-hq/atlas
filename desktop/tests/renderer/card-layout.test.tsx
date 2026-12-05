@@ -1,4 +1,4 @@
-// One card layout (GLOSSARY: Card layout; `.scratch/card-parity/issues/02-one-card-layout.md`):
+// One card layout:
 // every card's top line names its app alone, a permission card's title asks once with no summary
 // under it, the exact request folds under Details, a paused card's rule sits in a rule box, a
 // warning is one grey line above the keys, and the main key's dot follows the card's worth (Grow cobalt, Save

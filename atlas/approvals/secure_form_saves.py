@@ -1,5 +1,5 @@
 """A login the user typed into a Secure Form, kept in the Vault unless they picked Use once
-(docs/specs/2026-10-29-cloud-computer.md, The Secure Form; GLOSSARY: Vault). Saving is offered
+(docs/specs/2026-10-29-cloud-computer.md, The Secure Form). Saving is offered
 only on a login form with one username field and a password field, while the Vault can be opened.
 What will be saved is settled before anything is typed (`planned`), so a login the Vault can't take
 is used once and said so, never an error after the page was filled. The values then go from memory

@@ -1,6 +1,6 @@
 # Investigator Prompt Template
 
-Fill in the placeholders. The source playbook is that source's entry in the **why** skill's step 3. If the target code looks defensive (null checks, retry logic, timeout handling, rate limiting, egress guards), also tell the investigator to look for the incident behind it inside its own source.
+Fill in the placeholders. The source playbook is that source's entry in step 3 of `.claude/skills/why/SKILL.md`. If the target code looks defensive (null checks, retry logic, timeout handling, rate limiting, egress guards), also tell the investigator to look for the incident behind it inside its own source.
 
 ---
 
