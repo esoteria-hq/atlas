@@ -16,6 +16,7 @@ import { allPublishedQuery } from "../../api/published-files";
 import { useNavigator } from "../../store/nav";
 import { MADE_GROUP, openPiece, piecesForPalette } from "../make";
 import { DRAWN, isAreaId, needsApp, startersFor, useStartStarter } from "../work";
+import { useNow } from "../../lib/use-now";
 import { EVERY_PAGE } from "./nav";
 import type { PaletteRow } from "./palette-rows";
 
@@ -109,8 +110,7 @@ function usePeopleRows(typed: string): PaletteRow[] {
 const PEOPLE_FOUND = 20;
 
 function useMeetingRows(): PaletteRow[] {
-  // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
-  const [from, to] = dayWindow(new Date());
+  const [from, to] = dayWindow(new Date(useNow(60_000)));
   const meetings = useMeetings(from, to).data?.meetings ?? [];
   return meetings.map((m) => ({
     key: `meeting:${m.id}`,

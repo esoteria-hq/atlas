@@ -40,6 +40,7 @@ import {
   troubleSaid,
 } from "./trail-words";
 import { after } from "../../lib/timers";
+import { useNow } from "../../lib/use-now";
 import { FinancialLine } from "../approvals";
 
 const SAY_MATCHES_MS = 400;
@@ -123,8 +124,6 @@ export function TrailPage() {
           {behind ? null : trail.data ? (
             <TrailList
               records={shown}
-              // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
-              now={new Date()}
               offline={offline}
               openRun={openRun}
               narrow={beside}
@@ -452,8 +451,7 @@ function Earlier({ trail, offline }: { trail: ReturnType<typeof useTrail>; offli
 function useWholeMonth(trail: ReturnType<typeof useTrail>, door: boolean) {
   const pages = trail.data?.pages;
   const oldest = pages?.at(-1)?.records.at(-1)?.at;
-  // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
-  const now = new Date();
+  const now = new Date(useNow(60_000));
   const month = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
   const more =
     door && trail.hasNextPage && !trail.isFetching && !!oldest && Date.parse(oldest) >= month;

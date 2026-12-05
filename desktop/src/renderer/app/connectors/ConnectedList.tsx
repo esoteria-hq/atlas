@@ -18,6 +18,7 @@ import { customLost } from "../../api/custom-mcp";
 import { cardStatus, connectedLine, customStatus, readWhen } from "./connector-words";
 import { notesCheck } from "./mcp-notes-check";
 import { useDisconnect } from "./use-disconnect";
+import { useNow } from "../../lib/use-now";
 
 /**
  * A connected card's key; a custom connection's is marked apart so it never meets a built-in app's.
@@ -51,8 +52,7 @@ export function ConnectedList({
 }) {
   const held = useStore(useConnectorsStore().$held);
   const { undo } = useDisconnect();
-  // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
-  const now = new Date();
+  const now = new Date(useNow(60_000));
   const { ref, onKeyDown, onFocus } = useRovingList<HTMLDivElement>({
     fromRest: true,
     columns: true,

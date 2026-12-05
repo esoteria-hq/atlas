@@ -26,6 +26,7 @@ import { allowed, ALWAYS_ASKS, HELD_FOR, OPENS, statusOf } from "./connector-wor
 import { ConfirmDisconnect, ManagePanel } from "./manage-panel";
 import { SourceMonitoring } from "./SourceMonitoring";
 import { useDisconnect } from "./use-disconnect";
+import { useNow } from "../../lib/use-now";
 import { GitHubRepositories } from "../settings";
 
 const WHEN_BACK = "Atlas hasn't answered yet.";
@@ -47,9 +48,9 @@ export function ManageSheet({
   const landed = useLanded(onClose);
   const products = allowed(c);
   const lost = needsYou(c);
+  const now = new Date(useNow(60_000));
   const facts: Fact[] = [
-    // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
-    ["check", "Status", statusOf(c, offline, new Date())],
+    ["check", "Status", statusOf(c, offline, now)],
     ...(c.status === "on" && c.note ? [["info", "Note", c.note] as const] : []),
     ...(c.found ? [["spark", "Found", c.found] as const] : []),
     ["eye", "Reads", products ?? cap(c.reads)],

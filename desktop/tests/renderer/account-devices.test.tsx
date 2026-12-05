@@ -1,7 +1,7 @@
 // The browsers and computers signed in to the user's Account, signed out one by one, never all at
 // once.
-import { screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { AccountView } from "../../src/contract/generated";
 import { FakeAccount } from "./fake-bridge";
 import { FakeEngine } from "./fake-engine";
@@ -9,7 +9,7 @@ import { openMainWindow, railTo, statuses } from "./open-main-window";
 
 const NOW = Date.now() / 1000;
 
-function priya() {
+function priya(thinkPadSeen = NOW - 7200) {
   const engine = new FakeEngine();
   engine.rep = {
     name: "Priya Raman",
@@ -27,7 +27,7 @@ function priya() {
         id: "win-1",
         name: "ThinkPad",
         platform: "windows",
-        last_seen: NOW - 7200,
+        last_seen: thinkPadSeen,
         signed_in_as: "dev_thinkpad",
       },
       {
@@ -138,6 +138,19 @@ describe("Devices signed in to the Account", () => {
       expect(statuses()).toContain("Atlas couldn't sign Chrome on a Mac out. Nothing changed."),
     );
     expect(screen.getByRole("article", { name: "Chrome on a Mac" })).toBeInTheDocument();
+  });
+
+  it("a computer's last-seen line moves on with the clock while the page stays open", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    onTestFinished(() => void vi.useRealTimers());
+    vi.setSystemTime(new Date(2026, 9, 14, 9, 30));
+    await openAccount(priya(Date.now() / 1000 - 11.5 * 60), new FakeAccount(null));
+    const thinkpad = screen.getByRole("article", { name: "ThinkPad" });
+    expect(thinkpad).toHaveTextContent("In use now");
+
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+
+    expect(thinkpad).toHaveTextContent("Last seen today 9:18 am");
   });
 
   it("without a gateway to ask, lists the computers as the engine knows them", async () => {

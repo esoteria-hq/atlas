@@ -18,6 +18,7 @@ import {
   shownAt,
 } from "./documents-words";
 import { useRovingList } from "../../components/use-roving-list";
+import { useNow } from "../../lib/use-now";
 
 const TODAY_ROWS = 3;
 
@@ -33,8 +34,7 @@ export function DocumentList({
   onOpen: (id: string) => void;
 }) {
   const said = useArrivals(list.documents);
-  // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
-  const now = new Date();
+  const now = new Date(useNow(60_000));
   const today = list.documents
     .filter((doc) => doc.forDate === list.today && inTab(doc, tab))
     .slice(0, TODAY_ROWS);
