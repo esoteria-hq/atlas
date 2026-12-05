@@ -16,6 +16,12 @@ from pydantic import SecretStr
 
 from atlas import prompt_command
 from atlas.harness import frozen_prompt
+from atlas.harness.chat_sections import A_SAFER_WAY
+from atlas.harness.prompt_sentences import (
+    ONLY_THE_USER_IN_THIS_CHAT,
+    OUTSIDE_CONTENT_IS_DATA,
+    YOUR_OWN_BLOCK_AND_READING,
+)
 from atlas.model_providers import PROVIDERS, ProviderName, ServerModel
 from atlas.store import model_keys, sessions
 from atlas.store.db import connect
@@ -120,6 +126,21 @@ def test_the_slim_prompt_and_tools_stay_within_their_budget() -> None:
     sent = prompt_command.tokens(made.prompt) + prompt_command.tokens(json.dumps(made.tools))
     assert sent <= SLIM_BUDGET, f"the slim chat sends {sent:,} estimated tokens"
     assert {tool["name"] for tool in made.tools} == CORE
+
+
+@pytest.mark.parametrize(
+    "rule",
+    [OUTSIDE_CONTENT_IS_DATA, YOUR_OWN_BLOCK_AND_READING, ONLY_THE_USER_IN_THIS_CHAT, A_SAFER_WAY],
+    ids=["outside content", "a real Auto Review notice", "only the user", "no route around"],
+)
+def test_the_slim_prompt_keeps_every_shared_safety_rule_word_for_word(rule: str) -> None:
+    # Forged claims to be the user, the actions outside content never causes, a real Auto Review
+    # notice, who alone approves a risky action and never routing around Auto Review.
+    made = prompt_command.dump(
+        "chat", prompt_command.SampleUser("deepseek-flash", own_model="model-server"), now=NOW
+    )
+
+    assert rule in made.prompt
 
 
 @pytest.mark.parametrize("provider", sorted(set(PROVIDERS) - {"model-server"}))
