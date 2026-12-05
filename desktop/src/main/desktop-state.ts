@@ -64,16 +64,18 @@ function known(path: string): Record<string, unknown> | { unreadable: string } {
   }
 }
 
-/** The file's fields, or null while it has been there but unreadable since launch. What a caller
- * keeps for the whole launch is read again later, never taken from the defaults it would read as. */
+/** The file's fields, or null while it has been there but unreadable since launch. What a
+ * caller keeps for the whole launch is read again later, never taken from the defaults it would
+ * read as. */
 function knownFields(path: string): Record<string, unknown> | null {
   const fields = known(path);
   return "unreadable" in fields ? null : fields;
 }
 
 /** The code Windows gives a read while another program holds the file (opened with no sharing,
- * or its bytes locked), measured on the Windows dev VM. Any other error is no hold, and waiting
- * for it would leave a blank window for good. */
+ * or its bytes locked), measured on the Windows dev VM; a permission that keeps the user out
+ * gives EPERM there. Any other error is no hold, and waiting for it would leave a blank window
+ * for good. */
 const HELD = "EBUSY";
 /** How long a read waits for another program to let go, and how often it tries again. */
 const HOLD_GIVE_UP_MS = 5_000;
