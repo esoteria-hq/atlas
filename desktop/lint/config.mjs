@@ -323,7 +323,6 @@ const READS_AGAIN = {
   "src/renderer/api/meeting.ts": "reads a meeting again while what was recorded lands",
   "src/renderer/api/coding-jobs.ts": "follows a coding job's steps while it is under way",
   "src/renderer/api/chat-extras.ts": "follows a chat's marks while it is open",
-  "src/renderer/api/custom-mcp.ts": "follows the catalog of connectors",
   "src/renderer/api/documents.ts": "follows a brief Atlas is writing",
   "src/renderer/api/first-discovery.ts": "follows the first discovery until it ends",
   "src/renderer/api/invite.ts": "follows the invite's state",

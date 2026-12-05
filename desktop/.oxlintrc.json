@@ -653,7 +653,6 @@
         "src/renderer/api/meeting.ts",
         "src/renderer/api/coding-jobs.ts",
         "src/renderer/api/chat-extras.ts",
-        "src/renderer/api/custom-mcp.ts",
         "src/renderer/api/documents.ts",
         "src/renderer/api/first-discovery.ts",
         "src/renderer/api/invite.ts",
