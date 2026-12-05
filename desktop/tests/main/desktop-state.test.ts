@@ -1,5 +1,6 @@
 // What this computer remembers about itself: whether onboarding finished, the permissions last
 // seen allowed, and the keys the rep chose here.
+import { spawn } from "node:child_process";
 import {
   closeSync,
   mkdtempSync,
@@ -22,7 +23,10 @@ import {
   writeKeyChoices,
   writePressesTaught,
 } from "../../src/main/desktop-state";
-import { DEFAULT_KEYS, type KeyChoices } from "../../src/shared/keys";
+import { defaultKeys, type KeyChoices } from "../../src/shared/keys";
+
+// A key the file doesn't hold is this computer's default: a PC's compose key differs from a Mac's.
+const THIS_COMPUTERS_KEYS = defaultKeys(process.platform);
 
 const fresh = () =>
   join(mkdtempSync(join(tmpdir(), "atlas-state-")), ".atlas", "desktop-state.json");
@@ -55,20 +59,49 @@ describe("the desktop's own state", () => {
   // Live 2026-11-06: a relaunch read the file while the closing app rewrote it in place, found it
   // empty and opened on onboarding again. A save swaps a whole new file in: whatever opened the
   // file before reads the whole old one, never a cut one.
-  it("a save never rewrites the file in place, so a read meanwhile sees it whole", () => {
+  // Windows can't replace a file this handle holds; a save there waits for it (the next test).
+  it.skipIf(process.platform === "win32")(
+    "a save never rewrites the file in place, so a read meanwhile sees it whole",
+    () => {
+      const path = fresh();
+      writeDesktopState({ onboarded: true, grantsSeen: ["mic"] }, path);
+      const before = openSync(path, "r");
+      try {
+        writeKeyChoices(THIS_COMPUTERS_KEYS, path);
+        writeDesktopState({ onboarded: true, grantsSeen: ["mic", "accessibility"] }, path);
+        expect(JSON.parse(readFileSync(before, "utf8"))).toEqual({
+          onboarded: true,
+          grants_seen: ["mic"],
+        });
+      } finally {
+        closeSync(before);
+      }
+      expect(readDesktopState(path)).toEqual({
+        onboarded: true,
+        grantsSeen: ["mic", "accessibility"],
+      });
+      expect(readdirSync(dirname(path))).toEqual(["desktop-state.json"]);
+    },
+  );
+
+  // Windows refuses to replace a file another program has open, where a Mac or Linux swaps it in
+  // under the reader: a save there waits for a reader of a moment to let go.
+  it("a save while another program reads the file for a moment swaps the whole new file in", async () => {
     const path = fresh();
     writeDesktopState({ onboarded: true, grantsSeen: ["mic"] }, path);
-    const before = openSync(path, "r");
-    try {
-      writeKeyChoices(DEFAULT_KEYS, path);
-      writeDesktopState({ onboarded: true, grantsSeen: ["mic", "accessibility"] }, path);
-      expect(JSON.parse(readFileSync(before, "utf8"))).toEqual({
-        onboarded: true,
-        grants_seen: ["mic"],
-      });
-    } finally {
-      closeSync(before);
-    }
+    const reader = spawn(process.execPath, [
+      "-e",
+      `const fs = require("node:fs");
+       const held = fs.openSync(${JSON.stringify(path)}, "r");
+       console.log("held");
+       setTimeout(() => fs.closeSync(held), 300);`,
+    ]);
+    const done = new Promise((resolve) => reader.on("close", resolve));
+    await new Promise((resolve) => reader.stdout.once("data", resolve));
+
+    writeDesktopState({ onboarded: true, grantsSeen: ["mic", "accessibility"] }, path);
+
+    await done;
     expect(readDesktopState(path)).toEqual({
       onboarded: true,
       grantsSeen: ["mic", "accessibility"],
@@ -91,7 +124,7 @@ describe("the desktop's own state", () => {
     for (const contents of ["[true]", "null", "7"]) {
       writeFileSync(path, contents);
       expect(readDesktopState(path)).toEqual({ onboarded: false, grantsSeen: [] });
-      expect(readKeyChoices(path)).toEqual(DEFAULT_KEYS);
+      expect(readKeyChoices(path)).toEqual(THIS_COMPUTERS_KEYS);
     }
     writeFileSync(path, JSON.stringify(["mic"]));
     writeDesktopState({ onboarded: true, grantsSeen: ["mic"] }, path);
@@ -103,7 +136,7 @@ describe("the desktop's own state", () => {
 
   it("keeps the keys the rep chose, which onboarding's own writes leave alone", () => {
     const path = fresh();
-    expect(readKeyChoices(path)).toEqual(DEFAULT_KEYS);
+    expect(readKeyChoices(path)).toEqual(THIS_COMPUTERS_KEYS);
     const chosen: KeyChoices = {
       dictate: { code: "KeyD", keycode: 2, modifiers: ["option", "shift"] },
       compose: { code: "KeyK", keycode: 40, modifiers: ["option", "command"] },
@@ -118,7 +151,7 @@ describe("the desktop's own state", () => {
 
   it("a key it can't read is the default key", () => {
     const path = fresh();
-    writeKeyChoices(DEFAULT_KEYS, path);
+    writeKeyChoices(THIS_COMPUTERS_KEYS, path);
     writeFileSync(
       path,
       JSON.stringify({
@@ -130,7 +163,7 @@ describe("the desktop's own state", () => {
         },
       }),
     );
-    expect(readKeyChoices(path)).toEqual({ ...DEFAULT_KEYS, composeMode: "tap" });
+    expect(readKeyChoices(path)).toEqual({ ...THIS_COMPUTERS_KEYS, composeMode: "tap" });
   });
 });
 
