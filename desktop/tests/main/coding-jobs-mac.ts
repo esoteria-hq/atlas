@@ -28,7 +28,7 @@ import { offLimitsOn } from "../../src/main/mac-files/off-limits";
 export const JOB = "job-0123456789abcdef01234567";
 
 /** Whether this computer can stand in for a Mac in a test: the pretend programs are shell
- * scripts, which Windows doesn't run, and coding jobs run on the Mac alone
+ * scripts, which Windows doesn't run, and coding jobs run on a Mac and on Linux alone
  * (src/main/device/index.ts). */
 export const STANDS_IN_FOR_A_MAC = process.platform !== "win32";
 
