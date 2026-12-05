@@ -1,8 +1,4 @@
-// How texts from the user's Mac go, as Settings › Auto-review › Texts shows them
-// (`text_sends.read`): Text anyone without asking (`text_sends.without_asking`), and the allowed
-// recipients, each with Remove (`text_sends.remove_recipient`); each change answers how texts go
-// now. Always allow pressed on a text card in a chat adds a person once the text went: the list is
-// read again then, so an open Settings shows them at once.
+// How texts from the user's Mac go, as Settings › Auto-review › Texts shows them.
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import type { EngineClient } from "../../shared/engine-client";

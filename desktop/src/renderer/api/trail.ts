@@ -1,6 +1,5 @@
-// The Trail (old Atlas apps/desktop/src/renderer/lib/api/trail.ts and views/atlas/TrailData.ts):
-// everything Atlas made, did and learned for the rep, newest first, a page at a time. View models
-// shaped like what the page shows.
+// The Trail: everything Atlas made, did and learned for the user, newest first, a page at a time
+// (ported from old Atlas apps/desktop/src/renderer/lib/api/trail.ts).
 import {
   infiniteQueryOptions,
   keepPreviousData,
@@ -46,12 +45,10 @@ export interface TrailRecord {
   ack?: boolean;
   /** An inbox read's result, read on the Trail itself. */
   inboxRun?: { status: "success" | "failed" | "skipped"; count: number };
-  /** It reached someone else in the rep's name: an email sent, an invite, a reply. */
+  /** It reached someone else in the user's name: an email sent, an invite, a reply. */
   out?: boolean;
-  /** Whose say-so it went on: the user's click, spoken or typed yes, their own question (an answer) or
-   * request, one of their routines (by name), Atlas alone, or, for work that went with no card,
-   * one of their Auto Review rules (its sentence), their Always allow (the account) or Auto Review.
-   */
+  /** Whose say-so it went on: the user's yes or question, one of their routines (by name), Atlas
+   * alone, or for work that went with no card, an Auto Review rule, Always allow or Auto Review. */
   by?: { kind: TrailByKind; name?: string };
   /** Work that went with nobody deciding it: a Result, in Home's Today's output until the user
    * has seen it. */
@@ -62,9 +59,8 @@ export interface TrailRecord {
   /** The other pages such a change rewrote (a delete's ties), by name: its receipt's Also
    * changed. */
   changed?: string[];
-  /** Its door (the month line counts money in play): the dollar it put in play in
-   * a book, with what it rests on and how it was worked out, the same as on the card the rep said
-   * yes to; or an answer, which carries none. Absent until the engine says (ESO-90). */
+  /** Its door: the dollar it put in play in a book, as on the card the user said yes to, or an
+   * answer, which carries none. Absent until the engine says. */
   worth?: Worth | "answer";
   financial?: FinancialView;
   /** What went out, as it went: who to, the subject, the words (an email, an invite's note, an
@@ -73,7 +69,7 @@ export interface TrailRecord {
   /** Where a card that went shows in its own app (its https link and the app's name), for the
    * receipt's "Open in Gmail": the card itself has left Home. */
   opens?: { url: string; app: string };
-  /** Not yet seen on What Atlas did: raised until the rep has seen it. */
+  /** Not yet seen on What Atlas did: raised until the user has seen it. */
   unseen?: boolean;
   /** How many things the one record stands for, when more than one (the rest of a day's Rolodex
    * pages, in one row). */
@@ -84,8 +80,7 @@ export interface TrailRecord {
   /** Its Undo (`trail.undo`): offered while the user can press it, undone once it took. Only a
    * skill the weekly review saved itself has one. */
   undo?: TrailUndo;
-  /** The area of Atlas's work it belongs to, once the engine says (FIX-SPEC-R6 engine ask 3);
-   * kept as sent and read by `app/work/area-of.ts`, which ignores one it does not know. */
+  /** The area of Atlas's work it belongs to, as sent; `app/work/area-of.ts` ignores one it doesn't know. */
   area?: string;
 }
 
@@ -104,7 +99,7 @@ export interface TrailPage {
   next: string | null;
   /** How many of each kind the whole Trail holds. */
   counts: Record<TrailKind, number>;
-  /** What Atlas did and made today, in the rep's day. */
+  /** What Atlas did and made today, in the user's day. */
   today: { did: number; made: number };
   /** The whole Trail's actions in the user's name this month, by say-so, whatever was read. */
   month: MonthBy[];
@@ -120,9 +115,6 @@ export function useTrail(words = "") {
   return useInfiniteQuery(trailQuery(useSources(), words));
 }
 
-/** A card that settles (it went, failed, or was dismissed) is something Atlas did: the Trail is
- * read again then, as no profile event says so (live 2026-11-03 a send showed in What Atlas did
- * only after a reload). */
 function useTrailFollowsCards() {
   const engine = useEngine();
   const queries = useQueryClient();

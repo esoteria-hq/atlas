@@ -1,10 +1,4 @@
-// A card file (an email's attachment, a Slack message's or a text's file), shown beside the chat
-// as it would be sent (`approval.card_file`). Its id carries the card, which file, and the name
-// the pane shows. What the pane can't draw from its bytes, the engine reads for it
-// (`engine-reads.ts`): a Word, PowerPoint, notebook or email file's words
-// (`approval.card_file_text`), a workbook's sheets (`approval.card_file_sheets`), a HEIC or TIFF as
-// the picture the engine draws of it (`approval.card_file_picture`), downloaded as it would be
-// sent.
+// A card file (an attachment), shown beside the chat as it would be sent; its id carries card and file.
 import type { EngineClient } from "../../shared/engine-client";
 import { type EngineRoutes, withEngineFiles } from "./engine-reads";
 import type { AtlasSources } from "./sources";
@@ -32,7 +26,6 @@ export function cardFileOf(id: string): CardFilePlace | null {
 const which = (place: CardFilePlace) => ({
   approval_id: place.cardId,
   index: place.index,
-  // A file whose place on the card now holds another (one before it taken off) is refused.
   name: place.name,
 });
 

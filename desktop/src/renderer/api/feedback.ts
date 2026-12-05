@@ -1,10 +1,7 @@
-// Tell us (`feedback.send`): a few words the user writes to Esoteria from the rail, kept by the
-// engine for the developer to read. One request key per note (`engine.once`), so a second press
-// or a Try again after a lost answer never sends it twice.
+// Tell us: a few words the user writes to Esoteria, under one request key per note so it never goes twice.
 import type { EngineClient } from "../../shared/engine-client";
 import type { AtlasSources } from "./sources";
 
-/** The most a note may hold, as the engine's contract allows. */
 export const MOST_WORDS = 2000;
 
 export type FeedbackFromEngine = "tellUs";

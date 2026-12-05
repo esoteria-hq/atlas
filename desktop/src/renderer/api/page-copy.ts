@@ -1,9 +1,4 @@
-// The page copy (GLOSSARY.md): what each page last showed, kept on this computer so the next window
-// opens every page with it at once and reads it again quietly behind it. Only reads made `kept` are
-// copied; a copy belongs to one sign-in, each read in it to the shape it was written in (an app
-// update keeps every read whose shape it left as it was), it lasts a week, and sign-out forgets it;
-// a Forget empties it. The desktop alone keeps one: a browser may be shared, and the website's key
-// isn't the page's to read (docs/adr/2026-10-17-the-website-keeps-its-key-in-a-cookie.md).
+// The page copy (GLOSSARY.md): what each page last showed, kept on this computer so the next window opens with it.
 import {
   type DehydratedState,
   dehydrateQuery,
@@ -20,9 +15,8 @@ import { isFiniteNumber, isOptional, isRecord, isString } from "../../shared/nar
 import { keyedTimers, sleep } from "../lib/timers";
 import COPY_SHAPES from "./copy-shapes.json";
 
-/** Each kept read's shape, under the fixed words its key starts with (`people/named`): a digest of
- * the type its read returns, written out in full (`scripts/copy-shapes.ts`, which desktop-static
- * checks is current). */
+/** Each kept read's shape, under the fixed words its key starts with: a digest of the type its read
+ * returns (`desktop/scripts/copy-shapes.ts`). */
 export type CopyShapes = Readonly<Record<string, string>>;
 
 /** The shape `key`'s read is in, by the longest start of it `shapes` has; null for a read it
@@ -79,12 +73,8 @@ export interface PageCopy {
   writeNow(hash: string): void;
 }
 
-/** A copy older than this is let go rather than shown. */
 const KEEP_MS = 7 * 24 * 3600_000;
-/** A read is written this long after it changes, so a read polled every second is written at most
- * once a second, and only when what it holds changed. */
 const WRITE_AFTER_MS = 1_000;
-/** How long the window waits for the copy before drawing without it. */
 const RESTORE_WAIT_MS = 500;
 
 const isKept = (query: Query) => query.meta?.kept === true;
@@ -106,7 +96,6 @@ function isFetchMeta(meta: unknown): meta is Read["state"]["fetchMeta"] {
   );
 }
 
-/** Every field of TanStack Query's `QueryState`; `data` is the read's own answer, any shape. */
 function isQueryState(state: unknown): state is Read["state"] {
   return (
     isRecord(state) &&
@@ -124,7 +113,6 @@ function isQueryState(state: unknown): state is Read["state"] {
   );
 }
 
-/** Every field of TanStack Query's `DehydratedQuery`, as `dehydrateQuery` writes it. */
 function isDehydratedQuery(read: unknown): read is Read {
   return (
     isRecord(read) &&
@@ -138,7 +126,6 @@ function isDehydratedQuery(read: unknown): read is Read {
   );
 }
 
-/** A read as `write` saves it: its hash, owner and time, and the query as dehydrated. */
 function isSavedRead(saved: unknown): saved is SavedRead {
   return (
     isRecord(saved) &&
@@ -157,8 +144,6 @@ export function createPageCopy(
   owner: string,
   shapes: CopyShapes = COPY_SHAPES,
 ): PageCopy {
-  // What each read held when last written (or restored): a read polled to the same answer keeps
-  // the same data, which isn't written again.
   const written = new Map<string, unknown>();
   const waiting = keyedTimers<string>();
   let stopped = false;
@@ -183,7 +168,6 @@ export function createPageCopy(
     };
     shelf.put(saved).catch(() => written.delete(query.queryHash));
   };
-  /** A kept read let go (a deleted chat's page) leaves the shelf too. */
   const drop = (hash: string) => {
     waiting.cancel(hash);
     written.delete(hash);
@@ -196,7 +180,7 @@ export function createPageCopy(
       return;
     }
     if (event.type !== "updated" || event.action.type !== "success") return;
-    // The event types its query loosely (`any`); the cache hands back that same query, typed.
+    // TanStack types the event's query loosely; the cache hands back that same query, typed.
     const query = queries.getQueryCache().get(event.query.queryHash);
     if (!query || !isKept(query) || waiting.has(query.queryHash)) return;
     waiting.start(query.queryHash, WRITE_AFTER_MS, () => write(query));
@@ -230,7 +214,6 @@ export function createPageCopy(
         { queries: mine.map((saved) => saved.read), mutations: [] },
         { defaultOptions: { queries: kept } },
       );
-      // A copy is never taken as fresh: each page reads it again as it opens.
       const restored = new Set(mine.map((saved) => saved.hash));
       void queries.invalidateQueries({
         predicate: (query) => restored.has(query.queryHash),
@@ -256,18 +239,14 @@ export function createPageCopy(
   };
 }
 
-/** Whose a copy is: a digest of the sign-in, never the key itself. Which reads of it this app may
- * draw is each read's own shape (`shapeOf`): an update keeps every read it didn't reshape (live
- * 2026-11-07 the update to 0.1.5, keyed by version, drew every page's grey lines again, and one
- * digest of the wire contract dropped the whole copy at every release after) and drops the rest
- * unread. */
+/** Whose a copy is: a digest of the sign-in, never the key itself. Which of its reads this app may
+ * draw is each read's own shape (`shapeOf`). */
 export async function ownerOf(connection: ServerConnection): Promise<string> {
   const said = new TextEncoder().encode(`${connection.serverUrl} ${connection.token}`);
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", said));
   return [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-/** The window's copy, for sign-out to forget. */
 let open: { copy: PageCopy | null; shelf: CopyShelf | null } = { copy: null, shelf: null };
 
 /** Forgets this computer's page copy: what sign-out does first, so the next person to use the
@@ -278,9 +257,8 @@ export async function forgetPageCopy(): Promise<void> {
   await (copy ? copy.forget() : shelf?.clear())?.catch(() => undefined);
 }
 
-/** Writes `key`'s kept read to this computer's copy now rather than a second on: what the user
- * just did (a card decided) is in the next window however soon this one closes. Live 2026-11-26 a
- * card decided within a second of a relaunch came back as waiting for a third of a second. */
+/** Writes `key`'s kept read to this computer's copy now rather than a second on, so what the user
+ * just did is in the next window however soon this one closes. */
 export function keepNow(key: QueryKey): void {
   open.copy?.writeNow(hashKey(key));
 }
@@ -297,7 +275,6 @@ async function openPageCopy(queries: QueryClient, shelf: CopyShelf): Promise<Pag
   const connection = await window.atlas.connection().catch(() => null);
   if (!connection?.token) return null;
   const copy = createPageCopy(queries, shelf, await ownerOf(connection));
-  // A slow shelf never holds the window: the copy lands when it comes, under newer reads.
   await Promise.race([copy.restore().catch(() => undefined), sleep(RESTORE_WAIT_MS)]);
   return copy;
 }

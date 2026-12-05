@@ -1,7 +1,4 @@
-// Sample meeting pages for development (see sample.ts): yesterday's Acme check-in recorded and
-// written up (commitments, what Priya owes, the transcript), and every other sample meeting as its
-// calendar row with what its invite says. Renames, verdicts and filed commitments last until a
-// reload.
+// Sample meeting pages for development (see sample.ts); changes last until a reload.
 import type { MeetingRecord, MeetingView } from "./meeting";
 import { sampleMeetings } from "./sample-meetings";
 

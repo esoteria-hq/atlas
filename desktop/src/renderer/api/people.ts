@@ -1,8 +1,5 @@
-// The user's people (old Atlas apps/desktop/src/renderer/lib/rolodex.ts and lib/api/crm.ts):
-// everyone they work with, one record each, as the pages that name people read them (the Calendar,
-// a meeting's people, ⌘K), and the key every Rolodex read sits under, read again whenever the
-// engine says the Rolodex changed (the page list once the engine follows it, pages.changed
-// "rolodex"). The Rolodex's own pages are rolodex-pages.ts.
+// The user's people, one record each, as the pages that name people read them (ported from old Atlas
+// apps/desktop/src/renderer/lib/rolodex.ts).
 import { type QueryClient, queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Relationship as PageRelationship } from "../../contract/generated";
 import type { EngineClient } from "../../shared/engine-client";
@@ -60,7 +57,7 @@ export interface Person {
   summary?: string | null;
   /** Who owes what next, in Atlas's words: "You owe the pilot scope". */
   openLoop?: string | null;
-  /** The last time they and the rep were in touch (ISO). */
+  /** The last time they and the user were in touch (ISO). */
   lastTouch?: string | null;
   /** When they last met (a meeting that was held; ISO). */
   lastMetAt?: string | null;
@@ -73,9 +70,9 @@ export interface Person {
   unsorted?: boolean;
   /** False when Atlas isn't sure of the relationship it found. */
   relationshipConfident?: boolean;
-  /** The rep said what they are. */
+  /** The user said what they are. */
   relationshipByRep?: boolean;
-  /** Atlas's guess while nobody says what they are, until the rep takes it or says no. */
+  /** Atlas's guess while nobody says what they are, until the user takes it or says no. */
   guess?: Guess | null;
   evidence?: Evidence[];
   nextStep?: string | null;
@@ -92,26 +89,26 @@ export interface Person {
   doNotContact?: boolean;
   /** Their other addresses. */
   also?: string[];
-  /** The rep's own labels. */
+  /** The user's own labels. */
   tags?: string[];
   /** False when only one side has written. */
   twoWay?: boolean | null;
   lastOutreachAt?: string | null;
   lastEngagedAt?: string | null;
-  /** Someone pitching the rep. */
+  /** Someone pitching the user. */
   pitch?: boolean;
 }
 
 export interface Reading {
-  /** Atlas has read the rep's mail to the end. */
+  /** Atlas has read the user's mail to the end. */
   mailReadToEnd: boolean;
   /** People seen so far. */
   peopleSeen: number;
   /** People still to read. */
   stillToRead: number;
-  /** What stopped reading each account it couldn't read, in the rep's words. */
+  /** What stopped reading each account it couldn't read, in the user's words. */
   problems: string[];
-  /** When reading people's emails goes on after pausing at its spending limit (the rep's next
+  /** When reading people's emails goes on after pausing at its spending limit (the user's next
    * midnight, ISO); null while it isn't paused. */
   aiPausedUntil: string | null;
 }
@@ -122,8 +119,6 @@ export interface PeopleRead {
   reading: Reading | null;
   /** Only the most recent people came; find reaches the rest. */
   truncated?: boolean;
-  /** Everyone's open deals, each deal once, summed per currency (dollars first), as the engine
-   * counts them; absent where nothing counted them (then the page adds people's dollars). */
 }
 
 /** The Rolodex's reads (the people, its pages, a page, a source note, History), for what changes
@@ -141,17 +136,14 @@ export function readPeopleAgain(queries: QueryClient): void {
   void queries.invalidateQueries({ queryKey: PEOPLE_KEY });
 }
 
-/** The people the guests `named` are (each an address or a name as a calendar lists them), as
- * the pages that name people read them; nothing is asked for no one. Until its own read lands, a
- * page draws them from a read the window holds that named them all: a meeting's page opens with
- * its people from the Calendar's month (ESO-484). */
+/** The people the guests `named` are, as the pages that name people read them; until its own read
+ * lands, a page draws them from a read the window holds that named them all. */
 export function usePeople(named: readonly string[]) {
   const queries = useQueryClient();
   const options = peopleQuery(useSources(), named);
   return useQuery({ ...options, placeholderData: () => namedBefore(queries, askedOf(named)) });
 }
 
-/** A people read the window holds that named everyone `asked` names. */
 function namedBefore(queries: QueryClient, asked: readonly string[]): PeopleRead | undefined {
   if (!asked.length) return undefined;
   return queries
@@ -162,7 +154,6 @@ function namedBefore(queries: QueryClient, asked: readonly string[]): PeopleRead
     })?.[1];
 }
 
-/** Each guest `named` once, in order: what a people read asks for. */
 const askedOf = (named: readonly string[]): string[] =>
   [...new Set(named.map((guest) => guest.trim()).filter(Boolean))].sort();
 

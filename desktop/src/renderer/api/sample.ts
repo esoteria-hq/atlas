@@ -1,7 +1,4 @@
-// The sample server (see source-map.ts): a believable user's world by group, so a page can be built
-// and clicked through before its backend exists. `bun run dev` reads the samples' account, files
-// and reminders; the preview reads their meetings, routines and documents too. A packaged build
-// reads none of it.
+// The sample server (see source-map.ts): a believable user's world by group, never in a packaged build.
 import { sampleDocument, sampleDocuments, sampleMarkRead } from "./sample-documents";
 import {
   sampleFile,
@@ -69,7 +66,6 @@ export const SAMPLES: {
     tellAtlas: sampleTellAtlas,
     rateWriteUp: sampleRateWriteUp,
     askAboutPage: sampleAskAboutPage,
-    // Atlas suggests nothing on a sample page.
     suggestAsks: null,
     reportSuggestions: null,
     keptConversation: sampleKeptConversation,
@@ -83,7 +79,6 @@ export const SAMPLES: {
     atlasBalance: sampleAtlasBalance,
     atlasMailboxes: sampleAtlasMailboxes,
     signOut: sampleSignOut,
-    // The samples' devices have no sign-ins of their own to end.
     signOutDevice: notYet,
     exportData: sampleExportData,
     forgetEverything: sampleForgetEverything,
@@ -107,7 +102,6 @@ export const SAMPLES: {
     fileDownload: async (id) => ({ bytes: await sampleFileBytes(id) }),
     saveFileToDrive: sampleSaveFileToDrive,
     macFiles: onThisMac,
-    // A sample session has no published files.
     sessionFiles: async () => ({ files: [], homeProjects: new Set() }),
   },
   routines: {

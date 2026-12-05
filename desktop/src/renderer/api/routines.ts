@@ -1,8 +1,5 @@
-// The rep's routines (old Atlas apps/desktop/src/renderer/lib/api/routines.ts and job-runs.ts, and
-// views/atlas/RoutinesModel.ts `Routine`): their own and the ones built into Atlas, each with its
-// switch (Off or Draft; a routine never sends), when it runs next and this week's runs; what Atlas
-// suggests; and a routine said in a sentence, as Atlas reads it. View models shaped like what the
-// Routines page shows.
+// The user's routines, built-in and their own, with their runs and what Atlas suggests (ported from
+// old Atlas apps/desktop/src/renderer/lib/api/routines.ts).
 import type {
   FinancialFigure,
   RoutineMemoryView,
@@ -23,9 +20,8 @@ import { followed } from "./followed-pages";
 import { kept } from "./page-copy";
 import { type AtlasSources, useSources } from "./sources";
 
-/** Why a run was skipped: the rep had it off, the month's budget, no model key, one already
- * running, Atlas still reading the rep's mail, a tool it needs isn't connected, or a reason Atlas
- * has no words for. */
+/** Why a run was skipped: the user had it off, the month's budget, no model key, one already
+ * running, Atlas still reading the user's mail, a tool it needs isn't connected, or no words for it. */
 export type SkipReason =
   "off" | "budget" | "noModelKey" | "alreadyRunning" | "readingMail" | "waitsOnTool" | "other";
 
@@ -55,8 +51,7 @@ export interface Run {
   tool?: string | null;
   /** The Connectors shelf that tool is on ("crm"). */
   shelf?: string | null;
-  /** The book of the money what it found carries, when it carries any. The engine does not send
-   * it yet (a run's TaskView has no worth), so a find is drawn in ink until it does. */
+  /** The book of the money what it found carries, when it carries any. */
   book?: "grow" | "save" | null;
 }
 
@@ -82,7 +77,7 @@ export interface Routine {
   does: string;
   /** How often it runs, as its row says it: "every weekday at 5 pm". */
   cadence: string;
-  /** Built into Atlas, rather than one of the rep's own. */
+  /** Built into Atlas, rather than one of the user's own. */
   builtIn: boolean;
   /** A built-in's mark. */
   icon?: IconName | null;
@@ -90,7 +85,7 @@ export interface Routine {
   on: boolean;
   /** When it runs next (ISO); null when it is off or runs on no clock (after meetings). */
   next: string | null;
-  /** A run the rep started is going. */
+  /** A run the user started is going. */
   running: boolean;
   /** Why it is stuck and its one fix, while it is: no run starts until the user fixes it. */
   stuck?: RoutineStuck | null;
@@ -122,7 +117,7 @@ export interface RoutineSuggestion {
   cadence: string;
   /** What Atlas saw that earned the suggestion, in its own words. */
   evidence: string;
-  /** The built-in routine Add switches back on, rather than adding one of the rep's own. */
+  /** The built-in routine Add switches back on, rather than adding one of the user's own. */
   turnsOn?: string | null;
   /** The people or companies its evidence names, most relevant first, three at most. */
   subjects?: readonly RoutineSuggestionSubject[];
@@ -143,11 +138,11 @@ export interface RoutineReading {
   task: string;
   /** When it stops (Unix seconds); null when the sentence gave no end. */
   endsAt?: number | null;
-  /** Why it can't be created yet, in the rep's words. */
+  /** Why it can't be created yet, in the user's words. */
   problem?: string | null;
 }
 
-/** A routine of the rep's own to save, new or changed (`id`). */
+/** A routine of the user's own to save, new or changed (`id`). */
 export interface RoutineToSave {
   id?: string;
   /** The edited routine's revision as the sheet read it: a routine changed since isn't
@@ -186,19 +181,14 @@ export const ENDED_WORDS: Record<RoutineEnd, { word: string; line: string }> = {
 export const ROUTINES_KEY = ["routines"] as const;
 export const SUGGESTIONS_KEY = ["routine-suggestions"] as const;
 
-/** Whether a run is queued or going, so the page looks for it to land: live 2026-11-03 a Run
- * now's row read "queued" until the user left the page and came back. */
 const landing = (runs: readonly { status: string }[]): boolean =>
   runs.some((run) => run.status === "ready" || run.status === "running");
 
-/** How often the routines are read again: about as often as the busiest of them runs. */
 const RECHECK_MS = 5 * 60_000;
-/** While a run the rep started is going, the page looks for it to land this often. */
 const RUNNING_RECHECK_MS = 4_000;
 
-/** The routines, read again while the page is open (more often while a run the rep started is
- * going), or, from an engine that follows them, only when it says they changed; a first read that
- * failed waits for Try again or for Atlas to be back. */
+/** The routines, read again while the page is open (more often while a run the user started is
+ * going), or only when an engine that follows them says they changed. */
 export function useRoutines() {
   return useQuery(routinesQuery(useSources()));
 }
@@ -233,7 +223,6 @@ export function useRunWords(
   const read = useQuery({
     queryKey: ["routine-run-words", routineId, taskId, text],
     queryFn,
-    // A finished run's words don't change; new words listed are a new key.
     staleTime: Infinity,
   });
   return {
@@ -255,7 +244,7 @@ export const routineSuggestionsQuery = (sources: Pick<AtlasSources, "routineSugg
     ...kept,
   });
 
-/** The zone a routine keeps, in the rep's words: the place they named, else their own. */
+/** The zone a routine keeps, in the user's words: the place they named, else their own. */
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 /** "Monday", "weekday", "Monday and Thursday", "Monday, Wednesday and Friday"; null for a day
@@ -277,9 +266,8 @@ function daysSaid(field: string): string | null {
   return named.length ? listSaid(named, "and") : null;
 }
 
-/** A routine's five-field schedule in words: "Every Friday at 4 pm", "Every weekday at 8 am",
- * "Every day at 9:30 am", "On the 1st of each month at 9 am"; null when it isn't one of those
- * (a rep never reads the clock's code). */
+/** A routine's five-field schedule in words ("Every Friday at 4 pm", "Every weekday at 8 am"); null
+ * when it isn't one of those. */
 export function cronSaid(cron: string): string | null {
   const [minute = "", hour = "", dom = "", month = "", dow = "", ...more] = cron
     .trim()
@@ -308,7 +296,7 @@ export function cronSaid(cron: string): string | null {
   return null;
 }
 
-/** A schedule as the rep reads it: in words, or "On its own schedule" for one Atlas can't say. */
+/** A schedule as the user reads it: in words, or "On its own schedule" for one Atlas can't say. */
 export const scheduleSaid = (cron: string) => cronSaid(cron) ?? "On its own schedule";
 
 export function zoneSaid(timezone: string | null | undefined): string {
@@ -351,10 +339,8 @@ function listSaid(names: readonly string[], last: "and" | "or"): string {
     : names.join("");
 }
 
-/** Each kind of watch, by its `kind`. */
 type WatchOfKind = { [W in RoutineWatch as W["kind"]]: W };
 
-/** What a schedule watches, as its row names it, for each kind of watch. */
 const WATCH_SAID: { [K in keyof WatchOfKind]: (watch: WatchOfKind[K]) => string } = {
   page: (watch) => watch.url.replace(/^https:\/\//, ""),
   feed: () => "a feed",

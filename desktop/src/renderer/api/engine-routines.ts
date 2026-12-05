@@ -1,6 +1,4 @@
-// Routines views backed by persisted engine schedules and actual task outcomes (with what each
-// routine's cards that went out this month are worth), and the routines the engine suggests from
-// what it found in the rep's work.
+// The Routines page's sources the engine serves: schedules, run outcomes, worth and suggestions.
 import { answerOf } from "../../shared/engine-client";
 import { EngineError, type EngineClient } from "../../shared/engine-client";
 import type { Reads } from "./source-map";
@@ -15,16 +13,12 @@ import type {
 } from "../../contract/generated";
 import { waitWords } from "../lib/wait-words";
 
-/** What a run said, for its row: its card's words (`delivered`) or its result, a brief's first
- * line in words (never its Markdown: the brief itself opens from its card), what it waits on, or
- * nothing (its row names its status: the bare status here read "Running: running"). */
 export function runWords(routineId: string, run: TaskView, delivered?: string): string {
   const said = delivered || run.result;
   if (!said) return run.status === "waiting" ? waitWords(run.wait_reason) : "";
   return rowWords(routineId, said);
 }
 
-/** What a run said as its row says it: a brief's first line in words, else all of it. */
 function rowWords(routineId: string, said: string): string {
   if (!isBrief(routineId)) return said;
   const first = said.split("\n").find((line) => line.trim()) ?? "";
@@ -34,13 +28,11 @@ function rowWords(routineId: string, said: string): string {
     .trim();
 }
 
-/** Whether the run's words as listed are only their start, the rest read when its row opens: a
- * brief's row says only its first line, whole once a line break follows it. */
 const cutWords = (routineId: string, words?: RoutineRunWords): boolean =>
   !!words?.cut && !(isBrief(routineId) && words.text?.includes("\n"));
 
-/** Atlas's own routines in the rep's words: their saved instruction is written for the model
- * (and names a skill, which the app never shows: ADR 2026-10-12), and they have no description. */
+// The built-ins' words for the user; their instruction is the model's
+// (docs/adr/2026-10-12-the-app-never-shows-the-llm-wiki-skills-or-projects.md).
 const BUILT_IN_DOES: Record<string, string> = {
   "brief:morning": "What needs you, each morning.",
   "brief:pre":
@@ -48,8 +40,6 @@ const BUILT_IN_DOES: Record<string, string> = {
   "brief:post": "A write-up of each meeting you record, once it's over.",
 };
 
-/** What the engine answered; a refusal comes back as a RoutineRefusal in the engine's own words,
- * a connection that failed before an answer as it came. */
 async function inWords<T>(sent: Promise<T>): Promise<T> {
   try {
     return await sent;
@@ -60,7 +50,6 @@ async function inWords<T>(sent: Promise<T>): Promise<T> {
   }
 }
 
-/** A routine as the Routines page shows it, from the engine's view of it. */
 function routineOf(r: RoutineView): Routine {
   return {
     id: r.id,
@@ -72,7 +61,6 @@ function routineOf(r: RoutineView): Routine {
     revision: r.revision,
     memory: r.memory,
     name: r.name,
-    // The user's words for it, never the instruction Atlas keeps for its runs.
     does: BUILT_IN_DOES[r.id] ?? r.description ?? "",
     cadence: r.cadence ?? triggerSaid(r.trigger),
     builtIn: r.built_in ?? false,
@@ -103,7 +91,6 @@ function routineOf(r: RoutineView): Routine {
   };
 }
 
-/** A sentence as Atlas read it into a routine, for New routine. */
 function readingOf(result: RoutineReadResult) {
   return {
     name: result.name,
@@ -119,8 +106,6 @@ function readingOf(result: RoutineReadResult) {
 export function engineRoutines(engine: EngineClient): Reads<"routines"> {
   return {
     routines: async () => {
-      // Each run's words once, in `run_words` (its result is the same words again), and of a
-      // finished run's only as far as its row shows them closed (`runWords` reads the rest).
       const listed = await engine.requestNewer(
         "routine.list",
         { run_results: false, run_words: "start" },
@@ -140,8 +125,7 @@ export function engineRoutines(engine: EngineClient): Reads<"routines"> {
     },
     readRoutine: async (sentence, routineId) =>
       readingOf(await engine.request("routine.read", { sentence, routine_id: routineId ?? null })),
-    // Save saves it at once: the user's click is the ask, and no yes follows
-    // (docs/adr/2026-10-29-routines-save-without-a-yes.md). A refusal is the engine's reason.
+    // Saved at once: the user's click is the ask (docs/adr/2026-10-29-routines-save-without-a-yes.md).
     saveRoutine: async (draft) => {
       const trigger = draft.trigger;
       try {
@@ -154,8 +138,6 @@ export function engineRoutines(engine: EngineClient): Reads<"routines"> {
             description: draft.description || null,
             trigger,
             ends_at: draft.endsAt ?? null,
-            // An edit keeps the routine on or off; a new one starts as the engine decides (a
-            // webhook's off until its signed test arrives, `routine_triggers.starts_on`).
             enabled: draft.id ? (draft.on ?? null) : null,
           }),
         );

@@ -1,9 +1,4 @@
-// An email or Slack draft card's menu: Send without a draft (`approval.drafts_off`), after
-// which the engine sends that account's next message with no draft card after Auto Review. The
-// card itself still waits for the user's Send, and hears its new state as approval.update, as
-// every client does; a refusal comes back as words to show. Allow these recipients goes with the
-// Send itself (`allow_recipients`); the sentence it will save, for the recipients typed, is the
-// engine's (`approval.send_rule`).
+// An email or Slack draft card's menu: Send without a draft, and what Allow these recipients saves.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type { ApprovalCard, ApprovalSendRuleResult, EmailEdits } from "../../contract/generated";

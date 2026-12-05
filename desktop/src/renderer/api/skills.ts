@@ -1,6 +1,5 @@
-// The skills this profile has, as the work areas read them (FIX-SPEC-R6 S6): only to tell which
-// starters can be listed (`startersFor` in app/work/areas.ts). The app never shows a skill itself
-// (ADR 2026-10-12): no name, description or file of one reaches the page. Kept by the page copy.
+// The skills this profile has, read only to tell which starters can be listed; the app never shows a skill
+// (docs/adr/2026-10-12-the-app-never-shows-the-llm-wiki-skills-or-projects.md).
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { SkillView } from "../../contract/generated";
 import { useEngine } from "./engine-context";

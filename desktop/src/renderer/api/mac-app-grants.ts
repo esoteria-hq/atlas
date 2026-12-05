@@ -1,7 +1,4 @@
-// The apps on the user's Mac they always allow Atlas to use, as Settings › Auto-review lists
-// them (`mac_app_grants.list`), and Remove (`mac_app_grants.remove`), which answers the apps left.
-// Always allow pressed on an app permission card in a chat adds one: the list is read again once
-// that card went, so an open Settings shows it at once.
+// The apps on the user's Mac they always allow Atlas to use, as Settings › Auto-review lists them.
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import type { EngineClient } from "../../shared/engine-client";

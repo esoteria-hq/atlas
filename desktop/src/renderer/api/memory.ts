@@ -1,11 +1,5 @@
-// What Atlas remembers (old Atlas apps/desktop/src/renderer/lib/api/memory.ts and
-// memory-controls.ts, and views/atlas/MemoryOverviewData.ts): the short overview (About you, and
-// what Atlas remembers), each memory file's lines with where each came from, and what it learned
-// lately. View models shaped like what the Memory page shows, read from the engine's memory files
-// (`engine-memory.ts`). Each line is named by its stored words (`text`, about "the user", as the
-// model reads them) and drawn in the words the engine shows the user (`shown`, said to them as
-// "you"). The LLM wiki's pages never show here
-// (docs/adr/2026-10-12-the-app-never-shows-the-llm-wiki-skills-or-projects.md).
+// What Atlas remembers, as the Memory page shows it (ported from old Atlas
+// apps/desktop/src/renderer/lib/api/memory.ts).
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import {
   type ArchivedLine as WireArchivedLine,
@@ -25,12 +19,11 @@ import { type AtlasSources, useSources } from "./sources";
  * one), or the user's own words. */
 export type LineSource = MemorySource;
 
-/** What a memory in the overview is: a line about the rep, how they like Atlas to work, how they
- * write, a line about their business, how they sell, a note on one of their briefs, or the switch
- * that briefs only meetings with someone outside their company. */
+/** What a memory in the overview is: a line about the user, how they like Atlas to work, how they
+ * write, their business, how they sell, a note on a brief, or the outside-meetings-only brief switch. */
 export type PointKind = MemoryPointKind;
 
-/** One memory in the overview. One the rep keeps in two places is one memory, changed in both. */
+/** One memory in the overview; one the user keeps in two places is one memory, changed in both. */
 export interface MemoryPoint {
   id: string;
   /** Its words as stored. */
@@ -135,7 +128,7 @@ export interface MemoryFiles {
   context: MemoryLine[] | null;
   /** Preferences: every rule for how the user likes Atlas to work. */
   preferences: MemoryLine[] | null;
-  /** How the rep writes: lines read from their sent mail, ones learned from their edits, and ones
+  /** How the user writes: lines read from their sent mail, ones learned from their edits, and ones
    * they said themselves. */
   voice: {
     lines: string[];
@@ -162,9 +155,6 @@ export type MemoryFile = "about" | "context" | "preferences" | "business" | "voi
 /** A file a line can be added to. */
 export type AddableFile = "about" | "context" | "preferences" | "business";
 
-/** Why a change didn't land, as a refusal's message: the line changed since it was read, the file
- * is full, the file was changed outside Atlas, Atlas is rewriting it, the words aren't one
- * sentence, they repeat a detail the user's Vault holds, or the Vault can't be opened to check. */
 const REFUSALS = [
   "changed",
   "full",

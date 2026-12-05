@@ -1,8 +1,4 @@
-// The cards one of Atlas's calls asks for under its reply in a chat (GLOSSARY: Asked card): the
-// Saved-login row, Connect card, MCP App card, Secure Form and Secret request card. For each, how a
-// chat's cards are read and kept live, and when one is still asking, which puts its call under the
-// run going (`askedCardOf`). `useLiveCards` is the one live list for these five and for any chat
-// card kept the same way (the coding job card, `coding-jobs.ts`, which a message shows by id).
+// The cards one of Atlas's calls asks for under its reply in a chat, kept live (GLOSSARY: Asked card).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import type {
@@ -59,7 +55,6 @@ export const ASKED_CARDS: { [Name in AskedCardName]: AskedCardFacts<AskedCards[N
       (await engine.request("saved_login.list", { session_id: sessionId })).rows,
     event: "saved_login.card",
     of: (event) => (event.type === "saved_login.card" ? event.payload.row : null),
-    // A fill shows as it starts; a fill after the user's Allow names the site it was saved for.
     asking: (row) => row.state === "asking" || (row.state === "filling" && !row.saved_for?.length),
   },
   connect: {
@@ -82,7 +77,6 @@ export const ASKED_CARDS: { [Name in AskedCardName]: AskedCardFacts<AskedCards[N
     event: "mcp_app.card",
     of: (event) =>
       event.type === "mcp_app.card" ? { ...event.payload.card, page: event.payload.page } : null,
-    // An app has no answer to wait for: it is its step's.
     asking: () => true,
   },
   secure_form: {
@@ -112,7 +106,6 @@ export const ASKED_ORDER = [
   "secret_request",
 ] as const satisfies readonly AskedCardName[];
 
-// Every asked card has its place in the order.
 const _everyPlaced: Record<Exclude<AskedCardName, (typeof ASKED_ORDER)[number]>, never> = {};
 void _everyPlaced;
 

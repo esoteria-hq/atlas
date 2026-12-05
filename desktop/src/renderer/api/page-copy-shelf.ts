@@ -1,7 +1,5 @@
-// The page copy's shelf in the app: IndexedDB, one record per read under its query's hash, stored
-// as the browser clones it (dates and bytes survive). None where the window has no IndexedDB.
-// Emptied, main deletes IndexedDB's files (`window.atlas.pageCopy`): IndexedDB keeps a cleared or
-// overwritten record's words in them until it next compacts.
+// The page copy's shelf in the app: IndexedDB, one record per read under its query's hash; none without
+// IndexedDB. IndexedDB keeps a cleared record's words until it compacts, so main deletes its files.
 import type { CopyShelf } from "./page-copy";
 
 const DATABASE = "atlas-page-copy";
@@ -28,7 +26,6 @@ export function indexedDbShelf(): CopyShelf | null {
       const request = indexedDB.open(DATABASE, 1);
       request.onupgradeneeded = () => request.result.createObjectStore(READS, { keyPath: "hash" });
       request.onsuccess = () => {
-        // Closed under it when main deletes the files: the next write opens the database afresh.
         request.result.onclose = () => (opened = null);
         resolve(request.result);
       };
