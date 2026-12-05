@@ -387,10 +387,48 @@ def test_a_listed_model_openais_responses_api_doesnt_serve_is_left_out_after_sav
     assert _names(_listed(rpc, "openai", KEYS["openai"])) == ["gpt-6.2-astra", "gpt-6-luna"]
 
 
+# How OpenAI refused a tool's schema live on 2026-12-05: Atlas's fault, not the model's.
+_SCHEMA_REFUSED = (
+    "Invalid schema for function 'Ready': In context=(), 'additionalProperties' is required to be"
+    " supplied and to be false."
+)
+
+
 @pytest.mark.parametrize(
     ("provider", "model", "refusal"),
     [
         ("openai", "gpt-6-luna", httpx2.Response(429, json={"error": {"message": "Rate limit"}})),
+        (
+            "openai",
+            "gpt-6-luna",
+            httpx2.Response(
+                400,
+                json={
+                    "error": {
+                        "message": _SCHEMA_REFUSED,
+                        "type": "invalid_request_error",
+                        "param": "tools[0].parameters",
+                        "code": "invalid_function_parameters",
+                    }
+                },
+            ),
+        ),
+        (
+            "deepseek",
+            "deepseek-flash",
+            httpx2.Response(
+                400,
+                json={
+                    "error": {
+                        "message": "Invalid schema for function 'Ready': at '/type': \"objekt\" is"
+                        " not valid under any of the schemas listed in the 'anyOf' keyword",
+                        "type": "invalid_request_error",
+                        "param": None,
+                        "code": "invalid_request_error",
+                    }
+                },
+            ),
+        ),
         ("gemini", "gemini-3.8-flash", Quota("none").answer()),
         (
             "openai",
@@ -408,16 +446,42 @@ def test_a_listed_model_openais_responses_api_doesnt_serve_is_left_out_after_sav
         ),
     ],
 )
-def test_a_refusal_for_the_key_or_the_moment_leaves_the_list_as_it_was(
+def test_a_refusal_of_the_key_the_moment_or_atlass_own_tool_leaves_the_list_as_it_was(
     rpc: Rpc, providers: FakeProviders, provider: str, model: str, refusal: httpx2.Response
 ) -> None:
     providers.refusals[model] = refusal
     before = _names(_listed(rpc, provider, KEYS[provider]))
 
-    with pytest.raises(RpcError):
+    with pytest.raises(RpcError) as refused:
         _save(rpc, provider, model)
 
+    assert "can't call tools" not in str(refused.value.message)
     assert _names(_listed(rpc, provider, KEYS[provider])) == before
+
+
+@pytest.mark.parametrize(
+    ("provider", "model"),
+    [
+        ("openai", "gpt-6.2-astra"),
+        ("anthropic", "claude-haiku-5-5"),
+        ("openrouter", "qwen/qwen3.5-max"),
+        ("gemini", "gemini-4-hydrogen"),
+        ("kimi", "kimi-k3"),
+    ],
+)
+def test_a_listed_model_that_refuses_a_chats_settings_is_left_out_of_the_list_after(
+    rpc: Rpc, providers: FakeProviders, provider: str, model: str
+) -> None:
+    providers.unthinking.add(model)
+    before = _names(_listed(rpc, provider, KEYS[provider]))
+
+    with pytest.raises(RpcError, match=f"won't run {model} for Atlas"):
+        _save(rpc, provider, model)
+
+    assert model in before
+    assert _names(_listed(rpc, provider, KEYS[provider])) == [
+        each for each in before if each != model
+    ]
 
 
 def test_a_model_the_name_rules_leave_out_that_save_kept_is_listed_after(
