@@ -15,8 +15,10 @@ The area is the chat's, kept once (`chat_areas.place`): a Subagent's work places
 works for. Rules 1 and 2 answer before the run starts, so nothing later moves them; between 3
 and 4 or 5 the first to happen places the chat, and a run loads its skill before it acts.
 
-A card keeps the area rules 4 and 5 give it, whatever its chat's, since one chat can hold a
-prospect's email and a Brex memo; only a card they give none reads its chat's."""
+A card in a chat the user started from an area page keeps that area: the user's choice beats
+the card's own rules. Any other card keeps the area rules 4 and 5 give it, whatever its chat's,
+since one chat Atlas placed can hold a prospect's email and a Brex memo; only a card they give
+none reads its chat's."""
 
 import sqlite3
 from typing import cast
@@ -63,9 +65,9 @@ def skill_loaded(database: sqlite3.Connection, session_id: str, skill: str) -> N
 
 
 def card_made(database: sqlite3.Connection, card: Card) -> WorkArea | None:
-    """Rules 4 and 5, as `card` is proposed: the card keeps the area they give, and places its
-    chat. The area, None when they give none."""
-    area = card_area(database, card)
+    """As `card` is proposed, the card keeps the area the user chose for its chat, else the one
+    rules 4 and 5 give, which places its chat. The area, None when neither gives one."""
+    area = chat_areas.chosen_area(database, card.session_id) or card_area(database, card)
     if area is not None:
         with transaction(database):
             CARD_WORK_AREAS.move(database, card.id, area, sources=("unset",))

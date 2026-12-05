@@ -30,7 +30,8 @@ def _set_once(table: str) -> Lifecycle[WorkArea | Literal["unset"], Never]:
     )
 
 
-# A chat's work area (`chat_areas.started_from`, `chat_areas.place`).
+# A chat's work area (`chat_areas.started_from`, `chat_areas.place`); the same move writes
+# who chose it (`sessions.area_from`), so that is set once too.
 WORK_AREAS = _set_once("sessions")
 # A card's own work area, as its rules give it when it is made (`work_area_rules.card_made`).
 CARD_WORK_AREAS = _set_once("approvals")

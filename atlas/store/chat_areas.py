@@ -1,5 +1,6 @@
-"""A chat's work area (`sessions.area`) and starter: written once when the chat is started from an
-area page, and read for whatever the chat holds, a Subagent's work as its chat's."""
+"""A chat's work area (`sessions.area`), who chose it (`sessions.area_from`) and its starter:
+written once when the chat is started from an area page or Atlas places it, and read for whatever
+the chat holds, a Subagent's work as its chat's."""
 
 import sqlite3
 from collections.abc import Iterable
@@ -21,7 +22,9 @@ def started_from(
     given and never changed after."""
     with transaction(connection):
         if area is not None:
-            WORK_AREAS.move(connection, session_id, area, sources=("unset",))
+            WORK_AREAS.move(
+                connection, session_id, area, sources=("unset",), sets={"area_from": "user"}
+            )
         if starter is not None:
             connection.execute(
                 "UPDATE sessions SET starter = ? WHERE id = ? AND starter IS NULL",
@@ -43,9 +46,30 @@ def place(connection: sqlite3.Connection, session_id: str, area: WorkArea | None
     already: a Subagent's work places the chat it works for."""
     if area is None:
         return
-    row = connection.execute(_CHAT_OF, (session_id,)).fetchone()
     with transaction(connection):
-        WORK_AREAS.move(connection, row[0] if row else session_id, area, sources=("unset",))
+        WORK_AREAS.move(
+            connection,
+            _chat_of(connection, session_id),
+            area,
+            sources=("unset",),
+            sets={"area_from": "atlas"},
+        )
+
+
+def chosen_area(connection: sqlite3.Connection, session_id: str) -> WorkArea | None:
+    """The area the user chose for the chat `session_id`'s work is for, by starting it from an
+    area page; None when Atlas placed it, it has none, or it was placed before who chose was
+    kept."""
+    row = connection.execute(
+        "SELECT area FROM sessions WHERE id = ? AND area_from = 'user'",
+        (_chat_of(connection, session_id),),
+    ).fetchone()
+    return cast(WorkArea, row[0]) if row else None
+
+
+def _chat_of(connection: sqlite3.Connection, session_id: str) -> str:
+    row = connection.execute(_CHAT_OF, (session_id,)).fetchone()
+    return str(row[0]) if row else session_id
 
 
 # Each session asked about, with the session of every task up its Subagents' chain: a Subagent's

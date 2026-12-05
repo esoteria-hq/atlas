@@ -48,10 +48,15 @@ A chat's session on the socket: the turn state, live and stored sessions, messag
   runs, Atlas's own results and briefs read the area of their task's session, and what Auto
   Review let go (a routine saved, a Subagent started) its call's.
 
-- A card keeps the area its own rules (the app's category, the person it reaches) give it when
-  it is made (`approvals.area`, set once by `chat_lifecycles.CARD_WORK_AREAS`), whatever its
-  chat's: one chat can hold a prospect's email (Sales) and a Brex memo (Finance). Only a card
-  they give no area, and every card made before the column, reads its chat's. `approval.list`,
+- A card in a chat the user started from an area page (`session.create` with `area`) keeps
+  that area, whatever its own rules say: a vendor email drafted from Finance stays on Finance.
+  The chat records who chose its area with the area itself (`sessions.area_from`: `user` from
+  `session.create`, `atlas` from `chat_areas.place`); a chat placed before that record reads as
+  Atlas's. Any other card keeps the area its own rules (the app's category, the person it
+  reaches) give it when it is made (`approvals.area`, set once by
+  `chat_lifecycles.CARD_WORK_AREAS`), whatever its chat's: one chat Atlas placed can hold a
+  prospect's email (Sales) and a Brex memo (Finance). Only a card they give no area, and every
+  card made before the column, reads its chat's. `approval.list`,
   an execution card's `reviews`, the Trail's decided cards and `financial.summary {area}` all
   read the card's own area first; tasks, chats and the execution card itself keep the chat's.
 
