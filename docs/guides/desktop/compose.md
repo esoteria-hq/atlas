@@ -25,7 +25,7 @@ the sheet's working, answer and questions views (`CapsuleView`; the renderer's
 anything is awaited (a held Tab the system repeats finds nothing to do), and an answer it could not
 put in comes back with its line and Copy and no Tab. Changed or unknown targets copy instead.
 The original capture and destination stay together through refinements and questions. Failed
-copying keeps the answer visible. Esc stops a run or closes, one layer a press; the key while Atlas works stops it; a press while an answer
+copying keeps the answer visible. Esc stops a run or closes, one layer a press; the key while Atlas works stops nothing and says "Still on your last ask."; a press while an answer
 shows follows it up, and one that ends with no words (Esc, spoiled, four silent seconds, nothing
 heard) brings back what stood with only the cancel tone: an answer with no Tab and at least 20 s,
 a card with its 60 s afresh, questions with their clock as it was (`bringBack`, P-R201); a click elsewhere closes an answer; Tab never types an answer after a run
@@ -223,10 +223,10 @@ app's name, never the title; when Atlas did not look, P18's sentence with `Allow
 allowing would make it look (Screen Recording off; no window with Accessibility off). A
 never-look app or browser is named by the app, a never-look page by its host, which never leaves
 this computer. The foot's left holds one thing: Connect (the catalog's Connect card on a press),
-the Tab hint (on a Mac only with the capture's field, `TAB_NEEDS_TARGET`), the ask-more hint (the
+the Tab hint (on a Mac only with the capture's field), the ask-more hint (the
 first three answers, `answers_taught`), else the look. A click outside never closes an answer: it
 settles (Esc, Tab and ⌘J go back to the app, at least 20 s left). A follow-up looks again
-(`FOLLOW_UP_LOOKS_AGAIN`), keeping the first context when the new capture saw nothing. An answer
+over another app, keeping the first context when the new capture saw nothing. An answer
 is written out whole within 600 ms (`REVEAL_MOST_MS`). Engine fields not in the contract yet are
 read once each in `compose/engine-fields.ts` (`to_type`, `visual`, `bigger`, `openable`) and
 `shared/time-options.ts`, and drawn only when present: Atlas's own small visual

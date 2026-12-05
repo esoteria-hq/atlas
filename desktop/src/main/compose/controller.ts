@@ -40,9 +40,7 @@ export type { Bounds };
 
 import {
   type Answer,
-  HEARD_LINE,
   HEARD_MS,
-  KEY_STOPS_WORK,
   NOTICES,
   refused,
   sayFailed,
@@ -57,13 +55,6 @@ export { HEARD_MS, NOTICES, STILL_MS } from "./press-phase";
 export { asksWhatNeedsMe } from "./what-needs-me";
 
 export { RETURNED_MS } from "./controller-base";
-
-/** A follow-up press over another app captures again
- * (docs/adr/2026-10-26-compose-keeps-its-context-and-destination.md). */
-const FOLLOW_UP_LOOKS_AGAIN = true;
-
-/** On a Mac, Tab types only into the field the helper proved at the press. */
-const TAB_NEEDS_TARGET = true;
 
 export class ComposeController extends ComposeBase {
   private readonly listening: Listening;
@@ -104,11 +95,12 @@ export class ComposeController extends ComposeBase {
       refusal: ports.refusal,
       beadAtKeyDown: ports.beadAtKeyDown,
       teach: ports.teach,
-      onTakeEnded: (quiet, line) => {
+      onTakeEnded: (end) => {
         this.letGo();
         const phase = this.phase;
         if (phase.kind === "listening") {
-          if (quiet && phase.stood) this.bringBack(phase.stood, phase.cameForward === true, line);
+          if (end.kind === "quiet" && phase.stood)
+            this.bringBack(phase.stood, phase.cameForward === true, end.line);
           else {
             if (phase.stood) this.leave(phase.stood);
             this.phase = { kind: "idle" };
@@ -118,7 +110,7 @@ export class ComposeController extends ComposeBase {
         this.syncKeys();
         ports.resetGesture();
       },
-      stood: () => this.phase.kind === "listening" && this.phase.stood !== undefined,
+      somethingStandsUnder: () => this.phase.kind === "listening" && this.phase.stood !== undefined,
       released: (heard) => {
         this.releasedAt = Date.now();
         this.letGo();
@@ -200,10 +192,6 @@ export class ComposeController extends ComposeBase {
     const phase = this.phase;
     if (phase.kind === "working") {
       this.ports.resetGesture();
-      if (KEY_STOPS_WORK) {
-        this.stop(phase);
-        return;
-      }
       clearTimeout(phase.still);
       phase.still = setTimeout(() => {
         phase.still = undefined;
@@ -265,7 +253,7 @@ export class ComposeController extends ComposeBase {
     const phase = this.phase;
     if (phase.kind !== "listening" || phase.inAtlas) return;
     const kept = phase.context;
-    if (kept && (!FOLLOW_UP_LOOKS_AGAIN || phase.stood?.kind !== "answer")) return;
+    if (kept && phase.stood?.kind !== "answer") return;
     phase.context = this.ports.helper
       .captureScreen(app)
       .then(onlyTheName)
@@ -305,7 +293,7 @@ export class ComposeController extends ComposeBase {
           }, wait);
         else this.showWorking(working);
       }),
-      heard: HEARD_LINE && heard?.trim() ? heard.trim() : null,
+      heard: heard?.trim() || null,
       heardUntil: Date.now() + HEARD_MS,
       going: false,
       app,
@@ -560,7 +548,7 @@ export class ComposeController extends ComposeBase {
       working.connect === undefined &&
       !done.acted &&
       !done.checked_in &&
-      (!TAB_NEEDS_TARGET || this.platform !== "darwin" || working.hasTarget === true) &&
+      (this.platform !== "darwin" || working.hasTarget === true) &&
       toTypeOf(done) !== false;
     const first = this.ports.atlasWindow.inFront() ? undefined : waiting[0];
     const timer = this.clock(first ? CARD_MS : readingMs(text || (line ?? "")));
