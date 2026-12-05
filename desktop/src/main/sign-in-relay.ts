@@ -56,11 +56,15 @@ export interface SignInRelay {
 interface Expected {
   readonly to: Connection;
   readonly until: number;
+  readonly microsoft: boolean;
 }
 
 export function signInRelay(ports: SignInRelayPorts): SignInRelay {
   const expected = new Map<string, Expected>();
   let listening: Promise<{ server: Server; port: number }> | null = null;
+  /** Until when an IT admin's return is answered: a link after a Microsoft sign-in's return,
+   * whose page may hand the user Microsoft's admin link. */
+  let adminUntil = -Infinity;
 
   const handOn = async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
     const url = new URL(request.url ?? "/", "http://127.0.0.1");
@@ -74,11 +78,16 @@ export function signInRelay(ports: SignInRelayPorts): SignInRelay {
       send(response, 400, EXPIRED);
       return;
     }
-    if (url.searchParams.get("admin_consent")?.toLowerCase() === "true") {
+    const said = url.searchParams;
+    if (said.get("admin_consent")?.toLowerCase() === "true" && adminUntil >= ports.now()) {
       // An IT admin back from Microsoft's admin link, whose state the app never opened. It carries
-      // no code, so the relay says what Microsoft said and hands nothing on.
-      send(response, 200, url.searchParams.get("error") ? NOT_APPROVED : APPROVED);
-      return;
+      // no code, so the relay says what Microsoft said and hands nothing on: an approval names
+      // the company, a refusal its error. Anything else is turned away as an unknown return.
+      const answer = said.get("error") ? NOT_APPROVED : said.get("tenant") ? APPROVED : null;
+      if (answer !== null) {
+        send(response, 200, answer);
+        return;
+      }
     }
     const state = url.searchParams.get("state") ?? "";
     const sign = expected.get(state);
@@ -88,6 +97,7 @@ export function signInRelay(ports: SignInRelayPorts): SignInRelay {
       send(response, 400, EXPIRED);
       return;
     }
+    if (sign.microsoft) adminUntil = ports.now() + LINK_MS;
     // A redirect would take the code to an address the user never chose.
     const answer = await ports
       .fetch(`${sign.to.serverUrl}/${url.search}`, {
@@ -133,12 +143,14 @@ export function signInRelay(ports: SignInRelayPorts): SignInRelay {
       if (!listening || !to || !state) return;
       const now = ports.now();
       for (const [old, { until }] of expected) if (until < now) expected.delete(old);
-      expected.set(state, { to, until: now + LINK_MS });
+      const microsoft = new URL(url).hostname === "login.microsoftonline.com";
+      expected.set(state, { to, until: now + LINK_MS, microsoft });
     },
     stop: () => {
       void listening?.then(({ server }) => server.close()).catch(() => undefined);
       listening = null;
       expected.clear();
+      adminUntil = -Infinity;
     },
   };
 }

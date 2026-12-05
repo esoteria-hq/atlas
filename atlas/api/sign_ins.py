@@ -133,8 +133,8 @@ _ADMIN_GATES = {
         lambda app, redirect_uri, state: microsoft.admin_consent_url(
             app.client_id, redirect_uri, state
         ),
-        declined="Microsoft didn't connect. If you asked your IT admin to approve Atlas, press"
-        " Connect again once they have.",
+        declined="Not connected: you said no on Microsoft's page or asked your IT admin to approve"
+        " Atlas. If you asked, press Connect again once they have.",
     ),
     "navan": _AdminGate(
         navan.needs_admin,

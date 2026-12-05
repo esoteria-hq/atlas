@@ -90,10 +90,13 @@ offers only "Use your own Google app".
 When Microsoft says a company's IT admin must approve Atlas, the engine hands the user an admin
 link whose return is the sign-in's own, so through the relay it is `http://localhost:<relay>`. An
 admin who approved there got the relay's expired-link page, because the app never opened that
-link and so never expected its state. Now a return to `/` carrying `admin_consent=True` gets the
-relay's own page and reaches nothing: "Approved", or "Not approved" when it also carries an
-`error` (Microsoft sends a refusal with `admin_consent=True` too). The engine's own page says the
-same, error first.
+link and so never expected its state. Now, for 10 minutes after a Microsoft sign-in's return
+went through the relay (its page is where the user gets the admin link), a return to `/` carrying
+`admin_consent=True` gets the relay's own page and reaches nothing: "Approved" when it names the
+company (`tenant`), "Not approved" when it carries an `error` (Microsoft sends a refusal with
+`admin_consent=True` too, and no `tenant`). Any other return is turned away as an unknown one, so
+a hand-made link with no Microsoft sign-in behind it can't show "Approved". The engine's own page
+says the same, error first.
 
 - **Answered by the relay, not recorded when handed out.** An admin's return carries no code or
   token, only the company and the scopes, so there is nothing for the engine to exchange and
