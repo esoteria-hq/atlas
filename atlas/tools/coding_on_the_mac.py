@@ -155,8 +155,7 @@ async def launch(
     computer = _computer(args, context)
     if isinstance(computer, str):
         return computer
-    held = _held(computer, context)
-    if held is not None:
+    if (held := _held(computer, context)) is not None:
         return held
     attachments = await _attachments(args, context)
     if isinstance(attachments, str):
