@@ -38,8 +38,11 @@ LINUX_UPDATE_KEYS='# The Ed25519 public keys a Linux update feed must be signed 
 # with them, scripts/publish_desktop.py checks each signature against them before it publishes,
 # and scripts/install.sh carries a copy of this whole file.
 #
-# PLACEHOLDER: no key yet. Until the release key is added here, a Linux Atlas installs no update,
-# the installer refuses the Linux app, and a release with Linux in it stops before publishing.
+# The release key of Esoteria, added 2026-12-05. Its private half is the secret
+# LINUX_UPDATE_SIGNING_KEY of the desktop-release environment.
+-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAJPmnaqVYYlpKQU1TtYBcw6w2O1+NXmDIUCjM5uVnI+I=
+-----END PUBLIC KEY-----
 '
 CHROME_LABEL=ai.esoteria.atlas.chrome
 CHROME_UNIT="atlas-chrome.service"

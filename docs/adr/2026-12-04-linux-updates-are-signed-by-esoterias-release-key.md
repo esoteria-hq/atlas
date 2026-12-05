@@ -78,5 +78,5 @@ vouch for.
   stop; neither ships a build Esoteria didn't sign.
 - The website's always-newest download, `Atlas-latest.AppImage`, is a plain HTTPS download, as
   any download from a website is. Once installed, every update is checked.
-- Until the developer adds the release key, the file holds a placeholder: Linux apps take no
+- The release key was added on 2026-12-05. A key file with no key in it means Linux apps take no
   update, the installer installs no Linux app, and a release naming Linux refuses to publish.
