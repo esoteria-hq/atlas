@@ -213,11 +213,14 @@ function Save-Runtime([string]$Path) {
 }
 
 # Why $Path isn't Microsoft's runtime file of its name at $Floor or newer, or nothing when it is.
-# The name and maker come from the file's version resource, which its signature covers.
+# Windows reports a catalog's signature for any file whose hash a catalog on the PC lists, so one
+# is taken too. A catalog also vouches for the third parties' drivers Windows ships; the name and
+# maker tell Microsoft's runtime from them. They come from the file's version resource, which
+# either signature covers.
 function Get-RuntimeFileProblem([string]$Path, [version]$Floor) {
   $name = Split-Path -Leaf $Path
   if (-not (Test-Path -LiteralPath $Path)) { return "Microsoft's redistributable has no $name" }
-  if (-not (Test-Microsoft $Path)) { return "the $name in Microsoft's redistributable doesn't carry Microsoft's signature" }
+  if (-not (Test-Microsoft $Path -OrCatalog)) { return "the $name in Microsoft's redistributable doesn't carry Microsoft's signature" }
   $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($Path)
   if ($info.OriginalFilename -ne $name -or $info.CompanyName -ne "Microsoft Corporation") {
     return "the $name in Microsoft's redistributable is $($info.CompanyName)'s $($info.OriginalFilename)"
@@ -234,11 +237,13 @@ function Get-FileVersion([string]$Path) {
 }
 
 # Whether $Path carries in itself a valid Authenticode signature that chains to one of Microsoft's
-# roots. A Windows catalog chains there too, and vouches for third parties' drivers Windows ships.
-function Test-Microsoft([string]$Path) {
+# roots, or with -OrCatalog has one from a Windows catalog. A catalog chains there too, and vouches
+# for third parties' drivers Windows ships.
+function Test-Microsoft([string]$Path, [switch]$OrCatalog) {
   $signature = Get-AuthenticodeSignature -LiteralPath $Path
-  if ($signature.Status -ne "Valid" -or $signature.SignatureType -ne "Authenticode") {
-    Add-Log "$Path has no valid signature of its own: $($signature.Status), $($signature.SignatureType)`n"
+  $types = if ($OrCatalog) { @("Authenticode", "Catalog") } else { @("Authenticode") }
+  if ($signature.Status -ne "Valid" -or $types -notcontains $signature.SignatureType) {
+    Add-Log "$Path has no valid signature Atlas takes: $($signature.Status), $($signature.SignatureType)`n"
     return $false
   }
   $chain = New-Object Security.Cryptography.X509Certificates.X509Chain
