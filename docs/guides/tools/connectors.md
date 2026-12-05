@@ -9,7 +9,7 @@ from any one account. Only work the user's own words started (`memory_writes` "f
 it, and no Subagent has it. The chat prompt's Connector custom instructions list the notes of
 connected connectors; one saved mid-chat reaches the next turn in the Task note.
 
-The current API/MCP wiring audit is `.scratch/connector-wiring-audit/`: 69 current built-in
+The current API/MCP wiring: 69 current built-in
 tiles, 13 legacy-disabled definitions and 216 hosted routes across 206 services. Every native
 definition now has an internal guide, including explicitly disabled legacy guides. Loading one
 does not activate a provider. Sales guides retain exact send/launch review and scoped research

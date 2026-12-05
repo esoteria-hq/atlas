@@ -42,4 +42,4 @@ spelling and the edit items (`context-menu.ts`). The main window opens where the
 `window.atlas.mainWindow.takeNavigation` and `onNavigate`; only that window can consume it.
 `MainWindow.tsx` routes through its existing navigator, keeping Back and the onboarding, lost
 permission and Signed out takeovers. Updates use the same guarded install as Settings, and Quit
-the ordinary draft/recording shutdown. See `.scratch/menu-bar/spec.md`.
+the ordinary draft/recording shutdown.

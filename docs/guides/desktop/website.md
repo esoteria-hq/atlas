@@ -2,7 +2,7 @@
 
 The main window in the user's browser: its bridge, its key, its voice and what needs the Atlas app. Moved from `desktop/AGENTS.md`.
 
-## The website (`web/`, `.scratch/website/spec.md`)
+## The website (`web/`)
 
 The main window in the user's browser at the server's own address: `web/main.tsx` renders the same
 `MainWindow` over `web/bridge.ts`, the web `window.atlas` (platform `"web"`), and `bun run

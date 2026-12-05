@@ -25,8 +25,8 @@ references across reads, pruning and compression; helper reports use their own t
 Notepad/report references are possible sources, not per-line attribution. Missing origins remain
 unknown evidence. See `docs/adr/2026-10-17-retained-results-keep-engine-recorded-source-references.md`.
 
-Current task/approval/computer behavior is defined by `docs/specs/2026-10-10-atlas-task-runtime.md`
-and `.scratch/cloud-computer-reliability/spec.md`. The controlling action policy is
+Current task/approval/computer behavior is defined by `docs/specs/2026-10-10-atlas-task-runtime.md`.
+The controlling action policy is
 `docs/specs/2026-10-15-requested-work-autonomy.md`: supported requested reversible edits run
 within checked scope, as do permitted research/navigation and private preparation. Outbound
 communication, sharing and campaign sends require their action-specific card; protected and

@@ -2,8 +2,8 @@
 
 UpdateMemory and RecallMemory, a fact the user wrote handed to the memory upkeep, SearchPastChats and the Glance tools. Moved from `atlas/tools/AGENTS.md`.
 
-- `memory.py` holds `UpdateMemory` and `RecallMemory` over `atlas.memory`
-  (.scratch/atlas-harness-v2/spec.md, Memory tools). `UpdateMemory {action: write|forget, fact,
+- `memory.py` holds `UpdateMemory` and `RecallMemory` over `atlas.memory`.
+  `UpdateMemory {action: write|forget, fact,
   section, words?, users_word?}` writes or forgets one fact, one line in the `section` named
   (USER.md: Name, What to call them, Timezone, Notes, Context; MEMORY.md: Facts, How you sell,
   Preferences; the section names the file), through `MemoryStore.add` and `.remove`: a forget

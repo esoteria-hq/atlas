@@ -1,8 +1,8 @@
 # The main window
 
-The main window's frame, as its spec (`.scratch/main-window/spec.md`) sets it out: the keyboard, the look, the shell (rail, top bar, ⌘K, toasts), work sections and Make, reaching Atlas, the page frame and page asks, and what Atlas keeps for itself. Moved from `desktop/AGENTS.md`.
+The main window's frame: the keyboard, the look, the shell (rail, top bar, ⌘K, toasts), work sections and Make, reaching Atlas, the page frame and page asks, and what Atlas keeps for itself. Moved from `desktop/AGENTS.md`.
 
-Old Atlas's paper-and-ink front end, ported a page per ticket (`.scratch/main-window/issues/`).
+Old Atlas's paper-and-ink front end, ported a page per ticket.
 
 **Keyboard** (REDESIGN-R5 3.3; `components/use-roving-list.ts`, `lib/keyboard-focus.ts`). Each
 page has one list the arrows walk; its stops are its rows and, when one is open, the open card, in
@@ -57,7 +57,7 @@ user only walked past.
   toast (the message box with the side pane open) leaves it at the foot. `components/crash.tsx`
   catches a page that throws.
   Tell us sits in the rail's foot just above the account row, open or folded, in the app and on the
-  website (ESO-410), but not on a Self-hosted Atlas, whose notes nobody at Esoteria reads (ESO-586):
+  website, but not on a Self-hosted Atlas, whose notes nobody at Esoteria reads:
   it opens a small box (`TellUs.tsx`) where the user writes Esoteria a few words.
   Send stays off while the box is blank and sends the note once (`feedback.send`, under one
   request key); a sent note closes the box with the thanks toast, and one that couldn't go keeps
@@ -119,7 +119,7 @@ user only walked past.
   server client.json names or `DEFAULT_SERVER_URL`), then Atlas reopens so every socket and the
   device line start with the new key; Check again asks again. A Self-hosted Atlas has no
   Esoteria sign-in: its Signed out says to run `atlas setup` where Atlas runs, and offers Check
-  again alone (ESO-586). Out of reach, the banner says
+  again alone. Out of reach, the banner says
   "Checking connection…" before any socket has opened, "Reconnecting to Atlas…" once the last
   open one dropped, and "Atlas is offline." only once Atlas hasn't answered for 20 seconds (no
   socket open, no check answered) and the last check failed (a quick engine restart never says
@@ -143,7 +143,7 @@ user only walked past.
   ("Setting up") and where the user is: "Payment received" (only for a paid Plan; a Free plan is
   built too) and "Building your private Atlas"; nothing comes after it but Atlas, since a
   computer with permissions still to ask shows onboarding meanwhile. Settings' Billing
-  (`app/settings/BillingTab.tsx`, `.scratch/billing-in-atlas/spec.md`) holds the Plan
+  (`app/settings/BillingTab.tsx`) holds the Plan
   (`PlanSection.tsx`: its state, next charge, member since, billed to), and for a Plan paid
   through Stripe the card, the year's invoices with View, and Cancel plan, which Atlas asks about
   on its own confirm and carries out itself (`account.cancelPlan`; Keep my plan is
@@ -178,8 +178,8 @@ user only walked past.
   `Skeleton`, never a spinner or a zero). The frame stretches each child to the page's width
   except screen-reader-only ones (`sr-only`), which keep their 1px: stretched, one stands past the
   right edge and scrolls the window sideways (`tests/renderer/status-line-width.test.tsx`). A page that asks keeps its ask in `app/page-ask/`: its
-  words and what it shows in `page-asks.ts` (pure, tested on their own; no fixed suggestions,
-  .scratch/atlas-suggestions/spec.md), what Atlas suggests asking there in `useSuggestedAsks`
+  words and what it shows in `page-asks.ts` (pure, tested on their own; no fixed suggestions),
+  what Atlas suggests asking there in `useSuggestedAsks`
   (the sources' `suggestAsks`, `page.suggest` from the page's lines and, on a page that is one
   thing, its `subject`: the meeting page, a Rolodex page and a document name theirs by id, a list
   none; asked again on each visit, as the engine keeps its answer while its facts stand; a

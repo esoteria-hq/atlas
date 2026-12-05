@@ -41,11 +41,11 @@ transcript longer than the 120,000 characters sent is said to be cut short. A ri
 basis: said|inferred, quote}`: `said` only when its quote is in the transcript, else it is kept
 as Atlas's own reading (`inferred`, no quote). A promise is the user's (`whose: "user"`),
 theirs or unclear, with its `condition` or hedge as said. The same reading returns up to two
-`moments` to find in the transcript (.scratch/atlas-suggestions/spec.md), each kept only when its
+`moments` to find in the transcript, each kept only when its
 quote is there. It writes no suggestions: written once, without the user and before any promise
 is done, they outlived their facts (`write_up_parts.asks` holds the old ones, read by no code);
 the meeting's page, once its write-up is read (the desktop's `read` on the record), asks
-`page.suggest` like every other page (.scratch/personal-suggestions/spec.md, decision 5).
+`page.suggest` like every other page.
 `page.suggest` (`atlas.api.page_suggestions`): the page's
 kind, title, lines and optional `subject` (a meeting, a Rolodex page or a document, by id); code
 reads the page's ground first (`atlas.api.page_grounds`: the user, with memory lines as their
@@ -121,8 +121,8 @@ A list page (a `page.suggest` with no `subject`: Calendar, Documents, What Atlas
 Connectors) asks the model at most every 30 minutes (`LIST_ASKS_EVERY`): in between, a list of the
 same kind and title is answered from what was last kept for it, whatever its lines have become.
 
-The day's starters (`starters.today`, `atlas.api.day_starters`, .scratch/personal-suggestions/
-spec.md decision 6): what an empty new chat offers, up to two `from_day` (`{icon, words, line}`)
+The day's starters (`starters.today`, `atlas.api.day_starters`):
+what an empty new chat offers, up to two `from_day` (`{icon, words, line}`)
 and up to four `to_try` (`{icon, label, starts}`), with `written` (Atlas wrote starters for this
 day and for who the user is; an empty list then means nothing earned one), `preparing` (a call
 goes now) and `again_in` (the seconds until a call owed may begin, while what is kept doesn't fit

@@ -42,7 +42,7 @@ Approvals cards/notifications; failures, questions and deliverables remain visib
 ## Reusing completed chat work
 
 See `docs/specs/2026-10-11-chat-task-to-routine.md` (its recipes are gone: a routine is four
-fields, `.scratch/routines-rework/issues/04-routine-is-four-fields.md`). Root chat has a bounded
+fields). Root chat has a bounded
 `ReadRoutineSource` read of completed root tasks in that chat; ambiguous reads return candidates for
 clarification. Recorded source choices, results and retained-file previews are historical
 evidence, never inputs: what to gather fresh each run and how to present it go into the routine's
@@ -60,8 +60,8 @@ Markdown is retained for document readers, meeting context and notification dest
 
 ## Automatic routines (2026-10-13)
 
-See `docs/adr/2026-10-13-atlas-schedules-routines-from-any-work.md` and
-`.scratch/atlas-self-scheduling/spec.md`. Goal-bounded future work is saved through the shared
+See `docs/adr/2026-10-13-atlas-schedules-routines-from-any-work.md`.
+Goal-bounded future work is saved through the shared
 engine tool port by `UpdateRoutine` with a `goal`, from chat, Compose, a card's discussion,
 routines, events, proactive work and narrowed subagents alike
 (`docs/adr/2026-10-29-routines-save-without-a-yes.md`). The gate before acting and ownership
@@ -79,7 +79,7 @@ run added or changed) is tied to it (`open_item_routines`). Resolving the item s
 routines through the Stop path, records the resolution on each tie and names them in the result;
 a routine the user made or turned into their own goal by a material edit is never stopped that
 way, nor one still serving another open item. A tied routine's own run that resolves the item ends
-the routine and finishes (`.scratch/proactive-rounds/issues/05-closing-an-item-stops-its-routines.md`).
+the routine and finishes.
 
 Occurrence identities persist privately at admission. A run says itself whether it is quiet
 (the structured UpdateRoutineProgress outcome; an Open item's check starts quiet), from what its

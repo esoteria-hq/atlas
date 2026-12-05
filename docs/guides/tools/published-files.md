@@ -127,8 +127,8 @@ Google Drive (a resumable upload) or OneDrive (`Atlas/`, renamed rather than rep
 `connections.files.save`; no reconnect is needed, as both sign-ins already allow writing.
 
 A spreadsheet, document or deck Atlas makes is also a Drive file, the user's own file in the Atlas
-folder of their drive (`docs/adr/2026-10-21-office-files-live-in-the-reps-drive.md`,
-`.scratch/drive-files/spec.md`). The chat prompt (`DRIVE_FILES`) and the xlsx, docx and pptx
+folder of their drive (`docs/adr/2026-10-21-office-files-live-in-the-reps-drive.md`).
+The chat prompt (`DRIVE_FILES`) and the xlsx, docx and pptx
 skills say so once, with no rules of their own: the answer names where it went and a follow-up
 edits that same file, the tool result carrying the specifics. The step that publishes a file places it, in one place both ways
 reach: `drive_files.place_published`, called by `WriteDocument` after the

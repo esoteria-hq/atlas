@@ -3,7 +3,7 @@
 What `document.list`, `document.get` and `document.read` serve, and how each kind of document is read. Moved from `atlas/AGENTS.md`. A code path in it that doesn't start at the repo root (`store/vault.py`, `api/rounds.py`) is under `atlas/`.
 
 `document.list`, `document.get` and `document.read` (`api/brief_handlers.py`) serve everything
-Atlas wrote for the user (`.scratch/documents/spec.md`), assembled in `api/written_documents.py`:
+Atlas wrote for the user, assembled in `api/written_documents.py`:
 brief editions, the PDF, Office, Markdown, text and web-page files Atlas made in the user's chats
 (`store/published_files.made_in_chats`, chats as `sessions.REPS_CHAT` defines them, never Compose,
 a page's ask or a brief's session), and the same kinds of file their routines' runs made
@@ -35,7 +35,7 @@ note not at all), never search hits, ids, paths or the model's words. A brief re
 with its page tools (`brief_execution.SOURCE_TOOLS`: a skill's `crm` and `wiki` both name them),
 and a body that cites a page or source note by its path is kept with the page's name instead
 (`store/briefs.py`).
-Every document reads as one card (.scratch/home-today-output/issues/04): its `title` is a real
+Every document reads as one card: its `title` is a real
 heading and its `preview` the line under it. A brief's title drops the kind its card's top line
 says (`Post-meeting brief: Globex renewal call` lists as `Globex renewal call`; the stored title is
 kept, and one that is only its kind stays for the card to head by its day). A morning brief is

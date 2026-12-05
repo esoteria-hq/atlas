@@ -5,8 +5,7 @@ Shape rules before a send, a tool that ends the run, saving before acting, waits
 Browser guidance prefers numbered page elements; visual-only controls use LocatePageTarget and
 ClickPoint or DragPoint. Complete bounded paths are checked as one action;
 partial/lost outcomes require reconciliation. Pixel observations go through the existing transient vision side call,
-and requested scope sees their words beside live target/form evidence. See
-`.scratch/browser-pixel-fallback/spec.md`.
+and requested scope sees their words beside live target/form evidence.
 
 - **Shape rules before every send** (`messages.well_formed`). Every tool call gets exactly one
   result, right after it: a call a crash left unanswered is sent with a "No result" error, a

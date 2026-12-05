@@ -34,8 +34,8 @@ UUID/provider idempotency key. It takes `by` (`pressed`, the default, or `spoken
 sends it however many guests (the user's click on the form that lists every guest); a spoken one
 the floor holds (`floor.clear_of_floor`: more than ten guests) sends nothing and answers with its
 pending `calendar.change` `card` in a hidden session instead, one per request id
-(`invite_cards.py`, published as approval.request; decision 2026-11-03,
-`.scratch/verification-2026-11-03/issues/16-big-sends-card.md`). `meeting.get` refreshes the provider invite and reads its latest recording, falling back to
+(`invite_cards.py`, published as approval.request).
+`meeting.get` refreshes the provider invite and reads its latest recording, falling back to
 the retained snapshot when the invite is deleted or unavailable; its recording carries the newest
 write-up in parts (`write_up`: summary, decisions, risks, unbacked lines and this meeting's
 promises only), null until the write-up is written and read (see Brief workflows).
@@ -67,7 +67,7 @@ Left out person or a bare address; then `voice:`'s `keyterms` and the user's con
 names; then the attendees' colleagues, the Rolodex's other people at their companies, last in
 touch first, since a name said that isn't listed can be heard as one that is. At most 12 go
 (`meeting_stt.MOST_MEETING_KEYTERMS`): on a 34-minute call Nova-3 dropped minutes of speech with
-26 or more (ESO-218). Names that can't be read (an unreadable Rolodex or config.yaml) leave the
+26 or more. Names that can't be read (an unreadable Rolodex or config.yaml) leave the
 recording heard without them. Each recording's request to Deepgram leaves one engine log line as
 it ends, however it ends (`integrations.deepgram.log_listened`, INFO, or WARNING when it failed or
 was cancelled): `Deepgram meeting <recording id>`, the seconds Deepgram measured, the bytes sent,

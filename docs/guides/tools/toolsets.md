@@ -32,7 +32,7 @@ Namespaces, GetDynamicTools and CallDynamicTool, the tools sent with every reque
   SetStatus, UpdateMemory, RecallMemory, UpdateRoutine, Shell, Read, Skill, Screenshot, Task,
   SearchRolodex, ReadRolodexFile, UpdateRolodex, UpdateOpenItems, SearchEmailThreads,
   ReadEmailThread, ListCalendarEvents, DraftExternalMessage, WebSearch, WebFetch;
-  `.scratch/atlas-harness-v2/spec.md`, Tools; and `discovery.NEWS_TOOLS`, whose stories show as
+  and `discovery.NEWS_TOOLS`, whose stories show as
   headline cards only when the chat calls them itself: SearchHackerNews and ListHackerNewsStories
   while Hacker News is switched on, SearchReddit and ListSubredditPosts while Reddit is connected
   when the chat is pinned (`registry.unserved_sent`; else they stay in the catalog), and ReadFeed; docs/adr/2026-11-07-a-chat-sends-its-news-tools.md); its prompt's `<dynamic_tool_catalog>` names the rest, with a line
@@ -53,8 +53,7 @@ Namespaces, GetDynamicTools and CallDynamicTool, the tools sent with every reque
   routine's `UpdateRoutine`, `UpdateRoutineProgress`, `PublishResultCard`; a
   proactive run's `UpdateOpenItems`, `UpdateRoutineProgress`, `PublishResultCard`; a
   round's `UpdateOpenItems`, `UpdateStandingChecks`, `WriteRoundNote` and `StartWakeUp`; a card discussion's `AskUserQuestion`, `UpdateOpenItems`, `PublishResultCard` (a brief's card's discussion adds
-  `UpdateBriefNotes`, `UpdateSkill`); a brief's `SetBriefCategory`; a Rolodex reading's whole toolset
-  (`.scratch/instructions-rewrite/design/part1.json`, `tools.pinned`). Everything
+  `UpdateBriefNotes`, `UpdateSkill`); a brief's `SetBriefCategory`; a Rolodex reading's whole toolset. Everything
   else in the toolset stays discoverable behind `GetDynamicTools` and `CallDynamicTool`, and a
   narrowed run
   (`narrow_tools`) keeps whichever of its defined tools remain allowed. The two ask tools' names
@@ -101,7 +100,7 @@ Namespaces, GetDynamicTools and CallDynamicTool, the tools sent with every reque
 
 - **A run's kind decides its tools and its properties** (`store.run_kind`: `RunKind`, one row of
   `KINDS`, resolved from what its task stores by `kind_of`, read as `context.run.kind` and
-  `Run.root_kind`; .scratch/run-kinds/spec.md). A row names the toolset its tasks store and what
+  `Run.root_kind`). A row names the toolset its tasks store and what
   every run of it is: sealed, the user's own conversation or their chat itself, never asks,
   drives the screen, talks through SendToUser, brings cards, a Round, a Subagent's or a
   background run's and of which type. The offered toolsets (`offered_toolsets.OfferedToolsets`)

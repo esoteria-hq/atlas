@@ -8,7 +8,7 @@ right to insert there; the helper checks the captured app, window, tab and focus
 Cancelled context reads cannot submit a task. Pending Dictate/Compose delivery rechecks the take
 identity before starting another insertion, paste or clipboard effect.
 
-Compose (`.scratch/compose/spec.md`): `src/main/compose/shortcut.ts` holds the key from other apps
+Compose: `src/main/compose/shortcut.ts` holds the key from other apps
 (`globalShortcut`; each press a tap of it when the helper's tap isn't armed),
 `compose/controller.ts` runs a press: `capture` the front window beside listening (with
 `compose/never-look.ts`'s `composeBlocked`: the contract's canonical `CAPTURE_BLOCKLIST` of
@@ -101,7 +101,7 @@ rail and ⌘K name it) and Needs you's old name, Approvals, on every screen but 
 (`app/shell/shell-phrases.ts`). Only a page's name opens a page: a question ("what did you do
 today?", "what needs me?") is asked like any other words, and a printed one (Home's door line and Needs you's empty screen: the first of the day's starters,
 `api/starters.ts` `useDayAsk`, else "What did you do today?") asks in a new chat clicked or said
-(`useAskPhrase`, ESO-159). A page's own phrase
+(`useAskPhrase`). A page's own phrase
 with the same words comes first, and a page's name also matches after a way of going there
 ("open", "go to", "show me", "take me to", then "the" or "my", and "page" after; `store/say.ts`
 `GOING`). A card's own phrases (`SayHint` `card`) keep the lit-card path below. Two things
@@ -201,7 +201,7 @@ always hides. On a verify run `capsule state`'s `press` times the bead from the 
 are routed (`Helper.keyTime`); a verify run's own bead counts from main's call (`fromKey` false).
 A click on the sheet or the bar leaves the app the user was in at the front, keyboard and all. On
 a Mac, Electron's panel window lets that click make Atlas the active app at mouse-up, telling main
-nothing (`.scratch/capsule-click-activates-atlas/`), so the page reports the button going down and
+nothing, so the page reports the button going down and
 up (`pointer-down`, `pointer-up`) and main gives the front back (`main/capsule-front.ts`): it reads
 the front app at the press and, for about 600 ms after the release, gives it back (the helper's
 `activate`) once Atlas became the active app with none of its windows focused. A key that takes the

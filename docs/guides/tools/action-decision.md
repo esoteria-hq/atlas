@@ -35,8 +35,8 @@ login saved in the Vault by its fill references (`FillVaultLogin`; the model nev
 on a website the login isn't saved for, the user's click allows it first), else ask for the values in a Secure Form (`RequestUserForm`; they go straight into the page),
 else give the user Take over and resume only after explicit Hand back; keep credentials private.
 
-Current task/approval/computer behavior is defined by `docs/specs/2026-10-10-atlas-task-runtime.md`
-and `.scratch/cloud-computer-reliability/spec.md`. The controlling action policy is
+Current task/approval/computer behavior is defined by `docs/specs/2026-10-10-atlas-task-runtime.md`.
+The controlling action policy is
 `docs/specs/2026-10-15-requested-work-autonomy.md`: supported requested reversible edits run
 within checked scope, as do permitted research/navigation and private preparation. Other
 effects follow the user's Auto Review rules, the account's permission level
@@ -86,8 +86,7 @@ routine results/questions on Approvals.
   `stacked_sales.decide`, `any_product`'s direct edits, `apps_api`'s record names, `custom_mcp`'s
   card and `tool_effects.held_for_review`,
   which holds a tool whose effect depends on what it does (`review="mixed"`) on its card. Reads never
-  ask. There is no `review_first` and no review group (retired,
-  `.scratch/approvals-auto-review/issues/08`): a user who asks to see an edit first is shown it in
+  ask. There is no `review_first` and no review group (retired): a user who asks to see an edit first is shown it in
   the reply. Outbound communication, launches and enrollment retain their specific action cards in the
   parent; no Stacked execution exception sends them. Subagents are not offered `AskUserQuestion`
   (`docs/adr/2026-10-14-subagents-report-to-the-agent-that-assigned-them.md`) or `RequestTakeOver`:

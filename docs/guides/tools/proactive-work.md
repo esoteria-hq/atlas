@@ -52,7 +52,7 @@ Stacked execution
 (`docs/adr/2026-10-14-proactive-work-brings-cards-before-external-action.md`).
 
 A card of Atlas's own work (`execution_cards.atlas_initiated`, a saved routine's run aside) belongs
-to the Open item it is about (`.scratch/proactive-rounds/spec.md`, Cards belong to Open items): the
+to the Open item it is about: the
 first open item its work adds or writes with `UpdateOpenItems` claims a card that has none
 (`execution_cards.claim`, from `api/open_items_control._invoke`; a later write to another item
 leaves it, and the user's own work claims nothing), so a card waiting on a draft is its item's
@@ -100,7 +100,7 @@ Done when closes the item, a go-ahead in that news ending it rather than asking 
 follows (a kickoff, an invoice, a thank-you) gets an item only once a message names that step with
 a promise or a date: live, a Wake-up kept an accepted quote's item open to save its own thank-you
 draft, another opened "kickoff and invoicing owed" nobody asked for, and a third read the buyer's
-"Proceed" as an ask for a kickoff (ESO-281, runs `2026-11-25-15-21-00-1366966`,
+"Proceed" as an ask for a kickoff (runs `2026-11-25-15-21-00-1366966`,
 `2026-11-25-15-40-41-1498351` and `2026-11-25-15-58-57-1662903`).
 `PublishFirstDiscovery` publishes through
 `proactive_result.publish`, never joining.

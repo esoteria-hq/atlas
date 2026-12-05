@@ -15,8 +15,8 @@ module's, page's or component's name, finds its topic.
   could-not-start window, window guards.
 - `docs/guides/desktop/website.md`: the main window in the user's browser.
 - `docs/guides/desktop/menu-bar.md`: the tray's menu, the Mac's menu bar and Dock menu.
-- `docs/guides/desktop/main-window.md`: the main window as its spec sets it out
-  (`.scratch/main-window/spec.md`): the keyboard, the look and its components, the shell (rail,
+- `docs/guides/desktop/main-window.md`: the main window:
+  the keyboard, the look and its components, the shell (rail,
   ⌘K, toasts), work sections and Make, reaching Atlas, the page frame and page asks, and what Atlas
   keeps for itself.
 - `docs/guides/desktop/onboarding.md`: onboarding, its permissions, Let Atlas back in, and a Mac's

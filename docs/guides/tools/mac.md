@@ -125,8 +125,8 @@ Apps on the user's Mac, asked of it as a tool runs, and files anywhere on it. Mo
   asking is on (`action_decision.sends`), and a block brings the card back.
 
 - `mac_files.py`: files anywhere on the user's Mac, at the user's request
-  (`docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md`,
-  `.scratch/mac-files/spec.md`), asked of the Mac over `mac_files` as the tool runs:
+  (`docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md`),
+  asked of the Mac over `mac_files` as the tool runs:
   `SearchComputerFiles` (Spotlight: every word of `words` in a file's contents or name and/or of
   `name` in its name, narrowed by `kind`, `folder`, `after`/`before` in the user's timezone, sent
   as Unix seconds; newest first, 20, at most 50; by names only, said so, where Spotlight can't
