@@ -3,6 +3,7 @@ runs them there: a download that fails or doesn't match its pinned SHA-256 runs 
 no download behind and ends with a failing status, so `&&` after it and a script calling it stop
 (docs/adr/2026-12-05-a-plan-for-atlas-on-another-computer-is-set-up-there.md)."""
 
+import functools
 import hashlib
 import http.server
 import io
@@ -149,16 +150,13 @@ def test_a_vendors_installer_runs_at_the_pinned_version_and_its_failure_fails_th
 @pytest.fixture
 def web(other: Computer) -> Iterator[str]:
     """`other.served` over HTTP, as PowerShell's Invoke-WebRequest fetches it."""
-    served = str(other.served)
 
     class Quiet(http.server.SimpleHTTPRequestHandler):
-        def __init__(self, *args, **kwargs) -> None:  # type: ignore[no-untyped-def]
-            super().__init__(*args, directory=served, **kwargs)
-
         def log_message(self, format: str, *args: object) -> None:
             pass
 
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Quiet)
+    handler = functools.partial(Quiet, directory=str(other.served))
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     yield f"http://127.0.0.1:{server.server_address[1]}"
