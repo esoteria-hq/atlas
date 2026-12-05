@@ -59,6 +59,14 @@ describe("Settings › Where Atlas runs", () => {
     expect(screen.queryByRole("button", { name: "Use this Mac" })).toBeNull();
   });
 
+  it("on Esoteria's server, offers no code box, since switching would drop its sign-in", async () => {
+    await openWhere({ on: "esoteria", address: "https://atlas.esoteria.ai" });
+
+    expect(section("Atlas runs on")).toHaveTextContent("Esoteria's server");
+    expect(screen.queryByRole("region", { name: "Connect to another computer" })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "Paste the connect code" })).toBeNull();
+  });
+
   it("says This computer on Linux", async () => {
     await openWhere({ on: "this-computer", address: "http://127.0.0.1:8700" }, undefined, "linux");
 

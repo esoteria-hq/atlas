@@ -59,16 +59,19 @@ export function WhereAtlasRunsTab() {
             </ul>
             <p className={NOTE}>Your chats, what Atlas knows and your connections live there.</p>
           </Group>
-          <Group title="Connect to another computer">
-            <div className={`${CARD} flex flex-col gap-3 px-5 py-4`} data-ui-anchor="connect">
-              <p className="m-0 text-faint text-ink-3">
-                A Mac mini, Linux box or server on your network or Tailscale. On it, run atlas
-                connect and paste the code here.
-              </p>
-              <ConnectByCode />
-            </div>
-            <p className={NOTE}>Switching never moves or deletes anything on either computer.</p>
-          </Group>
+          {/* Switching from Esoteria's server would drop its sign-in, which isn't set aside. */}
+          {place.on !== "esoteria" && (
+            <Group title="Connect to another computer">
+              <div className={`${CARD} flex flex-col gap-3 px-5 py-4`} data-ui-anchor="connect">
+                <p className="m-0 text-faint text-ink-3">
+                  A Mac mini, Linux box or server on your network or Tailscale. On it, run atlas
+                  connect and paste the code here.
+                </p>
+                <ConnectByCode />
+              </div>
+              <p className={NOTE}>Switching never moves or deletes anything on either computer.</p>
+            </Group>
+          )}
           {place.on === "another-computer" && (
             <UseThisComputer computer={computer} setUpHere={place.thisComputerToo} />
           )}
