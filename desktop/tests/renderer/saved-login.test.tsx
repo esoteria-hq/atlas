@@ -3,7 +3,7 @@
 // Failed), with no keys. A Vault login on a website it isn't saved for asks first, a small card
 // with the lookalike warning under it and Don't allow · Allow; once answered it shows the fill's
 // row, or shrinks to its settled line.
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { SavedLoginRow } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
@@ -105,6 +105,21 @@ it("a new website asks first, with the lookalike warning under the card", async 
     "Allow",
   ]);
   expect(screen.getByText(WARNING)).toBeVisible();
+});
+
+it("a new website's Allow is a click only: no words are offered or taken for it", async () => {
+  const engine = new FakeEngine();
+  const { compose } = await filling(engine, ASKING);
+  const card = await screen.findByRole("region", {
+    name: "Also use your Acme login on login.acme-widgets.example?",
+  });
+  expect(card.querySelector("[data-card-say]")?.textContent ?? "").toBe("");
+
+  for (const words of ["Allow", "allow it", "yes", "Don't allow"])
+    await act(async () => void (await compose.say(words, { confirm: false })));
+
+  expect(engine.savedLogins.pressed).toEqual([]);
+  expect(within(card).getByRole("button", { name: "Allow" })).toBeEnabled();
 });
 
 it("Allow fills it there and the card becomes the fill's row; the chat carries on", async () => {
