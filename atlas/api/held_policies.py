@@ -74,14 +74,14 @@ class KindPolicy:
 
 
 def computer_of(card: Card) -> str | None:
-    """The device a held RunMacCommand call targets, or a held coding job on the user's Mac
+    """The device a held RunComputerCommand call targets, or a held coding job on the user's Mac
     (`CodingAgent`, one card for the whole job), if the card holds one."""
     device = card.payload.get("device_id")
     tool = card.payload.get("tool")
     if (
         card.kind == "tool.action"
         and isinstance(tool, str)
-        and current_name(tool) in ("RunMacCommand", "CodingAgent")
+        and current_name(tool) in ("RunComputerCommand", "CodingAgent")
     ):
         return device if isinstance(device, str) else None
     return None

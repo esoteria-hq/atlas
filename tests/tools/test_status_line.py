@@ -68,8 +68,8 @@ def test_work_on_the_users_mac_names_the_mac_and_commands_name_no_computer() -> 
     assert phrases_of("ListMacApps") == phrases_of("MacReadNotes") == ("is working on your Mac",)
     # Commands run on a Mac or a Windows PC alike.
     assert (
-        phrases_of("RunMacCommand")
-        == phrases_of("CheckMacCommand")
+        phrases_of("RunComputerCommand")
+        == phrases_of("CheckComputerCommand")
         == ("is running a few commands",)
     )
 
@@ -108,7 +108,8 @@ def test_a_step_in_an_app_on_the_users_mac_says_mac() -> None:
     assert step_words("ListMacApps", {}).doing == "Checking the apps open on your Mac"
     assert step_words("CheckMacAppPermissions", {}).doing == "Checking what your Mac lets Atlas do"
     assert (
-        step_words("RunMacCommand", {"command": "ls"}).doing == "Running a command on your computer"
+        step_words("RunComputerCommand", {"command": "ls"}).doing
+        == "Running a command on your computer"
     )
 
 

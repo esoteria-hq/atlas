@@ -122,7 +122,7 @@
   as a job (`job_id`, `running`); `commands.check {job_id, seconds, pattern}` waits for a job's
   pattern or its end, `commands.stop {job_id}` stops it (`not_found` for a job the computer
   doesn't have). Each computer's Execution setting is `mac_execution.list` / `mac_execution.set`
-  (`mac_execution_handlers.py`, `store/mac_execution.py`); a `mac_shell` card carries
+  (`mac_execution_handlers.py`, `store/mac_execution.py`); a `RunComputerCommand` card carries
   `never_allow`, and the `never` decision (a click only) sets that computer to Never allow and
   dismisses it, as its Always allow sets Always allow
   (`docs/adr/2026-11-02-atlas-runs-commands-that-change-the-users-computer.md`).

@@ -34,13 +34,13 @@ def test_shell_on_linux_is_refused_as_only_a_macs(
     assert "tile" not in called["error"]
 
 
-def test_shell_on_windows_points_to_run_mac_command(
+def test_shell_on_windows_points_to_run_computer_command(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
     with mac_on_the_line(client, device_id="pc-1", name="PC", platform="windows"):
         called = run_tool(fake_openai, rpc, "Shell", {"command": "dir", "machineId": "pc-1"}).result
 
-    assert "RunMacCommand" in called["error"]
+    assert "RunComputerCommand" in called["error"]
 
 
 def test_shell_on_a_mac_with_commands_off_says_where_to_switch_it_on(
@@ -78,12 +78,12 @@ def test_shell_with_no_cloud_computer_beside_a_mac_running_commands_points_to_it
     assert "To run a command on the user's Mac instead" in called["error"]
 
 
-def test_shell_with_no_cloud_computer_beside_a_pc_running_commands_points_to_run_mac_command(
+def test_shell_with_no_cloud_computer_beside_a_pc_running_commands_points_to_run_computer_command(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
     files_computer.engine_reads_on("windows")
     with mac_on_the_line(client, "mac_commands", device_id="pc-1", name="PC", platform="windows"):
         called = run_tool(fake_openai, rpc, "Shell", {"command": "dir"}).result
 
-    assert "RunMacCommand" in called["error"]
+    assert "RunComputerCommand" in called["error"]
     assert "runs none on the user's own computers" not in called["error"]

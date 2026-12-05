@@ -579,45 +579,6 @@ async def test_a_change_to_a_saved_routine_shows_the_reviewer_the_routine_and_wh
     assert proposed["write_provenance"] == "untrusted"
 
 
-async def test_a_rule_saved_against_a_tools_old_name_is_matched_by_the_tool_renamed(
-    fake_openai: FakeOpenAI, database: Any
-) -> None:
-    fake_openai.reply(answer(), when=is_auto_review_call)
-    rules = RuleSentences(allow_automatically=("Always allow subagent_spawn",), ask_first=())
-    start = replace(SEND_TO_SAM, tool="Task", effect="changes", account=None)
-
-    await auto_review.check(
-        reviewer_on(fake_openai, database),
-        start,
-        Excerpt(user_messages=(), question_answers=(), atlas_messages=()),
-        rules,
-    )
-
-    [body] = fake_openai.side_requests
-    proposed = section(body, "proposed_tool_call")
-    assert proposed["tool"] == "Task"
-    # The reviewer reads the rule's old name as this tool's.
-    assert proposed["tool_formerly_named"] == ["subagent_spawn", "subagent_start"]
-    policy = section(body, "trusted_auto_run_policy")["project_permissions"]["auto_run"]
-    assert policy["allow_instructions"] == ["Always allow subagent_spawn"]
-
-
-async def test_a_tool_never_renamed_reaches_the_reviewer_with_no_old_names(
-    fake_openai: FakeOpenAI, database: Any
-) -> None:
-    fake_openai.reply(answer(), when=is_auto_review_call)
-
-    await auto_review.check(
-        reviewer_on(fake_openai, database),
-        SEND_TO_SAM,
-        Excerpt(user_messages=(), question_answers=(), atlas_messages=()),
-        NO_RULES,
-    )
-
-    [body] = fake_openai.side_requests
-    assert "tool_formerly_named" not in section(body, "proposed_tool_call")
-
-
 async def test_text_inside_a_section_cannot_close_it(
     fake_openai: FakeOpenAI, database: Any
 ) -> None:

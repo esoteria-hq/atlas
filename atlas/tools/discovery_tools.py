@@ -623,12 +623,12 @@ _TASK_WORDS = {
     "ReadLinkedInCompany": "company page",
     "FindApolloProspects": "prospects leads list find people titles",
     "SearchComputerFiles": "file files finder laptop computer mac",
-    "RunMacCommand": (
+    "RunComputerCommand": (
         "install build test run script npm brew pip project fix change files rename terminal"
         " shell command computer laptop mac windows powershell repository commit"
     ),
-    "CheckMacCommand": "running job background dev server build log output",
-    "StopMacCommand": "stop running job background server",
+    "CheckComputerCommand": "running job background dev server build log output",
+    "StopComputerCommand": "stop running job background server",
     "MacReadNotes": "apple notes note",
     "UpdateMemory": "remember preference forget",
     "RecallMemory": "remember recall earlier said why archived",

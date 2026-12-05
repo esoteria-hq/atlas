@@ -36,9 +36,9 @@ OLD_TOOL_NAMES: Mapping[str, str] = {
     "feed_read": "ReadFeed",
     "terminal": "Shell",
     "mac_command_run": "Shell",
-    "mac_shell": "RunMacCommand",
-    "mac_shell_check": "CheckMacCommand",
-    "mac_shell_stop": "StopMacCommand",
+    "mac_shell": "RunComputerCommand",
+    "mac_shell_check": "CheckComputerCommand",
+    "mac_shell_stop": "StopComputerCommand",
     "browser_run_code": "RunBrowserCode",
     "browser_fill_form": "FillBrowserForm",
     "request_secret": "RequestSecret",
@@ -359,6 +359,10 @@ OLD_TOOL_NAMES: Mapping[str, str] = {
     "SearchMacFiles": "SearchComputerFiles",
     "ListMacFolder": "ListComputerFolder",
     "ListChangedMacDocuments": "ListChangedComputerDocuments",
+    # The Commands tools before they ran commands on a Windows PC too.
+    "RunMacCommand": "RunComputerCommand",
+    "CheckMacCommand": "CheckComputerCommand",
+    "StopMacCommand": "StopComputerCommand",
 }
 
 # The namespace each tool was in before it moved, which a call through CallDynamicTool may still
@@ -369,6 +373,9 @@ OLD_NAMESPACES: Mapping[str, str] = {
     "ListChangedComputerDocuments": "mac",
     "ListMachines": "mac",
     "FetchConnectedActivity": "mac",
+    "RunComputerCommand": "mac",
+    "CheckComputerCommand": "mac",
+    "StopComputerCommand": "mac",
 }
 
 # The tools that name one of the user's computers by `machineId` (from ListMachines), which they

@@ -305,9 +305,9 @@ _USER_COMPUTER_CHANGES = frozenset(
         "OpenMacFile",
         "EditMacFiles",
         "CopyFromCloudComputer",
-        "RunMacCommand",
-        "CheckMacCommand",
-        "StopMacCommand",
+        "RunComputerCommand",
+        "CheckComputerCommand",
+        "StopComputerCommand",
         "DraftMacMail",
     }
 )

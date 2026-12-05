@@ -60,7 +60,7 @@ def test_asking_every_time_shows_the_commands_card_and_allow_once_runs_it(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
     with mac_on_the_line(client, "mac_commands") as mac:
-        start_run(fake_openai, rpc, "RunMacCommand", {"command": INSTALL, "cwd": "~/site"})
+        start_run(fake_openai, rpc, "RunComputerCommand", {"command": INSTALL, "cwd": "~/site"})
         rpc.events_until_complete()
         card = waiting_card(rpc)
         rpc.call("approval.decide", {"approval_id": card["id"], "decision": "approve"})
@@ -80,7 +80,7 @@ def test_asking_every_time_shows_the_commands_card_and_allow_once_runs_it(
         "cwd": "~/site",
     }
     assert (result["exit_code"], result["output"]) == (0, "added 1 package\n")
-    assert result["mac"] == "Rowan's MacBook Pro"
+    assert result["computer"] == "Rowan's MacBook Pro"
     assert mode(rpc) == "ask"
 
 
@@ -90,18 +90,49 @@ def test_a_commands_card_names_the_computer_it_goes_to(
 ) -> None:
     # Every card said "your Mac" while a Mac app was the user's, wherever the command went.
     with mac_on_the_line(client, "mac_commands", device_id="pc-1", platform=platform):
-        start_run(fake_openai, rpc, "RunMacCommand", {"command": INSTALL})
+        start_run(fake_openai, rpc, "RunComputerCommand", {"command": INSTALL})
         rpc.events_until_complete()
         card = waiting_card(rpc)
 
     assert card["heading"] == f"Allow Atlas to run a command on your {computer}?"
 
 
+def test_a_command_on_a_pc_comes_back_naming_the_pc_as_the_computer_never_a_mac(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with mac_on_the_line(
+        client, "mac_commands", device_id="pc-1", name="Rowan's PC", platform="windows"
+    ) as pc:
+        rpc.call("mac_execution.set", {"device_id": "pc-1", "mode": "always"})
+        start_run(fake_openai, rpc, "RunComputerCommand", {"command": "hostname"})
+        pc.answer(pc.next_ask(), ran("ROWAN-PC\r\n"))
+        rpc.events_until_complete()
+
+    said = tool_output(fake_openai)
+    assert said["computer"] == "Rowan's PC"
+    assert "mac" not in said
+
+
+def test_a_call_by_the_old_name_run_mac_command_still_runs_on_the_computer(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    # A past chat's call, or a model still using the name it was given, keeps working.
+    with mac_on_the_line(client, "mac_commands", device_id="pc-1", platform="windows") as pc:
+        rpc.call("mac_execution.set", {"device_id": "pc-1", "mode": "always"})
+        start_run(fake_openai, rpc, "RunMacCommand", {"command": "hostname"})
+        ask = pc.next_ask()
+        pc.answer(ask, ran("ROWAN-PC\r\n"))
+        rpc.events_until_complete()
+
+    assert (ask["method"], ask["params"]["command"]) == ("commands.shell", "hostname")
+    assert tool_output(fake_openai)["exit_code"] == 0
+
+
 def test_always_allow_on_the_card_runs_it_and_lets_later_commands_go_through_auto_review(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
     with mac_on_the_line(client, "mac_commands") as mac:
-        start_run(fake_openai, rpc, "RunMacCommand", {"command": INSTALL})
+        start_run(fake_openai, rpc, "RunComputerCommand", {"command": INSTALL})
         rpc.events_until_complete()
         card = waiting_card(rpc)
         rpc.call("approval.decide", {"approval_id": card["id"], "decision": "always_allow"})
@@ -109,7 +140,9 @@ def test_always_allow_on_the_card_runs_it_and_lets_later_commands_go_through_aut
         settled_result(rpc)
         assert mode(rpc) == "always"
 
-        fake_openai.reply(ToolCall("RunMacCommand", {"command": "git status"}, call_id="call-2"))
+        fake_openai.reply(
+            ToolCall("RunComputerCommand", {"command": "git status"}, call_id="call-2")
+        )
         fake_openai.reply("Done.")
         session = rpc.call("session.create")["session_id"]
         rpc.call("prompt.submit", {"session_id": session, "text": "What's changed in the repo?"})
@@ -127,7 +160,7 @@ def test_always_allowed_a_command_nobody_asked_for_still_gets_auto_reviews_card(
     with mac_on_the_line(client, "mac_commands"):
         rpc.call("mac_execution.set", {"device_id": "mac-1", "mode": "always"})
         review(fake_openai, blocked("Nobody asked to publish the package.", None))
-        start_run(fake_openai, rpc, "RunMacCommand", {"command": "npm publish"})
+        start_run(fake_openai, rpc, "RunComputerCommand", {"command": "npm publish"})
         rpc.events_until_complete()
 
     assert tool_output(fake_openai)["category"] == "auto_review_blocked"
@@ -140,10 +173,10 @@ def test_allow_once_on_a_blocked_command_runs_it_on_the_computer_it_was_blocked_
     publish = {"command": "npm publish"}
     with mac_on_the_line(client, "mac_commands") as mac:
         rpc.call("mac_execution.set", {"device_id": "mac-1", "mode": "always"})
-        fake_openai.reply(ToolCall("RunMacCommand", publish, call_id="call-1"))
+        fake_openai.reply(ToolCall("RunComputerCommand", publish, call_id="call-1"))
         review(fake_openai, blocked(reason, None))
         retry = {**publish, "request_approval": True, "block_reason": reason}
-        fake_openai.reply(ToolCall("RunMacCommand", retry, call_id="call-2"))
+        fake_openai.reply(ToolCall("RunComputerCommand", retry, call_id="call-2"))
         fake_openai.reply("It waits for you.")
         rpc.submit(rpc.call("session.create")["session_id"], "Publish the package")
         card = waiting_card(rpc)
@@ -165,7 +198,7 @@ def test_never_on_the_card_runs_nothing_and_never_allow_refuses_from_then_on(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
     with mac_on_the_line(client, "mac_commands") as mac:
-        start_run(fake_openai, rpc, "RunMacCommand", {"command": INSTALL})
+        start_run(fake_openai, rpc, "RunComputerCommand", {"command": INSTALL})
         rpc.events_until_complete()
         card = waiting_card(rpc)
         rpc.call("approval.decide", {"approval_id": card["id"], "decision": "never"})
@@ -179,7 +212,7 @@ def test_never_on_the_card_runs_nothing_and_never_allow_refuses_from_then_on(
             " Commands tile)."
         )
 
-        fake_openai.reply(ToolCall("RunMacCommand", {"command": INSTALL}, call_id="call-2"))
+        fake_openai.reply(ToolCall("RunComputerCommand", {"command": INSTALL}, call_id="call-2"))
         fake_openai.reply("Done.")
         rpc.submit(rpc.call("session.create")["session_id"], "Install prettier again")
         nothing_asked = mac.asks_nothing_for(0.3)
@@ -196,7 +229,7 @@ def test_the_floor_refuses_a_deleting_command_before_any_card_in_every_mode(
     with mac_on_the_line(client, "mac_commands") as mac:
         for each in ("ask", "always"):
             rpc.call("mac_execution.set", {"device_id": "mac-1", "mode": each})
-            start_run(fake_openai, rpc, "RunMacCommand", {"command": "rm -rf ~/Documents/old"})
+            start_run(fake_openai, rpc, "RunComputerCommand", {"command": "rm -rf ~/Documents/old"})
             rpc.events_until_complete()
             assert "deletes files for good" in tool_output(fake_openai)["error"]
         nothing_asked = mac.asks_nothing_for(0.3)
@@ -211,14 +244,17 @@ def test_an_in_place_substitution_reaches_the_mac_and_code_perl_would_run_is_ref
     with mac_on_the_line(client, "mac_commands") as mac:
         rpc.call("mac_execution.set", {"device_id": "mac-1", "mode": "always"})
         start_run(
-            fake_openai, rpc, "RunMacCommand", {"command": "perl -pe 's/(?{unlink \"f\"})//' a"}
+            fake_openai,
+            rpc,
+            "RunComputerCommand",
+            {"command": "perl -pe 's/(?{unlink \"f\"})//' a"},
         )
         rpc.events_until_complete()
         refused = tool_output(fake_openai)
         nothing_asked = mac.asks_nothing_for(0.3)
 
         edit = "cd ~/code/demo-billing && perl -pi -e 's/\\bbiling\\b/billing/g' README.md"
-        start_run(fake_openai, rpc, "RunMacCommand", {"command": edit})
+        start_run(fake_openai, rpc, "RunComputerCommand", {"command": edit})
         ask = mac.next_ask()
         mac.answer(ask, ran(""))
         rpc.events_until_complete()
@@ -235,12 +271,14 @@ def test_a_background_job_is_checked_until_its_pattern_shows_then_stopped(
     with mac_on_the_line(client, "mac_commands") as mac:
         rpc.call("mac_execution.set", {"device_id": "mac-1", "mode": "always"})
         fake_openai.reply(
-            ToolCall("RunMacCommand", {"command": "npm run dev", "background": True}, call_id="c1")
+            ToolCall(
+                "RunComputerCommand", {"command": "npm run dev", "background": True}, call_id="c1"
+            )
         )
         fake_openai.reply(
-            ToolCall("CheckMacCommand", {"job_id": "job-1", "pattern": "ready"}, call_id="c2")
+            ToolCall("CheckComputerCommand", {"job_id": "job-1", "pattern": "ready"}, call_id="c2")
         )
-        fake_openai.reply(ToolCall("StopMacCommand", {"job_id": "job-1"}, call_id="c3"))
+        fake_openai.reply(ToolCall("StopComputerCommand", {"job_id": "job-1"}, call_id="c3"))
         fake_openai.reply("Done.")
         session = rpc.call("session.create")["session_id"]
         rpc.call("prompt.submit", {"session_id": session, "text": "Start the dev server"})
@@ -262,7 +300,7 @@ def test_a_stop_the_mac_took_without_answering_may_or_may_not_have_happened(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
     with mac_on_the_line(client, "mac_commands") as mac:
-        start_run(fake_openai, rpc, "StopMacCommand", {"job_id": "job-1"})
+        start_run(fake_openai, rpc, "StopComputerCommand", {"job_id": "job-1"})
         assert mac.next_ask()["method"] == "commands.stop"
     rpc.events_until_complete()
 

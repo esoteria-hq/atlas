@@ -446,7 +446,7 @@ Everything on a Mac that Atlas can find, read, open in its app and change when t
 _Avoid_: Mac files, local files, the mirror
 
 **Commands**:
-The switch on a Device (`mac_commands`) that lets Atlas run commands there when the user asks: read-only ones on a Mac (`mac_command_run`), each sealed in a box macOS enforces, which can read anything but where passwords and sign-ins are kept and can't change, delete or send anything, reach the internet or drive another app, how Atlas reads what no connector reaches, like WhatsApp's chats; and commands that change the computer (`mac_shell`, on a Mac or Windows), run as the user under its Execution setting.
+The switch on a Device (`mac_commands`) that lets Atlas run commands there when the user asks: read-only ones on a Mac (`mac_command_run`), each sealed in a box macOS enforces, which can read anything but where passwords and sign-ins are kept and can't change, delete or send anything, reach the internet or drive another app, how Atlas reads what no connector reaches, like WhatsApp's chats; and commands that change the computer (`RunComputerCommand`, on a Mac or Windows), run as the user under its Execution setting.
 _Avoid_: shell, terminal (that is the cloud computer's), Mac commands, scripts
 
 **App map**:
@@ -454,7 +454,7 @@ Atlas's map of its own desktop app (`atlas/ui_map.json`): each place in the main
 _Avoid_: UI map, sitemap, help pages
 
 **Execution setting**:
-A computer's Execution ("Execution on this Mac", on Windows "Execution on this computer"), in the Commands drawer, the setting for commands that change it (`mac_shell`): Ask every time (the default: the command's card, whose Always allow and Never change the setting), Always allow (Auto Review checks each command) or Never allow. The code floor refuses a command that deletes for good or changes access in every mode.
+A computer's Execution ("Execution on this Mac", on Windows "Execution on this computer"), in the Commands drawer, the setting for commands that change it (`RunComputerCommand`): Ask every time (the default: the command's card, whose Always allow and Never change the setting), Always allow (Auto Review checks each command) or Never allow. The code floor refuses a command that deletes for good or changes access in every mode.
 _Avoid_: shell permission, local tool policy
 
 **Apps**:

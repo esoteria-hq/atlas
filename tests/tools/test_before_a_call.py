@@ -185,8 +185,8 @@ IN_A_JOBS_FOLDER = [
     ("Shell", {"command": f"ls -1 ~/Atlas/coding-jobs/{JOB}/", "machineId": "mac-1"}),
     # The transcript is open to the read tools alone: the cloud run's 3 refused Shell calls on it.
     ("Shell", {"command": f"tail -n 1 ~/coding-jobs/{JOB}.transcript.jsonl"}),
-    ("RunMacCommand", {"command": f"tail -n 1 ~/Atlas/coding-jobs/{JOB}/transcript.jsonl"}),
-    ("RunMacCommand", {"command": "npm test", "cwd": MAC_REPOSITORY}),
+    ("RunComputerCommand", {"command": f"tail -n 1 ~/Atlas/coding-jobs/{JOB}/transcript.jsonl"}),
+    ("RunComputerCommand", {"command": "npm test", "cwd": MAC_REPOSITORY}),
     ("ListComputerFolder", {"path": f"~/Atlas/coding-jobs/{JOB}", "machineId": "mac-1"}),
     ("ListComputerFolder", {"path": "~/Atlas/coding-jobs"}),
     (
