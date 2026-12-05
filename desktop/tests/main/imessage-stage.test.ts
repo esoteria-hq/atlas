@@ -16,6 +16,7 @@ import { join, sep } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { DeviceRefused } from "../../src/main/device/asks";
 import { atlasAttachments, safeName, textStager } from "../../src/main/imessage/stage";
+import { SYMLINKS_REFUSED } from "./symlinks";
 
 let home: string;
 let folder: string;
@@ -84,34 +85,40 @@ describe("staging a text's file", () => {
     expect(existsSync(join(home, "evil.sh"))).toBe(false);
   });
 
-  it("refuses a card that isn't one Atlas made, and a card folder that links out", async () => {
-    const outside = mkdtempSync(join(tmpdir(), "atlas-outside-"));
-    mkdirSync(folder, { recursive: true });
-    symlinkSync(outside, join(folder, "deadbeef00"));
-    const plain = { name: "a.txt", offset: 0, data: b64("x"), end: true };
+  it.skipIf(SYMLINKS_REFUSED)(
+    "refuses a card that isn't one Atlas made, and a card folder that links out",
+    async () => {
+      const outside = mkdtempSync(join(tmpdir(), "atlas-outside-"));
+      mkdirSync(folder, { recursive: true });
+      symlinkSync(outside, join(folder, "deadbeef00"));
+      const plain = { name: "a.txt", offset: 0, data: b64("x"), end: true };
 
-    await expect(stage()({ ...plain, card: "../x" })).rejects.toEqual(
-      new DeviceRefused("bad_request", "That isn't a card Atlas made."),
-    );
-    await expect(stage()({ ...plain, card: "deadbeef00" })).rejects.toEqual(
-      new DeviceRefused(
-        "bad_request",
-        "Atlas's folder in Messages' attachments isn't a plain folder, so nothing was put there.",
-      ),
-    );
-    expect(readdirSync(outside)).toEqual([]);
-  });
+      await expect(stage()({ ...plain, card: "../x" })).rejects.toEqual(
+        new DeviceRefused("bad_request", "That isn't a card Atlas made."),
+      );
+      await expect(stage()({ ...plain, card: "deadbeef00" })).rejects.toEqual(
+        new DeviceRefused(
+          "bad_request",
+          "Atlas's folder in Messages' attachments isn't a plain folder, so nothing was put there.",
+        ),
+      );
+      expect(readdirSync(outside)).toEqual([]);
+    },
+  );
 
-  it("never writes through a link left at its hidden partial's name", async () => {
-    const outside = join(mkdtempSync(join(tmpdir(), "atlas-outside-")), "target");
-    mkdirSync(join(folder, CARD), { recursive: true });
-    symlinkSync(outside, join(folder, CARD, ".a.txt.atlas-partial"));
+  it.skipIf(SYMLINKS_REFUSED)(
+    "never writes through a link left at its hidden partial's name",
+    async () => {
+      const outside = join(mkdtempSync(join(tmpdir(), "atlas-outside-")), "target");
+      mkdirSync(join(folder, CARD), { recursive: true });
+      symlinkSync(outside, join(folder, CARD, ".a.txt.atlas-partial"));
 
-    await stage()({ card: CARD, name: "a.txt", offset: 0, data: b64("x"), end: true });
+      await stage()({ card: CARD, name: "a.txt", offset: 0, data: b64("x"), end: true });
 
-    expect(existsSync(outside)).toBe(false);
-    expect(readFileSync(join(folder, CARD, "a.txt"), "utf8")).toBe("x");
-  });
+      expect(existsSync(outside)).toBe(false);
+      expect(readFileSync(join(folder, CARD, "a.txt"), "utf8")).toBe("x");
+    },
+  );
 
   // Windows keeps no one out of a folder by its mode.
   it.skipIf(process.platform === "win32")(

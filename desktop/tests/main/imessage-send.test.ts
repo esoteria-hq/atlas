@@ -15,6 +15,7 @@ import { localApps } from "../../src/main/device/local-apps";
 import { CONFIRM_MS, SEND_SCRIPTS, textSender } from "../../src/main/imessage/send";
 import type { ScriptRun } from "../../src/main/osascript";
 import { addAttachment, addRows, chatDbFixture, NOW, PRIYA } from "./chat-db-fixture";
+import { SYMLINKS_REFUSED } from "./symlinks";
 
 let path: string;
 let home: string;
@@ -338,24 +339,27 @@ describe("sending a text's files", () => {
     );
   });
 
-  it("a file outside Atlas's folder in Messages' attachments is refused before anything goes", async () => {
-    const elsewhere = join(home, "Desktop.pdf");
-    writeFileSync(elsewhere, "%PDF");
-    const linked = join(folder, "c0ffee42", "link.pdf");
-    symlinkSync(elsewhere, linked);
-    const { send, runs } = sender();
-    const refusal = new DeviceRefused(
-      "bad_request",
-      "Atlas sends a file in a text only once it is staged in its folder in Messages' attachments.",
-    );
-
-    for (const file of [elsewhere, linked, join(folder, "c0ffee42"), join(folder, "gone.pdf")]) {
-      await expect(send({ chat_id: "42", to: PRIYA, text: "Hi", files: [file] })).rejects.toEqual(
-        refusal,
+  it.skipIf(SYMLINKS_REFUSED)(
+    "a file outside Atlas's folder in Messages' attachments is refused before anything goes",
+    async () => {
+      const elsewhere = join(home, "Desktop.pdf");
+      writeFileSync(elsewhere, "%PDF");
+      const linked = join(folder, "c0ffee42", "link.pdf");
+      symlinkSync(elsewhere, linked);
+      const { send, runs } = sender();
+      const refusal = new DeviceRefused(
+        "bad_request",
+        "Atlas sends a file in a text only once it is staged in its folder in Messages' attachments.",
       );
-    }
-    expect(runs).toEqual([]);
-  });
+
+      for (const file of [elsewhere, linked, join(folder, "c0ffee42"), join(folder, "gone.pdf")]) {
+        await expect(send({ chat_id: "42", to: PRIYA, text: "Hi", files: [file] })).rejects.toEqual(
+          refusal,
+        );
+      }
+      expect(runs).toEqual([]);
+    },
+  );
 
   it("nothing to send is refused", async () => {
     const { send, runs } = sender();

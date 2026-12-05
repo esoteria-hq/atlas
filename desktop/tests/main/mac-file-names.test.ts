@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, symlinkSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { TestMac } from "./anywhere-mac";
 import { ON_WINDOWS } from "./posix-only";
+import { SYMLINKS_REFUSED } from "./symlinks";
 
 const SHOT = "Screenshot 2026-11-07 at 7.15.02 PM.png";
 const SHOT_TYPED = "Screenshot 2026-11-07 at 7.15.02 PM.png";
@@ -139,20 +140,23 @@ describe("a name that isn't there", () => {
     expect(refused.message).toContain('"Documents"');
   });
 
-  it("never names what is where passwords and sign-ins are kept, reached through a link", async () => {
-    const mac = new TestMac();
-    mac.put("~/.ssh/config", "hosts");
-    mkdirSync(mac.at("~/Work"));
-    symlinkSync(mac.at("~/.ssh"), mac.at("~/Work/keys"));
+  it.skipIf(SYMLINKS_REFUSED)(
+    "never names what is where passwords and sign-ins are kept, reached through a link",
+    async () => {
+      const mac = new TestMac();
+      mac.put("~/.ssh/config", "hosts");
+      mkdirSync(mac.at("~/Work"));
+      symlinkSync(mac.at("~/.ssh"), mac.at("~/Work/keys"));
 
-    const refused = await mac.refusal("files.read", {
-      path: "~/Work/keys/confg",
-      fingerprint: null,
-      offset: 0,
-    });
+      const refused = await mac.refusal("files.read", {
+        path: "~/Work/keys/confg",
+        fingerprint: null,
+        offset: 0,
+      });
 
-    expect(refused.message).not.toContain("config");
-  });
+      expect(refused.message).not.toContain("config");
+    },
+  );
 
   it.skipIf(ON_WINDOWS)(
     "never offers a link into where passwords are kept as a closest name",
