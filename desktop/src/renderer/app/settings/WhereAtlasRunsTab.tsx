@@ -14,7 +14,7 @@ import { useNavigator } from "../../store/nav";
 import type { AtlasPlace } from "../../../shared/where-atlas-runs";
 import { ConnectByCode } from "../where-atlas-runs";
 import { SettingsFrame } from "./SettingsPage";
-import { BOX, Group, NOTE, NotReady, Row, ROWS } from "./settings-parts";
+import { CARD, Group, NOTE, NotReady, Row, ROWS } from "./settings-parts";
 
 const PLACE = ["where-atlas-runs"] as const;
 
@@ -60,7 +60,7 @@ export function WhereAtlasRunsTab() {
             <p className={NOTE}>Your chats, what Atlas knows and your connections live there.</p>
           </Group>
           <Group title="Connect to another computer">
-            <div className={`${BOX} gap-3 px-5 py-4`} data-ui-anchor="connect">
+            <div className={`${CARD} flex flex-col gap-3 px-5 py-4`} data-ui-anchor="connect">
               <p className="m-0 text-faint text-ink-3">
                 A Mac mini, Linux box or server on your network or Tailscale. On it, run atlas
                 connect and paste the code here.
