@@ -36,7 +36,7 @@ export const PLAN_WORDS: Record<
   },
 };
 
-type RowAt = "done" | "now" | "later" | "failed";
+export type RowAt = "done" | "now" | "later" | "failed";
 
 export function PlanSetUp({
   name,
@@ -143,7 +143,8 @@ export function PlanSetUp({
   );
 }
 
-function Step({
+/** One step of setting a plan up, named by its title. */
+export function Step({
   at,
   title,
   says,
@@ -151,11 +152,12 @@ function Step({
 }: {
   at: RowAt;
   title: string;
-  says?: string;
+  says?: ReactNode;
   children?: ReactNode;
 }) {
   return (
     <li
+      aria-label={title}
       aria-current={at === "now" ? "step" : undefined}
       className="flex items-center gap-3 border-b border-hair-2 px-[18px] py-4 last:border-b-0"
     >

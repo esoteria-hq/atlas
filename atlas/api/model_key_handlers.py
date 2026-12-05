@@ -2,11 +2,13 @@
 key, read, checked with its provider and kept, or removed (`store.model_keys`,
 `harness.own_model`); and a subscription of the user's for their chats, chosen once their own
 Claude Code is checked signed in to a Claude plan (`harness.claude_subscription`) or their own
-Codex signed in with ChatGPT (`harness.codex_subscription`), or left. A key or a sign-in token
+Codex signed in with ChatGPT (`harness.codex_subscription`), or left; and whether each program is
+on the engine's computer, for an app on another one. A key or a sign-in token
 comes in only on the user's own save and never goes out; nothing here logs one."""
 
 from __future__ import annotations
 
+import asyncio
 from typing import TYPE_CHECKING
 
 from atlas.api.contracts.model_key import (
@@ -14,6 +16,8 @@ from atlas.api.contracts.model_key import (
     ModelKeyGetParams,
     ModelKeyLeaveSubscriptionParams,
     ModelKeyModelsParams,
+    ModelKeyProgramsParams,
+    ModelKeyProgramsView,
     ModelKeyRemoveParams,
     ModelKeySaveParams,
     ModelKeyUseSubscriptionParams,
@@ -21,12 +25,14 @@ from atlas.api.contracts.model_key import (
     ModelListView,
     ModelProviderView,
     ModelUse,
+    SubscriptionProgramView,
     SubscriptionView,
 )
 from atlas.api.contracts.registry_model_key import (
     MODEL_KEY_GET,
     MODEL_KEY_LEAVE_SUBSCRIPTION,
     MODEL_KEY_MODELS,
+    MODEL_KEY_PROGRAMS,
     MODEL_KEY_REMOVE,
     MODEL_KEY_SAVE,
     MODEL_KEY_USE_SUBSCRIPTION,
@@ -271,6 +277,27 @@ async def leave_subscription(
     return view(connection)
 
 
+async def programs(_: RpcConnection, __: ModelKeyProgramsParams) -> ModelKeyProgramsView:
+    """Claude Code and Codex on the engine's computer, each as it says itself, and the commands
+    that install and sign in each there
+    (docs/adr/2026-12-05-a-plan-for-atlas-on-another-computer-is-set-up-there.md)."""
+    claude, chatgpt = await asyncio.gather(
+        claude_subscription.program(), codex_subscription.program()
+    )
+    return ModelKeyProgramsView(
+        claude=SubscriptionProgramView(
+            state=claude,
+            install=claude_subscription.INSTALL,
+            sign_in=claude_subscription.SIGN_IN,
+        ),
+        chatgpt=SubscriptionProgramView(
+            state=chatgpt,
+            install=codex_subscription.INSTALL,
+            sign_in=codex_subscription.SIGN_IN,
+        ),
+    )
+
+
 def view(connection: RpcConnection) -> ModelKeyView:
     database = connection.database
     own, plan = model_keys.saved(database), model_keys.plan(database)
@@ -331,4 +358,5 @@ MODEL_KEY_ANSWERS = (
     answered_by(MODEL_KEY_REMOVE, remove),
     answered_by(MODEL_KEY_USE_SUBSCRIPTION, use_subscription),
     answered_by(MODEL_KEY_LEAVE_SUBSCRIPTION, leave_subscription),
+    answered_by(MODEL_KEY_PROGRAMS, programs),
 )

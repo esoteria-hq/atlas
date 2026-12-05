@@ -5730,6 +5730,8 @@ export type SubscriptionName = "claude" | "chatgpt";
 
 export type ModelPlan = "atlas-key" | "own-key";
 
+export type ProgramState = "missing" | "signed-out" | "signed-in";
+
 /** A provider the user can bring a key to: the models offered, the first the default, where */
 export interface ModelProviderView {
   name: ModelProviderName;
@@ -5806,6 +5808,21 @@ export interface ModelKeyUseSubscriptionParams {
 
 export interface ModelKeyLeaveSubscriptionParams {
   request_key?: string | null;
+}
+
+export type ModelKeyProgramsParams = Record<string, never>;
+
+/** A subscription's program on the engine's computer, as the program itself says, and the */
+export interface SubscriptionProgramView {
+  state: ProgramState;
+  install: string;
+  sign_in: string;
+}
+
+/** Claude Code, for the Claude subscription, and Codex, for ChatGPT's. */
+export interface ModelKeyProgramsView {
+  claude: SubscriptionProgramView;
+  chatgpt: SubscriptionProgramView;
 }
 
 // atlas.api.contracts.notifications: Lease and acknowledge notifications: each says what its card needs and the card's heading.
@@ -9020,6 +9037,8 @@ export interface RpcMethods {
   "model_key.leave_subscription": { params: ModelKeyLeaveSubscriptionParams; result: ModelKeyView };
   /** The models a provider serves to the key that are chat models calling tools, newest first, Atlas's recommended one marked, read from the provider's own model list with the key typed or the one saved; Atlas's suggestions when there is no key or the list can't be read. Refused (invalid params) for a provider this Atlas takes no key for. Keeps nothing. */
   "model_key.models": { params: ModelKeyModelsParams; result: ModelListView };
+  /** Whether the user's own Claude Code and Codex are installed and signed in to their plan on the engine's computer, as each program says, with no turn spent; and the commands that install and sign in each there. For an app on another computer, whose own programs the engine never runs. */
+  "model_key.programs": { params: ModelKeyProgramsParams; result: ModelKeyProgramsView };
   /** Forget the user's key: calls go out on Atlas's key again, unless the Plan is the own-key one. */
   "model_key.remove": { params: ModelKeyRemoveParams; result: ModelKeyView };
   /** Check the user's key with its provider in one free read and try the model with one small call that offers it a tool, then keep the key, sealed, for every later model call; a null key keeps the one saved for the same provider (and a model server's at the same address), checked again with the new model. Refused (invalid params) when the provider refuses the key, has no such model or won't run it, the model can't call tools, or there is no key to keep; unavailable when the provider can't be asked or the Vault can't be opened. Nothing is kept unless it works. */

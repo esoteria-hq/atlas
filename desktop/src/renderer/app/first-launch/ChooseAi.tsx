@@ -5,15 +5,18 @@
 // Model's key form opened on My own model): Settings › Model's own methods, so the choice is the
 // same one (`model_key.use_subscription`, `model_key.save`), and onboarding goes on once the engine
 // says Atlas has an AI. A plan whose program is missing or signed out is set up first
-// (`PlanSetUp`): Atlas installs the program and opens its own sign-in in the browser.
+// (`PlanSetUp`): Atlas installs the program and opens its own sign-in in the browser. With Atlas on
+// another computer, the rows say what its engine finds there (`model_key.programs`) and Set it up
+// shows the commands to run there (`PlanSetUpThere`,
+// docs/adr/2026-12-05-a-plan-for-atlas-on-another-computer-is-set-up-there.md).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import type { ModelKeyView, ModelProviderName } from "../../../contract/generated";
 import type { PlanName, PlanProgram } from "../../../shared/self-hosting";
 import { reason } from "../../../shared/engine-client";
 import { useEngine } from "../../api/engine-context";
-import { MODEL_KEY } from "../../api/model-key";
-import { useEngineComputer } from "../../api/self-hosted";
+import { MODEL_KEY, programsQuery } from "../../api/model-key";
+import { useEngineComputer, useEngineHere } from "../../api/self-hosted";
 import { planKey, planQuery, selfHosting } from "../../api/self-hosting";
 import { Icon } from "../../components/icon";
 import { TakeoverFrame } from "../../components/takeover";
@@ -23,12 +26,17 @@ import { bringIntoView } from "../../lib/scroll-into-view";
 import { Commands, isModelServer, KeyForm } from "../settings";
 import { ChoiceRow } from "./ChoiceRow";
 import { PLAN_WORDS, PlanSetUp, type Stage } from "./PlanSetUp";
+import { PlanSetUpThere } from "./PlanSetUpThere";
 
 export function ChooseAi({ model }: { model: ModelKeyView }) {
   const engine = useEngine();
   const computer = useEngineComputer();
   const queries = useQueryClient();
+  const here = useEngineHere();
+  const programs = useQuery({ ...programsQuery(engine), enabled: here === false });
   const [setting, setSetting] = useState<{ name: PlanName; stage: Stage } | null>(null);
+  // The plan being set up on the other computer Atlas runs on.
+  const [there, setThere] = useState<PlanName | null>(null);
   // The key form, once a row's button opens it: on the first provider, or on My own model.
   const [form, setForm] = useState<KeyFormOn | null>(null);
   const [using, setUsing] = useState<PlanName | null>(null);
@@ -42,12 +50,15 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
     setForm(on);
   };
 
-  /** Runs the plan's subscription in Atlas: the engine checks the program again and keeps the
-   * choice, and onboarding goes on once it says Atlas has an AI. */
-  const use = async (name: PlanName) => {
+  /** Runs the plan's subscription in Atlas: the engine checks the program again, signed in with
+   * Claude's pasted `token` when there is one, and keeps the choice, and onboarding goes on once
+   * it says Atlas has an AI. */
+  const use = async (name: PlanName, token?: string) => {
     setUsing(name);
     setProblem(null);
-    const used = await attempt(engine.once("model_key.use_subscription", { name }));
+    const used = await attempt(
+      engine.once("model_key.use_subscription", { name, ...(token ? { token } : {}) }),
+    );
     if (used.ok) queries.setQueryData(MODEL_KEY, used.value);
     else setProblem(reason(used.error));
     setUsing(null);
@@ -80,6 +91,25 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
     setProblem(null);
     void queries.invalidateQueries({ queryKey: ["self-hosting", "plan"] });
   };
+
+  if (there)
+    return (
+      <PlanSetUpThere
+        name={there}
+        computer={computer}
+        program={programs.data?.[there]}
+        checking={programs.isFetching}
+        using={using === there}
+        problem={problem}
+        onBack={() => {
+          setThere(null);
+          setProblem(null);
+          void programs.refetch();
+        }}
+        onCheckAgain={() => void programs.refetch()}
+        onUse={(token) => void use(there, token)}
+      />
+    );
 
   if (setting)
     return (
@@ -115,7 +145,8 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
             onUse={() => void use(name)}
             onSetUp={(from) => {
               setProblem(null);
-              void setUp(name, from);
+              if (here) void setUp(name, from);
+              else setThere(name);
             }}
           />
         ))}
@@ -179,8 +210,14 @@ function keyWords(model: ModelKeyView): string {
   return `${names}. You pay that provider for what Atlas uses${nothing}.`;
 }
 
-/** What each state of a plan's program says on its row, on `computer` the engine runs on. */
-function programSays(name: PlanName, program: PlanProgram | undefined, computer: string): string {
+/** What each state of a plan's program says on its row, on `computer` the engine runs on: this
+ * one (`here`), where Atlas installs it, or another, where the user does. */
+function programSays(
+  name: PlanName,
+  program: PlanProgram | undefined,
+  computer: string,
+  here: boolean,
+): string {
   const { program: app } = PLAN_WORDS[name];
   switch (program) {
     case undefined:
@@ -190,7 +227,9 @@ function programSays(name: PlanName, program: PlanProgram | undefined, computer:
     case "signed-out":
       return `${app} is on ${computer} but not signed in to your plan.`;
     case "missing":
-      return `${app} isn't on ${computer} yet. Atlas installs it for you.`;
+      return here
+        ? `${app} isn't on ${computer} yet. Atlas installs it for you.`
+        : `${app} isn't on ${computer} yet. Set it up to see how to install it there.`;
     default: {
       const _exhaustive: never = program;
       return _exhaustive;
@@ -209,14 +248,18 @@ function PlanRow({
   onUse: () => void;
   onSetUp: (from: PlanProgram) => void;
 }) {
-  const program = useQuery(planQuery(name)).data;
+  const engine = useEngine();
+  const here = useEngineHere();
+  const onThis = useQuery({ ...planQuery(name), enabled: here === true }).data;
+  const there = useQuery({ ...programsQuery(engine), enabled: here === false }).data?.[name].state;
+  const program = here ? onThis : there;
   const computer = useEngineComputer();
   const words = PLAN_WORDS[name];
   return (
     <ChoiceRow
       mark={<span className="text-meta font-bold">{words.letter}</span>}
       title={`My ${words.plan} plan`}
-      says={programSays(name, program, computer)}
+      says={programSays(name, program, computer, here !== false)}
       ready={program === "signed-in"}
     >
       {program === "signed-in" ? (
