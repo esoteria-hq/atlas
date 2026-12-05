@@ -15,7 +15,8 @@ from pydantic import SecretStr
 
 from cloud_computer.contracts_password_managers import ManagerFill, ManagerName
 from cloud_computer.held_fills import HeldFills
-from cloud_computer.private_fill import FIELD_HELPERS, FOCUS, UNMARK, MarkElement, UnloggedPage
+from cloud_computer.page_scripts import called
+from cloud_computer.private_fill import FOCUS, UNMARK, MarkElement, UnloggedPage
 
 _KEY = "manager-fill"
 _ARROW_DOWN = ("ArrowDown", "ArrowDown", 40)
@@ -24,29 +25,9 @@ _ESCAPE = ("Escape", "Escape", 27)
 _MENU_SECONDS = 0.8
 _FILL_SECONDS = 3.0
 
-_FILLED = (
-    "(key) => {"
-    + FIELD_HELPERS
-    + """
-  const field = marked(key);
-  if (!field) return JSON.stringify({username: false, password: false, passwords: 0});
-  const shown = (node) => node.getClientRects().length > 0;
-  const inputs = [...(field.form || field.getRootNode()).querySelectorAll('input')].filter(shown);
-  const holds = (node) => String(node.value || '').length > 0;
-  const passwords = inputs.filter((node) => node.type === 'password' && holds(node));
-  passwords.forEach((node, at) => node.setAttribute('data-atlas-fill', `${key}-password-${at}`));
-  const names = /^(text|email|tel)$/i;
-  return JSON.stringify({
-    username: inputs.some((node) => names.test(node.type) && holds(node)),
-    password: passwords.length > 0,
-    passwords: passwords.length,
-  });
-}"""
-)
-
-_VALUE = (
-    "(key) => {" + FIELD_HELPERS + " const field = marked(key); return field ? field.value : ''; }"
-)
+_IN_PAGE = ("private_fill.js", "manager_fill.js")
+_FILLED = called("managerFilled", *_IN_PAGE)
+_VALUE = called("markedValue", *_IN_PAGE)
 
 
 async def fill(
