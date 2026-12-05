@@ -1,0 +1,77 @@
+# Whether install.sh can install on this computer, what keeps Atlas running here (launchd,
+# a systemd user session, or neither), and its lock: one install at a time.
+
+lock_dir=""
+take_lock() {
+  lock_dir="$install_dir/.lock"
+  if ! mkdir "$lock_dir" 2>/dev/null; then
+    other=$(cat "$lock_dir/pid" 2>/dev/null || true)
+    if [ -n "$other" ] && kill -0 "$other" 2>/dev/null; then
+      lock_dir=""
+      fail 5 "another Atlas install is running (process $other); try again when it ends."
+    fi
+    rm -rf "$lock_dir"
+    mkdir "$lock_dir" || { lock_dir=""; fail 1 "couldn't lock $install_dir."; }
+  fi
+  echo $$ >"$lock_dir/pid"
+}
+release_lock() {
+  if [ -n "$lock_dir" ]; then rm -rf "$lock_dir"; lock_dir=""; fi
+}
+
+# The computer: macos or linux, and uv's name for it.
+detect_system() {
+  case "$(uname -s)" in
+    Darwin) os=macos ;;
+    Linux) os=linux ;;
+    *) fail 4 "Atlas installs on a Mac or on Linux; this is $(uname -s)." ;;
+  esac
+  case "$(uname -m)" in
+    arm64 | aarch64) arch=aarch64 ;;
+    x86_64 | amd64) arch=x86_64 ;;
+    *) fail 4 "Atlas runs on Apple silicon, Intel or ARM64 and x86-64 Linux; this is $(uname -m)." ;;
+  esac
+  if [ "$os" = macos ]; then uv_target="$arch-apple-darwin"; else uv_target="$arch-unknown-linux-gnu"; fi
+  # The Linux app's name for the chip: its feed's folder.
+  if [ "$arch" = aarch64 ]; then chip=arm64; else chip=x64; fi
+}
+
+check_programs() {
+  missing=""
+  for program in "$@"; do
+    command -v "$program" >/dev/null 2>&1 || missing="$missing $program"
+  done
+  # A Mac without Apple's command line tools has a git that only offers to install them.
+  if [ "$os" = macos ] && [ "$(command -v git 2>/dev/null)" = /usr/bin/git ] &&
+    ! xcode-select -p >/dev/null 2>&1; then
+    missing="$missing git"
+  fi
+  if ! command -v sha256sum >/dev/null 2>&1 && ! command -v shasum >/dev/null 2>&1; then
+    missing="$missing shasum"
+  fi
+  [ -z "$missing" ] && return 0
+  if [ "$os" = macos ]; then
+    how="Install Apple's command line tools (run: xcode-select --install), then run this again."
+  else
+    how="Install them with your system's package manager (such as: sudo apt install${missing}), then run this again."
+  fi
+  fail 3 "Atlas needs${missing}, which this computer doesn't have. $how"
+}
+
+# Whether this login has a systemd user session to keep Atlas running: its manager answers. A
+# container, WSL without systemd and a distribution with another init have none, so Atlas runs as
+# processes the installer starts (atlas-service). su and sudo -u leave XDG_RUNTIME_DIR unset though
+# the user's manager may run, as Hermes Agent found.
+systemd_user_session() {
+  command -v systemctl >/dev/null 2>&1 || return 1
+  if [ -z "${XDG_RUNTIME_DIR:-}" ] && [ -O "/run/user/$(id -u)" ]; then
+    export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+  fi
+  case "$(systemctl --user is-system-running </dev/null 2>/dev/null)" in
+    running | degraded | starting | initializing) return 0 ;;
+  esac
+  return 1
+}
+
+# Docker's and Podman's mark inside a container.
+in_container() { [ -f "$system_root/.dockerenv" ] || [ -f "$system_root/run/.containerenv" ]; }

@@ -1,16 +1,18 @@
 """The installer's test computer (tests/scripts/test_install*.py): scripts/install.sh run as
-`curl … | bash` runs it, the script on stdin. The code comes from a local repository; uv, the
-engine (`atlas`), launchctl, systemctl, curl, uname, unzip, sysctl and an installed Chrome are
-stand-ins on PATH that record how they were run. The host's own programs are on PATH too, but
-never its Chrome or Chromium. The computer's distribution is Debian's unless a test writes
-another into its os-release (`Computer.os_release`), and it is no container unless a test puts
-a container's mark in its `system_root`."""
+`curl … | bash` runs it, the script on stdin, its steps this checkout's (ATLAS_INSTALL_PARTS)
+unless a test serves them from a GitHub stand-in (`github`). The code comes from a local
+repository; uv, the engine (`atlas`), launchctl, systemctl, curl, uname, unzip, sysctl and an
+installed Chrome are stand-ins on PATH that record how they were run. The host's own programs are
+on PATH too, but never its Chrome or Chromium. The computer's distribution is Debian's unless a
+test writes another into its os-release (`Computer.os_release`), and it is no container unless a
+test puts a container's mark in its `system_root`."""
 
 import contextlib
 import os
 import random
 import re
 import shlex
+import shutil
 import signal
 import socket
 import subprocess
@@ -19,12 +21,17 @@ import threading
 import time
 from collections.abc import Generator
 from dataclasses import dataclass
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from tests.waits import HANG_GUARD
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "install.sh"
-# The keys the installer checks a Linux feed's signature against, a copy of the key file.
+# Its steps, which a piped install.sh reads where ATLAS_INSTALL_PARTS says.
+PARTS = SCRIPT.parent / "install-unix"
+# The keys the installer checks a Linux feed's signature against, a copy of the key file, in its
+# step for the app.
+KEYS_PART = PARTS / "app.sh"
 EMBEDDED_KEYS = re.compile(r"^LINUX_UPDATE_KEYS='([^']*)'$", re.M)
 MAC_LABEL = "ai.esoteria.atlas.engine"
 KEYCHAIN_SERVICE = "ai.esoteria.atlas"
@@ -252,11 +259,15 @@ class Computer:
     update_keys: str | None = None
 
     @property
-    def script(self) -> str:
-        script = SCRIPT.read_text()
+    def parts(self) -> Path:
+        """The installer's steps: this checkout's, or a copy carrying the test's keys."""
         if self.update_keys is None:
-            return script
-        return EMBEDDED_KEYS.sub(lambda _: f"LINUX_UPDATE_KEYS='{self.update_keys}'", script)
+            return PARTS
+        copy = self.home.parent / "install-unix"
+        shutil.copytree(PARTS, copy, dirs_exist_ok=True)
+        keys = f"LINUX_UPDATE_KEYS='{self.update_keys}'"
+        (copy / KEYS_PART.name).write_text(EMBEDDED_KEYS.sub(lambda _: keys, KEYS_PART.read_text()))
+        return copy
 
     @property
     def atlas_home(self) -> Path:
@@ -355,11 +366,18 @@ class Computer:
         return printed.stdout.split("= ")[1].strip() if printed.returncode == 0 else None
 
     def install(self, *flags: str, path: str | None = None) -> subprocess.CompletedProcess[str]:
-        env = self.env if path is None else {**self.env, "PATH": path}
+        env = {"ATLAS_INSTALL_PARTS": str(self.parts)}
+        if path is not None:
+            env["PATH"] = path
+        return self.pipe(SCRIPT.read_text(), *flags, **env)
+
+    def pipe(self, script: str, *flags: str, **env: str) -> subprocess.CompletedProcess[str]:
+        """`script` piped into bash, as `curl … | bash -s -- <flags>` runs it, with `env` added to
+        the computer's."""
         return subprocess.run(
             ["bash", "-s", "--", *flags],
-            input=self.script,
-            env=env,
+            input=script,
+            env={**self.env, **env},
             capture_output=True,
             text=True,
             timeout=HANG_GUARD,
@@ -374,7 +392,7 @@ class Computer:
         each = [f"bash -s -- {shlex.join(flags)} < {shlex.quote(str(SCRIPT))}" for flags in runs]
         return subprocess.run(
             [sys.executable, "-c", NEVER_REAPS, "sh", "-c", " && ".join(each)],
-            env=self.env,
+            env={**self.env, "ATLAS_INSTALL_PARTS": str(self.parts)},
             capture_output=True,
             text=True,
             timeout=HANG_GUARD,
@@ -572,3 +590,61 @@ def another_program(kind: str, listens_once: Path | None = None) -> Generator[in
         with contextlib.suppress(OSError):
             socket.create_connection(("127.0.0.1", port), timeout=HANG_GUARD).close()
         held.close()
+
+
+# install.sh's GitHub addresses, which the stand-in's replace in the copies it serves.
+GITHUB_REPOSITORY = "https://github.com/esoteria-hq/atlas"
+GITHUB_FILES = "https://raw.githubusercontent.com/esoteria-hq/atlas"
+
+
+@dataclass
+class GitHub:
+    """GitHub as a piped install.sh reaches it, served here: `refs` as main's info/refs reply, and
+    this checkout's install.sh and steps at `commit`. `piped` is install.sh as GitHub serves it by
+    name, with the stand-in's addresses for GitHub's; the fake curl asks the stand-in itself once
+    its `port` is in REAL_PORTS. Every request's path is kept, in order, in `requests`."""
+
+    piped: str
+    requests: list[str]
+    address: str
+    port: int
+
+
+@contextlib.contextmanager
+def github(refs: bytes, commit: str, missing: tuple[str, ...] = ()) -> Generator[GitHub]:
+    """GitHub's stand-in, with the files `missing` names (`install.sh`, or `<step>.sh`) not found
+    at `commit`."""
+    files: dict[str, bytes] = {}
+
+    class Answers(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            seen.requests.append(self.path)
+            body = files.get(self.path)
+            self.send_response(200 if body is not None else 404)
+            self.end_headers()
+            self.wfile.write(body or b"Not Found")
+
+        def log_message(self, format: str, *args: object) -> None:
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Answers)
+    port = server.server_address[1]
+    address = f"http://127.0.0.1:{port}"
+    script = (
+        SCRIPT.read_text()
+        .replace(GITHUB_REPOSITORY, f"{address}/repository")
+        .replace(GITHUB_FILES, f"{address}/files")
+    )
+    seen = GitHub(script, [], address, port)
+    at = f"/files/{commit}/scripts"
+    files["/repository.git/info/refs?service=git-upload-pack"] = refs
+    files[f"{at}/install.sh"] = script.encode()
+    for part in PARTS.glob("*.sh"):
+        files[f"{at}/install-unix/{part.name}"] = part.read_bytes()
+    for name in missing:
+        del files[f"{at}/install.sh" if name == "install.sh" else f"{at}/install-unix/{name}"]
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield seen
+    finally:
+        server.shutdown()
