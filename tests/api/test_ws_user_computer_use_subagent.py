@@ -185,6 +185,38 @@ def test_a_chat_starts_usercomputeruse_and_its_app_actions_reach_the_users_compu
     assert not {tool["name"] for tool in parent["tools"]} & {"ListMacApps", "ClickInMacApp"}
 
 
+def test_an_app_on_a_pc_answers_naming_the_computer_never_a_mac(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    fake_openai.reply(_start("In Notes, read the Acme call note's heading."), when=_parent)
+    fake_openai.reply("Opening it in Notes.", when=_parent)
+    fake_openai.reply(ToolCall("ListComputerApps", {}, call_id="list"), when=_child)
+    fake_openai.reply(
+        ToolCall("LookAtComputerApp", {"pid": 412, "question": "What's open?"}, call_id="look"),
+        when=_child,
+    )
+    fake_openai.reply("Status: done\nThe heading is Acme call.", when=_child)
+    fake_openai.fallback_reply("The Acme note is open in Notes.", when=is_vision_call)
+    fake_openai.fallback_reply("The heading is Acme call.", when=_parent)
+    session = rpc.call("session.create")["session_id"]
+
+    with mac_on_the_line(
+        client, "mac_apps", device_id="pc-1", name="Rowan's PC", platform="windows"
+    ) as pc:
+        rpc.submit(session, "Read my Acme call note's heading in Notes")
+        _lists_notes(pc)
+        pc.answer(
+            pc.next_ask(),
+            {"image": PICTURE, "width": 1280, "height": 800, "window": WINDOW, "scale": 1.4},
+        )
+        _settled(rpc)
+
+    for call_id in ("list", "look"):
+        said = _output(fake_openai, call_id)
+        assert (said["computer"], said["machineId"]) == ("Rowan's PC", "pc-1"), said
+        assert "mac" not in said, said
+
+
 def test_with_apps_switched_off_there_the_computer_refuses_and_the_subagent_reports_it(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:

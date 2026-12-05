@@ -587,6 +587,24 @@ def test_a_call_the_task_already_has_a_card_for_repeats_that_card(
     assert decision == Repeats("pending")
 
 
+def test_a_call_repeated_by_its_tools_new_name_repeats_the_card_held_by_its_old_one(
+    database: sqlite3.Connection,
+) -> None:
+    # The step ran before the tool was renamed (`routine`, UpdateRoutine now): the same call by
+    # the name the tool has now is the same reviewed effect, not a second card.
+    context = _call(
+        _context(database, ScriptedReviewer(otherwise=fail()), trigger="job"),
+        "routine",
+        ROUTINE,
+        "call-1",
+    )
+    assert isinstance(_decide("UpdateRoutine", ROUTINE, context), WaitsOnCard)
+
+    decision = _decide("UpdateRoutine", ROUTINE, _call(context, "UpdateRoutine", ROUTINE, "call-2"))
+
+    assert decision == Repeats("pending")
+
+
 # The scope check and the live evidence it reads.
 
 
