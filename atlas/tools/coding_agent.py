@@ -532,14 +532,22 @@ def _files(given: object) -> str | None:
 
 
 def _card(call: Call) -> ActionCard:
-    """A launch's card names the computer the job runs on, the user's Mac or the cloud computer
-    (`where`); a follow-up's names the job, wherever it runs."""
+    """A launch's card names the computer the job runs on (`where`): the user's own by the
+    platform held with it (a Mac or a computer; one held with none, an Auto Review block's, as
+    `files_computer.coding_word` says), or the cloud computer; a follow-up's names the job,
+    wherever it runs."""
     arguments = call.arguments
     on_the_mac = arguments.get("where") == MAC
     if arguments.get("action") == "reply":
         app, heading = "Coding job", "Send a coding job more work"
     elif on_the_mac:
-        app, heading = "Mac", "Start a coding job on your Mac"
+        platform = call.target.get("platform")
+        computer = (
+            files_computer.of(platform)
+            if isinstance(platform, str)
+            else files_computer.coding_word()
+        )
+        app, heading = computer, f"Start a coding job on your {computer}"
     else:
         app, heading = APP, "Start a coding job on your cloud computer"
     return ActionCard(
