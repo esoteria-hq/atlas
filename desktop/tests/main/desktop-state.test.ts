@@ -120,13 +120,25 @@ describe("the desktop's own state", () => {
     () => {
       const set = { onboarded: true, grants_seen: ["mic"], window: { x: 1, y: 2 }, sounds: false };
 
-      /** Another program opens the file for reading and lets no one else open it, for `ms`. */
+      /** Another program opens the file for reading and lets no one else open it, for `ms`: a
+       * Bun that asks Windows itself (CreateFileW, no sharing), which lets go on time where a
+       * busy runner's PowerShell let go of a 100 ms hold only after the save's half second. */
       async function hold(path: string, ms: number): Promise<{ done: Promise<unknown> }> {
-        const holder = spawn("powershell.exe", [
-          "-NoProfile",
-          "-NonInteractive",
-          "-Command",
-          `$ErrorActionPreference = 'Stop'; $f = [IO.File]::Open('${path}', 'Open', 'Read', 'None'); [Console]::Out.WriteLine('held'); Start-Sleep -Milliseconds ${ms}; $f.Close()`,
+        const holder = spawn(process.execPath, [
+          "-e",
+          `import { dlopen, FFIType, ptr } from "bun:ffi";
+           const { symbols } = dlopen("kernel32.dll", {
+             CreateFileW: {
+               args: ["ptr", "u32", "u32", "ptr", "u32", "u32", "ptr"],
+               returns: FFIType.ptr,
+             },
+             CloseHandle: { args: [FFIType.ptr], returns: FFIType.i32 },
+           });
+           const name = Buffer.from(${JSON.stringify(`${path}\0`)}, "utf16le");
+           const handle = symbols.CreateFileW(ptr(name), 0x80000000, 0, null, 3, 0x80, null);
+           if (typeof handle !== "number") process.exit(1);
+           console.log("held");
+           setTimeout(() => symbols.CloseHandle(handle), ${ms});`,
         ]);
         const done = new Promise((resolve) => holder.on("close", resolve));
         await new Promise((resolve, reject) => {
@@ -140,8 +152,6 @@ describe("the desktop's own state", () => {
         const path = fresh();
         mkdirSync(dirname(path), { recursive: true });
         writeFileSync(path, JSON.stringify(set));
-        // 100 ms of the save's 500: on a busy runner PowerShell let go of a 300 ms hold only after
-        // the save had given up.
         const { done } = await hold(path, 100);
 
         writeSounds(true, path);
