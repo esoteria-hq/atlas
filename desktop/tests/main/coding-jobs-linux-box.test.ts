@@ -77,13 +77,17 @@ function argsFor(
 }
 
 /** What the box shows at each place, in the order bubblewrap makes it: `empty`, `read <from>`,
- * `write <from>`, `read-only` (made read-only where it is). The later at a place wins. */
+ * `write <from>`, `read-only` (made read-only where it is), `nothing` (an empty file that keeps
+ * nothing written to it). The later at a place wins. */
 function mounts(args: string[]): [string, string][] {
   const shown: [string, string][] = [];
   for (let at = 0; at < args.length; at += 1) {
     const flag = args[at];
     if (flag === "--tmpfs") shown.push([args[++at] ?? "", "empty"]);
-    else if (flag === "--ro-bind") shown.push([args[at + 2] ?? "", `read ${args[(at += 2) - 1]}`]);
+    else if (flag === "--dev-bind" && args[at + 1] === "/dev/null") {
+      shown.push([args[(at += 2)] ?? "", "nothing"]);
+    } else if (flag === "--ro-bind")
+      shown.push([args[at + 2] ?? "", `read ${args[(at += 2) - 1]}`]);
     else if (flag === "--bind") shown.push([args[at + 2] ?? "", `write ${args[(at += 2) - 1]}`]);
     else if (flag === "--remount-ro") shown.push([args[++at] ?? "", "read-only"]);
     else if (flag === "--dev" || flag === "--proc" || flag === "--cap-drop") at += 1;
@@ -242,7 +246,7 @@ describe("a coding job's box on Linux", () => {
     expect(shownAt(args, `${HOME}/tools/bin/.ssh/id_rsa`)).toBe(
       `empty (from ${HOME}/tools/bin/.ssh)`,
     );
-    expect(shownAt(args, `${HOME}/tools/bin/.netrc`)).toBe("read /dev/null");
+    expect(shownAt(args, `${HOME}/tools/bin/.netrc`)).toBe("nothing");
     expect(shownAt(args, `${HOME}/.cache/.aws/credentials`)).toBe(
       `empty (from ${HOME}/.cache/.aws)`,
     );
@@ -290,12 +294,12 @@ describe("a coding job's box on Linux", () => {
       expect(shownAt(args, `${admin}/HEAD`)).toBe(`write ${admin} (from ${admin})`);
       expect(shownAt(args, `${admin}/gitdir`)).toBe(`read ${admin}/gitdir`);
       expect(shownAt(args, `${admin}/commondir`)).toBe(`read ${admin}/commondir`);
-      expect(shownAt(args, `${admin}/config.worktree`)).toBe("read /dev/null");
+      expect(shownAt(args, `${admin}/config.worktree`)).toBe("nothing");
       // What git outside the box would follow, were it made there: it is made in the throwaway
       // folder, or can't be.
       expect(shownAt(args, `${common}/commondir`)).toBe(`empty (from ${common})`);
-      expect(shownAt(args, `${common}/packed-refs`)).toBe("read /dev/null");
-      expect(shownAt(args, `${common}/shallow`)).toBe("read /dev/null");
+      expect(shownAt(args, `${common}/packed-refs`)).toBe("nothing");
+      expect(shownAt(args, `${common}/shallow`)).toBe("nothing");
     });
 
     it("keeps a git folder's own packed refs, and an objects/info it lacks unwritable", () => {

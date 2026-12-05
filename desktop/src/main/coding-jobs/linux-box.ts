@@ -4,6 +4,7 @@
 // file by its name wherever it is, as the Mac's box does (`box.ts`), so the home folder is hidden
 // whole rather than read but for its secrets. What bubblewrap does with these arguments is proven
 // on Linux by tests/main/coding-jobs-linux-box-real.test.ts.
+import { readdirSync, realpathSync, statSync } from "node:fs";
 import { join } from "node:path/posix";
 import type { MacCodingAgent } from "../../contract/generated";
 import { offLimitsOn, offLimitsRoots, SECRETS } from "../mac-files/off-limits";
@@ -22,11 +23,33 @@ export interface Look {
   names(folder: string): string[];
 }
 
-/** What the box shows at a place: an empty, throwaway folder, writable or not (`sealed`); or what
- * is at `from`, read-only or writable. A later mount at a place or above it hides an earlier one. */
+/** The computer as it is. */
+export const realLook: Look = {
+  found: (path) => {
+    try {
+      const real = realpathSync(path);
+      return { real, folder: statSync(real).isDirectory() };
+    } catch {
+      return null;
+    }
+  },
+  names: (folder) => {
+    try {
+      return readdirSync(folder);
+    } catch {
+      return [];
+    }
+  },
+};
+
+/** What the box shows at a place: an empty, throwaway folder, writable or not (`sealed`); an empty
+ * file that keeps nothing written to it and can't be replaced or removed (`nothing`, /dev/null:
+ * bubblewrap's other binds refuse opening a device); or what is at `from`, read-only or writable.
+ * A later mount at a place or above it hides an earlier one. */
 type Mount =
   | { at: string; show: "empty" }
   | { at: string; show: "sealed" }
+  | { at: string; show: "nothing" }
   | { at: string; show: "read" | "write"; from: string };
 
 /** The system's places where other programs keep their sockets, temporary files and the drives
@@ -174,7 +197,7 @@ function usersOwn(places: LinuxBoxPlaces, look: Look): Mount[] {
     for (const secret of [...SECRETS, ...LINUX_SECRETS]) {
       const place = join(found.real, secret);
       const inside = look.found(place);
-      if (inside) covers.push(inside.folder ? empty(place) : hiddenFile(place));
+      if (inside) covers.push(inside.folder ? empty(place) : nothing(place));
     }
   }
   const sorted = [...binds.values()].sort((one, other) => (one.at < other.at ? -1 : 1));
@@ -210,7 +233,7 @@ function projectGit({ common, admin }: ProjectGit, look: Look): Mount[] {
     ...["packed-refs", "shallow"]
       .map((name) => join(common, name))
       .filter((place) => !look.found(place))
-      .map(hiddenFile),
+      .map(nothing),
     look.found(info) ? read(info) : { at: info, show: "sealed" },
     ...(own ? sideCopysOwn(own, look) : []),
   ];
@@ -229,7 +252,7 @@ function sideCopysOwn(admin: string, look: Look): Mount[] {
       .map((name) => join(admin, name))
       .filter((place) => look.found(place))
       .map((place) => read(place)),
-    look.found(settings) ? read(settings) : hiddenFile(settings),
+    look.found(settings) ? read(settings) : nothing(settings),
   ];
 }
 
@@ -271,13 +294,13 @@ function write(from: string, at = from): Mount {
   return { at, show: "write", from };
 }
 
-/** A file shown empty and unwritable. */
-function hiddenFile(at: string): Mount {
-  return read("/dev/null", at);
+function nothing(at: string): Mount {
+  return { at, show: "nothing" };
 }
 
 function argsOf(mount: Mount): string[] {
   if (mount.show === "empty") return ["--tmpfs", mount.at];
+  if (mount.show === "nothing") return ["--dev-bind", "/dev/null", mount.at];
   if (mount.show === "sealed") return ["--tmpfs", mount.at, "--remount-ro", mount.at];
   return [mount.show === "read" ? "--ro-bind" : "--bind", mount.from, mount.at];
 }

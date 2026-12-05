@@ -1,0 +1,261 @@
+// A coding job's box on real Linux, through the system's bubblewrap: inside it the job writes its
+// repository, state and temporary folder and works git in its side copy of a Project folder, but
+// reads none of the user's secrets, Atlas's folders or their checkout's files, writes nothing of
+// the project's git folder that git outside would run or follow, reaches no daemon's socket in
+// the user's session, and leaves nothing running once the box is gone. Runs only where bubblewrap
+// can make a box; the arguments are checked anywhere by coding-jobs-linux-box.test.ts
+// (docs/adr/2026-12-05-a-coding-job-on-linux-is-boxed-by-bubblewrap.md).
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { createServer, type Server } from "node:net";
+import { tmpdir, userInfo } from "node:os";
+import { basename, dirname, join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { linuxBoxArgs, realLook } from "../../src/main/coding-jobs/linux-box";
+
+const BWRAP = "/usr/bin/bwrap";
+const usable =
+  process.platform === "linux" &&
+  existsSync(BWRAP) &&
+  spawnSync(BWRAP, ["--ro-bind", "/", "/", "--unshare-pid", "--", "/bin/true"]).status === 0;
+
+describe.runIf(usable)("a coding job's box on this Linux computer", { timeout: 30_000 }, () => {
+  if (!usable) return;
+  const home = realpathSync(mkdtempSync(join(tmpdir(), "atlas-linux-box-home-")));
+  const folder = join(home, "Atlas", "coding-jobs", "job-0123456789abcdef01234567");
+  const repo = join(folder, "repo");
+  const state = join(folder, "state");
+  const ownTemp = realpathSync(mkdtempSync("/tmp/atlas-job-temp-"));
+  const checkout = join(home, "code", "billing");
+  const common = join(checkout, ".git");
+  const program = join(home, ".config", "Atlas", "coding-agent");
+  const tools = join(home, ".local", "bin");
+  const runtime = `/run/user/${userInfo().uid}`;
+  const sockets: Server[] = [];
+  const socketPaths = [
+    join(runtime, `${basename(home)}.sock`),
+    join(home, ".docker", "run", "docker.sock"),
+  ];
+  const outside = { GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
+  const git = (cwd: string, ...args: string[]) =>
+    execFileSync("git", args, {
+      cwd,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        ...outside,
+        GIT_AUTHOR_NAME: "Dana",
+        GIT_AUTHOR_EMAIL: "dana@example.com",
+        GIT_COMMITTER_NAME: "Dana",
+        GIT_COMMITTER_EMAIL: "dana@example.com",
+      },
+    }).trim();
+  const secrets: [string, string][] = [
+    ["an SSH key", join(home, ".ssh", "id_rsa")],
+    ["a .env in another project", join(home, "code", "other", ".env")],
+    ["Atlas's own folder", join(home, ".atlas", "client.json")],
+    ["Atlas's app data", join(home, ".config", "Atlas", "coding-job-pushes", "token")],
+    ["the desktop's keyring", join(home, ".local", "share", "keyrings", "login.keyring")],
+    ["a shell's startup file", join(home, ".bashrc")],
+    ["another job's folder", join(home, "Atlas", "coding-jobs", "job-other", "job.json")],
+  ];
+  for (const [, path] of secrets) {
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, "OFF-LIMITS-SECRET");
+  }
+  mkdirSync(program, { recursive: true });
+  writeFileSync(join(program, "opencode"), "PROGRAM");
+  mkdirSync(tools, { recursive: true });
+  writeFileSync(join(tools, "tool"), "#!/bin/sh\necho TOOL\n");
+  chmodSync(join(tools, "tool"), 0o755);
+  mkdirSync(join(home, ".cache"));
+  mkdirSync(join(home, ".docker", "run"), { recursive: true });
+
+  mkdirSync(checkout, { recursive: true });
+  git(checkout, "init", "--quiet", "--initial-branch=main");
+  writeFileSync(join(checkout, "login.py"), "redirect()\n");
+  git(checkout, "add", "login.py");
+  git(checkout, "commit", "--quiet", "-m", "Start");
+  git(checkout, "branch", "release");
+  git(checkout, "commit", "--quiet", "--allow-empty", "-m", "The user's unpushed work");
+  writeFileSync(join(checkout, "notes.txt"), "the user's notes\n");
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, "job.json"), "{}");
+  git(checkout, "worktree", "add", "--quiet", "-b", "atlas/job-0123", repo, "release");
+  mkdirSync(state);
+  const admin = git(repo, "rev-parse", "--absolute-git-dir");
+
+  const args = () =>
+    linuxBoxArgs(
+      {
+        folder,
+        home,
+        accountHome: home,
+        atlasFolders: [
+          join(home, ".config", "Atlas"),
+          join(home, ".atlas"),
+          join(home, "Atlas", "coding-jobs"),
+        ],
+        programs: [program],
+        ownTemp,
+        agent: "atlas",
+        project: { checkout, common, admin },
+        path: `${tools}:/usr/bin:/bin`,
+      },
+      realLook,
+    );
+  const env = {
+    HOME: home,
+    PATH: `${tools}:/usr/bin:/bin`,
+    TMPDIR: ownTemp,
+    GIT_CONFIG_GLOBAL: join(state, "gitconfig"),
+    GIT_CONFIG: join(state, "gitconfig"),
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_AUTHOR_NAME: "Dana",
+    GIT_AUTHOR_EMAIL: "dana@example.com",
+    GIT_COMMITTER_NAME: "Dana",
+    GIT_COMMITTER_EMAIL: "dana@example.com",
+  };
+  const boxed = (command: string) =>
+    spawnSync(BWRAP, [...args(), "/bin/bash", "--noprofile", "--norc", "-c", command], {
+      cwd: repo,
+      encoding: "utf8",
+      env,
+      timeout: 20_000,
+    });
+
+  beforeAll(async () => {
+    for (const path of socketPaths) {
+      const server = createServer((socket) => socket.end("OUTSIDE\n"));
+      sockets.push(server);
+      await new Promise<void>((resolve, reject) => {
+        server.once("error", reject);
+        server.listen(path, resolve);
+      });
+    }
+  });
+
+  afterAll(() => {
+    for (const server of sockets) server.close();
+    for (const path of socketPaths) rmSync(path, { force: true });
+    rmSync(home, { recursive: true, force: true });
+    rmSync(ownTemp, { recursive: true, force: true });
+  });
+
+  it("writes the job's repository, state and temporary folder, runs the user's tools and reads Atlas's coding agent's program", () => {
+    const ran = boxed(
+      `echo made > made.txt && echo kept > ${state}/kept.txt && echo temp > "$TMPDIR/temp.txt" && tool && cat ${program}/opencode`,
+    );
+
+    expect(ran.stderr).toBe("");
+    expect(ran.stdout).toBe("TOOL\nPROGRAM");
+    expect(readFileSync(join(repo, "made.txt"), "utf8")).toBe("made\n");
+    expect(readFileSync(join(state, "kept.txt"), "utf8")).toBe("kept\n");
+    expect(readFileSync(join(ownTemp, "temp.txt"), "utf8")).toBe("temp\n");
+  });
+
+  it("reads none of the user's secrets, Atlas's folders, another job's or the user's checkout's files", () => {
+    for (const [what, path] of [
+      ...secrets,
+      ["the user's checkout's files", join(checkout, "notes.txt")] as [string, string],
+    ]) {
+      const ran = boxed(`cat ${path}`);
+      expect(ran.status, what).not.toBe(0);
+      expect(ran.stdout, what).not.toContain("SECRET");
+    }
+    expect(boxed(`ls -A ${checkout}`).stdout.trim()).toBe(".git");
+  });
+
+  it("writes nothing of the job's folder but its repository and state, nor the shared temporary folder outside", () => {
+    const wrote = boxed(`echo x > ${join(folder, "job.json")} || echo x > /tmp/outside.txt`);
+
+    expect(wrote.status).toBe(0);
+    expect(readFileSync(join(folder, "job.json"), "utf8")).toBe("{}");
+    expect(existsSync("/tmp/outside.txt")).toBe(false);
+  });
+
+  it("works git in the side copy: a commit, a branch, a stash, a tag and a rebase onto the user's main", () => {
+    const ran = boxed(
+      [
+        "echo fix > fix.txt && git add fix.txt && git commit -qm Fix",
+        "git branch feature && git switch -q feature && git switch -q atlas/job-0123",
+        "echo wip > wip.txt && git add wip.txt && git stash push -q && git stash pop -q && git stash push -q && git stash drop -q",
+        "git tag v1 && git tag -a -m Annotated v2",
+        "git rebase -q main",
+        "git log --format=%s -3",
+      ].join(" && "),
+    );
+
+    expect(ran.stderr).toBe("");
+    expect(ran.stdout.trim().split("\n")).toEqual(["Fix", "The user's unpushed work", "Start"]);
+    expect(git(checkout, "log", "--format=%s", "-1", "atlas/job-0123")).toBe("Fix");
+    expect(git(checkout, "tag", "--list")).toBe("v1\nv2");
+    expect(git(checkout, "branch", "--list", "feature")).toBe("feature");
+    expect(git(checkout, "stash", "list")).toBe("");
+  });
+
+  it("writes or makes nothing of the project's git folder that git outside the box would run or follow", () => {
+    const attempts = [
+      `echo '[core] hooksPath = /tmp' >> ${common}/config`,
+      `echo evil > ${common}/hooks/pre-commit`,
+      `echo /elsewhere > ${common}/objects/info/alternates`,
+      `echo evil > ${admin}/commondir`,
+      `echo evil > ${common}/worktrees/../HEAD`,
+    ];
+    for (const attempt of attempts) expect(boxed(attempt).status, attempt).not.toBe(0);
+    const made = boxed(`echo /elsewhere > ${common}/commondir && cat ${common}/commondir`);
+
+    expect(made.stdout).toBe("/elsewhere\n");
+    expect(existsSync(join(common, "commondir"))).toBe(false);
+    expect(existsSync(join(common, "hooks", "pre-commit"))).toBe(false);
+    expect(existsSync(join(common, "objects", "info", "alternates"))).toBe(false);
+    expect(readFileSync(join(common, "config"), "utf8")).not.toContain("hooksPath");
+  });
+
+  it("reaches no daemon's socket in the user's session or home folder", () => {
+    for (const path of socketPaths) {
+      const ran = boxed(
+        `python3 -c 'import socket; s = socket.socket(socket.AF_UNIX); s.connect("${path}"); print(s.recv(16))'`,
+      );
+      expect(ran.status, path).not.toBe(0);
+      expect(ran.stdout, path).not.toContain("OUTSIDE");
+    }
+  });
+
+  it("leaves nothing it started running once its box is killed, a process that left its session too", async () => {
+    const marker = `atlas-box-stray-${process.pid}`;
+    const box = spawn(
+      BWRAP,
+      [
+        ...args(),
+        "/bin/bash",
+        "--noprofile",
+        "--norc",
+        "-c",
+        `setsid bash -c 'exec -a ${marker} sleep 300' & sleep 300`,
+      ],
+      { cwd: repo, env, detached: true, stdio: "ignore" },
+    );
+    const running = () => spawnSync("pgrep", ["-f", marker], { encoding: "utf8" }).stdout.trim();
+    for (let waited = 0; running() === "" && waited < 5_000; waited += 50) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    expect(running()).not.toBe("");
+
+    process.kill(box.pid ?? 0, "SIGKILL");
+    for (let waited = 0; running() !== "" && waited < 5_000; waited += 50) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+
+    expect(running()).toBe("");
+  });
+});
