@@ -58,8 +58,12 @@ from atlas.api.draft_mode import NO_RULE_TO_ALLOW
 from atlas.api.expired_cards import NOT_OFFERED
 from atlas.api.yes_forms import UNDER_WAY, WENT
 from atlas.app_sites import APP_SITES
-from atlas.approvals.approval_authority import CHANGED, NEEDS_A_CLICK
-from atlas.approvals.approvals import ALREADY_APPROVED, ALREADY_DISMISSED
+from atlas.approvals.approval_authority import (
+    ALREADY_APPROVED,
+    ALREADY_DISMISSED,
+    CHANGED,
+    NEEDS_A_CLICK,
+)
 from atlas.bearer import BEARER_SUBPROTOCOL
 from atlas.browser_state import shows_screen
 from atlas.card_kinds import KINDS, Family, facts, in_family

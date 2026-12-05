@@ -7,13 +7,8 @@ import sqlite3
 from typing import cast
 from urllib.parse import urlsplit
 
-from atlas.approvals.approvals import (
-    UNKNOWN_ON_SITE,
-    CardRefused,
-    already_decided,
-    finish,
-    waiting_card,
-)
+from atlas.approvals.approval_authority import CardRefused, already_decided, waiting_card
+from atlas.approvals.card_endings import finish
 from atlas.connections.reach import Using
 from atlas.integrations.cloud_computer import Asker, CloudComputerError, NoAnswer, Parked
 from atlas.store import action_reviews, step_reconciliation, tasks
@@ -22,6 +17,8 @@ from atlas.store.approvals import Card, JsonObject
 from atlas.store.screen_hand_overs import DOING_IT_YOURSELF
 
 logger = logging.getLogger(__name__)
+
+UNKNOWN_ON_SITE = "Atlas can't tell whether it went: check the site before trying again."
 
 
 def propose_browser_send(
