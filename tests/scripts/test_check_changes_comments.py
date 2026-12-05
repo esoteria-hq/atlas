@@ -501,3 +501,66 @@ def test_a_suppressions_reason_telling_history_or_a_stall_fails_like_any_comment
         'desktop/src/renderer/app/home/HomeToday.tsx:1: a comment says "until ESO-308" and names '
         f"no record: {FIX}",
     ]
+
+
+def test_a_docstring_naming_a_dead_reference_or_telling_history_fails(tmp_path: Path) -> None:
+    repo_on_main(tmp_path, {})
+    on_github(tmp_path)
+    write(
+        tmp_path,
+        "atlas/a.py",
+        '"""A Google file lost, named in the tool result (ESO-402).\n'
+        '"""\n'
+        "\n"
+        "\n"
+        "def take() -> None:\n"
+        '    """A card made before its tool was renamed reads with the tool\'s name now."""\n'
+        "\n"
+        "\n"
+        "class Reach:\n"
+        '    """Waits out a provider still busy.\n'
+        "\n"
+        "    Gmail counts its quota per minute (old Atlas ADR-890; live 2026-11-03).\n"
+        '    """\n',
+    )
+    found = problems(tmp_path) or []
+    assert where(found) == [
+        ["atlas/a.py", "1"],
+        ["atlas/a.py", "6"],
+        ["atlas/a.py", "12"],
+        ["atlas/a.py", "12"],
+    ]
+    assert f"atlas/a.py:1: {dead('ESO-402', 'a Linear issue')}" in found
+    assert f"atlas/a.py:12: {dead('ADR-890', SPEC_CODE)}" in found
+    assert said(found) == ["made before", "old Atlas"]
+
+
+def test_a_docstrings_port_note_and_stopgap_words_and_its_old_lines_pass(tmp_path: Path) -> None:
+    repo_on_main(
+        tmp_path,
+        {"atlas/old.py": 'def f() -> None:\n    """Kept (ESO-12, live 2026-11-03)."""\n'},
+    )
+    on_github(tmp_path)
+    write(
+        tmp_path,
+        "atlas/old.py",
+        'def f() -> None:\n    """Kept (ESO-12, live 2026-11-03)."""\n    return None\n',
+    )
+    write(
+        tmp_path,
+        "atlas/a.py",
+        '"""Where a CRM\'s stage sits on Atlas\'s ladder (old Atlas\'s mapVendorStage)."""\n'
+        "\n"
+        "\n"
+        "def look() -> None:\n"
+        '    """The unknown orders to look for now, oldest first."""\n'
+        "\n"
+        "\n"
+        "def select() -> None:\n"
+        '    """Temporarily select a synthetic private peer, then restore policy."""\n'
+        "\n"
+        "\n"
+        "def placed() -> None:\n"
+        '    """A legacy Office file becomes its Google kind; Twilio signs a legacy form."""\n',
+    )
+    assert problems(tmp_path) == []

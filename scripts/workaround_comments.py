@@ -7,7 +7,8 @@ own, record or not: neither is a file the repo holds.
 Without one the next agent copies the excuse, so `check_changes` fails an added comment line
 saying one when its comment names no such record, saying which named record isn't one. A comment
 is a run of comment lines that each start their line; one after code stands alone. Only comments
-are read, in Python and the desktop's scripts: strings, UI copy and Python docstrings never are.
+are read, in Python and the desktop's scripts, and Python's docstrings for all but a stopgap's
+words; strings and UI copy never are.
 A word counts only as an excuse uses it: "temporary" before a word like fix or until, or ending its
 clause (a "temporary folder" is a place); "for now" opening the comment or a sentence, ending its
 clause, or before and, but or until ("a card its run asks for now lands" is not one); "hack" but
@@ -20,6 +21,7 @@ Files ruff skips are not read (`suppressions`).
 
 from __future__ import annotations
 
+import ast
 import re
 import subprocess
 from pathlib import Path
@@ -69,7 +71,7 @@ HISTORY = re.compile(
     r"|\bolder (?:desktop|engine|client|release|app)s?\b"
     r"|(?<!back to )\b(?:the|a) release before\b(?!\s+(?:this one\s+)?(?:still\s+)?(?:reads|writes"
     r"|records)\b)"
-    r"|\blegacy\b(?!\s+(?:(?:one|type|runtime|format|completion)s?\b|\.\w))"
+    r"|\blegacy\b(?!\s+(?:(?:one|type|runtime|format|completion|file|form|protocol|office)s?\b|\.\w))"
     r"|\bkept so callers\b",
     re.IGNORECASE,
 )
@@ -107,15 +109,21 @@ class Phrase(NamedTuple):
     pattern: re.Pattern[str]
     lead: str
     in_header: bool = True
+    in_docstrings: bool = True
 
 
 PHRASES = (
-    Phrase(EXCUSE, STOPGAP),
-    Phrase(OPENING, STOPGAP),
+    Phrase(EXCUSE, STOPGAP, in_docstrings=False),
+    Phrase(OPENING, STOPGAP, in_docstrings=False),
     Phrase(STALL, STOPGAP),
     Phrase(HISTORY, PAST),
     Phrase(PORT_NOTE, PAST, in_header=False),
 )
+
+
+class Block(NamedTuple):
+    lines: list[tuple[int, str]]
+    docstring: bool = False
 
 
 def records(repo: str | None) -> str:
@@ -136,23 +144,25 @@ def problems(root: Path, added: dict[str, list[tuple[int, str]]]) -> list[str]:
     for path, lines in added.items():
         if suppressions.ruff_skipped(path, skipped):
             continue
-        comments = _comments(root / path, path)
         new = {number for number, _ in lines}
         header = _header_line(root / path)
-        for block in _blocks(comments):
-            text = "\n".join(comments[number].text for number in block)
+        for block in _file_blocks(root / path, path):
+            numbers = [number for number, _ in block.lines]
+            text = "\n".join(words for _, words in block.lines)
             found += [
                 f"{path}:{number}: a comment names {name}, {why}: delete the reference, or name "
                 f"{records(repo)}"
                 for start, name, why in _dead(text)
-                if (number := block[text.count("\n", 0, start)]) in new
+                if (number := numbers[text.count("\n", 0, start)]) in new
             ]
             unmet = _unmet(root, repo, text)
             if unmet is None:
                 continue
             flagged: set[int] = set()
-            for start, said, lead in _excuses(text, header=header in block):
-                number = block[text.count("\n", 0, start)]
+            for start, said, lead in _excuses(
+                text, header=header in numbers, docstring=block.docstring
+            ):
+                number = numbers[text.count("\n", 0, start)]
                 if number in new and number not in flagged:
                     flagged.add(number)
                     found.append(
@@ -203,12 +213,12 @@ def _dead(text: str) -> list[tuple[int, str, str]]:
     return sorted(found)
 
 
-def _excuses(text: str, *, header: bool) -> list[tuple[int, str, str]]:
+def _excuses(text: str, *, header: bool, docstring: bool) -> list[tuple[int, str, str]]:
     """Where each phrase needing a record starts in a comment, its words, and what to do instead."""
     found = [
         (match.start(match.lastindex or 0), match.group(match.lastindex or 0), phrase.lead)
         for phrase in PHRASES
-        if phrase.in_header or not header
+        if (phrase.in_header or not header) and (phrase.in_docstrings or not docstring)
         for match in phrase.pattern.finditer(text)
     ]
     return sorted(found)
@@ -224,6 +234,38 @@ def _header_line(file: Path) -> int:
         if line.strip() and not (number == 1 and line.startswith("#!")):
             return number
     return 0
+
+
+def _file_blocks(file: Path, path: str) -> list[Block]:
+    comments = _comments(file, path)
+    blocks = [
+        Block([(number, comments[number].text) for number in block]) for block in _blocks(comments)
+    ]
+    if path.endswith(suppressions.PYTHON) or suppressions.python_script(file):
+        blocks += _docstrings(file)
+    return blocks
+
+
+def _docstrings(file: Path) -> list[Block]:
+    try:
+        source = file.read_text(errors="ignore")
+        tree = ast.parse(source)
+    except (OSError, SyntaxError, ValueError):
+        return []
+    lines = source.splitlines()
+    found: list[Block] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef):
+            continue
+        first = node.body[0] if node.body else None
+        if (
+            isinstance(first, ast.Expr)
+            and isinstance(first.value, ast.Constant)
+            and isinstance(first.value.value, str)
+        ):
+            numbers = range(first.lineno, (first.end_lineno or first.lineno) + 1)
+            found.append(Block([(number, lines[number - 1]) for number in numbers], docstring=True))
+    return found
 
 
 def _comments(file: Path, path: str) -> dict[int, Comment]:
