@@ -1,8 +1,5 @@
-// Setting up Atlas on this Mac or Linux computer (docs/adr/2026-11-30-the-mac-apps-first-launch-sets-up-a-self-hosted-atlas.md):
-// the installer main runs, followed as a checklist (`set-up-words.ts`), then Next, which opens
-// Atlas again on the engine it set up (main's own lines are made as it starts), where onboarding
-// asks which AI Atlas uses. A failure says what went wrong in plain words, with Try again, and on
-// a Mac without Apple's command line tools a key that asks macOS for them.
+// Setting up Atlas on this Mac or Linux computer
+// (docs/adr/2026-11-30-the-mac-apps-first-launch-sets-up-a-self-hosted-atlas.md).
 import { useState } from "react";
 import { selfHosting } from "../../api/self-hosting";
 import { Orb } from "../../components/orb/Orb";
@@ -84,9 +81,6 @@ export function SettingUpHere() {
   );
 }
 
-/** Atlas runs but can't browse yet (the installer's exit 10): the installer's words for why, the
- * command that fixes it when there is one, and Try again, which runs the installer once more and
- * picks up what the command installed. Next still goes on without a browser. */
 function NoBrowserYet({ browser }: { browser: NoBrowser }) {
   const command = browser.command;
   const [copied, setCopied] = useState(false);

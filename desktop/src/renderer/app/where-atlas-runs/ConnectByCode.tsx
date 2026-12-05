@@ -1,8 +1,5 @@
-// The connect code's box, in Settings › Where Atlas runs and Welcome's Connect to Atlas on another
-// computer (docs/adr/2026-12-05-the-app-connects-to-atlas-on-another-computer-by-a-connect-code.md):
-// Paste the connect code and Connect. Main checks the Atlas the code names before anything
-// changes; once it takes it, Atlas opens again on that computer's Atlas. A code that changes
-// nothing says why in plain words.
+// The connect code's box, in Settings › Where Atlas runs and on Welcome
+// (docs/adr/2026-12-05-the-app-connects-to-atlas-on-another-computer-by-a-connect-code.md).
 import { type FormEvent, useState } from "react";
 import type { ConnectRefusal } from "../../../shared/where-atlas-runs";
 import { Button } from "../../components/ui/button";
@@ -13,7 +10,6 @@ import { cn } from "../../lib/utils";
 const FIELD =
   "min-w-0 flex-1 rounded-[10px] bg-paper-3 px-3 py-2 text-meta text-ink outline-none placeholder:text-ink-3 focus-visible:outline-2 focus-visible:outline-ink disabled:opacity-60";
 
-/** Why a code changed nothing, in the user's words; `at` is the address the code named. */
 const REFUSED: Record<ConnectRefusal, (at: string) => string> = {
   "not-a-code": () =>
     "That isn't a connect code. On the computer Atlas runs on, run atlas connect and paste the whole code it prints.",
@@ -37,7 +33,6 @@ export function ConnectByCode({
   takesFocus,
 }: {
   className?: string;
-  /** The field takes focus as it shows: the takeover's one field. */
   takesFocus?: boolean;
 }) {
   const [code, setCode] = useState("");

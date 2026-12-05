@@ -1,10 +1,8 @@
-// The line between the chat and the side pane, which the rep drags (or moves with the arrow keys)
-// to give the pane more or less of the page. The width is the rep's, kept on this computer.
+// The line between the chat and the side pane, which the user drags to resize the pane.
 import { useStore } from "@nanostores/react";
 import { type RefObject, useRef } from "react";
 import { useSidePane } from "../../store/side-pane";
 
-/** The narrowest the pane goes, and what it always leaves the chat. */
 export const PANE_MIN = 360;
 const CHAT_MIN = 360;
 const KEY_STEP = 40;

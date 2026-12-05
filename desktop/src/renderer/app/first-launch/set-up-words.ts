@@ -1,11 +1,7 @@
-// What setting Atlas up on this computer, or updating it, says: the checklist's rows, each started
-// by a step of the installer (scripts/install.sh, its `--machine` step ids, in the order it runs
-// them), and plain words for each way it can fail, by its exit code; the installer's own words go
-// to the log.
+// What setting Atlas up or updating it says: the checklist's rows and each failure's words.
 import type { SetUp } from "../../../shared/self-hosting";
 import type { ComputerWord } from "../../lib/platform";
 
-/** The checklist, in order, with this computer as the copy calls it. */
 export const setUpRows = (computer: ComputerWord) =>
   [
     "Getting what Atlas runs on",
@@ -16,9 +12,6 @@ export const setUpRows = (computer: ComputerWord) =>
 
 const ROW_COUNT = setUpRows("Mac").length;
 
-/** Which row each of the installer's steps is part of: Python and Atlas's packages are part of
- * getting Atlas, its code's own; Atlas's Chrome starts with Atlas; the service both starts the
- * engine and keeps it running. */
 const STEP_ROW: Readonly<Record<string, number>> = {
   uv: 0,
   code: 1,
@@ -30,9 +23,6 @@ const STEP_ROW: Readonly<Record<string, number>> = {
 
 export type RowState = "done" | "now" | "later";
 
-/** Each row's state, from how far setting up got: rows before the installer's step are done. Not
- * started yet reads as its first moment: the screen shows only once a press started it, and main's
- * first word may come after the screen's first frame. */
 export function rowStates(setUp: SetUp): RowState[] {
   const at =
     setUp.phase === "done"
@@ -47,15 +37,12 @@ export function rowStates(setUp: SetUp): RowState[] {
   );
 }
 
-/** What a failure says: what went wrong, and what the user does next. `appleTools` when the fix
- * is Apple's command line tools, which macOS installs when asked. */
 export interface Failure {
   readonly says: string;
   readonly appleTools?: true;
 }
 
-/** The installer's exit codes (scripts/install.sh's head, which install.ps1 keeps) in the user's
- * words, on each computer that sets Atlas up on itself. */
+/** The installer's exit codes (scripts/install.sh's head) in the user's words. */
 export function failureOf(code: number | null, computer: ComputerWord): Failure {
   switch (code) {
     case 3:
@@ -65,8 +52,7 @@ export function failureOf(code: number | null, computer: ComputerWord): Failure 
             appleTools: true,
           }
         : { says: "This computer is missing a program Atlas needs, so nothing was installed." };
-    // install.ps1 can't tell the app which: an app opened as administrator, or an ARM PC on
-    // Windows 10, which can't run the x64 engine.
+    // install.ps1 exits 4 both when run as administrator and on Windows 10 on ARM (no x64 engine).
     case 4:
       return computer === "PC"
         ? {
@@ -91,8 +77,6 @@ export function failureOf(code: number | null, computer: ComputerWord): Failure 
   }
 }
 
-/** What a failed update of Atlas on this computer says, by the installer's exit code. Until the
- * engine's restart (exit 8) the version from before still runs. */
 export function updateFailureOf(code: number | null, computer: ComputerWord): string {
   switch (code) {
     case 5:

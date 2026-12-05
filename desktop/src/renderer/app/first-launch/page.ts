@@ -1,5 +1,4 @@
-// The first launch's takeover where Atlas can run on this computer: Setting up Atlas on this Mac,
-// in the main window's first chunk (app/window-pages.ts), as Welcome is.
+// The first launch's takeover, Setting up Atlas on this Mac, in the main window's first chunk.
 import type { PageFile } from "../window-pages";
 import { SettingUpHere } from "./SettingUpHere";
 

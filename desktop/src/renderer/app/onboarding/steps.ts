@@ -1,8 +1,5 @@
 // Onboarding's screens on this computer, as data read from the engine
-// (docs/adr/2026-12-05-welcome-has-one-key-and-onboarding-offers-the-mail.md): Which AI while a
-// Self-hosted Atlas has none; Connect your mail and calendar while it connects Google or Microsoft
-// at one press (Esoteria's built-in desktop app) and the user hasn't gone past it; then the
-// permissions. Nothing of it is kept: a reopened window asks what is still due.
+// (docs/adr/2026-12-05-welcome-has-one-key-and-onboarding-offers-the-mail.md).
 import type { ModelKeyView } from "../../../contract/generated";
 import { type Connector, signsInBuiltIn } from "../../api/connectors";
 
@@ -10,8 +7,6 @@ export type MailProvider = "google" | "microsoft";
 
 const MAIL: readonly MailProvider[] = ["google", "microsoft"];
 
-/** A provider Connect your mail and calendar offers: connected (as `account`, when the engine
- * says whom), or not yet. */
 export type MailOffer =
   | { readonly provider: MailProvider; readonly connected: false }
   | { readonly provider: MailProvider; readonly connected: true; readonly account: string | null };
@@ -27,12 +22,10 @@ export interface OnboardingReads {
   readonly selfHosted: boolean | undefined;
   readonly model: ModelKeyView | null | undefined;
   readonly connectors: readonly Connector[] | null | undefined;
-  /** The user pressed Not now or Next on Connect your mail and calendar. */
   readonly pastMail: boolean;
 }
 
-/** The screen due now. A read that failed skips what it would have asked, so onboarding never
- * stops on it. */
+/** The screen due now; a read that failed skips what it would have asked. */
 export function onboardingStep(reads: OnboardingReads): OnboardingStep {
   if (reads.selfHosted === undefined) return { kind: "reading" };
   if (!reads.selfHosted) return { kind: "permissions" };
@@ -44,8 +37,6 @@ export function onboardingStep(reads: OnboardingReads): OnboardingStep {
   return first ? { kind: "connect-mail", offers: [first, ...rest] } : { kind: "permissions" };
 }
 
-/** Google and Microsoft where Esoteria's built-in desktop app signs in to them: connected, or with
- * the tile Connect starts from. */
 function mailOffers(connectors: readonly Connector[]): MailOffer[] {
   return MAIL.flatMap((provider): MailOffer[] => {
     const tiles = connectors.filter((c) => (c.connector ?? c.id) === provider);
