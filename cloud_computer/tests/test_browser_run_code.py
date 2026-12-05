@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from cloud_computer.browser_run_code import WORKER
+from cloud_computer.browser_run_code import STDIO_BYTES, WORKER
 from tests.conftest import ASKER, service_on
 from tests.test_working_a_page import open_page, ref_of
 
@@ -351,7 +351,7 @@ def test_a_script_that_says_or_returns_too_much_gets_a_clean_answer(
     assert many_lines["result"] == 1 and len(many_lines["stdio"]) == 200
     assert many_lines["stdio"][0]["text"] == "row 0"
     assert long_lines["result"] == 1
-    assert sum(len(each["text"].encode()) for each in long_lines["stdio"]) <= 64 * 1024
+    assert len(long_lines["stdio"]) == STDIO_BYTES // 4000
     assert wide_result["error"]["code"] == "limit_exceeded"
 
 

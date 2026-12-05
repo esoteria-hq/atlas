@@ -146,11 +146,8 @@ const clickLabels = new Function(`return (root) => {
   return JSON.stringify(labels);
 }`)();
 
-const HOLD = [60, 100];
-const GAP = [30, 70];
-const BUDGET = 9000;
+const { hold: HOLD, gap: GAP, budget: BUDGET, check_every: CHECK_EVERY } = call.pace;
 const ON_KEYBOARD = /^[\x20-\x7e\n\r]$/;
-const CHECK_EVERY = 4;
 const holdsFocus = new Function(
   `return (element) => element !== null && (${call.holds_focus}).call(element)`,
 )();
@@ -509,7 +506,7 @@ const shim = vm.runInContext(
 context.console = shim.console;
 
 const STDIO_LINES = 200;
-const STDIO_BYTES = 64 * 1024;
+const STDIO_BYTES = call.stdio_bytes;
 function stdio() {
   const kept = [];
   let bytes = 0;
