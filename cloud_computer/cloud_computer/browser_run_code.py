@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 WORKER = Path(__file__).resolve().parent.parent / "run_code"
 SECONDS = 30
 MOST_BYTES = 256 * 1024
-LONGEST = SECONDS + 5
+WORKER_KILLED_AFTER = SECONDS + 5
 _SEND = (
     "{doing} would press {label}, which sends or changes something for someone else: stop the "
     "script before it and press that one with ClickElement, so it goes through its card."
@@ -123,7 +123,7 @@ async def run_code(cdp_url: str, target: str, code: str, ours: Callable[[], bool
         limit=2 * MOST_BYTES,
     )
     try:
-        async with asyncio.timeout(LONGEST):
+        async with asyncio.timeout(WORKER_KILLED_AFTER):
             return await _until_taken_over(_converse(process, call, ours), ours)
     except _TooLong:
         return Ran(

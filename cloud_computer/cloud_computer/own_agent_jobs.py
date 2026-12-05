@@ -24,7 +24,7 @@ from cloud_computer.contracts_coding import (
 )
 from cloud_computer.files import Artifact, Conflict, FileRefusal, NoSuchFile
 from cloud_computer.own_agents import Line, Outcome, Program, Shown, events, inbox_file, lines
-from cloud_computer.terminal import LONGEST, Terminal
+from cloud_computer.terminal import LONGEST_MANAGED_SECONDS, Terminal
 from cloud_computer.workspaces import Workspaces
 
 _LOG_TAIL = 600
@@ -231,7 +231,7 @@ class OwnAgentJobs:
                 timeout=3600,
                 secrets=secrets,
             ),
-            LONGEST,
+            LONGEST_MANAGED_SECONDS,
             coding_job=True,
         )
         return True
