@@ -1,7 +1,4 @@
-// Every renderer file compiles under React's compiler: a component or hook it can't compile is
-// left out without a build error and redraws more than it should, and lint misses most of these.
-// Compiling them all is one file's longest work, so PARTS test files (react-compiler-<n>.test.ts)
-// each take every PARTS-th file, and run on separate workers and shards.
+// Every renderer file compiles under React's compiler.
 import { transformAsync } from "@babel/core";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -16,7 +13,6 @@ const FILES = readdirSync(RENDERER, { recursive: true, encoding: "utf8" })
   .filter((file) => /\.tsx?$/.test(file) && !file.endsWith(".d.ts"))
   .sort();
 
-/** What to write instead, for the compiler's most common refusals. */
 const FIXES: [RegExp, string][] = [
   [
     /TryStatement|ThrowStatement inside of try|value blocks .* within a try/,
@@ -40,7 +36,6 @@ type CompilerEvent = {
   data?: string;
 };
 
-/** The functions React's compiler refused in `file`, each with its line and reason. */
 async function refusals(file: string): Promise<Refusal[]> {
   const path = join(RENDERER, file);
   const events: CompilerEvent[] = [];

@@ -1,7 +1,4 @@
-// V-R10 and V-R13 (audit/FIX-SPEC-VISUAL.md): every brand image the app ships is the brand kit's
-// own file, byte for byte. scripts/brand-kit.json names each one and the kit file it came from;
-// the kit itself lives outside the repo, so its hash is kept there and checked here, and
-// `node scripts/check-brand.mjs --kit <brand-assets>` checks the manifest against the kit.
+// Every brand image the app ships is the brand kit's own file, byte for byte.
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -44,7 +41,6 @@ it("takes the menu bar, the Windows tray, the Dock and the update screen from th
     "src/renderer/assets/brand/app-icon.png",
   ])
     expect(manifest.files[shipped]?.kit, shipped).toMatch(/^02 App icons\//);
-  // The Windows tray is the kit's mark (the crescent a since 2026-11-20), never the retired knot.
   expect(manifest.files["resources/trayIconWin.png"]?.kit).toContain("Windows tray icon");
 });
 
