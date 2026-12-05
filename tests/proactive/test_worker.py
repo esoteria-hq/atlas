@@ -18,7 +18,7 @@ from atlas.proactive.worker import LOOK_EVERY, Worker
 from atlas.store import forget_hold, jobs
 from atlas.store.db import connect
 from atlas.store.jobs import (
-    RESTING,
+    NEVER,
     Claim,
     add_job,
     claim_due_job,
@@ -530,12 +530,12 @@ async def test_a_kind_with_a_job_for_each_thing_hands_each_run_its_job_and_runs_
     async def follow(using: Using, job_id: str) -> Counts:
         now = using.clock()
         ran.append((job_id, f"{now:%H:%M}"))
-        run_at(database, job_id, RESTING if job_id.endswith("b") else now.timestamp() + 3600)
+        run_at(database, job_id, NEVER if job_id.endswith("b") else now.timestamp() + 3600)
         return {}
 
     for thing in ("a", "b"):
         add_job(database, f"follow:{thing}", "follow", every_seconds=600, next_run_at=0)
-    add_job(database, "follow:a", "follow", every_seconds=600, next_run_at=RESTING)
+    add_job(database, "follow:a", "follow", every_seconds=600, next_run_at=NEVER)
     worker = Worker(
         database, Providers(), clock, kinds={"follow": RowJobKind(follow, longest_run=LONGEST)}
     )
@@ -546,7 +546,7 @@ async def test_a_kind_with_a_job_for_each_thing_hands_each_run_its_job_and_runs_
     await worker.look()
 
     assert ran == [("follow:a", "09:00"), ("follow:b", "09:00"), ("follow:a", "10:00")]
-    assert find_job(database, "follow:b").next_run_at == RESTING
+    assert find_job(database, "follow:b").next_run_at == NEVER
 
 
 async def test_a_look_that_finds_the_database_busy_tries_again_at_the_next_look(

@@ -89,7 +89,7 @@ Each account's permission level and how a call finds its account, Auto Review (w
   actions raise their card on their own): the model is told it waits on the user's card
   (`COMPUTER_WAITS`), and a retry anyway finds that card (`action_reviews.repeat`), never a second.
   A Subagent's card waits in its root's chat, bound to the Subagent's task and holding no card
-  (`payload.in_run`, `auto_review_blocks.IN_RUN`): Allow wakes the Subagent to make that exact
+  (`payload.in_run`, `auto_review_blocks.REMADE_BY_ITS_RUN`): Allow wakes the Subagent to make that exact
   call again, which passes review once (`use_allowance`), and only the Subagent hears it; a
   Subagent's send (Atlas sends what it drafts) and a round's work (its Subagents' included) make no card and are told so. Allow
   once (or Always allow) on an Auto Review card lasts the turn: the root task's later calls

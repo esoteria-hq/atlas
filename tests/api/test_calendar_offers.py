@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 
 from atlas import config
 from atlas.store.db import connect
-from atlas.store.offers import RESTING
+from atlas.store.jobs import NEVER
 from tests.api.google_accounts import connect_google
 from tests.api.rpc import Rpc, RpcError
 from tests.api.slack_cards import updates_until_settled
@@ -118,7 +118,7 @@ def settled(clock: MovableClock) -> int:
 def following(clock: MovableClock) -> None:
     deadline = time.monotonic() + HANG_GUARD
     settled(clock)
-    while job()[1] == RESTING:
+    while job()[1] == NEVER:
         assert time.monotonic() < deadline, "the offers job never followed the offer"
         settled(clock)
 
@@ -145,7 +145,7 @@ def next_run(clock: MovableClock) -> None:
 
 def resting(clock: MovableClock) -> bool:
     settled(clock)
-    return job()[1] == RESTING
+    return job()[1] == NEVER
 
 
 def comes_to_rest(clock: MovableClock) -> bool:

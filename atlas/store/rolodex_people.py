@@ -40,6 +40,11 @@ class LeftOut:
     source: str
     handles: tuple[str, ...]
 
+    @property
+    def user_can_lift(self) -> bool:
+        """Someone who asked not to be written to stays left out whatever the user says."""
+        return self.by != "them"
+
 
 @dataclass(frozen=True)
 class Deal:

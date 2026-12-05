@@ -164,7 +164,7 @@ def _by_provider(
     first: Callable[[Card, Using], Awaitable[str | None]] | None = None,
 ) -> Route:
     async def carry(card: Card, reach: Reach, using: Using) -> Card:
-        if (looked_first := await checked_sends.before_trying(card, using)) is not None:
+        if isinstance(looked_first := await checked_sends.before_trying(card, using), Card):
             return looked_first
         unknown = carrying(card.kind).unknown
         try:
