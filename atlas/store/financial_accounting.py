@@ -1,4 +1,5 @@
-"""Append financial allocations, stage progress and signed adjustments without replay credit."""
+"""Append financial allocations, stage progress and signed adjustments without replay credit, and
+say what each benefit's goal and money in play come to."""
 
 import hashlib
 import json
@@ -8,7 +9,7 @@ from typing import Any, NamedTuple
 
 from atlas.source_refs import read_sources
 from atlas.store import financial_timing
-from atlas.store.financial_models import Assessment, Realization
+from atlas.store.financial_models import AmountInputs, Assessment, Realization
 from atlas.store.financial_numbers import minor_units_in, numbers_in
 from atlas.tool_names import current_name
 
@@ -151,6 +152,42 @@ def _monetary_passage(event: Realization) -> None:
         raise ValueError(
             "Realization evidence must support the stated amount of the financial portion."
         )
+
+
+class Goal(NamedTuple):
+    """A finding as its benefit keeps it, and whether the benefit's goal is closed."""
+
+    finding: Assessment
+    closed: bool
+
+
+def goal(
+    database: sqlite3.Connection,
+    outcome: str,
+    finding: Assessment,
+    amount: AmountInputs | None,
+    before: tuple[bool, str] | None,
+) -> Goal:
+    """`finding` as benefit `outcome` takes it, `before` its closed flag and kept finding (None
+    for a new benefit): a closed goal stays closed, as it was settled, unless the finding shows it
+    reopened, and money realized in full achieves an open one. Raises when `amount` is below the
+    money realized."""
+    closed, kept = before or (False, None)
+    held = closed and finding.reopen_evidence is None
+    if held and kept and finding.goal_status == "active":
+        finding = finding.model_copy(
+            update={"goal_status": Assessment.model_validate_json(kept).goal_status}
+        )
+    aggregate = amount.aggregate() if amount else None
+    credited = database.execute(
+        "SELECT COALESCE(SUM(amount_cents),0) FROM financial_ledger WHERE outcome_id=?",
+        (outcome,),
+    ).fetchone()[0]
+    if aggregate is not None and aggregate < credited:
+        raise ValueError("A lower benefit needs an evidenced adjustment to recognized money.")
+    if aggregate and credited >= aggregate and finding.goal_status == "active":
+        finding = finding.model_copy(update={"goal_status": "achieved"})
+    return Goal(finding, held or finding.goal_status != "active")
 
 
 class InPlay(NamedTuple):
