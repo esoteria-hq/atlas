@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { type ChatWaiting, chatWaiting } from "../../api/card-groups";
+import { chatWaiting, type LightMoves, lightOwner } from "../../api/card-groups";
 import { useStore } from "@nanostores/react";
 import { $aims, $target, unlight } from "../../store/voice";
 import { useNavigator } from "../../store/nav";
@@ -74,7 +74,7 @@ export function SessionMessages({
     !lastAsked.compacted &&
     !(last?.role === "atlas" && last.comeback);
   const first = questions[0];
-  const { newest, singles, groups } = chatWaiting(
+  const waiting = chatWaiting(
     messages.map((message) =>
       message.role === "rep"
         ? []
@@ -83,26 +83,14 @@ export function SessionMessages({
   );
   const target = useStore($target);
   const aims = useStore($aims);
-  const [pickedGroup, setPickedGroup] = useState<{
-    group: string;
-    at: string | null;
-    aims: number;
-  } | null>(null);
-  const newestKey = newest ? `${newest.kind}:${newest.id}` : "";
+  const [picked, setPicked] = useState<LightMoves["picked"]>(null);
+  const newestKey = waiting.newest ? `${waiting.newest.kind}:${waiting.newest.id}` : "";
   const [arrival, setArrival] = useState({ key: newestKey, target, aims });
   if (arrival.key !== newestKey) {
     setArrival({ key: newestKey, target, aims });
-    setPickedGroup(null);
+    setPicked(null);
   }
-  const owner: ChatWaiting | null =
-    pickedGroup &&
-    pickedGroup.at === target &&
-    pickedGroup.aims === aims &&
-    groups.includes(pickedGroup.group)
-      ? { kind: "group", id: pickedGroup.group }
-      : target && (target !== arrival.target || aims !== arrival.aims) && singles.includes(target)
-        ? { kind: "card", id: target }
-        : newest;
+  const owner = lightOwner(waiting, { target, aims, arrival, picked });
   const litGroup = owner?.kind === "group" ? owner.id : null;
   const visit = useStore(useNavigator().$nav).visit;
   useChatArrivesLit(scroller, {
@@ -113,9 +101,9 @@ export function SessionMessages({
   });
   const onGroup = (group: string) => {
     if (litGroup === group) return;
-    setPickedGroup({ group, at: target, aims });
+    setPicked({ group, at: target, aims });
   };
-  const unlitKey = singles
+  const unlitKey = waiting.singles
     .filter((id) => id !== (owner?.kind === "card" ? owner.id : ""))
     .join(" ");
   useEffect(() => unlight(unlitKey ? unlitKey.split(" ") : []), [unlitKey]);
