@@ -25,12 +25,14 @@ desktop/src/contract/guards.ts's checks.
 Run with no arguments to rewrite the file; tests/scripts/test_gen_contracts.py fails when stale.
 """
 
+import ast
 import importlib
 import inspect
 import pkgutil
 import re
 import textwrap
 import types
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Any, Literal, TypeAliasType, Union, get_args, get_origin
@@ -43,7 +45,6 @@ from atlas.api import contracts
 from atlas.api.card_decisions import ANOTHER_DECISION
 from atlas.api.contracts.account import AccountSignOutResult, AccountView
 from atlas.api.contracts.billing import BillingView
-from atlas.api.contracts.compatibility import CLIENT_VERSION_HEADER, CLIENT_VERSION_SUBPROTOCOL
 from atlas.api.contracts.device import DeviceAsk
 from atlas.api.contracts.invite import InviteView
 from atlas.api.contracts.plan import PlanView
@@ -67,9 +68,14 @@ from atlas.browser_state import shows_screen
 from atlas.card_kinds import KINDS, Family, facts, in_family
 from atlas.compose.blocklist import BLOCKED_APPS, BLOCKED_HOSTS
 from atlas.computer_lifecycle import ComputerActivity
+from atlas.harness import app_act_reading
+from atlas.home_paths import OLD_TASK_FOLDER, ON_THE_MACHINE, OWN_FOLDERS
+from atlas.integrations import openai_images
 from atlas.memory.layout import SELLING_LABELS
-from atlas.store import message_files
+from atlas.store import message_files, published_files, rolodex_uploads
 from atlas.store.waits import WAIT_MEANINGS, WaitMeaning
+from atlas.tools import imessage_files
+from atlas.tools.action_decision.floor import MANY_PEOPLE
 from atlas.tools.subagent_types import ON_THE_CLOUD_COMPUTER
 from atlas.tools.toolsets import BROWSER_ASK_USER
 
@@ -159,9 +165,18 @@ _PRIMITIVES: dict[Any, str] = {
 def render() -> str:
     guards = Guards(_GUARDED)
     sections = [HEADER, guards.imports()]
+    constants: dict[str, str] = {}
     for info in sorted(pkgutil.iter_modules(contracts.__path__), key=lambda m: m.name):
         module = importlib.import_module(f"{contracts.__name__}.{info.name}")
-        declarations = [_declare(value) for value in _exports(module)]
+        exports = _exports(module)
+        for constant in (each for each in exports if isinstance(each, _Constant)):
+            if constant.name in constants:
+                raise ValueError(
+                    f"gen_contracts: {constant.name} is in {constants[constant.name]} and "
+                    f"{module.__name__}; name one of them for its own module"
+                )
+            constants[constant.name] = module.__name__
+        declarations = [_declare(value) for value in exports]
         if declarations:
             sections.append(_module_doc(module))
             sections.extend(declarations)
@@ -226,8 +241,6 @@ def _json_rpc() -> str:
             f"{', '.join(_literal(method) for method in sorted(RUN_AGAIN_WHEN_UNKNOWN))}];\n",
             "/** A socket offers the rep's token as this prefix plus the token (atlas.bearer). */",
             f"export const BEARER_SUBPROTOCOL = {_literal(BEARER_SUBPROTOCOL)};\n",
-            f"export const CLIENT_VERSION_HEADER = {_literal(CLIENT_VERSION_HEADER)};\n",
-            f"export const CLIENT_VERSION_SUBPROTOCOL = {_literal(CLIENT_VERSION_SUBPROTOCOL)};\n",
             "/** Password managers whose windows Compose never photographs"
             " (atlas.compose.blocklist): apps by name prefix, hosts with their subdomains. */",
             "export const CAPTURE_BLOCKLIST = {",
@@ -260,14 +273,88 @@ def _json_rpc() -> str:
             "export const MESSAGE_FILES = {",
             f"  perMessage: {message_files.PER_MESSAGE},",
             f"  mostBytes: {message_files.MAX_BYTES},",
+            f"  chunkBytes: {message_files.CHUNK_BYTES},",
             "  kinds: [",
             *_message_file_kinds(),
             "  ],",
             "} as const;\n",
             *_screen_constants(),
+            *_engine_values(),
             _JSON_RPC,
         ]
     )
+
+
+def _engine_values() -> list[str]:
+    """The values the desktop reads that live outside the contracts, each where the engine keeps
+    it."""
+    return [
+        *_doc(
+            "The words that let loose speech run a say phrase that sends something"
+            " (atlas.harness.app_act_reading): a send word or `goAhead`, with no word taking it"
+            " back."
+        ),
+        "export const SEND_WORDS = {",
+        _list("send", sorted(app_act_reading.SEND_WORDS), "  "),
+        _list("takenBack", sorted(app_act_reading.TAKEN_BACK), "  "),
+        f"  goAhead: {_literal(app_act_reading.GO_AHEAD)},",
+        "} as const;\n",
+        *_doc(
+            "The cloud computer's home folder (atlas.home_paths): its own folders, its machine"
+            " path as a whole path segment, an old task's own folder written in full, and an old"
+            " task's file from its folder on (atlas.store.published_files), as regular expressions'"
+            " sources."
+        ),
+        "export const HOME_FOLDER = {",
+        _list("ownFolders", sorted(OWN_FOLDERS), "  "),
+        f"  onTheMachine: {_literal(ON_THE_MACHINE.pattern)},",
+        f"  oldTaskFolder: {_literal(OLD_TASK_FOLDER.pattern)},",
+        f"  fullPath: {_literal(published_files.FULL_PATH.pattern)},",
+        "} as const;\n",
+        *_doc(
+            "The endings a file's title drops whole, a Doc's and a Canvas's"
+            " (atlas.store.published_files)."
+        ),
+        _list(
+            "export const WHOLE_ENDINGS",
+            [published_files.DOC, published_files.CANVAS],
+            "",
+            " = ",
+            " as const;\n",
+        ),
+        *_doc(
+            "The pictures one image request takes as references (atlas.integrations.openai_images):"
+            " their types, how many, and the most bytes each."
+        ),
+        "export const REFERENCE_PICTURES = {",
+        _list("types", list(openai_images.REFERENCE_TYPES), "  "),
+        f"  most: {openai_images.MOST_REFERENCES},",
+        f"  mostBytes: {openai_images.MOST_REFERENCE_BYTES},",
+        "} as const;\n",
+        *_doc(
+            "The most bytes of one CSV or LinkedIn file the Rolodex keeps"
+            " (atlas.store.rolodex_uploads)."
+        ),
+        f"export const ROLODEX_FILE_MOST_BYTES = {rolodex_uploads.MOST_BYTES};\n",
+        *_doc(
+            "The most bytes of a text's file Atlas reads from the Mac (atlas.tools.imessage_files)."
+        ),
+        f"export const TEXT_FILE_MOST_BYTES = {imessage_files.MOST_BYTES};\n",
+        *_doc(
+            "A send to more people than this keeps its card whatever the user's level"
+            " (atlas.tools.action_decision.floor)."
+        ),
+        f"export const MANY_PEOPLE = {MANY_PEOPLE};\n",
+    ]
+
+
+def _list(key: str, items: list[str], indent: str, between: str = ": ", end: str = ",") -> str:
+    """A list of strings on one line as Prettier lays it out, else one item a line."""
+    one_line = f"{indent}{key}{between}[{', '.join(_literal(item) for item in items)}]{end}"
+    if len(one_line) <= _PRINT_WIDTH:
+        return one_line
+    lines = [f"{indent}{key}{between}[", *(f"{indent}  {_literal(item)}," for item in items)]
+    return "\n".join([*lines, f"{indent}]{end}"])
 
 
 def _screen_constants() -> list[str]:
@@ -372,10 +459,51 @@ def _exports(module: types.ModuleType) -> list[Any]:
             and value not in _GENERIC_FRAMES
         )
 
-    return [value for value in vars(module).values() if defined_here(value)]
+    own = _own_constants(module)
+    return [
+        _Constant(name, value, own[name]) if name in own else value
+        for name, value in vars(module).items()
+        if name in own or defined_here(value)
+    ]
+
+
+@dataclass(frozen=True)
+class _Constant:
+    """A contract module's own int or str constant, which the desktop reads by its name."""
+
+    name: str
+    value: int | str
+    doc: str | None
+
+
+def _own_constants(module: types.ModuleType) -> dict[str, str | None]:
+    """The int and str constants the module assigns itself, not ones it imports, each with the
+    comment right above it."""
+    source = inspect.getsource(module)
+    lines = source.splitlines()
+    found: dict[str, str | None] = {}
+    for node in ast.parse(source).body:
+        if not (isinstance(node, ast.Assign) and len(node.targets) == 1):
+            continue
+        target = node.targets[0]
+        if not (isinstance(target, ast.Name) and re.fullmatch(r"[A-Z][A-Z0-9_]*", target.id)):
+            continue
+        value = getattr(module, target.id)
+        if not isinstance(value, int | str) or isinstance(value, bool):
+            continue
+        above = node.lineno - 1
+        while above > 0 and lines[above - 1].startswith("#"):
+            above -= 1
+        comment = " ".join(line.lstrip("# ") for line in lines[above : node.lineno - 1])
+        found[target.id] = comment or None
+    return found
 
 
 def _declare(value: Any) -> str:
+    if isinstance(value, _Constant):
+        return "\n".join(
+            [*_doc(value.doc), f"export const {value.name} = {_literal(value.value)};\n"]
+        )
     if isinstance(value, TypeAliasType):
         return _alias(value.__name__, _ts(value.__value__), _members(value.__value__))
     model: type[BaseModel] = value

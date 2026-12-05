@@ -9,6 +9,14 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from atlas.api.contracts.request_keys import Keyed
 from atlas.compose.blocklist import Unseen
 
+# The most say phrases one reading takes, and the longest each, the page name and the lit card's
+# kind and summary may be: the window cuts what it sends to these.
+MOST_PHRASES = 60
+LONGEST_PHRASE = 200
+LONGEST_PAGE_NAME = 200
+LONGEST_CARD_KIND = 60
+LONGEST_CARD_SUMMARY = 300
+
 type PictureMediaType = Literal["image/jpeg", "image/png"]
 
 
@@ -78,7 +86,7 @@ class SayPhraseShown(BaseModel):
     )
     words: str = Field(
         min_length=1,
-        max_length=200,
+        max_length=LONGEST_PHRASE,
         description="In full, even where the screen shows them cut short.",
     )
     sends: bool = Field(
@@ -101,7 +109,7 @@ class ComposeAppActParams(BaseModel):
     )
     phrases: list[SayPhraseShown] = Field(
         default_factory=list[SayPhraseShown],
-        max_length=60,
+        max_length=MOST_PHRASES,
         description=(
             "The say phrases showing, each id once; a card's own words are its verbs, not phrases."
         ),
@@ -184,12 +192,14 @@ class OnScreenCard(BaseModel):
     id: str = Field(min_length=1, max_length=200)
     kind: str = Field(
         min_length=1,
-        max_length=60,
+        max_length=LONGEST_CARD_KIND,
         description=(
             'An approval card\'s kind ("email.send"), or what Atlas put forward ("Routine").'
         ),
     )
-    summary: str = Field(min_length=1, max_length=300, description="One line, as the card says it.")
+    summary: str = Field(
+        min_length=1, max_length=LONGEST_CARD_SUMMARY, description="One line, as the card says it."
+    )
 
 
 class OnScreen(BaseModel):
@@ -201,7 +211,7 @@ class OnScreen(BaseModel):
 
     page: str = Field(
         min_length=1,
-        max_length=200,
+        max_length=LONGEST_PAGE_NAME,
         description='The page\'s name as the user sees it ("Priya Shah · Rolodex").',
     )
     card: OnScreenCard | None = None

@@ -152,9 +152,9 @@ def test_settings_names_the_floors_many_people() -> None:
 
 def test_a_spoken_send_reads_the_engines_send_words() -> None:
     say = _source("renderer/store/say.ts")
-    assert set(_words("renderer/store/say.ts", "SEND_WORDS")) == app_act_reading._SEND_WORDS  # pyright: ignore[reportPrivateUsage]
-    assert set(_words("renderer/store/say.ts", "TAKEN_BACK")) == app_act_reading._NOT  # pyright: ignore[reportPrivateUsage]
-    assert f'.includes("{app_act_reading._GO_AHEAD}")' in say  # pyright: ignore[reportPrivateUsage]
+    assert set(_words("renderer/store/say.ts", "SEND_WORDS")) == app_act_reading.SEND_WORDS
+    assert set(_words("renderer/store/say.ts", "TAKEN_BACK")) == app_act_reading.TAKEN_BACK
+    assert f'.includes(" {app_act_reading.GO_AHEAD} ")' in say
 
 
 def test_a_cloud_path_is_spelled_with_the_engines_home_folder() -> None:
@@ -164,7 +164,7 @@ def test_a_cloud_path_is_spelled_with_the_engines_home_folder() -> None:
     assert on_the_machine
     from atlas import home_paths
 
-    assert on_the_machine.group(1).replace("\\/", "/") == home_paths._ON_THE_MACHINE.pattern  # pyright: ignore[reportPrivateUsage]
+    assert on_the_machine.group(1).replace("\\/", "/") == home_paths.ON_THE_MACHINE.pattern
     assert OLD_TASK_FOLDER.pattern == r"^/data/tasks/([0-9a-f]{64})/"
     assert "data\\/tasks\\/[0-9a-f]{64}\\/" in cloud_path
-    assert published_files._FULL_PATH.pattern == r"^/((?:work|downloads|projects)/.+)$"  # pyright: ignore[reportPrivateUsage]
+    assert published_files.FULL_PATH.pattern == r"^/((?:work|downloads|projects)/.+)$"

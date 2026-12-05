@@ -6,8 +6,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
-# A command never runs longer than this.
-MOST_SECONDS = 120
+from atlas.sealed_commands import MOST_SECONDS
 
 
 class CommandsRunParams(BaseModel):

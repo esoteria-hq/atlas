@@ -3076,6 +3076,11 @@ export interface CodingJobWorkResult {
 // their Claude Code or Codex on their Mac, read by FetchConnectedActivity as a local source
 // (docs/adr/2026-11-12-atlas-reads-the-users-coding-tool-setup-after-its-card.md).
 
+/** The bound: the most items one read gives, and the longest title or excerpt. */
+export const MOST_ITEMS = 40;
+
+export const LONGEST_TEXT = 160;
+
 export type CodingTool = "claude_code" | "codex";
 
 export type SetupItemKind = "session" | "mcp_server" | "skill" | "plugin";
@@ -3106,6 +3111,10 @@ export interface CodingToolsReadResult {
 // atlas.api.contracts.compatibility: Desktop compatibility and release provenance; health stays
 // available during recovery.
 
+export const CLIENT_VERSION_SUBPROTOCOL = "atlas-client.";
+
+export const CLIENT_VERSION_HEADER = "x-atlas-client-version";
+
 export interface Compatibility {
   min_version: string;
   version: string;
@@ -3116,6 +3125,20 @@ export interface Compatibility {
 // (words over Atlas's own window read as a say phrase showing there or a verb on its lit card), the
 // on-screen record other words carry into a chat or page ask, and the questions a run asks the user
 // back.
+
+/**
+ * The most say phrases one reading takes, and the longest each, the page name and the lit card's
+ * kind and summary may be: the window cuts what it sends to these.
+ */
+export const MOST_PHRASES = 60;
+
+export const LONGEST_PHRASE = 200;
+
+export const LONGEST_PAGE_NAME = 200;
+
+export const LONGEST_CARD_KIND = 60;
+
+export const LONGEST_CARD_SUMMARY = 300;
 
 export type PictureMediaType = "image/jpeg" | "image/png";
 
@@ -4318,6 +4341,13 @@ export interface McpCatalogResult {
 // atlas.api.contracts.desktop_beats: The desktop's timings (`desktop.beats`): what happened on the
 // rep's computer and when, sent to the engine to join the Trace of the run it belongs to.
 
+/**
+ * A beat's detail is a short word; an error the desktop logged keeps enough of its stack to read.
+ */
+export const MAX_DETAIL = 300;
+
+export const MAX_ERROR_DETAIL = 4000;
+
 export type DesktopBeatKind =
   | "compose.pressed"
   | "compose.working"
@@ -4364,6 +4394,27 @@ export interface DesktopCrashReceipt {
 // atlas.api.contracts.desktop_glances: Glances sent by the desktop (`desktop.glances`): the text of
 // the Mac's front window, read as the user moved to another app, window or page, kept by the user's
 // day on their server (docs/adr/2026-11-05-glances-are-kept-on-the-users-server.md).
+
+/**
+ * The most a Glance's text holds: above the helper's own cap on a front window's text
+ * (desktop/native/contract.md), so a read the helper made is never refused here.
+ */
+export const MOST_TEXT_CHARS = 50000;
+
+/**
+ * The most Glances one batch carries: an outbox held through a long time offline goes in several,
+ * each well inside a WebSocket message (50 × 50,000 characters).
+ */
+export const MOST_IN_A_BATCH = 50;
+
+/** The longest a Glance's app name, bundle id, title and address may be. */
+export const LONGEST_GLANCE_APP = 200;
+
+export const LONGEST_GLANCE_BUNDLE_ID = 300;
+
+export const LONGEST_GLANCE_TITLE = 1000;
+
+export const LONGEST_GLANCE_URL = 4096;
 
 export interface Glance {
   /** Made on the Mac, so a Glance sent again is kept once. */
@@ -5507,6 +5558,8 @@ export interface ExecutionAttentionResult {
 // from the app or the website, kept in the profile for the builder to carry to the Accounts Slack
 // channel (docs/adr/2026-11-25-a-guests-feedback-reaches-the-developer-through-the-builder.md).
 
+export const MAX_WORDS = 2000;
+
 export interface FeedbackSendParams {
   request_key?: string | null;
   words: string;
@@ -6187,6 +6240,9 @@ export interface MacAppGrantsRemoveParams {
 // its fields as the Helper takes them but a drag's (docs/adr/2026-10-30-atlas-drives-apps-on-the-
 // users-computer-through-the-helper.md).
 
+/** The longest pause one `apps.wait` makes (the Helper's own limit). */
+export const MOST_WAIT_MS = 3000;
+
 export type CanvasX = number;
 
 export type CanvasY = number;
@@ -6706,6 +6762,15 @@ export interface CommandsRunResult {
   /** It printed more than the Mac sends; `output` is its start and its end, the middle left out. */
   cut: boolean;
 }
+
+/**
+ * A command that may change the computer runs this long at most in the foreground; a background job
+ * runs until it ends, is stopped, or Atlas quits.
+ */
+export const MOST_SHELL_SECONDS = 600;
+
+/** How long a check waits for a job's pattern or its end, at most. */
+export const MOST_CHECK_SECONDS = 600;
 
 /**
  * Run `command` as the user, with their own environment: zsh as a login shell on a Mac,
@@ -8248,6 +8313,20 @@ export interface PagesChangedPayload {
 // words said over the window and the whole question it asks; and what the user was shown and picked
 // of them, by the place they were shown in (`suggestion.shown`, `suggestion.picked`).
 
+/**
+ * The page-ask icons a suggestion may lead with: the store's `ICONS` (tests/api/
+ * test_page_suggestions.py holds the two to one list). The most lines a page sends for its
+ * suggestions, and the longest its title, a suggestion's label and the ask it picked may be: the
+ * window cuts what it sends to these.
+ */
+export const MOST_PAGE_LINES = 80;
+
+export const LONGEST_PAGE_TITLE = 300;
+
+export const LONGEST_SUGGESTION_LABEL = 80;
+
+export const LONGEST_SUGGESTION_ASK = 500;
+
 export type SuggestionIcon =
   | "chat"
   | "mail"
@@ -8519,6 +8598,20 @@ export interface PlanView {
 // (`coding.projects`, under Commands; `desktop/src/main/project-folders/`): the git projects in
 // their home folder on their Mac, each with its name, path, current branch and the GitHub
 // repository its `origin` names.
+
+/**
+ * The bound: the most project folders one read gives, and the longest name, path, branch and GitHub
+ * repository (owner/name).
+ */
+export const MOST_PROJECT_FOLDERS = 200;
+
+export const LONGEST_NAME = 255;
+
+export const LONGEST_PATH = 1024;
+
+export const LONGEST_BRANCH = 255;
+
+export const LONGEST_REPO = 201;
 
 export type GuardedFolder = "desktop" | "documents" | "downloads";
 
@@ -10205,6 +10298,12 @@ export interface SessionInterruptResult {
 
 // atlas.api.contracts.shares: Shares of the user's files and Canvases (.scratch/files-and-
 // documents/issues/20 and 21).
+
+/**
+ * The longest a link may stay open, as `atlas.store.file_shares.MOST_DAYS`, which also refuses a
+ * link that never ends and a person who isn't an email.
+ */
+export const MOST_DAYS = 90;
 
 /** A published file, or a Canvas by any of its files (its newest version is what opens). */
 export interface ShareTarget {
@@ -13520,10 +13619,6 @@ export const RUN_AGAIN_WHEN_UNKNOWN: readonly RpcMethod[] = ["rep.forget"];
 /** A socket offers the rep's token as this prefix plus the token (atlas.bearer). */
 export const BEARER_SUBPROTOCOL = "atlas-bearer.";
 
-export const CLIENT_VERSION_HEADER = "x-atlas-client-version";
-
-export const CLIENT_VERSION_SUBPROTOCOL = "atlas-client.";
-
 /** Password managers whose windows Compose never photographs (atlas.compose.blocklist): apps by name prefix, hosts with their subdomains. */
 export const CAPTURE_BLOCKLIST = {
   apps: [
@@ -13918,6 +14013,7 @@ export const CARD_REFUSALS = {
 export const MESSAGE_FILES = {
   perMessage: 20,
   mostBytes: 262144000,
+  chunkBytes: 1048576,
   kinds: [
     {
       word: "Picture",
@@ -14169,6 +14265,53 @@ export const COMPUTER_ACTIVITIES: readonly Exclude<ComputerState, ComputerLifecy
   "waiting_for_turn",
   "rep_has_control",
 ];
+
+/**
+ * The words that let loose speech run a say phrase that sends something
+ * (atlas.harness.app_act_reading): a send word or `goAhead`, with no word taking it back.
+ */
+export const SEND_WORDS = {
+  send: ["approve", "approved", "send", "yes"],
+  takenBack: ["dont", "never", "no", "not"],
+  goAhead: "go ahead",
+} as const;
+
+/**
+ * The cloud computer's home folder (atlas.home_paths): its own folders, its machine path as a whole
+ * path segment, an old task's own folder written in full, and an old task's file from its folder on
+ * (atlas.store.published_files), as regular expressions' sources.
+ */
+export const HOME_FOLDER = {
+  ownFolders: ["chats", "coding-jobs", "downloads", "earlier", "routines", "uploads"],
+  onTheMachine: "(?<![\\w./-])/data/home(?=/|(?![\\w.-]))",
+  oldTaskFolder: "^/data/tasks/([0-9a-f]{64})/",
+  fullPath: "^/((?:work|downloads|projects)/.+)$",
+} as const;
+
+/** The endings a file's title drops whole, a Doc's and a Canvas's (atlas.store.published_files). */
+export const WHOLE_ENDINGS = [".doc.md", ".canvas.tsx"] as const;
+
+/**
+ * The pictures one image request takes as references (atlas.integrations.openai_images): their
+ * types, how many, and the most bytes each.
+ */
+export const REFERENCE_PICTURES = {
+  types: ["image/png", "image/jpeg", "image/webp"],
+  most: 16,
+  mostBytes: 52428800,
+} as const;
+
+/** The most bytes of one CSV or LinkedIn file the Rolodex keeps (atlas.store.rolodex_uploads). */
+export const ROLODEX_FILE_MOST_BYTES = 5242880;
+
+/** The most bytes of a text's file Atlas reads from the Mac (atlas.tools.imessage_files). */
+export const TEXT_FILE_MOST_BYTES = 104857600;
+
+/**
+ * A send to more people than this keeps its card whatever the user's level
+ * (atlas.tools.action_decision.floor).
+ */
+export const MANY_PEOPLE = 10;
 
 export type RpcMethod = keyof RpcMethods;
 

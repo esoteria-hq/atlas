@@ -14,6 +14,11 @@ MOST_TEXT_CHARS = 50_000
 # The most Glances one batch carries: an outbox held through a long time offline goes in several,
 # each well inside a WebSocket message (50 × 50,000 characters).
 MOST_IN_A_BATCH = 50
+# The longest a Glance's app name, bundle id, title and address may be.
+LONGEST_GLANCE_APP = 200
+LONGEST_GLANCE_BUNDLE_ID = 300
+LONGEST_GLANCE_TITLE = 1_000
+LONGEST_GLANCE_URL = 4_096
 
 
 class Glance(BaseModel):
@@ -30,13 +35,13 @@ class Glance(BaseModel):
     app: Annotated[
         str,
         Field(
-            max_length=200,
+            max_length=LONGEST_GLANCE_APP,
             description='The app as the Mac names it ("Dia", "WhatsApp"), and its bundle id.',
         ),
     ]
-    bundle_id: Annotated[str, Field(max_length=300)]
-    title: Annotated[str, Field(max_length=1_000, description="The window's title.")]
-    url: Annotated[str, Field(max_length=4_096)] | None = Field(
+    bundle_id: Annotated[str, Field(max_length=LONGEST_GLANCE_BUNDLE_ID)]
+    title: Annotated[str, Field(max_length=LONGEST_GLANCE_TITLE, description="The window's title.")]
+    url: Annotated[str, Field(max_length=LONGEST_GLANCE_URL)] | None = Field(
         description="The page's address, for a browser that gives it; null otherwise."
     )
     text: Annotated[
