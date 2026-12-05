@@ -122,15 +122,38 @@ def test_the_picture_reads_each_app_and_keeps_each_currency_apart(
 
     assert amounts(picture["cash"]) == {"USD": 731250, "EUR": 90000}
     assert picture["cash"]["apps"] == ["Stripe"]
-    assert amounts(picture["owed_to_you"]) == {"USD": 500000 + 150050 + 200000, "JPY": 120000}
-    assert picture["owed_to_you"]["apps"] == ["Stripe", "QuickBooks"]
-    assert amounts(picture["overdue"]) == {"USD": 500000 + 150050}
     assert amounts(picture["spent_this_month"]) == {"USD": 100000 + 332125}
     assert picture["spent_this_month"]["apps"] == ["QuickBooks"]
     assert picture["read_at"] == clock().timestamp()
     assert picture["failed"] == []
     [report] = [r for r in fake_quickbooks.reads if r.path.endswith("/ProfitAndLoss")]
     assert (report.query["start_date"], report.query["end_date"]) == ("2026-10-01", "2026-10-09")
+
+
+def test_with_books_connected_what_is_owed_and_overdue_is_the_books_alone(
+    rpc: Rpc, fake_stripe: FakeStripe
+) -> None:
+    picture = rpc.call("finance.picture")
+
+    assert amounts(picture["owed_to_you"]) == {"USD": 150050 + 200000}, (
+        "a Stripe invoice synced into the books counts once, as the books say it"
+    )
+    assert picture["owed_to_you"]["apps"] == ["QuickBooks"]
+    assert amounts(picture["overdue"]) == {"USD": 150050}
+    assert picture["overdue"]["apps"] == ["QuickBooks"]
+    assert [r for r in fake_stripe.requests if r.path == "/v1/invoices"] == []
+
+
+def test_with_no_books_connected_stripes_open_invoices_are_owed_and_overdue(
+    rpc: Rpc, fake_stripe: FakeStripe
+) -> None:
+    switch_finance(stripe=True, quickbooks=False)
+
+    picture = rpc.call("finance.picture")
+
+    assert amounts(picture["owed_to_you"]) == {"USD": 500000, "JPY": 120000}
+    assert picture["owed_to_you"]["apps"] == ["Stripe"]
+    assert amounts(picture["overdue"]) == {"USD": 500000}
     [listed] = [r for r in fake_stripe.requests if r.path == "/v1/invoices"]
     assert listed.params["status"] == "open"
 
@@ -158,8 +181,10 @@ def test_an_app_refusing_one_read_leaves_all_of_its_figures_out(
 
     assert picture["failed"] == ["QuickBooks"]
     assert picture["spent_this_month"] == {"amounts": [], "apps": []}
-    assert amounts(picture["owed_to_you"]) == {"USD": 500000, "JPY": 120000}
-    assert picture["owed_to_you"]["apps"] == ["Stripe"]
+    assert picture["owed_to_you"] == {"amounts": [], "apps": []}, (
+        "Stripe's invoices never stand in for the books that didn't answer"
+    )
+    assert amounts(picture["cash"]) == {"USD": 731250, "EUR": 90000}
 
 
 def test_nothing_owed_is_said_by_the_apps_that_answered(
@@ -172,7 +197,7 @@ def test_nothing_owed_is_said_by_the_apps_that_answered(
 
     picture = rpc.call("finance.picture")
 
-    assert picture["overdue"] == {"amounts": [], "apps": ["Stripe", "QuickBooks"]}
+    assert picture["overdue"] == {"amounts": [], "apps": ["QuickBooks"]}
 
 
 def test_nothing_is_kept_so_each_ask_reads_the_apps_again_and_none_before(
