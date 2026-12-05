@@ -1,21 +1,18 @@
 // Settings › Model (model_key.get, model_key.save, model_key.remove, model_key.use_subscription,
 // model_key.leave_subscription): whose AI Atlas runs on; saving the user's own key for a provider
-// and model, the key emptied from the page as it goes and never shown again; a key the provider
+// and model, the key emptied from the page once kept and never shown again; a key the provider
 // refuses said in its words, nothing kept; on the own-key plan with no key, that Atlas waits for
 // one; Remove key back to Atlas's AI; and the user's Claude subscription for their chats, checked
 // signed in first, what's missing said plainly, a token from `claude setup-token` taken on a
 // server and never shown again, and switching back to a key; and their ChatGPT subscription the
 // same way through Codex, choosing one leaving the other; and the user's own model server, by its
 // address and model with a key only if it asks for one, checked before it is kept, what Atlas can't
-// do on it said beside it.
+// do on it said beside it. The model choice is settings-model-choice.test.tsx's.
 import { screen, waitFor, within } from "@testing-library/react";
-import type { RpcMethods } from "../../src/contract/generated";
 import { describe, expect, it } from "vitest";
-import type { ServerConnection } from "../../src/preload/bridge";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow, railTo } from "./open-main-window";
+import { CLAUDE_KEY, ELSEWHERE, offered, openModel, saves, typeModel } from "./settings-model-page";
 
-const CLAUDE_KEY = "sk-ant-api03-the-users-own-key";
 const DEEPSEEK_KEY = "sk-deepseek-the-users-own-key";
 const GEMINI_KEY = "AIzaSy-the-users-own-gemini-key";
 const GEMINI_FREE =
@@ -32,34 +29,6 @@ const PROVIDERS = [
 ];
 const NO_PICTURES =
   "qwen3:4b can't take pictures, so Atlas can't look at web pages or pictures you send it.";
-
-const saves = (engine: FakeEngine) =>
-  engine.requests.flatMap((request) =>
-    request.method === "model_key.save"
-      ? [request.params as RpcMethods["model_key.save"]["params"]]
-      : [],
-  );
-
-const ELSEWHERE: ServerConnection = {
-  serverUrl: "https://atlas.example.com",
-  token: "engine-token",
-  selfHosted: true,
-};
-
-async function openModel(
-  engine = new FakeEngine(),
-  where: { server?: ServerConnection; platform?: string } = {},
-) {
-  const page = await openMainWindow({ engine, ...where });
-  await railTo(page.user, "Settings");
-  await page.user.click(
-    within(screen.getByRole("navigation", { name: "Settings" })).getByRole("button", {
-      name: "Model",
-    }),
-  );
-  const section = within(await screen.findByRole("region", { name: "Model" }));
-  return { ...page, engine, section };
-}
 
 describe("Settings › Model", () => {
   it("on Atlas's plan, runs on Atlas's AI until a key is saved", async () => {
@@ -143,19 +112,22 @@ describe("Settings › Model", () => {
         .getAllByRole("option")
         .map((each) => each.textContent),
     ).toEqual(PROVIDERS);
-    const suggested = () =>
-      [
-        ...document.querySelectorAll(
-          `#${form.getByRole("combobox", { name: "Model" }).getAttribute("list")} option`,
-        ),
-      ].map((each) => each.getAttribute("value"));
     await user.selectOptions(provider, "DeepSeek");
     expect(form.getByRole("combobox", { name: "Model" })).toHaveValue("deepseek-flash");
-    expect(suggested()).toEqual(["deepseek-flash", "deepseek-v4-pro"]);
+    expect(offered(form)).toEqual([
+      "deepseek-flash (recommended)",
+      "deepseek-v4-pro",
+      "Another model…",
+    ]);
     expect(form.getByText("Make one at https://platform.deepseek.com/api_keys")).toBeVisible();
     await user.selectOptions(provider, "Kimi");
     expect(form.getByRole("combobox", { name: "Model" })).toHaveValue("kimi-k3.1-pro");
-    expect(suggested()).toEqual(["kimi-k3.1-pro", "kimi-k3.1-pro-highspeed", "kimi-k3"]);
+    expect(offered(form)).toEqual([
+      "kimi-k3.1-pro (recommended)",
+      "kimi-k3.1-pro-highspeed",
+      "kimi-k3",
+      "Another model…",
+    ]);
     expect(form.getByText("Make one at https://platform.kimi.ai/console/api-keys")).toBeVisible();
   });
 
@@ -172,11 +144,12 @@ describe("Settings › Model", () => {
     await user.selectOptions(provider, "Gemini");
     const model = form.getByRole("combobox", { name: "Model" });
     expect(model).toHaveValue("gemini-3.5-flash-lite");
-    expect(
-      [...document.querySelectorAll(`#${model.getAttribute("list")} option`)].map((each) =>
-        each.getAttribute("value"),
-      ),
-    ).toEqual(["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen"]);
+    expect(offered(form)).toEqual([
+      "gemini-3.5-flash-lite (recommended)",
+      "gemini-3.8-flash",
+      "gemini-4-hydrogen",
+      "Another model…",
+    ]);
     expect(form.getByText("Make one at https://aistudio.google.com/apikey")).toBeVisible();
     expect(form.getByText(GEMINI_FREE)).toBeVisible();
     await user.selectOptions(provider, "Kimi");
@@ -195,6 +168,7 @@ describe("Settings › Model", () => {
     expect(await form.findByRole("alert")).toHaveTextContent("Gemini refused that key.");
     expect(engine.modelKey.saved).toBeNull();
 
+    await user.clear(form.getByLabelText("Gemini key"));
     await user.type(form.getByLabelText("Gemini key"), GEMINI_KEY);
     await user.click(form.getByRole("button", { name: "Save" }));
     expect(await section.findByText(/Gemini · gemini-3.5-flash-lite/)).toBeInTheDocument();
@@ -212,9 +186,7 @@ describe("Settings › Model", () => {
     await user.click(form.getByRole("button", { name: "Save" }));
     expect(await section.findByText(/Gemini · gemini-3.5-flash-lite/)).toBeInTheDocument();
 
-    const model = form.getByRole("combobox", { name: "Model" });
-    await user.clear(model);
-    await user.type(model, "gemini-3.8-flash");
+    await user.selectOptions(form.getByRole("combobox", { name: "Model" }), "gemini-3.8-flash");
     expect(form.getByLabelText("Gemini key")).toHaveValue("");
     expect(form.getByLabelText("Gemini key")).toHaveAttribute(
       "placeholder",
@@ -259,6 +231,7 @@ describe("Settings › Model", () => {
     expect(await form.findByRole("alert")).toHaveTextContent("DeepSeek refused that key.");
     expect(engine.modelKey.saved).toBeNull();
 
+    await user.clear(form.getByLabelText("DeepSeek key"));
     await user.type(form.getByLabelText("DeepSeek key"), DEEPSEEK_KEY);
     await user.click(form.getByRole("button", { name: "Save" }));
     expect(await section.findByText(/DeepSeek · deepseek-flash/)).toBeInTheDocument();
@@ -540,8 +513,7 @@ describe("Settings › Model", () => {
       await user.selectOptions(form.getByRole("combobox", { name: "Provider" }), "My own model");
 
       await user.type(form.getByRole("textbox", { name: "Address" }), "http://localhost:11434");
-      await user.clear(form.getByRole("combobox", { name: "Model" }));
-      await user.type(form.getByRole("combobox", { name: "Model" }), "qwen3:4b");
+      expect(form.getByRole("combobox", { name: "Model" })).toHaveValue("qwen3:4b");
       await user.click(form.getByRole("button", { name: "Save" }));
 
       const runsOn = within(section.getByRole("region", { name: "Runs on" }));
@@ -568,15 +540,12 @@ describe("Settings › Model", () => {
       const form = within(await section.findByRole("form", { name: "Your own key" }));
       await user.selectOptions(form.getByRole("combobox", { name: "Provider" }), "My own model");
       await user.type(form.getByRole("textbox", { name: "Address" }), "http://localhost:11434");
-      await user.clear(form.getByRole("combobox", { name: "Model" }));
-      await user.type(form.getByRole("combobox", { name: "Model" }), "qwen3:4b");
       await user.type(form.getByLabelText("Key"), "vllm-token");
       await user.click(form.getByRole("button", { name: "Save" }));
       const runsOn = within(section.getByRole("region", { name: "Runs on" }));
       expect(await runsOn.findByText(/qwen3:4b at http:\/\/localhost:11434/)).toBeInTheDocument();
 
-      await user.clear(form.getByRole("combobox", { name: "Model" }));
-      await user.type(form.getByRole("combobox", { name: "Model" }), "qwen3:8b");
+      await typeModel(user, form, "qwen3:8b");
       await user.click(form.getByRole("button", { name: "Save" }));
       expect(await runsOn.findByText(/qwen3:8b at http:\/\/localhost:11434/)).toBeInTheDocument();
       await user.clear(form.getByRole("textbox", { name: "Address" }));

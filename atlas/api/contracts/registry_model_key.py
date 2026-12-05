@@ -1,13 +1,16 @@
-"""Settings › Model: the RPC descriptors that read, save and remove the user's own model key, and
-choose or leave a subscription of the user's (Claude or ChatGPT) for their chats."""
+"""Settings › Model: the RPC descriptors that read, save and remove the user's own model key, list
+the models it can run, and choose or leave a subscription of the user's (Claude or ChatGPT) for
+their chats."""
 
 from atlas.api.contracts.model_key import (
     ModelKeyGetParams,
     ModelKeyLeaveSubscriptionParams,
+    ModelKeyModelsParams,
     ModelKeyRemoveParams,
     ModelKeySaveParams,
     ModelKeyUseSubscriptionParams,
     ModelKeyView,
+    ModelListView,
 )
 from atlas.api.contracts.registry_types import MethodContract
 
@@ -18,15 +21,26 @@ MODEL_KEY_GET = MethodContract(
     "Whose key the profile's model calls go out on, the saved key's provider and model, and the"
     " providers a key can be brought to. Never the key.",
 )
+MODEL_KEY_MODELS = MethodContract(
+    "model_key.models",
+    ModelKeyModelsParams,
+    ModelListView,
+    "The models a provider serves to the key that are chat models calling tools, newest first,"
+    " Atlas's recommended one marked, read from the provider's own model list with the key typed"
+    " or the one saved; Atlas's suggestions when there is no key or the list can't be read."
+    " Refused (invalid params) for a provider this Atlas takes no key for. Keeps nothing.",
+)
 MODEL_KEY_SAVE = MethodContract(
     "model_key.save",
     ModelKeySaveParams,
     ModelKeyView,
-    "Check the user's key with its provider in one free read, then keep it, sealed, for every"
-    " later model call; a null key keeps the one saved for the same provider (and a model"
-    " server's at the same address), checked again with the new model. Refused (invalid params)"
-    " when the provider refuses it or there is no key to keep; unavailable when the provider"
-    " can't be asked or the Vault can't be opened. Nothing is kept unless it works.",
+    "Check the user's key with its provider in one free read and try the model with one small"
+    " call that offers it a tool, then keep the key, sealed, for every later model call; a null"
+    " key keeps the one saved for the same provider (and a model server's at the same address),"
+    " checked again with the new model. Refused (invalid params) when the provider refuses the"
+    " key, has no such model or won't run it, the model can't call tools, or there is no key to"
+    " keep; unavailable when the provider can't be asked or the Vault can't be opened. Nothing is"
+    " kept unless it works.",
 )
 MODEL_KEY_REMOVE = MethodContract(
     "model_key.remove",
@@ -58,6 +72,7 @@ MODEL_KEY_LEAVE_SUBSCRIPTION = MethodContract(
 
 MODEL_KEY_METHODS = (
     MODEL_KEY_GET,
+    MODEL_KEY_MODELS,
     MODEL_KEY_SAVE,
     MODEL_KEY_REMOVE,
     MODEL_KEY_USE_SUBSCRIPTION,
