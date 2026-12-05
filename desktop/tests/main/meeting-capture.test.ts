@@ -1,9 +1,10 @@
 // Starting a meeting's recorder: what the rep reads when it can't start, and what it warns of while
-// it records. Each recorder here is a small script standing in for the native one.
+// it records. Each recorder here is a small script standing in for the native one: a shell script
+// on a Mac or Linux, a Node script run as an .exe on Windows (`windows-stand-in.ts`).
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, it, vi } from "vitest";
+import { beforeAll, expect, it, vi } from "vitest";
 import {
   type CaptureWarning,
   MicrophoneBlocked,
@@ -11,17 +12,29 @@ import {
   startFailure,
 } from "../../src/main/meetings/capture";
 import { micNeeded } from "../../src/shared/meeting-words";
+import { standIn, standInsReady } from "./windows-stand-in";
 
 /** What a recording refused for the microphone says, on this computer. */
 const MIC = micNeeded(process.platform);
 
-/** A recorder that runs `body` as a shell script. */
-function recorder(body: string): { binary: string; take: string } {
+const WINDOWS = process.platform === "win32";
+
+beforeAll(standInsReady, 120_000);
+
+/** A recorder that runs `sh` as a shell script, or on Windows `js`, which finds the take's path in
+ * `take`. */
+function recorder({ sh, js }: { sh: string; js: string }): { binary: string; take: string } {
   const folder = mkdtempSync(join(tmpdir(), "atlas-capture-"));
+  const take = join(folder, "take.m4a");
+  if (WINDOWS) {
+    const binary = join(folder, "atlas-helper.exe");
+    standIn(binary, `import * as fs from "node:fs";\nconst take = process.argv[3];\n${js}\n`);
+    return { binary, take };
+  }
   const binary = join(folder, "atlas-helper");
-  writeFileSync(binary, `#!/bin/sh\n${body}\n`);
+  writeFileSync(binary, `#!/bin/sh\n${sh}\n`);
   chmodSync(binary, 0o755);
-  return { binary, take: join(folder, "take.m4a") };
+  return { binary, take };
 }
 
 it("a recorder missing from this computer is said in words, never as the system's error", async () => {
@@ -39,11 +52,16 @@ it("a recorder missing from this computer is said in words, never as the system'
 
 it("a recorder macOS kept from the microphone says what to allow, and keeps its own lines out", async () => {
   vi.spyOn(console, "warn").mockImplementation(() => undefined);
-  const { binary, take } = recorder(
-    'echo "record: aggregate inputs [1, 2] at 48000.0 Hz" >&2\n' +
+  const { binary, take } = recorder({
+    sh:
+      'echo "record: aggregate inputs [1, 2] at 48000.0 Hz" >&2\n' +
       'echo "record: could not start audio capture (status 560492391) — grant Microphone in System Settings > Privacy & Security" >&2\n' +
       "exit 2",
-  );
+    js:
+      'process.stderr.write("record: aggregate inputs [1, 2] at 48000.0 Hz\\n");\n' +
+      'process.stderr.write("record: could not start audio capture (status 560492391) — grant Microphone in System Settings > Privacy & Security\\n");\n' +
+      "process.exitCode = 2;",
+  });
 
   const failed = captureMeeting({ binary, path: take });
 
@@ -71,10 +89,14 @@ it("each known start failure has its own words; anything else one plain sentence
 });
 
 it("warns once of a silent microphone, and of every stall, while it records", async () => {
-  const { binary, take } = recorder(
-    "echo ready\nsleep 0.2\necho 'warning mic_silent'\necho 'warning mic_silent'\n" +
+  const { binary, take } = recorder({
+    sh:
+      "echo ready\nsleep 0.2\necho 'warning mic_silent'\necho 'warning mic_silent'\n" +
       "echo 'warning capture_stalled'\nread line\nexit 0",
-  );
+    js:
+      'console.log("ready");\nprocess.stdin.once("data", () => process.exit(0));\n' +
+      'setTimeout(() => console.log("warning mic_silent\\nwarning mic_silent\\nwarning capture_stalled"), 200);',
+  });
   const native = await captureMeeting({ binary, path: take });
   const heard: CaptureWarning[] = [];
   native.onWarning((warning) => heard.push(warning));
@@ -85,10 +107,15 @@ it("warns once of a silent microphone, and of every stall, while it records", as
 });
 
 it("bounds a recorder that ignores Stop and termination while retaining its audio", async () => {
-  const { binary, take } = recorder(
-    'echo $$ > "$2.pid"\ntrap "" TERM\nprintf saved > "$2"\necho ready\n' +
+  // Windows ends a program at once when told to, so there it ignores only Stop.
+  const { binary, take } = recorder({
+    sh:
+      'echo $$ > "$2.pid"\ntrap "" TERM\nprintf saved > "$2"\necho ready\n' +
       "while read line; do :; done\nwhile :; do sleep 0.05; done",
-  );
+    js:
+      'fs.writeFileSync(`${take}.pid`, `${process.pid}\\n`);\nfs.writeFileSync(take, "saved");\n' +
+      'console.log("ready");\nprocess.stdin.on("data", () => undefined);\nsetInterval(() => undefined, 50);',
+  });
   const native = await captureMeeting({ binary, path: take });
   const pid = Number(readFileSync(`${take}.pid`, "utf8"));
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -119,10 +146,16 @@ it("bounds a recorder that ignores Stop and termination while retaining its audi
 it("bounds inherited open pipes after the recorder exits and reports escalation honestly", async () => {
   // A shell, not a Node script: a second Node's start can eat the test's five seconds under load.
   // The background `sleep` is the descendant holding the recorder's output open.
-  const { binary, take } = recorder(
-    'sleep 600 &\necho "$$ $!" > "$2.pids"\nprintf saved > "$2"\ntrap "exit 0" TERM\n' +
+  const { binary, take } = recorder({
+    sh:
+      'sleep 600 &\necho "$$ $!" > "$2.pids"\nprintf saved > "$2"\ntrap "exit 0" TERM\n' +
       "echo ready\nwhile :; do sleep 0.05; done",
-  );
+    js:
+      'import { spawn } from "node:child_process";\n' +
+      'const holder = spawn("ping", ["-n", "600", "127.0.0.1"], { stdio: ["ignore", "inherit", "inherit"] });\n' +
+      'fs.writeFileSync(`${take}.pids`, `${process.pid} ${holder.pid}`);\nfs.writeFileSync(take, "saved");\n' +
+      'console.log("ready");\nsetInterval(() => undefined, 50);',
+  });
   const native = await captureMeeting({ binary, path: take });
   const [pid, holder] = readFileSync(`${take}.pids`, "utf8").split(" ").map(Number);
   if (pid === undefined || holder === undefined) throw new Error("Missing test recorder IDs");
@@ -133,9 +166,14 @@ it("bounds inherited open pipes after the recorder exits and reports escalation 
     const stopping = native.stop();
     await vi.advanceTimersByTimeAsync(15_000);
     await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow());
+    // Windows tells Node the recorder ended a moment after it is gone: that moment passes in real
+    // time before the fake clock moves on.
+    for (const until = Date.now() + 200; Date.now() < until;)
+      await new Promise((resolve) => setImmediate(resolve));
     await vi.advanceTimersByTimeAsync(5_000);
     await expect(stopping).resolves.toBe("forced");
-    await expect(native.ended).resolves.toBe(0);
+    // Windows ends it at once with code 1; the shell script ends itself with 0 when told to.
+    await expect(native.ended).resolves.toBe(WINDOWS ? 1 : 0);
     expect(warnings).toEqual(["stop_forced"]);
     expect(readFileSync(take, "utf8")).toBe("saved");
   } finally {
@@ -151,9 +189,12 @@ it("bounds inherited open pipes after the recorder exits and reports escalation 
 });
 
 it("bounds cleanup of a recorder that never becomes ready", async () => {
-  const { binary, take } = recorder(
-    'echo $$ > "$2.pid"\ntrap "" TERM\nwhile read line; do :; done\nwhile :; do sleep 0.05; done',
-  );
+  const { binary, take } = recorder({
+    sh: 'echo $$ > "$2.pid"\ntrap "" TERM\nwhile read line; do :; done\nwhile :; do sleep 0.05; done',
+    js:
+      "fs.writeFileSync(`${take}.pid`, `${process.pid}\\n`);\n" +
+      'process.stdin.on("data", () => undefined);\nsetInterval(() => undefined, 50);',
+  });
   vi.spyOn(console, "warn").mockImplementation(() => undefined);
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   let pid: number | undefined;
@@ -190,9 +231,12 @@ it("bounds cleanup of a recorder that never becomes ready", async () => {
 });
 
 it("passes one snapshot of the configured microphone order to the recorder", async () => {
-  const { binary, take } = recorder(
-    'printf \'%s\\n\' "$@" > "$2.args"\necho ready\nread line\nexit 0',
-  );
+  const { binary, take } = recorder({
+    sh: 'printf \'%s\\n\' "$@" > "$2.args"\necho ready\nread line\nexit 0',
+    js:
+      'fs.writeFileSync(`${take}.args`, `${process.argv.slice(2).join("\\n")}\\n`);\n' +
+      'console.log("ready");\nprocess.stdin.once("data", () => process.exit(0));',
+  });
   const microphones = ["USB microphone (front)", null];
   const native = await captureMeeting({ binary, path: take, microphones });
   try {

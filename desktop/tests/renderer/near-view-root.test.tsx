@@ -3,7 +3,7 @@
 // Each tile keeps its own margin. And a guard: an observer under app/ with a margin and no root
 // fails, but for the files allowed with a reason.
 import { globSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PieceTile, piecesFrom } from "../../src/renderer/app/make";
@@ -215,7 +215,7 @@ describe("near-view observers under app/ and lib/ (drift 44)", () => {
   const files = [
     ...globSync("**/*.{ts,tsx}", { cwd: APP }),
     ...globSync("**/*.{ts,tsx}", { cwd: LIB }).map((f) => join("..", "lib", f)),
-  ];
+  ].map((f) => f.split(sep).join("/"));
 
   it("finds the observers", () => {
     const withOne = files.filter((f) =>

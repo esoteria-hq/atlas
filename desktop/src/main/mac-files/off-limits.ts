@@ -12,7 +12,7 @@
 // Atlas started with a stand-in HOME (a verify run's `--files`) still guards the account's own home
 // and reaches only the stand-in (docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md).
 import { realpathSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, join } from "node:path/posix";
 import shared from "../../../../atlas/devices/off_limits.json";
 
 /** Off-limits at any depth: the names every platform shares, and this Mac's keychains, browsers'

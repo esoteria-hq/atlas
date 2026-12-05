@@ -70,6 +70,20 @@ prints a connect code. Running the installer again keeps `--listen`;
 `--no-listen` serves this computer alone again. For the code later, or for
 another address, run `atlas connect --address http://192.168.1.20:8700` there.
 
+On a Windows PC, pass `-Listen` the same way, and `-NoListen` to undo it:
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/esoteria-hq/atlas/main/scripts/install.ps1))) -Listen 192.168.1.20
+```
+
+Windows Firewall keeps other computers out until an administrator lets them in.
+When Windows asks whether Python may use your networks, press **Allow**, or run
+the command the installer ends with in PowerShell as administrator. That command
+lets in Atlas's engine alone, on networks Windows counts as private or work ones
+(Tailscale's counts as private). An update can move Atlas to a new Python, which
+Windows asks about again: run the command that update printed. `-NoListen` and
+`-Uninstall` print the command that takes it back.
+
 The code holds the address and the key to your Atlas. Paste it only in your own
 Atlas app, and share it with no one. Over plain http, the key and everything
 Atlas shows cross the network unencrypted: use it only on your own private
@@ -142,8 +156,8 @@ docker rm -f atlas
 ```
 
 The volume `atlas-data` holds your profile (`/data/atlas`) with its `keys.env`,
-the key to your Vault: back it up securely. To keep it in a folder of your own
-instead, give the folder to the container's user, uid 1000
+the key to your Vault and your saved sign-ins: back it up securely. To keep it
+in a folder of your own instead, give the folder to the container's user, uid 1000
 (`sudo chown -R 1000:1000 <folder>`), and mount it with `-v <folder>:/data`.
 Choose your AI in **Settings → Model**: your own AI key works as it is. Take
 over can't show Atlas's browser from a container, which has no screen.
@@ -190,8 +204,14 @@ Open **Settings → Model** to configure your AI provider. The provider receives
 the requests it answers. Atlas stores its chats and run traces in the local
 profile, under `~/.atlas` by default. To copy traces to Langfuse, see
 [Copy traces to your own Langfuse](#copy-traces-to-your-own-langfuse). Back up
-the profile securely, including its `keys.env` file, which holds the key to your
-Vault.
+the profile securely, and keep a copy of the key to your Vault, which also opens
+your saved sign-ins. On a Mac the key is in your login Keychain, under
+`ai.esoteria.atlas`; `security find-generic-password -s ai.esoteria.atlas -a
+ATLAS_VAULT_KEY -w` shows it (a profile outside `~/.atlas` has its own item, which
+the installer names when it makes it). Elsewhere it's in the profile's `keys.env`
+file. To restore a profile on another computer or in another folder, add the
+line `ATLAS_VAULT_KEY=<your key>` to its `keys.env` before you run the installer:
+it won't make a new key for sign-ins or Vault items sealed with an old one.
 
 Meeting recordings are transcribed on your Atlas engine by default. The first
 recording downloads about 800 MiB of local models. Transcription runs offline

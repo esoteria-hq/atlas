@@ -19,11 +19,12 @@ import type { Connection } from "./connection";
 import { isPublicAddress } from "./mac-route/public-address";
 import { app } from "electron";
 import type { SignInProvider } from "../preload/bridge";
-import { openSignInEdge, signInEdge } from "../preload/edges/sign-in";
+import { openSignInEdge, signInEdge, signInRelayEdge } from "../preload/edges/sign-in";
 import { signOutHere } from "./account";
 import { answer } from "./answer";
 import { reopenAppImage } from "./appimage";
 import { signInThroughBrowser } from "./browser-sign-in";
+import { type SignInRelay, signInRelay } from "./sign-in-relay";
 import { forgetToken, readConnection, saveConnection, signInServer } from "./connection";
 import { computerName } from "./device/this-device";
 
@@ -268,10 +269,15 @@ export async function opensAsSignIn(
 }
 
 /** Open `url` in the default browser; refuses any page but a provider's sign-in (`own`: the app at
- * the rep's own address it is for, and the host the engine named). */
-export async function openSignIn(url: string, own?: OwnSignIn): Promise<void> {
+ * the user's own address it is for, and the host the engine named). `relay` hears of a page it
+ * opens before the browser does, so its return can come back through the sign-in relay. */
+export async function openSignIn(
+  url: string,
+  { own, relay }: { own?: OwnSignIn; relay?: Pick<SignInRelay, "expect"> } = {},
+): Promise<void> {
   if (!(await opensAsSignIn(url, own)))
     throw new Error("Atlas only opens a provider's sign-in page.");
+  relay?.expect(url);
   await shell.openExternal(url);
 }
 
@@ -301,9 +307,16 @@ export function answerSignIn(signIn: SignInState): void {
     },
     cancel: () => browserSignIn?.abort(),
   });
-  answer(openSignInEdge, {
-    openSignIn: (_event, url: string, own?: OwnSignIn) => openSignIn(url, own),
+  const relay = signInRelay({
+    connection: () => readConnection(),
+    fetch: (url, init) => fetch(url, init),
+    now: Date.now,
+    log: (line) => console.warn(line),
   });
+  answer(openSignInEdge, {
+    openSignIn: (_event, url: string, own?: OwnSignIn) => openSignIn(url, { own, relay }),
+  });
+  answer(signInRelayEdge, { signInRelay: () => relay.port() });
 }
 
 /** window.atlas.signIn's signing out and reopening, once what they stop is running: `deviceLine`

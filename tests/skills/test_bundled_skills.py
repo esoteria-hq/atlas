@@ -113,8 +113,10 @@ def test_each_connector_guide_is_listed_with_a_connector_atlas_knows() -> None:
 # pins; using-github's and using-hosted-mcp-design's SOURCE.json kept only neutral facts, five
 # hosted apps' guides linked their vendor's GitHub organisation, AirOps took the id `airops`, and
 # the guides called a vendor's own skills and workflows that instead of "recovered", and the hosted
-# apps' guides stopped pointing at a private evidence file, before the repository went public).
-GUIDE_VERSIONS = "0bbc3d49563acb322a93140ea4eb3484d6ec5ad73c1adf57e3e8b3898348accb"
+# apps' guides stopped pointing at a private evidence file, before the repository went public;
+# using-google says Atlas may see only the files it made in Drive,
+# docs/adr/2026-12-04-google-drive-is-the-files-atlas-makes-and-atlas-leaves-google-chat.md).
+GUIDE_VERSIONS = "cb4801460e8d08e8ed428fd8f62b8e0d9d0bfd9b191bd49673c2ba9dd3bff9d9"
 
 
 def test_no_connector_guide_package_changed() -> None:

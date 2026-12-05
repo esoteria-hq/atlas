@@ -137,83 +137,88 @@ os.waitpid(pid, 0)
   });
 });
 
-describe("installing an update to Atlas's own AppImage", () => {
-  it("puts the update in its place and starts it, with no arguments, once this Atlas has ended", async () => {
-    const { folder, image, started } = standIn();
-    const update = join(folder, "Atlas-0.1.11.AppImage");
-    writeFileSync(update, readFileSync(image));
-    chmodSync(update, 0o755);
-    writeFileSync(image, "the old copy");
-    const atlas = spawn("sleep", ["0.5"]);
-    const ended = new Promise((resolve) => atlas.on("exit", resolve));
-    const env = { APPIMAGE: image, APPDIR: "/" };
+// An AppImage is Linux's, its stand-in here a shell script with POSIX's modes, which Windows has
+// neither of; the Mac runs these too.
+describe.skipIf(process.platform === "win32")(
+  "installing an update to Atlas's own AppImage",
+  () => {
+    it("puts the update in its place and starts it, with no arguments, once this Atlas has ended", async () => {
+      const { folder, image, started } = standIn();
+      const update = join(folder, "Atlas-0.1.11.AppImage");
+      writeFileSync(update, readFileSync(image));
+      chmodSync(update, 0o755);
+      writeFileSync(image, "the old copy");
+      const atlas = spawn("sleep", ["0.5"]);
+      const ended = new Promise((resolve) => atlas.on("exit", resolve));
+      const env = { APPIMAGE: image, APPDIR: "/" };
 
-    expect(installAppImage(update, env, process.execPath, atlas.pid ?? 0, true)).toBe(true);
+      expect(installAppImage(update, env, process.execPath, atlas.pid ?? 0, true)).toBe(true);
 
-    expect(readFileSync(image, "utf8")).toContain("echo");
-    expect(existsSync(update)).toBe(false);
-    expect(existsSync(started)).toBe(false);
-    await ended;
-    expect(await startedWith(started)).toBe("\n");
-  });
+      expect(readFileSync(image, "utf8")).toContain("echo");
+      expect(existsSync(update)).toBe(false);
+      expect(existsSync(started)).toBe(false);
+      await ended;
+      expect(await startedWith(started)).toBe("\n");
+    });
 
-  // An ordinary Quit installs a ready update and stays closed; electron-updater ran the new copy
-  // from Atlas instead and waited for it to end.
-  it("starts nothing when not to relaunch", async () => {
-    const { folder, image, started } = standIn();
-    const update = join(folder, "Atlas-0.1.11.AppImage");
-    writeFileSync(update, readFileSync(image));
-    chmodSync(update, 0o755);
-    const atlas = spawn("sleep", ["0.1"]);
-    const ended = new Promise((resolve) => atlas.on("exit", resolve));
+    // An ordinary Quit installs a ready update and stays closed; electron-updater ran the new copy
+    // from Atlas instead and waited for it to end.
+    it("starts nothing when not to relaunch", async () => {
+      const { folder, image, started } = standIn();
+      const update = join(folder, "Atlas-0.1.11.AppImage");
+      writeFileSync(update, readFileSync(image));
+      chmodSync(update, 0o755);
+      const atlas = spawn("sleep", ["0.1"]);
+      const ended = new Promise((resolve) => atlas.on("exit", resolve));
 
-    expect(
-      installAppImage(
-        update,
-        { APPIMAGE: image, APPDIR: "/" },
-        process.execPath,
-        atlas.pid ?? 0,
-        false,
-      ),
-    ).toBe(true);
-    await ended;
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+      expect(
+        installAppImage(
+          update,
+          { APPIMAGE: image, APPDIR: "/" },
+          process.execPath,
+          atlas.pid ?? 0,
+          false,
+        ),
+      ).toBe(true);
+      await ended;
+      await new Promise((resolve) => setTimeout(resolve, 1000));
 
-    expect(existsSync(started)).toBe(false);
-    expect(existsSync(update)).toBe(false);
-  });
+      expect(existsSync(started)).toBe(false);
+      expect(existsSync(update)).toBe(false);
+    });
 
-  it("puts a download that can't run yet in place ready to run", () => {
-    const { folder, image } = standIn();
-    const update = join(folder, "Atlas-0.1.11.AppImage");
-    writeFileSync(update, "the new copy");
-    chmodSync(update, 0o644);
+    it("puts a download that can't run yet in place ready to run", () => {
+      const { folder, image } = standIn();
+      const update = join(folder, "Atlas-0.1.11.AppImage");
+      writeFileSync(update, "the new copy");
+      chmodSync(update, 0o644);
 
-    expect(
-      installAppImage(update, { APPIMAGE: image, APPDIR: "/" }, process.execPath, 0, false),
-    ).toBe(true);
+      expect(
+        installAppImage(update, { APPIMAGE: image, APPDIR: "/" }, process.execPath, 0, false),
+      ).toBe(true);
 
-    expect(readFileSync(image, "utf8")).toBe("the new copy");
-    expect(statSync(image).mode & 0o111).toBe(0o111);
-  });
+      expect(readFileSync(image, "utf8")).toBe("the new copy");
+      expect(statSync(image).mode & 0o111).toBe(0o111);
+    });
 
-  it("keeps Atlas's own AppImage when the new one can't be put in place", () => {
-    const { folder, image } = standIn();
-    const missing = join(folder, "gone", "Atlas-0.1.11.AppImage");
+    it("keeps Atlas's own AppImage when the new one can't be put in place", () => {
+      const { folder, image } = standIn();
+      const missing = join(folder, "gone", "Atlas-0.1.11.AppImage");
 
-    expect(() =>
-      installAppImage(missing, { APPIMAGE: image, APPDIR: "/" }, process.execPath, 0, false),
-    ).toThrow();
+      expect(() =>
+        installAppImage(missing, { APPIMAGE: image, APPDIR: "/" }, process.execPath, 0, false),
+      ).toThrow();
 
-    expect(readFileSync(image, "utf8")).toContain("echo");
-  });
+      expect(readFileSync(image, "utf8")).toContain("echo");
+    });
 
-  it("installs nothing when Atlas doesn't run from its own AppImage", () => {
-    const { folder, image } = standIn();
-    const update = join(folder, "Atlas-0.1.11.AppImage");
-    writeFileSync(update, "the new copy");
+    it("installs nothing when Atlas doesn't run from its own AppImage", () => {
+      const { folder, image } = standIn();
+      const update = join(folder, "Atlas-0.1.11.AppImage");
+      writeFileSync(update, "the new copy");
 
-    expect(installAppImage(update, {}, "/opt/Atlas/Atlas", process.pid, true)).toBe(false);
-    expect(readFileSync(image, "utf8")).toContain("echo");
-  });
-});
+      expect(installAppImage(update, {}, "/opt/Atlas/Atlas", process.pid, true)).toBe(false);
+      expect(readFileSync(image, "utf8")).toContain("echo");
+    });
+  },
+);

@@ -28,7 +28,13 @@ from atlas.integrations import mcp_sign_in, oauth
 from atlas.integrations.custom_mcp import discover, endpoint, server
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.providers import Providers
-from atlas.integrations.tokens import Tokens, delete_tokens, load_tokens, save_tokens
+from atlas.integrations.tokens import (
+    CredentialsShut,
+    Tokens,
+    delete_tokens,
+    load_tokens,
+    save_tokens,
+)
 from atlas.store import connections, custom_mcp
 from atlas.store.custom_mcp import SavedMcp
 from atlas.store.db import transaction
@@ -236,7 +242,10 @@ class HostedMcp:
             saved = custom_mcp.get(self.database, connection_id)
         except ValueError:
             return
-        stored = load_tokens(saved.credential_id)
+        try:
+            stored = load_tokens(saved.credential_id)
+        except CredentialsShut:
+            stored = None
         for key, pending in list(self.attempts.items()):
             if pending.connection_id == connection_id:
                 self.cancel(key)

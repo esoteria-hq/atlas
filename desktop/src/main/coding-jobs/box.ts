@@ -21,7 +21,7 @@
 // What macOS does with it is proven on a Mac by tests/main/coding-jobs-box.test.ts and
 // tests/main/coding-jobs-box-project.test.ts.
 import { lstatSync, mkdirSync, rmSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join } from "node:path/posix";
 import type { MacCodingAgent } from "../../contract/generated";
 import {
   offLimitsRules,

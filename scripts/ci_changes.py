@@ -92,6 +92,15 @@ READ_BY_DESKTOP = (
     "cloud_computer/tests/fake_opencode.py",
     # The places off-limits the Mac's Files shares with the engine (mac-files/off-limits.ts)
     "atlas/devices/off_limits.json",
+    # The Codex the engine's switches were proven on, which the desktop pins
+    # (desktop/tests/main/self-hosting-plans.test.ts)
+    "atlas/harness/codex_program.py",
+    # The engine's copy of the desktop's pinned builds, for Atlas on another computer
+    # (desktop/tests/main/self-hosting-plans.test.ts)
+    "atlas/harness/plan_installs.py",
+    # The engine's words for a refused MCP app change, which the view's foot reads the same way
+    # (desktop/tests/renderer/view-foot.test.tsx)
+    "atlas/api/mcp_app_cards.py",
 )
 # In the desktop, but the engine's tests read them.
 READ_BY_ENGINE = (

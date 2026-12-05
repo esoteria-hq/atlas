@@ -126,3 +126,8 @@ forbidden_modules = ["atlas"]
 broken_contract_guidance = """\
 Fix: share a shape through wire.json or an example file both sides read, as \
 tests/tunnel_frames.json is, never by importing the engine."""
+
+[tool.uv]
+# browser-use pins these exactly, at releases with known security flaws; these floors hold the fixed
+# releases. Remove each once browser-use's own pin reaches it.
+override-dependencies = ["pillow>=13.0.0", "mcp>=2.2.0", "anyio>=4.14.2"]

@@ -34,8 +34,6 @@ PRODUCT_NAMES = {
     "gmail": "Gmail",
     "calendar": "Calendar",
     "drive": "Drive",
-    "chat": "Chat",
-    "meet": "Meet",
 }
 
 
@@ -177,11 +175,8 @@ async def _resource(
             next_marker,
             catchup,
         )
-    elif accepted.product == "drive":
-        read = await _drive_page(reach, resource, position, marker, cursor)
     else:
-        # Chat and Meet don't tell Atlas of changes; nothing checks them.
-        return
+        read = await _drive_page(reach, resource, position, marker, cursor)
     authorize()
     # A calendar's first read, every page of it, learns where each event stands and wakes nothing:
     # the connection's own review already looked, and Atlas wakes for what changes after.

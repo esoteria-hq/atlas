@@ -29,7 +29,7 @@ class FakeShortcuts {
 const optionShiftD: Chord = { code: "KeyD", keycode: 2, modifiers: ["option", "shift"] };
 const optionCommandK: Chord = { code: "KeyK", keycode: 40, modifiers: ["option", "command"] };
 
-function runner(saved: KeyChoices = DEFAULT_KEYS, platform = "darwin") {
+function runner(saved: KeyChoices = DEFAULT_KEYS, platform = "darwin", { held = false } = {}) {
   const shortcuts = new FakeShortcuts();
   const shortcut = (key: "compose" | "dictate", accelerator: string) =>
     new KeyShortcut({
@@ -60,7 +60,7 @@ function runner(saved: KeyChoices = DEFAULT_KEYS, platform = "darwin") {
   };
   const keys = new KeyChoicesRunner({
     platform,
-    read: () => kept,
+    read: () => (held ? null : kept),
     write: (choices) => {
       if (!writable) {
         if (retireOnSave) ready = false;
@@ -98,6 +98,9 @@ function runner(saved: KeyChoices = DEFAULT_KEYS, platform = "darwin") {
     },
     loseHelper: () => {
       ready = false;
+    },
+    letGo: () => {
+      held = false;
     },
   };
 }
@@ -304,4 +307,32 @@ it("requests the old native keys even when the helper retires during a failed sa
     }),
   ).toContain("Couldn't save");
   expect(armed.at(-1)).toEqual(DEFAULT_KEYS);
+});
+
+// Live on the Windows dev VM 2026-12-05: Atlas relaunched while another program held
+// desktop-state.json, read the default keys and kept them all launch. Settings showed Hold for
+// Talk to Atlas though the user had chosen Tap, and a change to Dictate then saved Hold over it.
+describe("keys the file couldn't give at launch", () => {
+  const chosen: KeyChoices = { ...DEFAULT_KEYS, dictate: optionShiftD, composeMode: "tap" };
+
+  it("are read again once the file can be read, before they are held, shown or pressed", () => {
+    const { keys, shortcuts, gestures, told, letGo } = runner(chosen, "darwin", { held: true });
+    expect(keys.choices).toEqual(DEFAULT_KEYS);
+    letGo();
+    expect(keys.hold()).toEqual([]);
+    expect(keys.choices).toEqual(chosen);
+    expect([...shortcuts.registered].sort()).toEqual(["Alt+Shift+D", "Alt+Space"]);
+    expect(gestures.compose.mode).toBe("tap");
+    expect(told).toEqual([chosen]);
+  });
+
+  it("a change made on the defaults they showed saves only what the user changed", async () => {
+    const { keys, saved, letGo } = runner(chosen, "darwin", { held: true });
+    keys.hold();
+    const shown = keys.choices;
+    letGo();
+    await expect(keys.choose({ ...shown, dictateMode: "tap" })).resolves.toBeNull();
+    expect(saved()).toEqual({ ...chosen, dictateMode: "tap" });
+    expect(keys.choices).toEqual({ ...chosen, dictateMode: "tap" });
+  });
 });

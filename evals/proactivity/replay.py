@@ -17,6 +17,7 @@ from atlas.integrations.providers import Providers
 from evals.proactivity.audit import AuditTransport
 from evals.proactivity.fixtures import connect_crm, seed
 from evals.proactivity.scoring import score
+from evals.runner import vault_key
 from tests.api.google_accounts import connect_microsoft
 from tests.api.rep_client import rep_client
 from tests.api.rpc import Rpc
@@ -206,6 +207,7 @@ def run_case(
     try:
         with tempfile.TemporaryDirectory(prefix="atlas-proactivity-eval-") as home:
             os.environ["ATLAS_HOME"] = home
+            os.environ["ATLAS_VAULT_KEY"] = vault_key()
             result = execute(model, case, audit, key, seconds)
     finally:
         if previous is None:

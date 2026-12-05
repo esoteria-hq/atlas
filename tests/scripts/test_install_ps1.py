@@ -15,10 +15,14 @@ import sys
 import xml.etree.ElementTree as ElementTree
 import zipfile
 from collections.abc import Iterator
+from contextlib import closing
 from pathlib import Path
 
 import pytest
+from pydantic import SecretStr
 
+from atlas.store import model_keys
+from atlas.store.db import connect
 from tests.scripts.install_ps1_harness import (
     GIT_VERSION,
     PARTS,
@@ -34,6 +38,11 @@ pytestmark = pytest.mark.skipif(
     sys.platform != "win32", reason="Windows PowerShell runs on Windows"
 )
 
+NO_NEW_KEY = (
+    "{home} holds sign-ins or Vault items sealed with a Vault key this computer doesn't have, so"
+    " no new key was made. Put your old key back: add the line ATLAS_VAULT_KEY=<your old key> to"
+    " {keys} and run this again."
+)
 TASK = "{http://schemas.microsoft.com/windows/2004/02/mit/task}"
 GOOGLE_CHROME_COMMAND = "winget install --exact --id Google.Chrome"
 X64_PYTHON = "cpython-3.12-windows-x86_64-none"
@@ -137,6 +146,7 @@ def test_a_first_install_says_each_step_and_ends_done_at_the_engines_address(pc:
         "ref": "",
         "port": str(pc.engine_port),
         "browser": "yes",
+        "listen": "",
         "chrome_port": str(pc.chrome_port),
     }
     client = json.loads((pc.atlas_home / "client.json").read_text())
@@ -251,6 +261,54 @@ def test_running_it_again_updates_the_code_in_place_and_keeps_the_keys_and_profi
     assert log.index(f"schtasks /Change /TN {pc.task('engine')} /DISABLE") < stopped
     assert stopped < next(i for i, line in enumerate(log) if line.startswith("uv sync"))
     assert pc.task_state("engine") == pc.task_state("chrome") == "running"
+
+
+def test_a_restored_profile_with_sealed_sign_ins_and_no_key_gets_no_new_key(pc: Computer) -> None:
+    (pc.atlas_home / "credentials").mkdir(parents=True)
+    (pc.atlas_home / "credentials" / "gmail.json").write_text(
+        '{"v": 1, "sealed": "sealed-with-the-old-key"}'
+    )
+    (pc.atlas_home / "token.sha256").write_text("kept hash\n")
+
+    restored = pc.install("-From", str(pc.source))
+
+    assert restored.returncode == 1
+    assert NO_NEW_KEY.format(home=pc.atlas_home, keys=pc.keys) in restored.stderr
+    assert not pc.keys.exists() or pc.vault_keys() == []
+
+
+def test_a_restored_profile_with_only_vault_entries_and_no_key_gets_no_new_key(
+    pc: Computer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert pc.install("-From", str(pc.source)).returncode == 0
+    [old] = pc.vault_keys()
+    monkeypatch.setenv("ATLAS_HOME", str(pc.atlas_home))
+    monkeypatch.setenv("ATLAS_VAULT_KEY", old)
+    with closing(connect()) as database:
+        model_keys.save(
+            database, "openai", "gpt-6-luna", SecretStr("sk-a-made-up-key-0123"), now=1.8e9
+        )
+    pc.keys.write_text("")
+
+    restored = pc.install()
+
+    assert restored.returncode == 1
+    assert NO_NEW_KEY.format(home=pc.atlas_home, keys=pc.keys) in restored.stderr
+    assert pc.vault_keys() == []
+
+
+def test_a_profile_whose_database_holds_nothing_sealed_gets_a_new_key(
+    pc: Computer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert pc.install("-From", str(pc.source)).returncode == 0
+    monkeypatch.setenv("ATLAS_HOME", str(pc.atlas_home))
+    connect().close()
+    pc.keys.write_text("")
+
+    again = pc.install()
+
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert len(pc.vault_keys()) == 1
 
 
 def test_the_engine_and_atlas_chromes_service_get_the_x64_python_on_every_pc(pc: Computer) -> None:

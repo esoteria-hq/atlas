@@ -72,7 +72,10 @@ async def _run(fake_openai: FakeOpenAI, web: SlowWeb, *calls: ToolCall) -> None:
             clock=lambda: NOW,
             web=web.client(lambda: NOW),
         )
-        run = agent.run("chat-1", "Find gyms in HSR Layout", trigger="chat", toolset="chat")
+        # The user names the page the step reads, so its address meets no review.
+        run = agent.run(
+            "chat-1", "Find gyms in HSR Layout, like hammer.example", trigger="chat", toolset="chat"
+        )
         async for _ in run.events:
             pass
         await agent.aclose()

@@ -7,7 +7,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
 import { answerer, DeviceRefused } from "../../src/main/device/asks";
@@ -15,9 +15,12 @@ import { localApps } from "../../src/main/device/local-apps";
 import { CONFIRM_MS, SEND_SCRIPTS, textSender } from "../../src/main/imessage/send";
 import type { ScriptRun } from "../../src/main/osascript";
 import { addAttachment, addRows, chatDbFixture, NOW, PRIYA } from "./chat-db-fixture";
+import { SYMLINKS_REFUSED } from "./symlinks";
 
 let path: string;
 let home: string;
+/** A file's path as Messages writes it in chat.db: from the home folder, as `~/Library/…`. */
+const fromHome = (path: string) => join("~", relative(home, path));
 let folder: string;
 let staged: string;
 
@@ -83,7 +86,7 @@ function sender({
       ]);
     }
     if (answer.code === 0 && file && writesRows) {
-      const filename = `~/${args[4]?.slice(home.length + 1)}`;
+      const filename = fromHome(args[4] ?? "");
       addAttachment(path, {
         id: (row += 1),
         chat: 42,
@@ -302,7 +305,7 @@ describe("sending a text's files", () => {
     addAttachment(path, {
       id: 99,
       chat: 42,
-      filename: `~/${staged.slice(home.length + 1)}`,
+      filename: fromHome(staged),
       at: NOW.toISOString(),
       fromMe: false,
     });
@@ -336,24 +339,27 @@ describe("sending a text's files", () => {
     );
   });
 
-  it("a file outside Atlas's folder in Messages' attachments is refused before anything goes", async () => {
-    const elsewhere = join(home, "Desktop.pdf");
-    writeFileSync(elsewhere, "%PDF");
-    const linked = join(folder, "c0ffee42", "link.pdf");
-    symlinkSync(elsewhere, linked);
-    const { send, runs } = sender();
-    const refusal = new DeviceRefused(
-      "bad_request",
-      "Atlas sends a file in a text only once it is staged in its folder in Messages' attachments.",
-    );
-
-    for (const file of [elsewhere, linked, join(folder, "c0ffee42"), join(folder, "gone.pdf")]) {
-      await expect(send({ chat_id: "42", to: PRIYA, text: "Hi", files: [file] })).rejects.toEqual(
-        refusal,
+  it.skipIf(SYMLINKS_REFUSED)(
+    "a file outside Atlas's folder in Messages' attachments is refused before anything goes",
+    async () => {
+      const elsewhere = join(home, "Desktop.pdf");
+      writeFileSync(elsewhere, "%PDF");
+      const linked = join(folder, "c0ffee42", "link.pdf");
+      symlinkSync(elsewhere, linked);
+      const { send, runs } = sender();
+      const refusal = new DeviceRefused(
+        "bad_request",
+        "Atlas sends a file in a text only once it is staged in its folder in Messages' attachments.",
       );
-    }
-    expect(runs).toEqual([]);
-  });
+
+      for (const file of [elsewhere, linked, join(folder, "c0ffee42"), join(folder, "gone.pdf")]) {
+        await expect(send({ chat_id: "42", to: PRIYA, text: "Hi", files: [file] })).rejects.toEqual(
+          refusal,
+        );
+      }
+      expect(runs).toEqual([]);
+    },
+  );
 
   it("nothing to send is refused", async () => {
     const { send, runs } = sender();

@@ -1,15 +1,14 @@
 """Protected Google event bindings select accounts, products and bounded resources."""
 
-import json
 from dataclasses import asdict, dataclass
 from typing import Literal, cast
 from urllib.parse import urlsplit
 
 from atlas import paths
-from atlas.integrations.tokens import write_private
+from atlas.integrations.tokens import read_private, write_private
 from atlas.source_event_route import ROUTE
 
-type Product = Literal["gmail", "calendar", "drive", "chat", "meet"]
+type Product = Literal["gmail", "calendar", "drive"]
 # A Drive binding's resource for every change in the rep's Drive (files they own or that are
 # shared with them), rather than one file.
 WHOLE_DRIVE = "my-drive"
@@ -34,7 +33,7 @@ def save(route: str, binding: Binding) -> None:
 def validate(route: str, binding: Binding) -> None:
     if not ROUTE.fullmatch(route) or not binding.connection_id or binding.revision < 1:
         raise ValueError("Select a random route and current connection revision.")
-    if binding.product not in {"gmail", "calendar", "drive", "chat", "meet"}:
+    if binding.product not in {"gmail", "calendar", "drive"}:
         raise ValueError("Unsupported Google observation product.")
     if not 1 <= len(binding.resources) <= 64 or any(
         not r or len(r) > 500 for r in binding.resources
@@ -55,19 +54,13 @@ def validate(route: str, binding: Binding) -> None:
         raise ValueError(
             "Gmail push needs a project topic and exact authenticated Pub/Sub identity."
         )
-    if binding.product in {"chat", "meet"} and binding.callback_url:
-        raise ValueError("Workspace Events push is not installed; select bounded resource checks.")
-    if binding.product == "chat" and any(not r.startswith("spaces/") for r in binding.resources):
-        raise ValueError("Google Chat monitoring selects exact spaces.")
-    if binding.product == "meet" and any(not r.startswith("spaces/") for r in binding.resources):
-        raise ValueError("Google Meet monitoring selects exact meeting spaces.")
 
 
 def load(route: str) -> Binding | None:
     if not ROUTE.fullmatch(route):
         return None
     try:
-        data = json.loads(_path(route).read_text())
+        data = read_private(_path(route))
         binding = Binding(
             data["connection_id"],
             cast(Product, data["product"]),
@@ -94,12 +87,24 @@ def for_connection(connection_id: str) -> list[tuple[str, Binding]]:
 
 
 def remove_connection(connection_id: str) -> None:
+    """Every binding of the connection, with its channels, including one `load` no longer takes:
+    a Chat or Meet binding an older Atlas saved. A file that won't open here (CredentialsShut) or
+    isn't JSON names no connection, so it stays."""
     from atlas.integrations.google_channel_bindings import for_route, remove
 
-    for route, _ in for_connection(connection_id):
-        for channel in for_route(route):
+    for file in paths.credentials_dir().glob("google-event-*.json"):
+        try:
+            saved: object = read_private(file)
+        except (OSError, ValueError):
+            continue
+        if (
+            not isinstance(saved, dict)
+            or cast(dict[str, object], saved).get("connection_id") != connection_id
+        ):
+            continue
+        for channel in for_route(file.stem.removeprefix("google-event-")):
             remove(channel.id)
-        _path(route).unlink(missing_ok=True)
+        file.unlink(missing_ok=True)
 
 
 def _path(route: str):

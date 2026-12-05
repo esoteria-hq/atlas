@@ -20,7 +20,7 @@ from fastapi.testclient import TestClient
 from openai import AsyncOpenAI
 
 from atlas.integrations.providers import Provider
-from evals.runner import trial_switches
+from evals.runner import trial_switches, vault_key
 from tests.api.google_accounts import connect_google
 from tests.api.rep_client import browser_beside, rep_client
 from tests.api.rpc import Rpc
@@ -170,6 +170,7 @@ def engine(
 
     with tempfile.TemporaryDirectory() as home:
         os.environ["ATLAS_HOME"] = home
+        os.environ["ATLAS_VAULT_KEY"] = vault_key()
         if switches := trial_switches() + "".join(app.config for app in apps):
             paths.config_file().write_text(switches)
         if voice:

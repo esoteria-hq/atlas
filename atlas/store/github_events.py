@@ -1,6 +1,8 @@
 """GitHub telling Atlas of its changes: each GitHub connection's route behind the GitHub App's one
 webhook, with the installations the server's route broker confirmed its sign-in reaches; and each
-signed delivery kept as a receipt (one per delivery id, so a replay is refused), with, when it is
+signed delivery kept as a receipt (one per delivery id, so a replay is refused), as is each thing
+the user's Mac read on a coding job's pull request no webhook tells of (`api.mac_pull_requests`,
+its id `mac:<job id>:<kind>:<GitHub's id>`, no connection), with, when it is
 on the pull request of one of Atlas's coding jobs, the news its run is told once
 (`harness.github_event_news`); and each receipt's routines started once
 (`api.github_routines`). No tokens."""
@@ -34,13 +36,15 @@ class Route:
 
 @dataclass(frozen=True)
 class Receipt:
-    """A signed delivery from a picked Repository, as kept."""
+    """A signed delivery from a picked Repository, as kept; or what the user's Mac read on a coding
+    job's pull request no webhook tells of (`api.mac_pull_requests`), which came through no GitHub
+    connection and names its Repository by name alone."""
 
-    connection_id: str
+    connection_id: str | None
     delivery_id: str
     event: str
     action: str
-    repository_id: int
+    repository_id: int | None
     full_name: str
     pull_request: int | None
     head_sha: str | None
@@ -235,14 +239,15 @@ def woke_atlas(database: sqlite3.Connection, task_id: str) -> bool:
 
 @dataclass(frozen=True)
 class Kept:
-    """A kept delivery as a routine's trigger reads it."""
+    """A kept delivery as a routine's trigger reads it; one the user's Mac read has no connection
+    and no Repository number, so no routine's trigger matches it."""
 
     id: str
-    connection_id: str
+    connection_id: str | None
     delivery_id: str
     event: str
     action: str
-    repository_id: int
+    repository_id: int | None
     full_name: str
     payload: str
     received_at: float

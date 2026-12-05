@@ -217,8 +217,10 @@ async def dump(args: JsonObject, context: ToolContext) -> str:
     if job.place == MAC:
         return await coding_on_the_mac.dump(job, context)
     read = (
-        "Read it with Read, or search it with SearchFiles (JSONL, one message a line); its final"
-        " report is the last line. A command on it is refused, as anything in the job's folder."
+        "Read it with Read, or search it with SearchFiles (JSONL, one message a line: its words,"
+        " reasoning, and each tool it ran with what it was given and what came back); its final"
+        " report is the last line, so Read it with a negative offset. A command on it is refused,"
+        " as anything in the job's folder."
     )
     if job.result is not None and job.result.transcript:
         return json.dumps(
@@ -309,8 +311,9 @@ async def publish_repository(args: JsonObject, context: ToolContext) -> str:
         )
     if job.place == MAC:
         return tool_error(
-            "A new project on the user's Mac stays in its folder there; publishing it from the Mac"
-            " isn't offered. Tell the user plainly."
+            "Atlas can't publish a new project on a Mac: it stays in its folder there (its card's"
+            " Open shows it), where the user can publish it with"
+            " `gh repo create --private --source . --push`. Tell the user plainly."
         )
     if not job.ended:
         return tool_error("It is still working: publish it once its run has ended.")

@@ -6,7 +6,7 @@
 // condition still holds: a mark is never shown without its title; only the start tile draws one.
 import { readFileSync } from "node:fs";
 import { globSync } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { AREAS } from "../../src/renderer/app/work/areas";
@@ -60,6 +60,7 @@ describe("a mark is never shown without its title (Fable's condition)", () => {
   const RENDERER = join(__dirname, "..", "..", "src", "renderer");
   const uses = (pattern: RegExp, but: string) =>
     globSync("**/*.{ts,tsx}", { cwd: RENDERER })
+      .map((file) => file.split(sep).join("/"))
       .filter((file) => file !== but && pattern.test(readFileSync(join(RENDERER, file), "utf8")))
       .sort();
 

@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from atlas.config import model_input_budget
 from atlas.source_evidence import ContextNote, summary_evidence, tool_result
 from atlas.store.sessions import JsonObject
+from atlas.tools.registry import from_others
 
 if TYPE_CHECKING:
     from atlas.harness.openai_transport import ModelRequest
@@ -33,6 +34,7 @@ def input_tokens(request: "ModelRequest") -> int:
             content = tool_result(
                 content,
                 tool=message.tool_name,
+                from_others=from_others(message.tool_name),
                 call_id=message.tool_call_id,
                 references=message.source_refs,
                 news=tuple(note.news for note in message.notes if note.news),

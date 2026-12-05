@@ -191,11 +191,13 @@ export function ConnectFlow({
   onStepLeft?: () => void;
 }) {
   const offline = useOffline();
+  // A sign-in Atlas couldn't start opens the key folded under it, the other way in.
+  const [keyOpen, setKeyOpen] = useState(false);
   return (
     <fieldset disabled={offline} className="m-0 min-w-0 border-0 p-0">
       {how.kind === "signIn" ? (
         <div className="flex flex-col gap-4">
-          <SignIn c={c} how={how} onDone={onDone} as={as} />
+          <SignIn c={c} how={how} onDone={onDone} as={as} onRefused={() => setKeyOpen(true)} />
           {how.orKey?.shown === "beside" && (
             <div className="flex flex-col gap-2.5">
               <p className="m-0 label text-ink-3">Or paste a {c.name} key</p>
@@ -203,7 +205,11 @@ export function ConnectFlow({
             </div>
           )}
           {how.orKey?.shown === "folded" && (
-            <details className="text-meta text-ink-2">
+            <details
+              open={keyOpen}
+              onToggle={(event) => setKeyOpen(event.currentTarget.open)}
+              className="text-meta text-ink-2"
+            >
               <summary className="cursor-pointer">Paste a key instead</summary>
               <div className="pt-3">
                 <PastedKey c={c} how={how.orKey.keys} onDone={onDone} onStepLeft={onStepLeft} />
@@ -243,18 +249,21 @@ function SignInWords({ reads, never }: { reads?: string | null; never?: string |
 /** Sign in in the rep's browser: they sign in there, never here, and the drawer closes itself when
  * the connection lands. After three minutes Atlas stops waiting and says so. What the sign-in asks
  * first (an app at the rep's own address: that address, the connection's own filled in on
- * Reconnect) is typed here before the button does anything; Atlas refusing it is said here, with
- * what was typed still there to fix. */
+ * Reconnect) is typed here before the button does anything; Atlas refusing to start is said here,
+ * with what was typed still there to fix. */
 function SignIn({
   c,
   how,
   onDone,
   as,
+  onRefused,
 }: {
   c: Connector;
   how: Extract<HowItConnects, { kind: "signIn" }>;
   onDone: (said: string) => void;
   as?: string;
+  /** Atlas refused to start the sign-in. */
+  onRefused: () => void;
 }) {
   const sources = useSources();
   const queries = useQueryClient();
@@ -292,8 +301,12 @@ function SignIn({
             "Atlas stopped waiting for that sign-in. Nothing changed; press Connect to try again.",
           );
         else if (error instanceof SignInNotConnected) return;
-        else if (fields.length) setRefusal(reason(error));
-        else toast(`Atlas couldn't start connecting. ${reason(error)}`);
+        else {
+          setRefusal(
+            fields.length ? reason(error) : `Atlas couldn't start connecting. ${reason(error)}`,
+          );
+          onRefused();
+        }
       },
     );
   };

@@ -2,7 +2,7 @@
 // desktop keeps across restarts has one owner in stored-values.json, which alone names its key; the
 // lint lets only owners touch the browser's storage, and each owner keeps only its listed keys.
 import { globSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { isRecord, isString } from "../src/shared/narrow";
@@ -32,9 +32,9 @@ function readStored(raw: unknown): Stored[] {
 
 const DESKTOP = join(__dirname, "..");
 const STORED = readStored(JSON.parse(readFileSync(join(DESKTOP, "stored-values.json"), "utf8")));
-const SHIPPED = globSync("{src,web,preview}/**/*.{ts,tsx}", { cwd: DESKTOP }).filter(
-  (file) => !/\.test\.tsx?$/.test(file) && !file.includes("/dist/"),
-);
+const SHIPPED = globSync("{src,web,preview}/**/*.{ts,tsx}", { cwd: DESKTOP })
+  .map((file) => file.split(sep).join("/"))
+  .filter((file) => !/\.test\.tsx?$/.test(file) && !file.includes("/dist/"));
 const STORAGES = new Set(["localStorage", "sessionStorage", "indexedDB"]);
 const OWNERS_HELPER = "src/renderer/store/kept.ts";
 const named = (value: Stored) => value.key + (value.prefix ? "*" : "");

@@ -1,8 +1,10 @@
 """Whether the profile runs on the user's own ChatGPT subscription (chosen in Settings › Model,
 `model_keys.subscription`, or by config.yaml's `model: chatgpt-subscription`), where the user's own
-Codex is, whether it is signed in with ChatGPT (`check`, as Settings chooses it), a run's turn and
-a call beside it there when Codex is installed, and what Atlas says when it isn't
-(docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-chatgpt-subscription.md)."""
+Codex is, whether it is signed in with ChatGPT (`check`, as Settings chooses it, and `program`, for
+an app on another computer), a run's turn and a call beside it there when Codex is installed, and
+what Atlas says when it isn't
+(docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-chatgpt-subscription.md,
+docs/adr/2026-12-05-a-plan-for-atlas-on-another-computer-is-set-up-there.md)."""
 
 import asyncio
 import logging
@@ -34,6 +36,9 @@ INSTALL = (
     "curl -fsSL https://chatgpt.com/codex/install.sh | sh -s -- --release"
     f" {codex_program.KNOWN_GOOD}"
 )
+# Codex's sign-in with no browser on that computer: it prints a page and a code to enter there,
+# from any computer.
+SIGN_IN = "codex login --device-auth"
 NOT_INSTALLED = (
     "Atlas can't use your ChatGPT subscription: Codex isn't on this computer. Install it"
     f" (`{INSTALL}`) and run `codex login` once to sign in, or choose another"
@@ -50,7 +55,7 @@ SIGN_IN_WORDS: dict[SignIn, str] = {
     ),
     "not-signed-in": (
         "Codex isn't signed in. Run `codex login` once on this computer and sign in with ChatGPT,"
-        " then try again."
+        f" then try again. On a server, run `{SIGN_IN}`."
     ),
     "api-account": (
         "Codex here is signed in with an API key, not a ChatGPT plan. Run `codex logout`, then"
@@ -135,6 +140,18 @@ async def check() -> Checked:
             return Checked("api-account", version)
         case "signed-out":
             return Checked("not-signed-in", version)
+
+
+async def program() -> subscription_choice.Program:
+    """Whether the user's own Codex is installed and signed in with ChatGPT, as `check` finds it:
+    an API key's sign-in, or a Codex that doesn't answer, is not."""
+    match (await check()).found:
+        case "signed-in":
+            return "signed-in"
+        case "not-installed":
+            return "missing"
+        case _:
+            return "signed-out"
 
 
 async def turns(

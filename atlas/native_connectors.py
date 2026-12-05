@@ -68,6 +68,9 @@ class Loopback:
     `host`, `http://<host>:<port>`."""
 
     host: Literal["127.0.0.1", "localhost"]
+    # The one port Esoteria's app is registered at, where the vendor may match it (Linear's 8700,
+    # the installer's); None where the vendor takes any port.
+    port: int | None = None
 
 
 @dataclass(frozen=True)
@@ -594,7 +597,7 @@ _WORK: tuple[NativeConnector, ...] = (
         tile=Tile(
             shelf="mail_and_calendar",
             line="Gmail, Calendar, Drive, Docs, Sheets, Contacts",
-            reads="Gmail, Calendar, Drive, Contacts, Tasks, Meet, Chat and Forms",
+            reads="Gmail, Calendar, Drive, Contacts, Tasks, Meet and Forms",
             may_draft="Emails and invites",
         ),
     ),
@@ -689,7 +692,9 @@ _WORK: tuple[NativeConnector, ...] = (
         # `http://localhost:8700` and `http://127.0.0.1:8700`, the installer's engine port, as
         # Linear may match the port too. It refreshes by the client ID alone.
         built_in=BuiltInApp(
-            client_id="LINEAR_DESKTOP_CLIENT_ID", client_secret=None, returns=Loopback("localhost")
+            client_id="LINEAR_DESKTOP_CLIENT_ID",
+            client_secret=None,
+            returns=Loopback("localhost", port=8700),
         ),
         # A personal API key goes alone, with no `Bearer`, which only OAuth's token takes
         # (linear.app/developers, Authentication).

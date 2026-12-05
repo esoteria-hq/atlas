@@ -104,8 +104,10 @@ def test_a_routine_run_gets_chats_tools_but_those_that_need_the_user_there(
     fake_cloud_computer: FakeCloudComputer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # Everything chat may be offered: the cloud computer's tools and Atlas's paid service.
+    # Everything chat may be offered: the cloud computer's tools and Atlas's paid service. The
+    # Vault's tools are left out of the comparison: a profile without a Vault key offers none.
     monkeypatch.setenv(KEY_NAME, KEY)
+    monkeypatch.delenv("ATLAS_VAULT_KEY")
     price_list()
     name_cloud_computer()
     chat = chat_offers(rpc, fake_openai)

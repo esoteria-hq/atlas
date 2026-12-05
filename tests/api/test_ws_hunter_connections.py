@@ -3,7 +3,6 @@ on Find people, the profile registering itself with Hunter's sign-in server once
 asked for with PKCE and the resource Hunter's metadata names, the sign-in's return reading who
 signed in through Hunter's MCP server, one connection per Hunter team and user, and removing it."""
 
-import json
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -13,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from atlas import apps
+from atlas.integrations.tokens import read_private
 from tests.api import app_sign_ins
 from tests.api.app_sign_ins import connect_app, query
 from tests.api.rpc import Rpc, RpcError
@@ -141,7 +141,7 @@ def test_coming_back_from_hunter_connects_the_rep_as_who_hunters_account_tool_sa
     }
     connectors = {c["id"]: c for c in rpc.call("connector.list")["connectors"]}
     assert connectors["hunter"]["connections"] == [connection]
-    stored = json.loads((isolated_home / "credentials" / f"{connection['id']}.json").read_text())
+    stored = read_private(isolated_home / "credentials" / f"{connection['id']}.json")
     assert (stored["access_token"], stored["refresh_token"]) == (
         "hunter-access-1",
         "hunter-refresh-1",
@@ -185,7 +185,7 @@ def test_an_app_that_cant_say_who_signed_in_keeps_one_connection_a_new_sign_in_r
     assert fake_hunter.tool_calls == []
     [connection] = rpc.call("connection.list")["connections"]
     assert (connection["id"], connection["address"], connection["name"]) == (first["id"], "", "")
-    stored = json.loads((isolated_home / "credentials" / f"{connection['id']}.json").read_text())
+    stored = read_private(isolated_home / "credentials" / f"{connection['id']}.json")
     assert stored["access_token"] == "hunter-access-2"
 
 

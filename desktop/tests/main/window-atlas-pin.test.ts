@@ -6,7 +6,7 @@
 // leaves the page with no window.atlas.
 import { afterEach, expect, it, vi } from "vitest";
 
-const RE_RECORD = "bun run test tests/main/window-atlas-pin.test.ts --update";
+const RE_RECORD = "bun run test tests/main/window-atlas-pin.test.ts --update-snapshots";
 
 const KEYS = {
   dictate: { code: "Fn", keycode: 63, modifiers: [] },

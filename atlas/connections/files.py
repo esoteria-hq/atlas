@@ -60,7 +60,7 @@ async def words_or_bytes(
     """The file, and its words where its provider gives them (Docs and Slides exported, Sheets
     as CSV per sheet, `sheet`: one), else its bytes for the common reader. Raises ProviderError
     and Unreadable."""
-    found = await item(reach, file_id)
+    found = await _files(reach).readable(reach, file_id)
     try:
         native = await _files(reach).native_text(reach, found, sheet=sheet)
     except ValueError as error:
@@ -69,7 +69,7 @@ async def words_or_bytes(
         return found, native
     if found.native or found.mime_type == "folder":
         raise Unreadable(f"Atlas can't read {found.name} as text.")
-    return found, await _download(reach, file_id)
+    return found, await _download(reach, found.file_id)
 
 
 def as_text(name: str, mime_type: str, content: bytes) -> str:
@@ -92,7 +92,7 @@ async def drive_file(reach: Reach, file_id: str) -> FileContent:
     pdf = await _files(reach).native_pdf(reach, found)
     if pdf is not None:
         return FileContent(f"{found.name}.pdf", "application/pdf", pdf)
-    return FileContent(found.name, found.mime_type, await _download(reach, file_id))
+    return FileContent(found.name, found.mime_type, await _download(reach, found.file_id))
 
 
 async def email_attachment(reach: Reach, message_id: str, attachment_id: str) -> FileContent:

@@ -100,8 +100,11 @@ describe("the Glance outbox", () => {
 
     const files = await readdir(directory);
     expect(files).toHaveLength(1);
-    expect((await stat(join(directory, files[0] ?? ""))).mode & 0o777).toBe(0o600);
-    expect((await stat(directory)).mode & 0o777).toBe(0o700);
+    // Windows has no file modes: the user's profile folder's ACL keeps it theirs.
+    if (process.platform !== "win32") {
+      expect((await stat(join(directory, files[0] ?? ""))).mode & 0o777).toBe(0o600);
+      expect((await stat(directory)).mode & 0o777).toBe(0o700);
+    }
     expect(line.sent).toEqual([]);
   });
 

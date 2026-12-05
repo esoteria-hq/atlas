@@ -2,12 +2,16 @@
 // (native/contract.md, Conformance): every command a table of the contract marks done or written
 // for the Mac or Windows is asked on that platform by native/conformance/run.py, as
 // native/conformance/asks.py reads its cases.
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const NATIVE = new URL("../native/", import.meta.url).pathname;
+const NATIVE = join(import.meta.dirname, "../native");
+/** Python by the name this computer has it under (a PC's is `python`), or null when the PATH has
+ * none, as on a PC nobody installed it on. */
+const PYTHON =
+  ["python3", "python"].find((name) => spawnSync(name, ["--version"]).status === 0) ?? null;
 const PLATFORMS = ["macos", "windows"] as const;
 type Platform = (typeof PLATFORMS)[number];
 
@@ -47,7 +51,7 @@ function readContract(contract: string): Read {
 /** The commands the suite asks on each platform, as CI runs it (CI set, so `paste` runs). */
 function askedCommands(): Record<Platform, Set<string>> {
   const said: unknown = JSON.parse(
-    execFileSync("python3", [join(NATIVE, "conformance", "asks.py")], {
+    execFileSync(PYTHON ?? "python3", [join(NATIVE, "conformance", "asks.py")], {
       encoding: "utf8",
       env: { ...process.env, CI: "1" },
     }),
@@ -62,7 +66,7 @@ function askedCommands(): Record<Platform, Set<string>> {
 }
 
 describe("the native helper's contract", () => {
-  it("marks a command done on a platform only when the conformance suite asks for it there", () => {
+  it("reads every row of the contract's command tables", () => {
     const { finished, unread } = readContract(readFileSync(join(NATIVE, "contract.md"), "utf8"));
     expect(
       unread,
@@ -70,13 +74,21 @@ describe("the native helper's contract", () => {
         "backticks (a-z, 0-9, -) and each platform's status as **done**, written or —",
     ).toEqual([]);
     expect(finished.length).toBeGreaterThan(40);
-    const asked = askedCommands();
-    expect(
-      finished.filter(({ command, platform }) => !asked[platform].has(command)),
-      "marked done or written in native/contract.md for a platform but never asked there in " +
-        "native/conformance/: add its case to conformance/run.py for that platform, or mark it not done",
-    ).toEqual([]);
   });
+
+  // The suite's cases are read by its own Python (asks.py): skipped where the PATH has none.
+  it.skipIf(PYTHON === null)(
+    "marks a command done on a platform only when the conformance suite asks for it there",
+    () => {
+      const { finished } = readContract(readFileSync(join(NATIVE, "contract.md"), "utf8"));
+      const asked = askedCommands();
+      expect(
+        finished.filter(({ command, platform }) => !asked[platform].has(command)),
+        "marked done or written in native/contract.md for a platform but never asked there in " +
+          "native/conformance/: add its case to conformance/run.py for that platform, or mark it not done",
+      ).toEqual([]);
+    },
+  );
 
   it("reads each platform's column, a name with digits, and refuses a row it can't read", () => {
     expect(

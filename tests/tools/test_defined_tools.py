@@ -133,8 +133,10 @@ def _defined(toolset: str) -> set[str]:
     ],
 )
 def test_each_kind_of_run_defines_the_core_and_its_own_additions(
-    toolset: str, added: set[str]
+    toolset: str, added: set[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # A profile with no Vault key, which defines no Vault tool.
+    monkeypatch.delenv("ATLAS_VAULT_KEY")
     # A Compose press hands no work to a Subagent and does none on the cloud computer
     # (toolsets._DELEGATES, toolsets._ON_THE_CLOUD_COMPUTER).
     core = CORE - DELEGATES - ON_THE_CLOUD_COMPUTER if toolset == "compose" else CORE

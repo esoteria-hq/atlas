@@ -5,7 +5,15 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { BRANCH, git, mac, START, stopRunners, until } from "./coding-jobs-mac";
+import {
+  BRANCH,
+  git,
+  mac,
+  STANDS_IN_FOR_A_MAC,
+  START,
+  stopRunners,
+  until,
+} from "./coding-jobs-mac";
 
 afterEach(stopRunners);
 
@@ -22,7 +30,7 @@ function released(scratch: string, github: string): string {
   return git(seed, "rev-parse", "HEAD");
 }
 
-describe(
+describe.runIf(STANDS_IN_FOR_A_MAC)(
   "where a coding job in a cloned Repository starts on this Mac",
   { timeout: 30_000 },
   () => {

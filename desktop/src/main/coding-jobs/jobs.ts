@@ -1,5 +1,6 @@
 // Coding jobs on this Mac (`coding.start`, `.reply`, `.stop`, `.status`, `.dump`, `.transcript`,
-// `.remove`; a finished job's side copy goes once its Work branch is done, `clear-away.ts`):
+// `.remove`, `.pull_request`, `pull-request.ts`; a finished job's side copy goes once its Work
+// branch is done, `clear-away.ts`):
 // one long-running job each, in an Atlas folder of its own, `~/Atlas/coding-jobs/<job id>`, never in
 // the user's own checkout. The repository is cloned into the folder's `repo` with the user's own
 // GitHub sign-in onto the job's Work branch, from the ref its start names (`clone.ts`), or, for
@@ -73,6 +74,7 @@ import { commitsIn, type GitRead, progressIn } from "./progress";
 import { collected, pushWorkBranch, workRange } from "./push";
 import { clearDoneSideCopies, removeJob } from "./clear-away";
 import { endedOn } from "./ended-on";
+import { readPullRequest } from "./pull-request";
 import { makeRepository } from "./clone";
 import { chooseSideCopy, makeSideCopy, projectGit, publishSideCopy } from "./side-copy";
 import { fromRepository, newest, openCodeEntries } from "./transcript";
@@ -146,6 +148,7 @@ export interface MacCodingJobs {
     | "coding.dump"
     | "coding.transcript"
     | "coding.remove"
+    | "coding.pull_request"
   >;
   /** The ends the engine hasn't said it heard, told again (after each hello). */
   tellAgain(): void;
@@ -753,6 +756,8 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
         removeTemp(tempOf(job_id));
         return { job_id, removed };
       },
+      "coding.pull_request": async ({ job_id }) =>
+        readPullRequest(run, job_id, found(job_id).pr_url, pushes),
     },
     tellAgain: () => {
       if (!existsSync(root)) return;

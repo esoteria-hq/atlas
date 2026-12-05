@@ -38,7 +38,7 @@ from atlas.tools.registry import assemble_tools, capability_names, skill_catalog
 from evals.bounded_model import EvaluationBudget, bounded_client
 from evals.connector_guides import fixtures
 from evals.connector_guides.scoring import score
-from evals.runner import WEAKER_MODEL
+from evals.runner import WEAKER_MODEL, vault_key
 from tests.api.app_sign_ins import connect_app
 from tests.api.google_accounts import connect_google
 from tests.api.rep_client import rep_client
@@ -120,7 +120,7 @@ def run_case(
     try:
         with (
             tempfile.TemporaryDirectory() as home,
-            patch.object(config, "secret", return_value=None),
+            patch.object(config, "secret", side_effect={"ATLAS_VAULT_KEY": vault_key()}.get),
         ):
             os.environ["ATLAS_HOME"] = home
             paths.config_file().write_text("execution:\n  iterations: 18\n")

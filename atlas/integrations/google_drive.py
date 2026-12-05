@@ -153,7 +153,7 @@ async def comments(
 ) -> list[Comment]:
     """The file's comments that still stand, deleted ones and deleted replies left out: those it
     or a reply changed at or after `since` (Drive's RFC 3339 time), or all for None; every page
-    of them up to `_MOST_COMMENT_PAGES`. Reading them needs only `drive.readonly`. Raises
+    of them up to `_MOST_COMMENT_PAGES`. Drive lists them only on a file it shows Atlas. Raises
     ProviderError."""
     url = f"{_DRIVE}/files/{segment(file_id)}/comments"
     params: Json = {"fields": _COMMENT_FIELDS, "pageSize": 100}

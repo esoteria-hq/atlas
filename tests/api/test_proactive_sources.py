@@ -152,7 +152,7 @@ def test_workspace_lookup_products_do_not_offer_uninstalled_change_streams(
 def test_products_that_never_tell_atlas_are_named_as_read_while_it_works(rpc: Rpc) -> None:
     sources = {entry["provider"]: entry for entry in rpc.call("source.list")["catalogue"]}
     lookups = {
-        "google": ["Contacts", "Tasks", "Forms", "Chat", "Meet"],
+        "google": ["Contacts", "Tasks", "Forms", "Meet"],
         "microsoft": ["Contacts", "To Do", "OneNote"],
     }
     for provider, names in lookups.items():

@@ -84,7 +84,12 @@ Onboarding, its permissions, Let Atlas back in, Welcome to Atlas and a Mac's fir
   providers but the user's own model server) and My own model, whose Set it up opens the same key
   form on My own model; a plan whose program is missing or signed out goes through
   `PlanSetUp.tsx`, which installs the pinned Claude Code or Codex (`plan-installs.ts`) and starts
-  its own sign-in (`plan-programs.ts`). Once the engine has an AI, Connect your mail and calendar
+  its own sign-in (`plan-programs.ts`). With Atlas on another computer, the plan rows read that
+  engine's `model_key.programs` instead of main, and Set it up opens `PlanSetUpThere.tsx`: the
+  engine's commands to install and sign in the program there, Check again, and for Claude a box
+  for the token `claude setup-token` prints; nothing installs or signs in on this computer
+  (`docs/adr/2026-12-05-a-plan-for-atlas-on-another-computer-is-set-up-there.md`, tests
+  `tests/renderer/which-ai-elsewhere.test.tsx`). Once the engine has an AI, Connect your mail and calendar
   (`ConnectMailAndCalendar.tsx`) shows where the engine signs in to Google or Microsoft through
   Esoteria's built-in desktop app: a row each, whose Connect is a chat's Connect card's sign-in
   (`useSignInHere`), Connected with the account once it lands, and Not now and Next, which both go

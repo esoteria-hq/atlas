@@ -53,7 +53,13 @@ from atlas.integrations.cloud_computer_config import whole_cloud_computer
 from atlas.integrations.cloud_computer_types import Asker
 from atlas.integrations.coding_agents import driver
 from atlas.integrations.errors import ProviderError
-from atlas.store import coding_job_repositories, coding_jobs, published_files, tasks
+from atlas.store import (
+    coding_job_repositories,
+    coding_jobs,
+    mac_pull_request_reads,
+    published_files,
+    tasks,
+)
 from atlas.store.coding_jobs import Job
 
 if TYPE_CHECKING:
@@ -107,12 +113,14 @@ def _project(job: Job) -> str:
 
 
 def _pull_request(database: sqlite3.Connection, job: Job) -> CodingJobPullRequest | None:
-    """Its pull request and that request's state as GitHub last told it, else as it opened."""
+    """Its pull request and that request's state as GitHub last told it (or the user's Mac last
+    read it), else as it opened."""
     url = job.result.pr_url if job.result else None
     if url is None:
         return None
     kept = coding_job_repositories.find(database, job.job_id)
-    state = (kept.pr_state if kept else None) or ("draft" if kept and kept.draft else "open")
+    read = mac_pull_request_reads.state_of(database, job.job_id) if kept is None else None
+    state = (kept.pr_state if kept else read) or ("draft" if kept and kept.draft else "open")
     return CodingJobPullRequest(url=url, state=cast(CodingJobPullRequestState, state))
 
 

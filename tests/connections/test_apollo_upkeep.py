@@ -15,7 +15,7 @@ from atlas.connections.reach import Reach, Using, reach_by_id
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.oauth import pkce
 from atlas.integrations.providers import Providers, account, consent_url, exchange_code
-from atlas.integrations.tokens import load_tokens, save_tokens
+from atlas.integrations.tokens import load_tokens, read_private, save_tokens
 from atlas.store.connections import list_connections, save_connection
 from atlas.store.db import connect
 from tests.fakes.clock import MovableClock
@@ -120,7 +120,7 @@ async def test_reconnect_scope_upgrade_preserves_refresh_for_the_existing_connec
 ) -> None:
     reach = await connected(using, fake_apollo)
     kept = isolated_home / "credentials" / "apollo-registration.json"
-    registration = json.loads(kept.read_text())
+    registration = read_private(kept)
     registration.pop("scopes")
     kept.write_text(json.dumps(registration))
     provider = using.providers.get("apollo")

@@ -186,6 +186,72 @@ def test_a_check_run_cannot_supply_two_runner_records(
         evaluate(report, monkeypatch)
 
 
+@pytest.mark.parametrize(
+    ("checked_until", "expected"),
+    [
+        ("2026-12-04T00:01:00", []),
+        (
+            "2026-12-04T00:04:00",
+            [
+                "ci budgets: formal: running took 232 s, over its budget of 210 s",
+                "ci budgets: formal: total took 241 s, over its budget of 240 s",
+            ],
+        ),
+    ],
+)
+def test_a_rerun_holds_carried_over_jobs_to_their_budget_by_githubs_step_times(
+    report: dict[str, Any],
+    checked_until: str,
+    expected: list[str],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setenv("GITHUB_RUN_ATTEMPT", "2")
+    report["job"]["run_attempt"] = 2
+    report["proof"][1] = "2"
+    carried_over = report["job"] | {
+        "name": "formal",
+        "id": report["job"]["id"] + 100,
+        "completed_at": f"{checked_until[:-1]}1Z",
+        "steps": [
+            {
+                "name": "Run scripts/check formal",
+                "started_at": "2026-12-04T00:00:08Z",
+                "completed_at": f"{checked_until}Z",
+            }
+        ],
+    }
+    its_first_attempt = [str(report["job"]["id"] + 50), "1", *report["proof"][2:]]
+    report["response"].write_text(
+        json.dumps({"total_count": 2, "jobs": [report["job"], carried_over]})
+    )
+    monkeypatch.setenv("CI_TIMINGS_FORMAL", json.dumps({"timing": " ".join(its_first_attempt)}))
+    monkeypatch.setenv(
+        "CI_TIMINGS_PYTHON_STATIC", json.dumps({"timing": " ".join(report["proof"])})
+    )
+
+    assert main(["jobs"]) == int(bool(expected))
+
+    printed = capsys.readouterr().out.splitlines()
+    assert [line for line in printed if line.startswith("ci budgets:")] == expected
+
+
+def test_a_record_from_a_later_attempt_fails(
+    report: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    report["proof"][1] = "2"
+    report["job"]["steps"] = [
+        {
+            "name": "Run scripts/check python-static",
+            "started_at": "2026-12-04T00:00:08Z",
+            "completed_at": "2026-12-04T00:00:50Z",
+        }
+    ]
+
+    with pytest.raises(SystemExit, match="later attempt"):
+        evaluate(report, monkeypatch)
+
+
 def test_the_workflows_record_each_owned_check_before_and_after_the_test_step() -> None:
     workflows = Path(__file__).resolve().parents[2] / ".github" / "workflows"
     ci = yaml.load((workflows / "ci.yml").read_text(), Loader=yaml.BaseLoader)["jobs"]

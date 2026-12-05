@@ -6,6 +6,7 @@
 // either computer. Not on the website (`shownTabs`).
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { atlasPlaceQuery } from "../../api/self-hosted";
 import { selfHosting } from "../../api/self-hosting";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
@@ -15,8 +16,6 @@ import type { AtlasPlace } from "../../../shared/where-atlas-runs";
 import { ConnectByCode } from "../where-atlas-runs";
 import { SettingsFrame } from "./SettingsPage";
 import { CARD, Group, NOTE, NotReady, Row, ROWS } from "./settings-parts";
-
-const PLACE = ["where-atlas-runs"] as const;
 
 /** The computer Atlas runs on, as its row names it. */
 function runsOn(place: Exclude<AtlasPlace, { on: "nowhere" }>): string {
@@ -35,8 +34,7 @@ function runsOn(place: Exclude<AtlasPlace, { on: "nowhere" }>): string {
 }
 
 export function WhereAtlasRunsTab() {
-  const bridge = window.atlas.whereAtlasRuns;
-  const read = useQuery({ queryKey: PLACE, queryFn: () => bridge?.place() ?? null });
+  const read = useQuery(atlasPlaceQuery());
   const place = read.data;
   const computer = computerWord();
   return (
@@ -82,7 +80,8 @@ export function WhereAtlasRunsTab() {
 }
 
 /** Run Atlas on this Mac instead: the Atlas set up here, put back; or, with none here, setting
- * Atlas up here. */
+ * Atlas up here. Once it is put back, a press after a reopen that failed only reopens: nothing is
+ * set aside any more, so switching again would set Atlas up afresh. */
 function UseThisComputer({ computer, setUpHere }: { computer: string; setUpHere: boolean }) {
   const navigator = useNavigator();
   const [busy, setBusy] = useState(false);
@@ -91,15 +90,21 @@ function UseThisComputer({ computer, setUpHere }: { computer: string; setUpHere:
     const bridge = window.atlas.whereAtlasRuns;
     if (!bridge) return;
     setBusy(true);
-    const used = await attempt(bridge.switchToThisComputer());
-    if (used.ok && used.value === "none-here") {
-      void attempt(selfHosting().setUp());
-      navigator.go("settingUpHere");
-      return;
+    if (stuck !== "reopen") {
+      const used = await attempt(bridge.switchToThisComputer());
+      if (!used.ok) {
+        setStuck("switch");
+        setBusy(false);
+        return;
+      }
+      if (used.value === "none-here") {
+        void attempt(selfHosting().setUp());
+        navigator.go("settingUpHere");
+        return;
+      }
     }
-    const reopened = used.ok && (await attempt(window.atlas.signIn.reopen())).ok;
-    if (!reopened) {
-      setStuck(used.ok ? "reopen" : "switch");
+    if (!(await attempt(window.atlas.signIn.reopen())).ok) {
+      setStuck("reopen");
       setBusy(false);
     }
   };

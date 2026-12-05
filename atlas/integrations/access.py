@@ -19,7 +19,13 @@ import httpx
 from atlas.integrations import oauth
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.oauth import OAuthApp
-from atlas.integrations.tokens import Tokens, TokensLock, load_tokens, save_tokens
+from atlas.integrations.tokens import (
+    Tokens,
+    TokensLock,
+    check_sealing,
+    load_tokens,
+    save_tokens,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -72,6 +78,7 @@ class Access:
                 tokens = _stored(connection_id)
                 if _usable(tokens, now=now, refused=refused):
                     return tokens.access_token
+                check_sealing()
                 fresh = await _refreshed(
                     app, http, tokens, refresh=refresh, now=now, in_logs=in_logs
                 )

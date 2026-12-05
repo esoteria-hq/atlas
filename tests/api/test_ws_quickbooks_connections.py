@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 from atlas import paths
 from tests.api.finance_chat import query, run_tool, switch_finance
 from tests.api.rpc import Rpc, RpcError
+from tests.credential_files import files_holding
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.fake_quickbooks import (
@@ -125,7 +126,7 @@ def test_an_admin_signing_in_connects_the_company_they_picked(
         "Maya Patel",
         {"id": ACME.realm, "name": "Acme Ltd"},
     )
-    assert not _files_holding(isolated_home, b"intuit-access-2", outside="credentials")
+    assert not files_holding(isolated_home, b"intuit-access-2", outside="credentials")
 
 
 def test_two_admins_of_one_company_are_two_connections(
@@ -259,14 +260,4 @@ def test_removing_quickbooks_revokes_atlas_at_intuit(
     [revoke] = [r for r in acme.requests if r.host == "developer.api.intuit.com"]
     assert (revoke.path, revoke.body) == ("/v2/oauth2/tokens/revoke", {"token": "intuit-refresh-2"})
     assert quickbooks(rpc)["connections"] == []
-    assert not _files_holding(isolated_home, b"intuit-refresh-2")
-
-
-def _files_holding(home: Path, secret: bytes, outside: str | None = None) -> list[Path]:
-    return [
-        path
-        for path in home.rglob("*")
-        if path.is_file()
-        and secret in path.read_bytes()
-        and (outside is None or outside not in path.parts)
-    ]
+    assert not files_holding(isolated_home, b"intuit-refresh-2")

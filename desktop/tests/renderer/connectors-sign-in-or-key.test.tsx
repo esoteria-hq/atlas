@@ -126,6 +126,22 @@ describe("Connectors → a sign-in or a pasted key", () => {
     );
   });
 
+  it("where Atlas on another computer can't sign in to Linear, the drawer says why and opens Paste a key", async () => {
+    const engine = withLinear();
+    engine.offerBuiltInApp("linear");
+    engine.startRefusal =
+      "Linear signs in with one click only on the computer Atlas runs on. Connect it from here with Paste a key instead.";
+    const { user, drawer, openSignIn } = await openDrawer(engine, "Linear");
+
+    await user.click(within(drawer).getByRole("button", { name: "Connect Linear" }));
+
+    expect(await within(drawer).findByRole("alert")).toHaveTextContent(
+      "Linear signs in with one click only on the computer Atlas runs on.",
+    );
+    expect(within(drawer).getByLabelText("Linear key")).toBeVisible();
+    expect(openSignIn).not.toHaveBeenCalled();
+  });
+
   it("where only a Stripe admin may sign in, the key stays in view beside Connect", async () => {
     const engine = new FakeEngine();
     engine.providers = ["google", "stripe"];

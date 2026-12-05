@@ -730,8 +730,9 @@ def _observe(database: sqlite3.Connection, job_id: str, result: Result, *, now: 
         "changes": _counts(result.changes) if result.changes else None,
     }
     database.execute(
-        "UPDATE coding_jobs SET outcome=? WHERE job_id=? AND dropped=0 AND outcome IS NULL",
-        (json.dumps(outcome), job_id),
+        "UPDATE coding_jobs SET outcome=?, ended_at=? WHERE job_id=? AND dropped=0 "
+        "AND outcome IS NULL",
+        (json.dumps(outcome), now, job_id),
     )
     coding_job_tokens.revoke(database, job_id=job_id, now=now)
     _told_if_stopped_on_card(database, job_id, now=now)
