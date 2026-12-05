@@ -5,7 +5,8 @@ the cloud computer's suite drives the stable Chrome a cloud computer installs; c
 when the change can affect them, and its `check` job waits on every other job (what it lets pass is
 test_ci_gate.py); the desktop's static checks run beside its test shards, each
 engine test shard keeps its times, and the desktop's packages come from bun.lock through one action
-that keeps them between runs, at the one Bun the repo pins. The desktop release's own checks are
+that keeps them between runs, at the one Bun the repo pins. The Windows checks are
+test_ci_windows.py, and the desktop release's own checks are
 test_desktop_release_workflow.py."""
 
 import ast
@@ -18,7 +19,7 @@ from typing import Any, cast
 
 import pytest
 import yaml
-from ci_changes import JOBS, READ_BY_DESKTOP, SUITES, is_engine_side
+from ci_changes import JOBS, SUITES
 from durations_from_ci import ARTIFACTS
 from release import ROOT
 from shard_times import ARTIFACT as SHARD_TIMES
@@ -314,49 +315,6 @@ def test_the_cloud_computer_suite_joins_the_required_merge_queue_check() -> None
 def test_a_suites_paths_are_the_ones_its_own_workflow_runs_on(suite: str) -> None:
     paths = triggers(WORKFLOWS / f"{suite}.yml")["pull_request"]["paths"]
     assert sorted(SUITES[suite]) == sorted(path.removesuffix("**") for path in paths)
-
-
-def test_a_pr_runs_the_desktops_suite_on_windows_when_the_desktop_or_a_file_it_reads_changes() -> (
-    None
-):
-    workflow = WORKFLOWS / "windows-desktop.yml"
-    paths = {path.removesuffix("**") for path in triggers(workflow)["pull_request"]["paths"]}
-    [job] = jobs_of(workflow).values()
-
-    assert {"desktop/", *READ_BY_DESKTOP} <= paths
-    assert job["runs-on"] == "windows-latest"
-    assert job["steps"][-1] == {
-        "run": "bun run test",
-        "id": "tested",
-        "working-directory": "desktop",
-    }
-
-
-def _read_by_desktop_tests() -> set[str]:
-    """The repository's files outside desktop/ that a desktop test names by a path up and out of
-    it (`../../../atlas/…`), from the repository's root."""
-    found: set[str] = set()
-    for test in (ROOT / "desktop" / "tests").rglob("*.ts*"):
-        for up in re.findall(r"(?:\.\./)+[\w./-]+", test.read_text()):
-            path = (test.parent / up).resolve()
-            outside = path.is_relative_to(ROOT) and not path.is_relative_to(ROOT / "desktop")
-            if outside and path.exists():
-                found.add(path.relative_to(ROOT).as_posix())
-    return found
-
-
-def test_a_file_outside_the_desktop_that_its_tests_read_runs_them_on_each_computer() -> None:
-    read = _read_by_desktop_tests()
-    windows = triggers(WORKFLOWS / "windows-desktop.yml")["pull_request"]["paths"]
-
-    assert "atlas/harness/codex_program.py" in read
-    missing = [
-        path
-        for path in read
-        if not any(fnmatch.fnmatch(path, pattern.replace("**", "*")) for pattern in windows)
-    ]
-    assert missing == []
-    assert [path for path in read if is_engine_side(path)] == []
 
 
 def test_the_queue_says_which_suites_its_change_reaches() -> None:
@@ -698,31 +656,6 @@ def test_the_queue_calls_the_mac_commands_workflow() -> None:
     }
 
 
-def test_the_queue_calls_the_windows_desktop_workflow() -> None:
-    call = ci_jobs()["windows-desktop"]
-
-    assert call["uses"] == "./.github/workflows/windows-desktop.yml"
-    assert call["needs"] == "changes"
-    assert set(triggers(WORKFLOWS / "windows-desktop.yml")) == {
-        "pull_request",
-        "workflow_call",
-        "workflow_dispatch",
-    }
-
-
-def test_a_workflow_the_queue_calls_keeps_its_own_run_group() -> None:
-    # A called workflow's `github.workflow` is its caller's, so `${{ github.workflow }}-…` would be
-    # ci.yml's own group, and the call would wait on or cancel the run that made it.
-    called = [ROOT / job["uses"].removeprefix("./") for job in ci_jobs().values() if "uses" in job]
-    assert len(called) == 4
-    for workflow in called:
-        concurrency = yaml.safe_load(workflow.read_text())["concurrency"]
-        assert "github.workflow" not in concurrency["group"], workflow.name
-        assert concurrency["cancel-in-progress"] == "${{ github.event_name == 'pull_request' }}", (
-            workflow.name
-        )
-
-
 def test_the_queue_calls_the_native_helper_workflow() -> None:
     call = ci_jobs()["native-helpers"]
     workflow = WORKFLOWS / "helpers.yml"
@@ -794,11 +727,3 @@ def test_the_small_jobs_run_on_our_machine_and_a_forks_on_githubs() -> None:
     for workflow, name in ON_OWN_FIRST:
         assert jobs_of(WORKFLOWS / workflow)[name]["runs-on"] == SMALL_JOBS_RUN_ON, (workflow, name)
     assert "github.event.pull_request.head.repo.fork" in SMALL_JOBS_RUN_ON
-
-
-@pytest.mark.parametrize("name", ["helpers.yml", "windows-desktop.yml", "windows-engine.yml"])
-def test_the_windows_check_workflows_read_the_repository_and_write_nothing(name: str) -> None:
-    workflow = yaml.safe_load((WORKFLOWS / name).read_text())
-
-    assert workflow["permissions"] == {"contents": "read"}
-    assert all("permissions" not in job for job in workflow["jobs"].values())
