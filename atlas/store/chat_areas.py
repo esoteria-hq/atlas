@@ -73,6 +73,14 @@ def areas(connection: sqlite3.Connection, session_ids: Iterable[str]) -> dict[st
     return {str(session_id): cast(WorkArea, area) for session_id, area in rows}
 
 
+def starters_last_used(connection: sqlite3.Connection) -> dict[str, float]:
+    """When the newest chat started with each starter began, by the starter's id."""
+    rows = connection.execute(
+        "SELECT starter, MAX(started_at) FROM sessions WHERE starter IS NOT NULL GROUP BY starter"
+    )
+    return {str(starter): float(at) for starter, at in rows}
+
+
 def area_of(connection: sqlite3.Connection, session_id: str | None) -> WorkArea | None:
     """`session_id`'s work area (`areas`), None for none."""
     return areas(connection, [session_id]).get(session_id) if session_id else None

@@ -13,6 +13,7 @@ from atlas.api.brief_handlers import BRIEF_ANSWERS
 from atlas.api.bringing_handlers import BRINGING_ANSWERS
 from atlas.api.browser_health import BROWSER_HEALTH_ANSWERS
 from atlas.api.campaigns import CAMPAIGN_ANSWERS
+from atlas.api.can_handlers import CAN_ANSWERS
 from atlas.api.canvases import CANVAS_ANSWERS
 from atlas.api.card_value import CARD_VALUE_ANSWERS
 from atlas.api.cloud_secret_handlers import CLOUD_SECRET_ANSWERS
@@ -87,6 +88,7 @@ AREA_ANSWERS = (
     *BRIEF_ANSWERS,
     *BRINGING_ANSWERS,
     *CAMPAIGN_ANSWERS,
+    *CAN_ANSWERS,
     *CANVAS_ANSWERS,
     *CARD_VALUE_ANSWERS,
     *CLOUD_SECRET_ANSWERS,

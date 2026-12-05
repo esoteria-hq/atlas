@@ -35,6 +35,7 @@ READS = frozenset(
         "calendar.list",
         "campaign.get",
         "campaign.list",
+        "can.list",
         "canvas.get",
         "canvas.image",
         "canvas.refresh",

@@ -28,7 +28,7 @@ import {
   type StartersTodayResult,
 } from "../../src/contract/generated";
 import type { Exchange, Handler } from "./fake-approval-cards-engine";
-import { FakeStacklessEngine } from "./fake-stackless-engine";
+import { FakeWorkEngine } from "./fake-work-engine";
 import { FakeTaskEngine } from "./fake-task-engine";
 import { FakeMessageFiles } from "./fake-message-files";
 import { FakeSentMessages } from "./fake-sent-messages";
@@ -43,7 +43,6 @@ import { FakeDraftModes } from "./fake-draft-mode";
 import { FakeRolodex } from "./fake-rolodex";
 import { FakeRolodexPages } from "./fake-rolodex-pages";
 import { FakeTeaching } from "./fake-teaching";
-import { FakeSkills } from "./fake-skills";
 import { FakeSourceSetups } from "./fake-source-setups";
 import { FakeRun } from "./fake-run";
 import { FakePagesChanged } from "./fake-pages-changed";
@@ -92,11 +91,10 @@ export interface FakeEngineOptions {
   replayEvents?: number;
 }
 
-export class FakeEngine extends FakeStacklessEngine {
+export class FakeEngine extends FakeWorkEngine {
   readonly documents = new Map<string, Document>();
   morningBrief = true;
   morningTime = "06:00";
-  readonly skills = new FakeSkills();
   readonly teaching = new FakeTeaching((sessionId, words) => this.repReplied(sessionId, words));
   readonly calendar = new FakeMeetingEngine(this);
   readonly pageAsks = new FakePageAsks();
@@ -502,7 +500,7 @@ export class FakeEngine extends FakeStacklessEngine {
     "brief.generate": (params, reply) => this.calendar.tryBriefAgain(params, reply),
     ...documentHandlers(this),
     ...this.cloud.handlers,
-    ...this.skills.handlers,
+    ...this.workHandlers,
     ...this.teaching.handlers,
     ...this.work.handlers,
     // A chat question's Dismiss: the task ends, and nothing wakes Atlas.

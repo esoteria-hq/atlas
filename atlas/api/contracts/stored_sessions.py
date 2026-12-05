@@ -36,6 +36,8 @@ class SessionListEntry(BaseModel):
     last_reply_at: float | None
     # The work area it was started from; null for none.
     area: WorkArea | None = None
+    # The starter it was started with (its id); null for none.
+    starter: str | None = None
 
 
 class SessionListResult(BaseModel):

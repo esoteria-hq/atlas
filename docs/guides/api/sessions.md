@@ -48,6 +48,18 @@ A chat's session on the socket: the turn state, live and stored sessions, messag
   runs, Atlas's own results and briefs read the area of their task's session, and what Auto
   Review let go (a routine saved, a Subagent started) its call's.
 
+- An area page's starts are the engine's (`can_handlers.py`, `contracts/can.py`): `can.list
+  {area}` answers the area's rows of `work_area_starters.json`, each with `added_at` (midnight UTC
+  of the row's own day, so a start new to Atlas is new to every user; the first 50 are dated
+  2026-11-13, the day the desktop's table they came from was last checked), `last_used_at` (when
+  the newest chat whose `sessions.starter` is that start began, `chat_areas.starters_last_used`;
+  null for none) and `pinned`, the pinned first in the order pinned. `can.pin` and `can.unpin
+  {area, id}` keep the pins as config.yaml's one `work_areas:` line (`work_area_pins`), four an
+  area at most: a fifth, or a start the area doesn't offer, is refused (invalid params) and
+  nothing changes. Each answers the area's starts as they now read. `session.list` sends each
+  chat's `starter` too, so the desktop finds what a start made last time. The desktop keeps its
+  own copy of the table (`app/work/area-starters.ts`) only until `can.list` answers.
+
 - Stored sessions travel on the same socket, read through `atlas.store.sessions`: `session.list`
   (chat sessions only, most recently active first, each with a preview of its first message) and
   `session.history` (what the user sees: compacted messages in and flagged `compacted`, replaced
