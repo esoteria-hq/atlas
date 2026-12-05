@@ -106,7 +106,7 @@ async def check_key(chosen: Provider, key: SecretStr) -> Checked:
     from atlas.harness.generate_content_transport import refuses_key
 
     assert chosen.base_url is not None, "a model server is checked by `model_server.check`"
-    headers = _key_headers(chosen, key.get_secret_value())
+    headers = key_headers(chosen, key.get_secret_value())
     try:
         async with httpx2.AsyncClient(transport=_http[0], timeout=15.0) as client:
             answer = await client.get(chosen.base_url + chosen.check_path, headers=headers)
@@ -336,7 +336,8 @@ _SERVER_SAYS: dict[int | None, tuple[str, bool]] = {
 }
 
 
-def _key_headers(chosen: Provider, key: str) -> dict[str, str]:
+def key_headers(chosen: Provider, key: str) -> dict[str, str]:
+    """The headers that carry `key` to `chosen`, as its API takes it."""
     match chosen.key_header:
         case "x-api-key":
             return {"x-api-key": key, "anthropic-version": _ANTHROPIC_VERSION}

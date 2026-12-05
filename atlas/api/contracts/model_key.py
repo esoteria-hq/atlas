@@ -1,6 +1,6 @@
-"""The user's own model key on the wire: Settings › Model's methods (model_key.get, .save,
-.remove), and the user's choice to run their chats on their own Claude or ChatGPT subscription
-instead (.use_subscription, .leave_subscription). The key, and a sign-in token from
+"""The user's own model key on the wire: Settings › Model's methods (model_key.get, .models,
+.save, .remove), and the user's choice to run their chats on their own Claude or ChatGPT
+subscription instead (.use_subscription, .leave_subscription). The key, and a sign-in token from
 `claude setup-token`, cross the wire only into the engine, on the user's own save; no answer ever
 holds either
 (docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md,
@@ -45,6 +45,28 @@ class ModelProviderView(BaseModel):
     free_tier: str | None
 
 
+class ModelChoiceView(BaseModel):
+    """A model the user can choose: its name as the provider takes it, the provider's own name for
+    it when it gives one, and whether it is the one Atlas recommends."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    shown: str | None
+    recommended: bool
+
+
+class ModelListView(BaseModel):
+    """The models to choose from for one provider: with `listed`, the ones it serves to the key
+    that are chat models calling tools, newest first; without, Atlas's suggestions, as when there
+    is no key yet or the provider can't be asked. The user may still type any other name."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    models: list[ModelChoiceView]
+    listed: bool
+
+
 class SubscriptionView(BaseModel):
     """The user's chats run on their `name` subscription: since when it was chosen in Settings
     (None when only the profile's config.yaml chooses it, which Settings can't undo), whether a
@@ -85,12 +107,25 @@ class ModelKeyGetParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class ModelKeyModelsParams(BaseModel):
+    """The provider whose models to list, with the key the user typed; a null key lists them with
+    the key saved for that provider, if any (a model server's only at the same address). For the
+    user's own model server, its address. The key is used for this one read and never kept."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    provider: ModelProviderName
+    key: Annotated[SecretStr, Field(max_length=8192)] | None = None
+    address: Annotated[str, Field(max_length=2048)] | None = None
+
+
 class ModelKeySaveParams(Keyed):
-    """The key the user typed, checked with its provider before it is kept; for their own model
-    server, its address and the key only when the server asks for one, the server checked
-    before it is kept (`harness.model_server`). A null key keeps the one saved before, for a
-    change of model alone: the same provider's, and a model server's only at the same address;
-    it is checked again before the new model is kept (`store.model_keys.kept`).
+    """The key the user typed, checked with its provider before it is kept, and the model tried
+    with one small call that offers it a tool; for their own model server, its address and the
+    key only when the server asks for one, the server checked before it is kept
+    (`harness.model_server`). A null key keeps the one saved before, for a change of model alone:
+    the same provider's, and a model server's only at the same address; it is checked again
+    before the new model is kept (`store.model_keys.kept`).
 
     The engine trims the model, the key and the address and says plainly when one is the wrong
     size or shape (`store.model_keys.checked`, `model_providers.server_address`); these bounds

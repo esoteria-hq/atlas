@@ -5690,7 +5690,7 @@ export interface ModelHealthResult {
   fix?: ModelFix;
 }
 
-// atlas.api.contracts.model_key: The user's own model key on the wire: Settings › Model's methods (model_key.get, .save,
+// atlas.api.contracts.model_key: The user's own model key on the wire: Settings › Model's methods (model_key.get, .models,
 
 export type ModelProviderName =
   "openai" | "anthropic" | "openrouter" | "deepseek" | "kimi" | "gemini" | "model-server";
@@ -5714,6 +5714,19 @@ export interface ModelProviderView {
   models: string[];
   keys_page: string | null;
   free_tier: string | null;
+}
+
+/** A model the user can choose: its name as the provider takes it, the provider's own name for */
+export interface ModelChoiceView {
+  name: string;
+  shown: string | null;
+  recommended: boolean;
+}
+
+/** The models to choose from for one provider: with `listed`, the ones it serves to the key */
+export interface ModelListView {
+  models: ModelChoiceView[];
+  listed: boolean;
 }
 
 /** The user's chats run on their `name` subscription: since when it was chosen in Settings */
@@ -5741,7 +5754,14 @@ export interface ModelKeyView {
 
 export type ModelKeyGetParams = Record<string, never>;
 
-/** The key the user typed, checked with its provider before it is kept; for their own model */
+/** The provider whose models to list, with the key the user typed; a null key lists them with */
+export interface ModelKeyModelsParams {
+  provider: ModelProviderName;
+  key?: string | null;
+  address?: string | null;
+}
+
+/** The key the user typed, checked with its provider before it is kept, and the model tried */
 export interface ModelKeySaveParams {
   request_key?: string | null;
   provider: ModelProviderName;
@@ -8973,9 +8993,11 @@ export interface RpcMethods {
   "model_key.get": { params: ModelKeyGetParams; result: ModelKeyView };
   /** Stop running the user's chats on their subscription and forget any token: they run on the saved key again, or Atlas's. */
   "model_key.leave_subscription": { params: ModelKeyLeaveSubscriptionParams; result: ModelKeyView };
+  /** The models a provider serves to the key that are chat models calling tools, newest first, Atlas's recommended one marked, read from the provider's own model list with the key typed or the one saved; Atlas's suggestions when there is no key or the list can't be read. Refused (invalid params) for a provider this Atlas takes no key for. Keeps nothing. */
+  "model_key.models": { params: ModelKeyModelsParams; result: ModelListView };
   /** Forget the user's key: calls go out on Atlas's key again, unless the Plan is the own-key one. */
   "model_key.remove": { params: ModelKeyRemoveParams; result: ModelKeyView };
-  /** Check the user's key with its provider in one free read, then keep it, sealed, for every later model call; a null key keeps the one saved for the same provider (and a model server's at the same address), checked again with the new model. Refused (invalid params) when the provider refuses it or there is no key to keep; unavailable when the provider can't be asked or the Vault can't be opened. Nothing is kept unless it works. */
+  /** Check the user's key with its provider in one free read and try the model with one small call that offers it a tool, then keep the key, sealed, for every later model call; a null key keeps the one saved for the same provider (and a model server's at the same address), checked again with the new model. Refused (invalid params) when the provider refuses the key, has no such model or won't run it, the model can't call tools, or there is no key to keep; unavailable when the provider can't be asked or the Vault can't be opened. Nothing is kept unless it works. */
   "model_key.save": { params: ModelKeySaveParams; result: ModelKeyView };
   /** Check the subscription named, then run the user's chats on it in place of any other: for Claude, that the user's own Claude Code is installed and signed in to a Claude plan, with one small turn on it (or the pasted token from `claude setup-token`); for ChatGPT, that their own Codex is installed and signed in with ChatGPT, asked without a turn. Saving a key, or leaving it, switches them back. Refused (invalid params), in the user's words, when the program is missing, signed out or on an API key, the token isn't taken, or a token is given for ChatGPT; unavailable when it can't be reached or the Vault can't be opened. Nothing is kept unless it works. */
   "model_key.use_subscription": { params: ModelKeyUseSubscriptionParams; result: ModelKeyView };
