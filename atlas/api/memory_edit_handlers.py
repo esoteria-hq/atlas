@@ -104,7 +104,9 @@ async def remove(connection: RpcConnection, params: MemoryRemoveParams) -> Memor
             undo=_changing(lambda: memory_briefs.forget(connection.database, params.id, now))
         )
     return MemoryUndoResult(
-        undo=_changing(lambda: rep_word.remove(params.id, kept_out=_kept_out(connection)))
+        undo=_changing(
+            lambda: rep_word.remove(params.id, at=_now(connection), kept_out=_kept_out(connection))
+        )
     )
 
 
@@ -119,7 +121,8 @@ async def restore(connection: RpcConnection, params: MemoryRestoreParams) -> Mem
                 return "changed"
             return vault.memory_refusal(connection.database, texts)
 
-        _changing(lambda: rep_word.restore(params.undo, kept_out=kept_out))
+        at = _now(connection)
+        _changing(lambda: rep_word.restore(params.undo, at=at, kept_out=kept_out))
     return MemoryChangedResult()
 
 
@@ -146,8 +149,10 @@ async def fix_line(connection: RpcConnection, params: MemoryFixLineParams) -> Me
 async def remove_line(
     connection: RpcConnection, params: MemoryRemoveLineParams
 ) -> MemoryRemoveLineResult:
-    kept_out = _kept_out(connection)
-    undo = _changing(lambda: rep_word.remove_line(params.file, params.text, kept_out=kept_out))
+    at, kept_out = _now(connection), _kept_out(connection)
+    undo = _changing(
+        lambda: rep_word.remove_line(params.file, params.text, at=at, kept_out=kept_out)
+    )
     return MemoryRemoveLineResult(undo=undo)
 
 
@@ -163,14 +168,18 @@ async def save_selling(
 
 async def keep_heard(connection: RpcConnection, params: MemoryHeardParams) -> MemoryChangedResult:
     heard_line = daily.find([params.key]).get(params.key)
-    _changing(lambda: heard.keep(params.key, kept_out=_kept_out(connection)))
+    now = connection.accounts.clock().timestamp()
+    _changing(lambda: heard.keep(params.key, now=now, kept_out=_kept_out(connection)))
     if heard_line is not None:
         _their_word(connection, heard_line.learning)
     return MemoryChangedResult()
 
 
-async def dismiss_heard(_: RpcConnection, params: MemoryHeardParams) -> MemoryChangedResult:
-    _changing(lambda: heard.dismiss(params.key))
+async def dismiss_heard(
+    connection: RpcConnection, params: MemoryHeardParams
+) -> MemoryChangedResult:
+    now = connection.accounts.clock().timestamp()
+    _changing(lambda: heard.dismiss(params.key, now=now))
     return MemoryChangedResult()
 
 

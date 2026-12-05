@@ -171,5 +171,5 @@ def on_the_rolodex(name: str, email: str) -> str:
     return path
 
 
-def remembered(text: str, *, session_id: str | None) -> None:
-    log.append("user", [("add", text, None)], session_id=session_id)
+def remembered(text: str, *, session_id: str | None, at: float) -> None:
+    log.append("user", [("add", text, None)], at=at, session_id=session_id)

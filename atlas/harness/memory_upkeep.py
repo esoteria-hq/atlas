@@ -275,7 +275,10 @@ class MemoryUpkeep:
         kept_out = partial(vault.memory_refusal, database)
         handovers.leave_notes(database, kept, kept_out=kept_out, now=self._clock().timestamp())
         outcomes = upkeep.apply(
-            [learning for _, learning in kept], kept_out=kept_out, forgotten=self._forgotten
+            [learning for _, learning in kept],
+            kept_out=kept_out,
+            now=self._clock().timestamp(),
+            forgotten=self._forgotten,
         )
         logger.info(
             "memory upkeep: %d message(s) and %d Glance(s) read, learnings %s",

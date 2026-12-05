@@ -166,7 +166,7 @@ async def forget_device(
 
 
 async def export(connection: RpcConnection, _: RepExportParams) -> RepExportResult:
-    held = memory.MemoryStore()
+    held = memory.MemoryStore(clock=connection.accounts.clock)
     return RepExportResult(
         exported_at=connection.accounts.clock().timestamp(),
         sessions=[

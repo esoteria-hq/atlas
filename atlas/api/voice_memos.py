@@ -103,7 +103,9 @@ async def _speak(
     database: sqlite3.Connection, text: str, voice: str, clock: Callable[[], datetime]
 ) -> bytes:
     try:
-        reservation = allowances.reserve(deepgram_speak.cost(text), profile=database)
+        reservation = allowances.reserve(
+            deepgram_speak.cost(text), profile=allowances.of_profile(database, clock)
+        )
     except allowances.AllowanceExceeded as error:
         raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
     traced = paid_calls.begin(

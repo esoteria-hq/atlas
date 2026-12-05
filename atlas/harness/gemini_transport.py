@@ -5,8 +5,8 @@ import json
 import logging
 import sqlite3
 import time
-from collections.abc import AsyncGenerator
-from datetime import UTC, datetime
+from collections.abc import AsyncGenerator, Callable
+from datetime import datetime
 from typing import Any, cast
 
 import httpx
@@ -22,6 +22,7 @@ from atlas.harness.openai_transport import (
     TextDelta,
     missing_key,
 )
+from atlas.harness.wall_clock import utc_now
 from atlas.pictures import YOUTUBE_LINK
 from atlas.store import allowances, traces
 from atlas.store.sessions import Message
@@ -56,9 +57,10 @@ class GeminiTransport(OpenAITransport):
         model: str,
         profile: str,
         database: sqlite3.Connection | None = None,
+        clock: Callable[[], datetime] = utc_now,
     ) -> None:
         self._key = key
-        super().__init__(None, model=model, profile=profile, database=database)
+        super().__init__(None, model=model, profile=profile, database=database, clock=clock)
 
     @property
     def atlas_key(self) -> bool:
@@ -71,7 +73,10 @@ class GeminiTransport(OpenAITransport):
         body = _body(request)
         scope = f"{self._profile}:{request.cache_scope}"
         try:
-            reservation = allowances.reserve(self.estimated_cost(request), profile=self._database)
+            reservation = allowances.reserve(
+                self.estimated_cost(request),
+                profile=allowances.of_profile(self._database, self._clock),
+            )
         except allowances.AllowanceExceeded as error:
             raise ModelError(str(error)) from error
         text, usage, first_token, actual, traced = "", Usage(), None, 0.0, None
@@ -82,7 +87,7 @@ class GeminiTransport(OpenAITransport):
             traced = traces.begin(
                 self._database, _recorded(body, self.model, scope), model=self.model, now=started
             )
-            taken = datetime.now(UTC)  # noqa: TID251 - written before the clock rule
+            taken = self._clock()
             actual = None
             async with client() as http:
                 try:

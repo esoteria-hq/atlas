@@ -2,9 +2,9 @@
 an answer), routine runs, briefs, files, memory and Rolodex learning and inbox reads newest
 first, a page at a time, with the Trail's counts and today's; trail.read marks rows seen."""
 
-import time
 from collections.abc import Iterator
 from contextlib import closing
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -22,7 +22,8 @@ from tests.fakes.clock import MovableClock
 
 type Json = dict[str, Any]
 
-NOW = time.time()
+# The engine's own clock in these tests (`tests/fakes/provider_fixtures.clock`).
+NOW = datetime(2026, 10, 9, 15, 0, tzinfo=UTC).timestamp()
 HOUR = 3600.0
 PILOT = Worth(
     deal_id="deal-1",
@@ -426,7 +427,7 @@ def test_what_atlas_learned_comes_from_the_memory_log_and_the_rolodexs_pages(
     rpc: Rpc, database: Any
 ) -> None:
     session = seed.chat(database, "Territory", now=NOW)
-    seed.remembered("Dana covers the Nordics.", session_id=session)
+    seed.remembered("Dana covers the Nordics.", session_id=session, at=NOW)
     for n in range(5):
         seed.on_the_rolodex(f"Person {n}", f"p{n}@acme.com")
     write(
@@ -514,10 +515,12 @@ def test_memory_lines_read_where_they_came_from_as_what_atlas_knows_says_and_und
     rpc: Rpc, database: Any
 ) -> None:
     compose = seed.chat(database, None, now=NOW, source="compose")
-    seed.remembered("Prefers: short emails.", session_id=compose)
-    log.append("user", [("add", "I sell to CFOs.", None)], session_id=None, source="told")
-    log.append("user", [("remove", "Works Fridays.", None)], session_id=None, source="forgotten")
-    log.append("user", [("add", "Works Fridays.", None)], session_id=None, source="undone")
+    seed.remembered("Prefers: short emails.", session_id=compose, at=NOW)
+    log.append("user", [("add", "I sell to CFOs.", None)], session_id=None, source="told", at=NOW)
+    log.append(
+        "user", [("remove", "Works Fridays.", None)], session_id=None, source="forgotten", at=NOW
+    )
+    log.append("user", [("add", "Works Fridays.", None)], session_id=None, source="undone", at=NOW)
 
     memory = [r for r in trail(rpc)["records"] if r["id"].startswith("memory:")]
 
@@ -531,7 +534,7 @@ def test_a_memory_line_about_the_user_reads_as_you_as_what_atlas_knows_shows_it(
     rpc: Rpc, database: Any
 ) -> None:
     session = seed.chat(database, "Territory", now=NOW)
-    seed.remembered("The user covers the Nordics.", session_id=session)
+    seed.remembered("The user covers the Nordics.", session_id=session, at=NOW)
 
     memory = [r for r in trail(rpc)["records"] if r["id"].startswith("memory:")]
 
@@ -602,7 +605,7 @@ def test_words_and_kind_narrow_the_trail_but_not_its_counts(rpc: Rpc, database: 
     to_globex = {**EMAIL, "to": ["leo@globex.example"], "subject": "Intro", "body": "Hi Leo."}
     acme = seed.decided(database, session, "email.send", EMAIL, now=NOW)
     seed.decided(database, session, "email.send", to_globex, now=NOW - HOUR)
-    seed.remembered("Priya decides renewals.", session_id=None)
+    seed.remembered("Priya decides renewals.", session_id=None, at=NOW)
 
     found = trail(rpc, words="ACME")
     learned = trail(rpc, kind="learned")

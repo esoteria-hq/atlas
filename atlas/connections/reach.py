@@ -286,6 +286,7 @@ class Reach:
             self.connection.id,
             operation,
             minimum_units,
+            clock=self.using.clock,
         )
         try:
             result = await request()

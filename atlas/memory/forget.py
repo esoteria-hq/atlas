@@ -93,8 +93,9 @@ def of_line(words: str) -> Forgetting:
         forgetting = Forgetting((*forgetting.wordings, *dict.fromkeys(found)))
 
 
-def purge(forgetting: Forgetting) -> None:
-    """Take the words out of every memory store, under the writers' lock, the memory log last. A
+def purge(forgetting: Forgetting, *, now: float) -> None:
+    """Take the words out of every memory store at `now`, under the writers' lock, the memory log
+    last. A
     store that can't be read is left as it is (`still_holding` names it). Raises RuntimeError or
     OSError when a store can't be rewritten, leaving the stores after it for the next Forget."""
     with file_lock(snapshot_lock()):
@@ -102,7 +103,7 @@ def purge(forgetting: Forgetting) -> None:
         with file_lock(path_of("user")), file_lock(path_of("memory")):
             learnings: set[str] = set()
             for target in _TARGETS:
-                learnings |= _purge_file(target, forgetting)
+                learnings |= _purge_file(target, forgetting, now)
                 _purge_copies(target, forgetting)
             with suppress(RuntimeError):
                 archive.forget_holding(forgetting.holds)
@@ -130,7 +131,7 @@ def still_holding(forgetting: Forgetting) -> list[Store]:
     return held
 
 
-def _purge_file(target: Target, forgetting: Forgetting) -> set[str]:
+def _purge_file(target: Target, forgetting: Forgetting, now: float) -> set[str]:
     path = path_of(target)
     raw = read_raw(path)
     if raw is None or _outside(target, raw):
@@ -144,7 +145,7 @@ def _purge_file(target: Target, forgetting: Forgetting) -> set[str]:
     if not gone:
         return set()
     write_file(path, layout.render(target, [line for line in lines if line not in gone]))
-    log.append(target, [("forget", "", None) for _ in gone], session_id=None)
+    log.append(target, [("forget", "", None) for _ in gone], at=now, session_id=None)
     return {learning for line in gone for learning in _learnings_of(line)}
 
 

@@ -501,6 +501,7 @@ class Agent:
             MemoryStore(
                 session_id=task.session_id,
                 said=memory_said.said_in_task(self._connection, task, self._clock),
+                clock=self._clock,
             ),
             self._connection,
             providers=self._providers,
@@ -568,7 +569,9 @@ class Agent:
             control.yield_for_restart()
         waiting = None
         history_token = model_task_context.set(task.id)
-        allowance_token = execution_allowance.set(ExecutionAllowance(self._connection, task.id))
+        allowance_token = execution_allowance.set(
+            ExecutionAllowance(self._connection, task.id, self._clock)
+        )
         running = None
         run_token = runs.current.set(None)
         last: MessageComplete | None = None
@@ -731,7 +734,11 @@ class Agent:
             if api_of(model) is GEMINI:
                 key = secret(GEMINI.key_name)
                 self._transports[model] = GeminiTransport(
-                    key, model=model, profile=self._profile, database=self._connection
+                    key,
+                    model=model,
+                    profile=self._profile,
+                    database=self._connection,
+                    clock=self._clock,
                 )
             else:
                 client = client_from_config(model) or self._openai

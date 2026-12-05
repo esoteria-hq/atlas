@@ -1,10 +1,11 @@
 """Cost reservations and settlement, inherited by task side calls and descendants."""
 
 import sqlite3
-import time
 import uuid
+from collections.abc import Callable
 from contextvars import ContextVar
 from dataclasses import dataclass
+from datetime import datetime
 
 from atlas.store import tasks
 from atlas.store.db import transaction
@@ -23,8 +24,12 @@ SPEND_CAP_REACHED = "This run reached its spending limit."
 
 @dataclass(frozen=True)
 class ExecutionAllowance:
+    """What a cost is charged to: the task's family (`task_id`), or the profile alone (None), its
+    reservations stamped by `clock`."""
+
     database: sqlite3.Connection
     task_id: str | None
+    clock: Callable[[], datetime]
 
 
 execution_allowance: ContextVar[ExecutionAllowance | None] = ContextVar(
@@ -38,12 +43,17 @@ def root_task(database: sqlite3.Connection, task_id: str) -> tasks.Task:
     return tasks.root(database, task)
 
 
+def of_profile(
+    database: sqlite3.Connection | None, clock: Callable[[], datetime]
+) -> ExecutionAllowance | None:
+    """The profile's own allowance, which a cost outside any task is charged to."""
+    return None if database is None else ExecutionAllowance(database, None, clock)
+
+
 def reserve(
-    amount: float, *, profile: sqlite3.Connection | None = None, kind: str = "model"
+    amount: float, *, profile: ExecutionAllowance | None = None, kind: str = "model"
 ) -> tuple[ExecutionAllowance, str] | None:
-    scope = execution_allowance.get()
-    if scope is None and profile is not None:
-        scope = ExecutionAllowance(profile, None)
+    scope = execution_allowance.get() or profile
     if scope is None:
         return None
     with transaction(scope.database):
@@ -56,7 +66,7 @@ def reserve(
         scope.database.execute(
             "INSERT INTO call_allowances(id,task_id,amount,status,created_at,kind) "
             "VALUES (?,?,?,'reserved',?,?)",
-            (reservation, scope.task_id, amount, time.time(), kind),  # noqa: TID251 - written before the clock rule
+            (reservation, scope.task_id, amount, scope.clock().timestamp(), kind),
         )
     return scope, reservation
 
@@ -70,7 +80,7 @@ def settle(reservation: tuple[ExecutionAllowance, str] | None, actual: float | N
             scope.database,
             reservation_id,
             "billed" if actual is not None else "uncertain",
-            sets={"actual_usd": actual, "settled_at": time.time()},  # noqa: TID251 - written before the clock rule
+            sets={"actual_usd": actual, "settled_at": scope.clock().timestamp()},
         )
         if changed and actual is not None:
             scope.database.execute(

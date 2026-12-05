@@ -211,6 +211,7 @@ class OpenAITransport:
         self.model = model
         self._api: ModelApi = own.api if own else api_of(model)
         self._database = database
+        self._clock = clock
         self._client = client
         self._price: Price = own.price if own else price_of(model)
         self._budget = own.budget if own else None
@@ -319,7 +320,8 @@ class OpenAITransport:
         )
         try:
             reservation = allowances.reserve(
-                self.estimated_cost(request, tokens), profile=self._database
+                self.estimated_cost(request, tokens),
+                profile=allowances.of_profile(self._database, self._clock),
             )
         except allowances.AllowanceExceeded as error:
             raise ModelError(str(error)) from error

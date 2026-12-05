@@ -2,7 +2,6 @@
 (`heavy_profile.py`), as T3 Code's transfer budget test holds its cold open."""
 
 import json
-import time
 from collections.abc import Iterator
 from contextlib import closing
 from typing import Any
@@ -76,8 +75,10 @@ def test_a_year_of_documents_stays_within_budget(
     assert len(answer["documents"]) <= 130
 
 
-def test_a_year_of_what_atlas_did_stays_within_budget(rpc: Rpc, database: Any) -> None:
-    now = time.time()
+def test_a_year_of_what_atlas_did_stays_within_budget(
+    rpc: Rpc, database: Any, clock: MovableClock
+) -> None:
+    now = clock().timestamp()
     seed.decided_year(database, now=now - 3_600, per_day=4)
     seed.results_today(database, now=now - 60, count=40)
 

@@ -45,8 +45,8 @@ def test_a_handed_line_moves_into_memory_once_with_the_email_as_evidence() -> No
     said = replace(handed.said, status="you_said")
     learning = Learning("fact", "always", "add", "Pricing is $50 a seat", "facts", None, said)
 
-    assert apply([learning], kept_out=no_vault) == ["added"]
-    assert apply([learning], kept_out=no_vault) == ["known"]
+    assert apply([learning], kept_out=no_vault, now=EMAIL.at.timestamp()) == ["added"]
+    assert apply([learning], kept_out=no_vault, now=EMAIL.at.timestamp()) == ["known"]
     taken(waiting(30))
 
     assert waiting(30) == []

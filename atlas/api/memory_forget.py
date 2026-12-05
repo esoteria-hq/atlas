@@ -54,7 +54,7 @@ async def forget(connection: RpcConnection, params: MemoryForgetParams) -> Memor
     forgetting = forgetting.with_topics(marker.topics)
     patterns = [topic.line_pattern() for topic in forgetting.topics]
     try:
-        memory_forget.purge(forgetting)
+        memory_forget.purge(forgetting, now=now)
     except (OSError, RuntimeError) as error:
         logger.warning("Forget: a memory store couldn't be rewritten: %s", error)
     try:

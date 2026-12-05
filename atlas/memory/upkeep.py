@@ -77,11 +77,12 @@ def apply(
     learnings: Sequence[Learning],
     *,
     kept_out: KeptOut,
+    now: float,
     forgotten: Forgotten = lambda _: False,
 ) -> list[Outcome]:
-    """Apply each learning in turn through the memory writer, under its lock, and say what became
-    of it. One whose line or words are `forgotten`, or whose line the user has `taken_out` since,
-    is left out; one `kept_out` refuses is refused."""
+    """Apply each learning in turn through the memory writer at `now`, under its lock, and say
+    what became of it. One whose line or words are `forgotten`, or whose line the user has
+    `taken_out` since, is left out; one `kept_out` refuses is refused."""
     with file_lock(snapshot_lock()):
         committed = saved_learnings.committed()
         completed = {_key(each) for each in daily.newest_first() if each.id in committed}
@@ -121,7 +122,7 @@ def apply(
         ):
             outcomes.append("the_level")
             continue
-        outcome = _apply(learning, section, forgotten, kept_out)
+        outcome = _apply(learning, section, forgotten, kept_out, now)
         outcomes.append(outcome)
         if outcome not in ("refused", "left", "forgotten", "taken_out"):
             known.add(key)
@@ -214,7 +215,7 @@ def _forgotten(learning: Learning, forgotten: Forgotten) -> bool:
 
 
 def _apply(
-    learning: Learning, section: Section, forgotten: Forgotten, kept_out: KeptOut
+    learning: Learning, section: Section, forgotten: Forgotten, kept_out: KeptOut, now: float
 ) -> Outcome:
     target = RULES[section].target
     said = learning.said
@@ -285,6 +286,7 @@ def _apply(
             change,
             source=None,
             kept_out=kept_out,
+            now=now,
             said=said,
             session_id=said.session_id,
             then=out_of_archive,
