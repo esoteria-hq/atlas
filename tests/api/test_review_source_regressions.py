@@ -70,7 +70,7 @@ def test_whole_drive_coverage_accepts_an_exact_file_change_routine(
         assert time.monotonic() < deadline
         time.sleep(0.02)
 
-    fake_google.drive("rep@acme.com").add(
+    fake_google.drive("rep@acme.com").add(  # allow-word: rep
         DriveFile(
             "proposal-id",
             "Proposal",
