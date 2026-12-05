@@ -123,10 +123,15 @@ _IN_THE_PROJECT = (
     " you have no sign-in here."
     + _HOW_IT_GOES
     + " The project's git data is shared with the user's own checkout: any git command works here"
-    " (stash, tag, other branches, rebase, gc), and the branches, tags and stashes you see are the"
-    " user's too. The project's own settings, hooks and info/ stay the user's, so git remote add"
-    " fails and git branch -m renames the branch but reports an error; git checkout -b makes a"
-    " new branch cleanly."
+    " (stash, tag, other branches, rebase{gc}), and the branches, tags and stashes you see are the"
+    " user's too. A branch the user or another job has checked out can't move. The project's own"
+    " settings, hooks and info/ stay the user's, so git remote add fails and git branch -m renames"
+    " the branch but reports an error; git checkout -b makes a new branch cleanly.{linux}"
+)
+# What git can't do in a Linux box, where the project's packed-refs file can't be rewritten.
+_ON_LINUX = (
+    " On this Linux computer, deleting a branch or tag, git pack-refs and git gc fail: the"
+    " project's packed refs can't be rewritten here."
 )
 
 
@@ -331,7 +336,11 @@ def _brief(branch: str, place: str | InAFolder | None, platform: str) -> str:
             f"a side copy (a git worktree) of the user's project {place.name}, in a folder of"
             " Atlas's own; the user's own checkout of it stays as it is"
         )
-        return told.format(what=what, branch=branch) + _IN_THE_PROJECT
+        linux = platform == "linux"
+        in_the_project = _IN_THE_PROJECT.format(
+            gc="" if linux else ", gc", linux=_ON_LINUX if linux else ""
+        )
+        return told.format(what=what, branch=branch) + in_the_project
     brief = told.format(what="a folder of Atlas's own", branch=branch)
     return brief + (_PUSHED if place else _STAYS)
 

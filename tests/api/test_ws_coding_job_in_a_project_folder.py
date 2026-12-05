@@ -92,6 +92,21 @@ def test_its_brief_says_any_git_command_works_and_how_its_branch_is_pushed_with_
         assert gone not in brief
 
 
+def test_its_brief_says_a_checked_out_branch_holds_and_on_linux_what_git_cannot_do(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with mac_on_the_line(client, "mac_commands") as mac:
+        _, _, on_a_mac = launched_always(client, rpc, fake_openai, mac, IN_BILLING)
+    with mac_on_the_line(client, "mac_commands", platform="linux") as computer:
+        _, _, on_linux = launched_always(client, rpc, fake_openai, computer, IN_BILLING)
+
+    held = "A branch the user or another job has checked out can't move."
+    assert held in on_a_mac["brief"] and held in on_linux["brief"]
+    assert "gc fail" not in on_a_mac["brief"]
+    assert "deleting a branch or tag, git pack-refs and git gc fail" in on_linux["brief"]
+    assert "rebase, gc)" not in on_linux["brief"]
+
+
 def test_its_brief_says_as_facts_which_branch_is_pushed_and_where_git_config_keeps_settings(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
