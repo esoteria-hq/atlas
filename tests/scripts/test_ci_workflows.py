@@ -43,6 +43,10 @@ PR_CHECKS_RUN_WHEN = {
         "${{ github.event_name == 'merge_group' && needs.changes.outputs.mac-commands == 'true' }}"
     ),
     ("ci.yml", "native-helpers"): "${{ github.event_name == 'merge_group' }}",
+    ("ci.yml", "windows-desktop"): (
+        "${{ github.event_name == 'merge_group' && "
+        "needs.changes.outputs.windows-desktop == 'true' }}"
+    ),
     ("helpers.yml", "windows-arm"): (
         "${{ !github.event.pull_request.draft && github.event_name != 'merge_group' }}"
     ),
@@ -306,7 +310,7 @@ def test_the_cloud_computer_suite_joins_the_required_merge_queue_check() -> None
     assert jobs_of(workflow)["conformance"]["steps"][-1]["run"].endswith("in-docker.sh --system")
 
 
-@pytest.mark.parametrize("suite", ["cloud-computer", "mac-commands"])
+@pytest.mark.parametrize("suite", ["cloud-computer", "mac-commands", "windows-desktop"])
 def test_a_suites_paths_are_the_ones_its_own_workflow_runs_on(suite: str) -> None:
     paths = triggers(WORKFLOWS / f"{suite}.yml")["pull_request"]["paths"]
     assert sorted(SUITES[suite]) == sorted(path.removesuffix("**") for path in paths)
@@ -321,7 +325,11 @@ def test_a_pr_runs_the_desktops_suite_on_windows_when_the_desktop_or_a_file_it_r
 
     assert {"desktop/", *READ_BY_DESKTOP} <= paths
     assert job["runs-on"] == "windows-latest"
-    assert job["steps"][-1] == {"run": "bun run test", "working-directory": "desktop"}
+    assert job["steps"][-1] == {
+        "run": "bun run test",
+        "id": "tested",
+        "working-directory": "desktop",
+    }
 
 
 def _read_by_desktop_tests() -> set[str]:
@@ -688,6 +696,31 @@ def test_the_queue_calls_the_mac_commands_workflow() -> None:
         "tests/main/mac-commands-box.test.ts",
         "tests/main/coding-jobs-box.test.ts",
     }
+
+
+def test_the_queue_calls_the_windows_desktop_workflow() -> None:
+    call = ci_jobs()["windows-desktop"]
+
+    assert call["uses"] == "./.github/workflows/windows-desktop.yml"
+    assert call["needs"] == "changes"
+    assert set(triggers(WORKFLOWS / "windows-desktop.yml")) == {
+        "pull_request",
+        "workflow_call",
+        "workflow_dispatch",
+    }
+
+
+def test_a_workflow_the_queue_calls_keeps_its_own_run_group() -> None:
+    # A called workflow's `github.workflow` is its caller's, so `${{ github.workflow }}-…` would be
+    # ci.yml's own group, and the call would wait on or cancel the run that made it.
+    called = [ROOT / job["uses"].removeprefix("./") for job in ci_jobs().values() if "uses" in job]
+    assert len(called) == 4
+    for workflow in called:
+        concurrency = yaml.safe_load(workflow.read_text())["concurrency"]
+        assert "github.workflow" not in concurrency["group"], workflow.name
+        assert concurrency["cancel-in-progress"] == "${{ github.event_name == 'pull_request' }}", (
+            workflow.name
+        )
 
 
 def test_the_queue_calls_the_native_helper_workflow() -> None:
