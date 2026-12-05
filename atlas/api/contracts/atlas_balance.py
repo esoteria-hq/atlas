@@ -1,4 +1,4 @@
-"""The rep's Atlas balance on the wire (`balance.read`), in exact millionths of a dollar.
+"""The user's Atlas balance on the wire (`balance.read`), in exact millionths of a dollar.
 
 What is available for Atlas-supplied sales work, what open holds set aside, and every entry, the
 newest written first."""

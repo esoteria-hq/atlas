@@ -1,4 +1,5 @@
-"""What a Google Calendar change is, as a person would see it."""
+"""What a Google Calendar change is, as a person would see it, never what Google rewrites when
+nothing changed (etag, updated)."""
 
 from dataclasses import dataclass, field
 from datetime import datetime

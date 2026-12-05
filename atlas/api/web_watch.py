@@ -1,4 +1,5 @@
-"""A routine's watch of a topic across the web (`WebWatch`), read through Perplexity's monitors."""
+"""A routine's watch of a topic across the web (`WebWatch`), read through Perplexity's monitors,
+which report only what they hadn't found before."""
 
 import hashlib
 import json

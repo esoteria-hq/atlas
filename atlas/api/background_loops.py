@@ -40,6 +40,7 @@ class _Loop:
     last_pass: float
     restarting: bool = False
     restarts: int = 0
+    # How it last stopped when it should have gone on; None until it does.
     failure: LoopFailure | None = None
     running: asyncio.Task[None] | None = None
     parts: set[asyncio.Task[Any]] = field(default_factory=set[asyncio.Task[Any]])
