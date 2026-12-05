@@ -79,7 +79,7 @@ import { readGlobeKey, setGlobeKeyToDoNothing, systemGrantPorts } from "./permis
 import { answerCanvases } from "./canvas-pdf";
 import { answerPages, SEALED_SCHEME, SealedPages } from "./sealed-pages";
 import { answerSignIn, answerSignOut, SignInState } from "./sign-in";
-import { answerSelfHosting } from "./self-hosting";
+import { answerSelfHosting, offerEsoteriaAppsOver } from "./self-hosting";
 import { answerWhereAtlasRuns } from "./where-atlas-runs";
 import { createTray, type TrayPorts, type TrayState, voiceItems } from "./tray";
 import {
@@ -555,6 +555,7 @@ function startKeys({
   bindCapsule(capsule, dictate, compose, meetings, front);
   pauseOnSleep(dictate, compose, capsule);
   tellOnWake([compose.engine]);
+  offerEsoteriaAppsOver(compose.engine);
 
   finishKeySetup(helper, capsule, keyChoices, keyWatch, meetings);
   return {

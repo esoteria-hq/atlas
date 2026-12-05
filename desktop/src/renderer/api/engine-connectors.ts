@@ -1,7 +1,8 @@
 // The Connectors page's sources the engine serves: its connectors and the rep's connections under
 // each (connector.list) as the page's tiles, with the last sign-in that didn't connect
 // (connection.list's sign_in_problem); a sign-in started by the engine (connection.start, given
-// what its drawer asks first: an app at the rep's own address, that address), opened in the rep's
+// what its drawer asks first: an app at the rep's own address, that address, and, while Atlas
+// runs on another computer, the port of main's sign-in relay), opened in the rep's
 // browser through the bridge (at the one host the engine named, for an app at the rep's own
 // address), or for a sign-in by a code to type on the provider's page (GitHub's) that code handed
 // to the drawer, and watched until it lands or comes back unconnected; a
@@ -309,6 +310,8 @@ const SIGN_IN_POLL_MS = 3_000;
 export function engineConnectors(
   engine: EngineClient,
   openSignIn: (url: string, own?: OwnSignIn) => Promise<void>,
+  /** Where main's sign-in relay listens while Atlas runs on another computer; null otherwise. */
+  signInRelay: () => Promise<number | null> = async () => null,
 ): Pick<AtlasSources, EngineServed> {
   const list = async () => (await engine.request("connector.list", {})).connectors;
   /** A sign-in in the user's browser, or by a code handed to `shown` for the user to type on the
@@ -330,6 +333,7 @@ export function engineConnectors(
       };
     };
     const before = (await signIns()).connections;
+    const relay = await signInRelay();
     const {
       url,
       sign_in_host: host,
@@ -339,6 +343,7 @@ export function engineConnectors(
         provider,
         ...(answers ? { settings: answers } : {}),
         ...(as ? { login_hint: as } : {}),
+        ...(relay !== null ? { relay_port: relay } : {}),
       })
       .then(answerOf);
     if (device) {
