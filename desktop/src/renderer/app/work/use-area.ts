@@ -80,7 +80,7 @@ export function areaView(id: AreaId, reads: AreaReads): AreaView {
 
 /** `counted` once the needs and the Trail's first page are read, so counts drawn are true. */
 export function useArea(id: AreaId): AreaView & { counted: boolean } {
-  const { items, loaded } = useNeeds();
+  const { items, bothListsRead } = useNeeds();
   const connectors = useConnectors().data?.connectors ?? [];
   const trail = useTrail();
   const suggestions = useRoutineSuggestions().data ?? [];
@@ -96,11 +96,11 @@ export function useArea(id: AreaId): AreaView & { counted: boolean } {
     skills,
     summary,
   });
-  return { ...view, counted: loaded && !trail.isPending };
+  return { ...view, counted: bothListsRead && !trail.isPending };
 }
 
 export function useStoppedIn(): (id: AreaId) => number {
-  const { items, loaded } = useNeeds();
+  const { items, bothListsRead } = useNeeds();
   const connectors = useConnectors().data?.connectors ?? [];
-  return (id) => (loaded ? stoppedIn(id, items, { connectors }) : 0);
+  return (id) => (bothListsRead ? stoppedIn(id, items, { connectors }) : 0);
 }

@@ -111,7 +111,7 @@ function AreaPage({ area }: { area: Area }) {
   });
   const choices = ordered.filter((one) => one.canRun && !one.whole);
   const firstRun = useConnectFirstRun();
-  const needsDrawn = needsRead.loaded && view.needs.length > 0;
+  const needsDrawn = needsRead.bothListsRead && view.needs.length > 0;
   const sentences = view.counted
     ? accountSentences({
         stopped: view.stopped.length,
@@ -195,7 +195,7 @@ function AreaPage({ area }: { area: Area }) {
           rest={!lit}
           fieldRef={field}
         />
-        {needsRead.loaded && view.counted && !dayOne && (
+        {needsRead.bothListsRead && view.counted && !dayOne && (
           <StartChips
             area={area}
             starters={ordered}
@@ -212,7 +212,7 @@ function AreaPage({ area }: { area: Area }) {
         aria-label={area.label}
         className="flex flex-col gap-8"
       >
-        {!needsRead.loaded ? (
+        {!needsRead.bothListsRead ? (
           <div className={CARD_WIDTH}>
             <Skeleton rows={3} height={54} />
           </div>

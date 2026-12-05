@@ -37,13 +37,13 @@ export function ApprovalsPage() {
   useOpenedCard(openedCard, visit);
   const read = useExecutionCards();
   const works = read.data?.cards ?? [];
-  const { items, shown, loaded, failed, failingSince } = useNeeds();
+  const { items, shown, bothListsRead, failed, failingSince } = useNeeds();
   const modelOff = useModelOff();
   const readFailed = failed;
   const failingLong = useStaleSince(failingSince);
   const offline = useShownReach() === "offline";
   const stale = failingLong && !offline;
-  const drawn = loaded || (readFailed && items.length > 0);
+  const drawn = bothListsRead || (readFailed && items.length > 0);
   const [t1] = useState(() => variant("needs"));
   const opened = works.find((work) => work.id === selected && !needingCardsOf(work).length);
   const unlisted = !!selected && read.isSuccess && !works.some((work) => work.id === selected);
@@ -66,7 +66,7 @@ export function ApprovalsPage() {
         ) : undefined
       }
       line={
-        t1 === "b" || !loaded ? undefined : (
+        t1 === "b" || !bothListsRead ? undefined : (
           <NeedsLine items={items} headOnly={t1 === "d" && needCounts(items).stops > 0} />
         )
       }
@@ -86,8 +86,8 @@ export function ApprovalsPage() {
       {readFailed && (
         <ReadFailed what="its cards" busy={read.isFetching} onRetry={() => void read.refetch()} />
       )}
-      {!loaded && !readFailed && <Skeleton rows={4} />}
-      {loaded && !readFailed && shown.length === 0 && (
+      {!bothListsRead && !readFailed && <Skeleton rows={4} />}
+      {bothListsRead && !readFailed && shown.length === 0 && (
         <Empty title="Nothing is stopping Atlas.">
           {/* It asks what only the model answers, so with the model off it gives way. */}
           {!modelOff && <EmptySay />}
