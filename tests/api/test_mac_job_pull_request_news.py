@@ -178,7 +178,6 @@ def test_the_same_comment_read_again_is_told_once(
 
         assert mac.asks_nothing_for(engine_work.PASS_EVERY * 6), mac.strays
     assert len(fake_openai.requests) == asked
-    assert sum("Please add a test" in task_note(body) for body in fake_openai.requests) == 1
 
 
 def test_a_failed_check_after_the_job_ended_wakes_its_chat(

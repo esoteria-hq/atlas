@@ -531,7 +531,11 @@ def test_a_mac_jobs_pull_request_whose_head_isnt_its_work_branch_wakes_nothing(
     github: FakeGitHub,
 ) -> None:
     with _mac_on_line(client, rpc, fake_openai) as mac:
-        session, _job_id = _mac_job_done(client, rpc, fake_openai, mac, github, "someone-else")
+        session, job_id = _mac_job_done(client, rpc, fake_openai, mac, github, "someone-else")
+        # Not the job's, as GitHub says, so its news comes only as the user's Mac reads it.
+        read = mac.next_ask()
+        assert (read["method"], read["params"]) == ("coding.pull_request", {"job_id": job_id})
+        mac.answer(read, {"job_id": job_id, "state": "open", "items": []})
         before = rpc.call("task.list", {"session_id": session})["tasks"]
         asked = len(fake_openai.requests)
 
