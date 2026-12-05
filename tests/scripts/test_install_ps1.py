@@ -23,6 +23,7 @@ from pydantic import SecretStr
 
 from atlas.store import model_keys
 from atlas.store.db import connect
+from tests.scripts.install_harness import another_program
 from tests.scripts.install_ps1_harness import (
     GIT_VERSION,
     PARTS,
@@ -406,6 +407,36 @@ def test_an_engine_given_atlas_chromes_port_leaves_it_and_atlas_chrome_takes_the
     assert pc.settings()["chrome_port"] == str(pc.chrome_port)
     service = runs(task(pc, "chrome"))
     assert service[service.index("--port") + 1] == str(pc.chrome_port)
+
+
+@pytest.mark.parametrize("kind", ["silent", "banner"])
+def test_a_port_another_program_holds_goes_to_no_atlas_chrome_though_it_answers_no_http(
+    pc: Computer, kind: str
+) -> None:
+    """8791 held by a program that isn't Atlas's Chrome: here the port Atlas's Chrome chose
+    before, as the harness can't hold 8791 itself. Atlas's Chrome takes the next free port, which
+    is further on when a test running alongside took the one after it."""
+    with another_program(kind) as held:
+        ports = f"port={pc.engine_port}\nchrome_port={held}\n"
+        (pc.install_dir / "settings").write_bytes(ports.encode())
+
+        installed = pc.install("-From", str(pc.source), "-Machine")
+        chosen = int(pc.settings()["chrome_port"])
+        rerun = pc.install("-Machine")
+
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+    assert chosen > held
+    moved = (
+        f"Another program on this computer has port {held}, so Atlas's Chrome listens on {chosen}."
+    )
+    assert ["note", moved] in lines(installed.stdout)
+    assert "Chrome didn't start" not in installed.stdout
+    assert rerun.returncode == 0, rerun.stdout + rerun.stderr
+    assert "listens on" not in rerun.stdout
+    assert "Chrome didn't start" not in rerun.stdout
+    assert pc.settings()["chrome_port"] == str(chosen)
+    service = runs(task(pc, "chrome"))
+    assert service[service.index("--port") + 1] == str(chosen)
 
 
 def test_a_second_install_while_one_runs_exits_5_and_a_stale_lock_is_taken(pc: Computer) -> None:

@@ -6,9 +6,12 @@ run: one small program, compiled here, that runs the Python fake named after it.
 stand-in keeps each task's definition and state as files. The engine's /health and Atlas's
 Chrome's /activity are answered by servers here, as the real ones answer them. Windows only."""
 
+import contextlib
 import json
 import os
+import re
 import shutil
+import socket
 import subprocess
 import sys
 import threading
@@ -181,7 +184,8 @@ print("<html><head></head><body></body></html>")
 
 class _Answers(BaseHTTPRequestHandler):
     """The engine's /health and Atlas's Chrome's /activity while its task runs: 200 given the
-    profile's token or key, else 401, as theirs answer. While it doesn't, nothing answers. The
+    profile's token or key, else 401, as theirs answer. While the engine's doesn't, it answers
+    nothing; Atlas's Chrome's isn't listening then (_serve_chrome). The
     engine's token is the one client-here.json holds while the app uses another computer's Atlas,
     else client.json's."""
 
@@ -478,17 +482,76 @@ def _serve(atlas_home: Path, task_state: Path, port: int = 0) -> tuple[Threading
     return server, server.server_address[1]
 
 
-def _serve_both(atlas_home: Path, tasks: Path, user: str) -> tuple[ThreadingHTTPServer, ...]:
-    """The engine's server and Atlas's Chrome's on the port after it, as install.ps1 moves Atlas's
-    Chrome to the next port when the engine has its own."""
+def _reserved(port: int) -> socket.socket | None:
+    """A socket bound to 127.0.0.1:`port` that doesn't listen: connections there are refused, as
+    where nothing listens, and no other server takes the port. None when something has it."""
+    held = socket.socket()
+    try:
+        held.bind(("127.0.0.1", port))
+    except OSError:
+        held.close()
+        return None
+    return held
+
+
+def _serve_chrome(
+    atlas_home: Path, tasks: Path, user: str, reserve: socket.socket
+) -> threading.Event:
+    """Atlas's Chrome's server, listening as the real one does: only while its task runs, on the
+    port the task's --port names. Its usual port (`reserve`'s) stays reserved while it doesn't
+    listen there. Setting the event stops it."""
+    name = f"Atlas Chrome ({user})"
+    state, definition = tasks / f"{name}.state", tasks / f"{name}.xml"
+    usual = reserve.getsockname()[1]
+    done = threading.Event()
+
+    def running_port() -> int | None:
+        try:
+            if state.read_text() != "running":
+                return None
+            named = re.search(r"--port (\d+)", definition.read_text(encoding="utf-16"))
+        except (OSError, UnicodeError):
+            return None
+        return int(named[1]) if named else None
+
+    def follow(reserve: socket.socket | None) -> None:
+        server, listening = None, None
+        while not done.wait(0.02):
+            wanted = running_port()
+            if server and listening != wanted:
+                server.shutdown()
+                server.server_close()
+                if listening == usual:
+                    reserve = _reserved(usual)
+                server, listening = None, None
+            if wanted and not server:
+                if wanted == usual and reserve:
+                    reserve.close()
+                    reserve = None
+                with contextlib.suppress(OSError):
+                    server, listening = _serve(atlas_home, state, wanted)[0], wanted
+        if server:
+            server.shutdown()
+            server.server_close()
+        if reserve:
+            reserve.close()
+
+    threading.Thread(target=follow, args=(reserve,), daemon=True).start()
+    return done
+
+
+def _engine_and_the_port_after(
+    atlas_home: Path, tasks: Path, user: str
+) -> tuple[ThreadingHTTPServer, socket.socket]:
+    """The engine's server, and the next port reserved for Atlas's Chrome, as install.ps1 moves
+    Atlas's Chrome to the next port when the engine has its own."""
     while True:
         engine, port = _serve(atlas_home, tasks / f"Atlas engine ({user}).state")
-        try:
-            chrome, _ = _serve(atlas_home, tasks / f"Atlas Chrome ({user}).state", port + 1)
-        except OSError:
-            engine.shutdown()
-            continue
-        return engine, chrome
+        reserve = _reserved(port + 1)
+        if reserve:
+            return engine, reserve
+        engine.shutdown()
+        engine.server_close()
 
 
 def computer(tmp_path: Path, standin: Path) -> Iterator[Computer]:
@@ -507,8 +570,10 @@ def computer(tmp_path: Path, standin: Path) -> Iterator[Computer]:
         (fakes / f"{name}.py").write_text(_SAY + body)
         shutil.copy(standin, fakes / f"{name}.exe")
     tasks, user = tmp_path / "tasks", os.environ["USERNAME"]
-    engine, chrome = _serve_both(home / ".atlas", tasks, user)
-    engine_port, chrome_port = engine.server_address[1], chrome.server_address[1]
+    engine, reserve = _engine_and_the_port_after(home / ".atlas", tasks, user)
+    chrome = _serve_chrome(home / ".atlas", tasks, user, reserve)
+    engine_port = engine.server_address[1]
+    chrome_port = engine_port + 1
     env = {
         name: value
         for name, value in windows_powershell_environment().items()
@@ -538,4 +603,4 @@ def computer(tmp_path: Path, standin: Path) -> Iterator[Computer]:
         yield pc
     finally:
         engine.shutdown()
-        chrome.shutdown()
+        chrome.set()
