@@ -24,6 +24,7 @@ on:
       - "pyproject.toml"
       - "uv.lock"
       - "scripts/install.ps1"
+      - "scripts/install-windows/**"
       - "scripts/windows_service.py"
       - ".github/workflows/windows-engine.yml"
 
@@ -167,8 +168,9 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install.ps1 -Uninstall -Machine
           if ($LASTEXITCODE -ne 0) { throw "install.ps1 -Uninstall exited $LASTEXITCODE" }
 
-  # scripts/install.ps1 runs in Windows PowerShell 5.1, which reads a file without a BOM in the
-  # PC's own code page and knows none of PowerShell 7's newer syntax; pwsh 7 parses it here.
+  # scripts/install.ps1 and its steps (install-windows/) run in Windows PowerShell 5.1, which reads
+  # a file without a BOM in the PC's own code page and knows none of PowerShell 7's newer syntax;
+  # pwsh 7 parses them here.
   installer:
     if: ${{ !github.event.pull_request.draft }} # a draft PR isn't checked until it's ready
     runs-on: ubuntu-24.04
@@ -182,23 +184,26 @@ jobs:
           ref: ${{ inputs.ref }}
       - name: the Windows installer parses, in ASCII, with Windows PowerShell 5.1's syntax
         run: |
-          $file = "scripts/install.ps1"
-          $tokens = $null; $errors = $null
-          $ast = [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$tokens, [ref]$errors)
-          $problems = @($errors | ForEach-Object { "line $($_.Extent.StartLineNumber): $($_.Message)" })
-          $language = "System.Management.Automation.Language"
-          $newer = $ast.FindAll({
-              param($node)
-              $node -is "$language.TernaryExpressionAst" -or $node -is "$language.PipelineChainAst" -or
-              ($node -is "$language.BinaryExpressionAst" -and "$($node.Operator)" -eq "QuestionQuestion") -or
-              ($node -is "$language.AssignmentStatementAst" -and "$($node.Operator)" -eq "QuestionQuestionEquals") -or
-              ($node -is "$language.MemberExpressionAst" -and $node.NullConditional)
-            }, $true)
-          $problems += @($newer | ForEach-Object { "line $($_.Extent.StartLineNumber): PowerShell 7 only: $($_.Extent.Text)" })
-          $lines = [IO.File]::ReadAllLines((Resolve-Path $file))
-          for ($i = 0; $i -lt $lines.Count; $i++) {
-            if ($lines[$i] -match '[^\x00-\x7F]') { $problems += "line $($i + 1): not ASCII" }
+          $problems = @()
+          $files = @("scripts/install.ps1") + @(Get-ChildItem scripts/install-windows/*.ps1 | ForEach-Object { "scripts/install-windows/$($_.Name)" })
+          foreach ($file in $files) {
+            $tokens = $null; $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$tokens, [ref]$errors)
+            $problems += @($errors | ForEach-Object { "$($file) line $($_.Extent.StartLineNumber): $($_.Message)" })
+            $language = "System.Management.Automation.Language"
+            $newer = $ast.FindAll({
+                param($node)
+                $node -is "$language.TernaryExpressionAst" -or $node -is "$language.PipelineChainAst" -or
+                ($node -is "$language.BinaryExpressionAst" -and "$($node.Operator)" -eq "QuestionQuestion") -or
+                ($node -is "$language.AssignmentStatementAst" -and "$($node.Operator)" -eq "QuestionQuestionEquals") -or
+                ($node -is "$language.MemberExpressionAst" -and $node.NullConditional)
+              }, $true)
+            $problems += @($newer | ForEach-Object { "$($file) line $($_.Extent.StartLineNumber): PowerShell 7 only: $($_.Extent.Text)" })
+            $lines = [IO.File]::ReadAllLines((Resolve-Path $file))
+            for ($i = 0; $i -lt $lines.Count; $i++) {
+              if ($lines[$i] -match '[^\x00-\x7F]') { $problems += "$($file) line $($i + 1): not ASCII" }
+            }
           }
           $problems
           if ($problems.Count -gt 0) { exit 1 }
-          "$file parses for Windows PowerShell 5.1"
+          "$($files -join ', ') parse for Windows PowerShell 5.1"

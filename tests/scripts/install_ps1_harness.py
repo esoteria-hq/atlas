@@ -1,5 +1,6 @@
 """The Windows installer's test computer (tests/scripts/test_install_ps1.py): scripts/install.ps1
-run by Windows PowerShell 5.1 as the app runs it (-File), in a home of its own. uv, the engine
+run by Windows PowerShell 5.1 as the app runs it (-File) or as a person pastes it (iex), in a home
+of its own. uv, the engine
 (`atlas`), Atlas's Chrome's service, schtasks and Chrome are stand-ins that record how they were
 run: one small program, compiled here, that runs the Python fake named after it. Task Scheduler's
 stand-in keeps each task's definition and state as files. The engine's /health and Atlas's
@@ -19,6 +20,7 @@ from pathlib import Path
 from tests.waits import HANG_GUARD
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "install.ps1"
+PARTS = SCRIPT.parent / "install-windows"
 CHROME_VERSION = "158.0.8127.88"
 GIT_VERSION = "2.56.1"
 
@@ -262,6 +264,49 @@ class Computer:
             timeout=HANG_GUARD,
             cwd=self.home,
         )
+
+    def paste(self, **env: str) -> subprocess.CompletedProcess[str]:
+        """install.ps1 pasted into a PowerShell as `irm <its address> | iex` reads it, its steps
+        from this checkout (ATLAS_INSTALL_PARTS); what that PowerShell says after it is the last
+        line."""
+        return subprocess.run(
+            [
+                "powershell.exe",
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-Command",
+                f"Get-Content -Raw '{SCRIPT}' | iex; 'still open, exit ' + $LASTEXITCODE",
+            ],
+            env={**self.env, "ATLAS_INSTALL_PARTS": str(PARTS), **env},
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=HANG_GUARD,
+            cwd=self.home,
+        )
+
+
+def call(part: str, command: str) -> str:
+    """What `command` prints in Windows PowerShell with one of install.ps1's steps loaded as
+    install.ps1 loads it: for what the harness can't make real, such as an old PowerShell."""
+    load = f"$ErrorActionPreference = 'Stop'; . '{PARTS / part}.ps1'; . '{PARTS / 'common'}.ps1'"
+    ran = subprocess.run(
+        [
+            "powershell.exe",
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-Command",
+            f"{load}; {command}",
+        ],
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=HANG_GUARD,
+        check=True,
+    )
+    return ran.stdout.strip()
 
 
 def stand_in(folder: Path) -> Path:

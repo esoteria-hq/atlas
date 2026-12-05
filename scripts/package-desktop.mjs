@@ -18,13 +18,13 @@ const platform = process.platform;
 const smoke = process.argv.includes("--smoke");
 // Each computer a release is built on: the chips it builds on, the one it builds for (one Mac app
 // for Apple chip and Intel alike; each Windows and Linux chip gets its own), how its
-// release is code-signed from the settings given, its installer script and its native helper. A Mac
+// release is code-signed from the settings given, its installer's files and its native helper. A Mac
 // release is always signed; Windows is signed once its signing settings are given
 // (windows-release.mjs), unsigned until then. Linux has no code signature and no helper yet
 // (desktop/native/contract.md), so its app runs without Dictate's and Compose's keys.
 const BUILDS = {
   darwin: {
-    chips: ["arm64", "x64"], arch: () => "universal", builder: Platform.MAC, installer: "install.sh",
+    chips: ["arm64", "x64"], arch: () => "universal", builder: Platform.MAC, installer: ["install.sh"],
     sign: (env) => {
       for (const name of ["CSC_LINK", "CSC_KEY_PASSWORD", "APPLE_ID", "APPLE_APP_SPECIFIC_PASSWORD", "APPLE_TEAM_ID"]) if (!env[name]) throw new Error(`Missing release signing setting: ${name}`);
       return { signed: true };
@@ -35,10 +35,10 @@ const BUILDS = {
   // chip's Electron, the app has no native module of its own, and dotnet publishes the helper for
   // either. Only a PC of that chip can run the result, so the release builds each on its own.
   win32: {
-    chips: ["x64", "arm64"], arch: (chip) => chip, builder: Platform.WINDOWS, installer: "install.ps1", sign: windowsSigning, buildsOtherChips: true,
+    chips: ["x64", "arm64"], arch: (chip) => chip, builder: Platform.WINDOWS, installer: ["install.ps1", "install-windows"], sign: windowsSigning, buildsOtherChips: true,
     helper: { make: (chip) => execFileSync("dotnet", ["publish", join(desktop, "native/windows"), "-c", "Release", "-r", `win-${chip}`, "--self-contained", "true", "-p:PublishSingleFile=true", "-o", join(desktop, "native/windows/bin/publish")], { stdio: "inherit" }), path: join(desktop, "native/windows/bin/publish/atlas-helper.exe"), to: "atlas-helper.exe" },
   },
-  linux: { chips: ["x64", "arm64"], arch: (chip) => chip, builder: Platform.LINUX, installer: "install.sh", sign: () => ({ signed: false }), helper: null },
+  linux: { chips: ["x64", "arm64"], arch: (chip) => chip, builder: Platform.LINUX, installer: ["install.sh"], sign: () => ({ signed: false }), helper: null },
 };
 const made = BUILDS[platform];
 if (!made?.chips.includes(process.arch)) throw new Error("Build on a Mac, on an x64 or arm64 PC, or on x64 or arm64 Linux.");
@@ -86,9 +86,10 @@ const config = {
   directories: { output }, asar: true, files: ["out/**/*", "resources/**/*", "package.json", "!**/node_modules/@napi-rs/**"],
   // coding-skills: Atlas's coding agent's coding skills, which a coding job on a Mac is given
   // (src/main/coding-jobs/skills.ts), the cloud computer's own folder rather than a copy.
-  // install.sh, or install.ps1 on Windows: the installer a first launch runs to set Atlas up on
-  // this computer (src/main/self-hosting/index.ts), this same commit's, so the app never fetches a
-  // script; Windows's uninstaller runs it to remove the engine (windows-release.mjs).
+  // install.sh, or install.ps1 on Windows with its steps beside it (install-windows/): the
+  // installer a first launch runs to set Atlas up on this computer (src/main/self-hosting/index.ts),
+  // this same commit's, so the app never fetches a script; Windows's uninstaller runs it to remove
+  // the engine (windows-release.mjs).
   // esoteria-apps.json: the IDs of Esoteria's desktop apps the installer keeps for the engine
   // (scripts/esoteria-apps.mjs), none in a build without them.
   extraResources: [
@@ -96,7 +97,7 @@ const config = {
     { from: join(desktop, "src/renderer/assets/fonts/PlusJakartaSans-OFL.txt"), to: "PlusJakartaSans-OFL.txt" },
     // The helper from its folder, filtered to it: electron-builder signs a Windows extra resource only
     // when it copies a folder, never one named file (fileMatcher.copyFiles).
-    ...(made.helper ? [{ from: dirname(made.helper.path), to: ".", filter: [made.helper.to] }] : []), { from: join(resources, "atlas-release.json"), to: "atlas-release.json" }, { from: join(root, "cloud_computer/coding_agent/skills"), to: "coding-skills" }, { from: join(root, "scripts", made.installer), to: made.installer }, { from: join(resources, "esoteria-apps.json"), to: "esoteria-apps.json" }],
+    ...(made.helper ? [{ from: dirname(made.helper.path), to: ".", filter: [made.helper.to] }] : []), { from: join(resources, "atlas-release.json"), to: "atlas-release.json" }, { from: join(root, "cloud_computer/coding_agent/skills"), to: "coding-skills" }, ...made.installer.map((name) => ({ from: join(root, "scripts", name), to: name })), { from: join(resources, "esoteria-apps.json"), to: "esoteria-apps.json" }],
   forceCodeSigning: signing.signed, electronFuses: releaseFuses(platform, !smoke), releaseInfo: { releaseName: commit, ...(notes && { releaseNotes: JSON.stringify(notes) }) },
   artifactName: names.update,
   publish: smoke ? null : { provider: "generic", url: `${base.replace(/\/$/, "")}/stable/${platform}/${arch}/` },

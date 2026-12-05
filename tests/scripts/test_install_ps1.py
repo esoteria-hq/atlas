@@ -5,17 +5,19 @@ fixes it; on a test PC of stand-ins (install_ps1_harness.py). Windows only (the 
 workflow)."""
 
 import ctypes
+import hashlib
 import json
 import os
 import subprocess
 import sys
 import xml.etree.ElementTree as ElementTree
+import zipfile
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 
-from tests.scripts.install_ps1_harness import Computer, computer, stand_in
+from tests.scripts.install_ps1_harness import Computer, call, computer, stand_in
 from tests.waits import HANG_GUARD
 
 pytestmark = pytest.mark.skipif(
@@ -536,6 +538,59 @@ def test_a_computer_that_isnt_windows_is_told_to_run_install_sh(pc: Computer) ->
         ]
     ]
     assert pc.log() == []
+
+
+def test_pasted_into_powershell_it_installs_and_leaves_that_powershell_open(
+    pc: Computer,
+) -> None:
+    settings = pc.install_dir / "settings"
+    settings.write_bytes(f"source={pc.source}\n".encode() + settings.read_bytes())
+
+    pasted = pc.paste()
+
+    assert pasted.stdout.splitlines()[-1] == "still open, exit 0", pasted.stdout + pasted.stderr
+    assert "==> Starting the engine and keeping it running" in pasted.stdout
+    assert pc.task_state("engine") == "running"
+    assert (pc.install_dir / "code" / "VERSION").read_text() == "first\n"
+
+
+def test_pasted_where_its_steps_cant_be_fetched_it_says_so_and_ends_6(pc: Computer) -> None:
+    pasted = pc.paste(ATLAS_INSTALL_PARTS="http://127.0.0.1:9/install-windows")
+
+    assert pasted.stdout.splitlines()[-1] == "still open, exit 6", pasted.stdout + pasted.stderr
+    assert "Atlas install: couldn't read its own steps from http://127.0.0.1:9/install-windows" in (
+        pasted.stderr
+    )
+    assert not (pc.install_dir / ".atlas-install").exists()
+
+
+def test_an_old_powershell_is_refused_with_its_reason() -> None:
+    said = call("system", "(Get-CantRunHere 'Windows_NT' 'AMD64' 22631 ([version]'4.0')) -join '|'")
+
+    assert said.split("|") == [
+        "old-powershell",
+        "Atlas's installer needs Windows PowerShell 5.1, which Windows 10 and 11 have;"
+        " this is 4.0.",
+    ]
+    assert (
+        call("system", "(Get-CantRunHere 'Windows_NT' 'AMD64' 22631 $PSVersionTable.PSVersion)")
+        == ""
+    )
+
+
+def test_a_pinned_download_is_unpacked_only_when_its_sha256_matches(tmp_path: Path) -> None:
+    served = tmp_path / "served.zip"
+    with zipfile.ZipFile(served, "w") as made:
+        made.writestr("uv.exe", "a program")
+    url, sha256 = served.as_uri(), hashlib.sha256(served.read_bytes()).hexdigest()
+    kept, refused = tmp_path / "kept", tmp_path / "refused"
+
+    assert call("common", f"Get-PinnedZip '{url}' '{sha256}' '{kept}'") == ""
+    assert (kept / "unpacked" / "uv.exe").read_text() == "a program"
+    assert call("common", f"Get-PinnedZip '{url}' '{'0' * 64}' '{refused}'") == (
+        f"what {url} served isn't the one Atlas pins, so none of it was kept"
+    )
+    assert not refused.exists()
 
 
 def refused_as_administrator() -> bool:
