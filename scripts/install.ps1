@@ -14,15 +14,16 @@
 # Windows 10 and 11 PC has, and kept to ASCII, which it reads a file without a BOM as.
 #
 # Exit codes: 0 done; 1 a step failed (its lines are in install.log); 2 a flag it doesn't know;
-# 3 a program it needs is missing; 4 this computer isn't one it supports (as for --cloud-computer
-# docker, which runs on a Mac or Linux only, or a PowerShell with administrator rights where UAC
-# is on); 5 another install is running; 6 the code couldn't be
-# fetched; 7 its packages couldn't be installed; 8 the engine didn't start or answer;
-# 10 installed and running, but Atlas's Chrome didn't start.
+# 3 a program it needs is missing; 4 this computer isn't one it supports, for a reason its failed
+# line names (Get-CantRunHere's, administrator for a PowerShell with administrator rights where
+# UAC is on, no-user-folder, or cloud-computer for --cloud-computer docker, which runs on a Mac or
+# Linux only); 5 another install is running; 6 the code couldn't be fetched; 7 its packages
+# couldn't be installed; 8 the engine didn't start or answer; 10 installed and running, but
+# Atlas's Chrome didn't start.
 #
 # With -Machine, every line on stdout is tab-separated, its first field its kind:
 #   step <id> <words> | note <words> | next <words> | done <engine address> |
-#   failed <code> <words> [<a command that fixes it, for the user to run>]
+#   failed <code> <words> [<a command that fixes it, for the user to run> [<reason>]]
 
 # Atlas's engine side is x64 on every PC, an ARM one included: four of the engine's packages
 # (onnxruntime, cryptography, httptools, claude-agent-sdk) have no build for Windows on ARM, and
@@ -105,8 +106,10 @@ function Say-Next([string]$Words) {
   if ($script:Machine) { Write-Line "next`t$Words" } else { Write-Host "  - $Words" }
 }
 
-function Fail([int]$Code, [string]$Words) {
-  if ($script:Machine) {
+function Fail([int]$Code, [string]$Words, [string]$Reason = "") {
+  if ($script:Machine -and $Reason) {
+    Write-Line "failed`t$Code`t$Words`t`t$Reason"
+  } elseif ($script:Machine) {
     Write-Line "failed`t$Code`t$Words"
   } else {
     [Console]::Error.WriteLine("Atlas install: $Words")
@@ -283,24 +286,32 @@ function Test-NotElevated {
   $uac = Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" -ErrorAction SilentlyContinue
   if (-not $uac -or $uac.EnableLUA -eq 0) { return }
   if ($me.User.Value.EndsWith("-500") -and $uac.FilterAdministratorToken -ne 1) { return }
-  Fail 4 "this PowerShell runs with administrator rights, and Atlas installs for you alone. Open PowerShell without Run as administrator and run the command again: Atlas runs with your own rights, which can't read what an administrator's PowerShell makes."
+  Fail 4 "this PowerShell runs with administrator rights, and Atlas installs for you alone. Open PowerShell without Run as administrator and run the command again: Atlas runs with your own rights, which can't read what an administrator's PowerShell makes." "administrator"
+}
+
+# Why a computer can't run Atlas, as its reason and words, or nothing when it can: $Os is
+# Windows's name for itself, $Arch the PC's own processor, $Build Windows's build (Windows 11 is
+# 22000 and later) and $PowerShell this PowerShell's version.
+function Get-CantRunHere([string]$Os, [string]$Arch, [int]$Build, [version]$PowerShell) {
+  if ($Os -ne "Windows_NT") { return "not-windows", "install.ps1 installs on Windows; on a Mac or Linux, run install.sh." }
+  if ($Arch -eq "ARM64" -and $Build -lt 22000) {
+    return "windows-10-on-arm", "Atlas needs Windows 11 on a PC with an ARM processor: its engine is an x64 program, which Windows 10 can't run on ARM. Update this PC to Windows 11, then run this again."
+  }
+  if ($Arch -notin @("ARM64", "AMD64")) {
+    return "not-64-bit", "Atlas runs on 64-bit Windows: an Intel or AMD (x64) PC, or an ARM PC with Windows 11; this is $Arch."
+  }
+  if ($PowerShell.Major -lt 5) {
+    return "old-powershell", "Atlas's installer needs Windows PowerShell 5.1, which Windows 10 and 11 have; this is $PowerShell."
+  }
 }
 
 function Test-System {
-  if ($env:OS -ne "Windows_NT") { Fail 4 "install.ps1 installs on Windows; on a Mac or Linux, run install.sh." }
   # A 32-bit PowerShell (the uninstaller's) reads x86, with the PC's own processor beside it.
   $arch = $env:PROCESSOR_ARCHITEW6432
   if (-not $arch) { $arch = $env:PROCESSOR_ARCHITECTURE }
   $script:OnArm = $arch -eq "ARM64"
-  if ($script:OnArm -and [Environment]::OSVersion.Version.Build -lt 22000) {
-    Fail 4 "Atlas needs Windows 11 on a PC with an ARM processor: its engine is an x64 program, which Windows 10 can't run on ARM. Update this PC to Windows 11, then run this again."
-  }
-  if (-not $script:OnArm -and $arch -ne "AMD64") {
-    Fail 4 "Atlas runs on 64-bit Windows: an Intel or AMD (x64) PC, or an ARM PC with Windows 11; this is $arch."
-  }
-  if ($PSVersionTable.PSVersion.Major -lt 5) {
-    Fail 4 "Atlas's installer needs Windows PowerShell 5.1, which Windows 10 and 11 have; this is $($PSVersionTable.PSVersion)."
-  }
+  $cant = Get-CantRunHere $env:OS $arch ([Environment]::OSVersion.Version.Build) $PSVersionTable.PSVersion
+  if ($cant) { Fail 4 $cant[1] $cant[0] }
   if (-not (Get-Command schtasks -ErrorAction SilentlyContinue)) {
     Fail 3 "Atlas needs Windows's Task Scheduler (schtasks), which this PC doesn't have."
   }
@@ -1014,8 +1025,7 @@ function Read-Flags([object[]]$Arguments) {
     [Console]::Error.WriteLine("Atlas install: -RemoveData goes with -Uninstall."); Stop-Install 2
   }
   if ($cloudComputer) {
-    [Console]::Error.WriteLine("Atlas install: the cloud computer runs in Docker on a Mac or Linux only; on Windows, Atlas browses with its own Chrome.")
-    Stop-Install 4
+    Fail 4 "the cloud computer runs in Docker on a Mac or Linux only; on Windows, Atlas browses with its own Chrome." "cloud-computer"
   }
 }
 
@@ -1031,7 +1041,7 @@ function Invoke-Main([object[]]$Arguments) {
     Read-Flags $Arguments
     if ($script:Machine) { try { [Console]::OutputEncoding = $script:Utf8 } catch { Add-Log "" } }
     if (-not $env:USERPROFILE -or -not $env:LOCALAPPDATA) {
-      [Console]::Error.WriteLine("Atlas install: USERPROFILE or LOCALAPPDATA is not set."); Stop-Install 4
+      Fail 4 "USERPROFILE or LOCALAPPDATA is not set." "no-user-folder"
     }
     $script:AtlasHome = $env:ATLAS_HOME
     if (-not $script:AtlasHome) { $script:AtlasHome = "$env:USERPROFILE\.atlas" }
