@@ -25,6 +25,7 @@ COPIED = (
     "scripts/check_docs.py",
     "scripts/desktop_packages.py",
     "scripts/affected_tests.py",
+    "scripts/boundary_moves.py",
     "scripts/formal.py",
     "scripts/shard_parts.py",
     "scripts/suppressions.py",

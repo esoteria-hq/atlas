@@ -187,6 +187,8 @@ markers = [
 # Module boundaries from docs/specs/2026-10-09-atlas-repo-structure.md §5.
 [tool.importlinter]
 root_package = "atlas"
+# Third-party packages join the graph, so a contract can hold one to the module that owns it.
+include_external_packages = true
 
 # Every top-level engine module sits in one layer, highest first, and imports only the layers below
 # it; siblings joined by "|" import none of each other, siblings joined by ":" may. A module in no
@@ -345,6 +347,19 @@ forbidden_modules = [
     "atlas.your_voice", "atlas.machines", "atlas.skills",
     "atlas.cli",
 ]
+
+[[tool.importlinter.contracts]]
+name = "Only atlas.pictures opens a picture"
+type = "forbidden"
+source_modules = ["atlas"]
+forbidden_modules = ["PIL", "pillow_heif"]
+ignore_imports = ["atlas.pictures -> PIL", "atlas.pictures -> pillow_heif"]
+allow_indirect_imports = true
+broken_contract_guidance = """\
+Fix: prepare the picture with atlas.pictures (`for_model`, or `prepared` off the event loop), \
+adding what you need there, so every picture reaches the model upright and at most 2048 pixels \
+on its long side and no other Pillow reader sees the user's bytes. Why: \
+docs/adr/2026-10-15-pictures-are-prepared-for-the-model-on-the-server.md"""
 
 [[tool.importlinter.contracts]]
 name = "Sizes and the server's full-disk mark are leaves the store, the builder and the server share"
