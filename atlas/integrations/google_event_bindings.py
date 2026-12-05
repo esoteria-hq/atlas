@@ -88,12 +88,13 @@ def for_connection(connection_id: str) -> list[tuple[str, Binding]]:
 
 def remove_connection(connection_id: str) -> None:
     """Every binding of the connection, with its channels, including one `load` no longer takes:
-    a Chat or Meet binding an older Atlas saved."""
+    a Chat or Meet binding an older Atlas saved. A file that won't open here (CredentialsShut) or
+    isn't JSON names no connection, so it stays."""
     from atlas.integrations.google_channel_bindings import for_route, remove
 
     for file in paths.credentials_dir().glob("google-event-*.json"):
         try:
-            saved: object = json.loads(file.read_text())
+            saved: object = read_private(file)
         except (OSError, ValueError):
             continue
         if (
