@@ -191,6 +191,14 @@ sha256_of() {
   if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi
 }
 
+# The one way a pinned download is fetched: $1 downloaded to file $3 and kept only when its SHA-256
+# is $2. Ends 1 when it didn't download and 2 when it isn't the one Atlas pins, for the caller to
+# say with what it was getting.
+fetch_pinned() {
+  quietly curl -fsSL --retry 3 -o "$3" "$1" || return 1
+  [ "$(sha256_of "$3")" = "$2" ] || return 2
+}
+
 # uv at the version Atlas pins, in Atlas's own folder; the user's own uv is never used or changed.
 get_uv() {
   if [ -n "${ATLAS_INSTALL_UV:-}" ]; then
@@ -202,9 +210,11 @@ get_uv() {
   say_step uv "Getting uv $UV_VERSION"
   scratch=$(mktemp -d "${TMPDIR:-/tmp}/atlas-install.XXXXXX") || fail 1 "couldn't make a temporary folder."
   url="https://github.com/astral-sh/uv/releases/download/$UV_VERSION/uv-$uv_target.tar.gz"
-  quietly curl -fsSL --retry 3 -o "$scratch/uv.tar.gz" "$url" || fail 1 "couldn't download uv from $url."
-  [ "$(sha256_of "$scratch/uv.tar.gz")" = "$(uv_sha256 "$uv_target")" ] ||
-    fail 1 "the uv downloaded from $url isn't the one Atlas pins; nothing was installed."
+  fetch_pinned "$url" "$(uv_sha256 "$uv_target")" "$scratch/uv.tar.gz"
+  case $? in
+    1) fail 1 "couldn't download uv from $url." ;;
+    2) fail 1 "the uv downloaded from $url isn't the one Atlas pins; nothing was installed." ;;
+  esac
   quietly tar -xzf "$scratch/uv.tar.gz" -C "$scratch" || fail 1 "couldn't unpack uv."
   mkdir -p "$install_dir/uv/$UV_VERSION"
   mv "$scratch/uv-$uv_target/uv" "$uv" || fail 1 "couldn't put uv in $install_dir."
@@ -1436,9 +1446,11 @@ fetch_chrome_for_testing() {
   mkdir -p "$install_dir/chrome" || return 1
   scratch=$(mktemp -d "$install_dir/chrome/.fetching.XXXXXX") || return 1
   url="https://storage.googleapis.com/chrome-for-testing-public/$CHROME_VERSION/$platform/chrome-$platform.zip"
-  if ! quietly curl -fsSL --retry 3 -o "$scratch/chrome.zip" "$url"; then
+  fetch_pinned "$url" "${build#* }" "$scratch/chrome.zip"
+  fetched=$?
+  if [ "$fetched" = 1 ]; then
     say_note "Chrome didn't download from $url."
-  elif [ "$(sha256_of "$scratch/chrome.zip")" != "${build#* }" ]; then
+  elif [ "$fetched" = 2 ]; then
     say_note "The Chrome downloaded from $url isn't the one Atlas pins, so none of it was kept."
   elif quietly unpack_zip "$scratch/chrome.zip" "$scratch/unpacked" &&
     mv "$scratch/unpacked" "$folder" && [ -x "$chrome" ]; then
