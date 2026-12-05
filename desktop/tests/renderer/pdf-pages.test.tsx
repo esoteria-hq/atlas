@@ -1,4 +1,4 @@
-// A PDF draws as paint and text: pdf.js runs none of its forms or scripts and none of its links act.
+// A PDF draws as paint and text: pdf.js runs none of its forms or scripts, and no link acts.
 import { render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
