@@ -722,14 +722,17 @@ function Get-ChromeAnswer([int]$Port) {
 }
 
 # Sets ChromePort as install.sh's choose_chrome_port does: this install's port from before, else
-# 8791, or while something but this profile's own Chrome answers there, the next one.
+# 8791, or while that is the engine's port or something but this profile's own Chrome answers
+# there, the next one.
 function Select-ChromePort {
   $wanted = $DefaultChromePort
   if ($script:SavedChromePort) { $wanted = [int]$script:SavedChromePort }
+  $engine = [int]$script:Port
   $port = $wanted
-  while ($port -lt $wanted + 100 -and (Get-ChromeAnswer $port) -notin @(0, 200)) { $port++ }
+  while ($port -lt $wanted + 100 -and ($port -eq $engine -or (Get-ChromeAnswer $port) -notin @(0, 200))) { $port++ }
   $script:ChromePort = $port
-  if ($port -ne $wanted) { Say-Note "Another Atlas on this computer has port $wanted, so this one's Chrome listens on $port." }
+  if ($wanted -eq $engine) { Say-Note "Atlas's engine has port $wanted, so Atlas's Chrome listens on $port." }
+  elseif ($port -ne $wanted) { Say-Note "Another Atlas on this computer has port $wanted, so this one's Chrome listens on $port." }
 }
 
 function Wait-Chrome {
