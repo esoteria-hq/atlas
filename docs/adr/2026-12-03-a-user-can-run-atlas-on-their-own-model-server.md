@@ -52,7 +52,12 @@ computer or another on their network.
   its reasoning, so a window under 98,304 tokens (96K) is refused with how to raise it: Ollama's
   context length setting or `OLLAMA_CONTEXT_LENGTH=131072`, llama-server's `--ctx-size`, vLLM's
   `--max-model-len`, LM Studio's context length; or another model, when the model itself holds
-  less. The window kept is the route's budget, so compression sizes from it
+  less. For Ollama it also says to start it with `OLLAMA_FLASH_ATTENTION=1` and
+  `OLLAMA_KV_CACHE_TYPE=q8_0`: Ollama keeps a window's cache at 16 bits by default, about 14 GB
+  for qwen3:4b at 96K, and with flash attention on keeps it at 8 bits in about half the memory
+  with little loss (Ollama's FAQ, https://docs.ollama.com/faq, "How can I enable Flash
+  Attention?" and "How can I set the quantization type for the K/V cache?", read 2026-12-05;
+  not measured here). The window kept is the route's budget, so compression sizes from it
   (`OpenAITransport.usable_tokens`); a server that didn't say gets 131,072.
 - **The models offered pass the check.** Settings offers, by Ollama's names, qwen3:4b,
   ministral-3:3b and llama3.1:8b (`model_providers.SERVER_MODELS`): each calls tools, was

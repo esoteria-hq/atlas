@@ -26,6 +26,11 @@ INSTRUCTIONS_TOKENS = 58_000
 LEAST_WINDOW = 96 * 1024
 # The window the user is told to set: Ollama's names for sizes are powers of two.
 GOOD_WINDOW = 131_072
+# Ollama keeps a window's cache at 16 bits unless told otherwise: qwen3:4b's at 96K is about
+# 14 GB. Flash attention lets it keep the cache at 8 bits, about half the memory with little loss
+# (Ollama's FAQ, docs.ollama.com/faq, "How can I enable Flash Attention?" and "How can I set the
+# quantization type for the K/V cache?", read 2026-12-05).
+OLLAMA_LESS_MEMORY = "OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0"
 # How long one read of the server may take; the small call may take longer, as a model the
 # server hasn't loaded loads first, and on a computer without a graphics card that takes minutes.
 _ASK_SECONDS = 15.0
@@ -318,7 +323,8 @@ def _too_small(model: str, window: int, trained: int | None, *, ollama: bool) ->
         return (
             f"Ollama runs {model} with room for {window:,} tokens. {needs}. In Ollama's settings"
             " set the context length to 128k, or start Ollama with"
-            f" OLLAMA_CONTEXT_LENGTH={GOOD_WINDOW}, then save again."
+            f" OLLAMA_CONTEXT_LENGTH={GOOD_WINDOW}, then save again. To use about half the memory"
+            f" for that window, also start Ollama with {OLLAMA_LESS_MEMORY}."
         )
     return (
         f"Your model server runs {model} with room for {window:,} tokens. {needs}. Start it with"
