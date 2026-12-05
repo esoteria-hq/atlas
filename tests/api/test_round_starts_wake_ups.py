@@ -14,6 +14,7 @@ from atlas import config, paths
 from atlas.store import open_items, runs
 from atlas.store.db import connect
 from tests.api.atlas_card_results import RESULT
+from tests.api.loop_passes import engine_passes
 from tests.api.open_item_cards import an_open_item
 from tests.api.open_item_steps import perform
 from tests.api.proactive_cases_rounds import rounds_ended
@@ -264,7 +265,10 @@ def test_a_wake_up_the_round_starts_waits_while_another_works_its_thread(
         wait_until(lambda: len([body for body in fake_openai.requests if is_round(body)]) >= 3)
         started, held = outputs(fake_openai)[:2]
         assert started["started"] is True and held["started"] is True
-        assert quiet_for(0.75, lambda: any(for_item(pilot)(body) for body in fake_openai.requests))
+        engine_passes(fake_openai)
+        waiting = rpc.call("task.list", {"task_id": held["task_id"]})["tasks"][0]
+        assert waiting["status"] == "ready", waiting
+        assert not any(for_item(pilot)(body) for body in fake_openai.requests)
     finally:
         working.release()
 

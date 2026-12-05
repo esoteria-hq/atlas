@@ -1,13 +1,15 @@
 """Waiting on the engine's background loops in a test for whole passes of a loop rather than real
-time (`Passes`), and the count of a card's notifications."""
+time (`Passes`, `engine_passes`, `engine_acted`), and the count of a card's notifications."""
 
 from contextlib import closing
 from typing import Any
 
 import pytest
 
-from atlas.api import brief_delivery, rolodex_envelopes
+from atlas.api import brief_delivery, rolodex_envelopes, task_recovery
 from atlas.store import db
+from tests.fakes.fake_openai import FakeOpenAI
+from tests.fakes.runs_due import Settle
 from tests.waits import until
 
 
@@ -25,6 +27,32 @@ def brief_passes(monkeypatch: pytest.MonkeyPatch, part: str) -> "Passes":
     so a test that waits whole passes for each clock move waits a tenth as long."""
     monkeypatch.setattr(brief_delivery, "PASS_EVERY", 0.05)
     return Passes(monkeypatch, f"atlas.api.brief_delivery.{part}")
+
+
+def engine_passes(fake: FakeOpenAI, more: int = 2) -> None:
+    """Until the engine's pass loop has ended `more` passes from now, the first of which may have
+    begun before now, so every step of a whole pass (due work taken up, waiting cards and runs
+    woken) has seen what the test just did."""
+    settle = fake.settle
+    assert isinstance(settle, Settle)
+    assert settle.engine.passes(more), "no engine is making passes"
+
+
+def engine_acted(fake: FakeOpenAI) -> None:
+    """Until the engine's pass loop has seen what the test just did and each run it started then
+    has called the model and ended (`FakeOpenAI.settle`), so the test can assert what didn't
+    happen: a run nothing scripted a reply for still calls the model, failing."""
+    engine_passes(fake)
+    settle = fake.settle
+    assert settle is not None
+    settle()
+
+
+def cloud_upkeep_passes(monkeypatch: pytest.MonkeyPatch) -> "Passes":
+    """The cloud computer's upkeep passes (Stops owed, coding jobs and commands followed, tokens
+    renewed), each a tenth of a second from the last rather than half a second."""
+    monkeypatch.setattr(task_recovery, "UPKEEP_EVERY", 0.1)
+    return Passes(monkeypatch, "atlas.api.task_recovery._upkeep")
 
 
 def envelope_passes(monkeypatch: pytest.MonkeyPatch) -> "Passes":

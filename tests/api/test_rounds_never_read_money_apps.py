@@ -10,8 +10,9 @@ from fastapi.testclient import TestClient
 from atlas import config
 from atlas.store import heartbeat_file
 from tests.api.finance_chat import connect_brex
+from tests.api.loop_passes import engine_acted
 from tests.api.rpc import Rpc
-from tests.api.test_rounds import ROUNDS, at, openings, quiet, wait_rounds
+from tests.api.test_rounds import ROUNDS, at, openings, wait_rounds
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_brex import BrexUser, FakeBrex
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, prompt_sent
@@ -126,7 +127,7 @@ def test_a_money_app_alone_gives_a_round_nothing_to_go_over(
     connect_brex(rpc, browser, fake_brex, PRIYA)
 
     clock.now = at(10)
-    quiet()
+    engine_acted(fake_openai)
 
     assert not [body for body in fake_openai.requests if ROUNDS in prompt_sent(body)]
     assert openings(fake_openai) == []

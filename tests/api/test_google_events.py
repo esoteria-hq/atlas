@@ -12,6 +12,7 @@ from atlas import paths
 from atlas.integrations import google_channel_bindings as channels
 from atlas.source_event_route import MOST_BYTES
 from tests.api.google_accounts import connect_google
+from tests.api.loop_passes import Passes
 from tests.api.model_calls import wait_calls
 from tests.api.open_item_cards import an_open_item
 from tests.api.rpc import Rpc
@@ -295,6 +296,7 @@ def test_authenticated_gmail_pubsub_wakes_history_and_duplicate_notice_does_not_
     fake_google: FakeGoogle,
     fake_openai: FakeOpenAI,
     clock: MovableClock,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import base64
 
@@ -357,7 +359,8 @@ def test_authenticated_gmail_pubsub_wakes_history_and_duplicate_notice_does_not_
             for call in fake_google.calls("gmail.googleapis.com")
         )
 
-    time.sleep(0.6)
+    looks = Passes(monkeypatch, "atlas.api.source_observers.receive_promises")
+    looks.wait(more=3)
     before = reads()
     clock.now += timedelta(days=1, seconds=1)
     fake_google.answer(
@@ -368,7 +371,7 @@ def test_authenticated_gmail_pubsub_wakes_history_and_duplicate_notice_does_not_
     )
     wait_watches(fake_google, 2)
     wait_until(lambda: reads() == before + 1)
-    time.sleep(0.6)
+    looks.wait(more=3)
     assert reads() == before + 1
 
 

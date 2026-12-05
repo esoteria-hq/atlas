@@ -16,11 +16,12 @@ from atlas.proactive.worker import Worker
 from atlas.store import rounds, runs
 from atlas.store.db import connect
 from tests.api.atlas_card_results import RESULT
+from tests.api.loop_passes import engine_acted
 from tests.api.open_item_steps import into_an_ask_box, perform
 from tests.api.open_item_writes import file_call
 from tests.api.rep_client import rep_client
 from tests.api.rpc import Rpc
-from tests.api.test_rounds import at, openings, quiet, wait_rounds
+from tests.api.test_rounds import at, openings, wait_rounds
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_langfuse import ADDRESS, PUBLIC_KEY, SECRET_KEY, FakeLangfuse
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
@@ -61,7 +62,7 @@ def test_a_slot_with_proactivity_off_is_skipped_saying_so(
     config.save_rep_timezone("UTC")
 
     clock.now = at(9)
-    quiet()
+    engine_acted(fake_openai)
 
     assert _skipped() == {"09:00": ("skipped", "proactivity is off")}
 
@@ -70,7 +71,7 @@ def test_no_slot_is_taken_before_the_users_time_zone_is_known(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
     clock.now = at(14, 2)
-    quiet()
+    engine_acted(fake_openai)
 
     assert _skipped() == {}
     assert openings(fake_openai) == []
@@ -94,7 +95,7 @@ def test_a_slot_held_by_a_round_still_at_work_says_so_until_it_runs(
     hold.wait_reached()
     try:
         clock.now = at(10, 5)
-        quiet()
+        engine_acted(fake_openai)
         assert _skipped() == {"10:00": ("skipped", "the last Round is still at work")}
         fake_openai.reply("Nothing needs the user.")
     finally:
@@ -111,7 +112,7 @@ def test_the_days_first_slot_waiting_for_the_morning_brief_says_so(
     rpc.call("brief.configure", {"morning_time": "08:30"})
 
     clock.now = at(8, 5)
-    quiet()
+    engine_acted(fake_openai)
 
     assert _skipped() == {"08:00": ("skipped", "the day's first Round waits for the morning brief")}
 

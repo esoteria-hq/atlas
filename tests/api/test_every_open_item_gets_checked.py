@@ -9,8 +9,8 @@ from atlas import config
 from atlas.store import next_checks, open_items
 from atlas.store.db import connect
 from atlas.store.observations import Observation
+from tests.api.loop_passes import engine_acted, engine_passes
 from tests.api.rpc import Rpc
-from tests.api.test_rounds import quiet
 from tests.api.test_rounds_close_the_day import CHECK, at, tracked
 from tests.api.test_rounds_close_the_day import a_standing_check as a_standing_check
 from tests.api.test_rounds_close_the_day import app_options as app_options
@@ -35,7 +35,7 @@ def test_an_item_whose_next_check_passed_long_ago_is_checked_at_the_next_pass(
 
     overdue(item, (clock() - timedelta(hours=39)).timestamp())
     until(lambda: checked(fake_openai, [item]) == [item])
-    quiet()
+    engine_acted(fake_openai)
 
     checks = [str(body["input"]) for body in fake_openai.requests if CHECK in str(body)]
     assert len(checks) == 1 and item in checks[0]
@@ -56,7 +56,7 @@ def test_overdue_checks_start_a_few_at_a_time_and_the_users_chat_never_waits_beh
     for n, item in enumerate(items):
         overdue(item, (clock() - timedelta(hours=39 - n)).timestamp())
     checking.wait_reached()
-    quiet()
+    engine_passes(fake_openai)
     first = checked(fake_openai, items)
     chat = rpc.call("session.create")["session_id"]
     fake_openai.reply("Acme signed on Tuesday.", when=lambda r: "Where is Acme" in str(r))
