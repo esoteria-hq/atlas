@@ -5,9 +5,9 @@
    chat's, one Atlas made to finish a task that task's chat's. A routine made from a suggestion
    has none until the suggestions say their area.
 3. The skill the run loads, by the starter table (`work_areas.area_of_skill`).
-4. The business category of the app a card acts in, or the work stopped on until the user
-   connects it again (`work_areas.CATEGORY_AREAS`); a campaign's work is Sales, a money app's
-   change or purchase Finance.
+4. The business category of the app a card acts in, a hosted one's included, or the work stopped
+   on until the user connects it again (`work_areas.CATEGORY_AREAS`); a campaign's work is Sales,
+   a money app's change or purchase Finance.
 5. A card in mail, calendar or chat: the Rolodex relationship of the person it reaches
    (`work_areas.RELATIONSHIP_AREAS`). Anyone else gives no area.
 
@@ -23,7 +23,7 @@ none reads its chat's."""
 import sqlite3
 from typing import cast
 
-from atlas import apps, native_connectors, work_areas
+from atlas import apps, hosted_mcp_catalog, native_connectors, work_areas
 from atlas.card_kinds import CardKind, facts
 from atlas.store import card_recipients, chat_areas, rolodex_pages, rolodex_people, routines
 from atlas.store.approvals import Card
@@ -95,7 +95,7 @@ def card_area(database: sqlite3.Connection, card: Card) -> WorkArea | None:
     mail, calendar or chat, the area of the first person it reaches whose relationship has one."""
     if card.kind in _KIND_AREAS:
         return _KIND_AREAS[card.kind]
-    category = _category(_app_of(database, card))
+    category = _hosted_category(database, card.connection_id) or _category(_app_of(database, card))
     if category != "communication":
         return work_areas.CATEGORY_AREAS.get(category) if category else None
     if not rolodex_pages.made():
@@ -128,6 +128,22 @@ def _app_of(database: sqlite3.Connection, card: Card) -> str | None:
         payload.get("crm") or called.get("app") or payload.get("provider") or payload.get("app")
     )
     return _provider_named(str(named)) if named else None
+
+
+def _hosted_category(database: sqlite3.Connection, connection_id: str | None) -> AppCategory | None:
+    """The category of the hosted app the connection `connection_id` is to; None for any other
+    connection."""
+    row = database.execute(
+        "SELECT preset_id FROM custom_mcp WHERE connection_id = ?", (connection_id,)
+    ).fetchone()
+    preset = next((p for p in hosted_mcp_catalog.presets() if row and p.id == row[0]), None)
+    if preset is None:
+        return None
+    return (
+        work_areas.HOSTED_APP_CATEGORIES.get(preset.id)
+        or work_areas.HOSTED_APP_CATEGORIES.get(preset.service_id)
+        or work_areas.HOSTED_CATALOG_CATEGORIES.get(preset.category)
+    )
 
 
 def _provider_named(named: str) -> str | None:
