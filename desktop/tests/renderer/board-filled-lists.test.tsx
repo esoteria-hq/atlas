@@ -93,6 +93,19 @@ describe("a list Atlas fills, in the window", () => {
     );
   });
 
+  it("closes on Escape, wherever focus is, and gives its tile focus back", async () => {
+    const { user } = await openMainWindow({ engine: engineWith("answers") });
+    await railTo(user, "Sales");
+    const page = within(await screen.findByRole("region", { name: "Sales" }));
+    await user.click(await page.findByRole("button", { name: "RevOps heads, 3 rows" }));
+    await screen.findByRole("table", { name: "RevOps heads" });
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "RevOps heads, 3 rows" })).toHaveFocus(),
+    );
+    expect(screen.queryByRole("table", { name: "RevOps heads" })).toBeNull();
+  });
+
   it("leaves Sales whole when the lists can't be read", async () => {
     const { user } = await openMainWindow({ engine: engineWith("fails") });
     await railTo(user, "Sales");
