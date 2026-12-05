@@ -7,6 +7,7 @@ user's card, never runs unchecked."""
 import asyncio
 import json
 import sqlite3
+import time
 import uuid
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -554,3 +555,18 @@ def test_an_address_the_user_wrote_before_compression_is_still_theirs(
 
     fetch = {"url": "https://acme.example/pricing?plan=team"}
     assert asyncio.run(auto_review_gate.as_it_runs("WebFetch", fetch, context)) is None
+
+
+@pytest.mark.parametrize("words", ["QUJD" * 25_000, "a." * 50_000], ids=["dotless", "dotted"])
+def test_a_long_message_is_read_for_web_addresses_in_well_under_a_second(
+    database: sqlite3.Connection, words: str
+) -> None:
+    reviewer = ScriptedReviewer(otherwise=allow())
+    context = _context(database, reviewer, said=words)
+    fetch, search = {"url": "https://acme.example/pricing"}, {"search_term": words}
+
+    start = time.perf_counter()
+    asyncio.run(auto_review_gate.as_it_runs("WebFetch", fetch, context))
+    asyncio.run(auto_review_gate.as_it_runs("WebSearch", search, context))
+    # The scans' time grew with the square of the text: 20,000 characters took 8 seconds.
+    assert time.perf_counter() - start < 1
