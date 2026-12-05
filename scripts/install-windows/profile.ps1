@@ -10,8 +10,8 @@ function Get-ClientField([string]$Name, [string]$File = $script:Client) {
 }
 
 # Whether client file $File names this PC's own engine: self-hosted, at a loopback address, as
-# atlas connect tells (connect_command.on_this_computer). One at another address is the app's
-# choice of Atlas on another computer.
+# atlas connect and the desktop tell it (tests/this_computer_addresses.json). One at another
+# address is the app's choice of Atlas on another computer.
 function Test-NamesThisEngine([string]$File) {
   if ((Get-ClientField "self_hosted" $File) -ne "true") { return $false }
   try { $hostName = ([Uri](Get-ClientField "server_url" $File)).DnsSafeHost } catch { return $false }
