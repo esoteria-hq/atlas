@@ -27,7 +27,7 @@ import type {
 import { isRecord, readJson } from "../../shared/narrow";
 import type { DeviceHandlers } from "../device/asks";
 import { DeviceRefused } from "../device/asks";
-import { stopFamily } from "../mac-commands/family";
+import { sigkill, stopFamily } from "../mac-commands/family";
 import { stopStrays, stopStraysNow } from "./strays";
 import { served, tell } from "./atlas-agent-turns";
 import {
@@ -691,13 +691,7 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
       for (const state of live.values()) {
         state.halted ??= "quit";
         const pid = state.child?.pid;
-        for (const target of pid === undefined ? [] : [-pid, pid]) {
-          try {
-            process.kill(target, "SIGKILL");
-          } catch {
-            // Already gone.
-          }
-        }
+        for (const target of pid === undefined ? [] : [-pid, pid]) sigkill(target);
         stopStraysNow(placesOf(state.kept.job_id));
       }
     },

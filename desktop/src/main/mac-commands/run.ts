@@ -13,7 +13,15 @@ const PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin";
 const KEEP_BYTES = 256 * 1024;
 /** sandbox-exec's own exit when it can't apply a profile; it says why after "sandbox-exec:". */
 const NO_BOX = 65;
-const CPU_LIMITED = 'ulimit -H -t "$1" && ulimit -S -t "$1" && shift && eval "$1"';
+/** zsh's arguments that run `command` under a hard cap of `seconds` of CPU time, which still holds a
+ * process that slips out of the run's family, where stopping the family can't reach it. */
+const cpuCapped = (seconds: number, command: string): string[] => [
+  "-c",
+  'ulimit -H -t "$1" && ulimit -S -t "$1" && shift && eval "$1"',
+  "zsh",
+  String(seconds),
+  command,
+];
 const DRAIN_MS = 200;
 
 export interface ProcessRunOptions {
@@ -70,7 +78,7 @@ export function macCommands(ports: CommandPorts): Pick<DeviceHandlers, "commands
         });
         const ran = await ports.run(
           SANDBOX_EXEC,
-          ["-p", profile, "/bin/zsh", "-f", "-c", CPU_LIMITED, "zsh", String(seconds), command],
+          ["-p", profile, "/bin/zsh", "-f", ...cpuCapped(seconds, command)],
           {
             cwd: scratch,
             env: {

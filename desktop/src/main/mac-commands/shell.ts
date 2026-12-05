@@ -6,7 +6,8 @@ import { statSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import type { DeviceHandlers } from "../device/asks";
 import { DeviceRefused } from "../device/asks";
-import { stopFamily } from "./family";
+import { isRecord } from "../../shared/narrow";
+import { sigkill, stopFamily } from "./family";
 import { keptOutput } from "./run";
 
 const KEEP_BYTES = 256 * 1024;
@@ -28,6 +29,10 @@ export interface MacShell {
   /** Kills every running command, foreground and background, before returning. */
   stopAll(): void;
 }
+
+/** What a wait on a job ends at, besides its seconds: the job ending, its first output (a server
+ * started in the background prints, then serves), or its output matching a pattern. */
+type Until = "end" | "first output" | RegExp;
 
 interface Job {
   child: ChildProcess;
@@ -77,21 +82,20 @@ export function killTreeNow(platform: NodeJS.Platform): (pid: number) => void {
           timeout: 5_000,
           windowsHide: true,
         });
-      } catch {
-        // Already gone.
+      } catch (error) {
+        const status = isRecord(error) ? error["status"] : undefined;
+        if (status !== TASKKILL_FOUND_NONE)
+          console.warn(`[processes] ${pid} wasn't killed: taskkill said ${String(status)}`);
       }
     };
   }
   return (pid) => {
-    for (const target of [-pid, pid]) {
-      try {
-        process.kill(target, "SIGKILL");
-      } catch {
-        // Already gone.
-      }
-    }
+    for (const target of [-pid, pid]) sigkill(target);
   };
 }
+
+/** taskkill's exit when no process has the id: it was already gone. */
+const TASKKILL_FOUND_NONE = 128;
 
 export function macShell(ports: ShellPorts): MacShell {
   const jobs = new Map<string, Job>();
@@ -149,21 +153,16 @@ export function macShell(ports: ShellPorts): MacShell {
     return job;
   };
 
-  const waitOn = ({
-    job,
-    seconds,
-    pattern = null,
-    firstOutput = false,
-  }: {
-    job: Job;
-    seconds: number;
-    pattern?: RegExp | null;
-    firstOutput?: boolean;
-  }) =>
+  const waitOn = ({ job, seconds, until }: { job: Job; seconds: number; until: Until }) =>
     new Promise<void>((resolve) => {
       const check = () => {
         const { text } = job.output.text();
-        if (!job.running || (pattern && pattern.test(text)) || (firstOutput && text)) finish();
+        if (
+          !job.running ||
+          (until === "first output" && text) ||
+          (until instanceof RegExp && until.test(text))
+        )
+          finish();
       };
       const timer = setTimeout(() => finish(), seconds * 1000);
       const finish = () => {
@@ -204,7 +203,7 @@ export function macShell(ports: ShellPorts): MacShell {
     handlers: {
       "commands.shell": async ({ command, seconds, background, cwd }) => {
         const job = start(command, folderOf(cwd, ports.home));
-        await waitOn({ job, seconds, firstOutput: background });
+        await waitOn({ job, seconds, until: background ? "first output" : "end" });
         if (background && job.running) {
           return { ...report(job), timed_out: false, job_id: keep(job) };
         }
@@ -222,7 +221,7 @@ export function macShell(ports: ShellPorts): MacShell {
       },
       "commands.check": async ({ job_id, seconds, pattern }) => {
         const job = found(job_id);
-        await waitOn({ job, seconds, pattern: patternOf(pattern) });
+        await waitOn({ job, seconds, until: patternOf(pattern) ?? "end" });
         return report(job);
       },
       "commands.stop": async ({ job_id }) => {
