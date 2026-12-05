@@ -96,6 +96,10 @@ describe("on the page", () => {
         .map((t) => t.textContent),
     ).toEqual(["All", "People", "Outreach", "Deals", "Calls"]);
     expect(within(main()).queryByRole("button", { name: "More kinds" })).toBeNull();
+    // Snug, so Sales' five fit one line of the 300 px column: 8 px each side of a word and no gap
+    // between segments (14 px and 2 px wrapped Calls and Deals to a second line).
+    expect(tabs).toHaveClass("gap-0");
+    for (const tab of within(tabs).getAllByRole("tab")) expect(tab).toHaveClass("px-2");
   });
 
   it("draws no tabs when the listed starters are of one kind", async () => {
