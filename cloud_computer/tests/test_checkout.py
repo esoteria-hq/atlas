@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from cloud_computer import private_fill
+from cloud_computer import browser_private_input, private_fill
 from cloud_computer.app import create_app
 from cloud_computer.checkout import CHANGED, LEFT_SITE, NO_FIELDS, UNCHECKED
 from cloud_computer.keys import hash_of
@@ -88,6 +88,21 @@ def test_the_pointer_glides_onto_pay_before_its_click(service: TestClient, pages
     moves = re.search(r"(\d+) pointer moves before Pay", str(paid["page"]["snapshot"]))
     assert moves, paid["page"]["snapshot"]
     assert int(moves[1]) >= 8
+
+
+def test_a_pointer_that_cant_glide_onto_pay_still_clicks_it(
+    service: TestClient, pages: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def stuck(*_: object) -> None:
+        raise RuntimeError("The pointer couldn't move.")
+
+    monkeypatch.setattr(browser_private_input, "glide_onto", stuck)
+    page = open_checkout(service, f"{pages}/checkout.html")
+    pay = ref_of(page, "Pay $20.00")
+
+    paid = fill_and_pay(service, pay, recorded(service, pay))
+
+    assert paid["outcome"] == "confirmed", paid
 
 
 def test_card_fields_inside_a_same_origin_frame_are_filled(service: TestClient, pages: str) -> None:

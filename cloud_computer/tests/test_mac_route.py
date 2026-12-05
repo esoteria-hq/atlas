@@ -3,6 +3,7 @@ far end while it is attached and the cloud's own address again once it goes, eve
 connection moving at once; a newer tunnel replaces an older one; a tunnel that drops fails its
 connections at once."""
 
+import asyncio
 import os
 import re
 import socket
@@ -11,6 +12,7 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import Any, cast
 from urllib.parse import urlsplit
 
 import pytest
@@ -18,7 +20,8 @@ from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from cloud_computer.browser_proxy import BrowserProxy
-from cloud_computer.tunnel_frames import Reason
+from cloud_computer.mac_route import MacRoute
+from cloud_computer.tunnel_frames import Data, Error, Frame, Opened, Reason, decode, encode
 from tests.conftest import ASKER, KEY, local_proxy, service_on
 from tests.fake_mac import FakeMac
 
@@ -226,3 +229,23 @@ def test_the_tunnel_answers_a_ping(service: TestClient) -> None:
             time.sleep(0.05)
 
     assert mac.pongs == [7]
+
+
+def test_a_frame_late_for_a_finished_stream_is_dropped_and_one_never_opened_refused() -> None:
+    sent: list[Frame] = []
+
+    async def send(raw: bytes) -> None:
+        sent.append(decode(raw))
+
+    async def frames_answered() -> list[Frame]:
+        route = MacRoute(send)
+        opening = asyncio.ensure_future(route.open("example.com", 443))
+        await asyncio.sleep(0)
+        await route.received(encode(Opened(1)))
+        route.forget(cast(Any, await opening))
+        sent.clear()
+        await route.received(encode(Data(1, b"late")))
+        await route.received(encode(Data(9, b"stray")))
+        return sent
+
+    assert asyncio.run(frames_answered()) == [Error(9, "protocol_error")]
