@@ -163,7 +163,7 @@ describe("the page copy in the window", () => {
     const silent = withDraft();
     silent.handlers["approval.list"] = () => undefined;
     const next = await openMainWindow({ engine: silent, pageCopy: shelf });
-    expect(await screen.findByRole("button", { name: /^Needs you, 1/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Needs you, 1/ })).toBeInTheDocument();
     await railTo(next.user, /^Needs you/);
 
     expect(screen.getByRole("heading", { name: /^Today/ })).toBeInTheDocument();
@@ -437,7 +437,7 @@ describe("the page copy in the window", () => {
     const silent = withDraft();
     silent.handlers["approval.list"] = () => undefined;
     await openMainWindow({ engine: silent, pageCopy: shelf });
-    await screen.findByRole("button", { name: /^Needs you$/ }, { timeout: 2_000 });
+    expect(screen.getByRole("button", { name: /^Needs you$/ })).toBeInTheDocument();
     await act(async () => release());
 
     expect(await screen.findByRole("button", { name: /^Needs you, 1/ })).toBeInTheDocument();
