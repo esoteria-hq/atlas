@@ -37,8 +37,18 @@ get_uv() {
 
 in_code() { git -C "$code" -c core.hooksPath=/dev/null -c advice.detachedHead=false "$@"; }
 
+# Whether git addresses $1 and $2 name one repository, as GitHub takes an address with .git or a
+# trailing / for the same one.
+same_repository() { [ "$(repository_of "$1")" = "$(repository_of "$2")" ]; }
+repository_of() { set -- "${1%/}"; printf '%s' "${1%.git}"; }
+
 # The code at `source`'s `ref` (its own default when none), fetched into the same folder each time.
+# Piped with no ref, Atlas's own repository is fetched at the commit its installer was
+# (pasted_commit), so the code and the installer are one version; the settings keep no ref, so the
+# next piped install takes main's newest.
 get_code() {
+  code_ref=$ref
+  [ -z "$code_ref" ] && same_repository "$source" "$DEFAULT_SOURCE" && code_ref=$pasted_commit
   if [ -d "$code/.git" ]; then say_step code "Updating Atlas's code from $source"; else say_step code "Getting Atlas's code from $source"; fi
   mkdir -p "$code"
   [ -d "$code/.git" ] || quietly git init -q "$code" || fail 6 "couldn't make $code."
@@ -47,8 +57,8 @@ get_code() {
   else
     quietly in_code remote add origin "$source"
   fi
-  quietly in_code fetch --depth 1 origin "${ref:-HEAD}" ||
-    fail 6 "couldn't fetch Atlas's code from $source${ref:+ at $ref}. Check the address, and that you can reach it."
+  quietly in_code fetch --depth 1 origin "${code_ref:-HEAD}" ||
+    fail 6 "couldn't fetch Atlas's code from $source${code_ref:+ at $code_ref}. Check the address, and that you can reach it."
   quietly in_code checkout -q --force --detach FETCH_HEAD || fail 6 "couldn't check out the fetched code in $code."
   say_note "Atlas $(in_code rev-parse --short HEAD)"
 }

@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 from check_changes import FILE_LIMIT
 
-from tests.scripts.install_harness import PARTS, SCRIPT, Computer, computer, github
+from tests.scripts.install_harness import PARTS, SCRIPT, Computer, commit, computer, git, github
 from tests.scripts.install_ps1_harness import GITHUB_REFS, GITHUB_REFS_MAIN_FIRST, MAIN_COMMIT
 from tests.waits import HANG_GUARD
 
@@ -115,6 +115,46 @@ def test_piped_it_runs_the_installer_and_steps_of_the_commit_main_is_on(
         f"{at}/install.sh",
         *(f"{at}/install-unix/{part}.sh" for part in steps()),
     ]
+
+
+@pytest.mark.parametrize(
+    "flags",
+    [
+        [],
+        ["--from", "https://github.com/esoteria-hq/atlas"],
+        ["--from", "https://github.com/esoteria-hq/atlas.git"],
+        ["--from", "https://github.com/esoteria-hq/atlas/"],
+    ],
+    ids=["its-own", "by-name", "dot-git", "trailing-slash"],
+)
+def test_piped_with_no_ref_it_fetches_atlass_code_at_the_commit_main_is_on(
+    tmp_path: Path, flags: list[str]
+) -> None:
+    """Atlas's repository, by any address GitHub takes for it, is this computer's local one (git's
+    insteadOf), whose newest commit came after the one GitHub's reply names for main."""
+    linux = computer(tmp_path)
+    at_main = git(linux.source, "rev-parse", "HEAD")
+    commit(linux.source, "after main")
+    git(linux.source, "config", "uploadpack.allowAnySHA1InWant", "true")
+    for address in ("", ".git", "/"):
+        git(
+            linux.source,
+            "config",
+            "--file",
+            str(linux.home / ".gitconfig"),
+            "--add",
+            f"url.{linux.source}.insteadOf",
+            f"https://github.com/esoteria-hq/atlas{address}",
+        )
+    refs = GITHUB_REFS.replace(MAIN_COMMIT.encode(), at_main.encode())
+
+    with github(refs, at_main) as hub:
+        piped = linux.pipe(hub.piped, *flags, "--machine", REAL_PORTS=str(hub.port))
+
+    assert piped.returncode == 0, piped.stdout + piped.stderr
+    assert ["note", f"Atlas {at_main[:7]}"] in lines(piped.stdout)
+    assert (linux.install_dir / "code" / "VERSION").read_text() == "first\n"
+    assert "ref=" in (linux.install_dir / "settings").read_text().splitlines()
 
 
 @pytest.mark.parametrize("flags", [[], ["--machine"]])
