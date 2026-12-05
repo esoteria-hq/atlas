@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { capsuleRecordings } from "../../src/main/capsule-recordings";
 import { readDesktopState, writeDesktopState } from "../../src/main/desktop-state";
+import { hold } from "./held-file";
 
 const fresh = () =>
   join(mkdtempSync(join(tmpdir(), "atlas-recordings-")), ".atlas", "desktop-state.json");
@@ -75,22 +76,19 @@ describe("show the capsule in recordings", () => {
 
   // Live on the Windows dev VM (PR #109, left for later): relaunched while another program held the
   // file, the capsule was told the default, and recordings hid it though the user chose to show it.
-  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
-    "the capsule is told the user's choice once a file it can't read at start can be read",
+  it.runIf(process.platform === "win32")(
+    "the capsule is told the user's choice once another program lets go of the file at start",
     async () => {
       const path = fresh();
       mkdirSync(dirname(path), { recursive: true });
       writeFileSync(path, JSON.stringify({ onboarded: true, capsule_in_recordings: true }));
-      chmodSync(path, 0o000);
+      const { done } = await hold(path, 1_000);
       const { told, capsule } = capsuleTold();
-      let recordings: ReturnType<typeof capsuleRecordings>;
-      try {
-        recordings = capsuleRecordings({ capsule, path });
-        await new Promise((resolve) => setTimeout(resolve, 600));
-        expect(told).toEqual([]);
-      } finally {
-        chmodSync(path, 0o600);
-      }
+      const recordings = capsuleRecordings({ capsule, path });
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      expect(told).toEqual([]);
+
+      await done;
       await new Promise((resolve) => setTimeout(resolve, 500));
       expect(told).toEqual([true]);
       expect(await recordings.read()).toBe(true);

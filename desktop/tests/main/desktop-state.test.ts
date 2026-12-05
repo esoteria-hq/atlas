@@ -13,7 +13,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   pressesTaught,
   readAudioPreferences,
@@ -30,7 +30,9 @@ import {
   writePressesTaught,
   writeSounds,
 } from "../../src/main/desktop-state";
+import { DEFAULT_AUDIO } from "../../src/shared/audio-preferences";
 import { defaultKeys, type KeyChoices } from "../../src/shared/keys";
+import { hold } from "./held-file";
 
 // A key the file doesn't hold is this computer's default: a PC's compose key differs from a Mac's.
 const THIS_COMPUTERS_KEYS = defaultKeys(process.platform);
@@ -50,6 +52,8 @@ const KEPT = {
   audio: { microphones: [{ kind: "device", name: "Desk mic" }, { kind: "system" }], meetings: [] },
 };
 const KEPT_READ = [{ onboarded: true, grantsSeen: ["mic"] }, false, true, true, KEPT.audio];
+/** The same reads from a file that says nothing: each setting's default. */
+const DEFAULTS_READ = [{ onboarded: false, grantsSeen: [] }, true, false, false, DEFAULT_AUDIO];
 const readsOfKept = (path: string): Promise<unknown[]> =>
   Promise.all([
     readDesktopState(path),
@@ -58,6 +62,10 @@ const readsOfKept = (path: string): Promise<unknown[]> =>
     readOpenAtLoginSet(path),
     readAudioPreferences(path),
   ]);
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe("the desktop's own state", () => {
   it("a computer with nothing remembered hasn't onboarded", async () => {
@@ -145,34 +153,6 @@ describe("the desktop's own state", () => {
     () => {
       const set = { onboarded: true, grants_seen: ["mic"], window: { x: 1, y: 2 }, sounds: false };
 
-      /** Another program opens the file for reading and lets no one else open it, for `ms`: a
-       * Bun that asks Windows itself (CreateFileW, no sharing), which lets go on time where a
-       * busy runner's PowerShell let go of a 100 ms hold only after the save's half second. */
-      async function hold(path: string, ms: number): Promise<{ done: Promise<unknown> }> {
-        const holder = spawn(process.execPath, [
-          "-e",
-          `import { dlopen, FFIType, ptr } from "bun:ffi";
-           const { symbols } = dlopen("kernel32.dll", {
-             CreateFileW: {
-               args: ["ptr", "u32", "u32", "ptr", "u32", "u32", "ptr"],
-               returns: FFIType.ptr,
-             },
-             CloseHandle: { args: [FFIType.ptr], returns: FFIType.i32 },
-           });
-           const name = Buffer.from(${JSON.stringify(`${path}\0`)}, "utf16le");
-           const handle = symbols.CreateFileW(ptr(name), 0x80000000, 0, null, 3, 0x80, null);
-           if (typeof handle !== "number") process.exit(1);
-           console.log("held");
-           setTimeout(() => symbols.CloseHandle(handle), ${ms});`,
-        ]);
-        const done = new Promise((resolve) => holder.on("close", resolve));
-        await new Promise((resolve, reject) => {
-          holder.stdout.once("data", resolve);
-          void done.then(() => reject(new Error("the holder ended before it held the file")));
-        });
-        return { done };
-      }
-
       it("a save for a moment keeps every field and adds the change once the program lets go", async () => {
         const path = fresh();
         mkdirSync(dirname(path), { recursive: true });
@@ -212,6 +192,32 @@ describe("the desktop's own state", () => {
         expect(await reads).toEqual(KEPT_READ);
       });
 
+      // A program that never lets go must not leave a blank window: after 5 s a read answers as
+      // a file it can't read did before reads waited, each setting's default.
+      it("a setting read held past 5 s answers its default, and says so in the log", async () => {
+        const path = fresh();
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, JSON.stringify(KEPT));
+        const held = await hold(path, 60_000);
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        vi.useFakeTimers({ toFake: ["setTimeout", "Date"] });
+        try {
+          let answered: unknown[] | null = null;
+          const reads = readsOfKept(path).then((read) => (answered = read));
+
+          await vi.advanceTimersByTimeAsync(4_750);
+          expect(answered).toBeNull();
+
+          await vi.advanceTimersByTimeAsync(500);
+          expect(await reads).toEqual(DEFAULTS_READ);
+          expect(warn).toHaveBeenCalledWith(expect.stringMatching(/EBUSY/));
+          expect(warn).toHaveBeenCalledWith(expect.stringContaining(path));
+        } finally {
+          vi.useRealTimers();
+          await held.release();
+        }
+      });
+
       it("a read of the keys gives none while held since launch, then what this launch read", async () => {
         const saved = fresh();
         writeKeyChoices({ ...THIS_COMPUTERS_KEYS, composeMode: "tap" }, saved);
@@ -231,24 +237,36 @@ describe("the desktop's own state", () => {
     },
   );
 
-  // Live on the Windows dev VM (PR #109, left for later): a relaunch while another program held
-  // the file opened on onboarding, and Sounds, the capsule in recordings and the microphone order
-  // read as their defaults, until the next launch or visit.
+  // Only another program's hold, on Windows, is waited for: a file nothing will let Atlas read
+  // opens on onboarding with each setting's default, never a blank window.
+  it("a setting read from a file it can never read answers its default at once, and says so in the log", async () => {
+    const path = fresh();
+    mkdirSync(path, { recursive: true });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    expect(await Promise.race([readsOfKept(path), pause(200).then(() => "waiting")])).toEqual(
+      DEFAULTS_READ,
+    );
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/EISDIR/));
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(path));
+  });
+
   it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
-    "a setting read from a file it can't read waits for it, and answers what it keeps",
+    "a setting read from a file its permissions keep from Atlas answers its default at once",
     async () => {
       const path = fresh();
       mkdirSync(dirname(path), { recursive: true });
       writeFileSync(path, JSON.stringify(KEPT));
       chmodSync(path, 0o000);
-      let reads: Promise<unknown[]>;
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       try {
-        reads = readsOfKept(path);
-        expect(await Promise.race([reads, pause(600).then(() => "waiting")])).toBe("waiting");
+        expect(await Promise.race([readsOfKept(path), pause(200).then(() => "waiting")])).toEqual(
+          DEFAULTS_READ,
+        );
       } finally {
         chmodSync(path, 0o600);
       }
-      expect(await reads).toEqual(KEPT_READ);
+      expect(warn).toHaveBeenCalledWith(expect.stringMatching(/EACCES/));
     },
   );
 

@@ -1,11 +1,12 @@
 // Open at login (main/open-at-login.ts) over a fake of the system's login items: on by default
 // once, so a user who turned it off stays off; the Settings switch; and whether this start came
 // from the user signing in to the computer, when Atlas opens without its window.
-import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { OPENED_AT_LOGIN, openAtLogin, type LoginItems } from "../../src/main/open-at-login";
+import { hold } from "./held-file";
 
 type Settings = { openAtLogin?: boolean; args?: string[] };
 
@@ -103,22 +104,19 @@ describe("open at login", () => {
 
   // The same fault as PR #109's left for later: a relaunch while another program held the file
   // read "never set" and switched open at login back on for a user who had turned it off.
-  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
-    "a start while the file can't be read waits for it, and leaves off what the user turned off",
+  it.runIf(process.platform === "win32")(
+    "a start while another program holds the file waits for it, and leaves off what the user turned off",
     async () => {
       const path = statePath();
       mkdirSync(dirname(path), { recursive: true });
       writeFileSync(path, JSON.stringify({ open_at_login_set: true }));
-      chmodSync(path, 0o000);
+      const { done } = await hold(path, 1_000);
       const system = fakeSystem();
-      let once: Promise<void>;
-      try {
-        once = made(system, { path }).setDefaultOnce();
-        await new Promise((resolve) => setTimeout(resolve, 600));
-        expect(system.writes).toEqual([]);
-      } finally {
-        chmodSync(path, 0o600);
-      }
+      const once = made(system, { path }).setDefaultOnce();
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      expect(system.writes).toEqual([]);
+
+      await done;
       await once;
       expect(system.writes).toEqual([]);
     },
