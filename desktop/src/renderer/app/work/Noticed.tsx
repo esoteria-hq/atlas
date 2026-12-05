@@ -9,7 +9,8 @@
 // under the label, the tile not drawn while it is open: the sentence once as the heading, `Not now`
 // and `Add routine` (the black key). `Not now` retires it at once, before the engine answers.
 // The words are all the engine's: the desktop writes no suggestion (A-R8).
-// `Tune` is built and drawn only when areas ask 9 (V68) answers; nothing reads it today.
+// `Tune` is drawn once what the user asked the area to bring them is read (`useAreaBrief`): with
+// nothing noticed, the label and `Tune` alone, so the user can still say what to bring here.
 import { useStore } from "@nanostores/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useRef, useState } from "react";
@@ -53,7 +54,7 @@ export function subjectsOf(opening: object): string[] {
     .slice(0, 3);
 }
 
-/** The steering sentence the user gives an area (areas ask 9, V68). Nothing serves it today. */
+/** The steering sentence the user gives an area: its standing check (`useAreaBrief`). */
 export interface AreaBrief {
   text: string;
   save: (text: string) => void;
@@ -76,31 +77,28 @@ export function Noticed({
   const [open, setOpen] = useState<string | null>(null);
   const [tuning, setTuning] = useState(false);
   const shown = openings.filter((one) => !settled.includes(one.id)).slice(0, MOST_NOTICED);
-  // With no evidence the shelf is not drawn, and nothing fills in for it (A-R7).
-  if (!shown.length) return null;
+  // With no evidence and no Tune the shelf is not drawn, and nothing fills in for it (A-R7).
+  if (!shown.length && !brief) return null;
   const opened = shown.find((one) => one.id === open) ?? null;
   // Two columns where four or more fit; else the whole row, one over the other.
   const span = columns >= 4 ? "col-span-2" : "col-span-full";
   return (
     <section aria-label={SECTION.noticed} data-noticed="" className="flex flex-col gap-3">
-      <SectionLabel
-        as="h2"
-        after={
-          brief ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              aria-expanded={tuning}
-              onClick={() => setTuning((was) => !was)}
-            >
-              {TUNE.key}
-            </Button>
-          ) : undefined
-        }
-      >
-        {SECTION.noticed}
-      </SectionLabel>
+      {/* Tune sits beside the heading, not in it, so the section is named by its label alone. */}
+      <div className={cn("flex items-center justify-between gap-2", CARD_WIDTH)}>
+        <SectionLabel as="h2">{SECTION.noticed}</SectionLabel>
+        {brief && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-expanded={tuning}
+            onClick={() => setTuning((was) => !was)}
+          >
+            {TUNE.key}
+          </Button>
+        )}
+      </div>
       {tuning && brief && <TuneCard brief={brief} onClose={() => setTuning(false)} />}
       {opened && (
         <OpeningCard
@@ -121,19 +119,21 @@ export function Noticed({
           }}
         />
       )}
-      <ul className={GRID}>
-        {shown
-          .filter((one) => one.id !== open)
-          .map((one) => (
-            <NoticedTile
-              key={one.id}
-              area={area}
-              opening={one}
-              span={span}
-              onOpen={() => setOpen(one.id)}
-            />
-          ))}
-      </ul>
+      {shown.length > 0 && (
+        <ul className={GRID}>
+          {shown
+            .filter((one) => one.id !== open)
+            .map((one) => (
+              <NoticedTile
+                key={one.id}
+                area={area}
+                opening={one}
+                span={span}
+                onOpen={() => setOpen(one.id)}
+              />
+            ))}
+        </ul>
+      )}
     </section>
   );
 }
@@ -311,6 +311,7 @@ export function TuneCard({ brief, onClose }: { brief: AreaBrief; onClose: () => 
               aria-label={TUNE.placeholder}
               placeholder={TUNE.placeholder}
               value={text}
+              maxLength={300}
               onChange={(event) => setText(event.target.value)}
               className="w-full rounded-[6px] bg-paper px-3 py-2 text-body text-ink outline-none placeholder:text-ink-3"
             />

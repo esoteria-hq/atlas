@@ -105,7 +105,9 @@ it("saves what to bring here as the area's check, and shows it when Tune opens a
       },
     ]),
   );
-  expect(within(main()).queryByRole("textbox")).toBeNull();
+  expect(
+    within(main()).queryByRole("textbox", { name: "Tell Atlas what to bring you here" }),
+  ).toBeNull();
   await user.click(within(main()).getByRole("button", { name: "Tune" }));
   expect(
     within(main()).getByRole("textbox", { name: "Tell Atlas what to bring you here" }),

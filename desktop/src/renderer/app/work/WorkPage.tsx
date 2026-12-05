@@ -52,6 +52,7 @@ import { CARD_WIDTH, Noticed } from "./Noticed";
 import { StartGallery } from "./StartGallery";
 import { useStartedHere } from "./started-here";
 import { subjectOf } from "./starter-subject";
+import { useAreaBrief } from "./area-brief";
 import { useArea } from "./use-area";
 import { useStartOrder } from "./use-start-order";
 import { WorkLine } from "./WorkLine";
@@ -84,6 +85,7 @@ function AreaPage({ area }: { area: Area }) {
   const documents = useDocuments().data?.documents ?? [];
   const skillsRead = useSkills();
   const suggestionsRead = useRoutineSuggestions();
+  const brief = useAreaBrief(area.id);
   const offline = useReachNow() === "offline";
   const modelOff = useModelOff();
   const keysWait = useKeysWait();
@@ -255,7 +257,7 @@ function AreaPage({ area }: { area: Area }) {
               aria-hidden="true"
               className="pointer-events-none absolute inset-x-0 top-0 m-0 grid h-0 list-none grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-4 overflow-hidden p-0"
             />
-            <Noticed area={area} openings={openings} columns={columns} />
+            <Noticed area={area} openings={openings} columns={columns} brief={brief} />
             <UnderWay running={shelves.underWay} progress={boardReads.progress} />
             <AreaBoard area={area} view={view} />
           </div>
