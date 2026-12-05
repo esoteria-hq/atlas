@@ -80,7 +80,8 @@ function ListHead({
   );
 }
 
-/** The sheet: a head cell per column, then a line per row, numbered as the list numbers it. */
+/** The sheet: a head cell per column, then a line per row, numbered 1 to N as shown: a row the
+ * list dropped leaves no gap. */
 export function ListSheet({
   list,
   rows,
@@ -105,13 +106,13 @@ export function ListSheet({
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
+          {rows.map((row, at) => (
             <tr key={row.row}>
               <th
                 scope="row"
                 className="sticky left-0 z-10 border-r border-b border-hair bg-paper-3 px-2 py-1 text-right font-normal text-ink-3"
               >
-                {row.row}
+                {at + 1}
               </th>
               {list.columns.map((column) => (
                 <td key={column.id} className="border-r border-b border-hair-2 px-3 py-1">
