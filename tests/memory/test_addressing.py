@@ -2,17 +2,12 @@
 user"."""
 
 import pytest
-from _pytest.mark.structures import ParameterSet
 
 from atlas.memory.addressing import as_you, in_its_voice
-
-
-def _rule(rule: str, *cases: tuple[str, str]) -> list[ParameterSet]:
-    return [pytest.param(*case, id=rule) for case in cases]
-
+from tests.rule_cases import rule_cases
 
 SHOWN_AS_YOU = [
-    *_rule(
+    *rule_cases(
         "the-user-reads-as-you",
         ("The user prefers short emails.", "You prefer short emails."),
         ("The user's name is Dana.", "Your name is Dana."),
@@ -47,7 +42,7 @@ SHOWN_AS_YOU = [
         ("The user is happy when Sam calls and texts.", "You are happy when Sam calls and texts."),
         ("User prefers concise replies.", "You prefer concise replies."),
     ),
-    *_rule(
+    *rule_cases(
         "later-words-are-the-users-while-nobody-else-is-named",
         (
             "The user holds an esoteria.ai address ([rowan@example.com](mailto:rowan@example.com))"
@@ -59,7 +54,7 @@ SHOWN_AS_YOU = [
         ("The user says they will call Sam.", "You say you will call Sam."),
         ("The user lives in Pune and works at Acme.", "You live in Pune and work at Acme."),
     ),
-    *_rule(
+    *rule_cases(
         "their-stays-once-someone-else-is-named",
         ("The user met Dana and liked their pitch.", "You met Dana and liked their pitch."),
         (
@@ -69,7 +64,7 @@ SHOWN_AS_YOU = [
         ("The user asked a colleague for their notes.", "You asked a colleague for their notes."),
         ("Their briefing says the user is busy.", "Their briefing says you are busy."),
     ),
-    *_rule(
+    *rule_cases(
         "a-word-listed-after-and-stays",
         (
             "The user sells software and services to banks.",
@@ -80,26 +75,26 @@ SHOWN_AS_YOU = [
             "You talk to buyers and sellers in Europe.",
         ),
     ),
-    *_rule(
+    *rule_cases(
         "the-user-opening-a-clause-is-its-subject",
         ("Nothing yet says how the user knows Priya.", "Nothing yet says how you know Priya."),
         ("Sasha runs the company the user works at.", "Sasha runs the company you work at."),
         ("Lint: no source says the user owns Esoteria", "Lint: no source says you own Esoteria"),
         ("Atlas knows why the user wants it.", "Atlas knows why you want it."),
     ),
-    *_rule(
+    *rule_cases(
         "the-user-after-a-giving-verb-is-its-object",
         ("Priya emails the user updates.", "Priya emails you updates."),
         ("Atlas sends the user reports weekly.", "Atlas sends you reports weekly."),
         ("Sam gave the user notes on it.", "Sam gave you notes on it."),
     ),
-    *_rule(
+    *rule_cases(
         "you-in-a-line-naming-the-user-is-atlas",
         ("The user wants you to cc Sam.", "You want Atlas to cc Sam."),
         ("The user likes it when you keep it short.", "You like it when Atlas keeps it short."),
         ("The user wants your drafts short.", "You want Atlas's drafts short."),
     ),
-    *_rule(
+    *rule_cases(
         "quotes-code-and-links-keep-their-words",
         (
             'The user signs off with "Thanks, the user\'s team".',
@@ -118,7 +113,7 @@ SHOWN_AS_YOU = [
             "[[companies/the-user]] is your oldest client.",
         ),
     ),
-    *_rule(
+    *rule_cases(
         "them-in-a-lesson-is-its-kind-of-card",
         (
             "Podcast guest invitations: bring them quietly or not at all; the user left or "
@@ -137,7 +132,7 @@ SHOWN_AS_YOU = [
     ),
 ]
 VERBS_THAT_AGREE = [
-    *_rule(
+    *rule_cases(
         "the-verb-after-its-subject-agrees",
         ("The user focuses on EMEA.", "You focus on EMEA."),
         ("The user runs demos and closes deals.", "You run demos and close deals."),
@@ -171,7 +166,7 @@ VERBS_THAT_AGREE = [
         ("The team the user manages sells to banks.", "The team you manage sells to banks."),
         ("The note says the user has two kids.", "The note says you have two kids."),
     ),
-    *_rule(
+    *rule_cases(
         "a-capitalised-word-after-and-is-a-name",
         ("The user focuses on EMEA and APAC.", "You focus on EMEA and APAC."),
         ("The user works with Dana and Priya.", "You work with Dana and Priya."),
@@ -299,14 +294,14 @@ def test_an_edit_to_a_line_never_shown_as_you_keeps_the_users_words() -> None:
 @pytest.mark.parametrize(
     ("stored", "shown"),
     [
-        *_rule(
+        *rule_cases(
             "the-users-own-marked-word-stays",
             (
                 "The user met her in May.\n\n- **You said** (2026-11-16): she is VP Operations.",
                 "You met her in May.\n\n- **You said** (2026-11-16): she is VP Operations.",
             ),
         ),
-        *_rule(
+        *rule_cases(
             "a-senders-quoted-words-stay",
             (
                 "Email from Priya Shah to the user.\n\n> Could you send the pricing? Your deck"
@@ -315,7 +310,7 @@ def test_an_edit_to_a_line_never_shown_as_you_keeps_the_users_words() -> None:
                 " great.",
             ),
         ),
-        *_rule(
+        *rule_cases(
             "them-on-someones-page-is-that-person",
             ("The user owes them a reply since 3 Oct.", "You owe them a reply since 3 Oct."),
             (
@@ -323,7 +318,7 @@ def test_an_edit_to_a_line_never_shown_as_you_keeps_the_users_words() -> None:
                 "You have not answered their last two emails.",
             ),
         ),
-        *_rule(
+        *rule_cases(
             "user-opening-a-line-is-about-users",
             (
                 "The user sells them seats.\n\n## Product\n- User numbers doubled last quarter.\n"

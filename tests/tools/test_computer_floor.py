@@ -2,17 +2,12 @@
 erasing, discarding work, changing access and unreadable code are refused."""
 
 import pytest
-from _pytest.mark.structures import ParameterSet
 
 from atlas.tools.action_decision.floor import computer_command_refusal
-
-
-def _rule(rule: str, *commands: str) -> list[ParameterSet]:
-    return [pytest.param(command, id=rule) for command in commands]
-
+from tests.rule_cases import rule_cases
 
 REFUSED = [
-    *_rule(
+    *rule_cases(
         "deletes-erases-or-changes-access",
         "rm -rf ~/Documents/old",
         "cd site && rm build.log",
@@ -31,7 +26,7 @@ REFUSED = [
         "icacls C:\\data /grant Everyone:F",
         "gh repo delete me/site --yes",
     ),
-    *_rule(
+    *rule_cases(
         "a-name-hidden-by-a-path-or-quotes",
         "/bin/rm -rf ~/old",
         "\\rm x",
@@ -39,7 +34,7 @@ REFUSED = [
         '"rm" x',
         "RM -rf x",
     ),
-    *_rule(
+    *rule_cases(
         "behind-another-command-a-shell-or-eval",
         'sh -c "rm -rf build"',
         "bash -lc 'rm x'",
@@ -74,7 +69,7 @@ REFUSED = [
         "{ rm x; }",
         "find . -name '*.log' -exec rm {} \\;",
     ),
-    *_rule(
+    *rule_cases(
         "throwing-away-uncommitted-work",
         "git checkout -- .",
         "git checkout notes.txt",
@@ -90,18 +85,18 @@ REFUSED = [
         "git worktree remove --force ../old",
         "git switch --discard-changes main",
     ),
-    *_rule(
+    *rule_cases(
         "named-by-what-another-prints-or-an-alias",
         "$(echo rm) x",
         "alias s=sudo; s ls",
     ),
-    *_rule(
+    *rule_cases(
         "other-deletes-for-good",
         "rsync -a --delete empty/ ~/Documents/",
         "npx rimraf node_modules",
         "tmutil deletelocalsnapshots /",
     ),
-    *_rule(
+    *rule_cases(
         "code-perl-runs",
         "perl -pi -e 'unlink \"x\"' notes.txt",
         "perl -pi -e 's/x/y/; unlink \"f\"' notes.txt",
@@ -114,7 +109,7 @@ REFUSED = [
     ),
 ]
 ALLOWED = [
-    *_rule(
+    *rule_cases(
         "ordinary-work-and-the-trash",
         "npm install --save-dev prettier",
         "brew install jq",
@@ -126,7 +121,7 @@ ALLOWED = [
         "echo removed > notes.txt",
         "npm run format",
     ),
-    *_rule(
+    *rule_cases(
         "words-only-mentioned",
         'git commit -am "Fix the del key"',
         'git commit -m "docs: explain sudo setup"',
@@ -135,7 +130,7 @@ ALLOWED = [
         "ls ~/rm-notes",
         "cat chmod-guide.md",
     ),
-    *_rule(
+    *rule_cases(
         "git-that-keeps-the-work",
         "git checkout -b fix",
         "git checkout -b fix main",
@@ -145,7 +140,7 @@ ALLOWED = [
         "git push origin main",
         "git switch main",
     ),
-    *_rule(
+    *rule_cases(
         "lookalikes-of-refused-commands",
         "rsync -a ~/site/ backup/",
         "npx prettier --write .",
@@ -154,7 +149,7 @@ ALLOWED = [
         'echo "${HOME}"',
         "perl scripts/tidy.pl --dry-run",
     ),
-    *_rule(
+    *rule_cases(
         "an-in-place-substitution",
         "cd ~/code/demo-billing && perl -pi -e 's/\\bbiling\\b/billing/g' README.md",
         "perl -i.bak -pe 's|v1|v2|' config.txt",
@@ -162,7 +157,7 @@ ALLOWED = [
         "perl -pie 's/x/y/' notes.txt",
         "perl -pi -e 'tr/a-z/A-Z/' notes.txt",
     ),
-    *_rule(
+    *rule_cases(
         "a-heredocs-body-is-text",
         "cat > README.md <<'EOF'\n# Setup\nsudo is not needed.\nEOF",
         "git commit -F - <<EOF\nrm stale fixtures\nEOF",
@@ -171,7 +166,7 @@ ALLOWED = [
         "cat - <<A > notes.md <<B\nrm a\nA\nsudo b\nB",
         "cat <<EOF > notes.md\nrm stays text, with no closing line",
     ),
-    *_rule(
+    *rule_cases(
         "a-quoted-delimiter-keeps-the-body-text",
         "cat <<'EOF'\n$(rm -rf ~)\nEOF",
         'cat <<"EOF"\n$(rm -rf ~)\nEOF',
@@ -195,7 +190,7 @@ UNREADABLE = [
     "sh -c \"python3 -c 'print(1)'\"",
 ]
 DESTRUCTIVE = [
-    *_rule(
+    *rule_cases(
         "a-command-that-destroys",
         "rm -rf ~/Documents/old",
         "git reset --hard HEAD~3",
@@ -205,24 +200,24 @@ DESTRUCTIVE = [
         "find . -name '*.tmp' -delete",
         "python3 -c 'print(1)'; rm x",
     ),
-    *_rule(
+    *rule_cases(
         "a-shell-reads-its-heredoc-as-commands",
         "bash <<EOF\nrm -rf x\nEOF",
         "sh <<'EOF'\nrm -rf x\nEOF",
         "osascript <<'EOF'\ndo shell script \"rm -rf ~/old\"\nEOF",
     ),
-    *_rule(
+    *rule_cases(
         "an-unquoted-delimiter-runs-the-body",
         "cat <<EOF\n$(rm -rf ~)\nEOF",
         "cat <<EOF\n`rm -rf ~`\nEOF",
         "cat - <<A <<B\ntext\nA\n$(rm x)\nB",
     ),
-    *_rule(
+    *rule_cases(
         "lines-after-the-body-are-commands",
         "cat <<EOF > notes.md\ntext\nEOF\nrm -rf x",
         "cat <<-EOF > notes.md\n\ttext\n\tEOF\nrm -rf x",
     ),
-    *_rule(
+    *rule_cases(
         "a-double-angle-that-opens-no-heredoc",
         "ls # see <<EOF\nrm -rf x",
         "echo $((1 << 2))\nrm -rf x",

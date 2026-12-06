@@ -327,7 +327,7 @@ def problems(root: Path, base: str | None = None) -> list[str] | None:
         + glossary_words.problems(root, added)
         + scratch_links.problems(added)
         + comment_width.problems(added)
-        + hand_rolled_waits.problems(added)
+        + hand_rolled_waits.problems(root, added)
         + suppressions.problems(root, code)
         + workaround_comments.problems(root, code)
         + prompt_sources.problems(root, added, changed | set(added))

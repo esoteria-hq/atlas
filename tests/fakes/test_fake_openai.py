@@ -199,7 +199,7 @@ async def test_a_held_reply_streams_up_to_the_hold_until_released(
 async def test_a_hold_nobody_releases_lets_the_reply_go_on_and_fails_its_late_release(
     fake_openai: FakeOpenAI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("tests.fakes.holds.HANG_GUARD", 0.1)
+    monkeypatch.setattr("tests.fakes.holds.HOLD_GIVES_UP", 0.1)
     hold = Hold()
     fake_openai.reply("Hel", hold, "lo")
     stream = await fake_openai.client().responses.create(

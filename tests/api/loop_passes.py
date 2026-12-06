@@ -5,7 +5,7 @@ lease is renewed (`move_clock`, `wait_out`), and the count of a card's notificat
 import asyncio
 from collections.abc import Callable
 from contextlib import closing
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -15,7 +15,7 @@ from atlas.store import db, tasks
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.runs_due import Settle
-from tests.waits import until
+from tests.waits import HANG_GUARD, until
 
 LEASE_SAFE_STEP = timedelta(seconds=tasks.LEASE / 3)
 """The furthest a test moves the clock at once while a run holds a lease: a third of a task's
@@ -40,8 +40,8 @@ def move_clock(
 ) -> None:
     """Moves the clock to `to` as time passes for a run holding a lease (`leases`, by default each
     running task's): at once while none is held, else a `LEASE_SAFE_STEP` at a time, each once
-    every lease outlives it. Fails, after `HANG_GUARD`, a move no renewal makes safe: a run that
-    stopped renewing its lease, or a step as long as the lease."""
+    every lease outlives it. Fails, after `HANG_GUARD` and naming the lease, a move no renewal makes
+    safe: a run that stopped renewing its lease, or renews it for less than a step."""
     while clock.now < to:
         if not leases(clock.now.timestamp()):
             clock.now = to
@@ -52,13 +52,23 @@ def move_clock(
 def _outlived_step(
     clock: MovableClock, to: datetime, leases: Callable[[float], list[float]]
 ) -> datetime:
-    """The clock's next `LEASE_SAFE_STEP` toward `to`, once every lease outlives it."""
+    """The clock's next `LEASE_SAFE_STEP` toward `to`, once every lease outlives it. Fails naming
+    the leases no renewal carried past the step."""
     step = min(to, clock.now + LEASE_SAFE_STEP)
 
     def every_lease_outlives_the_step() -> bool:
         return all(end > step.timestamp() for end in leases(clock.now.timestamp()))
 
-    until(every_lease_outlives_the_step)
+    try:
+        until(every_lease_outlives_the_step)
+    except AssertionError:
+        short = [end for end in leases(clock.now.timestamp()) if end <= step.timestamp()]
+        raise AssertionError(
+            f"a running task's lease was not renewed past the clock's move to {step:%H:%M:%S} in "
+            f"{HANG_GUARD:.0f} s (leases end at "
+            f"{', '.join(f'{datetime.fromtimestamp(end, UTC):%H:%M:%S}' for end in short)}): "
+            "its run stopped renewing it, or renews it for less than a step"
+        ) from None
     return step
 
 

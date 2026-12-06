@@ -1,5 +1,6 @@
 """A test waiting for the engine fails only on a hang: every deadline, timeout and polling budget
-it waits against is `HANG_GUARD` (`tests/waits.py`)."""
+it waits against is `HANG_GUARD` (`tests/waits.py`), or `HOLD_GIVES_UP` for a hold that outlasts
+the test's own waits."""
 
 import ast
 import textwrap
@@ -59,7 +60,7 @@ def _own_nodes(scope: ast.AST) -> Iterator[ast.AST]:
 
 
 def _is_hang_guard(budget: ast.expr) -> bool:
-    return ast.unparse(budget) in {"HANG_GUARD", "None"}
+    return ast.unparse(budget) in {"HANG_GUARD", "HOLD_GIVES_UP", "None"}
 
 
 def _deadline_budget(value: ast.AST) -> ast.expr | None:
@@ -298,6 +299,7 @@ def test_the_check_lets_the_hang_guard_and_quiet_windows_pass() -> None:
             assert event.wait(HANG_GUARD)
             thread.join(timeout=HANG_GUARD)
             await asyncio.wait_for(done.wait(), HANG_GUARD)
+            await asyncio.wait_for(done.wait(), HOLD_GIVES_UP)
             print(", ".join(parts))
             assert quiet_for(0.2, check)
             window = time.monotonic() + 0.3

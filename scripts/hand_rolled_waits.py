@@ -6,7 +6,9 @@ their lines change. An async test's own wait (`async def`, `loop.time()`) is lef
 `until` blocks the thread its event loop runs on.
 """
 
+import ast
 import re
+from pathlib import Path
 
 TESTS = "tests/"
 # The one loop, and the files that quote the shapes this rule and the hang check refuse.
@@ -24,14 +26,29 @@ FIX = (
 )
 
 
-def problems(added: dict[str, list[tuple[int, str]]]) -> list[str]:
+def problems(root: Path, added: dict[str, list[tuple[int, str]]]) -> list[str]:
     found: list[str] = []
     for path, lines in added.items():
         if not path.startswith(TESTS) or not path.endswith(".py") or path in MAY_ROLL:
             continue
+        asynchronous = _async_lines(root / path)
         for number, text in lines:
             if helper := HELPER.match(text):
                 found.append(f"{path}:{number}: a local `{helper.group(1)}`: {FIX}")
-            elif DEADLINE.search(text):
+            elif DEADLINE.search(text) and number not in asynchronous:
                 found.append(f"{path}:{number}: a deadline loop of the test's own: {FIX}")
     return found
+
+
+def _async_lines(path: Path) -> frozenset[int]:
+    """The lines of `path` inside an `async def`; none when it can't be read as Python."""
+    try:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+    except (OSError, SyntaxError, UnicodeDecodeError):
+        return frozenset()
+    return frozenset(
+        line
+        for node in ast.walk(tree)
+        if isinstance(node, ast.AsyncFunctionDef)
+        for line in range(node.lineno, (node.end_lineno or node.lineno) + 1)
+    )

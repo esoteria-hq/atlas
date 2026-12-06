@@ -116,14 +116,14 @@ def test_the_history_every_model_call_sends_again_is_not_scrubbed_again(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     scrubbed = 0
-    scrub = text_security._redact  # pyright: ignore[reportPrivateUsage] - counts the scrubbings
+    match = text_security.redact_values
 
     def counted(text: str) -> str:
         nonlocal scrubbed
         scrubbed += 1
-        return scrub(text)
+        return match(text)
 
-    monkeypatch.setattr(text_security, "_redact", counted)
+    monkeypatch.setattr(text_security, "redact_values", counted)
     history = [f"Turn {n}: renew 40 seats for Acme; Bearer abc{n}def. " * 400 for n in range(60)]
     first = [redact(message) for message in history]
     once = scrubbed

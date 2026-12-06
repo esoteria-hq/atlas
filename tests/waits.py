@@ -13,6 +13,11 @@ machine busy with parallel suites never fails a wait (2026-11-08: waits of 5 to 
 tests that way); `tests/test_waits_fail_only_on_a_hang.py` holds every test's waits to it. A test
 about time itself moves the engine's clock instead (`tests/fakes/clock.py`)."""
 
+HOLD_GIVES_UP = 2 * HANG_GUARD
+"""The seconds an unreleased hold (`tests/fakes/holds.py`) keeps its work waiting before letting it
+go on. Past `HANG_GUARD`, so the test's own wait for what the held work does fails first and names
+it: a lease `move_clock` waits to see renewed, say, rather than the hold."""
+
 
 def until(check: Callable[[], Any]) -> Any:
     """What `check` found once it finds something; fails after `HANG_GUARD`, naming `check`."""

@@ -46,3 +46,4 @@ def test_a_spreadsheet_of_thousands_of_rows_reads_in_time_that_grows_as_its_rows
         f"four times the rows took {large / small:.1f} times as long: about 4 reads each row once,"
         " about 16 reads each against every other, which takes minutes at thousands of rows"
     )
+    assert large < 5, f"4000 rows took {large:.1f} s"
