@@ -422,6 +422,42 @@ def test_take_over_shows_the_tasks_chrome_on_its_page_and_hand_back_hides_it(
         assert profile_of(hidden) == profile_of(working)
 
 
+def close_every_page(data_dir: Path, task_id: str) -> None:
+    """What the user does closing the shown Chrome's window: each of its tabs closes."""
+    port = (profile_folder(data_dir, task_id) / "DevToolsActivePort").read_text().splitlines()[0]
+    with urlopen(f"http://127.0.0.1:{port}/json/list", timeout=5) as listed:
+        pages = [each["id"] for each in json.load(listed) if each["type"] == "page"]
+    assert pages, "The shown Chrome had no page to close."
+    for page in pages:
+        with urlopen(f"http://127.0.0.1:{port}/json/close/{page}", timeout=5):
+            pass
+
+
+def test_closing_the_shown_window_hands_the_task_back_and_closes_its_chrome(
+    data_dir: Path, pages: str, recording_chrome: Path, launches: Path, a_screen: None
+) -> None:
+    with on_this_computer(data_dir, proxy=local_proxy(), chrome=recording_chrome) as service:
+        assert navigate(service, f"{pages}/pricing.html").status_code == 200
+        assert service.post("/screen/take-over", json={"task_id": "here"}).status_code == 200
+
+        close_every_page(data_dir, "here")
+
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline and (
+            service.get("/screen/control", params={"task_id": "here"}).json()["holder"] != "atlas"
+            or chrome_is_running(data_dir, "here")
+        ):
+            time.sleep(0.2)
+        assert service.get("/screen/control", params={"task_id": "here"}).json()["holder"] == (
+            "atlas"
+        ), "Closing the window left the task in the user's hands."
+        assert not chrome_is_running(data_dir, "here"), "The closed window's Chrome kept running."
+        assert len(chrome_launches(launches)) == 2
+        again = service.post("/browser/snapshot", json=TASK)
+        assert again.status_code == 200, again.text
+        assert "--headless=new" in chrome_launches(launches)[-1].split()
+
+
 def test_taking_over_a_task_with_no_chrome_open_shows_one(
     data_dir: Path, recording_chrome: Path, launches: Path, a_screen: None
 ) -> None:
