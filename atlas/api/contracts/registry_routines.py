@@ -28,9 +28,12 @@ from atlas.api.contracts.routines import (
     RoutineRunWordsResult,
     RoutineSaveParams,
     RoutineSaveResult,
+    RoutineSuggestionAddParams,
     RoutineSuggestionParams,
     RoutineSuggestionsParams,
     RoutineSuggestionsResult,
+    RoutineTemplatesParams,
+    RoutineTemplatesResult,
 )
 
 ROUTINE_LIST = MethodContract(
@@ -123,11 +126,19 @@ ROUTINE_SUGGESTIONS = MethodContract(
     RoutineSuggestionsResult,
     "Read the routines Atlas suggests, each with what it found in the user's work.",
 )
+ROUTINE_TEMPLATES = MethodContract(
+    "routine.templates",
+    RoutineTemplatesParams,
+    RoutineTemplatesResult,
+    "Read the routines to start from, each with the apps it needs, whether they are connected and"
+    " Atlas's suggestion of it while that holds.",
+)
 ROUTINE_SUGGESTION_ADD = MethodContract(
     "routine.suggestion_add",
-    RoutineSuggestionParams,
+    RoutineSuggestionAddParams,
     RoutineSaveResult,
-    "Save a suggestion as the user's routine; their Add is the ask.",
+    "Save a suggestion as the user's routine, in the words they changed it to; their Add is the"
+    " ask.",
 )
 ROUTINE_SUGGESTION_DISMISS = MethodContract(
     "routine.suggestion_dismiss",
@@ -172,6 +183,7 @@ ROUTINE_METHODS = (
     EXECUTION_ASK,
     ROUTINE_CARDS,
     ROUTINE_SUGGESTIONS,
+    ROUTINE_TEMPLATES,
     ROUTINE_SUGGESTION_ADD,
     ROUTINE_SUGGESTION_DISMISS,
     ROUTINE_SUGGESTION_RESTORE,

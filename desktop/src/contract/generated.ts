@@ -7346,15 +7346,47 @@ export interface RoutineSuggestionView {
   turns_on?: string | null;
   subjects?: RoutineSuggestionSubject[];
   figure?: FinancialFigure | null;
+  instruction?: string | null;
+  schedule?: string | null;
+  next_at?: number | null;
 }
 
 export interface RoutineSuggestionsResult {
   suggestions: RoutineSuggestionView[];
 }
 
+export type RoutineTemplatesParams = Record<string, never>;
+
+/** A routine to start from, as the composer's Templates and the page's Ideas list it. */
+export interface RoutineTemplateView {
+  id: string;
+  name: string;
+  description: string;
+  instruction: string;
+  schedule: string;
+  needs: string[];
+  fits: boolean;
+  uses?: string | null;
+  suggestion?: RoutineSuggestionView | null;
+}
+
+export interface RoutineTemplatesResult {
+  templates: RoutineTemplateView[];
+}
+
 export interface RoutineSuggestionParams {
   request_key?: string | null;
   suggestion_id: string;
+}
+
+/** A suggestion's Add, with the composer's draft when the user changed it first. */
+export interface RoutineSuggestionAddParams {
+  request_key?: string | null;
+  suggestion_id: string;
+  name?: string | null;
+  instruction?: string | null;
+  description?: string | null;
+  trigger?: RoutineTrigger | null;
 }
 
 /** The user's routines changed (one saved, switched, stuck or fixed, or a run of one started or */
@@ -9374,14 +9406,16 @@ export interface RpcMethods {
   "routine.set": { params: RoutineActionParams; result: RoutineActionResult };
   /** Stop this goal and its derived future work. */
   "routine.stop": { params: RoutineActionParams; result: RoutineActionResult };
-  /** Save a suggestion as the user's routine; their Add is the ask. */
-  "routine.suggestion_add": { params: RoutineSuggestionParams; result: RoutineSaveResult };
+  /** Save a suggestion as the user's routine, in the words they changed it to; their Add is the ask. */
+  "routine.suggestion_add": { params: RoutineSuggestionAddParams; result: RoutineSaveResult };
   /** Hide a suggestion for 30 days. */
   "routine.suggestion_dismiss": { params: RoutineSuggestionParams; result: RoutineActionResult };
   /** Bring back a dismissed suggestion. */
   "routine.suggestion_restore": { params: RoutineSuggestionParams; result: RoutineActionResult };
   /** Read the routines Atlas suggests, each with what it found in the user's work. */
   "routine.suggestions": { params: RoutineSuggestionsParams; result: RoutineSuggestionsResult };
+  /** Read the routines to start from, each with the apps it needs, whether they are connected and Atlas's suggestion of it while that holds. */
+  "routine.templates": { params: RoutineTemplatesParams; result: RoutineTemplatesResult };
   /** The user's Allow, by click only, on a Vault login's ask before filling a website it isn't saved for: the website is added to the login, the page in front is filled if still on it, and the chat carries on with the outcome. Refused (invalid params) for a row no longer asking. */
   "saved_login.allow": { params: SavedLoginParams; result: SavedLoginResult };
   /** The user's Don't allow on a Vault login's ask: nothing is filled or saved, and the chat carries on told so. Refused (invalid params) for a row no longer asking. */

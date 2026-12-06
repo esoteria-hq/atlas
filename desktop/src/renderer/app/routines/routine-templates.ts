@@ -85,12 +85,12 @@ export const TEMPLATES: readonly RoutineTemplate[] = [
     name: "Customer check-ins",
     icon: "people",
     description:
-      "On the 1st of each month, customers you haven't talked to in 60 days, most valuable first, with a reason to reach out.",
+      "On the 1st of each month, customers you haven't talked to in 30 days, most valuable first, with a reason to reach out.",
     sentence:
-      "On the 1st of every month at 9 am, list the customers I haven't talked to in 60 days or " +
+      "On the 1st of every month at 9 am, list the customers I haven't talked to in 30 days or " +
       "more, most valuable first. For each, say when we last spoke and what about, any open deal " +
       "or renewal date coming up, and one good reason to reach out now. The list comes to me as " +
-      "this routine's result. When I've talked to every customer in the last 60 days, finish " +
+      "this routine's result. When I've talked to every customer in the last 30 days, finish " +
       "quietly without telling me.",
   },
   {

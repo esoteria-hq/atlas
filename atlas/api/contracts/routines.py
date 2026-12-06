@@ -619,6 +619,13 @@ class RoutineSuggestionView(BaseModel):
     # What is at stake: the largest open deal with an amount behind the evidence, in its book and
     # currency; null when no deal is behind it (a colleague's one-on-one) or none has an amount.
     figure: FinancialFigure | None = None
+    # The instruction its Add saves, which Change it first opens the composer with; its five-field
+    # cron, run in the user's time zone; and its first run if added now (Unix seconds). All null
+    # for one that `turns_on` a built-in: brief settings hold that one's timing, and its personal
+    # skill its workflow.
+    instruction: str | None = None
+    schedule: str | None = None
+    next_at: float | None = None
 
 
 class RoutineSuggestionsResult(BaseModel):
@@ -626,9 +633,55 @@ class RoutineSuggestionsResult(BaseModel):
     suggestions: list[RoutineSuggestionView]
 
 
+class RoutineTemplatesParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class RoutineTemplateView(BaseModel):
+    """A routine to start from, as the composer's Templates and the page's Ideas list it."""
+
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    name: str
+    # When it runs and what you get, in under three lines.
+    description: str
+    # The sentence the composer opens with, when it runs said in front, and its five-field cron,
+    # run in the user's time zone.
+    instruction: str
+    schedule: str
+    # The apps its runs read or change: an app by its id, or email, calendar or crm for any app
+    # that holds those.
+    needs: list[str]
+    # Every app it needs is connected, as `routine.save` checks a routine's.
+    fits: bool
+    # The apps it uses in the user's words ("Calendar, Gmail"), each need by the connected app
+    # serving it, else by what it is ("CRM"); null when it needs no app.
+    uses: str | None = None
+    # Atlas's suggestion of the same id, while its evidence holds.
+    suggestion: RoutineSuggestionView | None = None
+
+
+class RoutineTemplatesResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    templates: list[RoutineTemplateView]
+
+
 class RoutineSuggestionParams(Keyed):
     model_config = ConfigDict(extra="forbid")
     suggestion_id: str = Field(min_length=1, max_length=64)
+
+
+class RoutineSuggestionAddParams(RoutineSuggestionParams):
+    """A suggestion's Add, with the composer's draft when the user changed it first.
+
+    Each field left out is kept as the suggestion has it; its description only while its
+    instruction and trigger are. Refused for a suggestion that `turns_on` a built-in when any is
+    given."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    instruction: str | None = Field(default=None, min_length=1, max_length=6000)
+    description: str | None = Field(default=None, min_length=1, max_length=600)
+    trigger: RoutineTrigger | None = None
 
 
 class RoutinesChangedPayload(BaseModel):

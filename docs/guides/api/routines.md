@@ -96,16 +96,48 @@ they owe; the calendar Atlas read; connections; the pages the user's routines wa
 items) returns its sentence, no
 equivalent routine exists and it wasn't dismissed in the last 30 days. Each template belongs to
 one work area, sent as `area`, which an area page's `Atlas noticed` shows it under; given an
-`area`, the read returns only that area's. Marketing's Weekly competitor brief holds while a
+`area`, the read returns only that area's. Before it checks, the read lists the selected
+calendar's next seven days into the meetings Atlas keeps (`calendar.listing`), which the brief
+loop lists only two days ahead: at most once an hour per calendar connection, waiting at most 5 s
+(measured 2026-12-06: about 9 ms of the engine's own work for 25 meetings, besides the provider's
+round trip), and a listing that failed or ran out of time isn't tried again within the hour.
+Sales' Replies I owe counts people the user works with and people no one labelled yet (no
+relationship, or `unsure`) who wrote last and have waited one to fourteen days, never colleagues,
+pitches, vendors, personal contacts or people left out. Sales' Customer check-ins holds while a
+client was last in touch 30 days ago or more. Operations' Week ahead holds while the next seven
+days hold three or more meetings with someone outside the user's company; Brief before every
+external meeting holds while pre-meeting briefs are off and one such meeting is ahead. Each names
+the people it found (its `subjects`, three at most, for their faces), the count, and the largest
+open deal behind them (`figure`). Marketing's Weekly competitor brief holds while a
 company the user labelled a competitor in the Rolodex has a site (its `domains` or `website`) that
 no page a routine of the user's watches is on. Operations'
 Overdue tasks holds while 3 or more open Open items are past their `deadline` and the user hasn't
-stopped tracking them. `routine.suggestion_add`
-is the user's ask: it saves the template (`routines.save_definition`) and records the routine
-that stands for it, whose runs then take the suggestion's area (`work_area_rules.routine_area`);
-one whose `turns_on` names a built-in
-(`brief:pre`) switches that on through `brief.configure` instead. An equivalent routine refuses
-it. `routine.suggestion_dismiss` and `_restore` hide and bring one back.
+stopped tracking them. Each suggestion also carries the `instruction` its Add saves (the
+sentence Change it first opens the composer with), its cron `schedule`, and `next_at`, when a
+routine saved now first runs in the user's zone (`schedules.next_run` over `clock_zone`, as a
+saved schedule routine's). All three are null for one that `turns_on` a built-in: brief settings
+hold its timing and its personal skill its workflow. `routine.suggestion_add` is the user's ask:
+it saves the template through `routine.save`, with any `name`, `instruction`, `description` or
+`trigger` the user changed in the composer (checked as `routine.save` checks them; the card's
+description is kept only while the instruction and trigger are, else one is written), and records
+the routine that stands for it, whose runs then take the suggestion's area
+(`work_area_rules.routine_area`) under whatever name; its answer is viewed after that, so it says
+the area. One whose `turns_on` names a built-in
+(`brief:pre`) switches that on through `brief.configure` instead, and refuses changed words. An
+equivalent routine refuses it. `routine.suggestion_dismiss` and `_restore` hide and bring one
+back.
+
+Routine templates (`routine_templates.py`): `routine.templates` lists the routines to start from
+in `store.routine_templates`, the composer's Templates and the page's Ideas that fit your apps,
+each with its `description`, its `instruction` (the sentence the composer opens with, when it
+runs said in front) and its cron `schedule`. One Atlas also suggests is that suggestion's name,
+schedule and instruction, so a picked template saved under its name holds the suggestion back,
+and it carries the live `suggestion` while its evidence holds (the same read as
+`routine.suggestions`). `needs` names the apps its runs read or change in `routine_needs`' words:
+an app's id, or `email`, `calendar` or `crm` for any app that holds those. `fits` is true when
+each is connected, as `routine.save` checks a routine's needs, and `uses` names them for the
+user ("Calendar, Gmail"): each need by the connected app serving it, mail by Gmail or Outlook,
+else by what it is (`Email`, `CRM`); null when it needs no app.
 
 ## Routine memory and monitoring
 
