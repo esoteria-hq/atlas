@@ -1,11 +1,11 @@
 // The morning brief's switch and time on Routines, saved as the brief's settings, which the
 // built-in Morning brief routine reads, so either place shows the other's change. They stand on
 // that routine's row under Atlas's own (`MorningBriefSwitch` and `MorningBriefTime`, with
-// `useMorningBriefLine` under its name), else as a small group (`MorningBriefGroup`). The switch shows the press
-// at once and goes back if the save fails; the time, beside it, is saved with Save once changed,
-// in the user's saved time zone. Nothing shows where this Atlas keeps no morning brief, or while
-// its settings are read: never a control at a guessed default. A read that failed says so, with
-// Try again.
+// `useMorningBriefLine` under its name), else as a small group (`MorningBriefGroup`). The switch
+// shows the press at once and goes back if the save fails; the time, beside it, is saved with Save
+// once changed, in the user's saved time zone. Nothing shows where this Atlas keeps no morning
+// brief, or while its settings are read: never a control at a guessed default. A read that failed
+// says so, with Try again.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { clockWords } from "../../../shared/clock-words";

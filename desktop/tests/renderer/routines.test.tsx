@@ -1,6 +1,6 @@
 // Routines through the main window, in the approved design (2026-12-06): a summary line, a box to
-// say a routine with its templates, the user's routines as rows, ideas from the templates, and in the
-// side column Atlas's own, Coming up and what routines can read. Suggested for you is
+// say a routine with its templates, the user's routines as rows, ideas from the templates, and in
+// the side column Atlas's own, Coming up and what routines can read. Suggested for you is
 // routines-suggested.test.tsx's.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

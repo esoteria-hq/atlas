@@ -1,7 +1,7 @@
-// Coming up on Routines (the approved design, 2026-12-06): the runs of the next seven days, by day.
-// Atlas lists no upcoming runs yet, so `projectedRuns` works them out from what the reads hold: each
-// routine's next run and the days its schedule names after it, and the morning brief at its time
-// each day. The card draws any list of `UpcomingRun`s, so Atlas's own list can take the
+// Coming up on Routines (the approved design, 2026-12-06): the runs of the next seven days, by
+// day. Atlas lists no upcoming runs yet, so `projectedRuns` works them out from what the reads
+// hold: each routine's next run and the days its schedule names after it, and the morning brief at
+// its time each day. The card draws any list of `UpcomingRun`s, so Atlas's own list can take the
 // projection's place.
 import { useId } from "react";
 import type { Routine } from "../../api/routines";
