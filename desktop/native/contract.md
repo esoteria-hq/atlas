@@ -117,6 +117,7 @@ enabled?: false, focused?: true, selected?: true, frame?, actions?}`: `id` is wh
   (`ax_press`), using `WM_COMMAND`/`BN_CLICKED` for native Buttons so Invoke cannot focus the app;
   dragging a Button refuses with `input_failed`, since its mouse-down activates
   the app. Native handles are checked against the requested process before messages are sent.
+  A busy app gets up to 2 s to answer an EDIT write's readback or a Button's `WM_COMMAND`.
 - `app-scroll`: `amount` steps, each a tenth of the scroll area's visible size. The scroll area
   at the aim (or holding it) has its scroll bar moved (`ax`), else its page actions run, a page
   per 10 steps (`ax`), else a scroll wheel of 3 lines a step is posted (`events`).
