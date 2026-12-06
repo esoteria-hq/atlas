@@ -66,10 +66,10 @@ Onboarding, its permissions, Let Atlas back in, Welcome to Atlas and a Mac's fir
   `docs/adr/2026-12-05-welcome-has-one-key-and-onboarding-offers-the-mail.md`): where Atlas can
   run on this computer (`runsHere`, a Mac, Linux or Windows), Welcome has one key, Get started,
   and no sign-in (its lines say Atlas runs on your Mac, PC or this computer, `computerWord`); it
-  runs the app's copy of `scripts/install.sh` (`installer.ts`; the
-  app's resources once packaged, the repository's in development, `ATLAS_INSTALL_FROM` naming the
-  code's folder in an unpackaged run; on Windows `install.ps1` under Windows PowerShell, with its
-  steps in `install-windows/` beside it) and Setting up
+  runs the app's copy of `scripts/install.sh` with its steps in `install-unix/` beside it
+  (`installer.ts`; the app's resources once packaged, the repository's in development,
+  `ATLAS_INSTALL_FROM` naming the code's folder in an unpackaged run; on Windows `install.ps1`
+  under Windows PowerShell, with its steps in `install-windows/` beside it) and Setting up
   Atlas on this Mac (`SettingUpHere.tsx`) follows its step lines as a checklist (`set-up-words.ts`),
   says each exit code in plain words with Try again (on a PC, exit 4 by the reason its `failed`
   line names: administrator rights, Windows 10 on ARM, 32-bit Windows, an old PowerShell, no user

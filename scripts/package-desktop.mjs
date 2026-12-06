@@ -24,7 +24,7 @@ const smoke = process.argv.includes("--smoke");
 // (desktop/native/contract.md), so its app runs without Dictate's and Compose's keys.
 const BUILDS = {
   darwin: {
-    chips: ["arm64", "x64"], arch: () => "universal", builder: Platform.MAC, installer: ["install.sh"],
+    chips: ["arm64", "x64"], arch: () => "universal", builder: Platform.MAC, installer: ["install.sh", "install-unix"],
     sign: (env) => {
       for (const name of ["CSC_LINK", "CSC_KEY_PASSWORD", "APPLE_ID", "APPLE_APP_SPECIFIC_PASSWORD", "APPLE_TEAM_ID"]) if (!env[name]) throw new Error(`Missing release signing setting: ${name}`);
       return { signed: true };
@@ -38,7 +38,7 @@ const BUILDS = {
     chips: ["x64", "arm64"], arch: (chip) => chip, builder: Platform.WINDOWS, installer: ["install.ps1", "install-windows"], sign: windowsSigning, buildsOtherChips: true,
     helper: { make: (chip) => execFileSync("dotnet", ["publish", join(desktop, "native/windows"), "-c", "Release", "-r", `win-${chip}`, "--self-contained", "true", "-p:PublishSingleFile=true", "-o", join(desktop, "native/windows/bin/publish")], { stdio: "inherit" }), path: join(desktop, "native/windows/bin/publish/atlas-helper.exe"), to: "atlas-helper.exe" },
   },
-  linux: { chips: ["x64", "arm64"], arch: (chip) => chip, builder: Platform.LINUX, installer: ["install.sh"], sign: () => ({ signed: false }), helper: null },
+  linux: { chips: ["x64", "arm64"], arch: (chip) => chip, builder: Platform.LINUX, installer: ["install.sh", "install-unix"], sign: () => ({ signed: false }), helper: null },
 };
 const made = BUILDS[platform];
 if (!made?.chips.includes(process.arch)) throw new Error("Build on a Mac, on an x64 or arm64 PC, or on x64 or arm64 Linux.");
@@ -86,10 +86,10 @@ const config = {
   directories: { output }, asar: true, files: ["out/**/*", "resources/**/*", "package.json", "!**/node_modules/@napi-rs/**"],
   // coding-skills: Atlas's coding agent's coding skills, which a coding job on a Mac is given
   // (src/main/coding-jobs/skills.ts), the cloud computer's own folder rather than a copy.
-  // install.sh, or install.ps1 on Windows with its steps beside it (install-windows/): the
-  // installer a first launch runs to set Atlas up on this computer (src/main/self-hosting/index.ts),
-  // this same commit's, so the app never fetches a script; Windows's uninstaller runs it to remove
-  // the engine (windows-release.mjs).
+  // install.sh with its steps beside it (install-unix/), or install.ps1 on Windows with its own
+  // (install-windows/): the installer a first launch runs to set Atlas up on this computer
+  // (src/main/self-hosting/index.ts), this same commit's, so the app never fetches a script;
+  // Windows's uninstaller runs it to remove the engine (windows-release.mjs).
   // esoteria-apps.json: the IDs of Esoteria's desktop apps the installer keeps for the engine
   // (scripts/esoteria-apps.mjs), none in a build without them.
   extraResources: [

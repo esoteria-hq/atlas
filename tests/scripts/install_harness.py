@@ -1,30 +1,46 @@
 """The installer's test computer (tests/scripts/test_install*.py): scripts/install.sh run as
-`curl … | bash` runs it, the script on stdin. The code comes from a local repository; uv, the
-engine (`atlas`), launchctl, systemctl, curl, uname, unzip, sysctl and an installed Chrome are
-stand-ins on PATH that record how they were run. The host's own programs are on PATH too, but
-never its Chrome or Chromium. The computer's distribution is Debian's unless a test writes
-another into its os-release (`Computer.os_release`), and it is no container unless a test puts
-a container's mark in its `system_root`."""
+`curl … | bash` runs it, the script on stdin, its steps this checkout's (ATLAS_INSTALL_PARTS)
+unless a test serves them from a GitHub stand-in (`github`). The code comes from a local
+repository; uv, the engine (`atlas`), launchctl, systemctl, curl, uname, unzip, sysctl and an
+installed Chrome are stand-ins on PATH that record how they were run. The host's own programs are
+on PATH too, but never its Chrome or Chromium. The computer's distribution is Debian's unless a
+test writes another into its os-release (`Computer.os_release`), and it is no container unless a
+test puts a container's mark in its `system_root`."""
 
 import contextlib
+import datetime
+import ipaddress
 import os
 import random
 import re
 import shlex
+import shutil
 import signal
 import socket
+import ssl
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from collections.abc import Generator
 from dataclasses import dataclass
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.x509.oid import NameOID
 
 from tests.waits import HANG_GUARD
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "install.sh"
-# The keys the installer checks a Linux feed's signature against, a copy of the key file.
+# Its steps, which a piped install.sh reads where ATLAS_INSTALL_PARTS says.
+PARTS = SCRIPT.parent / "install-unix"
+# The keys the installer checks a Linux feed's signature against, a copy of the key file, in its
+# step for the app.
+KEYS_PART = PARTS / "app.sh"
 EMBEDDED_KEYS = re.compile(r"^LINUX_UPDATE_KEYS='([^']*)'$", re.M)
 MAC_LABEL = "ai.esoteria.atlas.engine"
 KEYCHAIN_SERVICE = "ai.esoteria.atlas"
@@ -145,7 +161,7 @@ exit 0
 host_curl="$(dirname "$FAKES")/host-tools/curl"
 for arg in "$@"; do
   for real in ${REAL_PORTS:-}; do
-    case "$arg" in http://127.0.0.1:"$real"/*) exec "$host_curl" "$@" ;; esac
+    case "$arg" in http*://127.0.0.1:"$real"/*) exec "$host_curl" "$@" ;; esac
   done
 done
 while [ $# -gt 0 ]; do
@@ -169,8 +185,8 @@ case "${url:-}" in
     [ -n "${authorized:-}" ] && printf 200 || printf 401
     exit 0 ;;
 esac
-# The Linux app's feed, its signature and AppImage are LINUX_FEED, LINUX_FEED_SIG and LINUX_APP
-# when a test gives them; else nothing is there (curl -f's 22).
+# The Linux app's feed, its signature and AppImage are LINUX_FEED, LINUX_FEED_SIG and LINUX_APP,
+# and uv's release UV_RELEASE, when a test gives them; else nothing is there (curl -f's 22).
 if [ "${out:-/dev/null}" != /dev/null ]; then
   echo "download $url" >> "$LOG"
   case "$url" in
@@ -178,6 +194,7 @@ if [ "${out:-/dev/null}" != /dev/null ]; then
     */latest-linux*.yml.sig)
       [ -n "${LINUX_FEED_SIG:-}" ] && cp "$LINUX_FEED_SIG" "$out" && exit 0; exit 22 ;;
     *.AppImage) [ -n "${LINUX_APP:-}" ] && cp "$LINUX_APP" "$out" && exit 0; exit 22 ;;
+    */astral-sh/uv/*) [ -n "${UV_RELEASE:-}" ] && cp "$UV_RELEASE" "$out" && exit 0 ;;
   esac
   echo "not chrome" > "$out"
   exit 0
@@ -252,11 +269,15 @@ class Computer:
     update_keys: str | None = None
 
     @property
-    def script(self) -> str:
-        script = SCRIPT.read_text()
+    def parts(self) -> Path:
+        """The installer's steps: this checkout's, or a copy carrying the test's keys."""
         if self.update_keys is None:
-            return script
-        return EMBEDDED_KEYS.sub(lambda _: f"LINUX_UPDATE_KEYS='{self.update_keys}'", script)
+            return PARTS
+        copy = self.home.parent / "install-unix"
+        shutil.copytree(PARTS, copy, dirs_exist_ok=True)
+        keys = f"LINUX_UPDATE_KEYS='{self.update_keys}'"
+        (copy / KEYS_PART.name).write_text(EMBEDDED_KEYS.sub(lambda _: keys, KEYS_PART.read_text()))
+        return copy
 
     @property
     def atlas_home(self) -> Path:
@@ -355,11 +376,18 @@ class Computer:
         return printed.stdout.split("= ")[1].strip() if printed.returncode == 0 else None
 
     def install(self, *flags: str, path: str | None = None) -> subprocess.CompletedProcess[str]:
-        env = self.env if path is None else {**self.env, "PATH": path}
+        env = {"ATLAS_INSTALL_PARTS": str(self.parts)}
+        if path is not None:
+            env["PATH"] = path
+        return self.pipe(SCRIPT.read_text(), *flags, **env)
+
+    def pipe(self, script: str, *flags: str, **env: str) -> subprocess.CompletedProcess[str]:
+        """`script` piped into bash, as `curl … | bash -s -- <flags>` runs it, with `env` added to
+        the computer's."""
         return subprocess.run(
             ["bash", "-s", "--", *flags],
-            input=self.script,
-            env=env,
+            input=script,
+            env={**self.env, **env},
             capture_output=True,
             text=True,
             timeout=HANG_GUARD,
@@ -374,7 +402,7 @@ class Computer:
         each = [f"bash -s -- {shlex.join(flags)} < {shlex.quote(str(SCRIPT))}" for flags in runs]
         return subprocess.run(
             [sys.executable, "-c", NEVER_REAPS, "sh", "-c", " && ".join(each)],
-            env=self.env,
+            env={**self.env, "ATLAS_INSTALL_PARTS": str(self.parts)},
             capture_output=True,
             text=True,
             timeout=HANG_GUARD,
@@ -572,3 +600,126 @@ def another_program(kind: str, listens_once: Path | None = None) -> Generator[in
         with contextlib.suppress(OSError):
             socket.create_connection(("127.0.0.1", port), timeout=HANG_GUARD).close()
         held.close()
+
+
+# install.sh's GitHub addresses, which the stand-in's replace in the copies it serves.
+GITHUB_REPOSITORY = "https://github.com/esoteria-hq/atlas"
+GITHUB_FILES = "https://raw.githubusercontent.com/esoteria-hq/atlas"
+
+
+@dataclass
+class GitHub:
+    """GitHub as a piped install.sh reaches it, served here over https: `refs` as main's info/refs
+    reply, and this checkout's install.sh and steps at `commit`. `piped` is install.sh as GitHub
+    serves it by name, with the stand-in's addresses for GitHub's. `reach` is what the computer
+    needs to reach it: its port in REAL_PORTS, so the fake curl asks it with the host's curl, and
+    its certificate as curl's CURL_CA_BUNDLE. Every request's path is kept, in order, in
+    `requests`; `plain` is the same files over plain http, its requests in `plain_requests`."""
+
+    piped: str
+    requests: list[str]
+    address: str
+    port: int
+    reach: dict[str, str]
+    plain: str
+    plain_requests: list[str]
+
+
+def self_signed(folder: Path) -> tuple[Path, Path]:
+    """A certificate for 127.0.0.1 and its key, in `folder`."""
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "127.0.0.1")])
+    now = datetime.datetime.now(datetime.UTC)
+    certificate = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - datetime.timedelta(minutes=5))
+        .not_valid_after(now + datetime.timedelta(hours=1))
+        .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+        .add_extension(
+            x509.SubjectAlternativeName([x509.IPAddress(ipaddress.ip_address("127.0.0.1"))]),
+            critical=False,
+        )
+        .sign(key, hashes.SHA256())
+    )
+    cert_file, key_file = folder / "github.pem", folder / "github.key"
+    cert_file.write_bytes(certificate.public_bytes(serialization.Encoding.PEM))
+    key_file.write_bytes(
+        key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        )
+    )
+    return cert_file, key_file
+
+
+@contextlib.contextmanager
+def github(
+    refs: bytes, commit: str, missing: tuple[str, ...] = (), to_plain: tuple[str, ...] = ()
+) -> Generator[GitHub]:
+    """GitHub's stand-in, with the files `missing` names (`install.sh`, or `<step>.sh`) not found
+    at `commit`, and the paths `to_plain` names redirected to the same path over plain http."""
+    files: dict[str, bytes] = {}
+    # Each path `to_plain` names, and the plain http address it redirects to.
+    redirects: dict[str, str] = {}
+
+    def answers(requests: list[str], secure: bool) -> type[BaseHTTPRequestHandler]:
+        class Answers(BaseHTTPRequestHandler):
+            def do_GET(self) -> None:
+                requests.append(self.path)
+                moved = redirects.get(self.path) if secure else None
+                if moved is not None:
+                    self.send_response(302)
+                    self.send_header("Location", moved)
+                    self.end_headers()
+                    return
+                body = files.get(self.path)
+                self.send_response(200 if body is not None else 404)
+                self.end_headers()
+                self.wfile.write(body or b"Not Found")
+
+            def log_message(self, format: str, *args: object) -> None:
+                pass
+
+        return Answers
+
+    held = Path(tempfile.mkdtemp(prefix="atlas-github-"))
+    cert_file, key_file = self_signed(held)
+    requests: list[str] = []
+    plain_requests: list[str] = []
+    server = ThreadingHTTPServer(("127.0.0.1", 0), answers(requests, secure=True))
+    tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    tls.minimum_version = ssl.TLSVersion.TLSv1_2
+    tls.load_cert_chain(cert_file, key_file)
+    server.socket = tls.wrap_socket(server.socket, server_side=True)
+    plain_server = ThreadingHTTPServer(("127.0.0.1", 0), answers(plain_requests, secure=False))
+    port = server.server_address[1]
+    address = f"https://127.0.0.1:{port}"
+    script = (
+        SCRIPT.read_text()
+        .replace(GITHUB_REPOSITORY, f"{address}/repository")
+        .replace(GITHUB_FILES, f"{address}/files")
+    )
+    reach = {"REAL_PORTS": str(port), "CURL_CA_BUNDLE": str(cert_file)}
+    plain = f"http://127.0.0.1:{plain_server.server_address[1]}"
+    seen = GitHub(script, requests, address, port, reach, plain, plain_requests)
+    redirects.update({path: f"{plain}{path}" for path in to_plain})
+    at = f"/files/{commit}/scripts"
+    files["/repository.git/info/refs?service=git-upload-pack"] = refs
+    files[f"{at}/install.sh"] = script.encode()
+    for part in PARTS.glob("*.sh"):
+        files[f"{at}/install-unix/{part.name}"] = part.read_bytes()
+    for name in missing:
+        del files[f"{at}/install.sh" if name == "install.sh" else f"{at}/install-unix/{name}"]
+    for serving in (server, plain_server):
+        threading.Thread(target=serving.serve_forever, daemon=True).start()
+    try:
+        yield seen
+    finally:
+        server.shutdown()
+        plain_server.shutdown()
+        shutil.rmtree(held, ignore_errors=True)
