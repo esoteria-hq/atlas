@@ -88,6 +88,26 @@ it("Needs you says it may be out of date once the set-aside cards' reads keep fa
   await eventually(() => expect(stale()).not.toBeInTheDocument());
 });
 
+it("the rail's chats say they may be out of date once their marks' reads keep failing", async () => {
+  const engine = new FakeEngine();
+  engine.seed("acme", [["rep", "How is Acme doing?"]], "Acme");
+  await openMainWindow({ engine });
+  const rail = await screen.findByRole("navigation", { name: "Atlas" });
+  await within(rail).findByRole("button", { name: /^Acme/ });
+  await eventually(() => expect(engine.calls).toContain("session.marks"));
+  const back = failing(engine, "session.marks");
+  await pass(20_000);
+  expect(within(rail).queryByRole("status", { name: "Out of date" })).not.toBeInTheDocument();
+  await pass(15_000);
+  await eventually(() =>
+    expect(within(rail).getByRole("status", { name: "Out of date" })).toBeInTheDocument(),
+  );
+  expect(within(rail).getByRole("button", { name: /^Acme/ })).toBeInTheDocument();
+  back();
+  await pass(4_000);
+  await eventually(() => expect(note()).not.toBeInTheDocument());
+});
+
 it("a chat says it may be out of date once its job's reads keep failing", async () => {
   const engine = new FakeEngine();
   engine.seed(
