@@ -5,6 +5,7 @@ import { useStore } from "@nanostores/react";
 import { Fragment, type ReactNode, useRef, useState } from "react";
 import { useMeetings } from "../../api/meetings";
 import { pageRefOf, type RolodexPage, useRolodexPage } from "../../api/rolodex-pages";
+import { useRepZone } from "../../api/settings";
 import { useSources } from "../../api/sources";
 import { Icon } from "../../components/icon";
 import { AtlasLine, type LineAct, Page, Skeleton } from "../../components/page";
@@ -47,7 +48,6 @@ function Missing({ named }: { named: boolean }) {
   return (
     <Page
       title="Not in your Rolodex"
-      icon="people"
       measure="read"
       line={
         <AtlasLine
@@ -198,10 +198,13 @@ function PageHead({
   onOpen: (path: string) => void;
   children: ReactNode;
 }) {
+  const zone = useRepZone();
   const entry = page?.entry;
   const word = entry ? kindWord(entry) : null;
   const touch =
-    entry?.kind === "person" ? touchParts(entry, now, newestTouch(page?.sections ?? [])) : null;
+    entry?.kind === "person"
+      ? touchParts(entry, now, zone, newestTouch(page?.sections ?? []))
+      : null;
   const sub = [
     word ? (
       <span key="word" data-content="">
@@ -296,6 +299,7 @@ function PageLine({
   const background = useBackground();
   // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
   const now = new Date().getTime();
+  const zone = useRepZone();
   const page = read.data ?? null;
   const meeting = useMeetingWith(page, now);
   if (read.isError && !page) {
@@ -316,7 +320,7 @@ function PageLine({
   if (!page) return <AtlasLine text="Atlas is opening this page." />;
   const fixKey = { cue: `Fix ${short}'s page`, seen: "ask for a fix", run: onFix };
   const line = pageLine(
-    { page, short, reminder: remind.reminder, meeting, now },
+    { page, short, reminder: remind.reminder, meeting, now, zone },
     {
       cancelReminder: remind.cancelSet,
       doIt: (what) =>

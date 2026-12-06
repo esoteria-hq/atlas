@@ -25,6 +25,8 @@ export const computerWord = (): ComputerWord => computerWordOf(window.atlas.plat
 /** For a Mac app Windows has too (Commands): "this Mac" on a Mac, else "this computer". */
 export const thisMacOrComputer = (): string => (onMac() ? "this Mac" : "this computer");
 
+export const showInFolderWord = (): string => (onMac() ? "Show in Finder" : "Show in folder");
+
 /** What the engine's words call this computer (`atlas/files_computer.py`). */
 export type DeviceWord = "Mac" | "PC" | "computer";
 export const deviceWord = (): DeviceWord => (onWindows() ? "PC" : onLinux() ? "computer" : "Mac");

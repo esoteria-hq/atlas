@@ -190,7 +190,7 @@ function RunLine({
     run.cut || run.text.length > CUT_CHARS || run.text.split("\n").filter(Boolean).length > 2;
   const head = (
     <>
-      <RunMark state={review ? "waiting" : run.found ? "found" : "quiet"} book={run.book} />
+      <RunMark state={review ? "waiting" : run.found ? "found" : "quiet"} />
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="text-meta">
           <b className="font-medium text-ink">{run.at}</b>

@@ -3,7 +3,7 @@
 import pytest
 
 from atlas.store import saved_results
-from atlas.tools.saved import saved_path
+from atlas.store.saved_results import saved_path
 from atlas.tools.untrusted import FROM_OTHERS
 from tests.api.rpc import Rpc
 from tests.api.test_ws_web import ask

@@ -4,10 +4,9 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo, signIn } from "./open-main-window";
+import { wait } from "./open-session";
 
 afterEach(() => vi.useRealTimers());
-
-const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 it("New routine waits through a reconnect and reads the sentence once Atlas is back", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });

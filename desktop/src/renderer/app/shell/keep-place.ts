@@ -112,7 +112,8 @@ export function rowLeftDrawn(within: HTMLElement): boolean {
 
 const keyboardLed = () => document.documentElement.dataset.keyboard !== undefined;
 
-const FIND_MS = 2000;
+/** How long a page come back to looks for the row it was left on, as the row may draw late. */
+export const FIND_MS = 2000;
 
 export function useKeepPlace(
   main: RefObject<HTMLElement | null>,

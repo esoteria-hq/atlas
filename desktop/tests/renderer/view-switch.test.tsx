@@ -3,7 +3,6 @@ import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { McpAppCard, McpAppPage } from "../../src/contract/generated";
 import { answer, listedModes } from "../../src/renderer/app/cards/mcp-app-host";
-import { TEARDOWN_MS } from "../../src/renderer/app/views/view-keeper";
 import { $viewsOff, setViewsShown } from "../../src/renderer/store/views-off";
 import { FakeEngine } from "./fake-engine";
 import { engineDoes, openSessionPage } from "./open-session";
@@ -41,10 +40,9 @@ async function chatWith(cards: { server: string; page?: boolean }[]) {
   return opened;
 }
 
-afterEach(async () => {
+afterEach(() => {
   act(() => $viewsOff.set([]));
   cleanup();
-  await new Promise((done) => setTimeout(done, TEARDOWN_MS + 50));
   document.querySelectorAll("[data-view-parking]").forEach((each) => each.remove());
 });
 

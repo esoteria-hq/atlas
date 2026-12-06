@@ -60,8 +60,7 @@ export function Page({
   children,
 }: {
   title?: ReactNode;
-  icon?: IconName;
-  /** A page that is one person draws its own head in place of the icon and title. */
+  /** A page that is one person draws its own head in place of the title. */
   head?: ReactNode;
   /** The page draws its title itself, so the frame draws no head. */
   ownTitle?: boolean;
@@ -607,7 +606,6 @@ export function Empty({
   inline = false,
   children,
 }: {
-  icon?: IconName;
   title: ReactNode;
   inline?: boolean;
   /** The one key, when the user can cause what will appear here. */

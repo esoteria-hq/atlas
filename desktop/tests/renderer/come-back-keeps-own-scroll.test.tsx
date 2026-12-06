@@ -1,8 +1,10 @@
 // A page that scrolls main itself as it comes back keeps that scroll when its height changes after.
 import { act, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { FIND_MS } from "../../src/renderer/app/shell/keep-place";
 import type { MenuCommand } from "../../src/renderer/app/shell/use-menu-commands";
 import { openMainWindow, railTo } from "./open-main-window";
+import { wait } from "./open-session";
 
 function fakeMenu() {
   let listener: (cmd: MenuCommand) => void = () => undefined;
@@ -53,12 +55,11 @@ function layOut() {
   };
 }
 
-const frames = () => act(() => new Promise((resolve) => setTimeout(resolve, 100)));
-
 afterEach(() => vi.restoreAllMocks());
 
 describe("a page that sets its own scroll as it comes back (R3)", () => {
   it("Settings left scrolled, a rail key away, Back: its height growing after leaves it at its own scroll", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const { send, menu } = fakeMenu();
     const { user } = await openMainWindow({ bridge: { menu } });
     await railTo(user, "Settings");
@@ -71,11 +72,11 @@ describe("a page that sets its own scroll as it comes back (R3)", () => {
     );
     send("back");
     await screen.findByRole("heading", { level: 1, name: "Settings" });
-    await frames();
+    await wait(FIND_MS);
     const own = page.scroll();
     expect(own).toBe(0);
     page.grow();
-    await frames();
+    await wait(FIND_MS);
     expect(page.scroll()).toBe(own);
   });
 });

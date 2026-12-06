@@ -331,7 +331,7 @@ function checkRailHead() {
   const start = text.indexOf("function RailHead");
   const next = text.indexOf("\nfunction ", start + 1);
   const head = text.slice(start, next === -1 ? undefined : next);
-  if (!/<Lockup\b/.test(head) || !/<Knot\b/.test(head))
+  if (!/<Lockup\b/.test(head) || !/<AtlasMark\b/.test(head))
     fail(
       "rail",
       "renderer/app/shell/Rail.tsx",

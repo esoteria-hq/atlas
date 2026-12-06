@@ -7,9 +7,11 @@
 3. The skill the run loads, by the starter table (`work_areas.area_of_skill`).
 4. The business category of the app a card acts in, a hosted one's included, or the work stopped
    on until the user connects it again (`work_areas.CATEGORY_AREAS`); a campaign's work is Sales,
-   a money app's change or purchase Finance.
+   a money app's change or purchase Finance. A held call that names no app acts in its tool's
+   (a Notion edit: Operations).
 5. A card in mail, calendar or chat: the Rolodex relationship of the person it reaches
-   (`work_areas.RELATIONSHIP_AREAS`). Anyone else gives no area.
+   (`work_areas.RELATIONSHIP_AREAS`). Anyone else gives no area, and neither does a channel: a
+   Slack post to one reaches no person, so it takes its chat's area.
 
 The area is the chat's, kept once (`chat_areas.place`): a Subagent's work places the chat it
 works for. Rules 1 and 2 answer before the run starts, so nothing later moves them; between 3
@@ -23,7 +25,7 @@ none reads its chat's."""
 import sqlite3
 from typing import cast
 
-from atlas import apps, hosted_mcp_catalog, native_connectors, work_areas
+from atlas import apps, connector_action_words, hosted_mcp_catalog, native_connectors, work_areas
 from atlas.card_kinds import CardKind, facts
 from atlas.store import (
     card_recipients,
@@ -119,7 +121,7 @@ def card_area(database: sqlite3.Connection, card: Card) -> WorkArea | None:
 
 def _app_of(database: sqlite3.Connection, card: Card) -> str | None:
     """The id of the app `card` acts in: its connection's, else the one its kind or its payload
-    names; None when it names none."""
+    names, else, for a held call, its tool's namespace's; None when it names none."""
     row = database.execute(
         "SELECT provider FROM connections WHERE id = ?", (card.connection_id,)
     ).fetchone()
@@ -136,7 +138,10 @@ def _app_of(database: sqlite3.Connection, card: Card) -> str | None:
     named: object = (
         payload.get("crm") or called.get("app") or payload.get("provider") or payload.get("app")
     )
-    return _provider_named(str(named)) if named else None
+    if named:
+        return _provider_named(str(named))
+    tool = payload.get("tool")
+    return connector_action_words.namespace_of(tool) if isinstance(tool, str) else None
 
 
 def _hosted_category(database: sqlite3.Connection, connection_id: str | None) -> AppCategory | None:

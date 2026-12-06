@@ -1,10 +1,10 @@
 // Find a time by voice: its say phrases said over Atlas's window do what clicking them does.
 // A click sends at once, with no Undo
 // (docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md).
-import { act, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow, railTo, statuses } from "./open-main-window";
+import { openMainWindow, railTo, statuses, undoRunsOut } from "./open-main-window";
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -19,16 +19,14 @@ async function findATime(...guests: string[]) {
   await railTo(page.user, "Calendar");
   await page.user.click(await screen.findByRole("button", { name: "New meeting" }));
   const find = within(await screen.findByRole("region", { name: "Find a time" }));
+  // The fake clock moves in 20 ms steps, so a pause between keys would wait a step each.
+  const typist = page.user.setup({ delay: null });
   for (const guest of guests) {
-    await page.user.click(find.getByRole("textbox", { name: "Guests" }));
-    await page.user.paste(guest);
-    await page.user.keyboard("{Enter}");
+    await typist.type(find.getByRole("textbox", { name: "Guests" }), `${guest}{Enter}`);
   }
   await find.findByText(/Atlas's pick: /);
   return { ...page, engine, find };
 }
-
-const undoRunsOut = () => act(() => vi.advanceTimersByTimeAsync(5_100));
 
 const creates = (engine: FakeEngine) =>
   engine.requests.filter((request) => request.method === "calendar.create").map((r) => r.params);

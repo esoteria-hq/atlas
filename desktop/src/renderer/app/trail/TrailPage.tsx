@@ -92,7 +92,6 @@ export function TrailPage() {
   return (
     <Page
       title="What Atlas did"
-      icon="layers"
       measure="read"
       className="@container"
       line={
