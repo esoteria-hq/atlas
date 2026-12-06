@@ -172,7 +172,10 @@ def test_its_brief_says_a_checked_out_branch_holds_and_on_a_mac_and_linux_what_g
         _, _, on_linux = launched_always(client, rpc, fake_openai, computer, IN_BILLING)
 
     held = "A branch the user or another job has checked out can't move."
-    cannot = "Deleting a branch or tag, git pack-refs and git gc fail"
+    cannot = (
+        "The project's packed refs can't be rewritten here: deleting a branch or tag can fail,"
+        " git pack-refs fails and git gc packs no refs."
+    )
     for brief in (on_a_mac["brief"], on_linux["brief"]):
         assert held in brief and cannot in brief
         assert "any git command works" not in brief and "gc)" not in brief

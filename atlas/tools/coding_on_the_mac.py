@@ -133,8 +133,9 @@ _IN_THE_PROJECT = (
     + _HOW_IT_GOES
     + " The project's git data is shared with the user's own checkout: git works here as anywhere"
     " (stash, tag, other branches, rebase), and the branches, tags and stashes you see are the"
-    " user's too. A branch the user or another job has checked out can't move. Deleting a branch"
-    " or tag, git pack-refs and git gc fail: the project's packed refs can't be rewritten here."
+    " user's too. A branch the user or another job has checked out can't move. The project's"
+    " packed refs can't be rewritten here: deleting a branch or tag can fail, git pack-refs fails"
+    " and git gc packs no refs."
     " The project's own settings, hooks and info/ stay the user's, so git remote add fails and git"
     " branch -m renames the branch but reports an error; git checkout -b makes a new branch"
     " cleanly.{linux}"
