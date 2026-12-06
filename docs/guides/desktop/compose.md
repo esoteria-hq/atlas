@@ -163,7 +163,7 @@ thinking while the words are read and the window captured (the working view's `g
 while the run goes and while its answer or questions stand. It is the one orb engine at 20px on the
 capsule's void (`orb/CapsuleOrb.tsx`, ground `ink`), each capsule state the engine state of its name.
 `stage.ts` follows a press: up (unfurling for its first 170 ms), closing (the sheet files down into
-the capsule, then the capsule furls, its orb becomes the Atlas mark (the dock icon's orb, `mark-small-ink.svg`) and folds; `exit.css`), and
+the capsule, then the capsule furls, narrowing to the orb's bead, which folds; `exit.css`), and
 parked, where the capsule stays drawn at opacity 0 (on Linux the window hides instead, as a
 desktop with no compositor draws a transparent window black) and the orb holds its frame; a view mid-exit
 drops the exit. The wave breathes down until the `Microphone` says the mic is live (`onLive`). The

@@ -113,10 +113,10 @@ function menu() {
 }
 
 // Live 2026-10-22 the menu bar had no Atlas at all: 0.1.2 shipped without the icon's file.
-it("on a Mac draws the orb from the shipped resources as a template, and only an icon that failed shows the name", () => {
+it("on a Mac draws the logo's tile from the shipped resources in its own colours, and only an icon that failed shows the name", () => {
   menu();
   expect(native.iconPath).toMatch(/resources[\\/]trayIcon\.png$/);
-  expect(native.template).toBe(true);
+  expect(native.template).toBe(false);
   expect(native.title).toBe("");
   for (const file of ["trayIcon.png", "trayIcon@2x.png"])
     expect(existsSync(join(__dirname, "..", "..", "resources", file))).toBe(true);

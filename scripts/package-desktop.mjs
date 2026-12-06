@@ -103,7 +103,7 @@ const config = {
   publish: smoke ? null : { provider: "generic", url: `${base.replace(/\/$/, "")}/stable/${platform}/${arch}/` },
   mac: {
     target: smoke ? ["dir"] : ["dmg", "zip"], category: "public.app-category.productivity",
-    // The orb's logo frame on the ink tile, drawn by scripts/make-app-icon.mjs.
+    // The logo's tile, made by scripts/make_app_icon.py.
     icon: "build/icon.icns",
     // A smoke build is signed ad hoc ("-"): macOS ties a permission switch to a signature, so one
     // not signed at all shows its switch on in System Settings and never gets the permission. No

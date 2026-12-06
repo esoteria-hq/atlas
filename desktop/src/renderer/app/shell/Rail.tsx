@@ -367,12 +367,12 @@ function RailHead({
           <button
             type="button"
             aria-label="Atlas home"
-            // Folded, the key is the round mark alone, so its ring is round.
-            className={cn("no-drag flex min-w-0 items-center", folded && "rounded-full")}
+            // Folded, the key is the tile alone, so its ring takes the tile's corners.
+            className={cn("no-drag flex min-w-0 items-center", folded && "rounded-[4px]")}
             onClick={() => navigator.go("home")}
           >
-            {/* Folded, the mark alone; open, the lockup at 40 px tall on Mac and elsewhere, so its
-                "by esoteria" reads at the app's own 12 px text (A-R20). Only sized, never redrawn. */}
+            {/* Folded, the mark alone; open, the lockup at 40 px tall (A-R20). Only sized, never
+                redrawn. */}
             {folded ? <Knot size={20} /> : <Lockup size={RAIL_LOCKUP} />}
           </button>
           {fold.menu ? (
