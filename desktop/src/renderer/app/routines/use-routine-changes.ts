@@ -17,6 +17,7 @@ import {
   type RunAnswer,
   SUGGESTIONS_KEY,
   TEMPLATES_KEY,
+  UPCOMING_KEY,
 } from "../../api/routines";
 import { SETTINGS_KEY } from "../../api/settings";
 import { type AtlasSources, useSources } from "../../api/sources";
@@ -46,6 +47,7 @@ function useReread() {
       queries.invalidateQueries({ queryKey: ROUTINES_KEY }),
       queries.invalidateQueries({ queryKey: SUGGESTIONS_KEY }),
       queries.invalidateQueries({ queryKey: TEMPLATES_KEY }),
+      queries.invalidateQueries({ queryKey: UPCOMING_KEY }),
       queries.invalidateQueries({ queryKey: SETTINGS_KEY }),
     ]);
   };

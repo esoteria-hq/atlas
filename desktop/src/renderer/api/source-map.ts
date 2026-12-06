@@ -123,6 +123,7 @@ export interface GroupReads {
     | "saveRoutine"
     | "routineSuggestions"
     | "routineTemplates"
+    | "upcomingRuns"
     | "addSuggestion"
     | "dismissSuggestion"
     | "restoreSuggestion";

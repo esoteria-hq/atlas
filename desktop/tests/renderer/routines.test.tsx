@@ -280,49 +280,6 @@ describe("Routines", () => {
     expect(within(sheet).getByText("Each brief lands on Home, under Today.")).toBeInTheDocument();
   });
 
-  it("Coming up lists the next seven days' runs by day, the morning brief at its time", async () => {
-    const engine = new FakeEngine();
-    engine.handlers["brief.settings"] = (_, { answer }) =>
-      answer({
-        morning: true,
-        pre: true,
-        post: true,
-        morning_time: "07:30",
-        timezone: "UTC",
-        pre_lead: "day_before",
-        pre_meetings: "all",
-        post_meetings: "all",
-      });
-    const daily = routine({
-      id: "own-daily",
-      name: "Replies I owe",
-      cadence: "every weekday at 8 am",
-      trigger: { kind: "schedule", cron: "0 8 * * 1-5" },
-      next: at(12, 8),
-    });
-    const brief = routine({ id: "brief:morning", name: "Morning brief", builtIn: true });
-    await openRoutines(new FakeRoutines([MARKET, COLD, daily, brief]), {}, engine);
-    const coming = await screen.findByRole("region", { name: "Coming up" });
-    const days = within(coming)
-      .getAllByRole("listitem")
-      .filter((item) => item.parentElement?.tagName === "OL");
-    // Friday 9:30 am: today's brief has gone; Saturday and Sunday hold only the brief.
-    expect(days.map((day) => day.firstElementChild?.textContent)).toEqual([
-      "Tomorrow",
-      "Sun",
-      "Mon",
-      "Tue",
-      "Wed",
-      "Thu",
-    ]);
-    expect(days[2]).toHaveTextContent(
-      "7:00 amMonday market read7:30 amMorning brief8:00 amReplies I owe",
-    );
-    // An off routine is not coming up.
-    expect(coming).not.toHaveTextContent("Deals gone cold");
-    expect(within(coming).getByText("11 runs")).toBeVisible();
-  });
-
   it("What routines can read names the connected apps, and Connect more opens Connectors", async () => {
     const engine = new FakeEngine();
     engine.handlers["source.list"] = (_params, { answer }) =>

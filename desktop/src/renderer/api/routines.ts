@@ -160,6 +160,28 @@ export interface RoutineTemplate {
   suggestion: RoutineSuggestion | null;
 }
 
+/** One run to come: whose (a pre-meeting brief by its meeting), and when (ISO). */
+export interface UpcomingRun {
+  key: string;
+  name: string;
+  at: string;
+}
+
+/** What runs in the user's next days, as Atlas lists them: the user's routines, each morning
+ * brief and each pre-meeting brief, under the user's day ("2026-10-12"). */
+export interface Upcoming {
+  days: {
+    date: string;
+    runs: UpcomingRun[];
+    /** The routines that run more often that day than its runs list, by name. */
+    more?: string[];
+  }[];
+  /** Pre-meeting briefs are on and Atlas couldn't read the calendar, so none are listed. */
+  calendarUnread: boolean;
+  /** The first run of the user's own routines. */
+  next: { name: string; at: string } | null;
+}
+
 /** A suggestion as the user changed it first in New routine: what Add saves in its place. */
 export interface SuggestionChanges {
   name: string;
@@ -226,6 +248,9 @@ export const ENDED_WORDS: Record<RoutineEnd, { word: string; line: string }> = {
 export const ROUTINES_KEY = ["routines"] as const;
 export const SUGGESTIONS_KEY = ["routine-suggestions"] as const;
 export const TEMPLATES_KEY = ["routine-templates"] as const;
+export const UPCOMING_KEY = ["routine-upcoming"] as const;
+/** How far ahead Coming up looks. */
+const UPCOMING_DAYS = 7;
 
 /** Whether a run is queued or going, so the page looks for it to land: live 2026-11-03 a Run
  * now's row read "queued" until the user left the page and came back. */
@@ -294,6 +319,19 @@ export const routineSuggestionsQuery = (sources: Pick<AtlasSources, "routineSugg
     queryKey: SUGGESTIONS_KEY,
     queryFn: () => sources.routineSuggestions(),
     ...kept,
+  });
+
+/** What runs in the next seven days, read again when the routines change; null from an Atlas that
+ * lists none. */
+export function useUpcoming() {
+  return useQuery(upcomingQuery(useSources()));
+}
+
+export const upcomingQuery = (sources: Pick<AtlasSources, "upcomingRuns">) =>
+  queryOptions({
+    queryKey: UPCOMING_KEY,
+    queryFn: async () => (await sources.upcomingRuns?.(UPCOMING_DAYS)) ?? null,
+    ...followed("routines", RECHECK_MS),
   });
 
 /** The templates Atlas lists; none from an Atlas that lists none. */

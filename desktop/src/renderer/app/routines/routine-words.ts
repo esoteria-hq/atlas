@@ -357,16 +357,20 @@ const counted = (n: number) => COUNTS[n] ?? String(n);
 const routinesWord = (n: number) => (n === 1 ? "routine" : "routines");
 
 /** The page's first line, before what the month put in play: how many of the user's routines run
- * and which runs next; with none of theirs, Atlas's own that are on and what it suggests. */
+ * and which runs next (the first of theirs Atlas lists to come, `next`; until that list is read,
+ * the soonest next run of those on and not stuck, which is where Atlas's list starts); with none
+ * of theirs, Atlas's own that are on and what it suggests. */
 export function summarySaid({
   mine,
   ownOn,
   suggested,
+  next,
   now,
 }: {
   mine: readonly Routine[];
   ownOn: number;
   suggested: number;
+  next?: { name: string; at: string } | null;
   now: Date;
 }): string {
   if (mine.length === 0) {
@@ -380,10 +384,10 @@ export function summarySaid({
   const soonest = on
     .filter((r) => r.next && !r.stuck)
     .sort((a, b) => (a.next ?? "").localeCompare(b.next ?? ""))[0];
+  const first =
+    next === undefined ? (soonest?.next ? { name: soonest.name, at: soonest.next } : null) : next;
   const running = on.length ? `${on.length} of your routines running` : "None of your routines on";
-  return soonest?.next
-    ? `${running} · next is ${soonest.name}, ${nextWhen(soonest.next, now)}`
-    : running;
+  return first ? `${running} · next is ${first.name}, ${nextWhen(first.at, now)}` : running;
 }
 
 /** A day of Coming up: "Today", "Tomorrow", else its weekday ("Mon"). */
