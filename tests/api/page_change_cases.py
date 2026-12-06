@@ -7,7 +7,8 @@ import asyncio
 import sqlite3
 import threading
 import time
-from collections.abc import Awaitable, Callable
+from collections import Counter
+from collections.abc import Awaitable, Callable, Sequence
 from contextlib import closing
 from datetime import timedelta
 from typing import Any
@@ -17,6 +18,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from atlas.api import executions, page_changes
+from atlas.api.contracts.page_changes import ChangedPage
 from atlas.store import execution_attention, model_holds
 from atlas.store.db import connect, open_database, transaction
 from atlas.store.rolodex_pages import Change
@@ -31,7 +33,56 @@ from tests.waits import HANG_GUARD, quiet_for, until
 
 @pytest.fixture
 def app_options() -> dict[str, Any]:
+    return _page_change_options()
+
+
+def _page_change_options() -> dict[str, Any]:
     return {"run_briefs": False, "own_work": {"page_changes"}}
+
+
+class PageLooks:
+    """Successful looks per page, including a look that could use its previous read."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        self._lock = threading.Lock()
+        self._started: Counter[ChangedPage] = Counter()
+        self._completed: Counter[ChangedPage] = Counter()
+        look = page_changes.PageChanges._look  # pyright: ignore[reportPrivateUsage] - observe the actual page loop
+
+        async def counted(
+            changes: page_changes.PageChanges,
+            due: Sequence[page_changes._Watched],  # pyright: ignore[reportPrivateUsage] - the page loop's actual input
+        ) -> None:
+            pages: list[ChangedPage] = [watched.page for watched in due]
+            with self._lock:
+                self._started.update(pages)
+            await look(changes, due)
+            with self._lock:
+                self._completed.update(pages)
+
+        monkeypatch.setattr(page_changes.PageChanges, "_look", counted)
+
+    def wait(self, page: ChangedPage) -> None:
+        """Wait for three successful looks that began after this call."""
+        with self._lock:
+            target = self._started[page] + 3
+
+        def looked() -> bool:
+            with self._lock:
+                return self._completed[page] >= target
+
+        until(looked)
+
+
+@pytest.fixture
+def page_looks(monkeypatch: pytest.MonkeyPatch) -> PageLooks:
+    monkeypatch.setattr(page_changes, "LOOK_EVERY", 0.05)
+    return PageLooks(monkeypatch)
+
+
+@pytest.fixture(name="app_options")
+def observed_app_options(page_looks: PageLooks) -> dict[str, Any]:
+    return _page_change_options()
 
 
 def heard_since(rpc: Rpc, kind: str) -> Callable[[], bool]:
