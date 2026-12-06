@@ -122,7 +122,9 @@ def _builtin(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
         from atlas.proactive import run_metrics
         from atlas.proactive.worker import SystemClock, Worker
         from atlas.store import db
+        from atlas.vault_key_needed import refuse_without_vault_key
 
+        refuse_without_vault_key()
         prime_credentials()
         log_lines.configure(profile=config.profile_name())
         faulthandler.enable()

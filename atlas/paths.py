@@ -183,6 +183,13 @@ def credentials_dir() -> Path:
     return atlas_home() / "credentials"
 
 
+def engine_cant_start() -> Path:
+    """engine-cant-start.txt: why the engine last stopped as it started, for the app on this
+    computer to show while it can't reach it; gone once an engine starts
+    (`vault_key_needed`). The Mac launch agent's shell writes it too (scripts/install.sh)."""
+    return atlas_home() / "engine-cant-start.txt"
+
+
 def sign_in_registration(provider: str, at: str | None = None) -> Path:
     """credentials/<provider>-registration.json: the OAuth clients this profile registered for
     itself with a provider that takes no client of Esoteria's (Apollo), one per return address;

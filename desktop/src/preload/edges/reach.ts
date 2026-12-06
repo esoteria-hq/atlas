@@ -13,6 +13,9 @@ declare module "../bridge" {
       now(): Promise<Reach>;
       onChange(listener: (reach: Reach) => void): () => void;
       report(state: ConnectionState): void;
+      /** Why Atlas on this computer stopped as it started, in the words it left; null when it
+       * left none or runs elsewhere (main/engine-cant-start.ts). */
+      cantStart(): Promise<string | null>;
     };
   }
 }
@@ -21,4 +24,5 @@ export const reachEdge = edge("reach", {
   now: invoke("atlas:reach"),
   onChange: event("atlas:reach-changed"),
   report: send("atlas:reach-report", 1),
+  cantStart: invoke("atlas:engine-cant-start"),
 });

@@ -3,6 +3,7 @@
 import type { WebContents } from "electron";
 import { isConnectionState } from "../shared/chat-socket";
 import { answer } from "./answer";
+import { engineCantStart } from "./engine-cant-start";
 import { reachEdge } from "../preload/edges/reach";
 import type { SignInState } from "./sign-in";
 import { fromMainWindow, sendToMainWindow } from "./windows";
@@ -10,6 +11,7 @@ import { fromMainWindow, sendToMainWindow } from "./windows";
 export function followWindowSocket(signIn: SignInState): void {
   answer(reachEdge, {
     now: () => signIn.reach,
+    cantStart: engineCantStart,
   });
   signIn.onReach((reach) => sendToMainWindow(reachEdge.part.onChange, reach));
   // A page that goes (closed or crashed) takes its socket with it; one reloaded reports afresh.

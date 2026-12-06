@@ -1,7 +1,8 @@
-// The banners every page shows while Atlas is out of reach, back, or its renewal's payment failed.
+// The banners every page shows while Atlas is out of reach (with why, when Atlas on this computer
+// didn't start), back, or its renewal's payment failed.
 // Ported from old Atlas apps/desktop/src/renderer/paper/shell/Shell.tsx and health-line.tsx.
 import { useStore } from "@nanostores/react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef } from "react";
 import { useEngine } from "../../api/engine-context";
 import { forgetPageCopy } from "../../api/page-copy";
@@ -21,9 +22,32 @@ import { isPlanVerdict } from "../../../shared/sign-in-verdict";
 export function Banners() {
   return (
     <>
+      <CantStartLine />
       <PaymentLine />
       {onTheWeb() && <MacAppLine />}
     </>
+  );
+}
+
+/** Atlas on this computer stopped as it started and left why (an engine without its profile's
+ * Vault key, main/engine-cant-start.ts): its words, over every page, while Atlas can't be reached,
+ * since they say what fixes it and Reconnecting doesn't. Asked again as the reach moves, so an
+ * engine that stopped after a drop says why by the time Atlas is offline, and never kept for a
+ * later drop. */
+function CantStartLine() {
+  const reach = useStore(useReach().$reach);
+  const out = reach === "checking" || reach === "reconnecting" || reach === "offline";
+  const said = useQuery({
+    queryKey: ["engine-cant-start", reach],
+    queryFn: () => window.atlas.reach.cantStart().catch(() => null),
+    enabled: out,
+    gcTime: 0,
+  }).data;
+  if (!out || !said) return null;
+  return (
+    <Banner name="Atlas didn't start" icon="alert">
+      {said}
+    </Banner>
   );
 }
 

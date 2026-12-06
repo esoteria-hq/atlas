@@ -283,6 +283,18 @@ def check_sealing() -> None:
     _sealing_key()
 
 
+def holds_sealed() -> bool:
+    """Whether the credentials folder holds a sealed file, which only the Vault key opens. Only
+    reads; a file that can't be read or isn't JSON counts as none."""
+    for path in paths.credentials_dir().glob("*.json"):
+        try:
+            if _is_sealed(json.loads(path.read_text())):
+                return True
+        except (OSError, ValueError):
+            continue
+    return False
+
+
 def _opens_if_sealed(path: Path) -> None:
     try:
         stored: object = json.loads(path.read_text())
