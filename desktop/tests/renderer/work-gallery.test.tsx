@@ -3,7 +3,7 @@
 // work-starts-read); a starter whose skill is absent is nowhere; no skill's name reaches the DOM or
 // a name; one list, a row a start, in the page's right column; over 24 starters the `Find` field,
 // the first 12 and `All N`.
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
@@ -12,7 +12,8 @@ import { StartGallery } from "../../src/renderer/app/work/StartGallery";
 import { lastUsedAt, orderStarters, skillOfDoc } from "../../src/renderer/app/work/starter-order";
 import { createNavigator, NavigatorContext } from "../../src/renderer/store/nav";
 import { engineSkill } from "./fake-skills";
-import { engineWith, open } from "./work-fixtures";
+import { must } from "./board-fixtures";
+import { card, engineWith, open } from "./work-fixtures";
 
 const main = () => screen.getByRole("main");
 const grid = () => within(main()).getByRole("list", { name: "What Atlas does here" });
@@ -123,6 +124,27 @@ describe("on the page", () => {
     expect(
       within(grid()).getAllByRole("button")[0]?.querySelector("[aria-label='Pinned']"),
     ).not.toBeNull();
+  });
+
+  it("keeps its kind and its place in the page as day one ends", async () => {
+    const engine = engineWith();
+    const { user } = await open(engine, "Sales");
+    const tabs = await within(main()).findByRole("tablist", { name: "Which starts to show" });
+    await user.click(within(tabs).getByRole("tab", { name: "Calls" }));
+    const gallery = must(main().querySelector("[data-start-gallery]"));
+    expect(main().querySelector("[data-area-side]")).toBeNull();
+
+    const waiting = card("waiting", { area: "sales", proposed_at: Date.now() / 1000 });
+    await act(async () =>
+      engine.publish(waiting.session_id, "approval.request", { card: waiting }),
+    );
+
+    await within(main()).findByRole("region", { name: /^Needs you/ });
+    expect(must(main().querySelector("[data-area-side]")).contains(gallery)).toBe(true);
+    expect(within(main()).getByRole("tab", { name: "Calls" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
   });
 
   it("names no skill anywhere: not in the DOM, not in any accessible name", async () => {
