@@ -49,6 +49,16 @@ describe("⌘K and the areas", () => {
     );
   });
 
+  it("tells Atlas a starter's chat is its area's once the rest of the sentence is sent", async () => {
+    const engine = engineWithSkills();
+    const { user } = await search(engine, "battlecard");
+    await user.click(await within(results()).findByRole("option", { name: /A battlecard/ }));
+    await user.type(await screen.findByRole("textbox", { name: "Message Atlas" }), "Globex{Enter}");
+    await waitFor(() => expect(engine.calls).toContain("prompt.submit"));
+    const created = engine.requests.find(({ method }) => method === "session.create");
+    expect(created?.params).toMatchObject({ area: "sales", starter: "competitor-battlecard" });
+  });
+
   it("lists at most five starters", () => {
     const rows: PaletteRow[] = Array.from({ length: 8 }, (_, i) => ({
       key: `starter:${i}`,

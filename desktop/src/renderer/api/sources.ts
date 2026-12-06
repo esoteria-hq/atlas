@@ -206,7 +206,10 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
   /** This month's Grow and Save totals and answers (api/worth.ts `Tally`, the engine's
    * `worth.tally`); absent where nothing totals them, which hides the month line. */
   tally?: () => Promise<Tally>;
-  financial?: () => Promise<import("../../contract/generated").FinancialSummary>;
+  /** The month's money (`financial.summary`); with an area, only that work area's. */
+  financial?: (
+    area?: import("./financial").WorkArea,
+  ) => Promise<import("../../contract/generated").FinancialSummary>;
   /** The rep's routines and the built-in ones, with this week's runs. */
   routines(): Promise<RoutinesRead>;
   /** What one run said, whole, as its row says it once open: a run whose listed words are only
@@ -235,6 +238,17 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
   /** Atlas won't suggest it again for 30 days; `restoreSuggestion` is its Undo. */
   dismissSuggestion(id: string): Promise<void>;
   restoreSuggestion(id: string): Promise<void>;
+  /** A work area's starts (`can.list`), with what is pinned and when each came and was used. */
+  starts(
+    area: import("./financial").WorkArea,
+  ): Promise<import("../../contract/generated").CanListResult>;
+  /** Pins a start on its area's page, or unpins it; the area's starts as they now read. A fifth
+   * pin is refused. */
+  pinStart(
+    area: import("./financial").WorkArea,
+    id: string,
+    pinned: boolean,
+  ): Promise<import("../../contract/generated").CanListResult>;
   /** What Atlas keeps in mind: About you, and what it remembers. */
   memoryOverview(): Promise<MemoryOverview>;
   /** Changes a memory wherever Atlas keeps it; a refusal rejects with a `MemoryRefusal`. */

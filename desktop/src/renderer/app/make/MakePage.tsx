@@ -371,6 +371,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
           changing={!!changing}
           onClose={() => close()}
           onDeleted={deleted}
+          onAsk={() => field.current?.focus()}
           canvas={
             shownFile && (
               <PieceCanvas

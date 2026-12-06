@@ -2,7 +2,12 @@
 import { useEffect } from "react";
 import { useEngine } from "./engine-context";
 import { type Query, queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { FinancialFigure, FinancialSummary, FinancialView } from "../../contract/generated";
+import type {
+  FinancialFigure,
+  FinancialSummary,
+  FinancialSummaryParams,
+  FinancialView,
+} from "../../contract/generated";
 import { followed, unfollowed } from "./followed-pages";
 import { type AtlasSources, useSources } from "./sources";
 import { byCurrency, figureList, preciseMoney } from "../../shared/money";
@@ -32,6 +37,23 @@ export function useFinancial() {
 
 /** Home's money line and What Atlas did's doors (`financial.summary`). */
 export const FINANCIAL_KEY = ["financial"] as const;
+
+/** A work area, as `financial.summary` takes it. */
+export type WorkArea = NonNullable<FinancialSummaryParams["area"]>;
+
+/** One work area's money (`financial.summary { area }`), read again whenever Home's is. */
+export function useAreaFinancial(area: WorkArea) {
+  const sources = useSources();
+  useFinancial();
+  return useQuery({ ...areaFinancialQuery(sources, area), enabled: !!sources.financial }).data;
+}
+
+export const areaFinancialQuery = (sources: Pick<AtlasSources, "financial">, area: WorkArea) =>
+  queryOptions({
+    queryKey: [...FINANCIAL_KEY, area],
+    queryFn: () => sources.financial?.(area) ?? null,
+    ...followed("money", 30_000),
+  });
 
 export const financialQuery = (sources: Pick<AtlasSources, "financial">) =>
   queryOptions({

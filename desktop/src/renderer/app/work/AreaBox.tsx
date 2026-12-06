@@ -6,8 +6,7 @@
 // there are words. Return with `Anything` starts a chat with the words; with an unfinished starter,
 // with its words then the user's. A starter that acts in another app puts its whole sentence in the
 // field as words the user can edit, its title the chip; Return starts it, Escape clears it. Every
-// start is recorded (started-here.ts). Nothing goes outward from the box.
-import { useQueryClient } from "@tanstack/react-query";
+// start tells Atlas its area and starter, which the chat keeps. Nothing goes outward from the box.
 import type { FormEvent, KeyboardEvent, Ref } from "react";
 import { AskFrame, AskSend } from "../../components/ask-frame";
 import { Icon } from "../../components/icon";
@@ -24,7 +23,6 @@ import { rowAfter } from "../../components/use-roving-list";
 import { useNavigator } from "../../store/nav";
 import { startSession, useChatStores } from "../session";
 import { ANYTHING_MARK, type Area, type ListedStarter, starterMark } from "./areas";
-import { followChat, noteStarted } from "./started-here";
 import {
   ANYTHING,
   BOX_OFFLINE,
@@ -61,20 +59,15 @@ export function escaped(box: BoxState): BoxState {
   return box.words ? box : EMPTY_BOX;
 }
 
-/** Starts a chat from `area`'s page with `text` and records it; false, nothing recorded, when the
- * chat could not start. */
+/** Starts a chat from `area`'s page with `text`, telling Atlas the area and the starter, which the
+ * chat keeps (its use orders the starts, `can.list`); false when the chat could not start. */
 export function useStartHere(
   area: Pick<Area, "id">,
 ): (text: string, starterId: string | null) => boolean {
   const { chat } = useChatStores();
   const navigator = useNavigator();
-  const queries = useQueryClient();
-  return (text, starterId) => {
-    if (!startSession(chat, navigator, text)) return false;
-    const id = noteStarted(queries, { area: area.id, starterId, words: text });
-    followChat(queries, chat, id);
-    return true;
-  };
+  return (text, starterId) =>
+    startSession(chat, navigator, text, { from: { area: area.id, starter: starterId } });
 }
 
 /** The menu's value for `Anything`: no starter id is it. */

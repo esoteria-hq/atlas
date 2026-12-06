@@ -5,6 +5,7 @@ line's origin, What Atlas did's Rolodex rows) still reads as before."""
 import sqlite3
 import uuid
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from datetime import UTC, datetime
 
 import pytest
@@ -252,7 +253,12 @@ async def test_what_atlas_did_keeps_a_routines_quiet_runs_that_expired(
 
     assert await _expire(engine) == 1
 
-    assert trail.routine_runs(database) == before
+    # An expired run's session goes with it, and so the work area it read through it; the rest of
+    # what the record says stays.
+    after = trail.routine_runs(database)
+    assert [replace(e, session_id=None) for e in after] == [
+        replace(e, session_id=None) for e in before
+    ]
     assert len(routines.runs(database, routine_id)) == HISTORY_RUNS
 
 

@@ -67,6 +67,7 @@ from atlas.store import (
     routine_stuck,
     routines,
     tasks,
+    work_area_rules,
 )
 from atlas.store.db import transaction
 from atlas.store.lifecycles import ROUTINE_AUTOMATION
@@ -146,6 +147,7 @@ def shown(
         {
             "id": routine.id,
             "name": routine.name,
+            "area": work_area_rules.routine_area(connection, routine.id),
             "instruction": routine.instruction,
             "description": routine.description,
             "trigger": routines.trigger(routine),

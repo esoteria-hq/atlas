@@ -15,7 +15,9 @@ from typing import Any
 
 import pytest
 
+from atlas.store import open_items
 from atlas.store.db import connect
+from atlas.store.prospects import Prospect, make_list
 from tests.api import heavy_profile as seed
 from tests.api.rpc import Rpc
 from tests.fakes.clock import MovableClock
@@ -49,9 +51,10 @@ def test_home_and_approvals_cards_stay_within_budget(
 
     answer = rpc.call("execution.list", {"discussion": "newest", "followups": "live"})
 
-    # 1,430 KB: each of its 400 tasks names the call that started it (`started_by`, about 8 KB),
-    # so a helper's Take over card sits under the reply that asked for it.
-    assert sent(answer) < 1_430 * KB
+    # 1,445 KB: each of its 400 tasks names the call that started it (`started_by`, about 8 KB),
+    # so a helper's Take over card sits under the reply that asked for it; each task and card names
+    # its work area (`area`, about 8 KB), which places the card on an area page as it opens.
+    assert sent(answer) < 1_445 * KB
     assert len(answer["cards"]) == 200
     # What a listed card draws of its discussion until it opens: the newest exchange, who said
     # what, and how many earlier messages execution.get carries; of its follow-ups, the newest
@@ -157,3 +160,47 @@ def test_the_connectors_list_stays_within_budget(rpc: Rpc) -> None:
     answer = rpc.call("connector.list")
 
     assert sent(answer) < 45 * KB
+
+
+def test_the_area_pages_own_reads_stay_within_budget(
+    rpc: Rpc, database: Any, clock: MovableClock
+) -> None:
+    now = clock().timestamp()
+    for n in range(60):
+        open_items.add(
+            database,
+            {
+                "goal_key": f"item-{n}",
+                "text": seed.prose(120, n),
+                "done_when": seed.prose(200, n),
+                "waiting_on": "them",
+                "people": ["Dana Reyes", "Sam Wu", "Priya Shah"],
+                "check_at": now + seed.DAY,
+                "deadline": now + 3 * seed.DAY,
+            },
+            evidence="Seeded.",
+            task_id="chat",
+            now=now - n * 600,
+        )
+    for n in range(25):
+        make_list(
+            database,
+            name=f"List {n}",
+            ask=seed.prose(200, n),
+            source="apollo",
+            search={},
+            people=[Prospect(f"Person {i}", "Head of RevOps", "Wingtip") for i in range(40)],
+            session_id=None,
+            now=now - n * 600,
+        )
+    database.commit()
+
+    starts = rpc.call("can.list", {"area": "sales"})
+    items = rpc.call("open_item.list", {"limit": 50})
+    lists = rpc.call("prospect_list.list", {})
+
+    assert sent(starts) < 6 * KB
+    assert sent(items) < 24 * KB
+    assert len(items["items"]) == 50
+    assert sent(lists) < 12 * KB
+    assert len(lists["lists"]) == 25

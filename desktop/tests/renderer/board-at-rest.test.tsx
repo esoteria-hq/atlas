@@ -7,14 +7,15 @@ import { type BoardReads, boardShelves, BoardView } from "../../src/renderer/app
 import { connector } from "./work-fixtures";
 import {
   campaign,
+  chat,
   doc,
   draw,
   emptyReads,
   file,
   meeting,
   must,
+  openDeal,
   page,
-  started,
 } from "./board-fixtures";
 
 const READS: BoardReads[] = [
@@ -24,14 +25,14 @@ const READS: BoardReads[] = [
     pages: [
       page("people/dana-ortiz.md", {
         waiting_on_user: true,
-        open_deal: { amount: 9_000, currency: "USD" },
+        open_deal: openDeal(9_000),
       }),
     ],
     meetings: [meeting("m1", 22, { attendees: ["Dana Ortiz"] })],
     documents: [doc("call", { session: "chat-c1", from: "Call with Contoso" })],
   }),
   emptyReads("finance", {
-    started: [started("s", "finance", "chat-f")],
+    chats: [chat("chat-f")],
     working: new Set(["chat-f"]),
     money: {
       realized: false,
@@ -41,9 +42,7 @@ const READS: BoardReads[] = [
     notConnected: [],
   }),
   emptyReads("marketing", {
-    notConnected: [
-      { ...connector("instantly", "Instantly", "outreach", "off"), what: "Your campaigns" },
-    ],
+    files: [file("deck", "Launch.pptx", "chat-m", { area: "marketing" })],
   }),
   emptyReads("operations", {
     pages: [page("companies/wingtip.md", { tab: "vendors", title: null, company_name: null })],
@@ -63,7 +62,10 @@ describe("every board tile at rest", () => {
       );
       // At rest means every read has answered: a tile waiting on one holds only its title (M-21).
       await waitFor(() => expect(container.querySelector("[data-tile-waiting]")).toBeNull());
-      const tiles = [...container.querySelectorAll<HTMLElement>("[data-shelf] li")];
+      // A table's rows are rows, not tiles: Sales' Deals has its own test.
+      const tiles = [...container.querySelectorAll<HTMLElement>("[data-shelf] li")].filter(
+        (li) => !li.closest("[data-shelf-table]"),
+      );
       expect(tiles.length).toBeGreaterThan(0);
       for (const tile of tiles) {
         const button = must(tile.querySelector<HTMLElement>("[data-roving]"));

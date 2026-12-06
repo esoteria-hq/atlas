@@ -23,6 +23,56 @@ A chat's session on the socket: the turn state, live and stored sessions, messag
   (256 events or 4 MiB) is disconnected with 1013 and catches up by replay. Each run event
   becomes the wire payload it is sent as in `run_payloads.py`.
 
+- A chat started from an area page says so: `session.create {area, starter}` (one of the five
+  work areas, `atlas.work_areas.WorkArea`, and the start's skill id). The live session holds them
+  until the chat's first message stores it, and `prompt.submit` writes them into the new
+  `sessions` row in that same transaction (`store.chat_areas.started_from`): before then the chat is
+  the live session alone, so nothing can be lost that the chat keeps. Each is kept the first time
+  it is given and never changed (`chat_lifecycles.WORK_AREAS` moves only from unset), so a
+  `session.create` sent again under its key with another area changes nothing. What the chat
+  holds reads the area through its session, a Subagent's through its chat's
+  (`store.chat_areas.areas`), and every listing of it sends `area`, null for none: `task.list`'s
+  tasks, approval and execution cards, `artifact.list`, `document.list`, `campaign.list`,
+  `session.list` and the Trail's cards, files and drafts.
+
+- Work not started from an area page finds its area in the engine (`store.work_area_rules`), by
+  the first rule that answers: a routine's run takes its routine's area (`RoutineView.area`: the
+  suggestion's it was added from, the chat's it was made in, or the task's Atlas made it to
+  finish) as the run starts; a run takes the
+  area of a starter skill it loads (`work_area_starters.json`, the starter table, less
+  `writing-routines`, which only sets a routine up); a card places its chat by the business
+  category of the app it acts in (`work_areas.CATEGORY_AREAS`; a campaign's work is Sales, a
+  money app's change or purchase Finance) or, in mail, calendar or chat, by the Rolodex
+  relationship of the first person it reaches (a client or prospect: Sales, a vendor:
+  Operations). Each places the chat the work is for, a Subagent's its chat's, through the same
+  set-once move (`chat_areas.place`), so the first rule to answer keeps it. The Trail's routine
+  runs, Atlas's own results and briefs read the area of their task's session, and what Auto
+  Review let go (a routine saved, a Subagent started) its call's.
+
+- A card in a chat the user started from an area page (`session.create` with `area`) keeps
+  that area, whatever its own rules say: a vendor email drafted from Finance stays on Finance.
+  The chat records who chose its area with the area itself (`sessions.area_from`: `user` from
+  `session.create`, `atlas` from `chat_areas.place`); a chat placed before that record reads as
+  Atlas's. Any other card keeps the area its own rules (the app's category, the person it
+  reaches) give it when it is made (`approvals.area`, set once by
+  `chat_lifecycles.CARD_WORK_AREAS`), whatever its chat's: one chat Atlas placed can hold a
+  prospect's email (Sales) and a Brex memo (Finance). Only a card they give no area, and every
+  card made before the column, reads its chat's. `approval.list`,
+  an execution card's `reviews`, the Trail's decided cards and `financial.summary {area}` all
+  read the card's own area first; tasks, chats and the execution card itself keep the chat's.
+
+- An area page's starts are the engine's (`can_handlers.py`, `contracts/can.py`): `can.list
+  {area}` answers the area's rows of `work_area_starters.json`, each with `added_at` (midnight UTC
+  of the row's own day, so a start new to Atlas is new to every user; the first 50 are dated
+  2026-11-13, the day the desktop's table they came from was last checked), `last_used_at` (when
+  the newest chat whose `sessions.starter` is that start began, `chat_areas.starters_last_used`;
+  null for none) and `pinned`, the pinned first in the order pinned. `can.pin` and `can.unpin
+  {area, id}` keep the pins as config.yaml's one `work_areas:` line (`work_area_pins`), four an
+  area at most: a fifth, or a start the area doesn't offer, is refused (invalid params) and
+  nothing changes. Each answers the area's starts as they now read. `session.list` sends each
+  chat's `starter` too, so the desktop finds what a start made last time. The desktop keeps its
+  own copy of the table (`app/work/area-starters.ts`) only until `can.list` answers.
+
 - Stored sessions travel on the same socket, read through `atlas.store.sessions`: `session.list`
   (chat sessions only, most recently active first, each with a preview of its first message) and
   `session.history` (what the user sees: compacted messages in and flagged `compacted`, replaced

@@ -74,6 +74,8 @@ CLIENT_ID = "ESOTERIAXEROCLIENT"
 CLIENT_SECRET = "xero-secret"
 TOKEN_LIFE = timedelta(minutes=30)
 KINDS = ("Contacts", "Invoices", "Payments")
+# The most invoices one page of Xero's list holds.
+_PAGE = 100
 _IDS = {"Contacts": "ContactID", "Invoices": "InvoiceID", "Payments": "PaymentID"}
 
 
@@ -641,6 +643,8 @@ def _invoices(organisation: _Organisation, query: dict[str, str]) -> list[Json]:
             if words in str(i.get("InvoiceNumber", "")).casefold()
             or words in str(i.get("Reference", "")).casefold()
         ]
+    if page := query.get("page"):
+        return found[(int(page) - 1) * _PAGE : int(page) * _PAGE]
     return found
 
 

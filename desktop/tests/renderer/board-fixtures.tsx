@@ -4,13 +4,22 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import type { ReactNode } from "react";
-import type { ArtifactView, CampaignView, RolodexPageEntry } from "../../src/contract/generated";
+import type {
+  ArtifactView,
+  CampaignView,
+  OpenDeal,
+  OpenItemView,
+  ProspectListView,
+  ProspectRowView,
+  RolodexPageEntry,
+} from "../../src/contract/generated";
 import type { DocSummary } from "../../src/renderer/api/documents";
+import { EngineContext } from "../../src/renderer/api/engine-context";
 import type { Meeting } from "../../src/renderer/api/meetings";
 import { type AtlasSources, SourcesContext } from "../../src/renderer/api/sources";
 import { type Area, type AreaId, areaById } from "../../src/renderer/app/work/areas";
 import type { BoardReads } from "../../src/renderer/app/work/board";
-import type { StartedHere } from "../../src/renderer/app/work/started-here";
+import type { AreaChat } from "../../src/renderer/app/work/board/board-data";
 import { createJoined, JoinedContext } from "../../src/renderer/store/joined";
 import { createNavigator, type Navigator, NavigatorContext } from "../../src/renderer/store/nav";
 
@@ -106,6 +115,37 @@ export function page(path: string, extra: Partial<RolodexPageEntry> = {}): Rolod
   } as RolodexPageEntry;
 }
 
+/** An open deal as `rolodex.pages` sends it, in USD, with no close date and no one in touch. */
+export function openDeal(amount: number, extra: Partial<OpenDeal> = {}): OpenDeal {
+  return {
+    name: "Pilot",
+    amount,
+    currency: "USD",
+    stage: "meeting",
+    close: null,
+    last_touch: null,
+    ...extra,
+  };
+}
+
+/** An open item as `open_item.list` sends it: Operations', someone else's move, opened two days
+ * ago, due on no day, looked at again tomorrow, started in the chat `chat-<id>`. */
+export function openItem(id: string, heading: string, extra: Partial<OpenItemView> = {}) {
+  const item: OpenItemView = {
+    id,
+    heading,
+    whose_move: "them",
+    people: [],
+    since: SECONDS - 2 * 86_400,
+    deadline: null,
+    next_check: SECONDS + 86_400,
+    area: "operations",
+    session_id: `chat-${id}`,
+    ...extra,
+  };
+  return item;
+}
+
 export function meeting(id: string, startHour: number, extra: Partial<Meeting> = {}): Meeting {
   const start = new Date(NOW);
   start.setHours(startHour, 0, 0, 0);
@@ -120,30 +160,59 @@ export function meeting(id: string, startHour: number, extra: Partial<Meeting> =
   } as Meeting;
 }
 
-export function started(
-  id: string,
-  areaId: AreaId,
-  session: string | null,
-  extra: Partial<StartedHere> = {},
-): StartedHere {
-  return {
-    id,
-    area: areaId,
-    starterId: null,
-    words: `Words of ${id}`,
-    session,
-    at: NOW - 60_000,
-    ...extra,
-  };
+/** A chat the engine lists in an area, unnamed: its first message is `Words of <id>`. */
+export function chat(id: string, extra: Partial<AreaChat> = {}): AreaChat {
+  return { id, title: "", preview: `Words of ${id}`, ...extra };
 }
+
+/** "RevOps heads": three kept rows, Atlas getting their work emails now (two in), one row's
+ * signal found an hour ago, and a research of it waiting on the user's yes. */
+export const REVOPS: ProspectListView = {
+  id: "pl_revops",
+  name: "RevOps heads",
+  created_at: SECONDS - 86_400,
+  rows: 3,
+  columns: [
+    { id: "name", kind: "given", filled: 3, total: 3, filling: false },
+    { id: "company", kind: "given", filled: 3, total: 3, filling: false },
+    { id: "email", kind: "filled", filled: 2, total: 3, filling: true },
+    { id: "signal", kind: "signal", filled: 1, total: 3, filling: false },
+  ],
+  waiting_card_ids: ["card-research"],
+};
+
+const person = (row: number, name: string, company: string, email = ""): ProspectRowView => ({
+  row,
+  name,
+  title: "",
+  company,
+  place: "",
+  email,
+  phone: "",
+  signal: null,
+});
+
+/** REVOPS's kept rows: its third row was dropped, so the last is the fourth. */
+export const REVOPS_ROWS: ProspectRowView[] = [
+  {
+    ...person(1, "Sarah Chen", "Wingtip", "sarah@wingtip.example"),
+    signal: {
+      question: "Is the company hiring for sales?",
+      answer: "Yes, two SDR roles",
+      why: "Its careers page lists them",
+      at: SECONDS - 3_600,
+    },
+  },
+  person(2, "Tom Okafor", "Globex", "tom@globex.example"),
+  person(4, "Priya Shah", "Fabrikam"),
+];
 
 /** A board's reads with nothing in them, for `areaId`. */
 export function emptyReads(areaId: AreaId, extra: Partial<BoardReads> = {}): BoardReads {
   return {
     area: area(areaId),
     now: NOW,
-    started: [],
-    startedElsewhere: new Set(),
+    chats: [],
     working: new Set(),
     campaigns: [],
     files: [],
@@ -157,6 +226,7 @@ export function emptyReads(areaId: AreaId, extra: Partial<BoardReads> = {}): Boa
     going: [],
     open: null,
     picture: null,
+    prospectLists: null,
     ...extra,
   };
 }
@@ -186,23 +256,45 @@ export function fakeSources(
   return { sources, asked };
 }
 
-/** Draws `node` over a query client, the given sources and a navigator. */
+/** An engine that answers each method `answers` names with what its function gives (a throw is
+ * a refusal), and counts each request. */
+export function fakeEngineReads(answers: Record<string, (params: unknown) => unknown>) {
+  const asked: string[] = [];
+  const engine = {
+    request: async (method: string, params: unknown) => {
+      asked.push(method);
+      const answer = answers[method];
+      if (!answer) throw new Error(`no answer for ${method}`);
+      return answer(params);
+    },
+  };
+  return { engine, asked };
+}
+
+/** Draws `node` over a query client, the given sources, a navigator and an engine. */
 export function draw(
   node: ReactNode,
   {
     sources = fakeSources().sources,
     navigator = createNavigator(),
-  }: { sources?: AtlasSources; navigator?: Navigator } = {},
+    engine = fakeEngineReads({}).engine,
+  }: {
+    sources?: AtlasSources;
+    navigator?: Navigator;
+    engine?: ReturnType<typeof fakeEngineReads>["engine"];
+  } = {},
 ) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const joined = createJoined();
   const wrapped = (inner: ReactNode) => (
     <QueryClientProvider client={client}>
-      <SourcesContext value={sources}>
-        <NavigatorContext value={navigator}>
-          <JoinedContext value={joined}>{inner}</JoinedContext>
-        </NavigatorContext>
-      </SourcesContext>
+      <EngineContext value={engine as never}>
+        <SourcesContext value={sources}>
+          <NavigatorContext value={navigator}>
+            <JoinedContext value={joined}>{inner}</JoinedContext>
+          </NavigatorContext>
+        </SourcesContext>
+      </EngineContext>
     </QueryClientProvider>
   );
   const drawn = render(wrapped(node));

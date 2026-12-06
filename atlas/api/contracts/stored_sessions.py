@@ -10,6 +10,7 @@ from atlas.api.contracts.events import JsonValue, SentFileView, SentMessageType
 from atlas.api.contracts.info_cards import InfoCard, InfoCardsShownPayload
 from atlas.api.contracts.message_files import MessageFileView
 from atlas.api.contracts.request_keys import Keyed
+from atlas.work_areas import WorkArea
 
 
 class SessionListParams(BaseModel):
@@ -33,6 +34,10 @@ class SessionListEntry(BaseModel):
     # on; null before its first. A step still calling another tool is work under way, so it never
     # makes the rail mark a chat new.
     last_reply_at: float | None
+    # The work area it was started from; null for none.
+    area: WorkArea | None = None
+    # The starter it was started with (its id); null for none.
+    starter: str | None = None
 
 
 class SessionListResult(BaseModel):

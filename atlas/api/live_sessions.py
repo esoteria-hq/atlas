@@ -71,6 +71,7 @@ from atlas.store.question_steps import questions_asked
 from atlas.tools.acts import acts
 from atlas.tools.step_words import thought_line
 from atlas.tools.toolsets import ASK_USER_QUESTION, BROWSER_ASK_USER, SEND_TO_USER
+from atlas.work_areas import WorkArea
 
 logger = logging.getLogger(__name__)
 
@@ -205,6 +206,10 @@ class LiveSession:
         # The user's Stop was taken for the run going; its message.complete went out.
         self._stop_asked = False
         self._ended = False
+        # Where `session.create` said the chat was started from, until its first message stores
+        # the chat with them (`ws._start_run`): before that the chat is this object alone.
+        self.area: WorkArea | None = None
+        self.starter: str | None = None
         self._turn = TurnTeller(
             session_id,
             turn_facts,

@@ -64,3 +64,14 @@ needs watching should leave with a future check. `proactivity.end_of_day_hour` i
 ignored. Once a round's task has ended, a pass step of its own (`day_starters.RoundEnds`, own work
 `day_starters`) prepares the day's starters again (`docs/guides/api/briefs.md`); the round's run
 and prompt know nothing of it.
+
+## Listing Open items
+
+`open_item.list {area?, offset, limit}` (`api/open_item_list.py`, `store.open_item_list`) is what
+Operations' `Open` draws: each open item's heading, whose move it is, when it was opened
+(`since`), its deadline, its next check, its people, the work area of the task that started it
+and the chat that task is for (a Subagent's item is its root task's chat's). The user's moves come
+first, then the nearest deadline, then the oldest; with an area, only that area's; at most 50 a
+page, with `total` and `next_offset`. It changes nothing, and nothing else of an item (its notes,
+sources, Next check's reason, history) leaves the engine: the items stay Atlas's private record,
+read one at a time by the model (`docs/adr/2026-11-11-open-items-are-records-read-one-at-a-time.md`).

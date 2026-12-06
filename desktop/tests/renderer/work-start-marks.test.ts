@@ -23,7 +23,8 @@ const SET = (() => {
 
 /** Rail glyphs a start may wear, because it means the same thing there (2.2). */
 const RAIL_KEPT = new Set(["cal", "people", "repeat", "sales"]);
-/** The rail's glyphs a start must not borrow: the nine of 2.2, read from the rail. */
+/** The rail's glyphs a start must not borrow: the nine of 2.2 and the Work row's, read from the
+ * rail. */
 const RAIL_HELD = [...PAGES, ...ACCOUNT_MENU]
   .map((page) => page.icon)
   .filter((g) => !RAIL_KEPT.has(g));
@@ -93,9 +94,20 @@ describe("each start's own glyph", () => {
     expect(faultsOf(WORK)).toEqual([]);
   });
 
-  it("holds the nine rail glyphs a start must not borrow, read from the rail", () => {
+  it("holds the ten rail glyphs a start must not borrow, read from the rail", () => {
     expect([...RAIL_HELD].sort()).toEqual(
-      ["finance", "gear", "home", "layers", "marketing", "ops", "pen", "plug", "yes"].sort(),
+      [
+        "finance",
+        "gear",
+        "home",
+        "layers",
+        "marketing",
+        "ops",
+        "pen",
+        "plug",
+        "work",
+        "yes",
+      ].sort(),
     );
   });
 

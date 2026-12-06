@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, Suspense, useEffect, useState } from "react";
 import { createEngineClient } from "../api";
 import { EngineContext } from "../api/engine-context";
+import { PICTURE_KEY } from "../api/finance-picture";
 import { followPages } from "../api/followed-pages";
 import { readPagesAgainOnChange } from "../api/page-changes";
 import { readPeopleAgainOnChange } from "../api/people";
@@ -191,8 +192,19 @@ export function MainWindow({
   useEffect(() => saveTextOnLeave(chatStores.unsent), [chatStores]);
   useEffect(() => readMeetingsAgainOnCapture(queries), [queries]);
   // A request whose answer was lost turned out to have landed: every page shown reads again, so
-  // what it changed shows (docs/adr/2026-11-09-one-request-key-per-user-intent.md).
-  useEffect(() => engine.onLanded(() => void queries.invalidateQueries()), [engine, queries]);
+  // what it changed shows (docs/adr/2026-11-09-one-request-key-per-user-intent.md). The money
+  // apps are read only as Finance opens or on Read again
+  // (docs/adr/2026-11-18-the-round-never-reads-money-apps.md).
+  useEffect(
+    () =>
+      engine.onLanded(
+        () =>
+          void queries.invalidateQueries({
+            predicate: (query) => query.queryKey[0] !== PICTURE_KEY[0],
+          }),
+      ),
+    [engine, queries],
+  );
 
   useEffect(() => taskNotifications(engine, navigator), [engine, navigator]);
   useEffect(() => websiteClock(engine), [engine]);

@@ -476,6 +476,40 @@ def _held_contacts(_fixture: Scripted) -> dict[str, object]:
     return {"session": session, "title": "Contacts to add"}
 
 
+# The routine `chat-routine` saves, and what each of its runs reports.
+COLD_DEALS = {
+    "name": "Deals gone cold",
+    "instruction": "Tell me which open deals went quiet this week.",
+    "schedule": "0 9 * * 1",
+}
+COLD_DEALS_RESULT = "Two deals went quiet this week: Globex renewal and Contoso expansion."
+
+
+def _chat_routine(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
+    """The next chat run that holds `asked` saves the routine `COLD_DEALS` there, as a chat makes
+    one (writing-routines, then UpdateRoutine), so its runs come from that chat; each of its runs
+    reports `COLD_DEALS_RESULT`: `{"asked": "Every Monday tell me which deals went cold"}`."""
+    asked = str(given["asked"])
+
+    def in_the_chat(body: dict[str, Any]) -> bool:
+        return not is_side_call(body) and asked in json.dumps(body.get("input"))
+
+    def its_run(body: dict[str, Any]) -> bool:
+        said = json.dumps(body)
+        return COLD_DEALS["instruction"] in said and asked not in said and not is_side_call(body)
+
+    fixture.model.reply(ToolCall("Skill", {"name": "writing-routines"}), when=in_the_chat)
+    fixture.model.reply(
+        ToolCall("UpdateRoutine", {"action": "create", **COLD_DEALS}), when=in_the_chat
+    )
+    fixture.model.reply(
+        "Saved: every Monday I'll tell you which deals went cold.", when=in_the_chat
+    )
+    for _ in range(3):
+        fixture.model.reply(COLD_DEALS_RESULT, when=its_run)
+    return {"saves": COLD_DEALS["name"], "asked": asked}
+
+
 def _chat_reply(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
     """The next run whose conversation holds `asked` answers `text`, whenever its call comes (a
     chat held on the model calls it only once it carries on):
@@ -522,6 +556,9 @@ SCENARIOS: dict[str, Scenario] = {
     # The next chat run that holds the words says the text and asks the question, waiting on the
     # user: `{"asked": …, "text": …, "question": …}`.
     "chat-question": _chat_question,
+    # The next chat run that holds the words saves a routine there, whose runs report a result:
+    # `{"asked": …}`.
+    "chat-routine": _chat_routine,
     "edit-waiting-email": _edit_waiting_email,
     # What a send's card shows while it goes, when Gmail fails it, and a second card for one
     # email.

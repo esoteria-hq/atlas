@@ -9,8 +9,9 @@ from urllib.parse import parse_qs, urlsplit
 import httpx
 import pytest
 
-from atlas import paths
+from atlas import paths, work_areas
 from atlas.api.app import create_app
+from atlas.hosted_mcp_catalog import presets
 from atlas.integrations.providers import Providers
 from tests.api.apollo_chat import run_tool
 from tests.api.rep_client import rep_client
@@ -48,6 +49,19 @@ def test_catalog_is_listed_but_switched_off_before_any_vendor_contact(
         with pytest.raises(RpcError, match="switched off"):
             custom_rpc.call("mcp.start", {"name": "By URL", "url": url, "auth": "oauth"})
     assert server.requests == []
+
+
+def test_each_preset_says_its_business_category_as_the_engine_places_its_work(
+    custom_rpc: Rpc,
+) -> None:
+    business = {p["id"]: p["business"] for p in custom_rpc.call("mcp.catalog")["presets"]}
+
+    assert (business["buffer"], business["flexport"], business["sentry"]) == (
+        "marketing",
+        "operations",
+        "engineering",
+    )
+    assert {p.id: work_areas.hosted_category(p) for p in presets()} == business
 
 
 def test_granola_starts_switched_on_and_gong_stays_off_until_an_admin_switches_either(

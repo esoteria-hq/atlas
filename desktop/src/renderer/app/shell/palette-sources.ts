@@ -16,12 +16,20 @@ import { useEngine } from "../../api/engine-context";
 import { allPublishedQuery } from "../../api/published-files";
 import { useNavigator } from "../../store/nav";
 import { MADE_GROUP, openPiece, piecesForPalette } from "../make";
-import { DRAWN, isAreaId, needsApp, startersFor, useStartStarter } from "../work";
+import {
+  DRAWN,
+  isAreaId,
+  needsApp,
+  startersFor,
+  useEveryAreaStarts,
+  useStartStarter,
+} from "../work";
 import { EVERY_PAGE } from "./nav";
 import type { PaletteRow } from "./palette-rows";
 
-/** The words a page off the rail is still found by: its heading and its old name. */
+/** The other words a page is found by: its heading, its old name, what it holds. */
 const ALSO: Partial<Record<string, string>> = {
+  work: "areas business",
   memory: "Memory remembers",
   trail: "Trail history log",
 };
@@ -51,8 +59,9 @@ function useStarterRows(): PaletteRow[] {
   const skills = useSkills().data ?? [];
   const connectors = useConnectors().data?.connectors ?? [];
   const start = useStartStarter();
+  const startsOf = useEveryAreaStarts(DRAWN);
   return DRAWN.flatMap((area) =>
-    startersFor(area, skills, connectors).map((starter) => ({
+    startersFor(startsOf(area).starters, skills, connectors).map((starter) => ({
       key: `starter:${starter.id}`,
       group: "Atlas does" as const,
       label: starter.title,
@@ -65,7 +74,7 @@ function useStarterRows(): PaletteRow[] {
             opts: starter.app ? { id: starter.app } : { tab: starter.needs },
           },
       also: starter.say,
-      run: starter.canRun ? () => void start(starter) : undefined,
+      run: starter.canRun ? () => void start(starter, area.id) : undefined,
     })),
   );
 }

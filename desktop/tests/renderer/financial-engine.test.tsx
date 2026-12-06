@@ -94,7 +94,7 @@ it("keeps a built-in brief's stuck card an Answer without money even when stale 
 
 it("refreshes Home's line on a financial event without an approval event", async () => {
   const engine = new FakeEngine();
-  engine.financial = {
+  engine.money.financial = {
     month: "2026-10",
     in_play: [{ book: "grow", currency: "USD", amount_cents: 50000 }],
     realized: [],
@@ -102,7 +102,7 @@ it("refreshes Home's line on a financial event without an approval event", async
   await openMainWindow({ engine });
   expect(await screen.findByRole("group", { name: "In play · Grow $500" })).toBeVisible();
   await act(async () => {
-    engine.financial = {
+    engine.money.financial = {
       month: "2026-10",
       in_play: [],
       realized: [{ book: "grow", currency: "USD", amount_cents: 50000 }],

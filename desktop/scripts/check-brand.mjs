@@ -89,8 +89,12 @@ const MEANING = {
     // A brief Atlas is drafting, on the day rail and the meeting's brief tab.
     ["renderer/app/calendar/DayRail.tsx", 1],
     ["renderer/app/meeting/BriefTab.tsx", 1],
-    // A list column Atlas is filling in.
-    ["renderer/app/work/board/ListView.tsx", 1],
+    // A list column Atlas is filling in: its line and its words.
+    ["renderer/app/work/board/ListView.tsx", 2],
+    // The same column's words on its list's tile.
+    ["renderer/app/work/board/FilledListTile.tsx", 1],
+    // A run Atlas is on, on an area's page and its card on the Work page: its pill and its bar.
+    ["renderer/app/work/board/RunningBar.tsx", 4],
     // A piece Atlas is making.
     ["renderer/app/make/MakingTile.tsx", 1],
     // What a step waits on while Atlas works.
@@ -138,6 +142,12 @@ const MEANING = {
     // dot, and the edge of its card on Connectors, built-in and custom alike.
     ["renderer/app/connectors/connector-parts.tsx", 2],
     ["renderer/app/connectors/ConnectedList.tsx", 1],
+    // A deal gone quiet on Sales' Deals: its `Gone quiet` pill, red in the developer's approved
+    // Work design (spec story 20: which deals are moving and which have gone quiet).
+    ["renderer/app/work/board/DealsTable.tsx", 2],
+    // An open item waiting on the user's move on Operations' Still open: its `You` pill, red in
+    // the developer's approved Work design (spec story 24: whose move it is).
+    ["renderer/app/work/board/OpenTable.tsx", 2],
     // Disconnect, the key that stops Atlas reading an app (ESO-429, red in the developer's design):
     // the `.btn-sever` rule alone, its words, edge, hover wash and focus ring.
     ["renderer/components/ui/paper.css", 6],

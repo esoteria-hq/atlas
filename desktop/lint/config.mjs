@@ -356,7 +356,8 @@ const READS_AGAIN = {
     "follows a meeting's chat as Atlas starts it, until a read fails",
   "src/renderer/app/connectors/SourceMonitoring.tsx":
     "follows a connected app's monitoring, until a read fails",
-  "src/renderer/app/work/board/RunningTile.tsx": "follows a running task on the board",
+  "src/renderer/app/work/board/RunningBar.tsx": "follows a running task on the board",
+  "src/renderer/api/prospect-lists.ts": "follows a list while Atlas fills a column of it",
   "src/renderer/app/approvals/SetAsideCards.tsx":
     "follows the cards set aside, which come back on their own when their time is up",
   "src/renderer/app/trail/Watching.tsx": "follows the sources' health",

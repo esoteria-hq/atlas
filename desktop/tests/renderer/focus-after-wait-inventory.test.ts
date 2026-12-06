@@ -28,7 +28,13 @@
 // Rolodex page's Show N more hands focus to the first row it showed: 71 outside keep-place. Add a
 // key on a first launch's Which AI puts focus in the key form it opened, as the form is drawn: 72.
 // Closing Find a time or the New meeting form (ESO-896) puts focus back on the New meeting key, on
-// the layer's own close: 73.
+// the layer's own close: 73. The Work menu gives way to the Work row and its areas: its key's focus
+// on a choice goes, and the Right arrow on the row and the Left arrow on an area move focus between
+// them in their own key handlers, the areas shown first with no wait: 74 then 75 (the account
+// menu's key keeps the shared `MenuChoice` line). The area page's `All N` under the box goes with
+// its line of starts, and its two presses into the gallery with it: 73. An opened file's Ask about
+// this puts focus in Make's box on its press: 75. An area's Tune, beside its title, takes focus
+// back as its card closes, on the layer's own close: 76.
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { expect, it } from "vitest";
@@ -124,6 +130,7 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
   ["app/make/MakePage.tsx", "field.current?.focus({ preventScroll: true });", STATE],
   ["app/make/MakePage.tsx", "box.focus();", FRAME],
   ["app/make/MakePage.tsx", "field.current?.focus();", PRESS],
+  ["app/make/MakePage.tsx", "onAsk={() => field.current?.focus()}", PRESS],
   ["app/make/MakePage.tsx", "tile?.focus({ preventScroll: true });", FRAME],
   ["app/make/MakePage.tsx", "field.current?.focus();", PRESS],
   ["app/make/MakePage.tsx", "?.focus({ preventScroll: true }),", FRAME],
@@ -178,6 +185,12 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
   ["app/settings/SettingsPage.tsx", "section.focus();", PRESS],
   ["app/shell/Rail.tsx", "key.focus({ preventScroll: true });", FOLD_KEY],
   ["app/shell/RailMenus.tsx", "this.key?.focus({ preventScroll: true });", PRESS],
+  [
+    "app/shell/RailWork.tsx",
+    'group.current?.querySelector<HTMLButtonElement>("button")?.focus();',
+    PRESS,
+  ],
+  ["app/shell/RailWork.tsx", "workRow.current?.focus();", PRESS],
   ["app/shell/Shell.tsx", "if (main) main.focus({ preventScroll: true });", PRESS],
   ["app/shell/Updates.tsx", "box.current?.focus();", TAKEOVER],
   ["app/shell/keep-place.ts", 'if (focusFree(target.closest("main"), note)) target.focus();', RULE],
@@ -217,14 +230,10 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
   ["app/work/AreaBox.tsx", "row.focus();", PRESS],
   ["app/work/Noticed.tsx", "?.focus({ preventScroll: true }),", FRAME],
   ["app/work/Noticed.tsx", "place.current?.focus({ preventScroll: true });", STATE],
+  ["app/work/WorkPage.tsx", "?.focus({ preventScroll: true }),", FRAME],
   ["app/work/WorkPage.tsx", "el.focus({ preventScroll: true });", FRAME],
-  [
-    "app/work/WorkPage.tsx",
-    'gallery?.querySelector<HTMLElement>("[data-roving]")?.focus({ preventScroll: true });',
-    PRESS,
-  ],
-  ["app/work/WorkPage.tsx", "?.focus({ preventScroll: true });", PRESS],
   ["app/work/WorkPage.tsx", "if (focusFree(main)) into.focus({ preventScroll: true });", RULE],
+  ["app/work/WorkPage.tsx", "tuneKey.current?.focus({ preventScroll: true });", PRESS],
   ["app/work/start.ts", "box.focus({ preventScroll: true });", RULE],
   ["components/card-details.tsx", "back.current?.focus();", PRESS],
   [
@@ -273,7 +282,7 @@ const listed = FOCUS_CALLS.map(([file, call]) => `${file}: ${call}`).sort();
 it("every .focus( in the renderer is behind the one rule or named and counted here", () => {
   const found = calls(/\.focus\(/);
   expect(found).toEqual(listed);
-  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(73);
+  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(76);
   expect(found.filter((call) => call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(7);
 });
 

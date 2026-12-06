@@ -94,7 +94,14 @@ def test_the_list_shows_each_page_from_its_top_block_with_its_tab(rpc: Rpc) -> N
         "updated": "2026-10-23",
         "tab": "clients",
         "emails": ["priya@northwind.com"],
-        "open_deal": {"amount": 30000.0, "currency": "USD"},
+        "open_deal": {
+            "name": "Pilot",
+            "amount": 30000.0,
+            "currency": "USD",
+            "stage": "negotiating",
+            "close": None,
+            "last_touch": "2026-10-22",
+        },
         "deal": None,
         "people": [],
         "shown_on": ["all", "owed", "clients", "pipeline", "waiting"],
@@ -116,6 +123,76 @@ def test_the_list_shows_each_page_from_its_top_block_with_its_tab(rpc: Rpc) -> N
     assert [p["path"] for p in rpc.call("rolodex.pages", {"words": "vp sales"})["pages"]] == [
         "people/priya-shah.md"
     ]
+
+
+def _prospect(slug: str, name: str, company: str, last_touch: str | None) -> Change:
+    touch = f"last_touch: {last_touch}\n" if last_touch else ""
+    return Change(
+        f"people/{slug}.md",
+        f"---\nkind: person\nname: {name}\ncompany: companies/{company}\n"
+        f"relationship: prospect\n{touch}updated: 2026-10-23\n---\n\nUncertainties: none.\n",
+    )
+
+
+def test_the_pipeline_says_each_open_deals_stage_close_and_when_its_people_were_last_in_touch(
+    rpc: Rpc,
+) -> None:
+    fieldline = (
+        "---\nkind: company\nname: Fieldline\ndeals:\n"
+        "  - {name: Rollout, stage: meeting, amount: 52000, currency: USD, close: 2026-12-20,"
+        " people: [people/ana-ruiz, people/ben-ode]}\n"
+        "  - {name: Old pilot, stage: won, amount: 90000, currency: USD,"
+        " people: [people/ana-ruiz]}\n"
+        "updated: 2026-10-23\n---\n\nUncertainties: none.\n"
+    )
+    keel = (
+        "---\nkind: company\nname: Keel\ndeals:\n"
+        "  - {name: Trial, stage: replied, amount: 8000, currency: GBP}\n"
+        "updated: 2026-10-23\n---\n\nUncertainties: none.\n"
+    )
+    write(
+        [
+            Change("companies/fieldline.md", fieldline),
+            Change("companies/keel.md", keel),
+            _prospect("ana-ruiz", "Ana Ruiz", "fieldline", "2026-10-01"),
+            _prospect("ben-ode", "Ben Ode", "fieldline", "2026-10-20"),
+            _prospect("dan-keel", "Dan Keel", "keel", None),
+        ],
+        by="atlas",
+        why="reading",
+    )
+
+    rows = rpc.call("rolodex.pages", {"tab": "pipeline"})["pages"]
+
+    deals = {row["path"]: row["open_deal"] for row in rows}
+    rollout = {
+        "name": "Rollout",
+        "amount": 52000.0,
+        "currency": "USD",
+        "stage": "meeting",
+        "close": "2026-12-20",
+        "last_touch": "2026-10-20",
+    }
+    assert deals == {
+        "people/ana-ruiz.md": rollout,
+        "people/ben-ode.md": rollout,
+        "people/priya-shah.md": {
+            "name": "Pilot",
+            "amount": 30000.0,
+            "currency": "USD",
+            "stage": "negotiating",
+            "close": None,
+            "last_touch": "2026-10-22",
+        },
+        "people/dan-keel.md": {
+            "name": "Trial",
+            "amount": 8000.0,
+            "currency": "GBP",
+            "stage": "replied",
+            "close": None,
+            "last_touch": None,
+        },
+    }
 
 
 def test_a_company_with_no_page_yet_is_named_from_its_path_not_shown_as_one(rpc: Rpc) -> None:
@@ -182,7 +259,8 @@ def test_a_pages_own_entry_carries_the_open_deal_its_row_in_the_list_does(rpc: R
     )
     page = rpc.call("rolodex.page", {"path": "people/priya-shah.md"})["page"]
 
-    assert page["entry"]["open_deal"] == row["open_deal"] == {"amount": 30000.0, "currency": "USD"}
+    assert page["entry"]["open_deal"] == row["open_deal"]
+    assert row["open_deal"]["last_touch"] == "2026-10-22"
 
 
 def test_a_page_reads_whole_with_its_links_both_ways(rpc: Rpc) -> None:

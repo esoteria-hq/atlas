@@ -9,7 +9,8 @@
 // under the label, the tile not drawn while it is open: the sentence once as the heading, `Not now`
 // and `Add routine` (the black key). `Not now` retires it at once, before the engine answers.
 // The words are all the engine's: the desktop writes no suggestion (A-R8).
-// `Tune` is built and drawn only when areas ask 9 (V68) answers; nothing reads it today.
+// With nothing noticed it is not drawn at all; `Tune`, which says what to bring here, stands beside
+// the page's title (WorkPage.tsx), so an empty heading never holds it.
 import { useStore } from "@nanostores/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useRef, useState } from "react";
@@ -53,7 +54,7 @@ export function subjectsOf(opening: object): string[] {
     .slice(0, 3);
 }
 
-/** The steering sentence the user gives an area (areas ask 9, V68). Nothing serves it today. */
+/** The steering sentence the user gives an area: its standing check (`useAreaBrief`). */
 export interface AreaBrief {
   text: string;
   save: (text: string) => void;
@@ -63,18 +64,15 @@ export function Noticed({
   area,
   openings,
   columns,
-  brief = null,
 }: {
   area: Area;
   /** The area's openings in the engine's order (`nextFor`'s opening, then waiting). */
   openings: readonly RoutineSuggestion[];
   /** How many tiles fit a row of the page's grid. */
   columns: number;
-  brief?: AreaBrief | null;
 }) {
   const [settled, setSettled] = useState<readonly string[]>([]);
   const [open, setOpen] = useState<string | null>(null);
-  const [tuning, setTuning] = useState(false);
   const shown = openings.filter((one) => !settled.includes(one.id)).slice(0, MOST_NOTICED);
   // With no evidence the shelf is not drawn, and nothing fills in for it (A-R7).
   if (!shown.length) return null;
@@ -83,25 +81,7 @@ export function Noticed({
   const span = columns >= 4 ? "col-span-2" : "col-span-full";
   return (
     <section aria-label={SECTION.noticed} data-noticed="" className="flex flex-col gap-3">
-      <SectionLabel
-        as="h2"
-        after={
-          brief ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              aria-expanded={tuning}
-              onClick={() => setTuning((was) => !was)}
-            >
-              {TUNE.key}
-            </Button>
-          ) : undefined
-        }
-      >
-        {SECTION.noticed}
-      </SectionLabel>
-      {tuning && brief && <TuneCard brief={brief} onClose={() => setTuning(false)} />}
+      <SectionLabel as="h2">{SECTION.noticed}</SectionLabel>
       {opened && (
         <OpeningCard
           key={opened.id}
@@ -302,8 +282,10 @@ export function TuneCard({ brief, onClose }: { brief: AreaBrief; onClose: () => 
     onClose();
   };
   return (
-    <div className={cn("my-2", CARD_WIDTH)} data-tune-card="">
-      <OpenLayer onClose={onClose}>
+    // The layer holds the card's own element: CardFrame takes no ref, and a layer without one
+    // never hears Escape.
+    <OpenLayer onClose={onClose}>
+      <div className={cn("my-2", CARD_WIDTH)} data-tune-card="">
         <CardFrame id="tune" label={TUNE.heading} lit={false}>
           <CardHeading>{TUNE.heading}</CardHeading>
           <form onSubmit={save} className="flex flex-col gap-3">
@@ -311,6 +293,7 @@ export function TuneCard({ brief, onClose }: { brief: AreaBrief; onClose: () => 
               aria-label={TUNE.placeholder}
               placeholder={TUNE.placeholder}
               value={text}
+              maxLength={300}
               onChange={(event) => setText(event.target.value)}
               className="w-full rounded-[6px] bg-paper px-3 py-2 text-body text-ink outline-none placeholder:text-ink-3"
             />
@@ -322,7 +305,7 @@ export function TuneCard({ brief, onClose }: { brief: AreaBrief; onClose: () => 
             </div>
           </form>
         </CardFrame>
-      </OpenLayer>
-    </div>
+      </div>
+    </OpenLayer>
   );
 }

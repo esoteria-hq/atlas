@@ -40,11 +40,13 @@ async def _session_create(
     connection: RpcConnection, params: SessionCreateParams
 ) -> SessionCreateResult:
     """A new session; under a request key, the chat that key names, the same each time it comes
-    (`request_keys.NAMED_BY_THEIR_KEY`): live, stored, or made again after a restart."""
+    (`request_keys.NAMED_BY_THEIR_KEY`): live, stored, or made again after a restart. The area
+    and starter it was started from are kept with it once its first message stores it."""
     if params.request_key is None:
         session = connection.sessions.create()
     else:
         session = connection.sessions.open(request_keys.chat_named_by(params.request_key))
+    session.area, session.starter = params.area, params.starter
     connection.attach(session)
     return SessionCreateResult(session_id=session.id, epoch=session.epoch)
 

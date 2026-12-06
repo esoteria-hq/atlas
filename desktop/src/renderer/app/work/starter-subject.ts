@@ -12,7 +12,7 @@ import type { Meeting } from "../../api/meetings";
 import { clockOf } from "../../lib/time";
 import { meetingName, startOf } from "../calendar";
 import { firstNameOf, nameOf } from "../rolodex";
-import { meetingsToday } from "./board/MeetingTile";
+import { meetingsToday } from "./board/meetings";
 import { forMeeting, waitOnYou } from "./work-words";
 
 /** The most faces a subject shows: two whole 24 px faces, side by side (W-2), beside the 22 px

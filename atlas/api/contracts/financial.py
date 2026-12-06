@@ -2,7 +2,8 @@
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from atlas.api.contracts.worth import Book, ProductivityCategory
+from atlas.api.contracts.worth import Book, ProductivityCategory, WorthTallyParams
+from atlas.work_areas import WorkArea
 
 
 class FinancialExplanation(BaseModel):
@@ -55,6 +56,12 @@ class FinancialFigure(BaseModel):
     book: Book
     currency: str
     amount_cents: int
+
+
+class FinancialSummaryParams(WorthTallyParams):
+    """The month's money; with `area`, only the money of that work area's work."""
+
+    area: WorkArea | None = None
 
 
 class FinancialSummary(BaseModel):

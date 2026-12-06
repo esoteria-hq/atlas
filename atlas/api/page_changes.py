@@ -54,6 +54,7 @@ from atlas.harness.agent import Agent, Clock
 from atlas.integrations.cloud_computer import CloudComputer
 from atlas.integrations.providers import Providers
 from atlas.store import briefs, chat_list
+from atlas.store import financial as financial_store
 from atlas.store import rolodex_pages as rolodex_page_store
 from atlas.store.db import open_database
 
@@ -216,9 +217,16 @@ def _whys(looking: _Looking) -> object:
 
 
 def _money(looking: _Looking) -> object:
-    """This month's figures, as Home's money line and the month's tally read them."""
+    """This month's figures, as Home's money line and the month's tally read them, and the area
+    each benefit is placed in, which with them gives each area page's: Atlas placing a chat moves
+    an area's money and not the month's. Each area's own figures would take six times as long."""
     month = this_month(None, looking.accounts.clock().timestamp())
-    return (financial.summary_of(looking.database, month), tally_of(looking.database, month))
+    database = looking.database
+    return (
+        financial.summary_of(database, month),
+        tally_of(database, month),
+        financial_store.placed(database),
+    )
 
 
 def _rolodex(looking: _Looking) -> object:

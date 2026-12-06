@@ -23,6 +23,8 @@ A map of this area's topic files.
 - `docs/guides/api/approval-cards.md`: one reply card per thread, review cards and their kinds on
   the wire, Launch and Finance cards, card reliability.
 - `docs/guides/api/money.md`: `worth.tally` and `financial.summary`.
+- `docs/guides/api/prospect-lists.md`: `prospect_list.list` and `prospect_list.rows`, the lists
+  Atlas fills as Sales' list view reads them.
 - `docs/guides/api/atlas-balance.md`: the Atlas balance (Stackless) and `balance.read`, Sales
   quotes, the business address, retained campaigns.
 - `docs/guides/api/connections.md`: sign-ins and keys, the Connectors page, switched-off apps, API
@@ -36,8 +38,8 @@ A map of this area's topic files.
   their ground (`page.suggest`), the day's starters (`starters.today`), and the suggestions shown
   and picked (`suggestion.shown`, `suggestion.picked`).
 - `docs/guides/api/tasks.md`: the task runtime's specs, compaction, to-do lists, `task.answer`.
-- `docs/guides/api/rounds.md`: Rounds, the upkeep before each, and how an Open item's check is
-  scheduled.
+- `docs/guides/api/rounds.md`: Rounds, the upkeep before each, how an Open item's check is
+  scheduled, and `open_item.list`.
 - `docs/guides/api/source-observation.md`: source families, `source.list` and its health, Stuck
   cards and lost access, connection assessment, Slack callbacks, `InstantSources`, source
   recovery, first discovery.

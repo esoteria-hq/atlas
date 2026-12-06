@@ -10,6 +10,7 @@ from atlas.api.contracts.compose import AskedQuestion
 from atlas.api.contracts.computer import HumanControlRequest
 from atlas.api.contracts.message_files import MessageFileView
 from atlas.api.contracts.request_keys import Keyed
+from atlas.work_areas import WorkArea
 
 type TaskState = Literal["ready", "running", "waiting", "completed", "failed", "stopped"]
 type TaskStepStatus = Literal["started", "completed", "uncertain"]
@@ -66,6 +67,8 @@ class TaskView(BaseModel):
     steps: list[TaskStepView] = Field(default_factory=list[TaskStepView])
     id: str
     session_id: str
+    # The work area of the chat it works in, a Subagent's its chat's; null for none.
+    area: WorkArea | None = None
     instruction: str
     parent_id: str | None
     # A Subagent's type and the short title its parent gave it; a root task has neither.

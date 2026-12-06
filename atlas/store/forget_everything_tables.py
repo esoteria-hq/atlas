@@ -51,6 +51,8 @@ _SESSION = GoesWith("sessions")
 
 TABLES: dict[str, Fate] = {
     # The user's sessions and Atlas's own runs' sessions go; what hangs from them goes with them.
+    # A session kept keeps its work area, who chose it and its starter (`area`, `area_from`,
+    # `starter`): names, not words.
     "sessions": Thinned(
         THE_SESSIONS,
         keeps="a brief's, a routine run's and other work's that stays, its prompt built again",
@@ -85,6 +87,7 @@ TABLES: dict[str, Fate] = {
         "allowed_recipient_choices",
         "approval_attention",
         "approval_decisions",
+        # A card's own work area (`area`) is a name, not words: it goes with the card.
         "approvals",
         "auto_review_blocks",
         "background_commands",

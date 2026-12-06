@@ -882,6 +882,7 @@ export interface ApprovalCard {
   financial?: FinancialView | null;
   id: string;
   session_id: string;
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
   content_revision?: number;
   state_revision?: number;
   review_problem?: string | null;
@@ -1056,6 +1057,7 @@ export interface ArtifactView {
   task_id: string;
   session_id: string;
   root_session_id?: string | null;
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
   reply_id: number | null;
   name: string;
   kind: ArtifactKind;
@@ -1412,6 +1414,7 @@ export interface DocumentSummary {
   page?: boolean;
   routine_id?: string | null;
   session_id?: string | null;
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
   sources?: DocumentSource[];
   more_sources?: number;
 }
@@ -1435,6 +1438,7 @@ export interface Document {
   page?: boolean;
   routine_id?: string | null;
   session_id?: string | null;
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
   sources?: DocumentSource[];
   more_sources?: number;
   body: string;
@@ -1514,13 +1518,19 @@ export interface WeekNumbers {
   dismissed: number;
 }
 
+/** One standing check. One with an area is what the user asked that area's page to bring */
+export interface StandingCheck {
+  check: string;
+  area: "make" | "sales" | "marketing" | "finance" | "operations" | null;
+}
+
 /** The whole page. A part that can't be read is None, never empty. */
 export interface BringingPage {
   level: "quiet" | "balanced" | "eager";
   hours: WritingHours | null;
   notifications_a_day: number | null;
   default_notifications_a_day: number;
-  standing_checks: string[];
+  standing_checks: StandingCheck[];
   preferences: string[] | null;
   lessons: BringingLesson[] | null;
   week: WeekNumbers;
@@ -1541,9 +1551,11 @@ export interface BringingSetWritingFirstParams {
   notifications_a_day: number | null;
 }
 
+/** With an area, the check is that area's: adding one replaces the area's check. */
 export interface BringingCheckParams {
   request_key?: string | null;
   check: string;
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
 }
 
 export interface BringingRemoveLessonParams {
@@ -1691,6 +1703,7 @@ export interface CampaignView {
   status: string;
   origin_task_id: string;
   session_id: string;
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
   plan: CampaignPlanView;
   skill_versions: { [key: string]: string };
   progress: CampaignProgressView;
@@ -1715,6 +1728,42 @@ export interface CampaignListParams {
 
 export interface CampaignListResult {
   campaigns: CampaignView[];
+}
+
+// atlas.api.contracts.can: What Atlas can start in a work area: the area page's starts, words the skill-picking eval proves
+
+export interface CanListParams {
+  area: "make" | "sales" | "marketing" | "finance" | "operations";
+}
+
+/** The start `id` on `area`'s page. */
+export interface CanPinParams {
+  request_key?: string | null;
+  area: "make" | "sales" | "marketing" | "finance" | "operations";
+  id: string;
+}
+
+/** Words that start a kind of work, resting on one skill (by its name). */
+export interface CanStart {
+  id: string;
+  skill: string;
+  title: string;
+  say: string;
+  whole: boolean;
+  ends: string[] | null;
+  kind: string;
+  acts: boolean;
+  needs: BusinessCategory | null;
+  app: string | null;
+  mark: string | null;
+  added_at: number;
+  last_used_at: number | null;
+  pinned: boolean;
+}
+
+/** The area's starts: the pinned first, in the order pinned, then the table's order. */
+export interface CanListResult {
+  starts: CanStart[];
 }
 
 // atlas.api.contracts.canvases: Canvases as the side pane shows them (.scratch/files-and-documents/issues/16), with the values
@@ -2867,6 +2916,21 @@ export interface CostReadResult {
 
 export type McpAuth = "anonymous" | "bearer" | "oauth";
 
+export type BusinessCategory =
+  | "communication"
+  | "sales"
+  | "marketing"
+  | "finance"
+  | "productivity"
+  | "support"
+  | "operations"
+  | "hr"
+  | "research"
+  | "data"
+  | "design"
+  | "engineering"
+  | "automation";
+
 export interface McpToolView {
   name: string;
   description: string;
@@ -2955,6 +3019,7 @@ export interface McpPresetView {
   url: string;
   auth: McpAuth;
   category: string;
+  business: BusinessCategory;
   about: string;
   advertised_scopes: string[];
   offered: boolean;
@@ -3713,6 +3778,7 @@ export type CardUrgency = "now" | "today" | "whenever";
 /** The work behind Atlas cards: its result card's heading (`title`) */
 export interface ExecutionCard {
   financial?: FinancialView | null;
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
   needs_you?: boolean;
   urgency?: CardUrgency | null;
   ends?: CardEnd | null;
@@ -3852,6 +3918,33 @@ export interface FeedRemoveParams {
   feed_id: string;
 }
 
+// atlas.api.contracts.finance_picture: Finance's money picture (`finance.picture`): what the user's money apps say now, read when the
+
+export type FinancePictureParams = Record<string, never>;
+
+/** A figure's amount in one currency, and the apps whose answers hold it. */
+export interface PictureAmount {
+  currency: string;
+  amount_minor: number;
+  apps: string[];
+}
+
+/** One figure: an amount per currency, never added across currencies, and the apps it was read */
+export interface PictureFigure {
+  amounts: PictureAmount[];
+  apps: string[];
+}
+
+export interface FinancePicture {
+  cash: PictureFigure;
+  owed_to_you: PictureFigure;
+  overdue: PictureFigure;
+  spent_this_month: PictureFigure;
+  read_at: number;
+  failed: string[];
+  cut: string[];
+}
+
 // atlas.api.contracts.financial: Prepared-card financial assessments and the two canonical Home totals.
 
 export interface FinancialExplanation {
@@ -3900,6 +3993,12 @@ export interface FinancialFigure {
   book: Book;
   currency: string;
   amount_cents: number;
+}
+
+/** The month's money; with `area`, only the money of that work area's work. */
+export interface FinancialSummaryParams {
+  month?: string | null;
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
 }
 
 export interface FinancialSummary {
@@ -6016,6 +6115,35 @@ export interface ObsidianWriteResult {
   fingerprint: string;
 }
 
+// atlas.api.contracts.open_items: Open items on the wire: `open_item.list`, what Operations' `Open` draws of each. The items stay
+
+export type OpenItemMove = "user" | "them" | "atlas" | "none";
+
+/** The open items from `offset`, at most `limit`; with `area`, only that work area's. */
+export interface OpenItemListParams {
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
+  offset?: number;
+  limit?: number;
+}
+
+export interface OpenItemView {
+  id: string;
+  heading: string;
+  whose_move: OpenItemMove;
+  people: string[];
+  since: number;
+  deadline: number | null;
+  next_check: number | null;
+  area: "make" | "sales" | "marketing" | "finance" | "operations" | null;
+  session_id: string | null;
+}
+
+export interface OpenItemListResult {
+  items: OpenItemView[];
+  total: number;
+  next_offset: number | null;
+}
+
 // atlas.api.contracts.page_asks: Asking about a Rolodex page or a document: the page, the question, and its kept answers.
 
 export type PageAskKind = "person" | "document" | "rolodex";
@@ -6308,6 +6436,62 @@ export interface CodingProjectsResult {
   folders: ProjectFolder[];
   cut: boolean;
   not_allowed: GuardedFolder[];
+}
+
+// atlas.api.contracts.prospect_lists: The prospect lists Atlas fills, as Sales' list view reads them: each list's columns with how
+
+export type ProspectColumnKind = "given" | "filled" | "signal";
+
+export interface ProspectColumnView {
+  id: "name" | "title" | "company" | "place" | "email" | "phone" | "signal";
+  kind: ProspectColumnKind;
+  filled: number;
+  total: number;
+  filling: boolean;
+}
+
+export interface ProspectListView {
+  id: string;
+  name: string;
+  created_at: number;
+  rows: number;
+  columns: ProspectColumnView[];
+  waiting_card_ids: string[];
+}
+
+export type ProspectListListParams = Record<string, never>;
+
+export interface ProspectListListResult {
+  lists: ProspectListView[];
+}
+
+export interface ProspectSignalView {
+  question: string;
+  answer: string;
+  why: string;
+  at: number | null;
+}
+
+export interface ProspectRowView {
+  row: number;
+  name: string;
+  title: string;
+  company: string;
+  place: string;
+  email: string;
+  phone: string;
+  signal: ProspectSignalView | null;
+}
+
+export interface ProspectListRowsParams {
+  list_id: string;
+  offset?: number;
+  limit?: number;
+}
+
+export interface ProspectListRowsResult {
+  rows: ProspectRowView[];
+  total: number;
 }
 
 // atlas.api.contracts.rep: The rep's own methods: the rep as Account shows them (rep.get, rep.rename, rep.forget_device),
@@ -6645,10 +6829,14 @@ export type ListTab =
 /** The Rolodex changed (a reading, a change Atlas made, or the user's): read it again. */
 export type RolodexChangedPayload = Record<string, never>;
 
-/** An open deal's amount, in its own currency. */
+/** An open deal: amount in its own currency, stage, close and when anyone on it was in touch. */
 export interface OpenDeal {
+  name: string;
   amount: number;
   currency: string;
+  stage: string;
+  close: string | null;
+  last_touch: string | null;
 }
 
 export interface PageLink {
@@ -7110,6 +7298,7 @@ export interface RoutineView {
   cadence?: string | null;
   id: string;
   name: string;
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
   instruction: string;
   description?: string | null;
   trigger: RoutineTrigger | null;
@@ -7217,7 +7406,9 @@ export interface EventIngestParams {
   payload?: { [key: string]: JsonValue };
 }
 
-export type RoutineSuggestionsParams = Record<string, never>;
+export interface RoutineSuggestionsParams {
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
+}
 
 /** A Rolodex page a suggestion's evidence names: a person or a company. */
 export interface RoutineSuggestionSubject {
@@ -7228,6 +7419,7 @@ export interface RoutineSuggestionSubject {
 /** A routine Atlas suggests from its fixed catalogue, while its evidence holds. */
 export interface RoutineSuggestionView {
   id: string;
+  area: "make" | "sales" | "marketing" | "finance" | "operations";
   name: string;
   what: string;
   cadence: string;
@@ -7421,8 +7613,11 @@ export interface SecureFormResult {
 
 // atlas.api.contracts.sessions: WebSocket methods for live sessions: session.create, .resume, .interrupt and prompt.submit.
 
+/** A new chat; one started from an area page says the `area`, and the `starter` (its skill's */
 export interface SessionCreateParams {
   request_key?: string | null;
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
+  starter?: string | null;
 }
 
 /** The session's events are numbered from 1 in `epoch`, its numbering. */
@@ -7768,6 +7963,8 @@ export interface SessionListEntry {
   preview: string;
   last_activity_at: number;
   last_reply_at: number | null;
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
+  starter?: string | null;
 }
 
 /** The rep's chat sessions, most recently active first. */
@@ -8008,6 +8205,7 @@ export interface TaskView {
   steps?: TaskStepView[];
   id: string;
   session_id: string;
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
   instruction: string;
   parent_id: string | null;
   subagent_type?: string | null;
@@ -8274,6 +8472,7 @@ export interface TrailRecord {
   covers?: number;
   yes_word?: string | null;
   undo?: TrailUndo | null;
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
 }
 
 /** `before`: the `next` of the page read before (an opaque cursor); null reads the newest page, */
@@ -8937,13 +9136,13 @@ export interface RpcMethods {
   "brief.generate": { params: BriefParams; result: BriefRunResult };
   /** Read built-in brief switches and delivery time. */
   "brief.settings": { params: EmptyParams; result: BriefSettings };
-  /** Add a standing check in the user's words, as UpdateStandingChecks adds one. */
+  /** Add a standing check in the user's words, as UpdateStandingChecks adds one; with an area, it is that area's Tune and replaces the area's check. */
   "bringing.add_check": { params: BringingCheckParams; result: BringingPage };
   /** Give a line of what Atlas noticed the user's words, read back from the second person it was shown in; its record stays. */
   "bringing.correct_lesson": { params: BringingCorrectLessonParams; result: BringingPage };
   /** The whole page: the level, the hours and the number a day (the user's or the default), the standing checks, the Preferences, what Atlas noticed with each line's record, and this week's number and changes to what Atlas noticed. */
   "bringing.read": { params: BringingReadParams; result: BringingPage };
-  /** Take out the standing check saying these words. */
+  /** Take out the standing check saying these words, the area's with an area. */
   "bringing.remove_check": { params: BringingCheckParams; result: BringingPage };
   /** Take a line out of what Atlas noticed; the weekly review learns it again only from later cards. */
   "bringing.remove_lesson": { params: BringingRemoveLessonParams; result: BringingPage };
@@ -8971,6 +9170,12 @@ export interface RpcMethods {
   "campaign.get": { params: CampaignGetParams; result: CampaignGetResult };
   /** Read the latest 100 campaigns, optionally selected by source chat or linked task. */
   "campaign.list": { params: CampaignListParams; result: CampaignListResult };
+  /** The area's starts, each with when it came to Atlas, when a chat was last started with it and whether the user pinned it; the pinned first, in the order pinned, then the table's order. */
+  "can.list": { params: CanListParams; result: CanListResult };
+  /** Pin a start on its area's page; one already pinned stays where it is. A fifth pin on an area, or a start the area doesn't offer, is refused (invalid params) and nothing changes. */
+  "can.pin": { params: CanPinParams; result: CanListResult };
+  /** Unpin a start from its area's page; one not pinned changes nothing. */
+  "can.unpin": { params: CanPinParams; result: CanListResult };
   /** The Canvas a file card names, at its newest version, with its live sources' values. */
   "canvas.get": { params: CanvasParams; result: CanvasGetResult };
   /** One picture the Canvas holds, as base64. */
@@ -9051,8 +9256,10 @@ export interface RpcMethods {
   "execution.list": { params: ExecutionListParams; result: ExecutionListResult };
   /** Keep a few words the user wrote in Tell us, for Esoteria; refused when only spaces. */
   "feedback.send": { params: FeedbackSendParams; result: FeedbackSendResult };
-  /** In play and realized financial benefits, each counted once in its own currency. */
-  "financial.summary": { params: WorthTallyParams; result: FinancialSummary };
+  /** Cash, what is owed to the user, what of it is overdue and what was spent this month, read now from each connected money app's reads (Stripe, QuickBooks, Xero). Each figure is one amount per currency, never added across currencies, with the apps it was read from. An app that doesn't answer leaves its figures out and is named under failed. Nothing is kept: Finance asks when it opens and when the user refreshes, never on a timer. */
+  "finance.picture": { params: FinancePictureParams; result: FinancePicture };
+  /** In play and realized financial benefits, each counted once in its own currency; with an area, only the benefits of that work area's cards and work. */
+  "financial.summary": { params: FinancialSummaryParams; result: FinancialSummary };
   /** List available and selected GitHub repositories. */
   "github.repositories": { params: GitHubConnectionParams; result: GitHubRepositoriesResult };
   /** Select GitHub repository access explicitly. */
@@ -9161,6 +9368,8 @@ export interface RpcMethods {
   "notification.ack": { params: NotificationAckParams; result: NotificationAckResult };
   /** Claim useful task notifications once across Devices; suppress the actively viewed chat. */
   "notification.claim": { params: NotificationClaimParams; result: NotificationClaimResult };
+  /** The open items, read-only: each one's heading, whose move it is, since when, its deadline, its next check, its people, the work area of the task that started it and the chat that task is for. The user's moves first, then the nearest deadline, then the oldest; paged, and with an area, only that area's. */
+  "open_item.list": { params: OpenItemListParams; result: OpenItemListResult };
   /** Ask about a person's page or a document, grounded in that page's own record; starts the work before progress events, as meeting.ask does. A page Atlas can't find is refused. */
   "page.ask": { params: PageAskParams; result: PageAnswerResult };
   /** The questions and answers kept on a person's page or a document. */
@@ -9181,6 +9390,10 @@ export interface RpcMethods {
   "prompt.status": { params: PromptStatusParams; result: PromptStatusResult };
   /** Send the user's message; the answer names its stored id, then the run's events follow. Sent while a run is going, it is a correction the same run takes in (redirected: the model call in flight was stuck without a word from the model and was cut short for it; steered: it waited for the model call, compression or tool going to finish), answered once stored, before its message.correction; refused (session busy) when the run is stopping or ends first. Edit and regenerate name the user message it replaces, which with every message after it leaves the conversation; refused while a run is going (session busy), and when the message named isn't one of the user's in the session (invalid params). Sent with a client_message_id that already landed, nothing runs again and the answer is the first one. */
   "prompt.submit": { params: PromptSubmitParams; result: PromptSubmitResult };
+  /** Read every prospect list, newest first: each column's filled and total kept rows, whether Atlas is filling it now, and the cards waiting on the user's yes to fill one. */
+  "prospect_list.list": { params: ProspectListListParams; result: ProspectListListResult };
+  /** Read a page of a prospect list's kept rows in list order, each with its signal and its age. */
+  "prospect_list.rows": { params: ProspectListRowsParams; result: ProspectListRowsResult };
   /** Register completed audio before its authenticated upload; a repeated id is idempotent. */
   "recording.register": { params: RecordingRegisterParams; result: RecordingRegisterResult };
   /** Rename an off-calendar meeting without changing its recording or saved Page ask. */
@@ -9847,12 +10060,13 @@ export const HELD_ACTIONS: readonly ApprovalKind[] = [
 /** How a chat card holds the turn (atlas.card_kinds). */
 export type CardFamily = "draft" | "held_action" | "payment" | "rule" | "atlas_own";
 
-/** The facts about a card kind that the app reads (atlas.card_kinds): its family, whether its yes messages someone, whether what it adds stays on the user's own things, whether it launches a campaign, and the providers whose connection it acts through. */
+/** The facts about a card kind that the app reads (atlas.card_kinds): its family, whether its yes messages someone, whether what it adds stays on the user's own things, whether it launches a campaign, whether it carries out an app's own action, and the providers whose connection it acts through. */
 export interface CardKindFacts {
   family: CardFamily;
   messagesSomeone: boolean;
   staysWithTheUser: boolean;
   launchesCampaign: boolean;
+  publishes: boolean;
   accountProviders: readonly string[];
 }
 
@@ -9863,6 +10077,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: true,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: ["google", "microsoft"],
   },
   "calendar.change": {
@@ -9870,6 +10085,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: ["google", "microsoft"],
   },
   "google.request": {
@@ -9877,6 +10093,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: ["google"],
   },
   "microsoft.request": {
@@ -9884,6 +10101,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: ["microsoft"],
   },
   "slack.send": {
@@ -9891,6 +10109,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: true,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: ["slack"],
   },
   "crm.change": {
@@ -9898,6 +10117,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
   "notes.append": {
@@ -9905,6 +10125,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: true,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
   "imessage.send": {
@@ -9912,6 +10133,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: true,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
   "credits.spend": {
@@ -9919,6 +10141,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
   "instantly.send": {
@@ -9926,6 +10149,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: true,
+    publishes: false,
     accountProviders: [],
   },
   "browser.send": {
@@ -9933,6 +10157,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: true,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
   "app.launch": {
@@ -9940,6 +10165,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: true,
+    publishes: false,
     accountProviders: [],
   },
   "finance.write": {
@@ -9947,6 +10173,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
   "finance.buy": {
@@ -9954,6 +10181,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
   "tool.action": {
@@ -9961,6 +10189,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: true,
     accountProviders: [],
   },
   "sales.quote": {
@@ -9968,6 +10197,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
   "rule.change": {
@@ -9975,6 +10205,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
   "auto_review.action": {
@@ -9982,6 +10213,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
   "mac_app.use": {
@@ -9989,6 +10221,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
   "skill.save": {
@@ -9996,6 +10229,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
   "lessons.offer": {
@@ -10003,6 +10237,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
 };

@@ -12,6 +12,7 @@ import type {
   RolodexPage,
 } from "../../api/rolodex-pages";
 import { Icon } from "../../components/icon";
+import { inSentence } from "../../lib/time";
 import { Button } from "../../components/ui/button";
 import { ROVING_ROW, rovingRows } from "../../components/use-roving-list";
 import { type Fact, Facts, PageSection, present, Quiet } from "./record-parts";
@@ -213,7 +214,7 @@ function factsSummary(page: RolodexPage, now: number): SummaryPart[] {
     deal && deal.amount !== null
       ? { words: fmtAmount(deal.amount, deal.currency), content: true }
       : null,
-    deal?.close ? { words: `closes ${dayOf(deal.close, now)}`, content: true } : null,
+    deal?.close ? { words: `closes ${inSentence(dayOf(deal.close, now))}`, content: true } : null,
     reach ? { words: reach, content: true } : null,
     page.people.length > 0
       ? { words: entry.kind === "company" ? `${people} at ${entry.name}` : people }
@@ -235,7 +236,9 @@ function factsSummary(page: RolodexPage, now: number): SummaryPart[] {
       : null,
   ];
   const said = parts.filter((part): part is SummaryPart => part !== null);
-  return said.length > 0 ? said : [{ words: `Page updated ${dayOf(entry.updated, now)}` }];
+  return said.length > 0
+    ? said
+    : [{ words: `Page updated ${inSentence(dayOf(entry.updated, now))}` }];
 }
 
 /** The page's facts as one bar under its line, folded at first (the user, 2026-11-25): its key
@@ -353,7 +356,7 @@ function Deals({
               {[
                 stageWords(deal),
                 deal.amount !== null ? fmtAmount(deal.amount, deal.currency) : null,
-                deal.close ? `closes ${dayOf(deal.close, now)}` : null,
+                deal.close ? `closes ${inSentence(dayOf(deal.close, now))}` : null,
               ]
                 .filter(Boolean)
                 // A no-break space before each dot, so a narrow column never starts a line on one.

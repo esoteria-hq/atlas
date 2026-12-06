@@ -31,6 +31,7 @@ from atlas.store import (
     task_folders,
     task_sources,
     tasks,
+    work_area_rules,
 )
 from atlas.store.db import transaction
 
@@ -124,6 +125,7 @@ def enqueue(
         task = tasks.current(database, session_id)
         assert task is not None
         _record_run(database, routine, task.id, now, occurrence, memory_scope)
+        work_area_rules.routine_run(database, routine.id, session_id)
         routines.record_start(database, task.id, because, what_changed)
         return Admission("started", task.id)
 
