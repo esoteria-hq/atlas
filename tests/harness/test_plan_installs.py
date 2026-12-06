@@ -48,8 +48,10 @@ class Computer:
         return hashlib.sha256(content).hexdigest()
 
     def run(self, argv: list[str]) -> subprocess.CompletedProcess[str]:
+        # A PowerShell window opened on its own finds its own modules; PowerShell 7's PSModulePath
+        # left in place hides Get-FileHash from Windows PowerShell 5.1.
         env = {
-            **os.environ,
+            **{k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"},
             "HOME": str(self.home),
             "USERPROFILE": str(self.home),
             "TMPDIR": str(self.temp),
@@ -60,8 +62,13 @@ class Computer:
         return subprocess.run(argv, env=env, capture_output=True, text=True, check=False)
 
     def installed(self) -> list[str]:
+        """The files in its home, leaving out AppData, where PowerShell keeps its own cache."""
         return sorted(
-            p.relative_to(self.home).as_posix() for p in self.home.rglob("*") if p.is_file()
+            path
+            for path in (
+                p.relative_to(self.home).as_posix() for p in self.home.rglob("*") if p.is_file()
+            )
+            if not path.startswith("AppData/")
         )
 
     def left_in_temp(self) -> list[Path]:
