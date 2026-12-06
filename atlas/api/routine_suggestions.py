@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 from atlas.api import brief_handlers, calendar
 from atlas.api import routines as rpc_routines
+from atlas.api.brief_cadence import built_in_cadence
 from atlas.api.contracts.briefs import BriefConfigureParams
 from atlas.api.contracts.financial import FinancialFigure
 from atlas.api.contracts.meetings import CalendarListParams
@@ -87,7 +88,7 @@ async def views(connection: RpcConnection, area: WorkArea | None) -> list[Routin
             area=s.template.area,
             name=s.template.name,
             what=s.template.what,
-            cadence=s.template.cadence,
+            cadence=_cadence(connection, s.template),
             evidence=s.evidence,
             turns_on=s.template.turns_on,
             subjects=[
@@ -114,6 +115,12 @@ async def views(connection: RpcConnection, area: WorkArea | None) -> list[Routin
         )
         for s in found
     ]
+
+
+def _cadence(connection: RpcConnection, template: routine_suggestions.Template) -> str:
+    """When it would run: a built-in's from its brief settings, which its Add keeps."""
+    said = template.turns_on and built_in_cadence(connection.database, template.turns_on)
+    return said[:1].lower() + said[1:] if said else template.cadence
 
 
 def _template(params: RoutineSuggestionParams) -> routine_suggestions.Template:

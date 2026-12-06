@@ -192,6 +192,24 @@ def test_adding_brief_before_meetings_switches_pre_meeting_briefs_back_on(rpc: R
     assert "brief-before-meetings" not in offered(rpc)
 
 
+def test_brief_before_meetings_follows_which_meetings_get_a_brief_and_says_their_lead(
+    rpc: Rpc,
+) -> None:
+    keep(person("Priya Shah", "priya@acme.com"))
+    with maya() as database:
+        on_the_calendar(database, "Acme weekly sync", NOW + 2 * DAY, "priya@acme.com")
+        database.commit()
+    rpc.call("brief.configure", {"pre_meetings": "external", "pre_lead": "15_minutes"})
+    outside_only = offered(rpc)
+    rpc.call("brief.configure", {"pre": False})
+    off = offered(rpc)
+
+    assert "brief-before-meetings" not in outside_only, "outside meetings still get their brief"
+    assert off["brief-before-meetings"]["cadence"] == (
+        "15 minutes before meetings with someone outside your company"
+    ), "Add turns the briefs back on at the lead the user set"
+
+
 def test_an_unknown_suggestion_is_refused(rpc: Rpc) -> None:
     with pytest.raises(RpcError) as refused:
         rpc.call("routine.suggestion_add", {"suggestion_id": "not-in-the-catalogue"})
