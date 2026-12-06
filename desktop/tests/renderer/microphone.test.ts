@@ -298,7 +298,7 @@ it("late worklet initialization cannot replace the new take's capture node", asy
 });
 
 it("tries the configured microphone backups instead of silently taking another input", async () => {
-  const { events, track } = microphone();
+  const { events, track, port } = microphone();
   const requested: unknown[] = [];
   vi.stubGlobal("navigator", {
     mediaDevices: {
@@ -326,6 +326,7 @@ it("tries the configured microphone backups instead of silently taking another i
     }),
   });
   await mic.open("preferred");
+  port.onmessage({ data: { kind: "audio", takeId: "preferred", pcm: new Float32Array([0.25]) } });
   expect(requested).toEqual([
     {
       audio: {
@@ -371,7 +372,7 @@ it("does not open an unlisted input when preferred devices are absent or ambiguo
 });
 
 it("can use an explicitly ranked system default when a named-device scan fails", async () => {
-  const { events, track } = microphone();
+  const { events, track, port } = microphone();
   const getUserMedia = vi.fn(async () => ({ getTracks: () => [track] }));
   vi.stubGlobal("navigator", {
     mediaDevices: {
@@ -390,6 +391,7 @@ it("can use an explicitly ranked system default when a named-device scan fails",
     }),
   });
   await mic.open("fallback");
+  port.onmessage({ data: { kind: "audio", takeId: "fallback", pcm: new Float32Array([0.25]) } });
   expect(events).toContainEqual({ takeId: "fallback", kind: "live" });
   expect(getUserMedia).toHaveBeenCalledOnce();
   mic.stop("drop");

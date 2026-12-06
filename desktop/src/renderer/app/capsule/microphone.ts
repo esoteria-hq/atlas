@@ -14,6 +14,8 @@ interface TakeAudio {
   chunker: Pcm16Chunker;
   stream?: MediaStream;
   source?: MediaStreamAudioSourceNode;
+  /** Its first samples arrived: main was told the mic is live. */
+  live: boolean;
   state:
     | { kind: "open"; timer: Cancel }
     | { kind: "draining"; timer: Cancel }
@@ -29,7 +31,7 @@ const FIRST_AUDIO_MS = 5_000;
 const MISSING_AUDIO_MS = 2_000;
 
 /** The AudioContext and its worklet stay alive across takes. A take closed before the mic arrived
- * still answers `closed`. */
+ * still answers `closed`. The mic is live with its first samples. */
 export class Microphone {
   private context: AudioContext | undefined;
   private capture: AudioWorkletNode | undefined;
@@ -52,6 +54,7 @@ export class Microphone {
     const audio: TakeAudio = {
       takeId,
       chunker,
+      live: false,
       state: {
         kind: "open",
         timer: after(FIRST_AUDIO_MS, () => this.fail({ audio, reason: "no_audio" })),
@@ -85,8 +88,6 @@ export class Microphone {
       audio.source = this.context?.createMediaStreamSource(stream);
       capture.port.postMessage({ kind: "start", takeId });
       audio.source?.connect(capture);
-      window.atlas.capsule.sendMic({ takeId, kind: "live" });
-      this.ports.onLive?.();
     } catch (error) {
       this.fail({
         audio,
@@ -163,6 +164,13 @@ export class Microphone {
       if (data.kind === "drained") this.finishClose({ audio, drained: true });
       else {
         if (audio.state.kind === "open" && data.pcm.length) {
+          // Main sounds the start tone on this, so it means the mic hears (old Atlas ADR-2012):
+          // the first press after launch connected its stream 1.3 to 2.0 s before any sample.
+          if (!audio.live) {
+            audio.live = true;
+            window.atlas.capsule.sendMic({ takeId: audio.takeId, kind: "live" });
+            this.ports.onLive?.();
+          }
           audio.state.timer();
           audio.state.timer = after(MISSING_AUDIO_MS, () =>
             this.fail({ audio, reason: "audio_stalled" }),
