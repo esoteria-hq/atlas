@@ -9,6 +9,7 @@ dependencies = [
     "boto3>=1.43.111,<2",
     "croniter>=6,<7",
     "cryptography>=46,<51",
+    "defusedxml>=0.7.1,<0.8",
     "fastapi>=0.143.0,<1",
     "google-auth>=2.40,<3",
     "httpcore==1.0.9",  # atlas/http_pools.py mends its private pool
@@ -124,6 +125,18 @@ select = [
 "datetime.date.today".msg = "the engine reads the date from the clock it is handed: take `clock` (or `now=`) from the caller and use `clock().date()` in the user's zone, so a test moves it (`tests/fakes/clock.MovableClock`)"
 "time.sleep".msg = "the engine waits on the clock it is handed: `await clock.sleep_until(moment)` (`atlas.proactive.worker.Clock`, `atlas.api.engine_clock.sleep_until`), so a test that moves the clock ends the wait"
 "asyncio.sleep".msg = "the engine waits on the clock it is handed: `await clock.sleep_until(moment)` (`atlas.proactive.worker.Clock`, `atlas.api.engine_clock.sleep_until`), or a `wait` its caller passes (`Providers.wait`), so a test that moves the clock ends the wait"
+"xml.etree.ElementTree.fromstring".msg = "an Office file, a feed or a page is someone else's XML: parse it with `defusedxml` (`from defusedxml.ElementTree import fromstring`), which refuses the entities and DTDs that read files or blow up memory"
+"xml.etree.ElementTree.fromstringlist".msg = "an Office file, a feed or a page is someone else's XML: parse it with `defusedxml` (`from defusedxml.ElementTree import fromstring`), which refuses the entities and DTDs that read files or blow up memory"
+"xml.etree.ElementTree.parse".msg = "an Office file, a feed or a page is someone else's XML: parse it with `defusedxml` (`from defusedxml.ElementTree import fromstring`), which refuses the entities and DTDs that read files or blow up memory"
+"xml.etree.ElementTree.iterparse".msg = "an Office file, a feed or a page is someone else's XML: parse it with `defusedxml` (`from defusedxml.ElementTree import fromstring`), which refuses the entities and DTDs that read files or blow up memory"
+"xml.etree.ElementTree.XML".msg = "an Office file, a feed or a page is someone else's XML: parse it with `defusedxml` (`from defusedxml.ElementTree import fromstring`), which refuses the entities and DTDs that read files or blow up memory"
+"xml.etree.ElementTree.XMLParser".msg = "an Office file, a feed or a page is someone else's XML: parse it with `defusedxml` (`from defusedxml.ElementTree import fromstring`), which refuses the entities and DTDs that read files or blow up memory"
+"xml.etree.ElementTree.XMLPullParser".msg = "an Office file, a feed or a page is someone else's XML: parse it with `defusedxml` (`from defusedxml.ElementTree import fromstring`), which refuses the entities and DTDs that read files or blow up memory"
+"xml.dom.minidom.parse".msg = "an Office file, a feed or a page is someone else's XML: parse it with `defusedxml` (`from defusedxml.ElementTree import fromstring`), which refuses the entities and DTDs that read files or blow up memory"
+"xml.dom.minidom.parseString".msg = "an Office file, a feed or a page is someone else's XML: parse it with `defusedxml` (`from defusedxml.ElementTree import fromstring`), which refuses the entities and DTDs that read files or blow up memory"
+"xml.sax.parse".msg = "an Office file, a feed or a page is someone else's XML: parse it with `defusedxml` (`from defusedxml.ElementTree import fromstring`), which refuses the entities and DTDs that read files or blow up memory"
+"xml.sax.parseString".msg = "an Office file, a feed or a page is someone else's XML: parse it with `defusedxml` (`from defusedxml.ElementTree import fromstring`), which refuses the entities and DTDs that read files or blow up memory"
+"xml.sax.make_parser".msg = "an Office file, a feed or a page is someone else's XML: parse it with `defusedxml` (`from defusedxml.ElementTree import fromstring`), which refuses the entities and DTDs that read files or blow up memory"
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["D100", "D104", "TID251"]
