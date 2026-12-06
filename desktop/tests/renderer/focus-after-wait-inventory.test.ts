@@ -251,7 +251,6 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
 /** The `autoFocus` props: each mounts on the user's own press (`audit/FOCUS-AFTER-WAIT.md`
  * appendix B), so none can take focus after a read. */
 const AUTO_FOCUS: readonly (readonly [string, string])[] = [
-  ["app/approvals/WorthLine.tsx", "Your figure, on the user's press to type one"],
   ["app/approvals/card-revision.tsx", "What should change?, on Change it in words"],
   ["app/calendar/MeetingGuests.tsx", "Find someone, as the invited drawer opens"],
   ["app/cards/ResultCard.tsx", "Ask Atlas about this result, on the user's press"],
@@ -356,5 +355,5 @@ it("every autoFocus prop in the renderer is named and counted here", () => {
     lines.flatMap((line) => (/\bautoFocus\b/.test(line) ? [name] : [])),
   ).sort();
   expect(found).toEqual(AUTO_FOCUS.map(([file]) => file).sort());
-  expect(found).toHaveLength(13);
+  expect(found).toHaveLength(12);
 });

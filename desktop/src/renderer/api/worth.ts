@@ -66,17 +66,6 @@ export function worthFromEstimate(estimate: WorthEstimate, book: Book): Worth {
   };
 }
 
-const SCALE: Record<string, number> = { k: 1_000, m: 1_000_000 };
-
-/** The figure the rep typed, in whole units: "30k", "$30,000", "1.2m", "30000"; null when it
- * isn't one above zero. */
-export function figureFrom(typed: string): number | null {
-  const read = /^[^\d.]*([\d,]*\.?\d+)\s*([km])?\s*$/i.exec(typed.trim());
-  if (!read?.[1]) return null;
-  const amount = Number(read[1].replaceAll(",", "")) * (SCALE[read[2]?.toLowerCase() ?? ""] ?? 1);
-  return Number.isFinite(amount) && amount > 0 ? amount : null;
-}
-
 /** What a card is worth, as the engine worked it out when Atlas proposed it or as the rep said;
  * an unknown amount can still belong to Grow or Save. */
 export function worthOf(card: ApprovalCard): Worth | undefined {
