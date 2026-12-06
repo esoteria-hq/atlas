@@ -94,7 +94,7 @@ export const MAC_APP_WORDS: Record<
   mac_commands: {
     glyph: "term",
     name: "Commands",
-    shelf: "chat",
+    shelf: "code",
     ...commandsWords("this Mac"),
     needs:
       "To read other apps' data, like WhatsApp's, turn on Atlas under Full Disk Access in System Settings, then reopen Atlas.",
