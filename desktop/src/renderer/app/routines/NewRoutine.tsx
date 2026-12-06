@@ -18,7 +18,7 @@ import { AskFrame } from "../../components/ask-frame";
 import { Drawer } from "../../components/drawer";
 import { Icon } from "../../components/icon";
 import { Mark } from "../../components/mark";
-import { useOffline } from "../../store/reach";
+import { useOutOfReach } from "../../store/reach";
 import { Tabs } from "../../components/page";
 import { Button } from "../../components/ui/button";
 import { PromptField } from "../../components/ui/prompt-field";
@@ -79,7 +79,7 @@ function RoutineForm({
   onClose,
   profile,
 }: RoutineFormProps & { profile: string }) {
-  const offline = useOffline();
+  const out = useOutOfReach();
   const [tab, setTab] = useState<Start>(edit ? "say" : start);
   const sheet = useRoutineSheet(edit, onSave, onClose, profile, seed, suggestion);
   return (
@@ -98,7 +98,7 @@ function RoutineForm({
               disabled={!sheet.ready}
               aria-busy={sheet.busy || undefined}
               title={
-                offline
+                out
                   ? "Atlas hasn't answered yet. Save it when it's back."
                   : !sheet.typed
                     ? "Say what it does and when it runs."
@@ -149,7 +149,7 @@ function useRoutineSheet(
   seed?: SetupSeed,
   suggestion?: RoutineSuggestion,
 ) {
-  const offline = useOffline();
+  const out = useOutOfReach();
   const [known] = useState(() => {
     const reading = suggestion && suggestionReading(suggestion);
     return suggestion && reading ? { sentence: suggestionSentence(suggestion), reading } : null;
@@ -183,7 +183,7 @@ function useRoutineSheet(
     busy,
     /** What Atlas answered when it didn't save. */
     refusal,
-    ready: ready && !offline,
+    ready: ready && !out,
     /** New words: Atlas reads them afresh, and names them again; a suggestion changed first
      * keeps its name, the user's to change. */
     say: (words: string) => {
@@ -199,7 +199,7 @@ function useRoutineSheet(
       setRefusal(null);
     },
     save: async () => {
-      if (!ready || offline || !reading || !reading.scheduleSaid) return;
+      if (!ready || out || !reading || !reading.scheduleSaid) return;
       setBusy(true);
       setRefusal(null);
       const saved = await attempt(

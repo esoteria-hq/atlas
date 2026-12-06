@@ -2,14 +2,14 @@
 import { useEffect, useState } from "react";
 import type { RoutineReading } from "../../api/routines";
 import { useSources } from "../../api/sources";
-import { useOffline } from "../../store/reach";
+import { useOutOfReach } from "../../store/reach";
 import { after } from "../../lib/timers";
 
 /** How long the rep pauses before Atlas reads what they typed. */
 const PAUSE_MS = 700;
 
-/** The sentence as Atlas reads it once the user pauses; with `routineId`, as the change to that
- * saved routine (Edit). `known` is a reading Atlas already gave of its words (a suggestion's),
+/** The sentence as Atlas reads it once the user pauses, and once Atlas is reached again when it
+ * isn't; with `routineId`, as the change to that saved routine (Edit). `known` is a reading Atlas already gave of its words (a suggestion's),
  * which stands while the sentence is those words. */
 export function useRoutineReading(
   sentence: string,
@@ -17,7 +17,7 @@ export function useRoutineReading(
   known?: { sentence: string; reading: RoutineReading } | null,
 ) {
   const { readRoutine } = useSources();
-  const offline = useOffline();
+  const out = useOutOfReach();
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{
     sentence: string;
@@ -27,7 +27,7 @@ export function useRoutineReading(
   const isKnown = !!known && known.sentence === sentence;
   // eslint-disable-next-line effect-reads/no-restricted-syntax -- reads the sentence only once typing pauses, a wait this effect owns
   useEffect(() => {
-    if (!sentence || offline || isKnown) return;
+    if (!sentence || out || isKnown) return;
     let current = true;
     const wait = after(PAUSE_MS, () => {
       readRoutine(sentence, routineId).then(
@@ -40,7 +40,7 @@ export function useRoutineReading(
       current = false;
       wait();
     };
-  }, [sentence, routineId, offline, readRoutine, attempt, isKnown]);
+  }, [sentence, routineId, out, readRoutine, attempt, isKnown]);
   const matching: typeof result = isKnown ? known : result?.sentence === sentence ? result : null;
   return {
     reading: matching?.reading ?? null,
