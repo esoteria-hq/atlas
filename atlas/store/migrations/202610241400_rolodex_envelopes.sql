@@ -1,7 +1,7 @@
--- The envelopes of the user's mail and the meetings on their calendar, read for the Rolodex's
--- list of people (atlas/store/rolodex_envelopes.py, .scratch/rolodex-every-person/spec.md): who,
--- when, what about and which thread; never a body. Each connection's mail and calendar is read
--- back three years once, then caught up on what is new.
+-- The envelopes of the user's mail and the meetings on their calendar, read for the Rolodex's list
+-- of people (atlas/store/rolodex_envelopes.py): who, when, what about and which thread; never a
+-- body. Each connection's mail and calendar is read back three years once, then caught up on what
+-- is new.
 CREATE TABLE rolodex_envelope_reads (
     connection_id TEXT NOT NULL REFERENCES connections(id) ON DELETE CASCADE,
     part TEXT NOT NULL CHECK (part IN ('mail', 'calendar')),

@@ -1,4 +1,4 @@
-"""Payloads about the rep's cloud computer: what it is doing for a session."""
+"""Payloads about the user's cloud computer: what it is doing for a session."""
 
 from typing import Literal
 
@@ -121,7 +121,7 @@ class ScreenOpenResult(BaseModel):
 
 
 class ScreenTakeOverParams(Keyed):
-    """The rep takes the cloud computer's mouse and keyboard on the Screen, in `session_id`."""
+    """The user takes the cloud computer's mouse and keyboard on the Screen, in `session_id`."""
 
     model_config = ConfigDict(extra="forbid")
 

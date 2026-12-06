@@ -1,12 +1,11 @@
-// `Start something` (FIX-SPEC-AREAS 4.3, 5 item 7, A-R9 to A-R12; the Work redesign): the area's
-// starters as one list, a card at the head of the page's right column (on day one, across the page
-// as a grid), the page's one offer of its starts. R24's segmented control above them (`All`, then
-// the area's kinds that have a listed starter; none with one kind). Order: pinned, new, used,
-// table; one that needs an app comes last. Then up to three connect keys. Over 24 listed starters,
-// the `Find` field over the tabs, the first 12 and `All N` at the label's right end. The page
-// orders the starters (starter-order.ts). Until `skill.list` answers, one row of breathing cells. A
-// whole starter that only reads starts on the press; an unfinished one, or one that acts in another
-// app, goes into the box (S-6).
+// `Start something`: the area's starters as one list, a card at the head of the page's right column
+// (on day one, across the page as a grid), the page's one offer of its starts. A segmented control
+// above them (`All`, then the area's kinds that have a listed starter; none with one kind). Order:
+// pinned, new, used, table; one that needs an app comes last. Then up to three connect keys. Over
+// 24 listed starters, the `Find` field over the tabs, the first 12 and `All N` at the label's right
+// end. The page orders the starters (starter-order.ts). Until `skill.list` answers, one row of
+// breathing cells. A whole starter that only reads starts on the press; an unfinished one, or one
+// that acts in another app, goes into the box (S-6).
 import { type ReactNode, useState } from "react";
 import type { ArtifactView, SessionListEntry } from "../../../contract/generated";
 import type { Connector } from "../../api/connectors";
@@ -165,7 +164,7 @@ export function StartGallery({
 }
 
 /** Until `skill.list` answers: four rows a key's height, breathing, after 300 ms
- * (DESIGN-ROUND-START-TILES 7.2). */
+ *. */
 function LoadingStarts() {
   const shown = useShownAfter(SKELETON_AFTER_MS);
   return (

@@ -1,10 +1,6 @@
 // The Plan (docs/adr/2026-10-17-the-gateway-checks-plans-and-a-builder-makes-profiles.md): signed
-// in, but the Account's Plan stops Atlas, so it takes the window as Signed out does. Start your
-// Atlas (the orb, its price and what it gives, then Continue to payment:
-// window.atlas.account.startPlan, Stripe's checkout), Atlas at capacity, Your plan ended (its data
-// kept until a date) and Setting up your Atlas (the orb working, a progress line and where the
-// user is), which opens Atlas by itself once it's built. The window moves on by itself when the
-// server says Atlas works (see useReachChanges), and Check again asks at once.
+// in, but the Account's Plan stops Atlas, so it takes the window as Signed out does. The window
+// moves on by itself when the server says Atlas works (see useReachChanges).
 import { useStore } from "@nanostores/react";
 import { useState } from "react";
 import { dayOf, usePlan } from "../../api/plan";
@@ -32,7 +28,6 @@ interface Words {
   starts?: boolean;
 }
 
-/** What a Plan gives, under its price on Start your Atlas, the app named by the user's computer. */
 const gives = () => [
   "Your own private Atlas, working through your mail, calendar and apps",
   `Atlas in your browser and the app on your ${computerWord()}`,
@@ -121,7 +116,6 @@ function SettingUp({ paid }: { paid: boolean }) {
   );
 }
 
-/** Start your Atlas: the price over what a Plan gives, each line ticked. */
 function Price({ price }: { price: string }) {
   return (
     <div className="flex w-full max-w-[420px] flex-col gap-2.5 rounded-paper-2 bg-paper-2 px-5 py-4 text-left shadow-[inset_0_0_0_1px_var(--color-hair-2)]">

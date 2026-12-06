@@ -17,7 +17,7 @@ reason}` keeps their one-tap reason on each, or on none
 (`card_dismissals.reason`, read by `card_dismissals.reason_of`), the last one given; a new
 dismissal starts with none, and `stop_bringing` also writes that Preference from the heading of the
 work's card. It is refused, saying why, for a card not dismissed, one Atlas withdrew itself
-(`withdrawn_reason` stays Atlas's), a chat's card and a card of work the user asked for (ESO-156).
+(`withdrawn_reason` stays Atlas's), a chat's card and a card of work the user asked for.
 A stuck card's Dismiss leaves it failed and keeps its dismissal, so it takes a reason too; What
 Atlas did's Dismissed list leaves it out, since Bring back can't make it wait again. Not now sets the card aside until the first 8am
 after now in the user's time zone (`execution_attention.next_morning`, `config.rep_timezone()`, UTC

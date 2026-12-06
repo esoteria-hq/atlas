@@ -1,6 +1,5 @@
-// The shelves more than one area's board holds (FIX-SPEC-AREAS 6): `Made` (Make's own tile, read
-// only, RULINGS-AREAS S-3) and `Reads`. Each opens what it shows: a piece as Make opens it, a read
-// the document.
+// The shelves more than one area's board holds: `Made` (Make's own tile, read only) and `Reads`.
+// Each opens what it shows: a piece as Make opens it, a read the document.
 import type { DocSummary } from "../../../api/documents";
 import { useNavigator } from "../../../store/nav";
 import { openPiece, type Piece, pieceKindOf, PieceTile } from "../../make";

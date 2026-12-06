@@ -197,7 +197,7 @@ Across the engine:
   (`events._item_hint`), with the verdict that the change ends it when `ends_item` reaches the
   yes threshold, and how to close it (`docs/adr/2026-11-16-the-card-saying-an-item-is-over-closes-it.md`).
   When the user asked for that item, the hint quotes their own words (`store/open_item_asks.py`,
-  which Jev reads too) and says a card tells them only what those words ask to hear (ESO-285).
+  which Jev reads too) and says a card tells them only what those words ask to hear.
 
 - The hourly round starts the same Wake-up for an Open item it finds needing work now
   (`StartWakeUp`, `api/round_wake_ups.py`, `docs/adr/2026-11-05-the-round-starts-wake-ups.md`):

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Holds the desktop to the esoteria brand (v5): the brand audit's rules (audit/BRAND-AUDIT.md,
-// audit/FIX-SPEC-VISUAL.md section 4) as checks a run can fail. Two modes.
+// Holds the desktop to the esoteria brand (v5): the brand audit's rules as checks a run can fail.
+// Two modes.
 //
 // Source (default): reads desktop/src and the brand files the app ships.
 //   colour     every hex and rgb() colour in the renderer is a brand value; the files that hold
@@ -27,7 +27,7 @@
 // proportions, either way (S-40).
 //
 // Every rule was shown to see before it was trusted: one planted violation each, failing, then
-// passing once removed (audit/BRAND-LEDGER.md). Usage, from desktop/ or the repo root:
+// passing once removed. Usage, from desktop/ or the repo root:
 //   node scripts/check-brand.mjs [--kit <dir>] [--src <dir>]
 //   node scripts/check-brand.mjs --live http://127.0.0.1:5197/ [more urls] [--walk]
 /* global console, process, document, getComputedStyle, fetch */
@@ -71,8 +71,8 @@ const COLOUR_AS_IS = new Map([
   ["renderer/app/session/ComposerFiles.tsx", 1],
 ]);
 
-// A Canvas's own theme names success and warning hues the brand retired (green, amber, teal).
-// Listed for Fable in audit/BRAND-LEDGER.md; held as is until ruled.
+// A Canvas's own theme names success and warning hues the brand retired (green, amber, teal), held
+// as is until ruled.
 const RETIRED_AS_IS = new Set(["canvas/kit/theme.tsx"]);
 
 // No string holds an emoji or a typed star (a rating says "Rated 4.6"; Fable 2026-11-13).
@@ -105,7 +105,7 @@ const MEANING = {
     ["renderer/components/ui/paper.css", 1],
     // An update downloading: plum only while it moves; finished or waiting is ink (Fable).
     ["renderer/app/shell/Updates.tsx", 1],
-    // The rail's update card's bar while it downloads, as the too-old notice's (ESO-424).
+    // The rail's update card's bar while it downloads, as the too-old notice's.
     ["renderer/app/shell/UpdateCard.tsx", 1],
   ]),
   // The warning colour (V-P3, widened by Fable 2026-11-13): only for something Atlas tried that did
@@ -130,7 +130,7 @@ const MEANING = {
     // Sign out of Atlas: the one key that ends this computer's sign-in, red as the developer
     // approved Account's redesign.
     ["renderer/app/settings/AccountTab.tsx", 1],
-    // The rail's update card's bar while it downloads, as the too-old notice's (ESO-424).
+    // The rail's update card's bar while it downloads, as the too-old notice's.
     ["renderer/app/shell/UpdateCard.tsx", 1],
     // A caution directly before a yes that spends money or sends to many (Fable 2026-11-13; the
     // freeze holds): a spend over the credits left, people left out of a campaign, a card's
@@ -138,21 +138,21 @@ const MEANING = {
     ["renderer/app/approvals/CostCard.tsx", 1],
     ["renderer/app/approvals/LaunchCard.tsx", 1],
     ["renderer/components/card-frame.tsx", 1],
-    // A connection that stopped reading (ESO-429, the developer's design): its status words and
+    // A connection that stopped reading (the developer's design): its status words and
     // dot, and the edge of its card on Connectors, built-in and custom alike.
     ["renderer/app/connectors/connector-parts.tsx", 2],
     ["renderer/app/connectors/ConnectedList.tsx", 1],
     // A deal gone quiet on Sales' Deals: its `Gone quiet` pill, red in the developer's approved
-    // Work design (spec story 20: which deals are moving and which have gone quiet).
+    // Work design.
     ["renderer/app/work/board/DealsTable.tsx", 2],
     // An open item waiting on the user's move on Operations' Still open: its `You` pill, red in
-    // the developer's approved Work design (spec story 24: whose move it is).
+    // the developer's approved Work design.
     ["renderer/app/work/board/OpenTable.tsx", 2],
     // A routine stuck on a run that did not go: its `Stuck` tag on Routines, red in the
     // developer's approved Routines design.
     ["renderer/app/routines/RoutineRows.tsx", 2],
-    // Disconnect, the key that stops Atlas reading an app (ESO-429, red in the developer's design):
-    // the `.btn-sever` rule alone, its words, edge, hover wash and focus ring.
+    // Disconnect, the key that stops Atlas reading an app (red in the developer's design): the
+    // `.btn-sever` rule alone, its words, edge, hover wash and focus ring.
     ["renderer/components/ui/paper.css", 6],
     // A send whose outcome is not known: app/approvals/card-outcome.ts gives "cant_tell" the
     // failure tone, so it is drawn through card-state.tsx above and counted there.

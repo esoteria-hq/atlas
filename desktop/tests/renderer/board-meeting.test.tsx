@@ -1,7 +1,6 @@
-// The area's day (FIX-SPEC-AREAS 4.2, 6): Operations' `Today` holds the rest of the user's day, not
-// declined, in order; none with the calendar off; a row in the page's right column says its time,
-// who is on it in the Calendar's words, and `Brief ready` once the brief is a document, which it
-// then opens.
+// The area's day: Operations' `Today` holds the rest of the user's day, not declined, in order;
+// none with the calendar off; a row in the page's right column says its time, who is on it in the
+// Calendar's words, and `Brief ready` once the brief is a document, which it then opens.
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";

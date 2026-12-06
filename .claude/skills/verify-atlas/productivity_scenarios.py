@@ -596,7 +596,7 @@ SCENARIOS: dict[str, Scenario] = {
     "refuse-send-to": _refuse_send_to,
     # Calendar refusing new events, for a meeting change that fails.
     "refuse-invites": _refuse_invites,
-    # A meeting later today, untitled if asked (ESO-168's Start something line).
+    # A meeting later today, untitled if asked (for a Start something line).
     "meeting-today": _meeting_today,
     # A send Gmail took whose answer was lost and whose search lists it late.
     "gmail-lists-late": _alone(_gmail_lists_late),

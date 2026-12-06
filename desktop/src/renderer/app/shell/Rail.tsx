@@ -8,7 +8,7 @@
 // chats have the rail's room. RAIL_WIDTH wide or folded to icons, a menu over the page on a narrow
 // window. On a Mac the brand sits on its own row under the window's traffic lights (A-R20), and
 // their row drags the window. The Dock's badge counts what needs the user now (the set that rings,
-// so it clears as they act: Apple HIG, a badge counts what's unread; ESO-101 C1).
+// so it clears as they act: Apple HIG, a badge counts what's unread).
 import { useStore } from "@nanostores/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useCustomMcp } from "../../api/custom-mcp";

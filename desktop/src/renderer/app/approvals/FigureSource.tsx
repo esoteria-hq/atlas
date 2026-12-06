@@ -1,10 +1,9 @@
-// R131 (RULINGS-R5-VERDICT, checkpoint 13; D-b3): where a card's figure comes from is under the
-// card's existing Details, first, read only. The tag is a label and opens nothing
-// (CategoryTag.tsx); the engine already sends how the figure was worked out
-// (`FinancialView.assessment`, or the deal's or estimate's `how` and `source`), and the rows that
-// say it are a receipt's own (`FinancialHow`, `WorthHow`): correcting a figure is a write and is
-// not added to a card. A figure the engine sent with nothing behind it draws nothing, and no empty
-// Details (engine ask V65).
+// Where a card's figure comes from is under the card's existing Details, first, read only. The tag
+// is a label and opens nothing (CategoryTag.tsx); the engine already sends how the figure was
+// worked out (`FinancialView.assessment`, or the deal's or estimate's `how` and `source`), and the
+// rows that say it are a receipt's own (`FinancialHow`, `WorthHow`): correcting a figure is a write
+// and is not added to a card. A figure the engine sent with nothing behind it draws nothing, and no
+// empty Details (engine ask V65).
 import { CardFolded } from "../../components/card-frame";
 import { type CategoryOf, shownValue } from "./CategoryTag";
 import { FinancialHow } from "./FinancialLine";

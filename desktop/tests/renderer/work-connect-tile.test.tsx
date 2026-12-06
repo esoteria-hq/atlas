@@ -52,7 +52,7 @@ describe("which connect tiles end the grid", () => {
     expect(tiles[0]?.app.id).toBe("mercury");
   });
 
-  it("leaves out an app the board already invites the user to connect (ESO-170)", () => {
+  it("leaves out an app the board already invites the user to connect", () => {
     const starters = [waiting("cleanup", { app: "ramp" }), waiting("failed", { app: "stripe" })];
     const tiles = connectTilesFor(finance, starters, [stripe, ramp], new Set(["ramp"]));
     expect(tiles.map(({ app }) => app.id)).toEqual(["stripe"]);
@@ -78,7 +78,7 @@ describe("which connect tiles end the grid", () => {
 });
 
 describe("a connect tile", () => {
-  it("invites the user to connect in the app's own words, holds no key and opens the connect steps (ESO-170)", async () => {
+  it("invites the user to connect in the app's own words, holds no key and opens the connect steps", async () => {
     const onOpen = vi.fn();
     const app = { ...connector("ramp", "Ramp", "finance", "off"), what: "Your card spend." };
     render(

@@ -49,9 +49,10 @@ meeting Atlas didn't record (`api.meeting_notes`, `brief_delivery._Notes`).
   profile tool, and its account key is the Apollo team and user. Every app of the apps table
   (`atlas.apps`) that signs in through its MCP server (Attio, Close,
   folk, Streak, Day.ai, Affinity, ActiveCampaign, Hunter, Prospeo, RocketReach, Anymail Finder,
-  Findymail, Lusha, LeadMagic, Dropcontact, Bouncer, TheirStack, Store Leads, Explorium, n8n, and
-  the vendor MCP spec's Calendly, Dropbox, Gamma, Canva, Miro, Atlassian, Asana, monday.com,
-  ClickUp, Todoist and Airtable, with Intercom and Fireflies switched off) signs in the same way with no code of its own (`atlas.integrations.mcp_apps`): its
+  Findymail, Lusha, LeadMagic, Dropcontact, Bouncer, TheirStack, Store Leads, Explorium, n8n,
+  Calendly, Dropbox, Gamma, Canva, Miro, Atlassian, Asana, monday.com,
+  ClickUp, Todoist and Airtable, with Intercom and Fireflies switched off)
+  signs in the same way with no code of its own (`atlas.integrations.mcp_apps`): its
   entry's MCP
   address and scopes (Close's `mcp.write_destructive`, the only level with its updates; folk's
   and LeadMagic's `offline_access`, without which their servers give no refresh token), the
@@ -321,7 +322,7 @@ meeting Atlas didn't record (`api.meeting_notes`, `brief_delivery._Notes`).
   One with no connection carries `why` beside its fixed `what` once the user had its signed-in
   site (`app_sites.app_of`) in front on their Mac on `WHY_AT_LEAST_DAYS` (3) different days of
   the last `WHY_WINDOW_DAYS` (30): "Open on 5 days in the past month.", under the app's name,
-  counted from the Glances kept: since decision B (ESO-580) the Mac sends a page of an app the
+  counted from the Glances kept: the Mac sends a page of an app the
   user connected nothing of again, and holds back only mail and a page whose address names
   another workspace or account (`desktop/src/main/glances/app-accounts.ts`), short enough for two lines of an area page's narrow tile. `glances.app_days` counts each app's
   days in SQL over its hosts in `app_sites.APP_SITES`, with no cap; `connectors.app_days` keeps

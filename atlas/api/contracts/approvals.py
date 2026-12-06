@@ -186,7 +186,7 @@ class SlackThread(BaseModel):
 
 
 class SlackMessage(BaseModel):
-    """A Slack message exactly as it will be posted, as the rep, in `workspace`."""
+    """A Slack message exactly as it will be posted, as the user, in `workspace`."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -221,7 +221,7 @@ class CrmFieldChange(BaseModel):
 
 
 class CrmChange(BaseModel):
-    """A change to a deal or person in the rep's CRM, exactly as its yes makes it."""
+    """A change to a deal or person in the user's CRM, exactly as its yes makes it."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -267,7 +267,7 @@ class TextReply(BaseModel):
 
 
 class TextDraft(BaseModel):
-    """A text exactly as it will be sent from Messages on the rep's Mac `mac`.
+    """A text exactly as it will be sent from Messages on the user's Mac `mac`.
 
     Its words go first, then each of its files as its own bubble."""
 
@@ -313,7 +313,7 @@ class ToolAction(BaseModel):
 
 
 class PageField(BaseModel):
-    """A text field on a web page: the label the rep sees beside it, and its words."""
+    """A text field on a web page: the label the user sees beside it, and its words."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -479,7 +479,7 @@ type AllowNextTimeState = Literal["offered", "saved"]
 
 
 class ApprovalCard(BaseModel):
-    """Something Atlas wants to do that waits for the rep's yes, or what became of it."""
+    """Something Atlas wants to do that waits for the user's yes, or what became of it."""
 
     financial: FinancialView | None = None
     model_config = ConfigDict(extra="forbid")
@@ -717,7 +717,7 @@ class ApprovalListParams(BaseModel):
 
 
 class ApprovalListResult(BaseModel):
-    """Every card waiting for the rep's decision, from any session, newest first."""
+    """Every card waiting for the user's decision, from any session, newest first."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -761,7 +761,7 @@ class ApprovalDecideResult(BaseModel):
 
 
 class ApprovalValueParams(Keyed):
-    """The rep's own figure for a card ("it's worth 30k"), in place of Atlas's."""
+    """The user's own figure for a card ("it's worth 30k"), in place of Atlas's."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -777,7 +777,7 @@ class ApprovalValueParams(Keyed):
 
 
 class ApprovalValueResult(BaseModel):
-    """The card with its worth as it now reads: the rep's figure, by "rep", or Atlas's again."""
+    """The card with its worth as it now reads: the user's figure, by "rep", or Atlas's again."""
 
     model_config = ConfigDict(extra="forbid")
 

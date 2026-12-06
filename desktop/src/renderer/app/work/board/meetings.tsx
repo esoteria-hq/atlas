@@ -1,6 +1,6 @@
-// The area's meetings today (FIX-SPEC-AREAS 4.2): the user's meetings from now to the end of their
-// day, not declined, in order; who is on each in the Calendar's own words; its brief once it is a
-// document; and the Calendar's `Join` for the next one.
+// The area's meetings today: the user's meetings from now to the end of their day, not declined, in
+// order; who is on each in the Calendar's own words; its brief once it is a document; and the
+// Calendar's `Join` for the next one.
 import type { Meeting } from "../../../api/meetings";
 import { endOf, guestsOf, isAllDay, lineOf, startOf, useJoin, whoOf } from "../../calendar";
 import type { Person } from "../../../api/people";

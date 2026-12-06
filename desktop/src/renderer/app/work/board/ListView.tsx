@@ -1,13 +1,12 @@
-// The list view (FIX-SPEC-AREAS 6, A-R13, A-R14): a list Atlas fills, opened from Sales' `Lists`
-// in the page's place the way Make opens a piece. The head: the list's name at the page title's
-// size, `N rows`, the × that closes it, and, while a card of its waits, the pause mark and
-// `Waiting on your yes`, whose words open that card. The grid is the sheet grid's own look with a
-// head cell per column: its name and, for a column Atlas fills, `F of T filled`. A column Atlas is
-// filling says `Filling in` in plum over a thin plum line, never a light. A row's signal sits in
-// the `Signal` column: what research answered and its age. Nothing here buys, sends or writes to
-// a CRM: each of those is a card. The list and its rows are the engine's (`prospect_list.list`,
-// `prospect_list.rows`), read again every few seconds while Atlas fills a column. It is the page's
-// one open thing: Escape closes it, as the ×.
+// The list view: a list Atlas fills, opened from Sales' `Lists` in the page's place the way Make
+// opens a piece. The head: the list's name at the page title's size, `N rows`, the × that closes
+// it, and, while a card of its waits, the pause mark and `Waiting on your yes`, whose words open
+// that card. The grid is the sheet grid's own look with a head cell per column: its name and, for a
+// column Atlas fills, `F of T filled`. A column Atlas is filling says `Filling in` in plum over a
+// thin plum line, never a light. A row's signal sits in the `Signal` column: what research answered
+// and its age. Nothing here buys, sends or writes to a CRM: each of those is a card. The list and
+// its rows are the engine's (`prospect_list.list`, `prospect_list.rows`), read again every few
+// seconds while Atlas fills a column. It is the page's one open thing: Escape closes it, as the ×.
 import type { ProspectListView, ProspectRowView } from "../../../../contract/generated";
 import { isFilling, useProspectRows } from "../../../api/prospect-lists";
 import { Icon } from "../../../components/icon";

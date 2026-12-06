@@ -1,8 +1,8 @@
 # infra/cloud-computer: each user's cloud computer
 
 The machine Atlas's browser and terminal run on, one per user. It holds none of the user's
-connector tokens (`docs/adr/2026-10-10-each-rep-has-a-cloud-computer-that-holds-no-tokens.md`,
-spec `.scratch/cloud-computer/spec.md`), only website sessions and the CLI logins the user sets up
+connector tokens (`docs/adr/2026-10-10-each-rep-has-a-cloud-computer-that-holds-no-tokens.md`),
+only website sessions and the CLI logins the user sets up
 (`docs/adr/2026-10-29-the-cloud-computer-may-hold-the-users-command-line-logins.md`). The service
 itself is `cloud_computer/`.
 
@@ -14,7 +14,7 @@ the volume `atlas-cloud-computer-data` and its service published on `127.0.0.1:1
 code changes), and on every run starts it if it is stopped, gives it a new key and, once it answers
 with that key, points the profile's engine at it
 (`docs/adr/2026-11-28-a-self-hosted-atlas-runs-its-cloud-computer-in-docker.md`). It comes back after a restart
-(`--restart unless-stopped`). Proven 2026-11-28 on Linux x86-64 (ESO-589); Docker Desktop on a Mac,
+(`--restart unless-stopped`). Proven 2026-11-28 on Linux x86-64; Docker Desktop on a Mac,
 Apple silicon's Chromium and the coding agents' model relay are not yet. To try it on a Mac:
 `infra/cloud-computer/try-on-a-mac.sh` (Docker Desktop running, the model's key in
 `~/.atlas/keys.env`) drives the real app through each case and writes what it saw to `.verify/`.
@@ -241,8 +241,7 @@ section describes them as they were.
 
 The implementation is opt-in per machine; a legacy record continues ordinary stop/start even
 when the launch configuration enables hibernation. See
-`docs/adr/2026-10-16-ec2-cloud-computers-preserve-running-state-during-idle-sleep.md` and
-`.scratch/ec2-hibernation/spec.md`. AWS acceptance is a separate rollout gate.
+`docs/adr/2026-10-16-ec2-cloud-computers-preserve-running-state-during-idle-sleep.md`. AWS acceptance is a separate rollout gate.
 
 Build only on a fresh Canonical Ubuntu 22.04 x86-64 EC2 builder using a supported HVM/EBS AMI
 (22.04.2 serial 20230303 or newer). Record the exact parent AMI, Canonical owner, Region,

@@ -47,13 +47,14 @@ interface Pending {
  * unanswered for 5 s (12 s for one that opens an app, two minutes for one that shows a permission
  * prompt, a minute for any sent before the helper first says something) is killed and fails them
  * with `helper_timeout` (replies carry no ids, so a late one would answer the wrong request).
- * Either way it is respawned after a backoff, and `keys` is armed again, with the latest requested chords, including a rollback requested while it was down; so is `watch-focus`, when it was last turned on.
+ * Either way it is respawned after a backoff, and `keys` is armed again with the latest requested
+ * chords, including a rollback requested while it was down; so is `watch-focus`, when it was last
+ * turned on.
  */
 export class HelperClient {
   private child: HelperChild | undefined;
   private pending: Pending[] = [];
   private buffered = "";
-  /** Desired keys, including a rollback requested while the helper was down. */
   private keysWanted: HelperRequest | null = null;
   private keysArmedNow = false;
   private keysSuspended = false;
@@ -61,9 +62,7 @@ export class HelperClient {
   private restarts = 0;
   private stopped = false;
   private restartTimer: ReturnType<typeof setTimeout> | undefined;
-  /** The last helper couldn't be run at all: no binary there, or not one this computer runs. */
   private missing = false;
-  /** The running helper has written something, so it is past its start. */
   private heard = false;
 
   constructor(private readonly options: HelperClientOptions) {}
@@ -139,7 +138,6 @@ export class HelperClient {
       onReply({ ok: false, error: this.missing ? "helper_missing" : "helper_exited" });
       return;
     }
-    // A request that shows one of macOS's prompts waits as long as the user might take over it.
     const prompts =
       (request.cmd === "permissions" || request.cmd === "contacts-access") && request["request"];
     const launches = request.cmd === "app-resolve" && request["launch"];
@@ -205,8 +203,7 @@ export class HelperClient {
   }
 }
 
-/** Node couldn't start the process: no file at the path, or one it may not run. The meeting
- * recorder (meetings/capture.ts) asks it too. */
+/** Node couldn't start the process: no file at the path, or one it may not run. */
 export function cannotRun(error: unknown): boolean {
   const code = errorCode(error);
   return code === "ENOENT" || code === "EACCES";
@@ -234,7 +231,6 @@ function parse(line: string): HelperReply | HelperEvent | undefined {
   return { ok: false, error: typeof value.error === "string" ? value.error : "helper_bad_reply" };
 }
 
-/** A key event this app knows, or undefined for any other. */
 function keyEvent(line: Record<string, unknown>): KeyEvent | undefined {
   const { event, at_ns: atNs } = line;
   const at = isFiniteNumber(atNs) ? { atNs } : {};
@@ -257,7 +253,6 @@ function keyEvent(line: Record<string, unknown>): KeyEvent | undefined {
   }
 }
 
-/** A focus event with the fields the contract gives it, or undefined for any other line. */
 function focusEvent(line: Record<string, unknown>): FocusEvent | undefined {
   const { event, pid, app, bundle_id: bundleId, title } = line;
   if (typeof pid !== "number") return undefined;

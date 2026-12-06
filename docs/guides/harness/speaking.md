@@ -56,7 +56,7 @@ turn the user opened, and one that sent and reacted nothing gets the undelivered
 ends on words a SendToUser couldn't send as written, because they talk about a coding job
 without listing it or hold a job's id or folder (`registry.job_words_refused`, the rule
 SendToUser applies), gets `UNSENT_ABOUT_A_JOB` with why, the same once: sent for it, the words
-would show no job card (ticket 33). In a chat with a coding job, such a turn gets it too when it
+would show no job card. In a chat with a coding job, such a turn gets it too when it
 worked on no job, whatever its words say (`ITS_JOBS`): "what did it change?" answered from memory
 names no job, so only the model can tell which card it needs, and may read the job with get first.
 Words sent for a run show the card of each coding job its turn
