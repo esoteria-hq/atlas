@@ -17,7 +17,8 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { createServer, type Server } from "node:net";
+import { once } from "node:events";
+import { type AddressInfo, createServer, type Server } from "node:net";
 import { homedir, tmpdir, userInfo } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -103,10 +104,10 @@ describe.runIf(usable)("a coding job's box on this Linux computer", { timeout: 3
   const admin = git(repo, "rev-parse", "--absolute-git-dir");
   const side = { folder: checkout, name: "billing", common, base: "", into: null, admin };
 
-  const args = () =>
-    linuxBoxArgs(
+  /** The command line the app runs `shell` in, in the job's box. */
+  const inTheBox = (shell: string[]) => {
+    const box = linuxJobBox(
       {
-        folder,
         home,
         accountHome: home,
         atlasFolders: [
@@ -115,13 +116,21 @@ describe.runIf(usable)("a coding job's box on this Linux computer", { timeout: 3
           join(home, "Atlas", "coding-jobs"),
         ],
         programs: [program],
-        ownTemp,
-        agent: "atlas",
-        project: projectGit(side),
-        path: `${tools}:/usr/bin:/bin`,
+        filter: join(home, ".config", "Atlas", "coding-job-filter"),
+        arch: process.arch,
       },
-      realLook,
+      () => ({ bwrap: BWRAP }),
     );
+    const made = box.around({
+      folder,
+      temp: ownTemp,
+      agent: "atlas",
+      project: projectGit(side),
+      path: `${tools}:/usr/bin:/bin`,
+    });
+    if ("refused" in made) throw new Error(made.refused);
+    return { program: made.program, args: [...made.args, ...shell] };
+  };
   const env = {
     HOME: home,
     PATH: `${tools}:/usr/bin:/bin`,
@@ -134,13 +143,21 @@ describe.runIf(usable)("a coding job's box on this Linux computer", { timeout: 3
     GIT_COMMITTER_NAME: "Dana",
     GIT_COMMITTER_EMAIL: "dana@example.com",
   };
-  const boxed = (command: string) =>
-    spawnSync(BWRAP, [...args(), "/bin/bash", "--noprofile", "--norc", "-c", command], {
-      cwd: repo,
-      encoding: "utf8",
-      env,
-      timeout: 20_000,
-    });
+  const boxed = (command: string) => {
+    const { program, args } = inTheBox(["/bin/bash", "--noprofile", "--norc", "-c", command]);
+    return spawnSync(program, args, { cwd: repo, encoding: "utf8", env, timeout: 20_000 });
+  };
+  /** `boxed`, leaving the test's own servers free to answer meanwhile. */
+  const boxedAsync = async (command: string) => {
+    const { program, args } = inTheBox(["/bin/bash", "--noprofile", "--norc", "-c", command]);
+    const child = spawn(program, args, { cwd: repo, env, timeout: 20_000 });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (data: Buffer) => (stdout += data.toString()));
+    child.stderr.on("data", (data: Buffer) => (stderr += data.toString()));
+    const [status] = (await once(child, "close")) as [number | null];
+    return { status, stdout, stderr };
+  };
 
   beforeAll(async () => {
     for (const path of socketPaths) {
@@ -285,20 +302,72 @@ describe.runIf(usable)("a coding job's box on this Linux computer", { timeout: 3
     }
   });
 
+  it("opens no local socket to a program outside: an abstract one, as the X server's is, or one in its writable cache", async () => {
+    const abstract = `atlas-box-${process.pid}`;
+    const cached = join(home, ".cache", "outside.sock");
+    const servers = [`\0${abstract}`, cached].map((address) =>
+      createServer((socket) => socket.end("OUTSIDE\n")).listen(address),
+    );
+    await Promise.all(servers.map((server) => once(server, "listening")));
+    try {
+      for (const address of [`@${abstract}`, cached]) {
+        const ran = await boxedAsync(
+          `python3 -c 'import socket, sys; s = socket.socket(socket.AF_UNIX); s.connect(sys.argv[1].replace("@", "\\0", 1)); print(s.recv(16))' ${address}`,
+        );
+        expect(ran.stdout, address).not.toContain("OUTSIDE");
+        expect(ran.stderr, address).toContain("PermissionError: [Errno 13] Permission denied");
+      }
+    } finally {
+      for (const server of servers) server.close();
+    }
+  });
+
+  it("still reaches a local program over TCP, and runs children it talks to over a socket pair", async () => {
+    const server = createServer((socket) => socket.end("LOCAL\n")).listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const { port } = server.address() as AddressInfo;
+    writeFileSync(
+      join(repo, "fork.cjs"),
+      'if (process.argv[2]) process.send("CHILD", () => process.exit(0));\nelse require("node:child_process").fork(__filename, ["child"]).on("message", (message) => console.log(message));\n',
+    );
+    try {
+      const ran = await boxedAsync(
+        [
+          `python3 -c 'import socket; s = socket.create_connection(("127.0.0.1", ${port})); print(s.recv(16).decode().strip())'`,
+          `python3 -c 'import multiprocessing; print(sum(multiprocessing.Pool(2).map(abs, [-1, -2])))'`,
+          "/usr/bin/node fork.cjs",
+        ].join(" && "),
+      );
+
+      expect(ran.stderr).toBe("");
+      expect(ran.stdout).toBe("LOCAL\n3\nCHILD\n");
+    } finally {
+      server.close();
+      rmSync(join(repo, "fork.cjs"));
+    }
+  });
+
+  it("still reaches a git remote over https, when this computer is online", () => {
+    const remote = "https://github.com/git/git.git";
+    const outside = spawnSync("git", ["ls-remote", remote, "HEAD"], { timeout: 15_000 });
+    if (outside.status !== 0) return;
+
+    const ran = boxed(`git ls-remote ${remote} HEAD`);
+
+    expect(ran.stderr).toBe("");
+    expect(ran.stdout).toMatch(/^[0-9a-f]{40}\tHEAD\n$/);
+  });
+
   it("leaves nothing it started running once its box is killed, a process that left its session too", async () => {
     const marker = `atlas-box-stray-${process.pid}`;
-    const box = spawn(
-      BWRAP,
-      [
-        ...args(),
-        "/bin/bash",
-        "--noprofile",
-        "--norc",
-        "-c",
-        `setsid bash -c 'exec -a ${marker} sleep 300' & sleep 300`,
-      ],
-      { cwd: repo, env, detached: true, stdio: "ignore" },
-    );
+    const { program: boxProgram, args: boxArgs } = inTheBox([
+      "/bin/bash",
+      "--noprofile",
+      "--norc",
+      "-c",
+      `setsid bash -c 'exec -a ${marker} sleep 300' & sleep 300`,
+    ]);
+    const box = spawn(boxProgram, boxArgs, { cwd: repo, env, detached: true, stdio: "ignore" });
     const running = () => spawnSync("pgrep", ["-f", marker], { encoding: "utf8" }).stdout.trim();
     for (let waited = 0; running() === "" && waited < 5_000; waited += 50) {
       await new Promise((resolve) => setTimeout(resolve, 50));

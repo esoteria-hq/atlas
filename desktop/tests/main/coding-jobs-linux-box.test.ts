@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import type { MacCodingAgent } from "../../src/contract/generated";
 import type { ProjectGit } from "../../src/main/coding-jobs/box";
-import { type Look, linuxBoxArgs } from "../../src/main/coding-jobs/linux-box";
+import { type Look, linuxBoxArgs, linuxJobBox } from "../../src/main/coding-jobs/linux-box";
 
 const HOME = "/home/dana";
 const FOLDER = `${HOME}/Atlas/coding-jobs/job-0123`;
@@ -318,5 +318,32 @@ describe("a coding job's box on Linux", () => {
       );
       expect(shownAt(args, admin)).toBe(`read ${common}/worktrees (from ${common}/worktrees)`);
     });
+  });
+});
+
+describe("a coding job's box on a Linux computer it can't keep from local sockets", () => {
+  it("refuses the job rather than run it unboxed, on any processor but x86-64 and ARM64", () => {
+    for (const arch of ["ia32", "arm", "riscv64", "ppc64", "s390x"]) {
+      const box = linuxJobBox(
+        {
+          home: HOME,
+          accountHome: HOME,
+          atlasFolders: [`${HOME}/.atlas`],
+          programs: [],
+          filter: `${HOME}/.config/Atlas/coding-job-filter`,
+          arch,
+        },
+        () => ({ bwrap: "/usr/bin/bwrap" }),
+        computer({ folders: [FOLDER] }),
+      );
+
+      expect(
+        box.around({ folder: FOLDER, agent: "atlas", temp: OWN_TEMP, project: null, path: "" }),
+        arch,
+      ).toEqual({
+        refused:
+          "Coding jobs on Linux run only on x86-64 and ARM64 computers, where Atlas can keep a job from reaching other programs through local sockets, so the job didn't start.",
+      });
+    }
   });
 });
