@@ -100,7 +100,10 @@ export function ReplyView({
           onGroup={onGroup}
           shown={shown}
           streaming={streaming}
-          keys={keysShow && !paneShowing}
+          keys={keysShow}
+          // Beside a message its keys take the narrow chat's width while the pane shows (the
+          // user, 2026-11-06): they and their room step aside until it closes.
+          room={!paneShowing}
           lastMessage={lastMessage}
           rating={messageRating}
           askAgain={askAgain}
@@ -156,14 +159,16 @@ function ReplyEnding({ reply, words }: { reply: Reply; words: string }) {
   );
 }
 
-/** The reply's parts in order: its messages (the keys beside each, while `keys`), words,
- * corrections and cards, a card group made in it drawn once, where its first card was. */
+/** The reply's parts in order: its messages (the keys beside each, while `keys`, in their room
+ * while `room`), words, corrections and cards, a card group made in it drawn once, where its
+ * first card was. */
 function ReplyParts({
   litGroup,
   onGroup,
   shown,
   streaming,
   keys,
+  room,
   lastMessage,
   rating,
   askAgain,
@@ -173,6 +178,7 @@ function ReplyParts({
   shown: Reply["parts"];
   streaming: boolean;
   keys: boolean;
+  room: boolean;
   lastMessage: number;
   rating: Rating | null;
   askAgain: AskAgain | null;
@@ -186,6 +192,7 @@ function ReplyParts({
           <SentMessageView
             key={part.callId ?? `m${index}`}
             message={part}
+            room={room}
             keys={
               !keys ? null : (
                 <AnswerKeys
@@ -250,7 +257,16 @@ function sentPaths(reply: Reply): string[] {
   );
 }
 
-function SentMessageView({ message, keys }: { message: SentMessage; keys: ReactNode }) {
+function SentMessageView({
+  message,
+  room,
+  keys,
+}: {
+  message: SentMessage;
+  /** Room beside the box for its keys, kept from Atlas's first word. */
+  room: boolean;
+  keys: ReactNode;
+}) {
   const sessionId = useSessionId();
   const { ref: barRef, onKeyDown: barKeys, onFocus: barFocus } = useToolbar<HTMLDivElement>();
   const files = [...message.images, ...(message.attachment ? [message.attachment] : [])];
@@ -284,16 +300,23 @@ function SentMessageView({ message, keys }: { message: SentMessage; keys: ReactN
           <CodingJobCards sessionId={sessionId} ids={message.codingJobs} />
         )}
       </div>
-      {keys && (
-        <div
-          ref={barRef}
-          role="toolbar"
-          aria-label="Message actions"
-          onKeyDown={barKeys}
-          onFocus={barFocus}
-          className="flex-none opacity-0 transition-opacity duration-150 group-focus-within/msg:opacity-100 group-hover/msg:opacity-100"
-        >
-          {keys}
+      {room && (
+        // As wide as the most keys a message has (Copy, the thumbs, Ask it again), so the box
+        // keeps its width as they come once Atlas is done, and whichever of them show: added
+        // later, they narrowed the box and its words jumped (desktop-v0.1.11, 2026-12-07).
+        <div className="w-[118px] flex-none">
+          {keys && (
+            <div
+              ref={barRef}
+              role="toolbar"
+              aria-label="Message actions"
+              onKeyDown={barKeys}
+              onFocus={barFocus}
+              className="w-fit opacity-0 transition-opacity duration-150 group-focus-within/msg:opacity-100 group-hover/msg:opacity-100"
+            >
+              {keys}
+            </div>
+          )}
         </div>
       )}
     </div>
