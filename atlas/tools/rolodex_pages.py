@@ -4,7 +4,6 @@ log)."""
 
 import json
 from collections.abc import Awaitable
-from datetime import UTC
 from typing import cast
 
 from atlas import config
@@ -14,7 +13,7 @@ from atlas.store import rolodex_page_checks as page_checks
 from atlas.store import rolodex_pages as pages
 from atlas.store.rolodex_forget import forget
 from atlas.store.rolodex_page_index import links_in
-from atlas.store.rolodex_pages import LOG, RULES, Change, Refused
+from atlas.store.rolodex_pages import LOG, RULES, Change, Refused, edit_day
 from atlas.store.rolodex_people import deals
 from atlas.store.rolodex_top_block import is_page_path
 from atlas.store.rolodex_undo_deletes import undo_leaves
@@ -258,7 +257,7 @@ def _forget(args: JsonObject, context: ToolContext) -> str:
             lines=lines,
             pages=forgotten,
             why=why,
-            today=context.clock().astimezone(config.rep_timezone() or UTC).date(),
+            today=edit_day(context.clock().timestamp()),
         )
     except Refused as refused:
         return tool_error(str(refused))

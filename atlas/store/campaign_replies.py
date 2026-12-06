@@ -3,15 +3,14 @@
 import hashlib
 import json
 import sqlite3
-from datetime import UTC, datetime
 from email.utils import getaddresses
 from typing import Any
 
-from atlas import config
 from atlas.campaign_types import Campaign
 from atlas.store import campaigns, left_out, rolodex_people, tasks
 from atlas.store.db import transaction
 from atlas.store.prospects import list_rows
+from atlas.store.rolodex_pages import edit_day
 from atlas.store.rolodex_rules import is_address
 
 CATEGORIES = (
@@ -117,7 +116,7 @@ def _opted_out(
         by="them",
         why=quote,
         source=f"campaign {campaign.id} reply {event_id}",
-        today=datetime.fromtimestamp(now, config.rep_timezone() or UTC).date(),
+        today=edit_day(now),
         name=(found.name.strip() or None) if found else None,
     )
     if found and found.name.strip() and found.company.strip():

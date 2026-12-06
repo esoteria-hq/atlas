@@ -6,10 +6,8 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from atlas import config
 from atlas.api.contracts.memory_edits import (
     ForgetStore,
     MemoryChangedResult,
@@ -35,7 +33,7 @@ from atlas.store import (
     suggestion_events,
 )
 from atlas.store.rolodex_forgotten import Marker, whole_words
-from atlas.store.rolodex_pages import Refused
+from atlas.store.rolodex_pages import Refused, edit_day
 
 if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
@@ -64,7 +62,7 @@ async def forget(connection: RpcConnection, params: MemoryForgetParams) -> Memor
             lines=forgetting.wordings,
             pages=[],
             why=_WHY,
-            today=datetime.fromtimestamp(now, config.rep_timezone() or UTC).date(),
+            today=edit_day(now),
             patterns=patterns,
         )
     except (Refused, OSError) as error:

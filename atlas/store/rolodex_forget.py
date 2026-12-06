@@ -39,6 +39,7 @@ from atlas.store.rolodex_pages import (
     RULES,
     Refused,
     commit_all,
+    edit_day,
     ensure_folder,
     first_rules,
     git,
@@ -598,8 +599,8 @@ def _message_without(data: bytes, what: _Forgotten) -> bytes:
 def _forget_the_rolodex(forgetting: Forgetting) -> None:
     database = forgetting.database
     with suppress(Refused):
-        carry_over(database, today=forgetting.today)
-    forgetting.kept_left_out = forget_everything(forgetting.today)
+        carry_over(database, today=forgetting.today, now=forgetting.now)
+    forgetting.kept_left_out = forget_everything(edit_day(forgetting.now))
     rolodex_forgotten.forget_all(database)
     rolodex_envelopes.forget_all(database)
     rolodex_to_read.forget_all(database)

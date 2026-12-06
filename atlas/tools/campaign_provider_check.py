@@ -1,14 +1,13 @@
 """Poll only a bound owned Instantly campaign through authenticated existing provider clients."""
 
-from datetime import UTC
 from email.utils import parseaddr
 from typing import Any
 
-from atlas import config
 from atlas.connections import campaign_opt_outs, instantly_leads, instantly_reads
 from atlas.connections.reach import Reach, reach_bound
 from atlas.store import campaign_bounces, campaign_events, campaign_providers, campaigns
 from atlas.store.campaign_lifecycles import CAMPAIGNS
+from atlas.store.rolodex_pages import edit_day
 from atlas.store.rolodex_people import leave_out
 from atlas.text_security import redact
 from atlas.tools.campaign_provider_control import pause
@@ -208,7 +207,7 @@ async def _lead_events(
                     by="them",
                     why=f"{found['provider'].capitalize()} reports they opted out",
                     source=f"{found['provider']} campaign {campaign_id}",
-                    today=context.clock().astimezone(config.rep_timezone() or UTC).date(),
+                    today=edit_day(context.clock().timestamp()),
                 )
                 await campaign_opt_outs.suppress(email, using(context), source_campaign=campaign_id)
     return changed

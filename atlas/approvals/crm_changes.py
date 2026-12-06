@@ -7,14 +7,13 @@ import sqlite3
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from atlas import config
 from atlas.connections import crm_changes
 from atlas.connections.reach import Reach
 from atlas.integrations.crm_types import CrmDeal, CrmEditable
 from atlas.integrations.errors import ProviderError
 from atlas.store.approvals import Card, JsonObject
 from atlas.store.connections import PROVIDER_NAMES, Connection
-from atlas.store.rolodex_pages import Refused
+from atlas.store.rolodex_pages import Refused, edit_day
 from atlas.store.rolodex_people import crm_account, deal_by_key, link_crm, update_deal
 
 logger = logging.getLogger(__name__)
@@ -47,7 +46,7 @@ async def make(
             payload,
             reach.connection,
             changed.now,
-            datetime.datetime.fromtimestamp(now, config.rep_timezone() or datetime.UTC).date(),
+            edit_day(now),
         )
     except Refused:
         logger.warning("crm.change %s: its Rolodex page wasn't kept in step", card.id)
