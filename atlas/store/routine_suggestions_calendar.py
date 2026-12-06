@@ -31,18 +31,30 @@ _WEEK_AT_LEAST = 3
 
 
 @dataclass(frozen=True)
-class _Outside:
-    """A meeting ahead with someone outside the user's company: the guest it is named by (the
-    first outside with a Rolodex page, else the first outside) and that page."""
+class _Ahead:
+    """A meeting on the calendar Atlas read in the coming week: its start, title, guests'
+    addresses and what the calendar calls each guest it names, by address."""
 
     start: float
     title: str
-    guest: str
-    page: IndexedPage | None
+    attendees: list[str]
+    names: dict[str, str]
 
-    @property
-    def who(self) -> str:
-        return self.page.name if self.page else self.guest
+    def called(self, guest: str, page: IndexedPage | None) -> str:
+        """A guest by their Rolodex page's name, else the calendar's, else their address."""
+        return page.name if page else self.names.get(guest) or guest
+
+
+@dataclass(frozen=True)
+class _Outside:
+    """A meeting ahead with someone outside the user's company: the guest it is named by (the
+    first outside with a Rolodex page, else the first outside), what they are called and that
+    page."""
+
+    start: float
+    title: str
+    who: str
+    page: IndexedPage | None
 
 
 def week_ahead(database: sqlite3.Connection, now: float) -> Found | None:
@@ -93,18 +105,18 @@ def _outside_ahead(database: sqlite3.Connection, now: float) -> list[_Outside]:
     """The coming week's meetings with anyone outside the user's company, soonest first."""
     own = rep_addresses(database)
     found: list[_Outside] = []
-    for start, title, attendees in sorted(_meetings_ahead(database, now)):
-        guests = [(a, page_for_address(a)) for a in attendees if outside(a, own)]
+    for meeting in sorted(_meetings_ahead(database, now), key=lambda m: (m.start, m.title)):
+        guests = [(a, page_for_address(a)) for a in meeting.attendees if outside(a, own)]
         if guests:
             guest, page = next(((a, p) for a, p in guests if p), guests[0])
-            found.append(_Outside(start, title, guest, page))
+            found.append(_Outside(meeting.start, meeting.title, meeting.called(guest, page), page))
     return found
 
 
 def _first(meeting: _Outside, now: float) -> str:
     """The meeting's guest with their company, when it starts and its title: "Priya Shah at Acme
     tomorrow at 3 pm (Acme pilot sync)"."""
-    who = named_at_work(meeting.page) if meeting.page else meeting.guest
+    who = named_at_work(meeting.page) if meeting.page else meeting.who
     about = f" ({meeting.title})" if meeting.title else ""
     return f"{who} {_when(meeting.start, now)}{about}"
 
@@ -124,27 +136,27 @@ def manager_one_on_one_prep(database: sqlite3.Connection, now: float) -> Found |
     company: perhaps their manager, which a run judges from the user's work. No money: it is a
     colleague's."""
     own = rep_addresses(database)
-    coming: list[tuple[float, str, str]] = []
-    for start, title, attendees in _meetings_ahead(database, now):
-        others = [a for a in attendees if a.strip().lower() not in own]
+    coming: list[tuple[_Ahead, str]] = []
+    for meeting in _meetings_ahead(database, now):
+        others = [a for a in meeting.attendees if a.strip().lower() not in own]
         if len(others) == 1 and not outside(others[0], own):
-            coming.append((start, title, others[0]))
+            coming.append((meeting, others[0]))
     if not coming:
         return None
-    _, title, colleague = min(coming)
+    meeting, colleague = min(coming, key=lambda each: (each[0].start, each[0].title, each[1]))
     page = page_for_address(colleague)
-    about = f" ({title})" if title else ""
+    about = f" ({meeting.title})" if meeting.title else ""
     return Found(
-        f"You have a one-on-one with {page.name if page else colleague} from your company"
+        f"You have a one-on-one with {meeting.called(colleague, page)} from your company"
         f" this week{about}.",
         subjects_of([page] if page else []),
     )
 
 
-def _meetings_ahead(database: sqlite3.Connection, now: float) -> list[tuple[float, str, list[str]]]:
-    """The meetings on the calendar Atlas read in the coming week, not declined and not all day:
-    each one's start, title and attendees."""
-    found: list[tuple[float, str, list[str]]] = []
+def _meetings_ahead(database: sqlite3.Connection, now: float) -> list[_Ahead]:
+    """The meetings on the calendar Atlas read in the coming week, not declined and not all
+    day."""
+    found: list[_Ahead] = []
     for (snapshot,) in database.execute(
         "SELECT snapshot FROM meetings WHERE connection_id IS NOT NULL"
     ):
@@ -158,7 +170,15 @@ def _meetings_ahead(database: sqlite3.Connection, now: float) -> list[tuple[floa
         ):
             continue
         attendees = cast("list[object]", meeting.get("attendees") or [])
-        found.append((start, str(meeting.get("title") or ""), [str(a) for a in attendees]))
+        names = cast("dict[str, object]", meeting.get("guest_names") or {})
+        found.append(
+            _Ahead(
+                start,
+                str(meeting.get("title") or ""),
+                [str(a) for a in attendees],
+                {str(a): str(name) for a, name in names.items()},
+            )
+        )
     return found
 
 
