@@ -1,6 +1,6 @@
 [project]
 name = "atlas-cloud-computer"
-version = "0.1.10"
+version = "0.1.11"
 description = "The service on each rep's cloud computer: Atlas's browser, driven over one API"
 requires-python = ">=3.12,<3.13"
 # Exact pins, as browser-use pins its own: this project has its own environment, apart from the

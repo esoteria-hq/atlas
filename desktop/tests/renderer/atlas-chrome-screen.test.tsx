@@ -32,8 +32,6 @@ async function browsing(engine: FakeEngine, browser?: BrowserPlace) {
       route: "cloud",
       lifecycle: "ready",
       ...(browser ? { browser } : {}),
-      route: "cloud",
-      lifecycle: "ready",
     }),
   );
   return { user, run };

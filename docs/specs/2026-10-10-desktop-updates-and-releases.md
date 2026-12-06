@@ -51,7 +51,8 @@ update, as the top bar did before the card. The too-old notice stays the whole w
 
 A version's notes are `desktop/release-notes/<version>.json`: `{new: [{name, sentence}], fixed:
 [sentence], more_fixes: N}`. When bumping the version (`desktop/package.json`, `pyproject.toml`,
-`uv.lock`), the developer runs `uv run --script scripts/release_notes.py X.Y.Z` with their own
+`uv.lock`, and the cloud computer's `cloud_computer/pyproject.toml` and `cloud_computer/uv.lock`,
+which name the same release), the developer runs `uv run --script scripts/release_notes.py X.Y.Z` with their own
 Anthropic key in `ANTHROPIC_API_KEY`: it reads the pull requests main merged since the last
 `desktop-vX.Y.Z` tag (titles, labels, the start of each description) and has Claude pick the lines
 by T3 Code's rules adapted to Atlas: New only for what lets the user do something they couldn't,
