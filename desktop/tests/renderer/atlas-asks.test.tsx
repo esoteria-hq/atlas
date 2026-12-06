@@ -2,7 +2,7 @@
 // message, a subagent's through task.answer; the task panel steps aside while it waits.
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
-import type { AskedQuestion, TaskView } from "../../src/contract/generated";
+import type { TaskView } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow } from "./open-main-window";
 import userEvent from "@testing-library/user-event";
@@ -63,7 +63,8 @@ it("one question: a card in the answer above its keys; a click on a lettered opt
           question: "Which contract version?",
           options: ["Current", "Previous"],
           answer_kind: "choice" as const,
-        } as AskedQuestion,
+          presentation: "widget",
+        },
       ],
     });
   const { user } = await openAcme(engine);
@@ -113,7 +114,8 @@ it("the lit question takes its letter keys from anywhere but a box the user type
           question: "Which contract version?",
           options: ["Current", "Previous"],
           answer_kind: "choice" as const,
-        } as AskedQuestion,
+          presentation: "widget",
+        },
       ],
     });
   const { user } = await openAcme(engine);
@@ -367,7 +369,8 @@ it("one question: no Answer for a pick; a quiet Skip lets it go", async () => {
           question: "Send it from dana@northwind.io?",
           options: ["Yes", "No"],
           answer_kind: "choice" as const,
-        } as AskedQuestion,
+          presentation: "widget",
+        },
       ],
     });
   const { user } = await openAcme(engine);
@@ -435,7 +438,8 @@ it("a subagent's question is answered through its task", async () => {
           question: "Which contract version?",
           options: ["Current", "Previous"],
           answer_kind: "choice" as const,
-        } as AskedQuestion,
+          presentation: "question",
+        },
       ],
     });
   const replies: unknown[] = [];
@@ -498,7 +502,8 @@ it("an optional question stays answerable while Atlas continues its chat researc
           question: "Which market?",
           options: ["US", "UK"],
           answer_kind: "choice",
-        } as AskedQuestion,
+          presentation: "question",
+        },
       ],
     });
   engine.handlers["task.answer"] = (_params, { answer }) => answer({ accepted: true });
