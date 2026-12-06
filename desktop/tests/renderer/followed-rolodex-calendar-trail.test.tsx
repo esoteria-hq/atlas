@@ -1,7 +1,7 @@
 // The Rolodex, the Calendar, What Atlas did (with Home's Results, read from the same Trail) and
 // Routines' Coming up are pages the engine follows (pages.changed): read once, then only when the
-// engine names them, so opening one never asks again and nothing reads them on a timer. An engine from before it named
-// them leaves them read as they always were.
+// engine names them, so opening one never asks again and nothing reads them on a timer. An engine
+// from before it named them leaves them read as they always were.
 import { act } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ChangedPage } from "../../src/contract/generated";

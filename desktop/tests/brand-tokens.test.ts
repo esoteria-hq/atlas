@@ -1,6 +1,6 @@
 // V-R20 (audit/FIX-SPEC-VISUAL.md): the app's colours reconciled with the brand's in the open.
-// Selected text is ink at low strength, never cobalt (cobalt means Grow); and a sheet on Routines is
-// drawn by the sheet's tokens (`--radius-sheet`, `--spacing-sheet`).
+// Selected text is ink at low strength, never cobalt (cobalt means Grow); and a sheet on Routines
+// is drawn by the sheet's tokens (`--radius-sheet`, `--spacing-sheet`).
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, it } from "vitest";

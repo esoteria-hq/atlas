@@ -9,8 +9,8 @@ import { after } from "../../lib/timers";
 const PAUSE_MS = 700;
 
 /** The sentence as Atlas reads it once the user pauses, and once Atlas is reached again when it
- * isn't; with `routineId`, as the change to that saved routine (Edit). `known` is a reading Atlas already gave of its words (a suggestion's),
- * which stands while the sentence is those words. */
+ * isn't; with `routineId`, as the change to that saved routine (Edit). `known` is a reading Atlas
+ * already gave of its words (a suggestion's), which stands while the sentence is those words. */
 export function useRoutineReading(
   sentence: string,
   routineId?: string,
