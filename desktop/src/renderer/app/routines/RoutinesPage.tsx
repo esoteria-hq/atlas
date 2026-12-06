@@ -344,7 +344,7 @@ function YourRoutines({
   const { mine } = page;
   if (mine?.length)
     return (
-      <ul className="m-0 list-none rounded-[14px] bg-paper-2 p-0 shadow-(--shadow-card)">
+      <ul className="m-0 list-none rounded-sheet bg-paper-2 p-0 shadow-(--shadow-card)">
         {mine.map((r) => (
           <RoutineRow
             key={r.id}
@@ -371,7 +371,7 @@ function YourRoutines({
   if (failed) return <ReadFailed what="your routines" onRetry={onRetry} />;
   if (mine)
     return (
-      <div className="flex items-center gap-3.5 rounded-[14px] bg-paper p-[18px]">
+      <div className="flex items-center gap-3.5 rounded-sheet bg-paper p-sheet">
         <span className="grid size-[34px] flex-none place-items-center rounded-[10px] bg-paper-2 text-ink-2">
           <Icon name="repeat" size="s" />
         </span>

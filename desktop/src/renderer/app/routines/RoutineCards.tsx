@@ -69,7 +69,7 @@ export function RoutineRow({
     <li
       data-routine={r.id}
       className={cn(
-        "flex gap-3.5 border-t border-hair-2 px-[18px] py-4 first:border-t-0",
+        "flex gap-3.5 border-t border-hair-2 px-sheet py-4 first:border-t-0",
         stuck ? "items-start" : "items-center",
         fresh && "animate-flash",
       )}

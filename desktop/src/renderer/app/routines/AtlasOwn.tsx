@@ -63,7 +63,7 @@ export function AtlasOwn({
     <section
       aria-labelledby={heading}
       data-ui-anchor="atlas-own"
-      className="flex flex-col rounded-[14px] bg-paper-2 px-[18px] pt-4 pb-1.5 shadow-(--shadow-card)"
+      className="flex flex-col rounded-sheet bg-paper-2 px-sheet pt-4 pb-1.5 shadow-(--shadow-card)"
     >
       <div className="flex flex-col gap-0.5 pb-1.5">
         <h2 id={heading} className="m-0 text-row font-medium">

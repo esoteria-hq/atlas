@@ -47,7 +47,7 @@ export function Suggested({
       anchor="suggested"
       right={<span className="text-meta text-ink-3">{list.length}</span>}
     >
-      <ul className="m-0 list-none rounded-[14px] bg-paper-2 p-0 shadow-(--shadow-card)">
+      <ul className="m-0 list-none rounded-sheet bg-paper-2 p-0 shadow-(--shadow-card)">
         {list.map((s) => (
           <SuggestionRow
             key={s.id}
@@ -112,7 +112,7 @@ function SuggestionRow({
         aria-labelledby={heading}
         {...ROVING_ROW}
         onKeyDown={onRowKey}
-        className="flex items-start gap-3.5 px-[18px] py-4 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
+        className="flex items-start gap-3.5 px-sheet py-4 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
       >
         <span className="grid size-[34px] flex-none place-items-center rounded-[10px] bg-paper-3 text-ink-2">
           <Icon name={area?.icon ?? "repeat"} size="s" />

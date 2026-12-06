@@ -171,7 +171,7 @@ export function Ideas({
               type="button"
               {...ROVING_ROW}
               onClick={() => onPick(t)}
-              className="flex flex-1 flex-col gap-1.5 rounded-[14px] bg-paper-2 px-4 py-3.5 text-left shadow-(--shadow-card) transition-shadow hover:shadow-(--shadow-raise)"
+              className="flex flex-1 flex-col gap-1.5 rounded-sheet bg-paper-2 px-4 py-3.5 text-left shadow-(--shadow-card) transition-shadow hover:shadow-(--shadow-raise)"
             >
               <span className="flex items-center gap-2">
                 <Icon name={markOf(t)} size="s" className="text-ink-3" />

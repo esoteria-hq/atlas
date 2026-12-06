@@ -35,7 +35,7 @@ export function ComingUp({
   return (
     <section
       aria-labelledby={heading}
-      className="flex flex-col gap-1 rounded-[14px] bg-paper-2 px-[18px] pt-4 pb-2 shadow-(--shadow-card)"
+      className="flex flex-col gap-1 rounded-sheet bg-paper-2 px-sheet pt-4 pb-2 shadow-(--shadow-card)"
     >
       <div className="flex items-baseline justify-between gap-3">
         <h2 id={heading} className="m-0 text-row font-medium">
