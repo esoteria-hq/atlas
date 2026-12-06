@@ -77,3 +77,12 @@ def test_a_sources_file_naming_a_module_that_is_gone_fails(tmp_path: Path) -> No
         f"{SOURCES}:3: names `chat_words.py` on its Prompt modules line, which is not in "
         "atlas/harness/: name the module whose words this file records"
     ]
+
+
+def test_a_comment_between_the_pieces_of_a_split_prompt_string_needs_no_record(
+    tmp_path: Path,
+) -> None:
+    split = 'X = (\n    "Ask first. "\n    # keep "short words"\n    "Never send."\n)\n'
+    repo_on_main(tmp_path, {**ON_MAIN, MODULE: split})
+    write(tmp_path, MODULE, split.replace('"short words"', '"fewer words"'))
+    assert problems(tmp_path) == []
