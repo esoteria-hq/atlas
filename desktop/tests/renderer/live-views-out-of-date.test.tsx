@@ -9,7 +9,8 @@ import { eventually } from "./eventually";
 import type { Handler } from "./fake-approval-cards-engine";
 import { FakeEngine } from "./fake-engine";
 import { PRICING_DRAFT } from "./fake-execution-reviews";
-import { openMainWindow, railTo } from "./open-main-window";
+import { FakeAccount } from "./fake-bridge";
+import { openMainWindow, railTo, settingsTo } from "./open-main-window";
 import { openFromRail, sessionLog } from "./open-session";
 
 const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
@@ -142,6 +143,32 @@ it("Home's first discovery line says it may be out of date once its reads keep f
   expect(screen.getByText("Atlas is reading your recent conversations.")).toBeInTheDocument();
   back();
   await pass(3_000);
+  await eventually(() => expect(note()).not.toBeInTheDocument());
+});
+
+it("Settings' Invite says it may be out of date once its reads keep failing", async () => {
+  const account = new FakeAccount(null);
+  account.invite = {
+    link: "https://atlas.esoteria.ai/invite/k3Xq9vTa",
+    phone_page: "https://atlas.esoteria.ai/invite/k3Xq9vTa/show",
+    places: 10,
+    places_left: 10,
+    guests: [],
+  };
+  const { user } = await openMainWindow({
+    engine: new FakeEngine(),
+    bridge: { account: account.bridge },
+  });
+  const section = await settingsTo(user, "Invite");
+  await within(section).findByText(/k3Xq9vTa/);
+  account.inviteFails = true;
+  await pass(150_000);
+  expect(note()).not.toBeInTheDocument();
+  await pass(40_000);
+  await eventually(() => expect(note()).toBeInTheDocument());
+  expect(within(section).getByText(/k3Xq9vTa/)).toBeInTheDocument();
+  account.inviteFails = false;
+  await pass(61_000);
   await eventually(() => expect(note()).not.toBeInTheDocument());
 });
 

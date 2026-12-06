@@ -13,6 +13,7 @@ import type { InvitedGuest, InviteView } from "../../../contract/generated";
 import { COULDNT_EMAIL_INVITE } from "../../../shared/gateway-answer";
 import { useInvite } from "../../api/invite";
 import { dayOf } from "../../api/plan";
+import { OutOfDate } from "../../components/out-of-date";
 import { ReadFailed, Skeleton } from "../../components/page";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
@@ -23,6 +24,7 @@ export function InviteTab() {
   const invite = useInvite();
   return (
     <SettingsFrame tab="invite">
+      <OutOfDate reads={[invite]} />
       {invite.data !== undefined ? (
         <Invite invite={invite.data} />
       ) : invite.isError ? (
