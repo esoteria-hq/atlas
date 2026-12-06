@@ -654,7 +654,6 @@ def test_the_queue_calls_the_mac_commands_workflow() -> None:
         "tests/main/mac-commands-box.test.ts",
         "tests/main/coding-jobs-box.test.ts",
         "tests/main/coding-jobs-box-project.test.ts",
-        "tests/main/coding-jobs-box-diagnose.test.ts",
     }
 
 
