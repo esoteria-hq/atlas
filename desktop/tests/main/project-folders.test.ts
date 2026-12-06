@@ -161,7 +161,12 @@ describe("a project folder", () => {
     ["git+ssh://u:pw@host.example/a", "git+ssh://host.example/a"],
     ["ssh://u:pw@[::1]:22/a", "ssh://[::1]:22/a"],
     ["https://host.example/a?private_token=abc", "https://host.example/a"],
-    ["https://u:pw@host.example/a.git?token=abc&x=1", "https://host.example/a.git"],
+    ["https://u:pw@host.example/a.git?token=abc&x=1", "https://host.example/a.git?x=1"],
+    [
+      "https://host.example/a?ref=main&access_key=k&X-Amz-Signature=s",
+      "https://host.example/a?ref=main",
+    ],
+    ["https://host.example/a?ref=main", "https://host.example/a?ref=main"],
     ["git@host.example:a/b.git", "git@host.example:a/b.git"],
     ["file:///srv/x.git", "file:///srv/x.git"],
     ["/srv/git/x.git", "/srv/git/x.git"],
