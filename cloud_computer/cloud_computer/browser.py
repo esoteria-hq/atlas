@@ -274,6 +274,10 @@ class Browser:
             )
             self._last_url = url
 
+    def when_window_closed(self, told: Callable[[], None]) -> None:
+        """Tell `told` once the user closes this started Chrome's window (`ReadySession`)."""
+        self._started().when_window_closed(told)
+
     async def save_sign_ins(self, *, closing: bool = False) -> None:
         """Write this browser's sign-in changes to the saved sign-ins (`BrowserSignIns.save`)."""
         if self._session is not None and self._sign_ins is not None:

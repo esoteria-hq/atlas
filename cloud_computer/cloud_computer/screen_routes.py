@@ -128,15 +128,28 @@ def add_screen_routes(app: FastAPI, service: ScreenService, key_hash: str) -> No
 
     @app.post("/screen/hand-back")
     async def hand_back(request: HandBack | None = None) -> ControlState:
-        control = service.browsers.control(request.task_id if request else None)
         task_id = request.task_id if request else None
-        if session_id := service.browsers.session_id(task_id):
-            await service.terminal.stop_apps(session_id)
-        await _kept_from_the_user(service, task_id, checked=not (request and request.declined))
-        await service.browsers.hide(task_id)
-        await control.hand_back_safely()
-        service.site_holds.hand_back(task_id)
+        control = await _handed_back(
+            service, task_id, checked=not (request and request.declined)
+        )
         return ControlState(holder=control.holder, epoch=control.epoch)
+
+    async def window_closed(task_id: str | None) -> None:
+        if service.browsers.control(task_id).holder == "rep":
+            await _handed_back(service, task_id, checked=False)
+
+    service.browsers.window_closed = window_closed
+
+
+async def _handed_back(service: ScreenService, task_id: str | None, *, checked: bool) -> Control:
+    control = service.browsers.control(task_id)
+    if session_id := service.browsers.session_id(task_id):
+        await service.terminal.stop_apps(session_id)
+    await _kept_from_the_user(service, task_id, checked=checked)
+    await service.browsers.hide(task_id)
+    await control.hand_back_safely()
+    service.site_holds.hand_back(task_id)
+    return control
 
 
 async def _shown_to_the_user(service: ScreenService, task_id: str | None, control: Control) -> None:

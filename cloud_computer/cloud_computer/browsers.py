@@ -125,6 +125,9 @@ class Browsers:
         self._legacy_screen = screen_socket
         self._desktop = desktop
         self.launcher: Callable[[str, DockApp], Awaitable[None]] | None = None
+        # On the user's own computer: hands a task back once the user closed its shown window.
+        self.window_closed: Callable[[str | None], Awaitable[None]] | None = None
+        self._handing_back: set[asyncio.Task[None]] = set()
         self._controls: dict[str | None, Control] = {}
         self._downloads: dict[str | None, tuple[Path, str]] = {}
         self._owned: dict[str | None, OwnedBrowser] = {}
@@ -280,6 +283,27 @@ class Browsers:
                     await finish_cleanup(entry.browser.close())
                     entry.shown = False
                     raise
+                self._hand_back_when_closed(entry.browser, task_id)
+
+    def _hand_back_when_closed(self, browser: Browser, task_id: str | None) -> None:
+        """The user closing a shown window hands its task back (`window_closed`), as Hand back
+        does, rather than the driver opening the window again."""
+        handing_back = self.window_closed
+        if handing_back is None:
+            return
+
+        async def hand_back() -> None:
+            try:
+                await handing_back(task_id)
+            except Exception:  # noqa: BLE001 - Hand back from the app still gives it back
+                _LOG.warning("Handing %s back as its window closed failed", task_id, exc_info=True)
+
+        def closed() -> None:
+            task = asyncio.get_running_loop().create_task(hand_back())
+            self._handing_back.add(task)
+            task.add_done_callback(self._handing_back.discard)
+
+        browser.when_window_closed(closed)
 
     async def hide(self, task_id: str | None) -> None:
         """On the user's own computer, as the user hands the task back: its window closes, and the
@@ -515,6 +539,8 @@ class Browsers:
             if display:
                 await display.close()
             raise
+        if shown:
+            self._hand_back_when_closed(browser, task_id)
         return OwnedBrowser(
             task_id,
             browser,
