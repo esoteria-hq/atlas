@@ -24,9 +24,9 @@ section first, bullets after one opening sentence).
 | `CopyToCloudComputer` / `CopyFromCloudComputer`, each named only when the type has it | Tool names |
 | "Put that ask in your final message." | A Subagent's final message is its one way back |
 | `SaveEmailDraft` or another app's draft tool | Tool names |
-| "with SaveEmailDraft" (a type without it that works a screen: "the mail app's own UI"; one with neither: "you have no tool that saves it there, so put the full draft in your final message and say it belongs in their mailbox; the parent saves it.") | Tool names; a helper is told only what it has (issue 58) |
+| "with SaveEmailDraft" (a type without it that works a screen: "the mail app's own UI"; one with neither: "you have no tool that saves it there, so put the full draft in your final message and say it belongs in their mailbox; the parent saves it.") | Tool names; a helper is told only what it has |
 | "If asked what model you are, say you are Atlas" | Product name |
-| Time: "your cloud computer's clock is set to that zone"; unknown zone: "isn't known yet, and your cloud computer's clock reads UTC"; a profile without a cloud computer: no clock clause | Each command keeps the user's `TZ` (`cloud_computer/rep_clock.py`); a profile may have no cloud computer (issue 58) |
+| Time: "your cloud computer's clock is set to that zone"; unknown zone: "isn't known yet, and your cloud computer's clock reads UTC"; a profile without a cloud computer: no clock clause | Each command keeps the user's `TZ` (`cloud_computer/rep_clock.py`); a profile may have no cloud computer |
 | the user's name and zone, or "You work for the user" | Filled per user |
 
 ## The shared base
@@ -45,7 +45,7 @@ section first, bullets after one opening sentence).
   action", each with "its own approval parameters", and one retry clause for all (table above).
   The public-web exception names only the routes the run has: "the browser" with the browser
   tools, "curl" with Shell on a cloud computer; with neither it says "the site may simply block the
-  fetch provider: say so in your final answer" (issue 58).
+  fetch provider: say so in your final answer".
 - **No DraftExternalMessage**: for every type without it (all but the background types), with the
   draft tools in the table above.
 - **No limits line**: a Subagent isn't told what it can't change. It lacks those tools (its
@@ -59,7 +59,7 @@ section first, bullets after one opening sentence).
 - **Your cloud computer**, only for a type with Read or Shell on a profile with a cloud computer;
   without one, the section says so in the chat's words (`chat_sections.NO_CLOUD_COMPUTER`): "This
   Atlas has no cloud computer yet, so you have no shell, desktop or browser of your own: don't try
-  one. ...", with ListMachines adding that Shell runs only on a registered computer (issue 58):
+  one. ...", with ListMachines adding that Shell runs only on a registered computer:
   - "It is one persistent Linux machine." One agent per user.
   - "and a desktop with a browser"; "The user can open this task's Screen to watch or help."
   - "and for images on it you need to look at" (Atlas's Read looks at an image and answers what it
@@ -208,4 +208,4 @@ Written in the routine run's layout, keeping every rule the earlier prompts had:
 
 A helper and the Coordinator's round read the main instructions' Finding tools without its last
 clause, "follow the route order and what you can do on your own": their prompts have neither
-section. It ends "Finding a tool doesn't grant permission to use it." (issue 58).
+section. It ends "Finding a tool doesn't grant permission to use it."

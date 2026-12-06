@@ -1,6 +1,6 @@
-// A Doc in the side pane (.scratch/live-pages/issues/04): its card opens it as a page, Edit turns
-// it into its Markdown to change, and Save keeps the user's edit as its next version; a save made
-// after Atlas changed it is refused, the user's words kept in the box.
+// A Doc in the side pane: its card opens it as a page, Edit turns it into its Markdown to change,
+// and Save keeps the user's edit as its next version; a save made after Atlas changed it is
+// refused, the user's words kept in the box.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { FOLLOW_MS } from "../../src/renderer/app/files/CanvasFrame";

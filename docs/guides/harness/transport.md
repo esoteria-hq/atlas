@@ -221,7 +221,7 @@ One history format and three transports (the Responses API's, the Messages API's
   call cleared the problem, goes on at the next pass (`try_again` with no problem kept). Each run
   that ended held keeps the Run outcome `waiting` only until its task's next run begins
   (`runs.begin`), so after an outage `atlas trace list` reads no run "still waiting" once its
-  work went on (ESO-575); the run's Langfuse tags, sent once as it ended, keep `waiting`. The deploy's smoke check refuses a release whose model has no key
+  work went on; the run's Langfuse tags, sent once as it ended, keep `waiting`. The deploy's smoke check refuses a release whose model has no key
   (`atlas model-ready`, docs/adr/2026-10-25-a-model-nobody-can-call-holds-the-work.md).
   An invited guest whose Free week's Model allowance the builder found used up
   (`config.model_allowance_used_up`) is held the same way before any call is sent

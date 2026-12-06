@@ -159,7 +159,7 @@ class ConnectionInviteParams(Keyed):
 
 
 class ConnectionInviteResult(BaseModel):
-    """An admin link: the rep sends it to their finance admin, who opens it to sign in."""
+    """An admin link: the user sends it to their finance admin, who opens it to sign in."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -200,7 +200,7 @@ class CrmAccount(BaseModel):
 
 
 class ConnectionView(BaseModel):
-    """One of the rep's accounts Atlas is linked to, as Settings shows it. No token, ever."""
+    """One of the user's accounts Atlas is linked to, as Settings shows it. No token, ever."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -238,7 +238,7 @@ class ConnectionListParams(BaseModel):
 
 
 class SignInProblem(BaseModel):
-    """Why the rep's last sign-in didn't connect, in their words."""
+    """Why the user's last sign-in didn't connect, in their words."""
 
     model_config = ConfigDict(extra="forbid")
 

@@ -1,12 +1,12 @@
-// The area box (FIX-SPEC-AREAS 4.1, A-R3, A-R11; RULINGS-AREAS S-6): Make's ask frame, one line, the
-// page's one invitation. At the left the start key, a ghost key as wide as its own word (200 px at
-// most, the fix round's item 4): `Anything`, then the title of every unfinished starter that can run,
-// in gallery order. Then the field, whose grey words are the area's own, or a chosen starter's first
-// words. At the right the Compose keycaps at rest (hidden while a card is lit), the send key once
-// there are words. Return with `Anything` starts a chat with the words; with an unfinished starter,
-// with its words then the user's. A starter that acts in another app puts its whole sentence in the
-// field as words the user can edit, its title the chip; Return starts it, Escape clears it. Every
-// start tells Atlas its area and starter, which the chat keeps. Nothing goes outward from the box.
+// The area box: Make's ask frame, one line, the page's one invitation. At the left the start key, a
+// ghost key as wide as its own word (200 px at most, the fix round's item 4): `Anything`, then the
+// title of every unfinished starter that can run, in gallery order. Then the field, whose grey
+// words are the area's own, or a chosen starter's first words. At the right the Compose keycaps at
+// rest (hidden while a card is lit), the send key once there are words. Return with `Anything`
+// starts a chat with the words; with an unfinished starter, with its words then the user's. A
+// starter that acts in another app puts its whole sentence in the field as words the user can edit,
+// its title the chip; Return starts it, Escape clears it. Every start tells Atlas its area and
+// starter, which the chat keeps. Nothing goes outward from the box.
 import type { FormEvent, KeyboardEvent, Ref } from "react";
 import { AskFrame, AskSend } from "../../components/ask-frame";
 import { Icon } from "../../components/icon";

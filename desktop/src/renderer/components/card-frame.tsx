@@ -2,12 +2,12 @@
 // promise), its parts in one order: the top line with its source and kind
 // and about line, its pill and its time at the end (the pill its Grow/Save/Answer tag while it waits,
 // else its state: working, done, failed or paused, closed, with one line of why under its heading,
-// `CardStatePill`, `CardWhy`; .scratch/home-today-output/issues/05-card-state-in-the-pill.md); its
+// `CardStatePill`, `CardWhy`); its
 // heading; a one-line sub;
 // Details folding the exact request; its content; a rule box; its keys, the main key last and
 // wearing its book's dot (`CardMainKey`); and a warning as a caption under the sheet. The lit one
-// wears the dot light (.scratch/card-system/spec.md decisions 3 and 4,
-// docs/adr/2026-11-02-cards-take-one-layout-in-atlas-look.md). The about line says where an
+// wears the dot light
+// (docs/adr/2026-11-02-cards-take-one-layout-in-atlas-look.md). The about line says where an
 // Atlas card came from in a few words ("Weekly prospects routine", or the app item's app and short
 // reference with Open to it: "Linear · ESO-92 · Open"); inside a chat the user's message is the
 // context, so it isn't drawn. Settled in a chat, a card shrinks to its settled line

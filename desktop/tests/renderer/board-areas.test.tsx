@@ -1,7 +1,6 @@
-// Each area's board (FIX-SPEC-AREAS 6; RULINGS-AREAS S-9, A-R23): its shelves in its own order,
-// less those the page draws elsewhere (`Under way` over the board; the day, the apps and the
-// routines in its right column); an area with nothing on its board draws nothing, and
-// `useBoardHolds` says whether any tile is drawn.
+// Each area's board: its shelves in its own order, less those the page draws elsewhere (`Under way`
+// over the board; the day, the apps and the routines in its right column); an area with nothing on
+// its board draws nothing, and `useBoardHolds` says whether any tile is drawn.
 import { describe, expect, it } from "vitest";
 import {
   boardHolds,

@@ -57,7 +57,7 @@ export interface Area {
   also: readonly string[];
   /** Connector categories whose things belong here. */
   apps: readonly Category[];
-  /** The page's one fixed sentence, or null. Null on every area since FIX-SPEC-AREAS A-R3. */
+  /** The page's one fixed sentence, or null. Null on every area. */
   ask: string | null;
   /** The kinds its starters are of, in tab order. */
   kinds: readonly StarterKind[];

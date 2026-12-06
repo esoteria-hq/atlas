@@ -194,7 +194,7 @@ it("says nothing is here only beside an empty board, and gives the box no focus 
   expect(document.activeElement).not.toBe(box());
 });
 
-it("draws the work on the left and Start something at the head of the right column, seen on arrival (ESO-170)", async () => {
+it("draws the work on the left and Start something at the head of the right column, seen on arrival", async () => {
   board.holds = true;
   const engine = engineWith();
   stuck(engine, ["a"]);
@@ -353,7 +353,7 @@ it("keeps the account's money on a page with no Money shelf", async () => {
   expect(main().querySelector("[data-area-money]")).toHaveTextContent("Grow");
 });
 
-describe("a press that fills the box brings the box into view (DESIGN-ROUND-START-TILES 7.7, Ruling A)", () => {
+describe("a press that fills the box brings the box into view", () => {
   afterEach(() => {
     brought.watch = null;
     vi.unstubAllGlobals();

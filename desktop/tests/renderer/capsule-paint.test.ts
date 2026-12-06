@@ -111,7 +111,7 @@ describe("the capsule's paint", () => {
   });
 });
 
-describe("the lit sheet (R5, RULINGS-PILL merge ruling 2026-11-10)", () => {
+describe("the lit sheet", () => {
   it("breathes three times as the card arrives, then holds: never an endless breath", () => {
     const v5 = css("capsule-v5.css");
     expect(rule(v5, ".sheet-light::before,\n.sheet-light::after")).toContain(

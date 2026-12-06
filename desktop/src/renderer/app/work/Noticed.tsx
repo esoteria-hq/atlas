@@ -1,16 +1,16 @@
-// `Atlas noticed` (FIX-SPEC-AREAS 4.4, A-R7, A-R8): what the engine saw in this user's own work and
-// offers to do on a schedule. Two tiles at most, in the engine's order; the rest wait their turn.
-// No count, no badge. A tile is one button (FIX-SPEC-VISUAL section 3; DESIGN-ROUND-START-TILES 2.5):
-// the faces of the people the finding names lead it, two at most, else its sentence starts at its
-// left edge; then the engine's evidence sentence, then at rest one line: the repeat glyph at 13 px
-// in the third ink and the cadence, and its money when the engine sends a figure. The engine's
-// `what` is the opened card's (and the tile's description). No mark leads it: the shelf's own glyph
-// on every tile would only repeat its name. Raised only raises it. Pressed, it opens in place as the opening's card (R212), 760 px wide, directly
-// under the label, the tile not drawn while it is open: the sentence once as the heading, `Not now`
-// and `Add routine` (the black key). `Not now` retires it at once, before the engine answers.
-// The words are all the engine's: the desktop writes no suggestion (A-R8).
-// With nothing noticed it is not drawn at all; `Tune`, which says what to bring here, stands beside
-// the page's title (WorkPage.tsx), so an empty heading never holds it.
+// `Atlas noticed`: what the engine saw in this user's own work and offers to do on a schedule. Two
+// tiles at most, in the engine's order; the rest wait their turn. No count, no badge. A tile is one
+// button: the faces of the people the finding names lead it, two at most, else its sentence starts
+// at its left edge; then the engine's evidence sentence, then at rest one line: the repeat glyph at
+// 13 px in the third ink and the cadence, and its money when the engine sends a figure. The
+// engine's `what` is the opened card's (and the tile's description). No mark leads it: the shelf's
+// own glyph on every tile would only repeat its name. Raised only raises it. Pressed, it opens in
+// place as the opening's card (R212), 760 px wide, directly under the label, the tile not drawn
+// while it is open: the sentence once as the heading, `Not now` and `Add routine` (the black key).
+// `Not now` retires it at once, before the engine answers. The words are all the engine's: the
+// desktop writes no suggestion (A-R8). With nothing noticed it is not drawn at all; `Tune`, which
+// says what to bring here, stands beside the page's title (WorkPage.tsx), so an empty heading never
+// holds it.
 import { useStore } from "@nanostores/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useRef, useState } from "react";

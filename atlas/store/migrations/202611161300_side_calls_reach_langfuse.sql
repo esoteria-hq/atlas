@@ -1,7 +1,6 @@
--- A model call made outside any run or job (a side call) is copied to Langfuse too
--- (.scratch/langfuse-live/issues/12-side-calls-reach-langfuse.md). A coding job's calls through
--- the model relay name their coding job, so they go as one trace; each side call notes when
--- Langfuse took its copy (-1: never to be copied), so no span is ever sent twice.
+-- A model call made outside any run or job (a side call) is copied to Langfuse too. A coding job's
+-- calls through the model relay name their coding job, so they go as one trace; each side call
+-- notes when Langfuse took its copy (-1: never to be copied), so no span is ever sent twice.
 ALTER TABLE trace_calls ADD COLUMN coding_job_id TEXT;
 ALTER TABLE trace_calls ADD COLUMN copied_at REAL;
 -- The worker's sweep reads the oldest side calls never copied. Its three null columns lead, so
@@ -28,9 +27,8 @@ ALTER TABLE trace_copies ADD COLUMN uncertain_at REAL;
 
 -- The outbox takes a coding job's calls ('coding_job'), a lone side call ('side'), and a card's
 -- press in a run already copied ('tool': alone into the run's trace, since Langfuse files a span
--- sent again twice; .scratch/langfuse-live/issues/19-a-card-press-is-in-its-runs-trace.md). SQLite
--- changes a CHECK only by a rebuild, which keeps every column and every row's id, and carries
--- the id sequence over so an id once used is never handed out again
+-- sent again twice). SQLite changes a CHECK only by a rebuild, which keeps every column and every
+-- row's id, and carries the id sequence over so an id once used is never handed out again
 -- (202610172230_keep_trace_outbox_identities.sql).
 ALTER TABLE trace_outbox RENAME TO trace_outbox_before_side_calls;
 CREATE TABLE trace_outbox (

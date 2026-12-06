@@ -152,7 +152,7 @@ class VoiceLearned(BaseModel):
 
 
 class VoiceFile(BaseModel):
-    """Your voice, line by line, with when it was read from the rep's sent mail.
+    """Your voice, line by line, with when it was read from the user's sent mail.
 
     `read_on`: that date (YYYY-MM-DD, the user's time zone); `learned_at`: when, in Unix seconds,
     which says whether its lines are new this week; `read_from`: how many emails, when known.

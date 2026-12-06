@@ -1,6 +1,5 @@
--- Why an Observation never became work, or is still waiting and since when, and why admitted
--- work was fenced before anyone saw it (.scratch/proactivity-explained/spec.md): Admins' answers
--- to "why no card", never shown to the user.
+-- Why an Observation never became work, or is still waiting and since when, and why admitted work
+-- was fenced before anyone saw it: Admins' answers to "why no card", never shown to the user.
 ALTER TABLE proactive_observations ADD COLUMN closed_reason TEXT;
 ALTER TABLE proactive_observations ADD COLUMN waiting_reason TEXT;
 ALTER TABLE proactive_observations ADD COLUMN waiting_since REAL;

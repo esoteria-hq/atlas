@@ -1,10 +1,10 @@
 // A coding job on this Mac in one of the user's Project folders: it works in a side copy of the
-// project (a git worktree at the job folder's `repo`) on its Work branch, which lands in the project
-// itself, never touching the user's checkout, uncommitted work or git settings; at its end the
-// branch is pushed from the project's own git folder to its origin, its pull request opened when
-// that is GitHub, and with no origin it stays in the project; a folder the job may not work in is
-// refused at the start (.scratch/self-hosted-coding/issues/04-a-coding-job-works-in-a-project-folder.md).
-// What the box lets it write of the project's git data is coding-jobs-box-project.test.ts'.
+// project (a git worktree at the job folder's `repo`) on its Work branch, which lands in the
+// project itself, never touching the user's checkout, uncommitted work or git settings; at its end
+// the branch is pushed from the project's own git folder to its origin, its pull request opened
+// when that is GitHub, and with no origin it stays in the project; a folder the job may not work in
+// is refused at the start. What the box lets it write of the project's git data is
+// coding-jobs-box-project.test.ts'.
 import {
   existsSync,
   lstatSync,

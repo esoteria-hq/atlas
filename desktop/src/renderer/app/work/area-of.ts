@@ -1,6 +1,6 @@
-// Which area a thing belongs to (FIX-SPEC-R6 S4): the `area` the engine puts on it, decided once
-// for the chat the work is in (atlas/store/work_area_rules.py). An area the desktop does not know
-// reads as none. An area's apps are the connectors whose business category it holds.
+// Which area a thing belongs to: the `area` the engine puts on it, decided once for the chat the
+// work is in (atlas/store/work_area_rules.py). An area the desktop does not know reads as none. An
+// area's apps are the connectors whose business category it holds.
 import type { TrailRecord } from "../../api/trail";
 import type { Need } from "../../api/needs";
 import type { RoutineSuggestion } from "../../api/routines";

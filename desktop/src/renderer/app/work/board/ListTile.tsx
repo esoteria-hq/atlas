@@ -1,9 +1,9 @@
-// A list shown as itself (FIX-SPEC-AREAS 4.2, A-R13): a sheet Atlas published, its first three rows
-// by its first three columns as a small grid, the first row medium, each cell cut with an ellipsis.
-// The meta row: the grid mark, `N rows` (`N+ rows` when the sheet was cut), its age. Raised: its
-// age and its versions, as Make's tile says them. It opens as Make opens a piece. The sheet's cells
-// are read only once the tile is within a screen of view (Make's near-view rule), and kept.
-// A sheet Atlas published sits on `Lists` after the lists Atlas fills (`FilledListTile`).
+// A list shown as itself: a sheet Atlas published, its first three rows by its first three columns
+// as a small grid, the first row medium, each cell cut with an ellipsis. The meta row: the grid
+// mark, `N rows` (`N+ rows` when the sheet was cut), its age. Raised: its age and its versions, as
+// Make's tile says them. It opens as Make opens a piece. The sheet's cells are read only once the
+// tile is within a screen of view (Make's near-view rule), and kept. A sheet Atlas published sits
+// on `Lists` after the lists Atlas fills (`FilledListTile`).
 import { useQuery } from "@tanstack/react-query";
 import { useRef } from "react";
 import { type AtlasSources, useSources } from "../../../api/sources";
