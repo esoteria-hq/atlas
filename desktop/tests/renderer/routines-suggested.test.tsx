@@ -13,9 +13,11 @@ import {
   MARKET,
   NOW,
   PIPELINE,
+  TEMPLATES,
   at,
   openRoutines,
   rowOf,
+  sayRoutine,
   suggestionOf,
 } from "./routines-world";
 
@@ -135,6 +137,37 @@ it("Add routine adds a suggestion at once, and Not now sets one aside with Undo"
     "dismiss s-quarter",
     "restore suggestion s-quarter",
   ]);
+});
+
+it("a suggestion changed first or a template picked never takes the place of the user's own unfinished routine", async () => {
+  const routines = new FakeRoutines([MARKET, ...BUILT_INS], [QUARTER], TEMPLATES);
+  const { user } = await openRoutines(routines);
+  const sentence = () =>
+    within(screen.getByRole("dialog")).getByRole("textbox", {
+      name: "What should Atlas do, and when?",
+    });
+  const cancel = () =>
+    user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+  await user.click(sayRoutine());
+  await screen.findByRole("dialog", { name: "New routine" });
+  await user.type(sentence(), "Every Friday at 5, recap my pipeline");
+  await cancel();
+
+  await user.click(
+    within(await screen.findByRole("article", { name: "Quarter-end chase" })).getByRole("button", {
+      name: "Change it first",
+    }),
+  );
+  await screen.findByRole("dialog", { name: "New routine" });
+  await cancel();
+  await user.click(screen.getByRole("button", { name: "Start from a template" }));
+  await user.click(await screen.findByRole("menuitem", { name: /^Week ahead/ }));
+  await screen.findByRole("dialog", { name: "New routine" });
+  await cancel();
+  await user.click(sayRoutine());
+  await screen.findByRole("dialog", { name: "New routine" });
+
+  expect(sentence()).toHaveValue("Every Friday at 5, recap my pipeline");
 });
 
 it("Change it first opens New routine on the suggestion's instruction, when it runs and its name, read as Atlas suggested it", async () => {
