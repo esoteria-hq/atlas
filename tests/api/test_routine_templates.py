@@ -3,6 +3,7 @@ whether they are connected (`fits`, as routine.save checks them), the apps it us
 words, and Atlas's suggestion of the same id while that holds."""
 
 from contextlib import closing
+from typing import Any
 
 from atlas.store.connections import save_connection
 from atlas.store.db import connect
@@ -32,7 +33,7 @@ def connect_app(provider: str) -> None:
         database.commit()
 
 
-def templates(rpc: Rpc) -> dict[str, dict[str, object]]:
+def templates(rpc: Rpc) -> dict[str, dict[str, Any]]:
     return {t["id"]: t for t in rpc.call("routine.templates")["templates"]}
 
 
@@ -66,7 +67,7 @@ def test_each_template_says_what_it_needs(rpc: Rpc) -> None:
     }
 
 
-def uses(rpc: Rpc) -> dict[str, object]:
+def uses(rpc: Rpc) -> dict[str, Any]:
     every = templates(rpc)
     return {id_: every[id_]["uses"] for id_ in ("meeting-prep", "pipeline-recap", "account-news")}
 
@@ -104,7 +105,6 @@ def test_a_template_carries_its_suggestion_while_that_holds(rpc: Rpc) -> None:
     keep(company("Fabrikam", relationship="client"))
 
     suggestion = templates(rpc)["account-news"]["suggestion"]
-    assert isinstance(suggestion, dict)
     assert (suggestion["id"], suggestion["evidence"]) == (
         "account-news",
         "You have open deals or clients at Fabrikam.",
@@ -118,12 +118,11 @@ def test_a_template_atlas_also_suggests_says_its_instruction_with_when_it_runs_i
 
     news = templates(rpc)["account-news"]
     suggestion = news["suggestion"]
-    assert isinstance(suggestion, dict)
-    said = " ".join(str(suggestion["instruction"]).split())
+    said = " ".join(suggestion["instruction"].split())
 
     assert (news["name"], news["schedule"]) == (suggestion["name"], suggestion["schedule"])
     assert news["instruction"] == f"Every Monday at 7 am, {said[0].lower()}{said[1:]}"
-    assert str(news["instruction"]).startswith(
+    assert news["instruction"].startswith(
         "Every Monday at 7 am, check my key accounts, the companies where I have an open deal"
     )
 
@@ -137,4 +136,4 @@ def test_each_template_says_when_it_runs_and_what_you_get(rpc: Rpc) -> None:
         "Mondays at 8 am, what changed in your pipeline last week: deals moved, won or lost, and"
         " the ones that slipped.",
     )
-    assert str(recap["instruction"]).startswith("Every Monday at 8 am, recap last week's pipeline")
+    assert recap["instruction"].startswith("Every Monday at 8 am, recap last week's pipeline")
