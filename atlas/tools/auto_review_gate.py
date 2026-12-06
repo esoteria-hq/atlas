@@ -24,7 +24,7 @@ from atlas.store import (
     tasks,
 )
 from atlas.store.approvals import Card, create_card, forget_unseen
-from atlas.store.auto_review_blocks import REMADE_BY_ITS_RUN
+from atlas.store.auto_review_blocks import RETRIED_IN_ITS_RUN_KEY
 from atlas.store.auto_review_rules import auto_review_rules
 from atlas.store.card_recipients import recipients
 from atlas.store.requested_actions import ASKED, Allowed
@@ -559,7 +559,7 @@ def _card(
             "evidence": context.expected_evidence,
             "context": context.action_evidence,
             "device_id": context.reviewed_device_id,
-            REMADE_BY_ITS_RUN: subagent,
+            RETRIED_IN_ITS_RUN_KEY: subagent,
         },
         summary=holds.summary if holds else asked(block.tool, arguments),
         now=context.clock().timestamp(),

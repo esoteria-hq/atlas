@@ -31,11 +31,11 @@ _RETRIED = frozenset(
 )
 RETRIED_IN_ITS_RUN = _RETRIED | frozenset(old for tool in _RETRIED for old in old_names(tool))
 
-REMADE_BY_ITS_RUN = "in_run"
+RETRIED_IN_ITS_RUN_KEY = "in_run"
 _RETRIED_IN_RUN = (
     f"(b.tool IN ({', '.join(repr(tool) for tool in sorted(RETRIED_IN_ITS_RUN))}) OR EXISTS ("
     " SELECT 1 FROM approvals ra WHERE ra.id = b.card_id"
-    f" AND json_extract(ra.payload, '$.{REMADE_BY_ITS_RUN}') = 1))"
+    f" AND json_extract(ra.payload, '$.{RETRIED_IN_ITS_RUN_KEY}') = 1))"
 )
 
 FLOOR_HELD = "FLOOR_HELD"
