@@ -249,16 +249,10 @@ def premeetings(
     lead = config.brief_pre_lead()
     for meeting in current:
         remaining = (meeting.start - now).total_seconds()
-        if not meeting.accepted or meeting.all_day or not 0 < remaining <= FIRST_AHEAD:
+        if not 0 < remaining <= FIRST_AHEAD:
             continue
-        if brief_notes.leaves_out(database, "pre", meeting.attendees):
-            continue
-        # One brief a meeting: one the user already had written (Run it now, a chat) stands.
-        if briefs.newest_pre(database, meeting.id):
-            continue
-        if remaining > AHEAD[lead] and not (
-            lead == "day_before" and _first_outside(database, meeting)
-        ):
+        due = pre_brief_at(database, meeting, lead)
+        if due is None or now < due:
             continue
         revision = database.execute(
             ("SELECT COUNT(*) FROM briefs WHERE kind='pre' AND meeting_id=? AND stale=1"),
@@ -285,6 +279,23 @@ def premeetings(
         except (ValueError, OSError) as error:
             if "queue is full" not in str(error):
                 reject(agent, database, "pre", now, occurrence, str(error), meeting.id)
+
+
+def pre_brief_at(
+    database: sqlite3.Connection, meeting: Meeting, lead: config.BriefLead
+) -> datetime | None:
+    """When the one pre-meeting brief of `meeting` is written at the user's `lead`, as the brief
+    loop writes it and Routines' Coming up shows it (`routine_upcoming`); None for a meeting that
+    gets none: one not accepted, all-day, left out by the user's switch, or already briefed."""
+    if not meeting.accepted or meeting.all_day:
+        return None
+    if brief_notes.leaves_out(database, "pre", meeting.attendees):
+        return None
+    # One brief a meeting: one the user already had written (Run it now, a chat) stands.
+    if briefs.newest_pre(database, meeting.id):
+        return None
+    first = lead == "day_before" and _first_outside(database, meeting)
+    return meeting.start - timedelta(seconds=FIRST_AHEAD if first else AHEAD[lead])
 
 
 def _first_outside(database: sqlite3.Connection, meeting: Meeting) -> bool:
