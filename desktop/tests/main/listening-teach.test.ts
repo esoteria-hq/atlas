@@ -34,6 +34,7 @@ function key(mode: "hold" | "tap" = "hold") {
     listening.handle({ kind: "begin", latched });
     const shown = capsule.views.at(-1);
     if (latched && !words) {
+      listening.micEvent({ takeId: `press-${presses}`, kind: "live" });
       await vi.advanceTimersByTimeAsync(4_000);
       return shown;
     }
@@ -80,7 +81,7 @@ describe("teaching the gesture", () => {
       how: "Hold",
       caps: ["⌥", "Space"],
     });
-    expect(firstCues).toEqual(["cancel"]);
+    expect(firstCues).toEqual(["start", "cancel"]);
     expect(second).toEqual({ kind: "hidden" });
     expect(compose.taught()).toBe(0);
   });

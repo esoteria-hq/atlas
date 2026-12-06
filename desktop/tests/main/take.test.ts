@@ -524,6 +524,7 @@ describe("a Dictate take", () => {
     take.controller.handle({ kind: "prepare" });
     await settle();
     take.controller.handle({ kind: "begin", latched: true });
+    take.micLive();
 
     await vi.advanceTimersByTimeAsync(4_000);
 

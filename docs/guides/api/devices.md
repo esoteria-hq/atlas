@@ -171,11 +171,11 @@ heard=)` tells `heard` (with `observe_sources`, `device_bootstrap.listener`, whi
   `atlas.local_models` keeps in the profile's `models/`), so a take's audio never leaves it and
   needs no key. A take keeps its audio in memory. Until its first words it is heard again about
   every second, up to 8 s in, and the first words it hears go out as the one
-  `transcript.partial`, so a tapped press, which the desktop ends after 4 s without words, keeps
-  going. A take longer than 20 s is heard in parts while the user speaks, each cut at the quietest
-  50 ms of its last 4 s, so only its last part is heard once they let go (the desktop waits 4 s for
-  `transcript.final`). While the model isn't on disk a press is refused with `stt_preparing` when
-  it is missing or downloading (the desktop's "Speech is still downloading. Try again soon.") and
+  `transcript.partial`, so a tapped press, which the desktop ends 4 s after its start tone without
+  words, keeps going. A take longer than 20 s is heard in parts while the user speaks, each cut at
+  the quietest 50 ms of its last 4 s, so only its last part is heard once they let go (the desktop
+  waits 4 s for `transcript.final`). While the model isn't on disk a press is refused with
+  `stt_preparing` when it is missing or downloading (the desktop's "Speech is still downloading. Try again soon.") and
   `stt_unavailable` when its download failed or this computer has no runtime (Windows); a refused
   press asks for the model, and the engine's `local_models` loop (`LocalModels.keep_ready`, every
   5 s under `atlas serve`) downloads it then, or once a desktop is on the device line, so never

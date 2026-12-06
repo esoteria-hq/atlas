@@ -203,6 +203,7 @@ interface Press<Voice> {
   chunks: number;
   silentChunks: number;
   started: boolean;
+  latched: boolean;
   teach?: boolean;
   voice?: Voice;
   closing?: Promise<boolean>;
@@ -310,6 +311,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
       chunks: 0,
       silentChunks: 0,
       started: false,
+      latched: false,
     };
     this.press = press;
     this.ports.capsule.pressOpen?.();
@@ -367,7 +369,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
         },
       },
     );
-    if (latched) press.noSpeechTimer = setTimeout(() => this.heardNoSpeech(), NO_SPEECH_MS);
+    press.latched = latched;
     press.capTimer = setTimeout(() => void this.finish(), LONGEST_PRESS_MS);
     for (const pcm of press.buffered) press.voice.sendAudio(pcm);
     press.buffered = [];
@@ -378,6 +380,10 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
   private soundStart(press: Press<Voice>): void {
     if (press.started || !press.micLive || !press.voice) return;
     press.started = true;
+    // A tap that latched by accident shouldn't hold the mic open; a held key already ends itself.
+    // Its time counts from the tone, which tells the user to speak: the first press after launch
+    // can wait seconds for its mic.
+    if (press.latched) press.noSpeechTimer = setTimeout(() => this.heardNoSpeech(), NO_SPEECH_MS);
     this.ports.capsule.cue("start");
     this.ports.capsule.announce?.("Listening");
   }
