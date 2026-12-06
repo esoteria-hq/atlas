@@ -40,13 +40,6 @@ must run on Blacksmith as before, and a run must not wait for it.
   each job kills what the job left running and empties its /tmp; checkout cleans the tree. uv's,
   Bun's, hk's and the skill scans' caches stay in each slot's home: the caches main keeps are
   Blacksmith's, which the machine can't reach.
-
-  **6 Dec 2026.** Four more slots, each on half the cores of two CCDs (slot 9 on half of slot 1's
-  and half of slot 2's), twelve in all. With eight, every slot was busy 55% of the day and a job
-  waited a median 87 s for one (p90 7 to 10 minutes), while the machine's cores were at most 60%
-  busy over any ten minutes: much of a job is network and single processes. A shared slot also
-  starts 12 test processes; the slots together are held to the machine's memory less 8 GB (their
-  slice), so an overrun ends a job, not the machine's services.
 - **Each hardware keeps its own budget.** A shard on the machine is named `(3/8 own)` and
   answers to `python-tests (own shard)` in `.github/ci-budgets.json`, set from its first week's
   p95. One budget would let a slower setup or test run on either hide under the other's.
@@ -79,3 +72,7 @@ must run on Blacksmith as before, and a run must not wait for it.
 - **Ephemeral runners, one per job.** A clean machine every job, but each re-registration needs
   a token with write access on the machine.
 - **8 threads a slot, 11 or 12 slots.** More shards at once, each slower than Blacksmith's.
+- **Four more slots sharing the CCDs' cores** (tried 6 Dec 2026), each on half the cores of two
+  CCDs, as the machine looked 40% idle with every slot busy. That idle was the second thread of
+  each core: once the extra slots ran, every engine shard took 205 to 265 s, not about 155 s, over
+  its 230 s budget. They were removed within the hour.
