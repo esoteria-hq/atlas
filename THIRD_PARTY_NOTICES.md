@@ -31,10 +31,10 @@ Redistributable (`vc_redist.x64.exe`) from Microsoft, at the permalink Microsoft
 (<https://aka.ms/vc14/vc_redist.x64.exe>). It checks that it came over https and carries
 Microsoft's signature, and copies `msvcp140.dll` and `msvcp140_1.dll` out of it beside the
 install's Python, without running it. Each file must have a valid signature under Microsoft's
-root (its own, or a Windows catalog's), name itself as that file from Microsoft Corporation, and
-be version 14.40 or newer. The files stay Microsoft's, copyright Microsoft Corporation, under Microsoft's
-license terms for the Redistributable (<https://aka.ms/VCRedistLicense>), not under Atlas's Apache
-2.0 license.
+root (its own, or a Windows catalog's), name itself as that file from Microsoft Corporation, be
+version 14.40 or newer, and be built for x64. The files stay Microsoft's, copyright Microsoft
+Corporation, under Microsoft's license terms for the Redistributable
+(<https://aka.ms/VCRedistLicense>), not under Atlas's Apache 2.0 license.
 
 ## T3 Code's render counter
 

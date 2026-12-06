@@ -146,9 +146,9 @@ function Get-Packages {
 }
 
 # The runtime files put from Microsoft's download into each Python home where either is missing,
-# isn't Microsoft's or is older than the floor: Windows looks in the running program's own folder
-# before System32, so every package's library finds them, whether the PC has the runtime installed
-# or not, and no admin rights are needed. Python's own vcruntime140 files are kept.
+# isn't Microsoft's x64 file or is older than the floor: Windows looks in the running program's
+# own folder before System32, so every package's library finds them, whether the PC has the
+# runtime installed or not, and no admin rights are needed. Python's own vcruntime140 files are kept.
 function Add-VcRuntime {
   $homes = @(Get-ChildItem -Directory "$($script:InstallDir)\python" -ErrorAction SilentlyContinue |
     Where-Object { -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -and (Test-Path "$($_.FullName)\python.exe") })
@@ -212,7 +212,8 @@ function Save-Runtime([string]$Path) {
   return "it didn't download from $RuntimeUrl"
 }
 
-# Why $Path isn't Microsoft's runtime file of its name at $Floor or newer, or nothing when it is.
+# Why $Path isn't Microsoft's x64 runtime file of its name at $Floor or newer, or nothing when it
+# is. Microsoft's x86 build passes for the rest, and x64 Python can't load it.
 # Windows reports a catalog's signature for any file whose hash a catalog on the PC lists, so one
 # is taken too. A catalog also vouches for the third parties' drivers Windows ships; the name and
 # maker tell Microsoft's runtime from them. They come from the file's version resource, which
@@ -227,7 +228,20 @@ function Get-RuntimeFileProblem([string]$Path, [version]$Floor) {
   }
   $version = Get-FileVersion $Path
   if ($version -lt $Floor) { return "Microsoft's $name is $version, older than the $Floor Atlas needs" }
+  $machine = Get-Machine $Path
+  if ($machine -ne 0x8664) { return "Microsoft's $name is built for machine 0x$('{0:X4}' -f $machine), not x64" }
   return ""
+}
+
+# The processor a program file is built for: its PE header's Machine field.
+function Get-Machine([string]$Path) {
+  $file = [IO.File]::OpenRead($Path)
+  try {
+    $reader = New-Object IO.BinaryReader $file
+    $file.Position = 0x3C
+    $file.Position = $reader.ReadInt32() + 4
+    return $reader.ReadUInt16()
+  } finally { $file.Dispose() }
 }
 
 # A file's version from its version resource, 0.0.0.0 when it has none.
