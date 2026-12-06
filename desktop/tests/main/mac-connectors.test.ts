@@ -391,6 +391,20 @@ describe("the apps on this Mac", () => {
     ).toMatchObject({ on: true, needsPermission: false });
     expect(opened).toEqual([]);
   });
+
+  it("on Windows, Apps switched on while the Helper can't answer yet is on, never waiting on macOS", async () => {
+    const { ports, opened } = mac("allowed", "allowed", "needs_permission");
+    const windows = createMacConnectors({ ...ports, platform: "win32" });
+
+    expect(
+      (await windows.switchOn("mac_apps")).find((s) => s.connector === "mac_apps"),
+    ).toMatchObject({ on: true, needsPermission: false });
+    expect((await windows.read()).find((s) => s.connector === "mac_apps")).toMatchObject({
+      on: true,
+      needsPermission: false,
+    });
+    expect(opened).toEqual([]);
+  });
 });
 
 describe("Files on this Mac", () => {

@@ -14,7 +14,7 @@ import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { Switch } from "../../components/ui/switch";
-import { onMac } from "../../lib/platform";
+import { onMac, thisMacOrComputer } from "../../lib/platform";
 import { useNow } from "../../lib/use-now";
 import { cap } from "../../lib/words";
 import { useOffline } from "../../store/reach";
@@ -42,7 +42,10 @@ export function MacManage({
   onClose: () => void;
 }) {
   const queries = useQueryClient();
-  const { busy, problem, run } = useChange("Atlas couldn't change that on this Mac. Try again.");
+  const { busy, problem, run } = useChange(
+    `Atlas couldn't change that on ${thisMacOrComputer()}. Try again.`,
+  );
+  // The fix's System Settings page, once the user opened it from here.
   const [opened, setOpened] = useState(false);
   const offline = useOffline();
   const clock = useNow(60_000);

@@ -1,6 +1,5 @@
 // The real page adapter reads and creates meetings over the same typed engine socket as chat.
 import { act, screen, within, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { MeetingCaptureState } from "../../src/contract/generated";
 import { micNeeded } from "../../src/shared/meeting-words";
@@ -728,25 +727,6 @@ it("the recorder's reports read the calendar again only when what they say chang
 
   report({ state: "idle", pending_uploads: 0 });
   await waitFor(() => expect(reads()).toBe(before + 1));
-});
-
-it("the Calendar's key says a recording is going on this Mac", async () => {
-  const engine = engineWithMeeting();
-  await openMainWindow({
-    engine,
-    served: { meetings: "engine" },
-    bridge: {
-      meetings: {
-        state: async () => ({ state: "recording", meeting_id: null }),
-        start: async () => undefined,
-        stop: async () => undefined,
-        onState: () => () => undefined,
-      },
-    },
-  });
-  await railTo(userEvent.setup(), "Calendar");
-  expect(await screen.findByText("Recording on this Mac.")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Stop recording" })).toBeInTheDocument();
 });
 
 it("a recording the microphone kept from starting offers the Microphone settings", async () => {

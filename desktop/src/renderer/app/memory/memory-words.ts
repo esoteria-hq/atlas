@@ -79,6 +79,10 @@ export function dayName(at: string, now: Date): string {
   return /^(today|yesterday)$/.test(day) ? day : weekdayDateOf(new Date(at));
 }
 
+/** How each kind of source is said: a chat by its title, the user's email by whom it went to and
+ * its subject, their Slack message by its channel or whom its DM is with, what they wrote on their
+ * computer (a Glance) by the computer the engine names, its app and window, else the user's own
+ * word; an engine from before it named the computer said Mac. */
 const KIND_WORDS: Record<LineSource["kind"], (source: LineSource) => string> = {
   chat: ({ title }) => (title?.trim() ? `your ask “${title.trim()}”` : "a conversation with you"),
   told: () => "you told Atlas",
@@ -88,8 +92,8 @@ const KIND_WORDS: Record<LineSource["kind"], (source: LineSource) => string> = {
     `your email${to?.trim() ? ` to ${to.trim()}` : ""}${title?.trim() ? ` “${title.trim()}”` : ""}`,
   slack: ({ channel, to }) =>
     `your Slack message${channel?.trim() ? ` in ${channel.trim()}` : to?.trim() ? ` to ${to.trim()}` : ""}`,
-  glance: ({ channel, title }) =>
-    `what you wrote on your Mac${channel?.trim() ? ` in ${channel.trim()}` : ""}${title?.trim() ? ` “${title.trim()}”` : ""}`,
+  glance: ({ channel, title, computer }) =>
+    `what you wrote on your ${computer ?? "Mac"}${channel?.trim() ? ` in ${channel.trim()}` : ""}${title?.trim() ? ` “${title.trim()}”` : ""}`,
 };
 
 export const sourceWords = (source: LineSource): string => KIND_WORDS[source.kind](source);

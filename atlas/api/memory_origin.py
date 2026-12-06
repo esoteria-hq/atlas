@@ -1,14 +1,22 @@
 """Where a line in the user's memory came from, by the memory log's change that wrote it: the one
-reading What Atlas knows (`memory_handlers`) and What Atlas did (`trail_handlers`) both show."""
+reading What Atlas knows (`memory_handlers`) and What Atlas did (`trail_handlers`) both show. The
+user's own word is theirs (told, corrected, kept from what Atlas heard); a line the memory upkeep
+learned from an email the user sent names that email, whom it went to and its subject, and one
+from a Slack message the user wrote its channel or whom its DM is with, and one from what the user
+wrote on their computer, read in a Glance, its app and window, from its daily line (so it outlives
+the Glance), and which computer from the Glance while it is kept, else the one whose app records
+Glances; a chat is named by its title; Compose, a routine and Atlas's own work are the reader. An
+Undo putting a line back, or a remove, wrote nothing."""
 
 import sqlite3
 from dataclasses import dataclass
 
+from atlas import files_computer
 from atlas.api.contracts.memory import MemorySource
 from atlas.memory import daily, log
 from atlas.memory.daily import Learned
 from atlas.memory.log import MemoryChange
-from atlas.store import finished_work
+from atlas.store import finished_work, glances
 from atlas.store.sessions import find_session
 
 _READERS = {
@@ -41,7 +49,7 @@ class Origin:
         if self.source.kind == "slack":
             return "From your Slack message" + _slack_place(self.source)
         if self.source.kind == "glance":
-            return "From what you wrote on your Mac" + (
+            return f"From what you wrote on your {self.source.computer}" + (
                 f" in {self.source.channel}" if self.source.channel else ""
             )
         return f"From your chat “{self.source.title}”" if self.source.title else "From a chat"
@@ -72,14 +80,27 @@ class Origins:
         from, else its run."""
         said = learning.said
         if _in_the_users_own_message(learning) and said.where == "glance":
-            return Origin(MemorySource(kind="glance", title=said.title, channel=said.app), None)
+            computer = self._computer_of(said.message_id)
+            source = MemorySource(
+                kind="glance", title=said.title, channel=said.app, computer=computer
+            )
+            return Origin(source, None)
         if _in_the_users_own_message(learning) and said.where == "email":
             return Origin(MemorySource(kind="email", title=said.subject, to=said.to), None)
         if _in_the_users_own_message(learning):
             return Origin(MemorySource(kind="slack", to=said.to, channel=said.channel), None)
         return self.of_session(said.session_id)
 
+    def _computer_of(self, glance_id: str | None) -> files_computer.Word:
+        """The computer the Glance `glance_id` was taken on, by its Device's platform; once the
+        Glance or its Device is gone, the computer whose app records Glances, as a memory read
+        names it to the model (`files_computer.apps_word`)."""
+        platform = glances.platform_of(self._database, glance_id) if glance_id else None
+        return files_computer.of(platform) if platform else files_computer.apps_word()
+
     def _written(self, learning: str) -> Learned | None:
+        """The learning `learning` when the user wrote it in an email they sent, a Slack message or
+        a window on their computer (a Glance); the daily files are read once."""
         if self._from_the_users_messages is None:
             self._from_the_users_messages = {
                 each.id: each for each in daily.newest_first() if _in_the_users_own_message(each)
@@ -107,6 +128,9 @@ class Origins:
 
 
 def _in_the_users_own_message(learning: Learned) -> bool:
+    """A learning from words the user wrote in an email they sent or a Slack message (the Rolodex
+    reading's hand-over, moved in by the memory upkeep), or in a window on their computer (a
+    Glance the memory upkeep read)."""
     return (
         learning.said.where in ("email", "slack", "glance") and learning.said.status == "you_said"
     )

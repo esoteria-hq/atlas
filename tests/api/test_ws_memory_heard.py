@@ -141,7 +141,7 @@ def test_keep_puts_the_heard_line_in_its_file_still_attributed_to_who_said_it(
     assert (line["text"], line["file"], line["source"]) == (
         PROMOTED,
         "about",
-        {"kind": "kept", "title": None, "to": None, "channel": None},
+        {"kind": "kept", "title": None, "to": None, "channel": None, "computer": None},
     )
     assert line["said"] == DANAS_WORDS
     [change] = [c for c in log.read() or [] if c.learning == heard["key"]]

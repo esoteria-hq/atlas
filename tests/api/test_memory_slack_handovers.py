@@ -364,8 +364,14 @@ def test_a_line_moved_in_from_the_users_slack_names_its_channel_or_dm_as_its_sou
     _until(lambda: len(lines_on_disk(isolated_home, "MEMORY.md")) == 2, "the upkeep's move")
 
     files = rpc.call("memory.files")
-    in_deals = {"kind": "slack", "title": None, "to": None, "channel": "#deals"}
-    to_priya_rao = {"kind": "slack", "title": None, "to": "Priya Rao", "channel": None}
+    in_deals = {"kind": "slack", "title": None, "to": None, "channel": "#deals", "computer": None}
+    to_priya_rao = {
+        "kind": "slack",
+        "title": None,
+        "to": "Priya Rao",
+        "channel": None,
+        "computer": None,
+    }
     assert {fact["text"]: fact["source"] for fact in files["business"]["lines"]} == {
         "Billing is annual only": in_deals,
         "Runs on Salesforce": to_priya_rao,
