@@ -47,13 +47,13 @@ class _Outside:
 
 def week_ahead(database: sqlite3.Connection, now: float) -> Found | None:
     """`_WEEK_AT_LEAST` or more meetings with people outside the user's company in the coming
-    week: how many, the first one's guest and when, the next ones' guests, and the largest deal
-    any of them is on."""
+    week: how many, the first one's guest and when, the next two guests and how many more people,
+    and the largest deal any of them is on."""
     coming = _outside_ahead(database, now)
     if len(coming) < _WEEK_AT_LEAST:
         return None
     then = list(dict.fromkeys(m.who for m in coming[1:] if m.who != coming[0].who))
-    more = len(coming) - 1 - len(then[:2])
+    more = len(then) - len(then[:2])
     after = [*then[:2], *([counted(more, "more", "more")] if more else [])]
     pages = [m.page for m in coming if m.page]
     return Found(
