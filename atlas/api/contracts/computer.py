@@ -131,6 +131,9 @@ class ScreenTakeOverParams(Keyed):
     task_id: str | None = None
 
 
+type ScreenStepEnding = Literal["done", "skipped", "closed"]
+
+
 class ScreenHandBackParams(Keyed):
     """Explicit Hand back resumes the session's selected waiting human-step task when requested."""
 
@@ -141,7 +144,7 @@ class ScreenHandBackParams(Keyed):
     continue_session: bool = False
     # How the user gave it back: `done` (I'm done), `skipped` (they
     # didn't do the step) or `closed` (they closed the screen without handing back).
-    ending: Literal["done", "skipped", "closed"] = "done"
+    ending: ScreenStepEnding = "done"
     # The step that this hand back ends, as its card names it (a chat's `browser_ask_user` call
     # id, a helper job's task id, or a website card the user chose to send themselves, the
     # chat's hand-over `screen.state` names): its ending is kept for `screen.endings`. Whatever
@@ -153,9 +156,6 @@ class ScreenHandBackParams(Keyed):
 class ScreenEndingsParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
     session_id: str
-
-
-type ScreenStepEnding = Literal["done", "skipped", "closed"]
 
 
 class ScreenEnding(BaseModel):

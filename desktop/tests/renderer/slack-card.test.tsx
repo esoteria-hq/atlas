@@ -56,6 +56,8 @@ const REPLY: ApprovalCard = {
   proposed_at: 1_791_558_000,
   click_only: false,
   yes_word: "Send",
+  place: "approvals",
+  category: "answer",
 };
 
 const GROUP_DM: ApprovalCard = {

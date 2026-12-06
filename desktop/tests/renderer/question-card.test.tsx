@@ -44,11 +44,11 @@ const keysOf = (card: HTMLElement) => {
     .map((key) => key.textContent);
 };
 
-const LISTS: AskedQuestion = {
+const LISTS = {
   question: "Which list should I add these 40 leads to?",
   options: ["Q4 Outbound", "Enterprise renewals", "A new list"],
   answer_kind: "choice",
-};
+} as AskedQuestion;
 
 it("a focused card's letter key answers it with that option, with no Answer key", async () => {
   const { user, card, shown, answers } = await asking(LISTS);

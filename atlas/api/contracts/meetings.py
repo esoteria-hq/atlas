@@ -17,6 +17,7 @@ class Wire(BaseModel):
 
 
 type MeetingBriefState = Literal["absent", "drafting", "ready", "failed"]
+type TranscriptState = Literal["absent", "pending", "transcribing", "ready", "failed"]
 # Why a recording has no write-up of its own: nobody spoke on it (its write-up, when there is one,
 # is only the note saying so).
 type WhyUnwritten = Literal["no_speech"]
@@ -59,7 +60,7 @@ class Meeting(Wire):
     write_up_id: str | None = None
     brief_state: MeetingBriefState = "absent"
     write_up_state: MeetingBriefState = "absent"
-    transcript_state: Literal["absent", "pending", "transcribing", "ready", "failed"] = "absent"
+    transcript_state: TranscriptState = "absent"
     unwritten: WhyMeetingUnwritten | None = None
 
 
@@ -370,9 +371,12 @@ class MeetingAskParams(Keyed, MeetingParams):
     on_screen: OnScreen | None = None
 
 
+type AnswerStatus = Literal["complete", "streaming"]
+
+
 class MeetingAnswerResult(Wire):
     text: str
-    status: Literal["complete", "streaming"] = "complete"
+    status: AnswerStatus = "complete"
     session_id: str | None = None
     task_id: str | None = None
 
@@ -392,8 +396,11 @@ class RecordingUploadResult(Wire):
     stored: bool
 
 
+type MeetingCaptureStage = Literal["idle", "starting", "recording", "saving"]
+
+
 class MeetingCaptureState(Wire):
-    state: Literal["idle", "starting", "recording", "saving"] = "idle"
+    state: MeetingCaptureStage = "idle"
     meeting_id: str | None = None
     title: str = ""
     started_at: str | None = None

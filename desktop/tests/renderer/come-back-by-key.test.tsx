@@ -301,6 +301,8 @@ const EMAIL_CARD: ApprovalCard = {
   proposed_at: Date.now() / 1000,
   click_only: false,
   yes_word: "Send",
+  place: "approvals",
+  category: "answer",
 };
 
 // Escape closing a card is not a come-back (10.8 (d), C.5): its row takes focus back, and the window

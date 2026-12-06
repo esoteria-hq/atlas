@@ -24,6 +24,9 @@ async function browsing(engine: FakeEngine) {
       text: "Using the cloud computer",
       page_title: "Acme pricing",
       page_url: PRICING,
+      route: "cloud",
+      held_by: "atlas",
+      lifecycle: "ready",
     }),
   );
   return { user, messageBox, run };

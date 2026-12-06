@@ -83,7 +83,12 @@ class Peer implements SocketPeer {
       case "task.questions":
         answer({
           questions: [
-            { question: "Which date?", options: ["Thursday", "Friday"], answer_kind: "choice" },
+            {
+              question: "Which date?",
+              options: ["Thursday", "Friday"],
+              answer_kind: "choice",
+              presentation: "question",
+            },
           ],
         });
         break;

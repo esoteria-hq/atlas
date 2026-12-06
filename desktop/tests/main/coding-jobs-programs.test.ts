@@ -165,7 +165,11 @@ const CODEX_REFUSED = [
 
 describe("Atlas's coding agent on this Mac", () => {
   const job = "/Users/dana/Atlas/coding-jobs/job-1";
-  const relay = { base_url: "https://atlas.example.com/model-relay/dana/v1", token: "job-token" };
+  const relay = {
+    base_url: "https://atlas.example.com/model-relay/dana/v1",
+    token: "job-token",
+    wire: "responses" as const,
+  };
   const brief = "Commit to the Work branch.";
   const served = serve({
     binary:

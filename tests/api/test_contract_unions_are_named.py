@@ -8,22 +8,6 @@ from pydantic import BaseModel
 
 from tests.api.test_contracts_forbid_extra import contract_models, named
 
-# Fields with a default that stay inline: generated.ts writes an inline Literal with a default as
-# always there and a named one as optional, so naming these would change the desktop's types.
-# A field here that is named, or gone, fails, so this list only shrinks.
-UNNAMED = frozenset(
-    {
-        "compose.AskedQuestion.answer_kind",
-        "compose.QuestionOptionDetails.style",
-        "computer.ScreenHandBackParams.ending",
-        "meetings.MeetingAnswerResult.status",
-        "meetings.MeetingCaptureState.state",
-        "meetings.Meeting.transcript_state",
-        "page_asks.PageAnswerResult.status",
-        "trail.TrailBringBackResult.brought",
-    }
-)
-
 
 def _inline(annotation: object) -> list[str]:
     """What of a field's type is a set of words or a union of models written out in place."""
@@ -55,15 +39,9 @@ def _unnamed() -> dict[str, list[str]]:
 
 
 def test_every_contract_union_and_set_of_words_has_a_name() -> None:
-    unnamed = {field: what for field, what in _unnamed().items() if field not in UNNAMED}
+    unnamed = _unnamed()
 
     assert unnamed == {}, (
         f"Name each of these in its contracts module, `type X = Literal[...]` or `type X = A | B`,"
         f" and annotate the field with X, so generated.ts names it too: {unnamed}"
-    )
-
-
-def test_a_named_field_leaves_the_unnamed_list() -> None:
-    assert sorted(UNNAMED - set(_unnamed())) == [], (
-        "Named or gone: remove these from UNNAMED in tests/api/test_contract_unions_are_named.py"
     )

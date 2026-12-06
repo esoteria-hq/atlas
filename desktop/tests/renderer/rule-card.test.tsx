@@ -40,6 +40,8 @@ const ADD_RULE: ApprovalCard = {
   proposed_at: 1_791_558_000,
   click_only: true,
   yes_word: "Add rule",
+  place: "approvals",
+  category: "answer",
 };
 
 const card = () => screen.getByRole("region", { name: cardOf(ADD_RULE.summary) });

@@ -101,6 +101,8 @@ describe("an empty new chat", () => {
       end: at(21, 45),
       attendees: ["sofia@lumora.com"],
       transcript_state: "absent" as const,
+      brief_state: "absent" as const,
+      write_up_state: "absent" as const,
     };
     const kestrel = {
       id: "kestrel",
@@ -109,6 +111,8 @@ describe("an empty new chat", () => {
       end: at(21),
       attendees: ["elena@kestrellabs.com"],
       transcript_state: "absent" as const,
+      brief_state: "absent" as const,
+      write_up_state: "absent" as const,
     };
 
     it("with one under way and one to come, the one to come", async () => {

@@ -65,6 +65,8 @@ const BASE: ApprovalCard = {
   click_only: false,
   yes_word: "Allow once",
   no_word: "Deny",
+  place: "approvals",
+  category: "answer",
 };
 
 /** A kind as the engine sends it, and what its card shows in either place. */
@@ -608,6 +610,7 @@ const QUESTION = {
   options: ["Q4 Outbound", "Enterprise renewals"],
   answer_kind: "choice" as const,
   multi_select: true,
+  presentation: "question" as const,
 };
 
 const asks = (engine: FakeEngine) => {

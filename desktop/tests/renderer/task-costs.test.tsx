@@ -43,6 +43,7 @@ function withRoutine(engine: FakeEngine): void {
     files: [],
     followups: [],
     discussion: [],
+    category: "answer",
   });
 }
 
