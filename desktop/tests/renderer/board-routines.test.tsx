@@ -64,9 +64,10 @@ describe("Routines", () => {
     const reads = emptyReads("sales", { routines: ROUTINES, added: [added("Deals gone cold")] });
     draw(<RoutinesSide routines={boardShelves(reads).routines} now={NOW} />, { navigator });
     const row = screen.getByRole("button", { name: "Deals gone cold" });
-    expect(row).toHaveTextContent("Every weekday at 8 am");
     const first = must(ROUTINES[0]);
-    expect(row).toHaveTextContent(`next ${nextWhen(first.next ?? "", new Date(NOW))}`);
+    expect(row).toHaveTextContent(
+      `Next ${nextWhen(first.next ?? "", new Date(NOW))} · every weekday at 8 am`,
+    );
     expect(row.querySelector('[data-icon="repeat"]')).not.toBeNull();
     await user.click(row);
     expect(navigator.$nav.get()).toMatchObject({ section: "routines", id: "r-cold" });
@@ -85,20 +86,26 @@ describe("Routines", () => {
       sources,
     });
     const row = screen.getByRole("button", { name: "Deals gone cold" });
-    await waitFor(() => expect(row).toHaveTextContent("next today 8:00 am"));
+    await waitFor(() => expect(row).toHaveTextContent("Next today 8:00 am"));
   });
 
-  it("says the schedule in the Routines page's short words, so the next run shows", () => {
+  it("leads with the next run, then the Routines page's short schedule, so a cut drops the schedule", () => {
     const cold = routine("r-cold", "Deals gone cold", {
       cadence: "Every Monday at 9 am (your time zone, wherever you are)",
       trigger: { kind: "schedule", cron: "0 9 * * 1", timezone: null },
     });
     draw(<RoutinesSide routines={[cold]} now={NOW} />);
     const row = screen.getByRole("button", { name: "Deals gone cold" });
-    expect(row).toHaveTextContent(
-      `Every Monday at 9 am · next ${nextWhen(cold.next ?? "", new Date(NOW))}`,
+    const next = nextWhen(cold.next ?? "", new Date(NOW));
+    expect(row.textContent).toBe(`Deals gone coldNext ${next} · every Monday at 9 am`);
+  });
+
+  it("says only the schedule for a routine with no next run", () => {
+    draw(
+      <RoutinesSide routines={[routine("r-cold", "Deals gone cold", { next: null })]} now={NOW} />,
     );
-    expect(row).not.toHaveTextContent("wherever you are");
+    const row = screen.getByRole("button", { name: "Deals gone cold" });
+    expect(row.textContent).toBe("Deals gone coldEvery weekday at 8 am");
   });
 
   it("is the page's right column's, never a shelf of the board", () => {

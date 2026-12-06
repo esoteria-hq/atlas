@@ -132,7 +132,7 @@ export const OPEN = {
 
 /** A routine added here (A-R29): when it runs next, in the Routines page's words. */
 export const ROUTINE = {
-  next: (when: string) => `next ${when}`,
+  next: (when: string) => `Next ${when}`,
 } as const;
 
 /** The next meeting's one key (A-R57): the Calendar's own word for joining. */
