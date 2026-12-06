@@ -184,6 +184,32 @@ def test_serve_starts_on_a_sealed_profile_with_its_vault_key_and_takes_the_words
     assert not (isolated_home / "engine-cant-start.txt").exists()
 
 
+def test_serve_refuses_before_it_loads_the_engine(
+    monkeypatch: pytest.MonkeyPatch, isolated_home: Path
+) -> None:
+    _a_pasted_key_is_sealed()
+    monkeypatch.delenv("ATLAS_VAULT_KEY")
+    monkeypatch.setitem(sys.modules, "atlas.api.app", None)
+
+    with pytest.raises(SystemExit) as refused:
+        main(["serve", "--port", "0"])
+
+    assert refused.value.code == REFUSED
+
+
+def test_serve_with_its_key_takes_the_words_away_before_it_loads_the_engine(
+    monkeypatch: pytest.MonkeyPatch, isolated_home: Path
+) -> None:
+    _a_pasted_key_is_sealed()
+    (isolated_home / "engine-cant-start.txt").write_text("An engine without its key said this.\n")
+    monkeypatch.setitem(sys.modules, "atlas.api.app", None)
+
+    with pytest.raises(ImportError):
+        main(["serve", "--port", "0"])
+
+    assert not (isolated_home / "engine-cant-start.txt").exists()
+
+
 def test_serve_starts_without_a_vault_key_when_nothing_is_sealed(
     monkeypatch: pytest.MonkeyPatch, socket_dir: Path
 ) -> None:
