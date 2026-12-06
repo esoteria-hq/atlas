@@ -5,9 +5,11 @@ Atlas adds a line when asked to keep an eye out for something. At most `MOST_CHA
 secret.
 
 A work area's check (what the user asked its page's Tune to bring them) is a line led by the area's
-name, "- Marketing: Watch Fieldline's pricing page", one per area. The area stays in the line, not
-beside the file, so the round and the Decision model read it as the user would and the user can
-edit it by hand."""
+name and Tune's mark, "- Marketing (Tune): Watch Fieldline's pricing page", one per area. The area
+stays in the line, not beside the file, so the round and the Decision model read it as the user
+would and the user can edit it by hand. Only Tune writes the mark: a check the user typed that
+starts with an area's name, "Sales: send me weekly numbers", is no area's, so saving Sales' Tune
+leaves it."""
 
 import os
 import re
@@ -31,6 +33,7 @@ NAMES: dict[WorkArea, str] = {
     "operations": "Operations",
 }
 _BY_NAME: dict[str, WorkArea] = {name.casefold(): area for area, name in NAMES.items()}
+_TUNES = re.compile(r"(?P<name>\w+) \(Tune\):(?P<words>.*)", re.I)
 
 
 @dataclass(frozen=True)
@@ -59,7 +62,7 @@ def checks(text: str | None = None) -> list[str]:
 
 
 def kept(text: str | None = None) -> list[Check]:
-    """The standing checks, each with its area when its line leads with an area's name."""
+    """The standing checks, each with its area when Tune wrote its line."""
     return [_parsed(line) for line in checks(text)]
 
 
@@ -91,13 +94,14 @@ def remove(check: str, area: WorkArea | None = None) -> list[str]:
 
 
 def _line(words: str, area: WorkArea | None) -> str:
-    return words if area is None else f"{NAMES[area]}: {words}"
+    return words if area is None else f"{NAMES[area]} (Tune): {words}"
 
 
 def _parsed(line: str) -> Check:
-    name, colon, words = line.partition(":")
-    area = _BY_NAME.get(name.strip().casefold()) if colon else None
-    return Check(words.strip(), area) if area and words.strip() else Check(line, None)
+    tuned = _TUNES.fullmatch(line)
+    area = _BY_NAME.get(tuned["name"].casefold()) if tuned else None
+    words = tuned["words"].strip() if tuned else ""
+    return Check(words, area) if area and words else Check(line, None)
 
 
 def _area_of(line: str) -> WorkArea | None:

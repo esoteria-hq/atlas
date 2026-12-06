@@ -154,7 +154,8 @@ def test_an_areas_check_is_its_tune_text_listed_with_its_area(rpc: Rpc) -> None:
         {"check": "Tell me if Acme goes quiet", "area": None},
         {"check": "Watch Fieldline's pricing page", "area": "marketing"},
     ]
-    assert "- Marketing: Watch Fieldline's pricing page" in paths.heartbeat_file().read_text()
+    written = paths.heartbeat_file().read_text()
+    assert "- Marketing (Tune): Watch Fieldline's pricing page" in written
     assert rpc.call("bringing.read")["standing_checks"] == added["standing_checks"]
 
 

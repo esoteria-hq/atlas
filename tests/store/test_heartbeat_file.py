@@ -1,6 +1,7 @@
 """HEARTBEAT.md, OpenClaw's way: it starts with only a comment, counts as empty with only blank
 lines, comments, headings or empty list marks, holds one standing check per line once each, and
-stays within its size. An area's check is its line led by the area's name, one per area."""
+stays within its size. An area's check is its line led by the area's name and Tune's mark, one per
+area."""
 
 import pytest
 
@@ -45,7 +46,7 @@ def test_an_areas_check_leads_with_the_areas_name_and_is_read_back_with_its_area
 
     assert heartbeat_file.checks() == [
         "Watch for any charge over $100",
-        "Marketing: Anything Fieldline launches",
+        "Marketing (Tune): Anything Fieldline launches",
     ]
     assert heartbeat_file.kept() == [
         heartbeat_file.Check("Watch for any charge over $100", None),
@@ -56,9 +57,14 @@ def test_an_areas_check_leads_with_the_areas_name_and_is_read_back_with_its_area
     ]
 
 
-def test_a_line_the_user_wrote_with_an_areas_name_is_that_areas() -> None:
-    text = "- sales: Tell me when a deal over $50k closes\n- Pricing: watch Fieldline\n"
+def test_only_a_line_with_tunes_mark_is_an_areas() -> None:
+    text = (
+        "- sales (Tune): Tell me when a deal over $50k closes\n"
+        "- Sales: send me weekly numbers\n"
+        "- Pricing (Tune): watch Fieldline\n"
+    )
     assert heartbeat_file.kept(text) == [
         heartbeat_file.Check("Tell me when a deal over $50k closes", "sales"),
-        heartbeat_file.Check("Pricing: watch Fieldline", None),
+        heartbeat_file.Check("Sales: send me weekly numbers", None),
+        heartbeat_file.Check("Pricing (Tune): watch Fieldline", None),
     ]

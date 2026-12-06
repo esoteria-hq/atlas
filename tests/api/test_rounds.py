@@ -554,7 +554,7 @@ def test_an_areas_check_from_tune_is_a_standing_check_the_round_runs(
     clock.now = clock.now.replace(hour=10, minute=0)
     [opening] = wait_rounds(fake_openai, 1)
     assert "The user's standing checks" in opening, opening
-    assert "- Marketing: Watch Fieldline's pricing page" in opening, opening
+    assert "- Marketing (Tune): Watch Fieldline's pricing page" in opening, opening
 
 
 def a_quiet_item(check_at: float | None) -> str:

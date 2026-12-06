@@ -18,10 +18,11 @@ can't disagree:
   refuses a secret) and `heartbeat_file.remove`. Each takes an optional `area` (a `WorkArea`):
   a check with an area is what the user asked that area page's `Tune` to bring them, one per area,
   so adding one replaces the area's check. It is kept in HEARTBEAT.md as a line led by the area's
-  name ("- Marketing: Watch Fieldline's pricing page"), so the round runs it and the Decision model
-  reads it like any standing check, area included. `standing_checks` lists each check's words
-  without that name, with its `area` (null for one with none). A line the user writes by hand
-  leading with an area's name and a colon is that area's.
+  name and Tune's mark ("- Marketing (Tune): Watch Fieldline's pricing page"), so the round runs it
+  and the Decision model reads it like any standing check, area included. `standing_checks` lists
+  each check's words without that lead, with its `area` (null for one with none). Only that mark
+  makes a line an area's: a check the user typed as "Sales: send me weekly numbers" is no area's,
+  and saving Sales' Tune leaves it.
 - `bringing.remove_lesson`, `bringing.correct_lesson` and `bringing.undo`: LESSONS.md's one writer
   (`memory.lessons.edit` and `undo`) with `by="page"` and `update_lessons.forgotten_in`, the chat
   tool's own check of forgotten topics. A line is addressed by its stored words

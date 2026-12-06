@@ -87,7 +87,7 @@ class StandingCheck(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    # The user's words, without the area's name that leads its line in HEARTBEAT.md.
+    # The user's words, without the area's name and Tune's mark that lead its line in HEARTBEAT.md.
     check: str
     area: WorkArea | None
 
