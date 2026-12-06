@@ -476,7 +476,14 @@ describe.runIf(usable)("a coding job's Stop on this Linux computer", { timeout: 
     scratch: string;
   }): CodingJobPorts["box"] => {
     const box = linuxJobBox(
-      { home, accountHome: home, atlasFolders: [join(home, ".atlas")], programs: [] },
+      {
+        home,
+        accountHome: home,
+        atlasFolders: [join(home, ".atlas")],
+        programs: [],
+        filter: join(home, "coding-job-filter"),
+        arch: process.arch,
+      },
       () => ({ bwrap: BWRAP }),
     );
     return {

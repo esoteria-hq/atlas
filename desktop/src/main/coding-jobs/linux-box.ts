@@ -5,13 +5,14 @@
 // whole rather than read but for its secrets, and with a stand-in HOME (a verify run's `--files`)
 // the account's own home is hidden too. What bubblewrap does with these arguments is proven on
 // Linux by tests/main/coding-jobs-linux-box-real.test.ts.
-import { readdirSync, realpathSync, statSync } from "node:fs";
+import { readdirSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path/posix";
 import type { MacCodingAgent } from "../../contract/generated";
 import { offLimitsOn, offLimitsRoots, SECRETS } from "../mac-files/off-limits";
 import { type JobBoxPlaces, type ProjectGit, REPOSITORY, STATE } from "./box";
 import { type Bubblewrap, bubblewrap, realBubblewrap } from "./bubblewrap";
 import type { JobBox } from "./job-box";
+import { socketFilter } from "./socket-filter";
 
 export interface LinuxBoxPlaces extends Omit<JobBoxPlaces, "temp"> {
   /** The PATH the job's commands get. */
@@ -26,23 +27,64 @@ export interface Look {
   names(folder: string): string[];
 }
 
+export interface LinuxComputer extends Pick<
+  LinuxBoxPlaces,
+  "home" | "accountHome" | "atlasFolders" | "programs"
+> {
+  /** Where the app keeps the box's seccomp filter (`socketFilter`), in a folder the box hides. */
+  filter: string;
+  /** The processor, as Node's `process.arch` names it. */
+  arch: string;
+}
+
 /** A Linux computer's box for coding jobs: bubblewrap's, or the refusal saying why there is none.
  * Killing bubblewrap ends every process the job started in its box, whatever left its process
- * group, as the box's processes live in a pid namespace of its own. */
+ * group, as the box's processes live in a pid namespace of its own. bubblewrap reads the seccomp
+ * filter from a file descriptor, which a shell opens on the app's file as it starts bubblewrap:
+ * so every way the app spawns a boxed command (`jobs.ts`) passes it, and bubblewrap closes it
+ * before the job's command runs. */
 export function linuxJobBox(
-  fixed: Pick<LinuxBoxPlaces, "home" | "accountHome" | "atlasFolders" | "programs">,
+  computer: LinuxComputer,
   ready: () => Bubblewrap = bubblewrap(realBubblewrap),
   look: Look = realLook,
 ): JobBox {
+  const { filter, arch, ...fixed } = computer;
   return {
     around: ({ folder, agent, temp, project, path }) => {
+      const program = socketFilter(arch);
+      if (!program) {
+        return {
+          refused:
+            "Coding jobs on Linux run only on x86-64 and ARM64 computers, where Atlas can keep a job from reaching other programs through local sockets, so the job didn't start.",
+        };
+      }
       const found = ready();
       if ("refused" in found) return found;
+      keep(filter, program);
       const places = { ...fixed, folder, agent, ownTemp: temp, project, path };
-      return { program: found.bwrap, args: linuxBoxArgs(places, look) };
+      return {
+        program: "/bin/sh",
+        args: [
+          "-c",
+          'filter=$1; shift; exec "$@" 3<"$filter"',
+          "sh",
+          filter,
+          found.bwrap,
+          "--seccomp",
+          "3",
+          ...linuxBoxArgs(places, look),
+        ],
+      };
     },
     holdsAll: true,
   };
+}
+
+/** Writes `content` to `file` whole, or not at all. */
+function keep(file: string, content: Buffer): void {
+  const next = `${file}.${process.pid}.new`;
+  writeFileSync(next, content, { mode: 0o600 });
+  renameSync(next, file);
 }
 
 /** The computer as it is. */

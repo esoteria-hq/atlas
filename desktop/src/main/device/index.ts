@@ -137,6 +137,8 @@ export async function startDeviceLine({
                     join(home, CODING_JOBS_FOLDER),
                   ].map(realOrAsIs),
                   programs: [realOrAsIs(openCodeFolder)],
+                  filter: join(app.getPath("userData"), "coding-job-filter"),
+                  arch: process.arch,
                 })
               : {
                   around: ({ folder, agent, temp, project }) =>
