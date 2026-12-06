@@ -19,7 +19,8 @@ HARNESS = "atlas/harness/"
 SOURCES = "*_prompt_sources.md"
 _MODULES_LINE = re.compile(r"^Prompt modules: (?P<modules>.+)$")
 _MODULE = re.compile(r"`(?P<name>\w+\.py)`")
-# A string literal holding a space: words, not an identifier or a key.
+# A quoted string holding a space on one line of a module that doesn't parse: words, not an
+# identifier or a key.
 _WORDS = re.compile(r"""(?P<quote>["'])(?:(?!(?P=quote)).)*\s(?:(?!(?P=quote)).)*(?P=quote)""")
 
 
@@ -69,10 +70,8 @@ def _word_lines(module: Path) -> set[int]:
     }
     lines: set[int] = set()
     for node in ast.walk(tree):
-        if _is_text(node) and id(node) not in docstrings:
-            source = ast.get_source_segment(text, node) or ""
-            if " " in source or "\t" in source:
-                lines.update(range(node.lineno, (node.end_lineno or node.lineno) + 1))
+        if _is_text(node) and id(node) not in docstrings and _holds_space(node):
+            lines.update(range(node.lineno, (node.end_lineno or node.lineno) + 1))
     return lines - _comment_lines(text)
 
 
@@ -83,6 +82,18 @@ def _comment_lines(text: str) -> set[int]:
         for token in tokenize.generate_tokens(io.StringIO(text).readline)
         if token.type == tokenize.COMMENT and not token.line[: token.start[1]].strip()
     }
+
+
+def _holds_space(node: ast.Constant | ast.JoinedStr) -> bool:
+    """Whether the string's text, not its source, holds a space: an f-string's text is its parts
+    outside the braces."""
+    parts = node.values if isinstance(node, ast.JoinedStr) else [node]
+    return any(
+        isinstance(part, ast.Constant)
+        and isinstance(part.value, str)
+        and (" " in part.value or "\t" in part.value)
+        for part in parts
+    )
 
 
 def _is_text(node: ast.AST) -> TypeGuard[ast.Constant | ast.JoinedStr]:
