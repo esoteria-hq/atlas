@@ -84,7 +84,11 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job on this Mac", { timeout: 30_00
       await until(() => ended.length === 1);
 
       const later = restart ? reopen() : runner;
-      await later.handlers["coding.reply"]({ job_id: JOB, prompt: "Run the tests again" });
+      await later.handlers["coding.reply"]({
+        job_id: JOB,
+        prompt: "Run the tests again",
+        mode: "queue",
+      });
       await until(() => ended.length === 2);
 
       const venv = join(home, "Atlas", "coding-jobs", JOB, "state", "venv.txt");
@@ -172,7 +176,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job on this Mac", { timeout: 30_00
 
     await runner.handlers["coding.start"]({
       ...start,
-      relay: { base_url: `${relay.url}/v1`, token: "first-secret-token" },
+      relay: { base_url: `${relay.url}/v1`, token: "first-secret-token", wire: "responses" },
     });
     await until(() => existsSync(join(scratch, "opencode.json")));
     const config: unknown = JSON.parse(readFileSync(join(scratch, "opencode.json"), "utf8"));
@@ -190,7 +194,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job on this Mac", { timeout: 30_00
       job_id: START.job_id,
       prompt: "Fix mobile too",
       mode: "queue",
-      relay: { base_url: `${relay.url}/v1`, token: "fresh-secret-token" },
+      relay: { base_url: `${relay.url}/v1`, token: "fresh-secret-token", wire: "responses" },
     });
     const second = await call(given);
     const stranger = await call("someone-else");
@@ -224,7 +228,11 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job on this Mac", { timeout: 30_00
       const gate = join(outside, `gh-gate-${agent}`);
       writeFileSync(gate, "");
       const { scratch, runner, ended } = mac("commit", { env: { FAKE_GH_GATE: gate } });
-      const relay = { base_url: "https://atlas.example.com/v1", token: "a-token" };
+      const relay = {
+        base_url: "https://atlas.example.com/v1",
+        token: "a-token",
+        wire: "responses" as const,
+      };
 
       await runner.handlers["coding.start"]({
         ...START,
@@ -236,6 +244,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job on this Mac", { timeout: 30_00
         job_id: JOB,
         prompt: "And the footer",
         relay: agent === "atlas" ? relay : null,
+        mode: "queue",
       });
       rmSync(gate);
       await until(() => ended.length === 1);
@@ -255,7 +264,11 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job on this Mac", { timeout: 30_00
     await until(() => existsSync(join(scratch, "child.pid")));
 
     const stopping = runner.handlers["coding.stop"]({ job_id: JOB });
-    const followUp = runner.handlers["coding.reply"]({ job_id: JOB, prompt: "And the footer" });
+    const followUp = runner.handlers["coding.reply"]({
+      job_id: JOB,
+      prompt: "And the footer",
+      mode: "queue",
+    });
 
     await expect(followUp).rejects.toThrow(/being stopped/);
     expect((await stopping).state).toBe("stopped");
@@ -273,7 +286,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
       await runner.handlers["coding.start"]({
         ...START,
         agent: "atlas",
-        relay: { base_url: "https://atlas.example.com/v1", token: "t" },
+        relay: { base_url: "https://atlas.example.com/v1", token: "t", wire: "responses" },
       });
       await until(() => ended.length === 1);
 
@@ -399,7 +412,11 @@ describe.runIf(process.platform === "darwin")(
 
       await runner.handlers["coding.start"](START);
       await until(() => ended.length === 1);
-      await runner.handlers["coding.reply"]({ job_id: JOB, prompt: "And the footer" });
+      await runner.handlers["coding.reply"]({
+        job_id: JOB,
+        prompt: "And the footer",
+        mode: "queue",
+      });
       await until(() => ended.length === 2);
 
       const folder = join(home, "Atlas", "coding-jobs", JOB);

@@ -60,7 +60,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job's push on this Mac", { timeout
     await runner.handlers["coding.start"](START);
     await until(() => ended.length === 1);
     const first = git(github, "rev-parse", `refs/heads/${BRANCH}`);
-    await runner.handlers["coding.reply"]({ job_id: JOB, prompt: "Also on mobile" });
+    await runner.handlers["coding.reply"]({ job_id: JOB, prompt: "Also on mobile", mode: "queue" });
     await until(() => ended.length === 2);
 
     expect(ended[1]).toMatchObject({ state: "done", not_pushed: null });
@@ -79,7 +79,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job's push on this Mac", { timeout
     git(theirs, "push", "--quiet", "origin", BRANCH);
     const reviewed = git(github, "rev-parse", `refs/heads/${BRANCH}`);
 
-    await runner.handlers["coding.reply"]({ job_id: JOB, prompt: "Also on mobile" });
+    await runner.handlers["coding.reply"]({ job_id: JOB, prompt: "Also on mobile", mode: "queue" });
     await until(() => ended.length === 2);
 
     expect(ended[1]?.not_pushed).toContain("Nothing was pushed");

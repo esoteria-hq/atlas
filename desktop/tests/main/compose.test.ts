@@ -249,7 +249,12 @@ describe("a Compose press", () => {
     expect(compose.engine.presses[1]?.screen.selection).toBe("The original message.");
     compose.engine.send("questions.asked", {
       questions: [
-        { question: "Which day?", options: ["Monday", "Tuesday"], answer_kind: "choice" },
+        {
+          question: "Which day?",
+          options: ["Monday", "Tuesday"],
+          answer_kind: "choice",
+          presentation: "question",
+        },
       ],
       tool_call_id: "q1",
     });
@@ -466,6 +471,7 @@ describe("a Compose press", () => {
         question: "Which of Priya's emails?",
         options: ["Pricing for Q4", "Thursday's call"],
         answer_kind: "choice" as const,
+        presentation: "question" as const,
       },
     ];
     compose.engine.send("questions.asked", { tool_call_id: "ask-1", questions });
@@ -494,7 +500,12 @@ describe("a Compose press", () => {
     const waiting = composeHarness();
     await press(waiting, "reply to Priya");
     const questions = [
-      { question: "Which email?", options: ["Pricing", "Call"], answer_kind: "choice" as const },
+      {
+        question: "Which email?",
+        options: ["Pricing", "Call"],
+        answer_kind: "choice" as const,
+        presentation: "question" as const,
+      },
     ];
     waiting.engine.send("questions.asked", { tool_call_id: "ask-1", questions });
     waiting.engine.answer("");
@@ -574,7 +585,12 @@ describe("a Compose press", () => {
     await press(compose, "invite Priya, and send the deck");
     compose.engine.send("approval.request", { card: card() });
     const questions = [
-      { question: "Which deck?", options: ["Q4", "Intro"], answer_kind: "choice" as const },
+      {
+        question: "Which deck?",
+        options: ["Q4", "Intro"],
+        answer_kind: "choice" as const,
+        presentation: "question" as const,
+      },
     ];
     compose.engine.send("questions.asked", { tool_call_id: "ask-1", questions });
     compose.engine.answer("");
@@ -725,6 +741,8 @@ function card(): ApprovalCard {
     proposed_at: 1_791_558_000,
     click_only: false,
     yes_word: "Update",
+    place: "approvals",
+    category: "answer",
   };
 }
 
@@ -776,7 +794,12 @@ describe("a Compose press's timings", () => {
     await press(compose, "Draft a reply");
     compose.engine.send("questions.asked", {
       questions: [
-        { question: "Which day?", options: ["Monday", "Tuesday"], answer_kind: "choice" },
+        {
+          question: "Which day?",
+          options: ["Monday", "Tuesday"],
+          answer_kind: "choice",
+          presentation: "question",
+        },
       ],
       tool_call_id: "q1",
     });

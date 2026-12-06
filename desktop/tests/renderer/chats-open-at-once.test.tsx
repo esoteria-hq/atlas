@@ -3,6 +3,7 @@
 // deleted chat's copy goes with it.
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { AskedQuestion } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { memoryShelf } from "./memory-shelf";
 import { openMainWindow } from "./open-main-window";
@@ -59,7 +60,7 @@ function acmeAsking(): FakeEngine {
           question: "Which contract version?",
           options: ["Current", "Previous"],
           answer_kind: "choice" as const,
-        },
+        } as AskedQuestion,
       ],
     });
   return engine;

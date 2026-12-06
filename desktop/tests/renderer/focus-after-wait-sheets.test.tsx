@@ -56,6 +56,8 @@ const EMAIL: ApprovalCard = {
   proposed_at: NOW,
   click_only: false,
   yes_word: "Send",
+  place: "approvals",
+  category: "answer",
 };
 
 it("a card a notice opened leaves focus on the rail key the user moved to while it was looked for", async () => {

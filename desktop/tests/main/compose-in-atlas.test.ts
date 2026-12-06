@@ -361,7 +361,12 @@ describe("the capsule first: while it still shows an answer or questions, the wo
     await press(compose, "book the Acme call");
     compose.engine.send("questions.asked", {
       questions: [
-        { question: "Which day?", options: ["Thursday", "Friday"], answer_kind: "choice" },
+        {
+          question: "Which day?",
+          options: ["Thursday", "Friday"],
+          answer_kind: "choice",
+          presentation: "question",
+        },
       ],
       tool_call_id: "ask-1",
     });

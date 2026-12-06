@@ -521,6 +521,7 @@ describe("the health line when Atlas's AI model can't be called", () => {
       problem:
         "Atlas's model isn't set up on its server yet. That's on our side, not something you did.",
       since: Date.UTC(2026, 9, 25, 15, 12) / 1000,
+      fix: "ours",
     };
 
     await openMainWindow({ engine });

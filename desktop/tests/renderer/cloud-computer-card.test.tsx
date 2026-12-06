@@ -35,6 +35,9 @@ const update = (engine: FakeEngine, run: FakeRun, state: ComputerState, text: st
       text,
       page_title: state === "ready" ? "Acme partner portal" : null,
       page_url: state === "ready" ? "https://portal.acme-example.com/sign-in" : null,
+      route: "cloud",
+      held_by: "atlas",
+      lifecycle: "ready",
       ...(state === "ready" ? { held_by: "atlas" as const } : {}),
     }),
   );

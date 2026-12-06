@@ -22,6 +22,8 @@ function engineWithMeeting() {
       attendees: ["buyer@acme.com"],
       transcript_state: "ready",
       briefs_enabled: true,
+      brief_state: "absent",
+      write_up_state: "absent",
     },
   ];
   return engine;

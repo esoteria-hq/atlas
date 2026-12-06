@@ -35,7 +35,17 @@ async function following(read: Partial<ScreenStateResult> = {}) {
   await Promise.resolve();
   await Promise.resolve();
   const update = (payload: Partial<ComputerUpdatePayload>) =>
-    told({ session_id: "chat", payload: { state: "ready", text: "", ...payload } });
+    told({
+      session_id: "chat",
+      payload: {
+        state: "ready",
+        text: "",
+        route: "cloud",
+        held_by: "atlas",
+        lifecycle: "ready",
+        ...payload,
+      },
+    });
   return { screen, update, browser: () => screen.$screen.get().browser };
 }
 
