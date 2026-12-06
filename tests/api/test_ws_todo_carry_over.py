@@ -1,4 +1,5 @@
-"""The To-do list continues across a session (Hermes's `_hydrate_todo_store`, commit 517b5e1)."""
+"""The To-do list continues across a session (Hermes's `_hydrate_todo_store`, commit 517b5e1)
+(docs/adr/2026-10-14-to-do-lists-continue-across-a-session.md)."""
 
 from tests.api.rpc import Json, Rpc
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, task_note

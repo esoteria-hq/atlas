@@ -94,6 +94,12 @@ def name_of(database: sqlite3.Connection, device_id: str) -> str | None:
     return str(found[0]) if found else None
 
 
+def platform_of(database: sqlite3.Connection, device_id: str) -> str | None:
+    """The Device's platform as it last said, or None for one never seen."""
+    found = database.execute("SELECT platform FROM devices WHERE id = ?", (device_id,)).fetchone()
+    return str(found[0]) if found else None
+
+
 def zone_moved(database: sqlite3.Connection, device_id: str, timezone: str, *, now: float) -> bool:
     """Record the zone the Device's clock is in; True when that changed this Device's zone, its
     first zone included."""

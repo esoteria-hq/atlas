@@ -5,16 +5,10 @@ import { expect, it, vi } from "vitest";
 import type { ApprovalCard, NotificationTarget } from "../../src/contract/generated";
 import { OPENED_LOOK_MS } from "../../src/renderer/app/approvals/ApprovalsPage";
 import { CLOSE_MS, FOCUS_WAIT_MS } from "../../src/renderer/app/needs/NeedsList";
-import {
-  CLOSE_MS as SUGGESTION_CLOSE_MS,
-  FOCUS_FRAMES,
-} from "../../src/renderer/app/routines/RoutineSheets";
 import { atlasWork } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
-import { FakeRoutines } from "./fake-routines";
 import { FakeSettings } from "./fake-settings";
-import { cardOf, openCard, openMainWindow, openOffer, railTo } from "./open-main-window";
-import { BUILT_INS, MARKET, openRoutines, PIPELINE } from "./routines-world";
+import { cardOf, openCard, openMainWindow, railTo } from "./open-main-window";
 
 const later = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const frame = () => act(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
@@ -58,6 +52,8 @@ const EMAIL: ApprovalCard = {
   proposed_at: NOW,
   click_only: false,
   yes_word: "Send",
+  place: "approvals",
+  category: "answer",
 };
 
 it("a card a notice opened leaves focus on the rail key the user moved to while it was looked for", async () => {
@@ -127,21 +123,6 @@ it("Escape pressed from the rail closes a card on Needs you and puts focus on it
   const row = await screen.findByRole("button", { name: new RegExp(EMAIL.summary) });
   await later(CLOSE_MS + FOCUS_WAIT_MS);
   expect(document.activeElement).toBe(row);
-});
-
-it("a suggestion on Routines closed by Escape leaves focus on the rail key moved to before its row draws", async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
-  const routines = new FakeRoutines([MARKET, ...BUILT_INS], [PIPELINE]);
-  const { user } = await openRoutines(routines);
-  const offer = await openOffer(user, "Friday pipeline recap");
-  const dismiss = within(offer).getByRole("button", { name: "Dismiss" });
-  act(() => dismiss.focus());
-  fireEvent.keyDown(dismiss, { key: "Escape", code: "Escape" });
-  const calendar = railKey("Calendar");
-  act(() => calendar.focus());
-  await screen.findByRole("button", { name: "Friday pipeline recap" });
-  await later(SUGGESTION_CLOSE_MS + (FOCUS_FRAMES + 1) * (1000 / 60));
-  expect(document.activeElement).toBe(calendar);
 });
 
 const ASK = "Always ask me before emailing anyone at Acme.";

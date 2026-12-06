@@ -40,12 +40,20 @@ async function waitingQuestion() {
     files: [],
     followups: [],
     discussion: [],
+    category: "answer",
   });
   const question: TaskQuestionsResult = {
     question_id: "price-v1",
     accepts_files: true,
     files: [{ id: "pricing-file", name: "pricing.txt", media_type: "text/plain", size: 46 }],
-    questions: [{ question: "What is the current price?", options: [], answer_kind: "text" }],
+    questions: [
+      {
+        question: "What is the current price?",
+        options: [],
+        answer_kind: "text",
+        presentation: "question",
+      },
+    ],
   };
   engine.handlers["task.questions"] = (_params, { answer }) => answer(structuredClone(question));
   engine.handlers["task.answer"] = (_params, { answer }) => answer({ accepted: true });

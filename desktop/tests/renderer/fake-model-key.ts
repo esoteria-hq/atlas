@@ -1,9 +1,22 @@
 // The fake engine's Settings › Model, as atlas/api/model_key_handlers.py carries it out: a key in
-// `takes` is kept, any other refused in the provider's name; a save with no key keeps the one saved
-// for the same provider, or is refused.
+// `takes` is kept (the key itself only in `saved`, as the engine seals it), any other is refused in
+// the provider's name; a save with no key keeps the one saved for the same provider (a model
+// server's only at the same address), or is refused; Remove goes back to Atlas's key, or to waiting
+// for one on the own-key plan.
+// The Claude subscription is chosen once the user's Claude Code (`claude`) is found signed in, or a
+// token in `takesTokens` is pasted (kept only in `token`); the ChatGPT subscription once their
+// Codex (`codex`) is found signed in with ChatGPT, named when it isn't the version Atlas was
+// proven with (`codexNote`). Choosing one leaves the other; saving a key or leaving switches back.
+// The user's own model server is kept once one of `servers` answers at its address with the model,
+// its `/v1` address and `serverNotes` beside it; any other is refused in the engine's words.
+// A provider's models are listed from `lists` for a key it takes, typed or saved, and a server's
+// from what it has; otherwise Atlas's suggestions. A model in `missing` is refused at Save, as the
+// engine's try refuses one the provider doesn't have.
 import {
   type ModelKeyView,
+  type ModelListView,
   type ModelPlan,
+  type ModelProviderName,
   type ModelProviderView,
   RPC_ERROR_CODES,
   type SubscriptionName,
@@ -13,10 +26,12 @@ import type { FakeEngine } from "./fake-engine";
 type Handlers = FakeEngine["handlers"];
 type Method =
   | "model_key.get"
+  | "model_key.models"
   | "model_key.save"
   | "model_key.remove"
   | "model_key.use_subscription"
-  | "model_key.leave_subscription";
+  | "model_key.leave_subscription"
+  | "model_key.programs";
 
 type ClaudeCode = "signed-in" | "signed-out" | "missing";
 type Codex = "signed-in" | "signed-out" | "api-key" | "missing";
@@ -31,7 +46,7 @@ const CODEX_WORDS: Record<Exclude<Codex, "signed-in">, string> = {
   missing:
     "Atlas can't find Codex on this computer. Install Codex (`curl -fsSL https://chatgpt.com/codex/install.sh | sh -s -- --release 0.172.0`), run `codex login` once to sign in with ChatGPT, then try again.",
   "signed-out":
-    "Codex isn't signed in. Run `codex login` once on this computer and sign in with ChatGPT, then try again.",
+    "Codex isn't signed in. Run `codex login` once on this computer and sign in with ChatGPT, then try again. On a server, run `codex login --device-auth`.",
   "api-key":
     "Codex here is signed in with an API key, not a ChatGPT plan. Run `codex logout`, then `codex login` and sign in with ChatGPT, then try again.",
 };
@@ -115,6 +130,10 @@ export class FakeModelKey {
   readonly servers = new Map<string, string[]>();
   /** What the engine says beside a saved model server: what Atlas can't do on the model. */
   serverNotes: string[] = [];
+  /** Each provider's own list of the models its keys can run. */
+  readonly lists = new Map<ModelProviderName, ModelListView>();
+  /** Models no provider has: Save's try refuses them. */
+  readonly missing = new Set<string>();
   view: ModelKeyView = this.atlasKey();
 
   private atlasKey(): ModelKeyView {
@@ -147,6 +166,36 @@ export class FakeModelKey {
 
   readonly handlers: Pick<Handlers, Method> = {
     "model_key.get": (_params, { answer }) => answer(structuredClone(this.view)),
+    "model_key.models": ({ provider, key, address }, { answer }) => {
+      const chosen = PROVIDERS.find((each) => each.name === provider);
+      const suggested: ModelListView = {
+        models: (chosen?.models ?? []).map((name, index) => ({
+          name,
+          shown: null,
+          recommended: index === 0,
+        })),
+        listed: false,
+      };
+      if (provider === "model-server") {
+        const has = this.servers.get(address ?? "");
+        return answer(
+          has
+            ? {
+                models: has.map((name) => ({
+                  name,
+                  shown: null,
+                  recommended: name === "qwen3:4b",
+                })),
+                listed: true,
+              }
+            : suggested,
+        );
+      }
+      const usable = key
+        ? this.takes.has(key)
+        : this.saved !== null && this.view.provider === provider;
+      answer(structuredClone((usable && this.lists.get(provider)) || suggested));
+    },
     "model_key.save": ({ provider, model, key = "", address }, { answer, refuse }) => {
       const shown = PROVIDERS.find((each) => each.name === provider)?.shown ?? provider;
       let sent = key;
@@ -187,6 +236,11 @@ export class FakeModelKey {
           code: RPC_ERROR_CODES.INVALID_PARAMS,
           message: `${shown} refused that key. Check you copied all of it, or make a new one.`,
         });
+      else if (this.missing.has(model))
+        return refuse({
+          code: RPC_ERROR_CODES.INVALID_PARAMS,
+          message: `${shown} has no model named ${model} for your key. Choose one from the list, or check the name.`,
+        });
       this.saved = sent;
       this.view = {
         use: "own-key",
@@ -216,6 +270,19 @@ export class FakeModelKey {
       this.view = { ...this.view, ...this.onSubscription(name) };
       answer(structuredClone(this.view));
     },
+    "model_key.programs": (_params, { answer }) =>
+      answer({
+        claude: {
+          state: this.claude,
+          install: "curl -fsSL https://claude.ai/install.sh | bash",
+          sign_in: "claude setup-token",
+        },
+        chatgpt: {
+          state: this.codex === "api-key" ? "signed-out" : this.codex,
+          install: "curl -fsSL https://chatgpt.com/codex/install.sh | sh -s -- --release 0.172.0",
+          sign_in: "codex login --device-auth",
+        },
+      }),
     "model_key.leave_subscription": (_params, { answer }) => {
       this.token = null;
       this.view =

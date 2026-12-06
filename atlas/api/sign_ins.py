@@ -21,6 +21,7 @@ from atlas.config import finance_switched_on
 from atlas.integrations import device_flow, microsoft, navan, oauth
 from atlas.integrations.keys import KeyRefused
 from atlas.integrations.mcp_apps import AddressRefused, own_address
+from atlas.integrations.mcp_sign_in import forget_registrations
 from atlas.integrations.oauth import Account, OAuthApp
 from atlas.integrations.providers import (
     Provider,
@@ -32,7 +33,7 @@ from atlas.integrations.providers import (
     products,
 )
 from atlas.integrations.public_address import NotPublic, host_refusal
-from atlas.integrations.tokens import Tokens, save_tokens
+from atlas.integrations.tokens import CredentialsShut, Tokens, save_tokens
 from atlas.native_connectors import DeviceFlow, Loopback, ReturnThrough
 from atlas.one_off_tasks import OneOffTasks
 from atlas.sign_in_return import Page, SignInReturn
@@ -40,6 +41,7 @@ from atlas.store.admin_links import use_admin_link
 from atlas.store.connections import (
     PROVIDER_NAMES,
     Connection,
+    list_connections,
     save_connection,
     save_settings,
 )
@@ -66,6 +68,9 @@ class _AdminGate:
     link: Callable[[OAuthApp, str, str], str]
     # Whether the user is also shown the provider's own words.
     quotes: bool = False
+    # What the user is told for a plain `access_denied`, where the provider sends the same for a
+    # request to the admin as for a no (Microsoft's AADSTS65004); else that they said no.
+    declined: str | None = None
 
     def said(self, name: str, description: str) -> str:
         if self.quotes and description:
@@ -88,6 +93,8 @@ _ADMIN_GATES = {
         lambda app, redirect_uri, state: microsoft.admin_consent_url(
             app.client_id, redirect_uri, state
         ),
+        declined="Not connected: you said no on Microsoft's page or asked your IT admin to approve"
+        " Atlas. If you asked, press Connect again once they have.",
     ),
     "navan": _AdminGate(
         navan.needs_admin,
@@ -219,9 +226,14 @@ class SignIns:
         admin_link: str | None = None,
         login_hint: str | None = None,
     ) -> Started:
-        """The consent page for a new sign-in with `provider_name` coming `back`, given the
-        `settings` its connector asks before it, started by the user or by the admin link whose
-        SHA-256 is `admin_link`. Raises NotSetUp, Refused (nothing sent), or CantStart when the
+        """The consent page for a new sign-in with `provider_name` coming `back` (Apollo's
+        registers the profile with Apollo first, at its first sign-in from this return address;
+        one coming back through Esoteria's https page has its state carry the engine's port),
+        given the `settings` its connector asks before it (an app at the user's own address: that
+        address), started by the user or by the admin link whose SHA-256 is `admin_link`; Google
+        and Microsoft are told `login_hint`, the account to sign in as. Raises NotSetUp
+        (also for a finance provider the profile switched off), Refused (nothing sent; also for a
+        registration this Vault key can't open while a connection needs it), or CantStart when the
         provider refused or didn't answer."""
         not_offered = switched_off(provider_name)
         if not_offered is not None:
@@ -243,7 +255,7 @@ class SignIns:
         challenge = oauth.pkce()
         redirect_uri = back.address
         try:
-            url = await consent_url(
+            url = await self._consent_url(
                 provider,
                 redirect_uri=redirect_uri,
                 state=state,
@@ -252,6 +264,8 @@ class SignIns:
             )
         except NotPublic as inside:
             raise Refused(f"Atlas can't sign in to {name} at {at}: {inside}") from inside
+        except CredentialsShut as shut:
+            raise Refused(str(shut)) from shut
         except oauth.OAuthError as refused:
             logger.warning("%s refused to register Atlas: %s", provider_name, refused.error)
             raise CantStart(f"{name} refused to let Atlas sign in ({refused.error}).") from refused
@@ -274,6 +288,27 @@ class SignIns:
             admin_link,
         )
         return Started(url, host)
+
+    async def _consent_url(
+        self, provider: Provider, *, redirect_uri: str, state: str, challenge: str, at: str | None
+    ) -> str:
+        """The provider's consent page. A sign-in registration this Vault key can't open is made
+        again when no connection of the provider is left to need it, as removing the last one
+        deletes it (`remove_connection`); with one left, the user chooses (CredentialsShut)."""
+
+        async def asked() -> str:
+            return await consent_url(
+                provider, redirect_uri=redirect_uri, state=state, challenge=challenge, at=at
+            )
+
+        try:
+            return await asked()
+        except CredentialsShut:
+            name = provider.app.provider
+            if any(each.provider == name for each in list_connections(self._database)):
+                raise
+        forget_registrations(name)
+        return await asked()
 
     async def _start_by_code(self, name: str, provider: Provider, flow: DeviceFlow) -> Started:
         said = PROVIDER_NAMES.get(name, name)
@@ -350,7 +385,8 @@ class SignIns:
             if custom_page is not None:
                 return custom_page
         if returned.admin_consent.lower() == "true":
-            return sign_in_return.APPROVED
+            # Microsoft's refusal comes back with admin_consent=True too, beside its error.
+            return sign_in_return.NOT_APPROVED if returned.error else sign_in_return.APPROVED
         self._forget_expired()
         flow = self._flows.pop(returned.state, None)
         provider = self._providers.get(flow.provider) if flow is not None else None
@@ -388,14 +424,19 @@ class SignIns:
             words = f"{name} didn't answer, so Atlas couldn't connect it. Start again from Atlas."
             self.problem = SignInProblem(flow.provider, words)
             return Page(502, "Not connected", words)
-        with transaction(self._database):
-            if flow.admin_link is not None and not use_admin_link(
-                self._database, flow.admin_link, now=self._now()
-            ):
-                return sign_in_return.EXPIRED
-            connection = self._keep(
-                flow.provider, signed_in, tokens, admin_link=flow.admin_link is not None
-            )
+        try:
+            with transaction(self._database):
+                if flow.admin_link is not None and not use_admin_link(
+                    self._database, flow.admin_link, now=self._now()
+                ):
+                    # Another sign-in from the same admin link connected first.
+                    return sign_in_return.EXPIRED
+                connection = self._keep(
+                    flow.provider, signed_in, tokens, admin_link=flow.admin_link is not None
+                )
+        except CredentialsShut as shut:
+            self.problem = SignInProblem(flow.provider, str(shut))
+            return Page(200, "Not connected", str(shut))
         if flow.settings:
             connection = save_settings(self._database, connection.id, flow.settings) or connection
         self.problem = None
@@ -442,7 +483,11 @@ class SignIns:
             raise CantStart(
                 f"{name} didn't answer, so Atlas couldn't connect it. Try again."
             ) from error
-        connection = self._keep(provider_name, signed_in, tokens, admin_link=False)
+        try:
+            with transaction(self._database):
+                connection = self._keep(provider_name, signed_in, tokens, admin_link=False)
+        except CredentialsShut as shut:
+            raise Refused(str(shut)) from shut
         self._connected(connection.id, provider_name, signed_in)
         return connection
 
@@ -480,7 +525,7 @@ class SignIns:
             self.problem = SignInProblem(flow.provider, text, link)
             return Page(200, "Not connected", text, link)
         if returned.error == "access_denied":
-            text = (
+            text = (gate.declined if gate is not None else None) or (
                 f"Not connected: you said no on {name}'s page. You can connect from Atlas any time."
             )
         else:
@@ -546,20 +591,32 @@ def _page_host(name: str, url: str) -> str:
     return host
 
 
-def return_address(providers: Providers, provider: str, public_url: str) -> SignInReturn:
+def return_address(
+    providers: Providers, provider: str, public_url: str, relay_port: int | None = None
+) -> SignInReturn:
     """Where `provider`'s sign-in comes back, by where its client comes from: through Esoteria's
     hosted app, the server's public address; through the user's own app, the engine's on
     `localhost`; through Esoteria's desktop app, the engine's port on its vendor's loopback host,
     at the root, or Esoteria's https page that sends the browser on there. `public_url` is where
-    the desktop reached this engine."""
+    the desktop reached this engine; `relay_port`, where the app's sign-in relay listens on the
+    user's computer while Atlas runs on another, comes in place of the engine's port for a desktop
+    app (docs/adr/2026-12-05-the-app-hands-a-sign-ins-return-on-to-atlas-on-another-computer.md).
+    Raises Refused, relayed, at a port the desktop app isn't registered at."""
     built_in = providers.built_in(provider)
+    back = f"http://127.0.0.1:{relay_port}" if relay_port else public_url
     match providers.client_source(provider), built_in.returns if built_in else None:
         case "own_app", _:
             return SignInReturn(sign_in_return.own_app_return(public_url))
+        case "built_in", Loopback(ports=range() as ports) if relay_port and relay_port not in ports:
+            name = PROVIDER_NAMES.get(provider, provider)
+            raise Refused(
+                f"{name} signs in with one click only on the computer Atlas runs on. Connect it"
+                " from here with Paste a key instead."
+            )
         case "built_in", Loopback(host):
-            return SignInReturn(sign_in_return.loopback_return(public_url, host))
+            return SignInReturn(sign_in_return.loopback_return(back, host))
         case "built_in", ReturnThrough(address):
-            return sign_in_return.through(public_url, address)
+            return sign_in_return.through(back, address)
         case _:
             return SignInReturn(public_url + CALLBACK_PATH)
 

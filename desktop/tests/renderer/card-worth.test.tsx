@@ -53,6 +53,8 @@ const EMAIL: ApprovalCard = {
   proposed_at: NOW.getTime() / 1000,
   click_only: false,
   yes_word: "Send",
+  place: "approvals",
+  category: "answer",
 };
 
 const LUNCH: ApprovalCard = {
@@ -213,6 +215,8 @@ describe("a meeting carries no money", () => {
     end: new Date(2026, 9, 10, hour, 30).toISOString(),
     attendees: ["rowan@example.com", "priya@acme.com"],
     transcript_state: "absent",
+    brief_state: "absent",
+    write_up_state: "absent",
   });
   const MEETINGS = [meeting("pilot", "Pilot review", 10), meeting("lunch", "Team lunch", 12)];
 

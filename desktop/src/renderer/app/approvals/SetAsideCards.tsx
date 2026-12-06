@@ -33,7 +33,7 @@ interface Aside {
   until: number;
 }
 
-function useSetAside() {
+export function useSetAside() {
   const engine = useEngine();
   const waiting = useStore(useApprovals().$approvals).parts.map((part) => part.card.id);
   const works = (useExecutionCards().data?.cards ?? []).map((work) => work.id);
@@ -84,8 +84,9 @@ function lastSetAside(queries: QueryClient): Aside[] | undefined {
   return newest?.[1];
 }
 
-export function SetAsideCards() {
-  const read = useSetAside();
+/** The list as `useSetAside` read it: the page reads it, so its title row says when the list may
+ * be out of date. */
+export function SetAsideCards({ read }: { read: ReturnType<typeof useSetAside> }) {
   const cards = read.data ?? [];
   if (!cards.length) return null;
   return (

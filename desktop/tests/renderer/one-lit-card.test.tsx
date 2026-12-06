@@ -3,7 +3,6 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard, PromptSubmitParams } from "../../src/contract/generated";
 import type { MainWindowPage } from "../../src/preload/bridge";
-import type { RoutineSuggestion } from "../../src/renderer/api/routines";
 import {
   $actable,
   $arrived,
@@ -17,15 +16,7 @@ import {
   show,
 } from "../../src/renderer/store/voice";
 import { FakeEngine } from "./fake-engine";
-import { FakeRoutines } from "./fake-routines";
-import {
-  openCard,
-  openMainWindow,
-  openOffer,
-  railTo,
-  rowOf,
-  undoRunsOut,
-} from "./open-main-window";
+import { openCard, openMainWindow, railTo, rowOf, undoRunsOut } from "./open-main-window";
 import { openFromRail } from "./open-session";
 import { brought } from "../../src/renderer/lib/scroll-into-view";
 
@@ -74,6 +65,8 @@ const EMAIL: ApprovalCard = {
   proposed_at: NOW,
   click_only: false,
   yes_word: "Send",
+  place: "approvals",
+  category: "answer",
 };
 
 const OLDER: ApprovalCard = {
@@ -120,21 +113,6 @@ async function chatWithCards() {
   await screen.findByRole("region", { name: EMAIL.summary });
   await screen.findByRole("region", { name: OLDER.summary });
   return { ...page, engine };
-}
-
-const PIPELINE: RoutineSuggestion = {
-  id: "s-pipeline",
-  name: "Friday pipeline recap",
-  what: "recap the week's pipeline changes",
-  cadence: "every Friday at 5 pm",
-  evidence: "You wrote a pipeline recap the last three Fridays.",
-};
-async function routinesWithASuggestion() {
-  const routines = new FakeRoutines([], [PIPELINE]);
-  const page = await openMainWindow({ sources: routines.sources });
-  await railTo(page.user, "Routines");
-  await screen.findByRole("heading", { level: 1, name: "Routines" });
-  return { ...page, routines };
 }
 
 describe("one lit card on a screen", () => {
@@ -447,21 +425,6 @@ const submitted = (engine: FakeEngine) =>
   });
 
 describe("a change said to a card Atlas put forward", () => {
-  it("to a routine Atlas suggests: refused, and nothing else happens", async () => {
-    const { engine, say, routines, user } = await routinesWithASuggestion();
-    await openOffer(user, PIPELINE.name);
-    engine.reader.reads("make it every Tuesday", { verb: "revise", words: "every Tuesday" });
-
-    expect(await say("make it every Tuesday")).toMatchObject({
-      kind: "refused",
-      notice: "This one can't be changed here.",
-    });
-
-    expect(screen.queryByText(/Heard/)).toBeNull();
-    expect(submitted(engine)).toEqual([]);
-    expect(routines.calls).toEqual([]);
-  });
-
   it("to a promise from a meeting: refused, and so is putting it aside, which it doesn't offer", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const { engine, say } = await meetingWithPromise();
@@ -499,6 +462,7 @@ async function meetingWithPromise() {
       briefs_enabled: true,
       write_up_state: "ready",
       write_up_id: "write-up",
+      brief_state: "absent",
     },
   ];
   engine.calendar.records.set("buyer", {
@@ -580,6 +544,7 @@ it("a chat with a draft and one question waiting lights only the draft, the card
           question: "Which contract should it quote?",
           options: ["2025 MSA", "2023 order form"],
           answer_kind: "choice" as const,
+          presentation: "question",
         },
       ],
     });

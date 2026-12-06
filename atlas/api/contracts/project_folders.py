@@ -23,6 +23,7 @@ class CodingProjectsParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+# A remote's address can hold a sign-in, so only the repository it names is sent.
 class GitHubOrigin(BaseModel):
     """`origin` is a GitHub address (https or ssh): the repository it names, as owner/name."""
 

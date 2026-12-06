@@ -87,7 +87,10 @@ def test_the_database_never_holds_a_vault_detail_in_plain_text(rpc: Rpc) -> None
         assert value.encode("utf-16-le") not in stored, value
 
 
-def test_without_its_key_the_vault_is_unavailable(rpc: Rpc) -> None:
+def test_without_its_key_the_vault_is_unavailable(
+    rpc: Rpc, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("ATLAS_VAULT_KEY")
     for method, params in (
         ("vault.list", {}),
         ("vault.save", {"kind": "contact", "details": HOME}),

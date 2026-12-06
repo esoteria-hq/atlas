@@ -1,5 +1,5 @@
 """A chat that sets a routine up confirms it, and nothing about the routine's runs comes back to
-it."""
+it (docs/adr/2026-10-31-background-work-reports-to-a-coordinator.md)."""
 
 import time
 

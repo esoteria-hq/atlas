@@ -52,7 +52,9 @@ it("a stuck routine's card shows its resumed run's result once the engine says r
   });
   const { user } = await openMainWindow({ engine });
   await railTo(user, "Routines");
-  const card = await screen.findByRole("article", { name: "Partner portal" });
+  const card = (await screen.findByRole("button", { name: "Partner portal" })).closest(
+    "li",
+  ) as HTMLElement;
   await user.click(within(card).getByRole("button", { name: "Try again" }));
   expect(await screen.findByText("Partner portal runs again now.")).toBeInTheDocument();
 
@@ -119,12 +121,12 @@ const OWN_FIGURE: Worth = {
 
 it("Home's In play takes a card's new figure at once, whichever page the figure changed on", async () => {
   const engine = new FakeEngine();
-  engine.financial = inPlay(5_400_000);
+  engine.money.financial = inPlay(5_400_000);
   const { user } = await openMainWindow({ engine });
   expect(await screen.findByRole("group", { name: /^In play · Grow \$54,000/ })).toBeVisible();
   await railTo(user, /^Needs you/);
 
-  engine.financial = inPlay(4_400_000);
+  engine.money.financial = inPlay(4_400_000);
   const card = { ...structuredClone(PRICING_DRAFT), value: OWN_FIGURE };
   const asked = engine.requests.filter((r) => r.method === "financial.summary").length;
   await act(async () => engine.publish(card.session_id, "approval.update", { card }));

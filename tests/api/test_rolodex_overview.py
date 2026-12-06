@@ -1,4 +1,5 @@
-"""A Rolodex page's overview over /ws."""
+"""A Rolodex page's overview over /ws
+(docs/adr/2026-11-07-a-rolodex-page-leads-with-a-short-overview.md)."""
 
 import json
 import time

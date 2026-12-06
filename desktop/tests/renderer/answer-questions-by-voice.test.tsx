@@ -54,6 +54,7 @@ async function oneQuestion(engine = new FakeEngine()) {
           question: "Which contract version?",
           options: ["Current", "Previous"],
           answer_kind: "choice" as const,
+          presentation: "question",
         },
       ],
     });
@@ -158,6 +159,7 @@ it("a subagent's question said is answered through its task, said back, and then
           question: "Which contract version?",
           options: ["Current", "Previous"],
           answer_kind: "choice" as const,
+          presentation: "question",
         },
       ],
     });
@@ -209,11 +211,13 @@ it("several questions: a said option sets that question's choice as a click does
           question: "Which region?",
           options: ["India", "Europe", "Not sure"],
           answer_kind: "choice" as const,
+          presentation: "question",
         },
         {
           question: "Which segment?",
           options: ["Enterprise", "Startup", "Not sure"],
           answer_kind: "choice" as const,
+          presentation: "question",
         },
       ],
     });
@@ -255,11 +259,13 @@ it.each(["done", "answer", "send"])(
             question: "Which region?",
             options: ["India", "Europe"],
             answer_kind: "choice" as const,
+            presentation: "question",
           },
           {
             question: "Which segment?",
             options: ["Enterprise", "Startup"],
             answer_kind: "choice" as const,
+            presentation: "question",
           },
         ],
       });
@@ -321,6 +327,7 @@ it("on Approvals, a routine's question said waits out one Undo, then answers its
     files: [],
     followups: [],
     discussion: [],
+    category: "answer",
   });
   engine.handlers["task.questions"] = (_params, { answer }) =>
     answer({
@@ -330,6 +337,7 @@ it("on Approvals, a routine's question said waits out one Undo, then answers its
           question: "Reconnect Maya’s account",
           options: ["I've fixed the access", "Stop this execution"],
           answer_kind: "choice" as const,
+          presentation: "question",
         },
       ],
     });

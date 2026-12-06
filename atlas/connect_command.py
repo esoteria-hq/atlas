@@ -41,6 +41,9 @@ def code(server_url: str, token: str) -> str:
 
 
 def on_this_computer(server_url: str) -> bool:
+    """Whether the engine at `server_url` runs on this computer: its host is a loopback one, any
+    of 127.0.0.0/8, ::1 or localhost, as the desktop and the installers tell it
+    (tests/this_computer_addresses.json)."""
     host = urlsplit(server_url).hostname or ""
     try:
         return host == "localhost" or ipaddress.ip_address(host).is_loopback

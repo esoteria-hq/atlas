@@ -2,7 +2,7 @@
 // (docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md).
 import { execFileSync, spawn } from "node:child_process";
 import { chmodSync, renameSync, rmSync } from "node:fs";
-import { sep } from "node:path";
+import { sep } from "node:path/posix";
 
 /**
  * The AppImage Atlas runs from, or null. APPIMAGE alone can be left over from another AppImage that

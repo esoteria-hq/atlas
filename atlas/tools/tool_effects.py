@@ -51,6 +51,12 @@ class AsItRuns:
     """Which calls, by their arguments, change nothing, and so Auto Review leaves alone
     (`auto_review_calls.only_looks`)."""
 
+    could_carry_out: Callable[[JsonObject, ToolContext], bool] | None = None
+    """For a lookup that changes nothing: which calls, by their arguments and what the run has
+    read, could carry it out to someone (a web address no search found and the user didn't
+    write, `web_addresses`); Auto Review checks only those. None: every call it doesn't leave
+    alone as `only_looks`."""
+
 
 @dataclass(frozen=True)
 class Effects:

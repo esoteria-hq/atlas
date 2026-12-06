@@ -126,7 +126,7 @@ permitted enabled folders and names missing coverage in optional `incomplete_fol
 checks omit paths whose location is unknown and name them in `unknown_paths`, rather than saying
 gone. Exact fetch/scope requests recheck their current permission before sending bytes; sibling
 folder denial does not block a permitted file. Older Devices may still refuse whole reads as
-`no_permission`. See `.scratch/reading-improvements/spec.md`.
+`no_permission`.
 `filter.ts` is Filter 1 by where a file really is, so Desktop and Documents kept in iCloud Drive
 go by their own switches; every ask applies it through `files.ts`'s `look`, one place. Files'
 folder names, for main's refusals and On this Mac, are `src/shared/mac-folders.ts`.
@@ -177,7 +177,7 @@ stopping stops them all. The Commands drawer shows its Execution on this Mac (on
 (`app/connectors/ExecutionSetting.tsx`: Ask every time, Always allow, Never allow, read and set
 through `mac_execution.*` for this computer), and a command's card has Never beside Always allow
 (`card.never_allow`, the `never` decision).
-Coding jobs (`coding.start`, `.reply`, `.stop`, `.dump`, through Commands, on a Mac only;
+Coding jobs (`coding.start`, `.reply`, `.stop`, `.dump`, `.pull_request`, through Commands, on a Mac only;
 `src/main/coding-jobs/`; `docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md`):
 `jobs.ts` runs each as one long-running job in `~/Atlas/coding-jobs/<job id>` (the app's own
 files there, which the box can't write: its record `job.json`, each turn's prompt, the coding
@@ -192,7 +192,11 @@ folder and its own temporary folder, as pip's certificate bundle copied to `$TMP
 ensurepip runs it from its wheel; no `sudo`; no Unix socket but its own and macOS's name
 resolver's, so no daemon such as Docker's works for it outside the box, and no app opened through
 Launch Services; headless Chrome runs with `--no-sandbox`; proven by
-`tests/main/coding-jobs-box.test.ts` on a Mac) with a short list of the
+`tests/main/coding-jobs-box.test.ts` on a Mac; on Linux, inside the system's bubblewrap instead
+(`linux-box.ts`, `bubblewrap.ts`), the home folder hidden but for what the job needs, proven by
+`tests/main/coding-jobs-linux-box-real.test.ts`, and the job refused before anything is made when
+the box can't be, there or on a Mac without sandbox-exec;
+`docs/adr/2026-12-05-a-coding-job-on-linux-is-boxed-by-bubblewrap.md`) with a short list of the
 user's environment read once from their login shell (`boxEnvironment`), its git settings in a
 file of its own that git outside the box never reads, and a temporary folder
 of the job's own, `/private/tmp/atlas-<12 hex of its id>` (`jobTemp`: short enough for a Unix
@@ -204,7 +208,16 @@ copy once the branch it ended on is done (`clear-away.ts`), then, once done, the
 branch it ended on pushed (its Work branch unless it made or renamed another, `ended-on.ts`;
 leased on Atlas's last push of it, so a rewritten branch goes, and any other branch only made or
 moved forward, so someone else's push is kept; `.github/` changes too) and its pull request opened with `gh pr create` when `gh` is signed in (else the branch is pushed and the end
-says no pull request was opened). Stop (taken with Commands off), a day's time limit and quitting
+says no pull request was opened). `coding.pull_request` reads the pull request the job last opened
+with the user's `gh` outside the box, in a fresh empty 0700 folder under the pushes place removed
+after, never the job's folder its coding agent wrote (`pull-request.ts`: `gh pr view --json`, and
+`gh api` for its comments on lines), for news no webhook brings the engine: its state (open, draft, merged, closed)
+and each comment, submitted review (a pending one is the reviewer's own and left out), comment on a
+line and failed check on its head commit (a check run's failure, time-out or failure to start, a
+commit status's failure or error), each with GitHub's own id (a check's: its name and that commit)
+and time (`at`, ISO 8601: written, submitted, or a check's completed or else started; null when
+GitHub gave none), oldest first, every word and link without sign-ins (`withoutSignIns`); a job it doesn't have, or one
+with no pull request, is `not_found`, and gh failing is `failed`, so the engine asks later. Stop (taken with Commands off), a day's time limit and quitting
 end its process group and any process it left working in its folder or its temporary folder
 (`strays.ts`); a follow-up
 told as a turn ends takes one more turn before the job ends, and one told while it is being
@@ -363,7 +376,7 @@ gets focus, and main opens Files' folders again then. Renderer tests drive it th
 `FakeComputer`'s `macApps` (none unless a test adds them), `macRefuses`, `allowMac`, `addFiles`,
 `macFolderRefuses` and `macFoldersOff`.
 
-The Mac route (`.scratch/route-through-mac/spec.md`) starts with `src/main/mac-route/frames.ts`,
+The Mac route starts with `src/main/mac-route/frames.ts`,
 the codec for the tunnel frames the cloud computer and this Mac exchange through the engine
 unread (`docs/adr/2026-10-24-a-mac-may-carry-its-cloud-computers-browsing.md`); it and the cloud
 computer's `tunnel_frames.py` both pass `cloud_computer/tests/tunnel_frames.json`
@@ -404,7 +417,7 @@ checked by hand that private browser windows are skipped (decided 2026-12-03). W
 no Accessibility, so the helper's grants read true there and nothing waits. The rest of this
 section holds for both.
 
-`main/glances/` (`.scratch/glances/spec.md`): while this Mac's Glances switch (`mac_glances`,
+`main/glances/`: while this Mac's Glances switch (`mac_glances`,
 on unless the user turns it off in Settings › Privacy › On this Mac, through
 `settings/MacPermissions.tsx`; `window.atlas.mac.glances`/`switchGlances`, kept in device.json by
 `device/index.ts`; a new Mac starts with it on, and one kept before gets it switched on once,

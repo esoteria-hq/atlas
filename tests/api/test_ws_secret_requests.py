@@ -1,4 +1,5 @@
-"""The Secret request through the chat socket."""
+"""The Secret request through the chat socket
+(docs/adr/2026-11-02-the-cloud-computers-commands-get-the-users-secrets.md)."""
 
 import base64
 import json

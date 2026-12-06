@@ -80,7 +80,8 @@ describe("a refresh that fails after the cards were read (R147)", () => {
     return { engine, list, good };
   }
 
-  const stale = () => screen.queryByText("This may be out of date.");
+  const stale = () =>
+    screen.queryByText("This may be out of date. Atlas will refresh it when it can.");
 
   it("prints nothing for one failed refresh, the stale line after 5 s, and clears it on a read", async () => {
     const { engine, list, good } = await readThenFail();
@@ -172,7 +173,8 @@ describe("a socket slow to open (R180)", () => {
 
 describe("on a followed cards page, keyed to main's reach (R2)", () => {
   afterEach(() => vi.useRealTimers());
-  const stale = () => screen.queryByText("This may be out of date.");
+  const stale = () =>
+    screen.queryByText("This may be out of date. Atlas will refresh it when it can.");
 
   async function followedThenFail() {
     vi.useFakeTimers({ shouldAdvanceTime: true });

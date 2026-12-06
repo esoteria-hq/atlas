@@ -1,5 +1,6 @@
 """A question in a chat is a SendToUser widget: one question with its options, the last thing
-Atlas sends, and it ends the turn."""
+Atlas sends, and it ends the turn
+(docs/adr/2026-11-02-a-question-goes-last-and-ends-the-turn.md)."""
 
 import json
 from typing import Any

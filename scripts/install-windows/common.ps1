@@ -53,12 +53,13 @@ function Join-Arguments([string[]]$Arguments) {
   return (@($Arguments | ForEach-Object { Format-Argument $_ }) -join " ")
 }
 
-# Runs a program with no window and its input closed; what it says goes to install.log. Returns
-# its exit code and output, or exit code -1 when it ran past $Seconds (it and what it started are
-# stopped). $Environment's names are set over this one's, or removed where $null.
+# Runs a program with no window and its input closed; what it says goes to install.log, but for
+# a -Secret one's output, of which only its errors do. Returns its exit code and output, or exit
+# code -1 when it ran past $Seconds (it and what it started are stopped). $Environment's names are
+# set over this one's, or removed where $null.
 function Invoke-Program {
   param([string]$Program, [string[]]$Arguments = @(), [hashtable]$Environment = @{},
-    [string]$Directory = "", [int]$Seconds = 0)
+    [string]$Directory = "", [int]$Seconds = 0, [switch]$Secret)
   $info = New-Object Diagnostics.ProcessStartInfo
   # A bare name is found on PATH, as a shell finds it; Windows itself would look in System32 first.
   if ($Program -notmatch '[\\/]') {
@@ -96,7 +97,7 @@ function Invoke-Program {
   }
   $process.WaitForExit()
   if ($null -eq $code) { $code = $process.ExitCode }
-  Add-Log ($out.Result + $err.Result)
+  if ($Secret) { Add-Log $err.Result } else { Add-Log ($out.Result + $err.Result) }
   return @{ Code = $code; Out = $out.Result; Err = $err.Result }
 }
 

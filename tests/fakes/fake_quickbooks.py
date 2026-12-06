@@ -481,7 +481,7 @@ def _sent(company: _Company, invoice_id: str, query: dict[str, str]) -> Json:
 
 _QUERY = re.compile(
     r"SELECT \* FROM (\w+)(?: WHERE (.+?))?(?: ORDERBY ([\w.]+)(?: (ASC|DESC))?)?"
-    r"(?: MAXRESULTS (\d+))?",
+    r"(?: STARTPOSITION (\d+))?(?: MAXRESULTS (\d+))?",
     re.IGNORECASE,
 )
 _CONDITION = re.compile(r"([\w.]+) (=|<|>|LIKE) ('(?:[^'\\]|\\.)*'|\w+)", re.IGNORECASE)
@@ -491,7 +491,7 @@ def _queried(company: _Company, statement: str) -> Json:
     match = _QUERY.fullmatch(statement.strip())
     if not match:
         raise _Fault(400, "4000", "Error parsing query", statement)
-    kind, where, order, direction, most = match.groups()
+    kind, where, order, direction, start, most = match.groups()
     if kind == "CompanyInfo":
         return {"CompanyInfo": [_company_info(company.company)]}
     found = list(company.records[kind].values())
@@ -503,8 +503,10 @@ def _queried(company: _Company, statement: str) -> Json:
         found = [r for r in found if _holds(_field(r, name), operator.upper(), _value(value))]
     if order:
         found.sort(key=lambda r: str(_field(r, order)), reverse=(direction or "").upper() == "DESC")
+    first = int(start or 1)
+    found = found[first - 1 :]
     found = found[: int(most)] if most else found
-    return {kind: found, "startPosition": 1, "maxResults": len(found)} if found else {}
+    return {kind: found, "startPosition": first, "maxResults": len(found)} if found else {}
 
 
 def _field(record: Json, name: str) -> object:

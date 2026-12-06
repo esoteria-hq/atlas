@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from atlas.api.app import create_app
 from atlas.integrations.oauth import OAuthApp
 from atlas.integrations.providers import Provider, Providers
+from atlas.integrations.tokens import read_private
 from tests.api.conftest import Waits
 from tests.api.rep_client import rep_client
 from tests.api.rpc import Rpc
@@ -202,7 +203,7 @@ def test_selected_frame_read_rotates_refused_access_and_explains_authoring_gate(
     assert figma.requests[-1].url.params["ids"] == "1:2"
     assert figma.requests[-1].url.params["depth"] == "3"
     assert figma.refreshed
-    stored = json.loads((isolated_home / "credentials" / f"{account}.json").read_text())
+    stored = read_private(isolated_home / "credentials" / f"{account}.json")
     assert (stored["access_token"], stored["refresh_token"]) == ("fresh", "refresh")
     rpc.call("connection.remove", {"connection_id": account})
     assert not (isolated_home / "credentials" / f"{account}.json").exists()

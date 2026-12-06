@@ -225,6 +225,8 @@ export function webBridge(): AtlasBridge {
     openSignIn: async (url) => {
       window.open(url, "_blank", "noopener");
     },
+    // The website reaches Esoteria's server, whose sign-ins come back to it.
+    signInRelay: async () => null,
     reach: reach(atlasReach),
     signIn: signIn(atlasReach),
     thisDevice: async () => (await thisWebsiteDevice()) ?? "website",
