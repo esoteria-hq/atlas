@@ -11,6 +11,7 @@ from tests.api.rpc import Rpc
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.google_calendar import Event
+from tests.store.rolodex_page_records import keep, person
 
 MAYA = "maya@northwind.io"
 
@@ -90,3 +91,16 @@ def test_the_calendar_is_listed_again_only_after_an_hour(
     clock.now += timedelta(minutes=2)
     assert "3 meetings" in offered(rpc)["week-ahead"]
     assert week_listings(fake_google) == 2
+
+
+def test_a_calendar_that_cant_be_read_leaves_the_other_suggestions(
+    rpc: Rpc, fake_google: FakeGoogle
+) -> None:
+    keep(
+        person("Noor Haddad", "noor@lumen.example", last_touch="2026-10-05", waiting_on_user=True),
+        person("Theo Brandt", "theo@harbor.example", last_touch="2026-10-07", waiting_on_user=True),
+    )
+    fake_google.revoke_sign_in(MAYA)
+
+    assert list(offered(rpc)) == ["replies-i-owe"]
+    assert week_listings(fake_google) == 1
