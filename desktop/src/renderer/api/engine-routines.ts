@@ -43,8 +43,7 @@ const cutWords = (routineId: string, words?: RoutineRunWords): boolean =>
  * (and names a skill, which the app never shows: ADR 2026-10-12), and they have no description. */
 const BUILT_IN_DOES: Record<string, string> = {
   "brief:morning": "What needs you, each morning.",
-  "brief:pre":
-    "A brief on each meeting before it: the day before a first one with someone outside your company, an hour before any other.",
+  "brief:pre": "A brief on each meeting, before it starts.",
   "brief:post": "A write-up of each meeting you record, once it's over.",
 };
 
