@@ -118,7 +118,7 @@ def _computer(database: sqlite3.Connection, job: Job) -> CodingJobComputer | Non
         return None
     platform = devices.platform_of(database, job.device_id) if job.device_id else None
     if platform is None:
-        return "Mac" if files_computer.coding_word() == "Mac" else "computer"
+        return "Mac" if files_computer.coding_computer() == "Mac" else "computer"
     return "Mac" if platform == "macos" else "computer"
 
 

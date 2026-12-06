@@ -92,11 +92,10 @@ def apps_word() -> str:
 
 def coding_computer() -> str:
     """The computer a coding job runs on, as "a …" names it to the model: "Linux computer" while a
-    Linux app with Commands on is the user's, or where Atlas runs on Linux and no Mac app has
-    Commands on; "Mac or Linux computer" while a Mac app with Commands on is the user's too; else
-    "Mac", the one other computer that takes one."""
-    linux = _computers.linux_commands or (not _computers.commands and _computers.engine == "linux")
-    if not linux:
+    Linux app with Commands on is the user's (Atlas running on Linux is no place for one);
+    "Mac or Linux computer" while a Mac app with Commands on is the user's too; else "Mac", the
+    one other computer that takes one."""
+    if not _computers.linux_commands:
         return "Mac"
     return "Mac or Linux computer" if _computers.commands else "Linux computer"
 
@@ -116,9 +115,12 @@ def coding_said(words: str, platform: str | None = None) -> str:
 
 
 def coding_word() -> str:
-    """The computer a coding job runs on, as "your …" names it: "Mac", or "computer" where a Linux
-    computer may take it (`coding_computer`)."""
-    return "Mac" if coding_computer() == "Mac" else "computer"
+    """The computer a coding job runs on, as "your …" names it: "computer" where a Linux computer
+    may take it (`coding_computer`), "Mac" where a Mac app with Commands on does, else the word
+    Files has for the user's computer (`word`: "PC" beside a Windows engine)."""
+    if coding_computer() != "Mac":
+        return "computer"
+    return "Mac" if _computers.commands else word()
 
 
 def both() -> bool:

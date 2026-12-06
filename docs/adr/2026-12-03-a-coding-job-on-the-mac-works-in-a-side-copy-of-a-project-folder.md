@@ -83,6 +83,12 @@ user's checkout stays as it was.
     ref over a packed-only branch. `packed-refs` stays writable, so `update-ref -d` or a hand edit
     of it can still move or drop a packed-only one. The launch words tell the model never to brief
     a job onto such a branch.
+  - A link anywhere in the git folder (`file-write-create` of a `SYMLINK`): added 6 Dec 2026,
+    after a review on Linux replaced the user's checkout's `logs/HEAD` with a link to `~/.bashrc`,
+    which git outside the box appends a line naming a branch to as the user switches to it. After
+    every turn, and as Atlas starts again after quitting mid-turn, the app also removes every link,
+    pipe or socket under the project's `refs/`, `logs/` and the side copy's own folder, following
+    none (`clearGitLinks`), before any git of its own reads the project.
 
   The user's checkout's files stay unwritable: the side copy exists so the user's open work is
   never touched. The box reads the project's git folder.
