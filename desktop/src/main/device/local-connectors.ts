@@ -17,6 +17,7 @@ import {
   readOnThisMac,
 } from "../mac-files/anywhere";
 import { contactsAccess } from "../mac-contacts/contacts";
+import type { SavedFiles } from "../coding-jobs/saved-files";
 import { folderAccess } from "../mac-files/folders";
 import { folderAsked, foldersOpen } from "../full-disk-access";
 import { vaultConnection } from "../obsidian/connection";
@@ -31,12 +32,14 @@ interface DevicePorts {
 }
 
 /** `anywhere`: Files anywhere on this Mac, for chat's Mac file cards (none off a Mac); `helper`:
- * the Helper, which says whether Apps may drive and see apps here. */
+ * the Helper, which says whether Apps may drive and see apps here; `jobsSaved`: what coding jobs
+ * saved here, for those cards where there is no `anywhere` (Linux). */
 export function localConnectors(
   ports: DevicePorts,
   home: string,
   anywhere: AnywherePorts | undefined,
   helper: AppsHelper,
+  jobsSaved?: SavedFiles,
 ) {
   const connectors = createMacConnectors({
     platform: process.platform,
@@ -100,11 +103,14 @@ export function localConnectors(
   // A Mac file card reaches this Mac's files only while Files is switched on here.
   const filesOn = () => anywhere !== undefined && ports.read().connectors.includes("mac_files");
   answer(macEdge, {
-    file: (_event, path: string) => (anywhere && filesOn() ? hereOnThisMac(anywhere, path) : null),
+    file: (_event, path: string) =>
+      anywhere && filesOn() ? hereOnThisMac(anywhere, path) : (jobsSaved?.here(path) ?? null),
     readFile: (_event, path: string) =>
-      anywhere && filesOn() ? readOnThisMac(anywhere, path) : null,
+      anywhere && filesOn() ? readOnThisMac(anywhere, path) : (jobsSaved?.read(path) ?? null),
     openFile: (_event, path: string, how: FilesOpenParams["how"]) =>
-      anywhere && filesOn() ? openOnThisMac(anywhere, path, how) : false,
+      anywhere && filesOn()
+        ? openOnThisMac(anywhere, path, how)
+        : (jobsSaved?.open(path, how) ?? false),
   });
   return connectors;
 }

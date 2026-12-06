@@ -88,9 +88,18 @@ const ON_A_MAC: MacConnector[] = [
  * no permission for. */
 const ON_WINDOWS: MacConnector[] = ["mac_commands", "mac_apps"];
 
+/** On Linux, Commands: commands that change the computer run in the user's own shell
+ * (`mac-commands/shell.ts`), and coding jobs with them, which Linux asks no permission for. */
+const ON_LINUX: MacConnector[] = ["mac_commands"];
+
+const HERE: Partial<Record<string, MacConnector[]>> = {
+  darwin: ON_A_MAC,
+  win32: ON_WINDOWS,
+  linux: ON_LINUX,
+};
+
 export function createMacConnectors(ports: MacConnectorPorts) {
-  const here =
-    ports.platform === "darwin" ? ON_A_MAC : ports.platform === "win32" ? ON_WINDOWS : [];
+  const here = HERE[ports.platform] ?? [];
   const needsPermission = new Set<MacConnector>();
   const folders = filesFolders(ports);
   const apps = macApps(ports, folders);
@@ -222,7 +231,7 @@ function macApps(
       noPrompt: true,
     },
     // A command reads the user's own folders without it; other apps' data needs Full Disk Access.
-    // Windows keeps no such permission.
+    // Windows and Linux keep no such permission.
     mac_commands: {
       access: async () => (ports.platform === "darwin" ? ports.fullDiskAccess() : "allowed"),
       settings: FULL_DISK_ACCESS,

@@ -69,6 +69,15 @@ export function shellOf(
   return (command) => ({ program, args: ["-l", "-c", command] });
 }
 
+/** The shell a coding job's commands run in inside its box, which reads none of the user's startup
+ * files (the box can't read them, and keys are often exported there): zsh on a Mac; bash on
+ * Linux, where zsh is often missing. */
+export function boxShellOf(platform: NodeJS.Platform): ShellPorts["shell"] {
+  if (platform === "darwin")
+    return (command) => ({ program: "/bin/zsh", args: ["-f", "-c", command] });
+  return (command) => ({ program: "/bin/bash", args: ["--noprofile", "--norc", "-c", command] });
+}
+
 /** Stops a job's whole process tree: its process group on a Mac, `taskkill /T` on Windows. */
 export function stopTree(platform: NodeJS.Platform): (pid: number) => Promise<void> {
   if (platform !== "win32") return stopFamily;

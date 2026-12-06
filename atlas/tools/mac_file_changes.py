@@ -130,7 +130,7 @@ async def mac_file_change(args: JsonObject, context: ToolContext) -> str:
                 context.clock().timestamp(),
             )
         done.append(answered.result)
-    result: dict[str, Any] = {"mac": mac, "machineId": device_id, "done": done}
+    result: dict[str, Any] = {"computer": mac, "machineId": device_id, "done": done}
     if not_done:
         result["not_done"] = not_done
     result["message"] = _said(action, done, not_done)
@@ -345,7 +345,12 @@ async def copy_to_cloud_computer(args: JsonObject, context: ToolContext) -> str:
         " (DraftExternalMessage's attachments, or its direct send's) as {path}, or edit it with"
         " the document tools, by that path."
     )
-    result = {"mac": got.mac, "machineId": got.device_id, "path": uploaded, "message": message}
+    result = {
+        "computer": got.mac,
+        "machineId": got.device_id,
+        "path": uploaded,
+        "message": message,
+    }
     return json.dumps(result, ensure_ascii=False)
 
 

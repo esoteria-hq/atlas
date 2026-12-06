@@ -67,8 +67,9 @@ type Needs = Account | OnTheMac
 
 # The group GetDynamicTools lists a tool in (.scratch/atlas-harness-v2/spec.md, The catalog by
 # namespace): Atlas's own, one per app, public research and the data partner; `computer` holds what
-# any of the user's computers serves (Files, ListMachines), `mac` what only a Mac or its apps do. A
-# connected MCP connector is a namespace of its own, by its connection id (`atlas.tools.discovery`).
+# any of the user's computers serves (Files, Commands, Apps, ListMachines), `mac` what only a Mac
+# does. A connected MCP connector is a namespace of its own, by its connection id
+# (`atlas.tools.discovery`).
 type Namespace = Literal[
     "atlas",
     "google",

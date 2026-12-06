@@ -1,10 +1,16 @@
 name: windows-desktop
 # The desktop's test suite on native Windows, where a test that leans on a Mac's or Linux's paths,
 # programs or file modes fails. A PR that changes the desktop, or a file it reads, runs it on an x64
-# PC; the desktop release runs it in each PC build (desktop-release.yml). Its paths are the
-# desktop's own and those scripts/ci_changes.py says the desktop reads (READ_BY_DESKTOP).
+# PC, and so does a merge candidate whose change reaches them, through ci.yml, whose `check` the
+# merge requires; the desktop release runs it in each PC build (desktop-release.yml). Its paths are
+# the desktop's own and those scripts/ci_changes.py says the desktop reads (READ_BY_DESKTOP), and
+# the queue's are the same (scripts/ci_changes.py, SUITES).
 on:
   workflow_dispatch:
+  workflow_call:
+    outputs:
+      tests:
+        value: ${{ jobs.tests.outputs.tests }}
   pull_request:
     # Marking a PR ready runs its checks; turning it back into a draft cancels the run in progress.
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
@@ -23,25 +29,34 @@ on:
       - "scripts/install-bun.mjs"
       - ".github/actions/desktop-packages/**"
       - ".github/workflows/windows-desktop.yml"
+      # Its call from the merge queue
+      - ".github/workflows/ci.yml"
+      # The desktop's line endings on a PC
+      - ".gitattributes"
 
 permissions:
   contents: read
 
-# A PR's newer push replaces its older run.
+# A PR's newer push replaces its older run. Merge candidates run to the end through ci.yml, in a
+# group of this workflow's own name: a called workflow's github.workflow is ci's.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: windows-desktop-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   tests:
     if: ${{ !github.event.pull_request.draft }} # a draft PR isn't checked until it's ready
     runs-on: windows-latest
     timeout-minutes: 30
+    outputs:
+      tests: ${{ steps.tested.outcome == 'success' && steps.source.outputs.commit || '' }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+        id: source
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: 24
       - uses: ./.github/actions/desktop-packages
       - run: bun run test
+        id: tested
         working-directory: desktop

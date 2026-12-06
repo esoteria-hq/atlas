@@ -22,6 +22,7 @@ from atlas.tools.capabilities import capability_line
 from atlas.tools.discovery_tools import get_dynamic_tools
 from atlas.tools.registry import OnTheMac, ToolContext, definitions, needs_of
 from atlas.tools.toolsets import TOOLSETS, tools_in
+from tests.api.own_coding_agents import switch_on
 from tests.harness.run_kinds import prompt_of
 
 # What tells the model the user's computer is a Mac: a Mac said other than as "a Mac", a Mac
@@ -157,3 +158,49 @@ def test_the_coding_job_and_contacts_cues_name_the_users_computer(
 
     assert f'("do it on my {computer}":' in coding["description"]
     assert f"unless the user names the {computer}, its Contacts app or" in prompt
+
+
+@pytest.mark.parametrize(
+    ("platform", "beside_a_mac", "computer"),
+    [("windows", False, "PC"), ("linux", True, "Mac")],
+    ids=[
+        "a Windows engine with no app that takes coding jobs",
+        "a Mac's Files beside a Linux engine",
+    ],
+)
+def test_with_no_linux_app_taking_coding_jobs_the_cue_keeps_the_users_own_word(
+    platform: str, beside_a_mac: bool, computer: str
+) -> None:
+    # Only a Linux app with Commands on takes a coding job on Linux: a Linux engine alone is no
+    # place for one, so a Mac user whose Atlas runs on a Linux server keeps their "Mac", and a PC
+    # user the "PC" the cue said before Linux apps took coding jobs.
+    files_computer.engine_reads_on(platform, beside_a_mac=beside_a_mac)
+    coding = next(tool for tool in definitions("chat") if tool["name"] == "CodingAgent")
+
+    assert f'("do it on my {computer}":' in coding["description"]
+    assert files_computer.coding_computer() == "Mac"
+
+
+# Any Mac said: where a Linux app takes coding jobs, even "a Mac" misplaces where one runs.
+ANY_MAC = re.compile(r".{0,60}\bMacs?\b.{0,40}")
+
+
+@pytest.mark.parametrize("engine", [None, "linux"], ids=["on the server", "self-hosted on Linux"])
+@pytest.mark.parametrize(("trigger", "toolset"), [("chat", "chat"), ("job", "routine")])
+def test_beside_a_linux_app_nothing_of_coding_jobs_says_a_mac(
+    engine: str | None, trigger: Trigger, toolset: str
+) -> None:
+    files_computer.engine_reads_on(engine, beside_a_mac=False, linux_commands=True)
+    switch_on()
+    coding = next(tool for tool in definitions(toolset) if tool["name"] == "CodingAgent")
+    with closing(connect()) as database:
+        prompt, _ = prompt_of(database, "linux-app", trigger=trigger, toolset=toolset)
+    code_changes = prompt.split("## Code changes", 1)[1].split("\n#", 1)[0]
+
+    said = {
+        "CodingAgent": ANY_MAC.findall(json.dumps(coding)),
+        "Code changes": ANY_MAC.findall(code_changes),
+    }
+
+    assert {where: hits for where, hits in said.items() if hits} == {}
+    assert '("do it on my computer":' in coding["description"]

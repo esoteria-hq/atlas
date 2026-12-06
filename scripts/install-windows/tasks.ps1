@@ -64,10 +64,11 @@ function Start-Task([string]$Service) {
 }
 
 # Every program running from the install folder: the service runners, the engine, Atlas's
-# Chrome's service and Chrome for Testing.
+# Chrome's service and Chrome for Testing. Windows answers each path afresh, and with none once its
+# program has ended, so each is read once: a program that ends meanwhile isn't one of these.
 function Get-InstallProcesses {
   $prefix = $script:InstallDir.TrimEnd("\") + "\"
-  return @(Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) })
+  return @(Get-Process | Where-Object { ([string]$_.Path).StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) })
 }
 
 # Its programs hold their files open, so the code and packages change only once they have stopped.

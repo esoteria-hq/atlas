@@ -14,6 +14,7 @@ import json
 from typing import Literal, cast
 
 from atlas import home_paths
+from atlas.coding_agent_kinds import TAKES_CODING_JOBS
 from atlas.skills import catalog
 from atlas.store import (
     action_reviews,
@@ -239,9 +240,10 @@ async def as_it_runs(name: str, parsed: JsonObject, context: ToolContext) -> Rev
         # A coding job on the Mac is approved once at launch by that computer's Execution
         # setting: only Always allow leaves it to Auto Review; Ask every time puts the whole job
         # on its card and Never allow refuses it (`coding_on_the_mac`).
+        device = chosen_computer(parsed, context, preferring=TAKES_CODING_JOBS)
+        parsed = {**parsed, "where": "mac", "device_id": device}
         if not through_auto_review(parsed, context):
             return None
-        parsed = {**parsed, "where": "mac", "device_id": chosen_computer(parsed, context)}
     if on_the_mac:
         effect = _CODING_ON_THE_MAC
     account = (

@@ -2021,6 +2021,8 @@ export type CodingJobState =
 
 export type CodingJobPlace = "cloud_computer" | "mac";
 
+export type CodingJobComputer = "Mac" | "computer";
+
 export type CodingJobPullRequestState = "draft" | "open" | "merged" | "closed";
 
 export type CodingJobArtifactKind = "image" | "video" | "file";
@@ -2052,6 +2054,7 @@ export interface CodingJobCard {
   title: string;
   agent: string;
   where: CodingJobPlace;
+  computer?: CodingJobComputer | null;
   project: string;
   state: CodingJobState;
   branch?: string | null;

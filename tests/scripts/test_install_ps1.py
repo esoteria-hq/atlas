@@ -678,6 +678,29 @@ def test_an_arm_pc_on_windows_10_is_refused_with_its_reason_on_any_test_pc() -> 
     assert call("system", "(Get-CantRunHere 'Windows_NT' 'ARM64' 22631 ([version]'5.1'))") == ""
 
 
+def test_a_program_that_ends_while_the_install_looks_for_its_own_is_passed_over() -> None:
+    """Windows answers a program's path afresh at each read, and with none once it has ended. A
+    parallel run of these tests ended an install on it ("You cannot call a method on a
+    null-valued expression", 2026-12-05). The PC's programs are staged here, so the end falls
+    between two reads every time."""
+    found = call(
+        "tasks",
+        r"""$script:InstallDir = 'C:\Atlas'
+        function Get-Process {
+          [pscustomobject]@{ Id = 1; Path = 'C:\Atlas\python.exe' }
+          $ending = [pscustomobject]@{ Id = 2; Reads = 0 }
+          $ending | Add-Member ScriptProperty Path {
+            $this.Reads++
+            if ($this.Reads -eq 1) { 'C:\Windows\System32\cmd.exe' }
+          }
+          $ending
+        }
+        @(Get-InstallProcesses).Id -join ','""",
+    )
+
+    assert found == "1"
+
+
 def refused_as_administrator() -> bool:
     """Whether install.ps1 refuses this process's rights: its user's administrator rights while UAC
     is on (a PowerShell run as administrator, or an administrator's SSH session), whose tasks run

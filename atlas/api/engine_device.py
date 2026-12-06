@@ -60,6 +60,7 @@ class EngineDevice:
                 beside_a_mac=a_mac,
                 mac_commands=a_mac,
                 beside_a_windows_app=_a_windows_app(self._devices.database),
+                linux_commands=_a_linux_app_with_commands(self._devices.database),
             )
             return
         home = self._home or local_folders.home()
@@ -98,12 +99,22 @@ class EngineDevice:
             beside_a_mac=_a_mac_with(database, "mac_files"),
             mac_commands=_a_mac_with(database, "mac_commands"),
             beside_a_windows_app=_a_windows_app(database),
+            linux_commands=_a_linux_app_with_commands(database),
         )
 
 
 def _a_mac_with(database: sqlite3.Connection, connector: str) -> bool:
     """Whether a Mac app is remembered with `connector` on, awake or asleep."""
     return any(mac.platform == "macos" for mac in stored.with_connector(database, connector))
+
+
+def _a_linux_app_with_commands(database: sqlite3.Connection) -> bool:
+    """Whether a Linux app is remembered with Commands on, awake or asleep: it takes coding jobs.
+    The engine's own Device on Linux is no app and runs no command."""
+    return any(
+        device.platform == "linux" and device.id != ENGINE_DEVICE_ID
+        for device in stored.with_connector(database, "mac_commands")
+    )
 
 
 def _a_windows_app(database: sqlite3.Connection) -> bool:

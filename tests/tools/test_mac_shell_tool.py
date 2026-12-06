@@ -15,6 +15,7 @@ from atlas.tools.registry import ToolContext
 @dataclass
 class _OnTheLine:
     device_id: str
+    platform: str = "macos"
 
 
 class _Line:

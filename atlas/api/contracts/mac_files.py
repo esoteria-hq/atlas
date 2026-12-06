@@ -147,8 +147,9 @@ class FilesChangeParams(BaseModel):
     """Change one file or folder on the rep's Mac. A name already taken where it would go is
     refused as `exists`, unless `replace`, and then what is there goes to the Trash first.
     Refused as `off_limits` where passwords and sign-ins are kept, and `bad_request` inside a
-    connected Obsidian vault (Obsidian's own tools change it) or for the home folder, its own
-    folders (Desktop, Documents, …) and a drive itself."""
+    connected Obsidian vault (Obsidian's own tools change it), for the home folder, its own
+    folders (Desktop, Documents, …) and a drive itself, and for a folder that can't be checked for
+    such a place: over 100,000 files and folders, or it or a folder in it can't be looked inside."""
 
     model_config = ConfigDict(extra="forbid")
 

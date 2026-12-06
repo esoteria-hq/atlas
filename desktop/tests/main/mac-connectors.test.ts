@@ -367,7 +367,21 @@ describe("the apps on this Mac", () => {
     expect(ports.switched).toHaveBeenCalledTimes(2);
   });
 
-  it("Windows has Commands and Apps, with no permission to grant, and Linux has nothing", async () => {
+  it("Linux has Commands, with no permission to grant", async () => {
+    const { ports, opened } = mac();
+    const linux = createMacConnectors({ ...ports, platform: "linux" });
+
+    expect(await linux.read()).toEqual([
+      { connector: "mac_commands", on: false, needsPermission: false },
+    ]);
+    expect(await linux.switchOn("mac_commands")).toEqual([
+      { connector: "mac_commands", on: true, needsPermission: false },
+    ]);
+    expect(ports.fullDiskAccess).not.toHaveBeenCalled();
+    expect(opened).toEqual([]);
+  });
+
+  it("Windows has Commands and Apps, with no permission to grant", async () => {
     const { ports, opened } = mac();
     const windows = createMacConnectors({ ...ports, platform: "win32" });
 
@@ -382,7 +396,6 @@ describe("the apps on this Mac", () => {
       (await windows.switchOn("mac_apps")).find((s) => s.connector === "mac_apps"),
     ).toMatchObject({ on: true, needsPermission: false });
     expect(opened).toEqual([]);
-    expect(await createMacConnectors({ ...ports, platform: "linux" }).read()).toEqual([]);
   });
 });
 

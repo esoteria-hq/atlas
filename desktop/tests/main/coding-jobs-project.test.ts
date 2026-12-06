@@ -5,12 +5,21 @@
 // that is GitHub, and with no origin it stays in the project; a folder the job may not work in is
 // refused at the start (.scratch/self-hosted-coding/issues/04-a-coding-job-works-in-a-project-folder.md).
 // What the box lets it write of the project's git data is coding-jobs-box-project.test.ts'.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { DeviceRefused } from "../../src/main/device/asks";
 import {
   BRANCH,
+  COMPUTER,
   git,
   IN_PROJECT,
   JOB,
@@ -36,6 +45,14 @@ function whatTheUserHas(project: string) {
     notes: readFileSync(join(project, "notes.txt"), "utf8"),
     files: PROJECT_FILES.map((file) => readFileSync(join(project, file), "utf8")),
   };
+}
+
+function isLink(path: string): boolean {
+  try {
+    return lstatSync(path).isSymbolicLink();
+  } catch {
+    return false;
+  }
 }
 
 describe.runIf(STANDS_IN_FOR_A_MAC)(
@@ -210,7 +227,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
 
       expect(ended[0]).toMatchObject({ state: "done", pr_url: null });
       expect(ended[0]?.not_pushed).toBe(
-        `The project billing has no remote, so nothing was pushed: ${BRANCH} is in the project on this Mac.`,
+        `The project billing has no remote, so nothing was pushed: ${BRANCH} is in the project on this ${COMPUTER}.`,
       );
       expect(git(join(home, PROJECT), "rev-parse", BRANCH)).toBe(ended[0]?.commits?.[0]?.sha);
     });
@@ -239,6 +256,44 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
       expect(git(project, "rev-parse", `refs/remotes/origin/${BRANCH}`)).toBe(pushed);
       // A later job's count of the user's unpushed commits leaves out what this push took.
       expect(git(project, "rev-list", "--count", BRANCH, "--not", "--remotes=origin")).toBe("0");
+    });
+
+    it("leaves no link or pipe in the project's refs and logs, so neither Atlas's git nor the user's writes or waits on one", async () => {
+      const { home, scratch, runner, ended } = mac("git-links", { project: "other" });
+      const usersOwn = join(scratch, "bashrc");
+      writeFileSync(usersOwn, "# the user's own\n");
+      const project = join(home, PROJECT);
+
+      await runner.handlers["coding.start"](IN_PROJECT);
+      await until(() => ended.length === 1);
+
+      const admin = git(join(home, "Atlas", "coding-jobs", JOB, "repo"), "rev-parse", "--git-dir");
+      expect(ended[0]).toMatchObject({ state: "done", pr_url: null });
+      expect(readFileSync(usersOwn, "utf8")).toBe("# the user's own\n");
+      for (const log of [
+        join(project, ".git", "logs", "HEAD"),
+        join(project, ".git", "logs", "refs", "remotes", "origin", BRANCH),
+        join(admin, "logs", "HEAD"),
+      ]) {
+        expect(isLink(log), log).toBe(false);
+      }
+      expect(existsSync(join(project, ".git", "refs", "heads", "stuck"))).toBe(false);
+      git(project, "checkout", "--quiet", "release");
+      expect(readFileSync(usersOwn, "utf8")).toBe("# the user's own\n");
+    });
+
+    it("clears what a job cut short by Atlas quitting left in the project's refs and logs as Atlas starts again", async () => {
+      const { home, scratch, runner, reopen } = mac("sleep", { project: "none" });
+      await runner.handlers["coding.start"](IN_PROJECT);
+      await until(() => existsSync(join(scratch, "child.pid")));
+      runner.stopAll();
+      const log = join(home, PROJECT, ".git", "logs", "refs", "heads", "release");
+      rmSync(log);
+      symlinkSync(join(scratch, "bashrc"), log);
+
+      reopen();
+
+      expect(isLink(log)).toBe(false);
     });
 
     it("counts none of the user's commits when the side copy started on what the origin has", async () => {
