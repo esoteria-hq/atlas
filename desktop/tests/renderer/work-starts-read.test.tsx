@@ -2,7 +2,7 @@
 // with no page copy, as on a second Mac; `P` pins through the engine, and a fifth pin is never
 // sent; a start is New for 14 days from the day it came to Atlas, until a chat is started with it;
 // and while the read fails the table stands in, with nothing pinned or new.
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { NEW_FOR_MS } from "../../src/renderer/app/work/area-starts";
 import { areaById } from "../../src/renderer/app/work/areas";
@@ -43,6 +43,32 @@ describe("the engine's starts on an area page", () => {
     await user.keyboard("p");
     await waitFor(() => expect(engine.starts.pins.get("sales")).toEqual(["competitor-battlecard"]));
     await waitFor(() => expect(titles()[0]).toBe("A battlecard"));
+  });
+
+  it("keeps a pin when a read of the starts asked before it answers after it", async () => {
+    const engine = engineWith();
+    const late: (() => void)[] = [];
+    const list = engine.handlers["can.list"];
+    engine.handlers["can.list"] = (params, exchange) => {
+      const before = engine.starts.list(params.area);
+      late.push(() => exchange.answer(before));
+    };
+    const { user } = await open(engine, "Sales");
+    await within(grid()).findByRole("button", { name: "A battlecard" });
+    await waitFor(() => expect(late.length).toBeGreaterThan(0));
+    engine.handlers["can.list"] = list;
+    await user.keyboard("{Tab}");
+    tile("A battlecard").focus();
+    await user.keyboard("p");
+    await waitFor(() => expect(pinMark("A battlecard")).not.toBeNull());
+
+    act(() => {
+      for (const answer of late.splice(0)) answer();
+    });
+
+    await new Promise((done) => setTimeout(done, 50));
+    expect(pinMark("A battlecard")).not.toBeNull();
+    expect(titles()[0]).toBe("A battlecard");
   });
 
   it("never sends a fifth pin", async () => {
