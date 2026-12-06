@@ -40,6 +40,14 @@ export function rowStates(setUp: SetUp): RowState[] {
   );
 }
 
+/** What the row going says beside its name while its step downloads, so a long download is seen
+ * moving: the MB so far, as the installer counts them. */
+export function nowWords(setUp: SetUp): string | undefined {
+  return setUp.phase === "running" && setUp.downloaded !== undefined
+    ? `${setUp.downloaded} MB downloaded`
+    : undefined;
+}
+
 export interface Failure {
   readonly says: string;
   readonly appleTools?: true;

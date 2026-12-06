@@ -5,7 +5,15 @@ import { computerWord } from "../../lib/platform";
 import { cn } from "../../lib/utils";
 import { type RowState, setUpRows } from "./set-up-words";
 
-export function SetUpChecklist({ label, states }: { label: string; states: RowState[] }) {
+export function SetUpChecklist({
+  label,
+  states,
+  now,
+}: {
+  label: string;
+  states: RowState[];
+  now?: string | undefined;
+}) {
   return (
     <ol
       aria-label={label}
@@ -31,6 +39,12 @@ export function SetUpChecklist({ label, states }: { label: string; states: RowSt
           </span>
           {row}
           {states[at] === "done" && <span className="sr-only">, done</span>}
+          {states[at] === "now" && now && (
+            <span className="ml-auto font-normal text-ink-3 tabular-nums">
+              <span className="sr-only">, </span>
+              {now}
+            </span>
+          )}
         </li>
       ))}
     </ol>

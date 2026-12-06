@@ -71,11 +71,34 @@ uv_env() {
     "$uv" "$@"
 }
 
-# The Agent SDK is built from its source: its wheel carries a copy of Claude Code (158 MB) that Atlas
-# never runs (claude_subscription.users_claude), the largest of every download here.
+# What uv says, read from stdin, goes to the log; with --machine, each download it finishes also
+# says how many MB it has downloaded for step $1 so far (`progress <step> <MB>`), so the app shows
+# the step moving. uv names each download of 1 MiB or more, and its size, as it starts it
+# ("Downloading numpy (5.2MiB)"), and names it again once it has it (" Downloaded numpy").
+log_downloads() {
+  awk -v out="$log" -v machine="$machine" -v step="$1" '
+    { print >> out; fflush(out) }
+    /^Downloading .* \([0-9.]+[KMG]iB\)$/ {
+      match($0, / \([0-9.]+[KMG]iB\)$/)
+      amount = substr($0, RSTART + 2, RLENGTH - 3)
+      mib = amount + 0
+      if (amount ~ /KiB$/) mib /= 1024
+      if (amount ~ /GiB$/) mib *= 1024
+      size[substr($0, 13, RSTART - 13)] = mib
+    }
+    /^ Downloaded / && (substr($0, 13) in size) {
+      got += size[substr($0, 13)] * 1.048576
+      delete size[substr($0, 13)]
+      if (machine != "") { printf "progress\t%s\t%d\n", step, got; fflush() }
+    }'
+}
+
+# The Agent SDK is built from its source: its wheel carries a copy of Claude Code (158 MB) that
+# Atlas never runs (claude_subscription.users_claude), the largest of every download here.
 get_packages() {
   say_step packages "Installing Python and Atlas's packages (the first time takes a few minutes)"
-  (cd "$code" && quietly uv_env sync --locked --no-dev --extra claude --no-binary-package claude-agent-sdk) ||
+  (cd "$code" && uv_env sync --locked --no-dev --extra claude --no-binary-package claude-agent-sdk \
+    </dev/null 2>&1) | log_downloads packages ||
     fail 7 "couldn't install Atlas's packages."
   atlas="$code/.venv/bin/atlas"
   python="$code/.venv/bin/python"

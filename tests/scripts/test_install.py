@@ -53,6 +53,40 @@ def test_a_first_install_sets_up_a_self_hosted_profile_and_starts_its_engine(
     assert any("Settings › Model" in line for line in installed.stdout.splitlines())
 
 
+def test_the_packages_step_says_how_many_mb_it_has_downloaded_as_each_download_ends(
+    tmp_path: Path,
+) -> None:
+    linux = computer(tmp_path)
+    said = [
+        "Downloading cpython-3.12.13-linux-x86_64-gnu (download) (31.0MiB)",
+        " Downloaded cpython-3.12.13-linux-x86_64-gnu (download)",
+        "Resolved 120 packages in 1ms",
+        "Downloading numpy (5.2MiB)",
+        "Downloading onnxruntime (29.6MiB)",
+        "Downloading tiny (512.0KiB)",
+        " Downloaded numpy",
+        " Downloaded tiny",
+        " Downloaded onnxruntime",
+        "Prepared 96 packages in 10.48s",
+    ]
+    (tmp_path / "uv-says").write_text("\n".join(said) + "\n")
+    linux.env["UV_SAYS"] = str(tmp_path / "uv-says")
+
+    installed = linux.install("--from", str(linux.source), "--machine")
+
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+    lines = installed.stdout.splitlines()
+    packages = lines.index(next(line for line in lines if line.startswith("step\tpackages\t")))
+    assert lines[packages + 1 : packages + 5] == [
+        "progress\tpackages\t32",
+        "progress\tpackages\t37",
+        "progress\tpackages\t38",
+        "progress\tpackages\t69",
+    ]
+    log = (linux.install_dir / "install.log").read_text()
+    assert "\n".join(said) in log, "uv's own lines go to install.log, as before"
+
+
 def test_the_linux_unit_runs_atlas_serve_on_loopback_and_restarts_it(tmp_path: Path) -> None:
     linux = computer(tmp_path)
 
