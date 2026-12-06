@@ -605,6 +605,12 @@ class CloudComputer:
         step, and the cloud computer checks no page."""
         await self._control("/screen/hand-back", task_id, session_id, declined=declined)
 
+    async def held_by_the_user(self, task_id: str | None) -> bool:
+        """Whether the user still holds `task_id`'s browser, as the service says now; so when it
+        doesn't answer."""
+        held = await screens.screen_holder(self._http, task_id)
+        return held is None or held.held_by == "user"
+
     async def _control(
         self, path: str, task_id: str | None, session_id: str | None, *, declined: bool = False
     ) -> None:

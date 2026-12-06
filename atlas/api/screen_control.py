@@ -280,11 +280,16 @@ async def state(connection: RpcConnection, params: ScreenStateParams) -> ScreenS
         screen_hand_overs.of_session(connection.database, session_id)
         or screen_hand_overs.HandOver()
     )
+    holding = handed.holding
+    if holding and computer is not None and where_atlas_browses() == "atlas_chrome":
+        # The user closing Atlas's Chrome's window gives it back on that computer.
+        task = tasks.find(connection.database, handed.task_id) if handed.task_id else None
+        holding = await computer.held_by_the_user(_screen_of(connection, task))
     return ScreenStateResult(
         browser=browser_place(),
         computer=computer_update(told) if told else None,
-        holder="rep" if handed.holding else "atlas",
-        task_id=handed.task_id if handed.holding else None,
+        holder="rep" if holding else "atlas",
+        task_id=handed.task_id if holding else None,
         card_waiting=bool(
             approvals.waiting_in(connection.database, ["browser.send"], session_id=session_id)
         ),
