@@ -38,9 +38,9 @@ NeMo-Speech.cpp runtime, downloaded on the first recording.
 - **A take is heard as it is spoken.** The runtime hears a WAV in a few hundred milliseconds on
   an idle Mac (5.6 s of speech in 0.25 to 0.5 s, about 1 s cold), so no resident server. Until its
   first words the take is heard again about every second, and those words go out as its one
-  partial: a tapped press ends 4 s after its start tone without words. The 4 s count from the
-  tone, not the key: the first press after launch waited up to 2 s for its microphone in the Linux
-  container. A take past 20 s is heard in parts cut at the user's pauses while they speak, since a
+  partial: a tapped press ends 4 s after its start tone without words. The tone sounds with the
+  microphone's first samples and the 4 s count from it, not the key: in the Linux container the
+  first press after launch got its first samples 1.3 to 2.0 s after the key. A take past 20 s is heard in parts cut at the user's pauses while they speak, since a
   whole two-minute take took 4.6 s and the desktop waits 4 s for the text.
 - **Every take still leaves one line.** `Listened` and `log_listened` move to `atlas/listened.py`
   and name who listened: `Parakeet ... s of audio heard on this computer` or `Deepgram ... s of

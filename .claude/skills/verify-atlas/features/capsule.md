@@ -82,8 +82,11 @@ Heard locally 2026-12-06, run `2026-12-06-20-32-32-34` (a WAV made on the Mac wi
 into `.verify/linux/<run>/`, which the container sees as `/verify-shared/<run>/`): the words on the
 clipboard 1.2 to 2.1 s after the second tap, and the still-downloading notice
 (`evidence/capsule/still-downloading.png`). The first press after the app starts lost its words
-there: the container's microphone took about 2 s to open, and the take ended with no words 4 s
-after the press began. Press once with nothing played before the first real press.
+there: the container's microphone gave its first samples 1.3 to 2.0 s after the key, and the take
+ended with no words 4 s after the press began. Since the start tone sounds with the first samples
+and the 4 s count from it, the first press after each of three app restarts kept its words (run
+`2026-12-06-21-21-25-35`). In the same run twelve presses in a row kept theirs: before, a press
+crossing the desktop's 30 s try at a helper Linux doesn't have was cancelled.
 
 ## Gotchas
 
