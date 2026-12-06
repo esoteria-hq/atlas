@@ -6,16 +6,20 @@ nothing. A suggestion shows only while its evidence holds, no equivalent routine
 user hasn't dismissed it in the last 30 days. No network and no model."""
 
 import datetime
-import json
 import re
 import sqlite3
-from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any, cast
 
 from atlas.apps_crm import CRM_APPS
 from atlas.config import FINANCE_SWITCHES, finance_switched_on
-from atlas.store import rolodex_pages, routine_suggestions_tracked, routines, worth
+from atlas.store import (
+    rolodex_pages,
+    routine_suggestions_calendar,
+    routine_suggestions_tracked,
+    routines,
+    worth,
+)
 from atlas.store.connections import PROVIDER_NAMES, list_connections
 from atlas.store.db import transaction
 from atlas.store.rolodex_page_index import IndexedPage
@@ -23,10 +27,7 @@ from atlas.store.rolodex_people import (
     Deal,
     deals,
     last_in_touch,
-    outside,
-    page_for_address,
     people_on,
-    rep_addresses,
 )
 from atlas.store.routine_suggestion_found import (
     Check,
@@ -35,6 +36,8 @@ from atlas.store.routine_suggestion_found import (
     counted,
     largest,
     listed,
+    named_at_work,
+    people_worth,
     subjects_of,
     user_day,
 )
@@ -47,9 +50,15 @@ _WAITING_FROM_DAYS = 1
 _WAITING_UNTIL_DAYS = 14
 _QUIET_DAYS = 12
 _OWED_AT_LEAST = 2
-_MEETINGS_AHEAD_DAYS = 7
-_AT_WORK = frozenset({"client", "prospect", "partner", "investor", "advisor"})
-_CRMS = frozenset({"hubspot", "salesforce", "pipedrive", *(app.id for app in CRM_APPS)})
+# A client is due a check-in once this many days passed since the two of you were in touch.
+_CHECK_IN_DAYS = 30
+_AT_WORK: frozenset[str | None] = frozenset(
+    {"client", "prospect", "partner", "investor", "advisor"}
+)
+# Who may be waiting on a reply the user owes: those, and the people no one labelled yet (no
+# relationship, or "unsure"), who are most of a first week's mail.
+_MAY_BE_OWED = _AT_WORK | {None, "unsure"}
+CRMS = frozenset({"hubspot", "salesforce", "pipedrive", *(app.id for app in CRM_APPS)})
 _MAIL = frozenset({"google", "microsoft"})
 CLOSING_DAYS = 60
 # Every finance provider but Link, which pays and holds no books.
@@ -79,10 +88,6 @@ class Suggestion:
     figure: Worth | None
 
 
-def _people_worth(pages: Iterable[IndexedPage]) -> Worth | None:
-    return worth.worth_of_people([page.path for page in pages])
-
-
 def _days_since(page: IndexedPage, now: float) -> int | None:
     touched = page.top.get("last_touch")
     try:
@@ -92,10 +97,10 @@ def _days_since(page: IndexedPage, now: float) -> int | None:
     return (user_day(now) - day).days if day else None
 
 
-def _working_with(page: IndexedPage) -> bool:
+def _working_with(page: IndexedPage, relationships: frozenset[str | None] = _AT_WORK) -> bool:
     top = page.top
     return (
-        top.get("relationship") in _AT_WORK
+        top.get("relationship") in relationships
         and top.get("colleague") is not True
         and top.get("pitch") is not True
         and not top.get("left_out")
@@ -142,7 +147,7 @@ def _replies_i_owe(database: sqlite3.Connection, now: float) -> Found | None:
         (
             (days, p)
             for p in people
-            if _working_with(p)
+            if _working_with(p, _MAY_BE_OWED)
             and p.top.get("waiting_on_user") is True
             and (days := _days_since(p, now)) is not None
             and _WAITING_FROM_DAYS <= days <= _WAITING_UNTIL_DAYS
@@ -164,72 +169,60 @@ def _replies_i_owe(database: sqlite3.Connection, now: float) -> Found | None:
     if len(waiting) + promised < _OWED_AT_LEAST:
         return None
     parts: list[str] = []
-    if waiting:
-        names = [p.name for _, p in waiting[:3]]
-        if len(waiting) > 3:
-            names.append(counted(len(waiting) - 3, "other", "others"))
-        verb = "is" if len(waiting) == 1 else "are"
-        parts.append(f"{listed(names)} {verb} waiting on your reply")
+    if len(waiting) == 1:
+        days, first = waiting[0]
+        parts.append(
+            f"{named_at_work(first)} has waited {counted(days, 'day', 'days')} for your reply"
+        )
+    elif waiting:
+        days, first = waiting[0]
+        parts.append(
+            f"{len(waiting)} people are waiting on your reply, {named_at_work(first)} the"
+            f" longest ({counted(days, 'day', 'days')})"
+        )
     if promised:
         verb = "is" if promised == 1 else "are"
         parts.append(f"{counted(promised, 'thing', 'things')} you promised {verb} still open")
     sentence = ", and ".join(parts)
     owed_to = [*(p for _, p in waiting), *(p for p, _ in promisers)]
     return Found(
-        sentence[0].upper() + sentence[1:] + ".", subjects_of(owed_to), _people_worth(owed_to)
+        sentence[0].upper() + sentence[1:] + ".", subjects_of(owed_to), people_worth(owed_to)
     )
 
 
-def _brief_before_meetings(database: sqlite3.Connection, now: float) -> Found | None:
-    brief = routines.find(database, "brief:pre")
-    if brief is None or (brief.enabled and not brief.deleted):
+def _customer_check_ins(database: sqlite3.Connection, now: float) -> Found | None:
+    """The user's clients last in touch `_CHECK_IN_DAYS` or more ago, longest quiet first, and
+    the largest open deal any of them is on."""
+    quiet = sorted(
+        (
+            (days, p)
+            for p in rolodex_pages.listed("person")
+            if _working_with(p, frozenset({"client"}))
+            and (days := _days_since(p, now)) is not None
+            and days >= _CHECK_IN_DAYS
+        ),
+        key=lambda pair: -pair[0],
+    )
+    if not quiet:
         return None
-    own = rep_addresses(database)
-    coming: list[tuple[float, str, str]] = []
-    for start, title, attendees in _meetings_ahead(database, now):
-        guests = [a for a in attendees if outside(a, own)]
-        if guests:
-            coming.append((start, title, guests[0]))
-    if not coming:
-        return None
-    _, title, guest = min(coming)
-    page = page_for_address(guest)
-    about = f" ({title})" if title else ""
-    guests = [page] if page else []
+    clients = [p for _, p in quiet]
+    if len(quiet) == 1:
+        days, first = quiet[0]
+        return Found(
+            f"You haven't been in touch with {named_at_work(first)}, a client, for"
+            f" {counted(days, 'day', 'days')}.",
+            subjects_of(clients),
+            people_worth(clients),
+        )
+    named = [f"{named_at_work(p)} ({days} days)" for days, p in quiet[:2]]
+    more = len(quiet) - len(named)
     return Found(
-        "Pre-meeting briefs are off, and you have "
-        + counted(len(coming), "meeting", "meetings")
-        + " with people outside your company this week, the first with"
-        + f" {page.name if page else guest}{about}.",
-        subjects_of(guests),
-        _people_worth(guests),
+        f"{len(quiet)} clients haven't heard from you in {_CHECK_IN_DAYS} days or more: "
+        + listed([*named, *([counted(more, "more", "more")] if more else [])])
+        + ".",
+        subjects_of(clients),
+        people_worth(clients),
     )
-
-
-def _meetings_ahead(database: sqlite3.Connection, now: float) -> list[tuple[float, str, list[str]]]:
-    found: list[tuple[float, str, list[str]]] = []
-    for (snapshot,) in database.execute(
-        "SELECT snapshot FROM meetings WHERE connection_id IS NOT NULL"
-    ):
-        meeting = cast("dict[str, Any]", json.loads(snapshot))
-        start = _start(meeting)
-        if (
-            start is None
-            or not now < start <= now + _MEETINGS_AHEAD_DAYS * _DAY
-            or meeting.get("declined")
-            or meeting.get("all_day")
-        ):
-            continue
-        attendees = cast("list[object]", meeting.get("attendees") or [])
-        found.append((start, str(meeting.get("title") or ""), [str(a) for a in attendees]))
-    return found
-
-
-def _start(meeting: dict[str, Any]) -> float | None:
-    try:
-        return datetime.datetime.fromisoformat(str(meeting.get("start"))).timestamp()
-    except ValueError:
-        return None
 
 
 def _connected(database: sqlite3.Connection, providers: frozenset[str]) -> str | None:
@@ -245,7 +238,7 @@ def _connected(database: sqlite3.Connection, providers: frozenset[str]) -> str |
 
 
 def _weekly_pipeline_read(database: sqlite3.Connection, now: float) -> Found | None:
-    crm = _connected(database, _CRMS)
+    crm = _connected(database, CRMS)
     if crm is None:
         return None
     open_deals = sum(1 for deal in deals() if deal.open)
@@ -288,25 +281,6 @@ def _account_news(database: sqlite3.Connection, now: float) -> Found | None:
         return None
     return Found(
         f"You have open deals or clients at {_named_some(accounts)}.", subjects_of(accounts[:2])
-    )
-
-
-def _manager_one_on_one_prep(database: sqlite3.Connection, now: float) -> Found | None:
-    own = rep_addresses(database)
-    coming: list[tuple[float, str, str]] = []
-    for start, title, attendees in _meetings_ahead(database, now):
-        others = [a for a in attendees if a.strip().lower() not in own]
-        if len(others) == 1 and not outside(others[0], own):
-            coming.append((start, title, others[0]))
-    if not coming:
-        return None
-    _, title, colleague = min(coming)
-    page = page_for_address(colleague)
-    about = f" ({title})" if title else ""
-    return Found(
-        f"You have a one-on-one with {page.name if page else colleague} from your company"
-        f" this week{about}.",
-        subjects_of([page] if page else []),
     )
 
 
@@ -449,6 +423,24 @@ CATALOGUE: tuple[Template, ...] = (
         check=_replies_i_owe,
     ),
     Template(
+        id="customer-check-ins",
+        area="sales",
+        name="Customer check-ins",
+        what="lists the customers you haven't talked to in a month, most valuable first, with a"
+        " reason to reach out to each",
+        cadence="on the 1st of every month at 9 am",
+        schedule="0 9 1 * *",
+        instruction=(
+            "List the customers I haven't talked to in 30 days or more, most valuable first. For"
+            " each, say when we last spoke and what about, any open deal or renewal date coming"
+            " up, and one good reason to reach out now.\n"
+            "The list comes to me as this routine's result. When I've talked to every customer"
+            " in the last 30 days, finish quietly without telling me."
+        ),
+        turns_on=None,
+        check=_customer_check_ins,
+    ),
+    Template(
         id="brief-before-meetings",
         area="operations",
         name="Brief before every external meeting",
@@ -457,7 +449,25 @@ CATALOGUE: tuple[Template, ...] = (
         schedule=None,
         instruction="",
         turns_on="brief:pre",
-        check=_brief_before_meetings,
+        check=routine_suggestions_calendar.brief_before_meetings,
+    ),
+    Template(
+        id="week-ahead",
+        area="operations",
+        name="Week ahead",
+        what="lays out your coming week each Sunday: who you're meeting, what falls due and the"
+        " days with no time to prepare",
+        cadence="every Sunday at 6 pm",
+        schedule="0 18 * * 0",
+        instruction=(
+            "Lay out my coming week day by day: each meeting and who it's with, deadlines and"
+            " follow-ups that fall due, deals expected to close, and anything already overdue."
+            " Flag clashing meetings and days with no time to prepare.\n"
+            "The plan comes to me as this routine's result. When the coming week has nothing on"
+            " it, send me one line saying so."
+        ),
+        turns_on=None,
+        check=routine_suggestions_calendar.week_ahead,
     ),
     Template(
         id="weekly-pipeline-read",
@@ -523,7 +533,7 @@ CATALOGUE: tuple[Template, ...] = (
         area="operations",
         name="Manager 1:1 prep",
         what="preps your 1:1 with your manager: what changed in your deals and what you promised",
-        cadence="at 7 am on the day of your 1:1",
+        cadence="every weekday at 7 am",
         schedule="0 7 * * 1-5",
         instruction=(
             "Check whether I have my regular one-on-one with my manager today. If I do, prepare"
@@ -534,7 +544,7 @@ CATALOGUE: tuple[Template, ...] = (
             " manager today, finish quietly without telling me."
         ),
         turns_on=None,
-        check=_manager_one_on_one_prep,
+        check=routine_suggestions_calendar.manager_one_on_one_prep,
     ),
     Template(
         id="companies-to-contact",

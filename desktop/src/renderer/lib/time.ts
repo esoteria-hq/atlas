@@ -8,6 +8,36 @@ export function clockOf(at: number | Date): string {
   return `${hour % 12 || 12}:${minutes} ${hour < 12 ? "am" : "pm"}`;
 }
 
+/** `format`'s parts of `at` on the clock of `zone` (an IANA name); null when the zone is one this
+ * computer doesn't know. */
+function partsIn(
+  at: number | Date,
+  zone: string,
+  format: Intl.DateTimeFormatOptions,
+): Record<string, string> | null {
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", { ...format, timeZone: zone }).formatToParts(
+      new Date(at),
+    );
+    return Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  } catch {
+    return null;
+  }
+}
+
+/** "10:31 am" on the clock of `zone`, else this computer's. */
+export function clockIn(at: number | Date, zone: string | null | undefined): string {
+  const parts = zone && partsIn(at, zone, { hour: "numeric", minute: "2-digit", hour12: true });
+  if (!parts) return clockOf(at);
+  return `${parts.hour}:${parts.minute} ${(parts.dayPeriod ?? "").toLowerCase()}`;
+}
+
+/** The day `at` falls on as YYYY-MM-DD on the clock of `zone`, else this computer's. */
+export function dayKeyIn(at: number | Date, zone: string | null | undefined): string {
+  const parts = zone && partsIn(at, zone, { year: "numeric", month: "2-digit", day: "2-digit" });
+  return parts ? `${parts.year}-${parts.month}-${parts.day}` : dayKeyOf(at);
+}
+
 /** "today 9:58 am", "yesterday 4:10 pm", "Sep 18", or "Sep 18, 2025" in another year. */
 export function whenOf(at: number | Date, now: Date = new Date()): string {
   const date = new Date(at);
@@ -23,22 +53,38 @@ export function whenOf(at: number | Date, now: Date = new Date()): string {
   });
 }
 
-/** "Tue". */
-export const weekdayOf = (at: number | Date): string =>
-  new Date(at).toLocaleDateString("en-US", { weekday: "short" });
+/** `at` as `format` says it on the clock of `zone`, else this computer's. */
+export function dateIn(
+  at: number | Date,
+  zone: string | null | undefined,
+  format: Intl.DateTimeFormatOptions,
+): string {
+  const known = zone && partsIn(at, zone, format) ? zone : undefined;
+  return new Date(at).toLocaleDateString("en-US", { ...format, timeZone: known });
+}
 
-/** "Sep 18". */
-export const monthDayOf = (at: number | Date): string =>
-  new Date(at).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+/** "Tue", on the clock of `zone` when given, else this computer's. */
+export const weekdayOf = (at: number | Date, zone?: string | null): string =>
+  dateIn(at, zone, { weekday: "short" });
 
-/** When something comes next: "today 6:00 am", "tomorrow 3:20 am", "Mon 7:00 am", "Oct 1, 9:00 am". */
-export function nextWhenOf(at: number | Date, now: Date = new Date()): string {
+/** "Sep 18", on the clock of `zone` when given, else this computer's. */
+export const monthDayOf = (at: number | Date, zone?: string | null): string =>
+  dateIn(at, zone, { month: "short", day: "numeric" });
+
+/** When something comes next: "today 6:00 am", "tomorrow 3:20 am", "Mon 7:00 am", "Oct 1, 9:00 am",
+ * on the clock of `zone` when given, else this computer's. */
+export function nextWhenOf(
+  at: number | Date,
+  now: Date = new Date(),
+  zone?: string | null,
+): string {
   const date = new Date(at);
-  const ahead = daysFrom(date.getTime(), now.getTime());
-  if (ahead <= 0) return `today ${clockOf(date)}`;
-  if (ahead === 1) return `tomorrow ${clockOf(date)}`;
-  if (ahead < 7) return `${weekdayOf(date)} ${clockOf(date)}`;
-  return `${monthDayOf(date)}, ${clockOf(date)}`;
+  const ahead = daysFrom(date.getTime(), now.getTime(), zone);
+  const clock = clockIn(date, zone);
+  if (ahead <= 0) return `today ${clock}`;
+  if (ahead === 1) return `tomorrow ${clock}`;
+  if (ahead < 7) return `${weekdayOf(date, zone)} ${clock}`;
+  return `${monthDayOf(date, zone)}, ${clock}`;
 }
 
 /** When something happened, with its time on any day: "today 9:58 am", "yesterday 4:10 pm",
@@ -54,13 +100,11 @@ export function pastWhenOf(at: number | Date, now: Date = new Date()): string {
   return `${monthDayOf(date)}${year}, ${clockOf(date)}`;
 }
 
-/** Whole days from `now`'s day to `t`'s: 0 today, 1 tomorrow, -1 yesterday. */
-export function daysFrom(t: number, now: number): number {
-  const day = (at: number) => {
-    const d = new Date(at);
-    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  };
-  return Math.round((day(t) - day(now)) / 86_400_000);
+/** Whole days from `now`'s day to `t`'s: 0 today, 1 tomorrow, -1 yesterday; days on the clock of
+ * `zone` when given, else this computer's. */
+export function daysFrom(t: number, now: number, zone?: string | null): number {
+  const noon = (at: number) => Date.parse(`${dayKeyIn(at, zone)}T12:00:00Z`);
+  return Math.round((noon(t) - noon(now)) / 86_400_000);
 }
 
 /** A day as YYYY-MM-DD on this computer's clock. */

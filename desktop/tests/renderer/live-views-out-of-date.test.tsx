@@ -32,7 +32,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-it("Routines' watching line says it may be out of date once its reads keep failing", async () => {
+it("Routines' What routines can read says it may be out of date once its reads keep failing", async () => {
   const engine = new FakeEngine();
   engine.handlers["source.list"] = (_params, { answer }) =>
     answer({
@@ -49,13 +49,16 @@ it("Routines' watching line says it may be out of date once its reads keep faili
     });
   const { user } = await openMainWindow({ engine });
   await railTo(user, "Routines");
-  await screen.findByText(/^Watching Google: Gmail/);
+  const reads = await screen.findByRole("region", { name: "What routines can read" });
+  await within(reads).findByText("Gmail");
   const back = failing(engine, "source.list");
   await pass(30_000);
   expect(note()).not.toBeInTheDocument();
   await pass(20_000);
-  await eventually(() => expect(note()).toBeInTheDocument());
-  expect(screen.getByText(/^Watching Google: Gmail/)).toBeInTheDocument();
+  await eventually(() =>
+    expect(within(reads).getByRole("status", { name: "Out of date" })).toBeInTheDocument(),
+  );
+  expect(within(reads).getByText("Gmail")).toBeInTheDocument();
   back();
   await pass(16_000);
   await eventually(() => expect(note()).not.toBeInTheDocument());

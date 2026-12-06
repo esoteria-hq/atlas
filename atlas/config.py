@@ -12,6 +12,7 @@ The profile's config.yaml is optional; every key has a default:
     business_address: {"company": "Acme Inc", "address": "1 Main St"}  # default: none, so asked
     writing_first: {"hours": {"start": "09:00", "end": "20:00"}, "notifications_a_day": 3}
     bringing: "quiet"            # the user's level: quiet, balanced (default) or eager
+    brief_pre_lead: 15_minutes   # a meeting's brief: 15_, 30_ or 60_minutes or day_before (default)
     prospects:
       max_per_list: 1000         # the most people a prospect list holds
       page: 25                   # rows a prospect list shows at a time
@@ -82,6 +83,9 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from atlas import paths, time_zones
 from atlas.apps import APPS
+from atlas.config_briefs import BriefLead as BriefLead
+from atlas.config_briefs import brief_morning_time as brief_morning_time
+from atlas.config_briefs import brief_pre_lead as brief_pre_lead
 from atlas.config_file import load as _load
 from atlas.config_file import section as _section
 from atlas.config_proactivity import ProactivitySettings as ProactivitySettings
@@ -710,23 +714,13 @@ def model_input_budget(model: str) -> int:
     return value
 
 
-def brief_morning_time() -> str:
-    """The configured local morning delivery time; defaults to 06:00."""
-    value = _load(paths.config_file()).get("brief_morning_time", "06:00")
-    from datetime import time
-
-    try:
-        parsed = time.fromisoformat(str(value))
-        if parsed.tzinfo is None and len(str(value)) == 5:
-            return str(value)
-    except ValueError:
-        pass
-    return "06:00"
-
-
 def save_brief_morning_time(value: str) -> None:
     """Persist local HH:mm as text, without YAML interpreting it as a numeric scalar."""
     save_line("brief_morning_time", json.dumps(value))
+
+
+def save_brief_pre_lead(value: BriefLead) -> None:
+    save_line("brief_pre_lead", json.dumps(value))
 
 
 def proactivity_settings() -> ProactivitySettings:

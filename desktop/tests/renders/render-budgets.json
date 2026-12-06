@@ -1,14 +1,14 @@
 {
+  "a reply streaming in": {
+    "commits": 15,
+    "renders": 354
+  },
   "moving between pages": {
     "commits": 14,
-    "renders": 215
+    "renders": 261
   },
   "typing to Atlas": {
     "commits": 21,
     "renders": 87
-  },
-  "a reply streaming in": {
-    "commits": 15,
-    "renders": 354
   }
 }

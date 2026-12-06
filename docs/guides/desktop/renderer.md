@@ -109,11 +109,12 @@ until it names it again, neither when its page opens nor on its timer; an engine
 names none, and those reads keep their five seconds and timers. A naming reads again only what a
 page has asked for: a read restored from the copy that no page has asked for yet has no read to
 read it by (`readable`, `api/read-again.ts`), so it is marked stale and waits for its page. Followed: `cards`, `documents`,
-`connections`, `money`, `routines` (its 4 s / 5 min timer until followed), `rolodex`
-(`peopleQuery`, `rolodexListQuery` without words), `calendar` (`meetingsQuery` inside the current
-month; other months keep 30 s) and `trail` (`trailQuery` without words, `homeResultsQuery`); the
-engine also names `chats`, which the rail's session list (a nanostore, not a query) reads again
-on. Two stores keep their list in the copy as a query no page reads, written as it changes and
+`connections`, `money`, `routines` (its 4 s / 5 min timer until followed), `upcoming` (Routines'
+Coming up: the meetings Atlas keeps for the days ahead, the brief settings and the routines),
+`rolodex` (`peopleQuery`, `rolodexListQuery` without words), `calendar` (`meetingsQuery` inside
+the current month; other months keep 30 s) and `trail` (`trailQuery` without words,
+`homeResultsQuery`); the engine also names `chats`, which the rail's session list (a nanostore,
+not a query) reads again on. Two stores keep their list in the copy as a query no page reads, written as it changes and
 opened from until Atlas first answers: the cards (`approvalListQuery`) and the rail's chats
 (`chatListQuery`), which a deleted chat leaves at once, as a decided card leaves the cards
 (`keepNow` writes the shorter list at once, not a second on). Needs you says cards from the copy

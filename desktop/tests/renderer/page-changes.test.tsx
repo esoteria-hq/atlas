@@ -52,7 +52,9 @@ it("a stuck routine's card shows its resumed run's result once the engine says r
   });
   const { user } = await openMainWindow({ engine });
   await railTo(user, "Routines");
-  const card = await screen.findByRole("article", { name: "Partner portal" });
+  const card = (await screen.findByRole("button", { name: "Partner portal" })).closest(
+    "li",
+  ) as HTMLElement;
   await user.click(within(card).getByRole("button", { name: "Try again" }));
   expect(await screen.findByText("Partner portal runs again now.")).toBeInTheDocument();
 

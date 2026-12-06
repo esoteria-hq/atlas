@@ -111,7 +111,7 @@
       "prefix": true,
       "in": "localStorage",
       "owner": "src/renderer/store/routine-setup-drafts.ts",
-      "what": "A half-written routine's words and name: routine-setup:<profile>:<routine or new>."
+      "what": "A half-written routine's words and name: routine-setup:<profile>:<routine, new, or the suggestion or template the user changed>."
     },
     {
       "key": "atlas.request-keys",

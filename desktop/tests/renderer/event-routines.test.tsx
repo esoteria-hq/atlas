@@ -82,9 +82,7 @@ it("reads who and what a new email routine waits for and saves them with its tri
     });
   const { user } = await openMainWindow({ engine });
   await railTo(user, "Routines");
-  await user.click(
-    await screen.findByRole("button", { name: /^Say a routine and Atlas sets it up/ }),
-  );
+  await user.click(await screen.findByRole("button", { name: "Make the routine" }));
   const drawer = within(await screen.findByRole("dialog", { name: "New routine" }));
   await user.type(
     drawer.getByRole("textbox", { name: "What should Atlas do, and when?" }),
@@ -115,9 +113,7 @@ async function newEventRoutine(engine: FakeEngine) {
     });
   const page = await openMainWindow({ engine });
   await railTo(page.user, "Routines");
-  await page.user.click(
-    await screen.findByRole("button", { name: /^Say a routine and Atlas sets it up/ }),
-  );
+  await page.user.click(await screen.findByRole("button", { name: "Make the routine" }));
   const drawer = await screen.findByRole("dialog", { name: "New routine" });
   await page.user.type(
     within(drawer).getByRole("textbox", { name: "What should Atlas do, and when?" }),

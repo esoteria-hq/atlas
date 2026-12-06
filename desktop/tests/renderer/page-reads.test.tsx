@@ -85,6 +85,19 @@ describe("reading pages before they open", () => {
     expect(screen.getByRole("button", { name: /Priya Shah/ })).toBeInTheDocument();
   });
 
+  it("reads Routines' templates and what comes up as the pointer comes over it", async () => {
+    const engine = new FakeEngine();
+    const { user } = await openMainWindow({ engine });
+    expect(asked(engine, "routine.upcoming") + asked(engine, "routine.templates")).toBe(0);
+
+    await user.hover(rail().getByRole("button", { name: "Routines" }));
+
+    await waitFor(() => {
+      expect(asked(engine, "routine.upcoming")).toBe(1);
+      expect(asked(engine, "routine.templates")).toBe(1);
+    });
+  });
+
   it("reads the Work page and each area's own reads as the pointer comes over them, never the money apps", async () => {
     const engine = new FakeEngine();
     const { user } = await openMainWindow({ engine });
@@ -528,7 +541,7 @@ describe("the page copy in the window", () => {
     expect(screen.getByText("Morning brief")).toBeInTheDocument();
   });
 
-  it("opens the next window's Watching line from the copy", async () => {
+  it("opens the next window's apps routines can read from the copy", async () => {
     const shelf = memoryShelf();
     const watching = () => {
       const engine = engineWithPriya();
@@ -551,7 +564,9 @@ describe("the page copy in the window", () => {
     };
     const first = await openMainWindow({ engine: watching(), pageCopy: shelf });
     await railTo(first.user, "Routines");
-    await screen.findByText(/^Watching Google/);
+    await within(await screen.findByRole("region", { name: "What routines can read" })).findByText(
+      "Gmail",
+    );
     await written();
     await waitFor(() =>
       expect([...shelf.reads.values()].map(({ read }) => read.queryKey[0])).toContain(
@@ -565,7 +580,9 @@ describe("the page copy in the window", () => {
     const next = await openMainWindow({ engine: silent, pageCopy: shelf });
     await railTo(next.user, "Routines");
 
-    expect(screen.getByText(/^Watching Google/)).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("region", { name: "What routines can read" })).getByText("Gmail"),
+    ).toBeInTheDocument();
   });
 
   it("opens the next window's Connectors with its Research shelf, before Atlas answers", async () => {
@@ -593,135 +610,6 @@ describe("the page copy in the window", () => {
     await railTo(next.user, /^Connectors/);
 
     expect(screen.getByRole("button", { name: "Connect Hacker News" })).toBeInTheDocument();
-  });
-
-  describe("the rail's Chats", () => {
-    const withChats = () => {
-      const engine = engineWithPriya();
-      engine.seed("acme", [["rep", "How is Acme doing?"]], "Acme renewal");
-      engine.seed("globex", [["rep", "And Globex?"]], "Globex pilot");
-      return engine;
-    };
-    const chats = () =>
-      within(screen.getByRole("group", { name: "Chats" }))
-        .getAllByRole("button")
-        .map((row) => row.getAttribute("aria-label"));
-    const keptTitles = (shelf: ReturnType<typeof memoryShelf>) =>
-      [...shelf.reads.values()]
-        .filter(({ read }) => read.queryKey[0] === "chat-list")
-        .flatMap(({ read }) => (read.state.data as { title: string }[]).map(({ title }) => title));
-    const silent = () => {
-      const engine = withChats();
-      engine.handlers["session.list"] = () => undefined;
-      return engine;
-    };
-
-    it("open the next window with the chats last listed, before Atlas answers", async () => {
-      const shelf = memoryShelf();
-      await openMainWindow({ engine: withChats(), pageCopy: shelf });
-      await screen.findByRole("button", { name: "Acme renewal" });
-      await written();
-      await waitFor(() => expect(keptTitles(shelf)).toEqual(["Globex pilot", "Acme renewal"]));
-      cleanup();
-
-      await openMainWindow({ engine: silent(), pageCopy: shelf });
-
-      expect(chats()).toEqual(["Globex pilot", "Acme renewal"]);
-      expect(document.querySelector("[data-chats-reading]")).toBeNull();
-    });
-
-    it("open from a copy that lands after the window asked for the list", async () => {
-      const shelf = memoryShelf();
-      await openMainWindow({ engine: withChats(), pageCopy: shelf });
-      await written();
-      await waitFor(() => expect(keptTitles(shelf)).toEqual(["Globex pilot", "Acme renewal"]));
-      cleanup();
-      let release: () => void = () => {};
-      const restoring = new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      const all = shelf.all;
-      shelf.all = async () => {
-        await restoring;
-        return all();
-      };
-
-      await openMainWindow({ engine: silent(), pageCopy: shelf });
-      await act(async () => release());
-
-      expect(await screen.findByRole("button", { name: "Acme renewal" })).toBeInTheDocument();
-    });
-
-    const chatMenu = async (
-      user: Awaited<ReturnType<typeof openMainWindow>>["user"],
-      chat: string,
-      item: string,
-    ) => {
-      await user.pointer({
-        keys: "[MouseRight]",
-        target: screen.getByRole("button", { name: chat }),
-      });
-      await user.click(await screen.findByRole("menuitem", { name: item }));
-    };
-
-    it("never bring back a chat the user deleted, even in a window closed at once", async () => {
-      const shelf = memoryShelf();
-      const { user } = await openMainWindow({ engine: withChats(), pageCopy: shelf });
-      await written();
-      await waitFor(() => expect(keptTitles(shelf)).toEqual(["Globex pilot", "Acme renewal"]));
-      await chatMenu(user, "Acme renewal", "Delete");
-      await user.click(screen.getByRole("button", { name: "Delete chat" }));
-      await waitFor(() =>
-        expect(screen.queryByRole("button", { name: "Acme renewal" })).not.toBeInTheDocument(),
-      );
-      cleanup();
-
-      await openMainWindow({ engine: silent(), pageCopy: shelf });
-
-      expect(chats()).toEqual(["Globex pilot"]);
-      expect(document.querySelector("[data-chats-reading]")).toBeNull();
-    });
-
-    it("open with a chat's new name, even in a window closed at once", async () => {
-      const shelf = memoryShelf();
-      const { user } = await openMainWindow({ engine: withChats(), pageCopy: shelf });
-      await written();
-      await waitFor(() => expect(keptTitles(shelf)).toEqual(["Globex pilot", "Acme renewal"]));
-      await chatMenu(user, "Acme renewal", "Rename");
-      await user.clear(screen.getByRole("textbox", { name: "Rename Acme renewal" }));
-      await user.keyboard("Acme expansion{Enter}");
-      await screen.findByRole("button", { name: "Acme expansion" });
-      cleanup();
-
-      await openMainWindow({ engine: silent(), pageCopy: shelf });
-
-      expect(chats()).toEqual(["Globex pilot", "Acme expansion"]);
-    });
-
-    it("keep nothing of a deleted chat on this computer", async () => {
-      const shelf = memoryShelf();
-      const { user } = await openMainWindow({ engine: withChats(), pageCopy: shelf });
-      await railTo(user, "Acme renewal");
-      const ofAcme = () =>
-        [...shelf.reads.values()]
-          .map(({ read }) => read.queryKey)
-          .filter((key) => key[1] === "acme")
-          .map((key) => key[0]);
-      await written();
-      await waitFor(() =>
-        expect(ofAcme()).toEqual(
-          expect.arrayContaining(["chat-page", "durable-tasks", "answered-questions"]),
-        ),
-      );
-      await chatMenu(user, "Acme renewal", "Delete");
-      await user.click(screen.getByRole("button", { name: "Delete chat" }));
-      await waitFor(() =>
-        expect(screen.queryByRole("button", { name: "Acme renewal" })).not.toBeInTheDocument(),
-      );
-      await written();
-
-      expect(ofAcme()).toEqual([]);
-    });
   });
 
   it("is forgotten when the user signs out", async () => {

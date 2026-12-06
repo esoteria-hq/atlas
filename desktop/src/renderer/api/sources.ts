@@ -65,11 +65,14 @@ import type {
   RoutineReading,
   RoutinesRead,
   RoutineSuggestion,
+  RoutineTemplate,
+  SuggestionChanges,
   RoutineToSave,
   RunAnswer,
+  Upcoming,
 } from "./routines";
 import type { ChatExtras, SessionMark } from "./chat-extras";
-import type { Device, Forgotten, AccountTimeZone, SettingsRead } from "./settings";
+import type { AccountTimeZone, BriefChanges, Device, Forgotten, SettingsRead } from "./settings";
 import type { TrailPage } from "./trail";
 import type { VaultSources } from "./engine-vault";
 import type { FeedbackSources } from "./feedback";
@@ -222,8 +225,13 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
   saveRoutine(routine: RoutineToSave): Promise<string | null>;
   /** The routines Atlas suggests; none from an Atlas that suggests none. */
   routineSuggestions(): Promise<RoutineSuggestion[]>;
-  /** Makes a suggestion a routine of the user's own. */
-  addSuggestion(id: string): Promise<void>;
+  /** What runs in the user's next `days`, Atlas's own briefs included. */
+  upcomingRuns?(days: number): Promise<Upcoming>;
+  /** The routines to start from, with whether the apps each needs are connected. */
+  routineTemplates?(): Promise<RoutineTemplate[]>;
+  /** Makes a suggestion a routine of the user's own, as it was suggested or as they changed it
+   * first; a refusal is a RoutineRefusal in Atlas's words. */
+  addSuggestion(id: string, changed?: SuggestionChanges): Promise<void>;
   /** Atlas won't suggest it again for 30 days; `restoreSuggestion` is its Undo. */
   dismissSuggestion(id: string): Promise<void>;
   restoreSuggestion(id: string): Promise<void>;
@@ -362,6 +370,8 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
   settings(): Promise<SettingsRead | null>;
   setMorningBrief(on: boolean): Promise<void>;
   setMorningTime?(time: string): Promise<void>;
+  /** Sets when the meeting briefs come and which meetings get them. */
+  configureBriefs?(changes: BriefChanges): Promise<void>;
   /** The user's name, as every page says it. */
   renameRep(name: string): Promise<void>;
   /** The computers and phones signed in to the user's Atlas. */

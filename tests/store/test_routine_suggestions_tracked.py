@@ -100,7 +100,9 @@ def test_every_template_belongs_to_one_area_of_the_business() -> None:
     assert {t.id: t.area for t in routine_suggestions.CATALOGUE} == {
         "deals-gone-cold": "sales",
         "replies-i-owe": "sales",
+        "customer-check-ins": "sales",
         "brief-before-meetings": "operations",
+        "week-ahead": "operations",
         "weekly-pipeline-read": "sales",
         "overnight-prospecting": "sales",
         "account-news": "sales",
