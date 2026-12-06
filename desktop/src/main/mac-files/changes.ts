@@ -55,11 +55,14 @@ const UPLOAD = /^[0-9a-f]{8,64}$/;
 /** Entries looked at, at most, for where passwords are kept before moving a folder. */
 const MOST_LOOKED = 100_000;
 
+/** Changing files on this Mac, looking through at most `mostLooked` entries of a folder for where
+ * passwords are kept before changing it. */
 export function macFileChanges(
   ports: AnywherePorts,
+  mostLooked = MOST_LOOKED,
 ): Pick<DeviceHandlers, "files.change" | "files.write"> {
   return {
-    "files.change": (params) => change(ports, params),
+    "files.change": (params) => change(ports, params, mostLooked),
     "files.write": (params) => write(ports, params),
   };
 }
@@ -134,7 +137,11 @@ async function sizeOf(path: string): Promise<number | null> {
   }
 }
 
-async function change(ports: AnywherePorts, params: FilesChangeParams): Promise<FilesChangeResult> {
+async function change(
+  ports: AnywherePorts,
+  params: FilesChangeParams,
+  mostLooked: number,
+): Promise<FilesChangeResult> {
   const place = places(ports);
   const fixed = fixedPlaces(ports);
   const guard = (at: Resolved | string) =>
@@ -148,8 +155,8 @@ async function change(ports: AnywherePorts, params: FilesChangeParams): Promise<
   }
   const source = await place.entry(params.path);
   guard(source);
-  const why = await whyLeftAsIs(place, source.real);
-  if (why) throw refusal(why, source.shown);
+  const why = await whyLeftAsIs(place, source.real, mostLooked);
+  if (why) throw refusal(why, source.shown, mostLooked);
   if (params.action === "trash") {
     await ports.trash(source.real);
     return { path: source.shown, trashed: [source.shown] };
@@ -248,7 +255,7 @@ function fixedPlaces(ports: AnywherePorts): Set<string> {
  * can't read. */
 type Unchanged = "holds_secrets" | "too_big" | "unreadable" | "holds_unreadable";
 
-function refusal(why: Unchanged, shown: string): DeviceRefused {
+function refusal(why: Unchanged, shown: string, mostLooked: number): DeviceRefused {
   switch (why) {
     case "holds_secrets":
       return new DeviceRefused(
@@ -258,7 +265,7 @@ function refusal(why: Unchanged, shown: string): DeviceRefused {
     case "too_big":
       return new DeviceRefused(
         "bad_request",
-        `${shown} holds more than ${MOST_LOOKED.toLocaleString("en-US")} files and folders, too` +
+        `${shown} holds more than ${mostLooked.toLocaleString("en-US")} files and folders, too` +
           " many for Atlas to check for where passwords and sign-ins are kept, so Atlas left it" +
           " as it was.",
       );
@@ -282,7 +289,11 @@ function refusal(why: Unchanged, shown: string): DeviceRefused {
 }
 
 /** Why the entry at `real` isn't changed, or null when it can be. Links are never followed. */
-async function whyLeftAsIs(place: Places, real: string): Promise<Unchanged | null> {
+async function whyLeftAsIs(
+  place: Places,
+  real: string,
+  mostLooked: number,
+): Promise<Unchanged | null> {
   if (!(await lstat(real)).isDirectory()) return null;
   const queue = [real];
   let looked = 0;
@@ -295,7 +306,7 @@ async function whyLeftAsIs(place: Places, real: string): Promise<Unchanged | nul
     }
     for (const entry of entries) {
       looked += 1;
-      if (looked > MOST_LOOKED) return "too_big";
+      if (looked > mostLooked) return "too_big";
       const at = join(folder, entry.name);
       if (place.offLimits(at)) return "holds_secrets";
       if (entry.isDirectory()) queue.push(at);
