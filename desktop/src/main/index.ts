@@ -15,7 +15,6 @@ import {
   Menu,
   powerMonitor,
   protocol,
-  screen,
   session,
   shell,
   webContents,
@@ -67,10 +66,9 @@ import { answerFiles } from "./downloads";
 import { GlobalKey } from "./global-key";
 import { borrowKeys } from "./menu-quiet";
 import { alsoOnKey, runningProcesses } from "./key-neighbours";
-import { Helper, helperPath, startHelper } from "./helper";
+import { Helper, helperPath, startHelper, windowsPoints } from "./helper";
 import { helperUnpacksTo, unpackHelperAt } from "./helper/unpacking";
 import { answerPasskey, passkeyPlace } from "./passkey";
-import type { PixelPoints } from "./helper/commands";
 import type { KeyEvent } from "./helper/protocol";
 import { startAudioSettings } from "./audio-settings";
 import { answerKeyWatch, KeyWatch, routeKeyEvent } from "./keys";
@@ -701,15 +699,6 @@ function pauseOnSleep(dictate: Dictate, compose: Compose, capsule: CapsuleWindow
   powerMonitor.on("suspend", pause);
   powerMonitor.on("lock-screen", pause);
   capsule.onRendererGone = pause;
-}
-
-/** Windows' helper speaks physical pixels; a Mac's speaks Electron's points already. */
-function windowsPoints(): PixelPoints | null {
-  if (process.platform !== "win32") return null;
-  return {
-    point: (point) => screen.screenToDipPoint(point),
-    rect: (rect) => screen.screenToDipRect(null, rect),
-  };
 }
 
 /** A key as this computer names it: the rep's chord on a Mac, Windows' own keys there. */
