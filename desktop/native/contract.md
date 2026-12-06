@@ -667,7 +667,7 @@ are read back for up to 2 s. It also checks `modifiers_unsupported`, and through
 name it so) and by its executable. It launches Calculator by `calc.exe`, brings it to the front,
 minimizes it and checks `app-list` still names it Calculator and never lists Application Frame
 Host, nor does `frontmost` while the empty frame stays in front. It launches `calc.exe` with
-Character Map opened 0.1 s before (Calculator or a failure, never Character Map) and
+Character Map opened 0.1 s before (its Calculator, the classic one on Windows Server, or a failure, never Character Map) and
 `rundll32.exe`, which opens no app, with Character Map opened 1 s after (a failure). These skip
 where Calculator isn't installed. Without the .NET SDK on PATH it skips the fixture, saying so.
 `elevated_window` needs an administrator's window, so a person checks it.

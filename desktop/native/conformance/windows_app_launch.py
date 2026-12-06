@@ -124,14 +124,16 @@ def launch_calculator(session: Asks, report: Report) -> None:
 def launch_beside_another_app(session: Asks, report: Report) -> None:
     """A launcher that exits takes only the app it opened, never one that showed meanwhile:
     Character Map started just before `calc.exe`, or a second after `rundll32.exe`, which opens
-    none. Character Map and not Notepad, as Windows 11 opens Notepad in a running Notepad."""
+    none. Character Map and not Notepad, as Windows 11 opens Notepad in a running Notepad.
+    Windows Server's `calc.exe` opens the classic "Windows Calculator", so any app but Character
+    Map passes."""
     if session.ask({"cmd": "app-resolve", "name": CALCULATOR_NAME}).get("error") == "app_not_found":
         report.skip("a launch takes only the app its launcher opened", "Calculator isn't installed")
         return
-    opened, seen = launch_beside(session, CALCULATOR, -0.1, {CHARACTER_MAP_NAME, CALCULATOR_NAME})
+    opened, seen = launch_beside(session, CALCULATOR, -0.1, {CHARACTER_MAP_NAME})
     report.check(
-        "app-resolve calc.exe, Character Map opened 0.1 s before: Calculator or a failure",
-        opened.get("ok") is not True or opened["app"].get("name") == CALCULATOR_NAME,
+        "app-resolve calc.exe, Character Map opened 0.1 s before: never Character Map",
+        opened.get("ok") is not True or opened["app"].get("name") != CHARACTER_MAP_NAME,
         seen,
     )
     opened, seen = launch_beside(session, "rundll32.exe", 1.0, {CHARACTER_MAP_NAME})
