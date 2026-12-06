@@ -302,6 +302,37 @@ describe("a coding job's box on Linux", () => {
       expect(shownAt(args, `${common}/shallow`)).toBe("nothing");
     });
 
+    it("pins every folder down to a checked-out branch, and seals a packed one's at its first missing folder", () => {
+      const look = gitFolder([
+        `${common}/refs/heads/team/fix/login`,
+        `${common}/logs/HEAD`,
+        `${common}/logs/refs/heads/team/fix/login`,
+        `${common}/logs/refs/heads/release/v2`,
+      ]);
+
+      const args = argsFor(look, {
+        project: { ...project, held: ["team/fix/login", "release/v2"] },
+      });
+
+      for (const folder of ["refs/heads", "refs/heads/team", "refs/heads/team/fix"]) {
+        expect(shownAt(args, `${common}/${folder}`), folder).toBe(`write ${common}/${folder}`);
+      }
+      for (const folder of ["refs", "refs/heads", "refs/heads/team", "refs/heads/release"]) {
+        const at = `${common}/logs/${folder}`;
+        expect(shownAt(args, at), folder).toBe(`write ${at}`);
+      }
+      expect(shownAt(args, `${common}/refs/heads/team/fix/login`)).toBe(
+        `read ${common}/refs/heads/team/fix/login`,
+      );
+      expect(shownAt(args, `${common}/refs/heads/release`)).toBe("read-only");
+      expect(shownAt(args, `${common}/refs/heads/release/v2`)).toBe(
+        `read-only (from ${common}/refs/heads/release)`,
+      );
+      for (const log of ["HEAD", "refs/heads/team/fix/login", "refs/heads/release/v2"]) {
+        expect(shownAt(args, `${common}/logs/${log}`), log).toBe(`read ${common}/logs/${log}`);
+      }
+    });
+
     it("keeps a git folder's own packed refs, and an objects/info it lacks unwritable", () => {
       const look = gitFolder([`${common}/packed-refs`]);
       const lacking: Look = {

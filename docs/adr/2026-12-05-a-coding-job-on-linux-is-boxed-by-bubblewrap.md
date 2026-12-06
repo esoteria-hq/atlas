@@ -128,7 +128,24 @@ rules do. The Linux box is shaped around that.
   staged reversal. A read-only file bound there instead, as first planned, would be left on the
   user's disk as an empty loose ref once the box ended (bubblewrap makes each mount point), which
   breaks the branch; an empty folder left there is read past and removed by git outside at the
-  branch's next update.
+  branch's next update. Where a folder on the way to that packed branch's ref isn't there either
+  (`refs/heads/team` of `team/fix`), the empty read-only folder is made there instead, so it is
+  a mount point too; the job then makes no branch under it.
+
+  A review on 6 Dec 2026 moved the user's checked-out `main` by renaming `refs/heads` aside, with
+  the read-only ref in it, and making it again with a writable copy. A folder a mount is on can't
+  be renamed, so `refs/heads`, `logs/refs`, `logs/refs/heads` and every folder from them down to
+  a held branch's ref and reflog are bound writable onto themselves (`heldFolders`).
+
+  The same review replaced the user's checkout's reflog (`logs/HEAD`) with a link to
+  `~/.bashrc`: git outside appends a line naming the branch to it as the user switches branches,
+  and a branch named `x;$(…)` then ran at the user's next shell. `logs/HEAD` is bound read-only
+  over itself, as a held branch's reflog is. Every other reflog stays writable, so after every
+  turn of a job, and as Atlas starts again for a job that was working when it quit, the app
+  removes every link and every file that isn't a plain file or folder (a pipe would hold git
+  outside forever) under the project's `refs`, `logs` and the side copy's own folder, following
+  none (`clearGitLinks`), before any git of its own reads the project. The Mac's box makes no
+  link anywhere in the project's git folder, and the same clearing runs after its turns.
 - **Bubblewrap missing or blocked refuses the job.** A job never runs unboxed. The box is the
   system's bubblewrap, `/usr/bin/bwrap`, else `/bin/bwrap`, never one Atlas carries: Ubuntu 24.04
   and later (`kernel.apparmor_restrict_unprivileged_userns=1`) let only programs with an AppArmor
@@ -231,6 +248,10 @@ the job's environment (`boxEnvironment`'s git settings):
   own branches and stash.
 - **A packed-only branch checked out elsewhere leaves an empty folder** in the project's
   `refs/heads` after a job's box, until git outside updates that branch and removes it.
+- **A link a job makes in the project's `refs` or `logs` stays there for the rest of its turn.**
+  git the user runs in their checkout meanwhile (switching to a branch that wasn't checked out
+  as the box was made, then committing on it) appends that branch's reflog through it. The
+  clearing after the turn removes it; only the Mac's box refuses making one.
 - **A branch checked out after the box is made isn't held** by that box; each of the app's git
   reads and each turn of the coding agent makes a new one.
 - **Not measured:** Claude Code rewriting `~/.claude.json` by renaming a file over it, which a

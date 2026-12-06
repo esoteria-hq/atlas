@@ -315,6 +315,7 @@ function projectGit({ common, admin, held }: ProjectGit, look: Look): Mount[] {
       .map(nothing),
     look.found(info) ? read(info) : { at: info, show: "sealed" },
     ...heldFile(join(common, "logs", "HEAD"), look),
+    ...heldFolders(common, held, look),
     ...held.flatMap((branch) => heldBranch(common, branch, look)),
     ...(own ? sideCopysOwn(own, look) : []),
   ];
@@ -327,11 +328,43 @@ function projectGit({ common, admin, held }: ProjectGit, look: Look): Mount[] {
  * the project's `refs` once the box is gone, and git outside reads past it as well and removes it
  * at the branch's next update; an empty file there instead would break the branch. */
 function heldBranch(common: string, branch: string, look: Look): Mount[] {
-  const ref = join(common, "refs", "heads", branch);
+  const heads = join(common, "refs", "heads");
+  const ref = join(heads, branch);
   const loose = look.found(ref);
   const log = heldFile(join(common, "logs", "refs", "heads", branch), look);
-  if (!loose || loose.folder) return [{ at: ref, show: "sealed" }, ...log];
-  return [read(ref), ...log];
+  if (loose && !loose.folder) return [read(ref), ...log];
+  // Sealed at the first folder on the way that isn't there, which bubblewrap would otherwise
+  // make, unpinned (`heldFolders`), as it makes the sealed folder.
+  const steps = branch.split("/");
+  const missing = steps
+    .map((_, at) => join(heads, ...steps.slice(0, at + 1)))
+    .find((place) => !look.found(place));
+  return [{ at: missing ?? ref, show: "sealed" }, ...log];
+}
+
+/** `refs/heads`, `logs/refs` and every folder from them down to a branch another worktree has
+ * checked out, each bound onto itself where it is there: a folder a mount is on can't be renamed,
+ * so the job can't move one aside with the branch's held ref or reflog in it and make it again
+ * without them. */
+function heldFolders(common: string, held: string[], look: Look): Mount[] {
+  if (held.length === 0) return [];
+  const heads = join(common, "refs", "heads");
+  const logs = join(common, "logs", "refs");
+  const places = new Set([heads, logs, join(logs, "heads")]);
+  for (const branch of held) {
+    const steps = branch.split("/").slice(0, -1);
+    steps.forEach((_, at) => {
+      for (const top of [heads, join(logs, "heads")])
+        places.add(join(top, ...steps.slice(0, at + 1)));
+    });
+  }
+  return [...places]
+    .filter((place) => {
+      const found = look.found(place);
+      return found?.folder && found.real === place;
+    })
+    .sort()
+    .map((place) => write(place));
 }
 
 /** A file bound read-only onto itself, so it can't be replaced (by a link git outside the box
