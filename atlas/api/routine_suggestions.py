@@ -19,6 +19,7 @@ from atlas.api.contracts.routines import (
     RoutineActionResult,
     RoutineSaveParams,
     RoutineSaveResult,
+    RoutineSuggestionAddParams,
     RoutineSuggestionParams,
     RoutineSuggestionsParams,
     RoutineSuggestionsResult,
@@ -29,6 +30,7 @@ from atlas.api.contracts.routines import (
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.rpc_errors import RpcError
 from atlas.connections.reach import Using
+from atlas.proactive.schedules import clock_zone, next_run
 from atlas.store import routine_suggestions, routines
 from atlas.store.routine_suggestions_calendar import MEETINGS_AHEAD_DAYS
 
@@ -70,9 +72,8 @@ async def list_suggestions(
     connection: RpcConnection, params: RoutineSuggestionsParams
 ) -> RoutineSuggestionsResult:
     await _list_the_week(connection)
-    found = routine_suggestions.suggestions(
-        connection.database, now=connection.accounts.clock().timestamp(), area=params.area
-    )
+    now = connection.accounts.clock().timestamp()
+    found = routine_suggestions.suggestions(connection.database, now=now, area=params.area)
     return RoutineSuggestionsResult(
         suggestions=[
             RoutineSuggestionView(
@@ -96,6 +97,14 @@ async def list_suggestions(
                     if s.figure
                     else None
                 ),
+                instruction=s.template.instruction or None,
+                schedule=s.template.schedule,
+                # When a routine saved now first runs: in the user's zone, as Add saves it.
+                next_at=(
+                    next_run(s.template.schedule, clock_zone(None), now)
+                    if s.template.schedule
+                    else None
+                ),
             )
             for s in found
         ]
@@ -109,12 +118,21 @@ def _template(params: RoutineSuggestionParams) -> routine_suggestions.Template:
     return found
 
 
-async def add(connection: RpcConnection, params: RoutineSuggestionParams) -> RoutineSaveResult:
+async def add(connection: RpcConnection, params: RoutineSuggestionAddParams) -> RoutineSaveResult:
     """The user's Add on the suggestion's card is their ask: the routine is saved, as any routine
-    is, with no further yes. A suggestion standing for a built-in routine switches that one back
-    on instead. Refused when an equivalent routine already exists."""
+    is, with no further yes, in the words and trigger they changed it to in the composer, checked
+    as `routine.save` checks them. A suggestion standing for a built-in routine switches that one
+    back on instead, and takes no changed words. Refused when an equivalent routine already
+    exists."""
     template = _template(params)
     database = connection.database
+    changed = params.model_fields_set & {"name", "instruction", "description", "trigger"}
+    if template.turns_on and changed:
+        raise RpcError(
+            RpcErrorCode.INVALID_PARAMS,
+            "This turns on one of Atlas's own briefs, which has no words to change: set when it"
+            " runs in brief settings.",
+        )
     if routine_suggestions.held(database, template):
         raise RpcError(RpcErrorCode.INVALID_PARAMS, "You already have a routine like this one.")
     if template.turns_on:
@@ -130,14 +148,17 @@ async def add(connection: RpcConnection, params: RoutineSuggestionParams) -> Rou
             )
         )
     assert template.schedule is not None
-    saved = rpc_routines.save_definition(
+    as_suggested = params.instruction is None and params.trigger is None
+    saved = await rpc_routines.save(
         connection,
         RoutineSaveParams(
-            name=template.name,
-            instruction=template.instruction,
-            # What the suggestion's card said it does, said again as a sentence.
-            description=template.what[:1].upper() + template.what[1:] + ".",
-            trigger=ScheduleTrigger(kind="schedule", cron=template.schedule),
+            name=params.name or template.name,
+            instruction=params.instruction or template.instruction,
+            # What the suggestion's card said it does, said again as a sentence, while it still
+            # does that; otherwise one is written from the instruction (`api.routine_descriptions`).
+            description=params.description
+            or (template.what[:1].upper() + template.what[1:] + "." if as_suggested else None),
+            trigger=params.trigger or ScheduleTrigger(kind="schedule", cron=template.schedule),
         ),
     )
     routine_suggestions.added(database, template.id, saved.routine.id)

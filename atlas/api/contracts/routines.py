@@ -619,6 +619,13 @@ class RoutineSuggestionView(BaseModel):
     # What is at stake: the largest open deal with an amount behind the evidence, in its book and
     # currency; null when no deal is behind it (a colleague's one-on-one) or none has an amount.
     figure: FinancialFigure | None = None
+    # The instruction its Add saves, which Change it first opens the composer with; its five-field
+    # cron, run in the user's time zone; and its first run if added now (Unix seconds). All null
+    # for one that `turns_on` a built-in: brief settings hold that one's timing, and its personal
+    # skill its workflow.
+    instruction: str | None = None
+    schedule: str | None = None
+    next_at: float | None = None
 
 
 class RoutineSuggestionsResult(BaseModel):
@@ -629,6 +636,19 @@ class RoutineSuggestionsResult(BaseModel):
 class RoutineSuggestionParams(Keyed):
     model_config = ConfigDict(extra="forbid")
     suggestion_id: str = Field(min_length=1, max_length=64)
+
+
+class RoutineSuggestionAddParams(RoutineSuggestionParams):
+    """A suggestion's Add, with the composer's draft when the user changed it first.
+
+    Each field left out is kept as the suggestion has it; its description only while its
+    instruction and trigger are. Refused for a suggestion that `turns_on` a built-in when any is
+    given."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    instruction: str | None = Field(default=None, min_length=1, max_length=6000)
+    description: str | None = Field(default=None, min_length=1, max_length=600)
+    trigger: RoutineTrigger | None = None
 
 
 class RoutinesChangedPayload(BaseModel):

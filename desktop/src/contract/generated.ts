@@ -7343,6 +7343,9 @@ export interface RoutineSuggestionView {
   turns_on?: string | null;
   subjects?: RoutineSuggestionSubject[];
   figure?: FinancialFigure | null;
+  instruction?: string | null;
+  schedule?: string | null;
+  next_at?: number | null;
 }
 
 export interface RoutineSuggestionsResult {
@@ -7352,6 +7355,16 @@ export interface RoutineSuggestionsResult {
 export interface RoutineSuggestionParams {
   request_key?: string | null;
   suggestion_id: string;
+}
+
+/** A suggestion's Add, with the composer's draft when the user changed it first. */
+export interface RoutineSuggestionAddParams {
+  request_key?: string | null;
+  suggestion_id: string;
+  name?: string | null;
+  instruction?: string | null;
+  description?: string | null;
+  trigger?: RoutineTrigger | null;
 }
 
 /** The user's routines changed (one saved, switched, stuck or fixed, or a run of one started or */
@@ -9371,8 +9384,8 @@ export interface RpcMethods {
   "routine.set": { params: RoutineActionParams; result: RoutineActionResult };
   /** Stop this goal and its derived future work. */
   "routine.stop": { params: RoutineActionParams; result: RoutineActionResult };
-  /** Save a suggestion as the user's routine; their Add is the ask. */
-  "routine.suggestion_add": { params: RoutineSuggestionParams; result: RoutineSaveResult };
+  /** Save a suggestion as the user's routine, in the words they changed it to; their Add is the ask. */
+  "routine.suggestion_add": { params: RoutineSuggestionAddParams; result: RoutineSaveResult };
   /** Hide a suggestion for 30 days. */
   "routine.suggestion_dismiss": { params: RoutineSuggestionParams; result: RoutineActionResult };
   /** Bring back a dismissed suggestion. */

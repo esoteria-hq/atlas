@@ -28,6 +28,7 @@ from atlas.api.contracts.routines import (
     RoutineRunWordsResult,
     RoutineSaveParams,
     RoutineSaveResult,
+    RoutineSuggestionAddParams,
     RoutineSuggestionParams,
     RoutineSuggestionsParams,
     RoutineSuggestionsResult,
@@ -125,9 +126,10 @@ ROUTINE_SUGGESTIONS = MethodContract(
 )
 ROUTINE_SUGGESTION_ADD = MethodContract(
     "routine.suggestion_add",
-    RoutineSuggestionParams,
+    RoutineSuggestionAddParams,
     RoutineSaveResult,
-    "Save a suggestion as the user's routine; their Add is the ask.",
+    "Save a suggestion as the user's routine, in the words they changed it to; their Add is the"
+    " ask.",
 )
 ROUTINE_SUGGESTION_DISMISS = MethodContract(
     "routine.suggestion_dismiss",
