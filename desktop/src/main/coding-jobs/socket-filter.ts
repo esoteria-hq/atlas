@@ -27,6 +27,9 @@ const ARCH = 4;
 const FIRST_ARGUMENT = 16;
 /** x86-64's x32 calls, numbered from here, would reach `socket` by another number. */
 const X32 = 0x40000000;
+/** io_uring's setup, the same number on both processors: a ring opens sockets itself, where no
+ * seccomp filter sees it. Without one, programs (Node's libuv among them) use the usual calls. */
+const IO_URING_SETUP = 425;
 
 /** The classic BPF program bubblewrap's `--seccomp` takes for a computer with processor `arch`
  * (Node's `process.arch`), or null where there is none. A call of any other architecture (a
@@ -36,9 +39,10 @@ export function socketFilter(arch: string): Buffer | null {
   if (!known) return null;
   const program: [number, number, number, number][] = [
     [LOAD_WORD, 0, 0, ARCH],
-    [JUMP_IF_EQUAL, 0, 7, known.audit],
+    [JUMP_IF_EQUAL, 0, 8, known.audit],
     [LOAD_WORD, 0, 0, NUMBER],
-    [JUMP_IF_AT_LEAST, 5, 0, X32],
+    [JUMP_IF_AT_LEAST, 6, 0, X32],
+    [JUMP_IF_EQUAL, 5, 0, IO_URING_SETUP],
     [JUMP_IF_EQUAL, 0, 3, known.socket],
     [LOAD_WORD, 0, 0, FIRST_ARGUMENT],
     [JUMP_IF_EQUAL, 0, 1, AF_UNIX],
