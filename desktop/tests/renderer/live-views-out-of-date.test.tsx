@@ -18,15 +18,12 @@ const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const note = () => screen.queryByRole("status", { name: "Out of date" });
 
 /** Makes every read of `method` fail until the call it returns puts it back. */
-function failing<M extends RpcMethod>(engine: FakeEngine, method: M): () => void {
-  const handlers = engine.handlers as { [K in RpcMethod]: Handler<K> };
-  const good = handlers[method];
-  const refused: Handler<M> = (_params, { refuse }) =>
+function failing(engine: FakeEngine, method: RpcMethod): () => void {
+  const good = engine.handlers[method];
+  const refused: Handler<RpcMethod> = (_params, { refuse }) =>
     refuse({ code: -32603, message: "Temporary read failure." });
-  handlers[method] = refused;
-  return () => {
-    handlers[method] = good;
-  };
+  Object.assign(engine.handlers, { [method]: refused });
+  return () => Object.assign(engine.handlers, { [method]: good });
 }
 
 beforeEach(() => {
