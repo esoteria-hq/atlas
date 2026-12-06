@@ -17,7 +17,7 @@ import { remoteOf } from "../project-folders/find";
 import type { ProjectGit } from "./box";
 import { realLook } from "./linux-box";
 import { quoted } from "./programs";
-import { pushWorkBranch, type Pushed, type Run, type WorkBranch } from "./push";
+import { pushWorkBranch, type Pushed, type Run, type WorkBranch, withoutSignIns } from "./push";
 import { COMPUTER } from "../computer-word";
 
 /** git on the user's project, outside the box: no hook it holds runs, and no file system monitor
@@ -295,7 +295,8 @@ export async function branchNamed(run: Run, folder: string, ref: string): Promis
 /** The host an address names, never the sign-in it may carry; none for a folder. */
 function hostOf(url: string): string | null {
   const found =
-    /^[a-z][a-z0-9+.-]*:\/\/(?:[^@/]*@)?([^/:]+)/i.exec(url) ?? /^(?:[^@/]+@)?([^/:]+):/.exec(url);
+    /^[a-z][a-z0-9+.-]*:\/\/([^/:?#]+)/i.exec(withoutSignIns(url)) ??
+    /^(?:[^@/]+@)?([^/:]+):/.exec(url);
   const host = found?.[1];
   return host && host !== "file" ? host : null;
 }

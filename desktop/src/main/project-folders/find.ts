@@ -154,8 +154,10 @@ async function projectAt(
   const common = await textOf(join(gitFolder, "commondir"));
   const shared = common === null ? gitFolder : await named(gitFolder, common.trim(), ports);
   if (shared === null) return null;
-  const origin = shownFrom(ports.home, originOf(await textOf(join(shared, "config"))));
-  if (origin.kind === "other" && origin.address.length > LONGEST_ADDRESS) return null;
+  const found = shownFrom(ports.home, originOf(await textOf(join(shared, "config"))));
+  // An address past the contract's bound would refuse the whole answer: the project goes without it.
+  const origin: ProjectOrigin =
+    found.kind === "other" && found.address.length > LONGEST_ADDRESS ? { kind: "none" } : found;
   return { name, path, branch: branchOf(await textOf(join(gitFolder, "HEAD"))), origin };
 }
 

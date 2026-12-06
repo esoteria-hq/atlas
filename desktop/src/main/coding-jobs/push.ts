@@ -199,7 +199,11 @@ async function pushFrom(
   return { pr_url: url, not_pushed: null, pushed: at };
 }
 
-/** What git said, without a sign-in an address in it carries (`https://name:token@host`). */
+/** What git said, without the sign-in an address in it carries: all of its host part up to the
+ * last `@` (`https://name:p@ss@host`, the password's own `@` with it), and its query
+ * (`?private_token=…`). */
 export function withoutSignIns(said: string): string {
-  return said.replace(/(\b[a-z][a-z0-9+.-]*:\/\/)[^/@\s]+@/gi, "$1");
+  return said
+    .replace(/(\b[a-z][a-z0-9+.-]*:\/\/)[^/?#\s]*@/gi, "$1")
+    .replace(/(\b[a-z][a-z0-9+.-]*:\/\/[^?#\s]*)\?[^#\s'"]*/gi, "$1");
 }
