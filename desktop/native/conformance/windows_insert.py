@@ -1,17 +1,21 @@
-"""`insert-text` into Windows 11 Notepad, in front, as dictation types there (../contract.md).
+"""`insert-text` into windows in front, as dictation types there (../contract.md).
 
-It opens a file of its own in Notepad, brings that window to the front, types one long line of
-mixed scripts and reads the document back through `app-state`. It takes the front from whoever
-runs it, so it runs only in CI (`CI` set), as `paste` does. Notepad already open means windows
-this must not close, so the check says so and skips. Notepad reopens the tabs it held when it
-last closed, so the case touches only a window titled with its own file, saves and closes that
-tab before it quits Notepad, and never edits another tab.
+It types one long line of mixed scripts into the fields of windows-insert-fixture.py and of a
+Notepad file of its own, and reads each back. The fixture's rich edit is slow to take the change,
+and the line must still go in once with `ok`, since any other answer makes the app paste it again;
+its numbers-only box must take only the digits, as typing gives. Notepad's document is read back
+through `app-state`. It takes the front from whoever runs it, so it runs only in CI (`CI` set), as
+`paste` does. Notepad already open means windows this must not close, so the Notepad check says so
+and skips. Notepad reopens the tabs it held when it last closed, so the case touches only a window
+titled with its own file, saves and closes that tab before it quits Notepad, and never edits
+another tab.
 """
 
 from __future__ import annotations
 
 import contextlib
 import ctypes
+import json
 import os
 import signal
 import subprocess
@@ -19,24 +23,27 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from typing import Any
+from typing import IO, Any, cast
 
 from mac_app_driving import Report, find
 from windows_app_launch import NOTEPAD
 
 LINE = "The quick brown fox jumps over 13 lazy dogs — Ünïcødé 東京 🙂"
+FIXTURE = Path(__file__).resolve().parent / "windows-insert-fixture.py"
 OPENS_SECONDS = 60.0
 FRONT_SECONDS = 10.0
 SETTLE_SECONDS = 5.0
 CONTROL, SHIFT = 0x11, 0x10
+WM_CLOSE, WM_GETTEXT, WM_GETTEXTLENGTH, WM_APP = 0x0010, 0x000D, 0x000E, 0x8000
 
 
 def checks(session: Any, report: Report) -> None:
-    """Types LINE into a Notepad of its own and reads it back."""
-    name = "insert-text types a long mixed line into Notepad exactly"
+    """Types LINE into the fixture's fields and a Notepad of its own and reads each back."""
     if not os.environ.get("CI"):
-        report.skip(name, "it takes the front, so it runs only in CI (CI set)")
+        report.skip("insert-text", "it takes the front, so it runs only in CI (CI set)")
         return
+    into_fixture(session, report)
+    name = "insert-text types a long mixed line into Notepad exactly"
     if notepad_pid(session) is not None:
         report.skip(name, "Notepad is already open")
         return
@@ -70,10 +77,80 @@ def typed_into(session: Any, report: Report, pid: int, title: str, name: str) ->
     if not report.check("the case's file starts empty", before == "", {"value": before}):
         return
     typed = session.ask({"cmd": "insert-text", "text": LINE})
-    value = settled(lambda: page_value(session, pid, title))
+    value = settled(lambda: page_value(session, pid, title), LINE)
     # Escaped, as a Windows console's code page can't print every character of LINE.
     if not report.check(name, typed == {"ok": True} and value == LINE, {"reply": typed}):
         print(f"      read back: {ascii(value)}")
+
+
+def into_fixture(session: Any, report: Report) -> None:
+    assert sys.platform == "win32"
+    user = ctypes.WinDLL("user32")
+    fixture = subprocess.Popen([sys.executable, str(FIXTURE)], stdout=subprocess.PIPE, text=True)
+    handles: dict[str, int] = json.loads(cast(IO[str], fixture.stdout).readline() or "{}")
+    cases = [
+        (
+            0,
+            "slow",
+            LINE,
+            "insert-text into a field slow to take the change answers ok, the line in once",
+        ),
+        (
+            1,
+            "numbers",
+            "13",
+            "insert-text into a numbers-only box gives it only the digits, as typing does",
+        ),
+    ]
+    try:
+        if not report.check("the insert fixture opens", "window" in handles, handles):
+            return
+        window = handles["window"]
+        for index, field, wanted, name in cases:
+            if not report.check(
+                f"the insert fixture comes to the front ({field})", to_front(window)
+            ):
+                return
+            user.SendMessageW(ctypes.c_void_p(window), WM_APP, index, 0)
+            typed = session.ask({"cmd": "insert-text", "text": LINE})
+            value = settled(lambda field=field: text_of(handles[field]), wanted)
+            report.check(
+                name,
+                typed == {"ok": True} and value == wanted,
+                {"reply": typed, "value": ascii(value)},
+            )
+    finally:
+        if "window" in handles:
+            user.PostMessageW(ctypes.c_void_p(handles["window"]), WM_CLOSE, 0, 0)
+        try:
+            fixture.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            fixture.kill()
+
+
+def text_of(control: int) -> str | None:
+    assert sys.platform == "win32"
+    user = ctypes.WinDLL("user32")
+    user.SendMessageTimeoutW.argtypes = [
+        ctypes.c_void_p,
+        ctypes.c_uint,
+        ctypes.c_size_t,
+        ctypes.c_void_p,
+        ctypes.c_uint,
+        ctypes.c_uint,
+        ctypes.POINTER(ctypes.c_size_t),
+    ]
+    length = ctypes.c_size_t()
+    if not user.SendMessageTimeoutW(
+        control, WM_GETTEXTLENGTH, 0, None, 0, 5000, ctypes.byref(length)
+    ):
+        return None
+    text = ctypes.create_unicode_buffer(length.value + 2)
+    if not user.SendMessageTimeoutW(
+        control, WM_GETTEXT, length.value + 2, ctypes.addressof(text), 0, 5000, ctypes.byref(length)
+    ):
+        return None
+    return text.value
 
 
 def notepad_pid(session: Any) -> int | None:
@@ -118,20 +195,23 @@ def opened(session: Any, title: str) -> int | None:
 
 
 def bring_forward(session: Any, pid: int, title: str) -> bool:
+    state = ours(session, pid, title)
+    return state is not None and to_front(state["window"]["id"])
+
+
+def to_front(window: int) -> bool:
     """Windows lets the process that sent the last input event take the foreground: a Shift press
     and release is that event."""
     assert sys.platform == "win32"
     user = ctypes.WinDLL("user32")
+    user.GetForegroundWindow.restype = ctypes.c_void_p
     deadline = time.monotonic() + FRONT_SECONDS
     while time.monotonic() < deadline:
-        state = ours(session, pid, title)
-        if state is None:
-            return False
-        if in_front(state):
+        if user.GetForegroundWindow() == window:
             return True
         user.keybd_event(SHIFT, 0, 0, 0)
         user.keybd_event(SHIFT, 0, 2, 0)
-        user.SetForegroundWindow(ctypes.c_void_p(state["window"]["id"]))
+        user.SetForegroundWindow(ctypes.c_void_p(window))
         time.sleep(0.5)
     return False
 
@@ -166,11 +246,11 @@ def close_tab(session: Any, pid: int, title: str) -> None:
         time.sleep(1.0)
 
 
-def settled(read: Any) -> Any:
-    """The value once it is LINE, else once it has stopped changing for a second."""
+def settled(read: Any, wanted: str) -> Any:
+    """The value once it is `wanted`, else once it has stopped changing for a second."""
     deadline = time.monotonic() + SETTLE_SECONDS
     last, since = read(), time.monotonic()
-    while time.monotonic() < deadline and last != LINE:
+    while time.monotonic() < deadline and last != wanted:
         time.sleep(0.2)
         now = read()
         if now != last:
