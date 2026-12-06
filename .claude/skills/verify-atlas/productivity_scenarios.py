@@ -7,6 +7,7 @@ the engine's `Fixture` and the posted body; a new scenario is a new entry."""
 import base64
 import hashlib
 import json
+import re
 import time
 import uuid
 from collections.abc import Callable
@@ -37,7 +38,7 @@ from atlas.store import approvals, forget_everything, published_files, sessions
 from atlas.store.db import connect
 from atlas.store.forgetting import Forgetting, Phase, Step
 from tests.fakes.fake_google import FakeGoogle
-from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, prompt_sent
+from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation, prompt_sent
 from tests.fakes.google_calendar import Event
 from tests.fakes.google_data import DriveFile, Mail
 from tests.fakes.office_pages import pdf_of
@@ -567,6 +568,39 @@ def _chat_reply(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
     return {"answers": asked}
 
 
+def _chat_reads_files(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
+    """The next run whose conversation holds `asked` reads each of the `files` files its message
+    sent with `ReadMessageFile`, then says what each read returned, word for word (a recording's
+    transcript, or why Atlas can't hear it): `{"asked": "What do these say?", "files": 2}`."""
+    asked, files = str(given["asked"]), int(given["files"])
+
+    def asking(body: dict[str, Any]) -> bool:
+        return not is_side_call(body) and asked in json.dumps(body.get("input"))
+
+    def read(index: int) -> Callable[[dict[str, Any]], dict[str, Any]]:
+        return lambda body: {"file_id": _sent_files(body)[index]}
+
+    def said(body: dict[str, Any]) -> dict[str, Any]:
+        reads = [
+            json.loads(item["output"])
+            for item in conversation(body)
+            if item.get("type") == "function_call_output"
+        ]
+        words = [str(read.get("text") or read.get("error") or read) for read in reads]
+        return {"content": "\n\n".join(words), "end_turn": True}
+
+    fixture.model.reply(
+        *(ToolCall("ReadMessageFile", read(index)) for index in range(files)), when=asking
+    )
+    fixture.model.reply(ToolCall("SendToUser", said), when=asking)
+    return {"reads": asked}
+
+
+def _sent_files(body: dict[str, Any]) -> list[str]:
+    """The ids of the files the conversation's messages sent, first sent first."""
+    return list(dict.fromkeys(re.findall(r"mf_[0-9a-f]{32}", json.dumps(body.get("input")))))
+
+
 def _chat_question(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
     """The next run whose conversation holds `asked` says `text`, then asks `question` (Yes or
     Change something first), which ends its turn waiting on the user's answer:
@@ -603,6 +637,9 @@ SCENARIOS: dict[str, Scenario] = {
     "reviews-fail": _reviews_fail,
     # The next chat run that holds the words answers with the text: `{"asked": …, "text": …}`.
     "chat-reply": _chat_reply,
+    # The next chat run that holds the words reads its files and says what each read returned:
+    # `{"asked": …, "files": 2}`.
+    "chat-reads-files": _chat_reads_files,
     # The next chat run that holds the words says the text and asks the question, waiting on the
     # user: `{"asked": …, "text": …, "question": …}`.
     "chat-question": _chat_question,
