@@ -1,9 +1,18 @@
 """Seed a verify-atlas run with what Operations' `Still open` and Marketing's `Going out` draw:
 Atlas's open items, four started in a chat the user opened from Operations' page, one from Sales'
 and one from no page, each with whose move it is, when it was opened, a deadline or none and a
-Next check; and a Buffer post waiting on the user's yes, drafted in a chat Atlas started itself
-through the user's Buffer connection (a hosted app, which names no connection that exists:
-approving it fails with the engine's own reason and posts nothing).
+Next check; and five Marketing cards waiting on the user's yes. Four publish or send: an email
+to a trade editor, two Buffer posts through the user's Buffer connection (a hosted app, so the
+posts are Marketing's by their app) and a Slack message to #launch. The fifth, the oldest, is a
+CRM change that does neither. Needs you shows a page's first two cards (the newest, with no money
+on any), so Marketing's `Going out` lists the second Buffer post and the Slack message and leaves
+the CRM change out.
+
+Each card is drafted in a piece of Atlas's own work of its own, as seed-world.py's are: a chat's
+cards are decided in that chat and never reach Needs you, and two cards of one kind in one work
+would join one group. The email, the Slack message and the CRM change are Marketing's because
+their work was started from Marketing's page. Every card names a connection that doesn't exist:
+approving one fails with the engine's own reason and sends nothing.
 
 Usage, from the repo root, in the run's container:
 
@@ -31,6 +40,10 @@ if not _HOME or Path(_HOME).expanduser().resolve() == (Path.home() / ".atlas").r
 
 DAY = 86_400.0
 now = time.time()
+ACCOUNT = "dana@northwind.io"
+NOWHERE = "seeded-connection"
+
+type Json = dict[str, Any]
 
 # (the page the chat was started from, heading, whose move, people, days open, days to deadline)
 ITEMS: list[tuple[WorkArea | None, str, str, list[str], float, float | None]] = [
@@ -66,6 +79,20 @@ def a_chat(database: Any, area: WorkArea | None, source: Any = "chat") -> tasks.
     return task
 
 
+def buffer_post(connection: str, text: str) -> Json:
+    """A post through the Buffer connection `connection`, as Atlas's RunAppAction asks for it."""
+    return {
+        "tool": "RunAppAction",
+        "arguments": {
+            "app": "custom_mcp",
+            "connection": connection,
+            "action": "create_post",
+            "arguments": {"text": text},
+        },
+        "context": None,
+    }
+
+
 with closing(db.connect()) as database:
     made: list[str] = []
     chats: dict[WorkArea | None, tasks.Task] = {}
@@ -97,25 +124,98 @@ with closing(db.connect()) as database:
         now=now - DAY,
         preset_id="buffer",
     )
-    post = approvals.create_card(
-        database,
-        session_id=a_chat(database, None, source="job").session_id,
-        tool_call_id=f"seeded-buffer-{uuid.uuid4().hex[:6]}",
-        connection_id=buffer.id,
-        account="Buffer",
-        kind="tool.action",
-        payload={
-            "tool": "RunAppAction",
-            "arguments": {
-                "app": "custom_mcp",
-                "connection": buffer.id,
-                "action": "create_post",
-                "arguments": {"text": "The winter launch is live: one banner in every size."},
+    # (the page its work was started from, kind, connection, account, summary, payload, minutes
+    # ago), newest first.
+    marketing: list[tuple[WorkArea | None, approvals.CardKind, str, str, str, Json, int]] = [
+        (
+            "marketing",
+            "email.send",
+            NOWHERE,
+            ACCOUNT,
+            "Email to editor@saasweekly.example: Northwind's winter launch",
+            {
+                "to": ["editor@saasweekly.example"],
+                "cc": [],
+                "bcc": [],
+                "subject": "Northwind's winter launch",
+                "body": "Hi,\n\nOur winter launch is out today; the press kit is attached.\n\nDana",
+                "attachments": [],
             },
-            "context": None,
-        },
-        summary="Post to Buffer: the winter launch is live",
-        now=now - 3600,
-    )
-    made.append(post.id)
+            30,
+        ),
+        (
+            None,
+            "tool.action",
+            buffer.id,
+            "Buffer",
+            "Post to Buffer: the winter launch is live",
+            buffer_post(buffer.id, "The winter launch is live: one banner in every size."),
+            60,
+        ),
+        (
+            None,
+            "tool.action",
+            buffer.id,
+            "Buffer",
+            "Post to Buffer: webinar sign-ups are open",
+            buffer_post(buffer.id, "Sign-ups are open for Thursday's launch webinar."),
+            90,
+        ),
+        (
+            "marketing",
+            "slack.send",
+            NOWHERE,
+            ACCOUNT,
+            "Slack to #launch: banners are live",
+            {
+                "workspace": "Northwind",
+                "workspace_address": "northwind.slack.com",
+                "destination": {
+                    "channel_id": "C0LAUNCH",
+                    "label": "#launch",
+                    "kind": "channel",
+                    "shared": False,
+                    "members": 9,
+                },
+                "thread": None,
+                "text": "The winter launch banners are live on every channel.",
+                "people": {},
+                "channels": {},
+                "files": [],
+            },
+            120,
+        ),
+        (
+            "marketing",
+            "crm.change",
+            NOWHERE,
+            ACCOUNT,
+            "Change Wingtip webinar in HubSpot: stage to Qualified",
+            {
+                "crm": "HubSpot",
+                "subject": "deal",
+                "word": "deal",
+                "crm_id": "18273699",
+                "name": "Wingtip webinar",
+                "old": {"stage": "New"},
+                "stage": "Qualified",
+                "note": "Rosa signed up for Thursday's webinar.",
+                "stages": ["New", "Qualified", "Closed won"],
+            },
+            150,
+        ),
+    ]
+    for area, kind, connection, account, summary, payload, ago in marketing:
+        card = approvals.create_card(
+            database,
+            session_id=a_chat(database, area, source="job").session_id,
+            tool_call_id=f"seeded-marketing-{uuid.uuid4().hex[:6]}",
+            connection_id=connection,
+            account=account,
+            kind=kind,
+            payload=payload,
+            summary=summary,
+            now=now - ago * 60,
+        )
+        made.append(card.id)
 print("\n".join(made))
