@@ -22,6 +22,7 @@ internal sealed class Fixture : Form
     private const uint FirstVisibleLine = 0x00CE;
     private readonly Label label = new() { Text = "Pressed 0", Bounds = new Rectangle(460, 22, 160, 20) };
     private int presses;
+    private bool pressDelayed;
     private string request = "startup";
 
     public Fixture()
@@ -89,6 +90,18 @@ internal sealed class Fixture : Form
         }) { IsBackground = true }.Start();
     }
 
+    // The first press answers late: the helper must wait for a slow app, not call it unconfirmed.
+    protected override void WndProc(ref Message message)
+    {
+        if (message.Msg == 0x0111 && !pressDelayed && ((long)message.WParam >> 16 & 0xFFFF) == 0
+            && message.LParam != IntPtr.Zero)
+        {
+            pressDelayed = true;
+            Thread.Sleep(1200);
+        }
+        base.WndProc(ref message);
+    }
+
     protected override void OnActivated(EventArgs e)
     {
         Console.WriteLine($"activated {Volatile.Read(ref request)}");
@@ -107,10 +120,12 @@ internal sealed class Fixture : Form
 }
 
 // The first native insertion completes after the helper's send timeout: confirmation must read
-// the original effect, never send the insertion again.
+// the original effect, never send the insertion again. The first replacement keeps the readback
+// waiting longer still: the helper must wait for a slow app's answer, not call it unconfirmed.
 internal sealed class DelayedEdit : TextBox
 {
     private bool delayed;
+    private bool replaceDelayed;
 
     protected override void WndProc(ref Message message)
     {
@@ -118,6 +133,11 @@ internal sealed class DelayedEdit : TextBox
         {
             delayed = true;
             Thread.Sleep(650);
+        }
+        if (message.Msg == 0x000C && !replaceDelayed && Marshal.PtrToStringUni(message.LParam) is { Length: > 0 })
+        {
+            replaceDelayed = true;
+            Thread.Sleep(1200);
         }
         base.WndProc(ref message);
     }
