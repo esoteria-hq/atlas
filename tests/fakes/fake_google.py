@@ -42,15 +42,15 @@ message changes (`tests.fakes.google_drafts`); `fake.reword_draft` is the user r
 Gmail.
 
 Calendar keeps each account's events (`fake.calendar(address).add(Event(...))`), lists them as
-Google does (by window or since a sync token; `tests.fakes.google_calendar`), answers free/busy
-from them, and from `fake.busy(email, [(start, end)])` for other people; every change the engine
-makes is recorded with whether guests were told (`fake.calendar(address).changes`), with
+Google does (by window or since a sync token; `tests.fakes.google_calendar`), answers free/busy from
+them, and from `fake.busy(email, [(start, end)])` for other people; every change the engine makes is
+recorded with whether guests were told (`fake.calendar(address).changes`), with
 `fake.calendar(address).refuse_inserts` set every new event is refused with that status, with
-`fake.calendar_hold` set each new event waits there until the test releases it, with
-`fake.lose_event_response` set each change (a new event, an update, a cancel, an answer) is made
-but its answer is lost, with `fake.drop_event_changes` set each times out before Calendar made it,
-with `fake.calendar(address).refuse_reads` set every read of one event is refused with that
-status, and `fake.calendar_reads(address)` is every listing of the account's events.
+`fake.calendar_hold` (`calendar_list_hold`) set each new event (listing) waits there until the test
+releases it, with `fake.lose_event_response` set each change (a new event, an update, a cancel, an
+answer) is made but its answer is lost, with `fake.drop_event_changes` set each times out before
+Calendar made it, with `fake.calendar(address).refuse_reads` set every read of one event is refused
+with that status, and `fake.calendar_reads(address)` is every listing of the account's events.
 
 Drive keeps each account's files (`fake.drive(address).add(DriveFile(...))`): Google Docs, Sheets
 and Slides export as text, PDF and the Office file (`tests.fakes.google_editors`), Sheets answer
@@ -182,8 +182,9 @@ class FakeGoogle(httpx.AsyncBaseTransport):
         self.refresh_hold: Hold | None = None
         self._refresh_failure: int | None = None
         self.send_hold: Hold | None = None
-        # Set, each event the calendar is asked to make waits there until the test releases it.
+        # Set, each event made (each listing of events) waits there until the test releases it.
         self.calendar_hold: Hold | None = None
+        self.calendar_list_hold: Hold | None = None
         # Set, each folder Drive is asked to make waits there until the test releases it.
         self.folder_hold: Hold | None = None
         self.lose_send_response = False
@@ -429,6 +430,8 @@ class FakeGoogle(httpx.AsyncBaseTransport):
             case (method, "www.googleapis.com", path) if path.startswith(_CALENDAR):
                 if method == "POST" and self.calendar_hold is not None:
                     await self.calendar_hold.reach()
+                if method == "GET" and path.endswith("/events") and self.calendar_list_hold:
+                    await self.calendar_list_hold.reach()
                 if method != "GET" and self.drop_event_changes:
                     raise httpx.ReadTimeout("Calendar never took the change", request=request)
                 answered = self._calendar(request, recorded, method, path.removeprefix(_CALENDAR))

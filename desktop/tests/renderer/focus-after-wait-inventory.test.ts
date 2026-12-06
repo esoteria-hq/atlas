@@ -145,7 +145,7 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
     PRESS,
   ],
   ["app/person/PersonPage.tsx", "const fix = () => askField.current?.focus();", PRESS],
-  ["app/routines/RoutineSheets.tsx", "here.focus();", RULE],
+  ["app/routines/SuggestedRows.tsx", "else addKey.current?.focus();", PRESS],
   ["app/session/Composer.tsx", "focus: () => field.current?.focus(),", PRESS],
   ["app/session/Composer.tsx", "field.current?.focus();", PRESS],
   ["app/session/Composer.tsx", "box.focus({ preventScroll: true });", RULE],

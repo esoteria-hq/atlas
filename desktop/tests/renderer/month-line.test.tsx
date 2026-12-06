@@ -225,10 +225,12 @@ describe("routines' worth", () => {
         (_, node) =>
           node?.tagName === "P" &&
           node.textContent ===
-            "This month routines put Grow: $40,000, Save: $6,400, and Grow: €12,000 in play.",
+            "4 of your routines running · this month they put Grow: $40,000, Save: $6,400, and Grow: €12,000 in play",
       ),
     ).toBeInTheDocument();
-    const row = (name: string) => screen.getByRole("button", { name }).closest("li") as HTMLElement;
+    const yours = screen.getByRole("region", { name: "Your routines" });
+    const row = (name: string) =>
+      within(yours).getByRole("button", { name }).closest("li") as HTMLElement;
     const pilot = row("Pilot follow-ups");
     expect(pilot).toHaveTextContent("$40,000");
     expect(within(pilot).getByTitle("Acme pilot")).toHaveTextContent("$40,000");

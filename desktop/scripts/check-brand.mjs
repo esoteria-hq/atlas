@@ -148,6 +148,9 @@ const MEANING = {
     // An open item waiting on the user's move on Operations' Still open: its `You` pill, red in
     // the developer's approved Work design.
     ["renderer/app/work/board/OpenTable.tsx", 2],
+    // A routine stuck on a run that did not go: its `Stuck` tag on Routines, red in the
+    // developer's approved Routines design.
+    ["renderer/app/routines/RoutineRows.tsx", 2],
     // Disconnect, the key that stops Atlas reading an app (red in the developer's design): the
     // `.btn-sever` rule alone, its words, edge, hover wash and focus ring.
     ["renderer/components/ui/paper.css", 6],

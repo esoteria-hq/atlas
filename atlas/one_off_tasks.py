@@ -44,6 +44,9 @@ type OneOffKind = Literal[
     "starters",
     # A sign-in by code, asked about at the vendor until the user enters it (`api.sign_ins`).
     "device_sign_in",
+    # The calendar's coming days listed for Routines, going on after a read stops waiting
+    # (`api.calendar_ahead`).
+    "calendar_ahead",
 ]
 
 # The kinds Forget everything leaves going: each carries on what the user decided or asked for, or

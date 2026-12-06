@@ -29,16 +29,22 @@ from atlas import config, paths
 from atlas.api import app as engine_app
 from atlas.api.background_loops import NotStopped
 from atlas.document_models import DocumentSpec, Generated, Verification
+from atlas.harness import routine_reading
 from atlas.integrations import document_runtime
 from atlas.store import approvals, forget_everything, published_files, sessions
 from atlas.store.db import connect
 from atlas.store.forgetting import Forgetting, Phase, Step
 from tests.fakes.fake_google import FakeGoogle
-from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
+from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, prompt_sent
 from tests.fakes.google_calendar import Event
 from tests.fakes.google_data import Mail
 from tests.fakes.office_pages import pdf_of
-from tests.fakes.side_calls import is_app_act_call, is_side_call, is_title_call
+from tests.fakes.side_calls import (
+    is_app_act_call,
+    is_side_call,
+    is_title_call,
+    routine_reading_reply,
+)
 
 
 class Scripted(Protocol):
@@ -97,6 +103,18 @@ def _figure_said(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
     }
     fixture.model.reply(json.dumps(reading), when=is_app_act_call)
     return {"queued": f"the next card words read as a figure of {given['amount']}"}
+
+
+def _routine_read(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
+    """The next routine sentence New routine sends reads as `given`'s fields (`name`, `task`,
+    `description`, `schedule`, `schedule_said`), as the model's reading of it would: the reading
+    is scripted, what the composer and the engine do with it is not."""
+    read = ("name", "task", "description", "schedule", "schedule_said")
+    fixture.model.reply(
+        routine_reading_reply(**{field: given[field] for field in read if field in given}),
+        when=lambda body: prompt_sent(body).startswith(routine_reading.INSTRUCTIONS),
+    )
+    return {"queued": f"the next routine sentence read as {given.get('schedule_said')}"}
 
 
 def _edit_waiting_email(_fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
@@ -551,6 +569,8 @@ SCENARIOS: dict[str, Scenario] = {
     "clock": _clock,
     # The next words said over a lit card read as the user's figure: `{"amount": 30000}`.
     "figure-said": _figure_said,
+    # The next routine sentence read as these fields: `{"name": …, "task": …, "schedule": …}`.
+    "routine-read": _routine_read,
     # The next chat run that holds the words answers with the text: `{"asked": …, "text": …}`.
     "chat-reply": _chat_reply,
     # The next chat run that holds the words says the text and asks the question, waiting on the

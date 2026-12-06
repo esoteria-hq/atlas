@@ -9,6 +9,7 @@ import {
   type RoutineEnd,
   type RoutineRunResult,
   type RoutineSuggestionView,
+  type RoutineTemplateView,
   type RoutineView,
   type TaskTodoItemView,
   type TaskView,
@@ -65,6 +66,8 @@ export class FakeTaskEngine {
   /** The routines Atlas suggests, in order; a dismissed one leaves until restored. */
   suggestions: RoutineSuggestionView[] = [];
   private readonly dismissed = new Map<string, RoutineSuggestionView>();
+  /** The routines to start from, in order. */
+  templates: RoutineTemplateView[] = [];
   readonly tasks = new Map<string, TaskView>();
   readonly todoItems = new Map<string, TaskTodoItemView[]>();
 
@@ -124,9 +127,11 @@ export class FakeTaskEngine {
     | "routine.delete"
     | "routine.restore"
     | "routine.suggestions"
+    | "routine.upcoming"
     | "routine.suggestion_add"
     | "routine.suggestion_dismiss"
     | "routine.suggestion_restore"
+    | "routine.templates"
     | "task.list"
     | "task.todos"
     | "task.continue"
@@ -261,6 +266,7 @@ export class FakeTaskEngine {
       answer({ accepted: this.routines.delete(routine_id) }),
     "routine.restore": (_params, { answer }) => answer({ accepted: false }),
     "routine.suggestions": (_params, { answer }) => answer({ suggestions: this.suggestions }),
+    "routine.upcoming": (_params, { answer }) => answer({ timezone: "UTC", days: [] }),
     "routine.suggestion_add": ({ suggestion_id }, { answer, refuse }) => {
       const offer = this.suggestions.find((s) => s.id === suggestion_id);
       if (!offer) return refuse({ code: RPC_ERROR_CODES.INVALID_PARAMS, message: "Not suggested" });
@@ -292,6 +298,7 @@ export class FakeTaskEngine {
       this.dismissed.delete(suggestion_id);
       answer({ accepted: true });
     },
+    "routine.templates": (_params, { answer }) => answer({ templates: this.templates }),
     "task.list": ({ session_id, latest, hand_overs, task_id }, { answer }) =>
       answer({
         tasks: listTasks(this.tasks, {

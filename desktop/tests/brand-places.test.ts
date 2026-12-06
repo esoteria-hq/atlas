@@ -26,7 +26,6 @@ const PLACES: Record<string, { Orb?: string[]; Knot?: string[]; Lockup?: string[
   "app/make/sites/SiteView.tsx": { Orb: ["24"] },
   "components/page.tsx": { Orb: ["24"] },
   "app/page-ask/PageAnswers.tsx": { Orb: ["30"] },
-  "app/routines/RoutineCards.tsx": { Orb: ["30"] },
   "components/ask-frame.tsx": { Orb: ["30"] },
 };
 

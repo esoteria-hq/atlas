@@ -96,6 +96,8 @@ READS = frozenset(
         "routine.read",
         "routine.run_words",
         "routine.suggestions",
+        "routine.templates",
+        "routine.upcoming",
         "saved_login.list",
         "screen.endings",
         "screen.open",
