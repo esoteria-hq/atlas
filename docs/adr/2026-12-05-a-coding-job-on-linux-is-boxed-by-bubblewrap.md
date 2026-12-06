@@ -21,11 +21,15 @@ rules do. The Linux box is shaped around that.
   - the user's tools read-only: every folder of the job's PATH that is in the home folder, and the
     language managers' folders when there (`~/.nvm`, `~/.pyenv`, `~/.rustup`, `~/.cargo/bin`,
     `~/go/bin`, `~/.bun/bin`, `~/.deno`, `~/.volta`, `~/.asdf`, `~/.local/share/mise`,
-    `~/.sdkman`, `~/miniconda3`, `~/anaconda3`, `~/.nix-profile`). Each exact folder, never the one
-    it is in: `~/.local` holds the desktop's keyrings. A PATH folder that is a link is bound both
-    where it leads and where the PATH names it;
+    `~/.sdkman`, `~/miniconda3`, `~/anaconda3`, `~/.nix-profile`, and pnpm's global folder
+    `~/.local/share/pnpm`). Each exact folder, never the one it is in: `~/.local` holds the
+    desktop's keyrings. A PATH folder that is a link is bound both where it leads and where the PATH
+    names it. pnpm's global folder was writable as a cache until a review on 6 Dec 2026: it holds
+    the global programs on the user's PATH and the pnpm versions pnpm runs for a project that names
+    one (`.tools`), so a job could plant a program the user runs outside the box. A project naming a
+    pnpm version the user hasn't installed now fails to install it in the box;
   - the build tools' caches writable when there (`~/.cache`, `~/.npm`, `~/.bun/install/cache`,
-    `~/.yarn/berry/cache`, `~/.local/share/pnpm`, `~/.cargo/registry`, `~/.cargo/git`,
+    `~/.yarn/berry/cache`, pnpm's store `~/.local/share/pnpm/store`, `~/.cargo/registry`, `~/.cargo/git`,
     `~/go/pkg/mod`, `~/.gradle/caches`, `~/.m2/repository`);
   - the user's own coding agent's state writable, for that agent alone: Claude Code's `~/.claude`,
     `~/.local/state/claude`, `~/.local/share/claude` and `~/.claude.json*`, Codex's `~/.codex`.

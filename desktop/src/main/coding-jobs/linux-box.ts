@@ -94,6 +94,9 @@ const MANAGERS = [
   ".volta",
   ".asdf",
   ".local/share/mise",
+  // pnpm's global programs, which are on the user's PATH, and the pnpm versions it runs for a
+  // project that names one.
+  ".local/share/pnpm",
   ".sdkman",
   "miniconda3",
   "anaconda3",
@@ -106,7 +109,7 @@ const CACHES = [
   ".npm",
   ".bun/install/cache",
   ".yarn/berry/cache",
-  ".local/share/pnpm",
+  ".local/share/pnpm/store",
   ".cargo/registry",
   ".cargo/git",
   "go/pkg/mod",
