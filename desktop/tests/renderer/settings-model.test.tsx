@@ -5,13 +5,24 @@
 // one; Remove key back to Atlas's AI; and the user's Claude subscription for their chats, checked
 // signed in first, what's missing said plainly, a token from `claude setup-token` taken on a
 // server and never shown again, and switching back to a key; and their ChatGPT subscription the
-// same way through Codex, choosing one leaving the other; and the user's own model server, by its
+// same way through Codex, choosing one leaving the other; each named by the account its program is
+// signed in to, and Use a different account signing the program in to another for Atlas alone,
+// on this computer only; and the user's own model server, by its
 // address and model with a key only if it asks for one, checked before it is kept, what Atlas can't
 // do on it said beside it. The model choice is settings-model-choice.test.tsx's.
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
-import { CLAUDE_KEY, ELSEWHERE, offered, openModel, saves, typeModel } from "./settings-model-page";
+import { FakeSelfHosting } from "./fake-self-hosting";
+import {
+  CLAUDE_KEY,
+  ELSEWHERE,
+  offered,
+  openModel,
+  saves,
+  typeModel,
+  uses,
+} from "./settings-model-page";
 
 const DEEPSEEK_KEY = "sk-deepseek-the-users-own-key";
 const GEMINI_KEY = "AIzaSy-the-users-own-gemini-key";
@@ -279,15 +290,18 @@ describe("Settings › Model", () => {
   });
 
   it("runs the chats on the user's Claude subscription once Claude Code is signed in", async () => {
-    const { user, section } = await openModel();
+    const { user, section, engine } = await openModel();
     const form = within(await section.findByRole("form", { name: "Your Claude subscription" }));
 
     await user.click(form.getByRole("button", { name: "Use it" }));
 
     expect(await section.findByText("Your Claude subscription")).toBeInTheDocument();
     expect(
-      section.getByText(/Your chats and Atlas's work run on your Claude plan/),
+      await section.findByText(
+        /Your chats and Atlas's work run on Claude Max 20x on dana@example\.com, through Claude Code on this Mac\./,
+      ),
     ).toBeInTheDocument();
+    expect(uses(engine)).toEqual([{ name: "claude", sign_in: "program" }]);
     expect(
       section.getByText(/Only looking at pictures, coding jobs and reruns still need an AI key/),
     ).toBeInTheDocument();
@@ -315,6 +329,11 @@ describe("Settings › Model", () => {
     const { user, section } = await openModel(engine);
     const form = within(await section.findByRole("form", { name: "Your Claude subscription" }));
 
+    expect(
+      form.getByText(
+        "Atlas runs on your Claude Pro or Max plan, through Claude Code on this Mac. No key needed.",
+      ),
+    ).toBeVisible();
     await user.click(form.getByRole("button", { name: "Use it" }));
 
     expect(await form.findByRole("alert")).toHaveTextContent(
@@ -369,18 +388,18 @@ describe("Settings › Model", () => {
     const chatgpt = within(section.getByRole("form", { name: "Your ChatGPT subscription" }));
 
     expect(
-      claude.getByText(
-        "Atlas runs on your Claude Pro or Max plan, through Claude Code on this Mac. No key needed.",
+      await claude.findByText(
+        "Claude Max 20x on dana@example.com, the account Claude Code on this Mac is signed in to. No key needed.",
       ),
     ).toBeVisible();
     expect(
       chatgpt.getByText(
-        "Atlas runs on your ChatGPT plan, through Codex on this Mac. No key needed.",
+        "ChatGPT Plus on dana@example.com, the account Codex on this Mac is signed in to. No key needed.",
       ),
     ).toBeVisible();
     await user.click(claude.getByRole("button", { name: "Use it" }));
     expect(
-      await section.findByText(/run on your Claude plan through Claude Code on this Mac\./),
+      await section.findByText(/through Claude Code on this Mac\. Only looking at pictures/),
     ).toBeInTheDocument();
   });
 
@@ -395,7 +414,7 @@ describe("Settings › Model", () => {
 
     expect(
       await claude.findByText(
-        `Atlas runs on your Claude Pro or Max plan, through Claude Code on ${computer}. No key needed.`,
+        `Claude Max 20x on dana@example.com, the account Claude Code on ${computer} is signed in to. No key needed.`,
       ),
     ).toBeVisible();
     await user.selectOptions(own.getByRole("combobox", { name: "Provider" }), "My own model");
@@ -406,6 +425,91 @@ describe("Settings › Model", () => {
     ).toBeVisible();
   });
 
+  it("Use a different account signs Claude Code in for Atlas alone, and the chats run on it", async () => {
+    const fake = new FakeSelfHosting();
+    const { user, section, engine } = await openModel(new FakeEngine(), { selfHosting: fake });
+    const claude = within(await section.findByRole("form", { name: "Your Claude subscription" }));
+    expect(
+      claude.getAllByRole("listitem").map((row) => row.querySelector("b")?.textContent),
+    ).toEqual(["Use my Claude subscription", "An account for Atlas alone", "Sign-in token"]);
+    expect(
+      claude.getByText(
+        "Sign in to another Claude account just for Atlas. Claude Code in your terminal stays signed in as it is.",
+      ),
+    ).toBeVisible();
+
+    await user.click(claude.getByRole("button", { name: "Use a different account" }));
+
+    expect(await claude.findByText("Finish in the browser window that opened.")).toBeVisible();
+    expect(fake.signIns).toEqual([["claude", "atlas"]]);
+    engine.modelKey.claudeForAtlas = { email: "sam@example.com", plan: "Claude Pro" };
+    await act(async () => fake.signInEnds("claude"));
+
+    expect(
+      await section.findByText(
+        /Your chats and Atlas's work run on Claude Pro on sam@example\.com, through Claude Code on this Mac\./,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      await claude.findByText(
+        "Claude Pro on sam@example.com. Claude Code in your terminal stays signed in as it is.",
+      ),
+    ).toBeVisible();
+    expect(fake.plans.claude).toBe("signed-in");
+
+    await user.click(claude.getByRole("button", { name: "Use it" }));
+    expect(
+      await section.findByText(/run on Claude Max 20x on dana@example\.com, through Claude Code/),
+    ).toBeInTheDocument();
+    expect(uses(engine)).toEqual([
+      { name: "claude", sign_in: "atlas" },
+      { name: "claude", sign_in: "program" },
+    ]);
+  });
+
+  it("Use a different account for ChatGPT signs Codex in for Atlas alone", async () => {
+    const fake = new FakeSelfHosting();
+    const { user, section, engine } = await openModel(new FakeEngine(), { selfHosting: fake });
+    const chatgpt = within(await section.findByRole("form", { name: "Your ChatGPT subscription" }));
+
+    await user.click(chatgpt.getByRole("button", { name: "Use a different account" }));
+    engine.modelKey.codexForAtlas = { email: "sam@example.com", plan: "ChatGPT Pro" };
+    await act(async () => fake.signInEnds("chatgpt"));
+
+    expect(
+      await section.findByText(
+        /run on ChatGPT Pro on sam@example\.com, through Codex on this Mac\./,
+      ),
+    ).toBeInTheDocument();
+    expect(fake.signIns).toEqual([["chatgpt", "atlas"]]);
+    expect(uses(engine)).toEqual([{ name: "chatgpt", sign_in: "atlas" }]);
+  });
+
+  it("a sign-in for Atlas alone that stops keeps the chats where they were", async () => {
+    const fake = new FakeSelfHosting();
+    const { user, section, engine } = await openModel(new FakeEngine(), { selfHosting: fake });
+    const claude = within(await section.findByRole("form", { name: "Your Claude subscription" }));
+
+    await user.click(claude.getByRole("button", { name: "Use a different account" }));
+    await user.click(await claude.findByRole("button", { name: "Stop" }));
+
+    expect(fake.cancelled).toEqual(["claude"]);
+    expect(await claude.findByRole("button", { name: "Use a different account" })).toBeEnabled();
+    expect(uses(engine)).toEqual([]);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("offers no account for Atlas alone with Atlas on another computer", async () => {
+    const { section } = await openModel(new FakeEngine(), {
+      server: ELSEWHERE,
+      selfHosting: new FakeSelfHosting(),
+    });
+    const claude = within(await section.findByRole("form", { name: "Your Claude subscription" }));
+
+    expect(claude.queryByText("An account for Atlas alone")).toBeNull();
+    expect(section.queryByRole("button", { name: "Use a different account" })).toBeNull();
+  });
+
   it("runs the chats on the user's ChatGPT subscription once Codex is signed in", async () => {
     const { user, section, engine } = await openModel();
     const form = within(await section.findByRole("form", { name: "Your ChatGPT subscription" }));
@@ -414,7 +518,9 @@ describe("Settings › Model", () => {
 
     expect(await section.findByText("Your ChatGPT subscription")).toBeInTheDocument();
     expect(
-      section.getByText(/Your chats and Atlas's work run on your ChatGPT plan through Codex/),
+      await section.findByText(
+        /Your chats and Atlas's work run on ChatGPT Plus on dana@example\.com, through Codex/,
+      ),
     ).toBeInTheDocument();
     expect(form.getByRole("button", { name: "Check again" })).toBeInTheDocument();
     const claude = within(section.getByRole("form", { name: "Your Claude subscription" }));

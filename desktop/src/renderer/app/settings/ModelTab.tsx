@@ -15,7 +15,8 @@
 // changes. Changing only the model leaves the key box empty to keep the saved key, which the
 // engine checks again (a server's only at the same address). On the own-key plan, no key (or a refused one) says plainly that Atlas waits for
 // one; where no gateway names a Plan, Atlas's AI is the key file's, and with none there Atlas waits
-// for a key or a subscription. Remove key goes back to Atlas's AI (`model_key.remove`); choosing one subscription leaves
+// for a key or a subscription. Each subscription names the account its program is signed in to,
+// and offers An account for Atlas alone (`PlanAccount`). Remove key goes back to Atlas's AI (`model_key.remove`); choosing one subscription leaves
 // the other; saving a key, or Stop using, switches the chats back from a subscription
 // (`model_key.leave_subscription`).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -25,10 +26,19 @@ import type {
   ModelKeyView,
   ModelProviderName,
   ModelProviderView,
+  SignInFolder,
+  SubscriptionName,
 } from "../../../contract/generated";
 import { reason } from "../../../shared/engine-client";
 import { useEngine } from "../../api/engine-context";
-import { MODEL_KEY, type ModelsAsked, modelKeyQuery, modelListQuery } from "../../api/model-key";
+import {
+  MODEL_KEY,
+  type ModelsAsked,
+  modelKeyQuery,
+  modelListQuery,
+  PROGRAMS,
+  programsQuery,
+} from "../../api/model-key";
 import { dayOf } from "../../api/plan";
 import { useEngineComputer } from "../../api/self-hosted";
 import { toast } from "../../components/toast";
@@ -37,6 +47,7 @@ import { attempt } from "../../lib/attempt";
 import { useTimer } from "../../lib/timers";
 import { useOffline } from "../../store/reach";
 import { type ChosenModel, choicesOf, ModelChoice, modelWords } from "./ModelChoice";
+import { accountWords, capital, chosenAccount, ForAtlasRow, PLAN_PROGRAM } from "./PlanAccount";
 import { SettingsFrame } from "./SettingsPage";
 import { FIELD, Group, NOTE, NotReady, Row, ROWS } from "./settings-parts";
 
@@ -93,6 +104,10 @@ function UseRow({ shown }: { shown: ModelKeyView }) {
   const computer = useEngineComputer();
   const queries = useQueryClient();
   const offline = useOffline();
+  const programs = useQuery({
+    ...programsQuery(engine),
+    enabled: shown.subscription !== null,
+  }).data;
   const [busy, setBusy] = useState(false);
   const provider = shown.providers.find((each) => each.name === shown.provider);
   const yours = provider && shown.model ? `${provider.shown} · ${shown.model}` : "";
@@ -120,21 +135,23 @@ function UseRow({ shown }: { shown: ModelKeyView }) {
     case "claude-subscription":
     case "chatgpt-subscription": {
       const subscription = shown.subscription;
-      const how = subscription?.token ? ", signed in with your token" : "";
+      const how = subscription?.sign_in === "token" ? ", signed in with your token" : "";
+      const account = chosenAccount(shown, programs);
       const other = server
         ? "Looking at pictures, coding jobs and reruns run on your own model."
         : provider
           ? `Looking at pictures, coding jobs and reruns run on your ${provider.shown} key.`
           : "Only looking at pictures, coding jobs and reruns still need an AI key below.";
-      const on =
-        shown.use === "claude-subscription"
-          ? { title: "Your Claude subscription", plan: "Claude plan through Claude Code" }
-          : { title: "Your ChatGPT subscription", plan: "ChatGPT plan through Codex" };
+      const { plan, program } =
+        PLAN_PROGRAM[shown.use === "claude-subscription" ? "claude" : "chatgpt"];
+      const runsOn = account
+        ? `${account}, through ${program} on ${computer}`
+        : `your ${plan} plan through ${program} on ${computer}`;
       const note = subscription?.note ? ` ${subscription.note}` : "";
       return (
         <Row
-          title={on.title}
-          sub={`Your chats and Atlas's work run on your ${on.plan} on ${computer}${how}. ${other}${note}`}
+          title={`Your ${plan} subscription`}
+          sub={`Your chats and Atlas's work run on ${runsOn}${how}. ${other}${note}`}
         >
           {!subscription?.in_config && (
             <Button
@@ -211,52 +228,92 @@ function UseRow({ shown }: { shown: ModelKeyView }) {
   }
 }
 
-function ClaudeForm({ shown }: { shown: ModelKeyView }) {
+/** Choosing the `name` subscription: the engine checks its program is signed in where it's told
+ * (`how`: a pasted token, the program's own sign-in, the one for Atlas alone, or, sent empty, as it
+ * signed in before), then the chats run on it. The accounts read again, as the choice names one. */
+function useSubscription(name: SubscriptionName) {
   const engine = useEngine();
-  const computer = useEngineComputer();
   const queries = useQueryClient();
-  const offline = useOffline();
-  const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const use = async (event: FormEvent) => {
-    event.preventDefault();
-    const sent = token.trim();
-    setToken("");
+  const choose = async (how: { token?: string; sign_in?: SignInFolder }) => {
     setBusy(true);
     setProblem(null);
-    const used = await attempt(
-      engine.once("model_key.use_subscription", {
-        name: "claude",
-        ...(sent ? { token: sent } : {}),
-      }),
-    );
+    const used = await attempt(engine.once("model_key.use_subscription", { name, ...how }));
+    void queries.invalidateQueries({ queryKey: PROGRAMS });
     if (used.ok) {
       queries.setQueryData(MODEL_KEY, used.value);
-      toast("Atlas now runs on your Claude subscription.");
+      toast(`Atlas now runs on your ${PLAN_PROGRAM[name].plan} subscription.`);
     } else setProblem(reason(used.error));
     setBusy(false);
   };
+  return { busy, problem, setProblem, choose };
+}
+
+/** Use my … subscription: the account the program on the engine's computer is signed in to, as
+ * it says, and Use it, which runs the chats on that sign-in (Check again once they do). */
+function ProgramRow({
+  name,
+  shown,
+  busy,
+  plans,
+}: {
+  name: SubscriptionName;
+  shown: ModelKeyView;
+  busy: boolean;
+  /** What the row says with no account named: the plans the subscription runs on. */
+  plans: string;
+}) {
+  const engine = useEngine();
+  const computer = useEngineComputer();
+  const offline = useOffline();
+  const programs = useQuery(programsQuery(engine)).data;
+  const { plan, program } = PLAN_PROGRAM[name];
+  const words = accountWords(name, programs?.[name].account);
+  const chosen = shown.subscription?.name === name && shown.subscription.sign_in !== "atlas";
   return (
-    <form
-      aria-label="Your Claude subscription"
-      autoComplete="off"
-      onSubmit={(event) => void use(event)}
+    <Row
+      title={`Use my ${plan} subscription`}
+      sub={
+        words
+          ? `${capital(words)}, the account ${program} on ${computer} is signed in to. No key needed.`
+          : `Atlas runs on ${plans}, through ${program} on ${computer}. No key needed.`
+      }
     >
+      <Button type="submit" size="sm" variant="primary" disabled={busy || offline}>
+        {busy ? `Checking ${program}…` : chosen ? "Check again" : "Use it"}
+      </Button>
+    </Row>
+  );
+}
+
+/** The user's Claude subscription: Use it checks their own Claude Code is signed in to a Claude
+ * plan before their chats run on it; An account for Atlas alone signs Claude Code in to another; a
+ * token from `claude setup-token` signs it in on a server, masked, emptied as it goes and never
+ * shown again. */
+function ClaudeForm({ shown }: { shown: ModelKeyView }) {
+  const [token, setToken] = useState("");
+  const { busy, problem, setProblem, choose } = useSubscription("claude");
+  const withToken = shown.subscription?.name === "claude" && shown.subscription.sign_in === "token";
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const sent = token.trim();
+    setToken("");
+    // Check again keeps a token pasted before; Use it runs on Claude Code's own sign-in.
+    void choose(sent ? { token: sent } : withToken ? {} : { sign_in: "program" });
+  };
+  return (
+    <form aria-label="Your Claude subscription" autoComplete="off" onSubmit={submit}>
       <Group title="Claude subscription">
         <ul className={ROWS}>
-          <Row
-            title="Use my Claude subscription"
-            sub={`Atlas runs on your Claude Pro or Max plan, through Claude Code on ${computer}. No key needed.`}
-          >
-            <Button type="submit" size="sm" variant="primary" disabled={busy || offline}>
-              {busy
-                ? "Checking Claude Code…"
-                : shown.subscription?.name === "claude"
-                  ? "Check again"
-                  : "Use it"}
-            </Button>
-          </Row>
+          <ProgramRow name="claude" shown={shown} busy={busy} plans="your Claude Pro or Max plan" />
+          <ForAtlasRow
+            name="claude"
+            shown={shown}
+            busy={busy}
+            onUse={(signIn) => choose({ sign_in: signIn })}
+            onProblem={setProblem}
+          />
           <Row
             title="Sign-in token"
             sub={
@@ -274,7 +331,7 @@ function ClaudeForm({ shown }: { shown: ModelKeyView }) {
               spellCheck={false}
               value={token}
               disabled={busy}
-              placeholder={shown.subscription?.token ? "Paste a new token to replace it" : ""}
+              placeholder={withToken ? "Paste a new token to replace it" : ""}
               onChange={(event) => setToken(event.target.value)}
             />
           </Row>
@@ -290,39 +347,23 @@ function ClaudeForm({ shown }: { shown: ModelKeyView }) {
 }
 
 function ChatGptForm({ shown }: { shown: ModelKeyView }) {
-  const engine = useEngine();
-  const computer = useEngineComputer();
-  const queries = useQueryClient();
-  const offline = useOffline();
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const use = async (event: FormEvent) => {
+  const { busy, problem, setProblem, choose } = useSubscription("chatgpt");
+  const submit = (event: FormEvent) => {
     event.preventDefault();
-    setBusy(true);
-    setProblem(null);
-    const used = await attempt(engine.once("model_key.use_subscription", { name: "chatgpt" }));
-    if (used.ok) {
-      queries.setQueryData(MODEL_KEY, used.value);
-      toast("Atlas now runs on your ChatGPT subscription.");
-    } else setProblem(reason(used.error));
-    setBusy(false);
+    void choose({ sign_in: "program" });
   };
   return (
-    <form aria-label="Your ChatGPT subscription" onSubmit={(event) => void use(event)}>
+    <form aria-label="Your ChatGPT subscription" onSubmit={submit}>
       <Group title="ChatGPT subscription">
         <ul className={ROWS}>
-          <Row
-            title="Use my ChatGPT subscription"
-            sub={`Atlas runs on your ChatGPT plan, through Codex on ${computer}. No key needed.`}
-          >
-            <Button type="submit" size="sm" variant="primary" disabled={busy || offline}>
-              {busy
-                ? "Checking Codex…"
-                : shown.subscription?.name === "chatgpt"
-                  ? "Check again"
-                  : "Use it"}
-            </Button>
-          </Row>
+          <ProgramRow name="chatgpt" shown={shown} busy={busy} plans="your ChatGPT plan" />
+          <ForAtlasRow
+            name="chatgpt"
+            shown={shown}
+            busy={busy}
+            onUse={(signIn) => choose({ sign_in: signIn })}
+            onProblem={setProblem}
+          />
         </ul>
         {problem && (
           <p role="alert" className="m-0 px-1 text-meta text-ink-2">
