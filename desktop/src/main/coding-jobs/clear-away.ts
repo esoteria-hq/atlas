@@ -151,10 +151,12 @@ async function targetsOf(git: (args: string) => ReturnType<Run>, project: SideCo
 }
 
 /** Tells the project's git which of its side copies are gone (`git worktree prune`, which
- * forgets only a worktree whose folder isn't there); nothing for a project that is gone itself.
- * What git said when it refused, else null. */
+ * forgets only a worktree whose folder isn't there and that isn't locked); nothing for a project
+ * that is gone itself. A lock the job made in its side copy's own folder (`git worktree lock`),
+ * which its box writes, is removed first. What git said when it refused, else null. */
 async function pruned(run: Run, project: SideCopy): Promise<string | null> {
   if (isGone(project.common)) return null;
+  if (project.admin) rmSync(join(project.admin, "locked"), { recursive: true, force: true });
   const said = await run(
     `${GIT} --git-dir=${quoted(project.common)} worktree prune`,
     project.common,
