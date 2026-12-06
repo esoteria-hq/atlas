@@ -12,10 +12,10 @@ LINUX_UPDATE_KEYS='# The Ed25519 public keys a Linux update feed must be signed 
 # with them, scripts/publish_desktop.py checks each signature against them before it publishes,
 # and the installer carries a copy of this whole file (scripts/install-unix/app.sh).
 #
-# The release key of Esoteria, added 2026-12-05. Its private half is the secret
+# The release key of Esoteria, added 2026-12-06. Its private half is the secret
 # LINUX_UPDATE_SIGNING_KEY of the desktop-release environment.
 -----BEGIN PUBLIC KEY-----
-MCowBQYDK2VwAyEAJPmnaqVYYlpKQU1TtYBcw6w2O1+NXmDIUCjM5uVnI+I=
+MCowBQYDK2VwAyEAcU5F/Czzjf3VhR5EK/E/UGXYbvGXJ+5mVPN6k5J8im8=
 -----END PUBLIC KEY-----
 '
 
