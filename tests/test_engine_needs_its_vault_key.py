@@ -131,20 +131,45 @@ def _profile(home: Path) -> dict[str, bytes]:
     }
 
 
+def _refused_here(capsys: pytest.CaptureFixture[str], *argv: str) -> str:
+    with pytest.raises(SystemExit) as refused:
+        main(list(argv))
+    assert refused.value.code == REFUSED
+    return capsys.readouterr().err
+
+
 def test_serve_refuses_a_profile_with_a_sealed_sign_in_and_no_vault_key(
-    monkeypatch: pytest.MonkeyPatch, isolated_home: Path
+    monkeypatch: pytest.MonkeyPatch, isolated_home: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     _a_pasted_key_is_sealed()
     monkeypatch.delenv("ATLAS_VAULT_KEY")
+    monkeypatch.setattr(sys, "platform", "linux")
 
-    said = _refused("serve", "--port", "0")
+    said = _refused_here(capsys, "serve", "--port", "0")
 
     assert said.strip().splitlines() == [
-        f"Atlas won't start: {isolated_home} holds sign-ins or Vault items sealed with its Vault"
-        f" key, and this engine has no ATLAS_VAULT_KEY, so each of them would fail. Put the"
-        f" profile's key back: add the line ATLAS_VAULT_KEY=<the profile's key> to"
-        f" {isolated_home / 'keys.env'} and start Atlas again. A new key won't open them."
+        f"The Vault key is missing. {isolated_home} holds sign-ins or Vault items sealed with its"
+        " Vault key, and this engine has no ATLAS_VAULT_KEY, so each of them would fail. Put the"
+        " profile's key back, as a new key won't open them: add the line"
+        f" ATLAS_VAULT_KEY=<the profile's key> to {isolated_home / 'keys.env'}. Then start Atlas"
+        " again: run systemctl --user restart atlas, or run the installer again."
     ]
+
+
+def test_on_a_mac_the_refusal_names_the_keychain_and_atlas_starts_again_by_itself(
+    monkeypatch: pytest.MonkeyPatch, isolated_home: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _a_pasted_key_is_sealed()
+    monkeypatch.delenv("ATLAS_VAULT_KEY")
+    monkeypatch.setattr(sys, "platform", "darwin")
+
+    said = _refused_here(capsys, "serve", "--port", "0")
+
+    assert said.strip().endswith(
+        f" to {isolated_home / 'keys.env'}. On a Mac, Atlas keeps the key in the login Keychain,"
+        " under ai.esoteria.atlas (Keychain Access shows it): unlock the Keychain, or put the key"
+        f" in {isolated_home / 'keys.env'}. Atlas then starts again by itself within 10 seconds."
+    )
 
 
 def test_worker_refuses_a_profile_with_a_sealed_sign_in_and_no_vault_key(
@@ -155,7 +180,7 @@ def test_worker_refuses_a_profile_with_a_sealed_sign_in_and_no_vault_key(
 
     said = _refused("worker")
 
-    assert f"Atlas won't start: {isolated_home} holds sign-ins or Vault items" in said
+    assert f"The Vault key is missing. {isolated_home} holds sign-ins or Vault items" in said
 
 
 def test_serve_refuses_a_profile_whose_vault_holds_an_item_and_no_vault_key(
@@ -166,7 +191,7 @@ def test_serve_refuses_a_profile_whose_vault_holds_an_item_and_no_vault_key(
 
     said = _refused("serve", "--port", "0")
 
-    assert f"Atlas won't start: {isolated_home} holds sign-ins or Vault items" in said
+    assert f"The Vault key is missing. {isolated_home} holds sign-ins or Vault items" in said
 
 
 def test_a_refusal_leaves_only_its_words_for_the_app_and_says_them_again(
@@ -193,7 +218,10 @@ def test_a_server_profile_is_told_of_the_servers_key_file(
 
     said = _refused("serve", "--profile", "dana", "--port", "0")
 
-    assert "add the line ATLAS_VAULT_KEY=<the profile's key> to /etc/atlas/keys.env" in said
+    assert said.strip().endswith(
+        "add the line ATLAS_VAULT_KEY=<the profile's key> to /etc/atlas/keys.env. Then restart"
+        " this profile's engine service."
+    )
 
 
 def test_serve_starts_on_a_sealed_profile_with_its_vault_key_and_takes_the_words_away(

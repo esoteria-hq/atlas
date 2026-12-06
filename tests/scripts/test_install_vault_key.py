@@ -114,10 +114,10 @@ def test_a_mac_with_no_vault_key_to_read_leaves_the_app_why_atlas_wont_start(
     assert started.returncode == 78
     assert not said.exists()
     assert (mac.atlas_home / "engine-cant-start.txt").read_text() == (
-        f"Atlas won't start: it has no Vault key, none in {mac.keys} or the login Keychain"
+        f"The Vault key is missing. There's none in {mac.keys} or the login Keychain"
         " (ai.esoteria.atlas). Unlock the login Keychain, or add the line"
-        f" ATLAS_VAULT_KEY=<the profile's key> to {mac.keys}, and Atlas starts again by"
-        " itself.\n"
+        f" ATLAS_VAULT_KEY=<the profile's key> to {mac.keys}. Atlas then starts again by"
+        " itself within 10 seconds.\n"
     )
 
 
