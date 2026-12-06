@@ -133,10 +133,12 @@ function Get-ZipComment([string]$Zip) {
   return ""
 }
 
+# The Agent SDK is built from its source, as install.sh does: its wheel carries a copy of Claude
+# Code Atlas never runs, the largest of every download here.
 function Get-Packages {
   Say-Step packages "Installing Python and Atlas's packages (the first time takes a few minutes)"
   if ($script:OnArm) { Say-Note "This PC has an ARM processor, so Atlas's engine runs as an x64 program, which Windows 11 runs on ARM." }
-  if ((Invoke-Uv $script:Code @("sync", "--locked", "--no-dev", "--extra", "claude")).Code -ne 0) {
+  if ((Invoke-Uv $script:Code @("sync", "--locked", "--no-dev", "--extra", "claude", "--no-binary-package", "claude-agent-sdk")).Code -ne 0) {
     Fail 7 "couldn't install Atlas's packages."
   }
   $script:Atlas = "$($script:Code)\.venv\Scripts\atlas.exe"

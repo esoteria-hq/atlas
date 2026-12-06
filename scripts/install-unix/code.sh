@@ -71,9 +71,11 @@ uv_env() {
     "$uv" "$@"
 }
 
+# The Agent SDK is built from its source: its wheel carries a copy of Claude Code (158 MB) that Atlas
+# never runs (claude_subscription.users_claude), the largest of every download here.
 get_packages() {
   say_step packages "Installing Python and Atlas's packages (the first time takes a few minutes)"
-  (cd "$code" && quietly uv_env sync --locked --no-dev --extra claude) ||
+  (cd "$code" && quietly uv_env sync --locked --no-dev --extra claude --no-binary-package claude-agent-sdk) ||
     fail 7 "couldn't install Atlas's packages."
   atlas="$code/.venv/bin/atlas"
   python="$code/.venv/bin/python"

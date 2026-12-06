@@ -39,7 +39,10 @@ def test_a_first_install_sets_up_a_self_hosted_profile_and_starts_its_engine(
     assert git(linux.install_dir / "code", "rev-parse", "HEAD") == git(
         linux.source, "rev-parse", "HEAD"
     )
-    assert "uv sync --locked --no-dev --extra claude" in linux.log()
+    assert (
+        "uv sync --locked --no-dev --extra claude --no-binary-package claude-agent-sdk"
+        in linux.log()
+    ), "the Agent SDK is built from its source, without the Claude Code its wheel carries"
     assert f"atlas setup --address http://127.0.0.1:8700 ATLAS_HOME={linux.atlas_home}" in (
         linux.log()
     )
@@ -110,7 +113,8 @@ def test_running_it_again_updates_the_code_and_keeps_the_data(tmp_path: Path) ->
     assert [line for line in linux.log() if line.startswith("atlas setup")] == [
         f"atlas setup --address http://127.0.0.1:8722 ATLAS_HOME={linux.atlas_home}"
     ]
-    assert linux.log().count("uv sync --locked --no-dev --extra claude") == 2
+    sync = "uv sync --locked --no-dev --extra claude --no-binary-package claude-agent-sdk"
+    assert linux.log().count(sync) == 2
     assert linux.log().count("systemctl --user restart atlas.service") == 2
     assert shlex.split(unit_lines(linux)["ExecStart"][0])[-1] == "8722"
 

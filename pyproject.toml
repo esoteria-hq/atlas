@@ -44,7 +44,8 @@ dependencies = [
 [project.optional-dependencies]
 # A self-hosted Atlas on the user's own Claude subscription runs through the Agent SDK
 # (atlas/harness/claude_turns.py, claude_once.py): `uv sync --extra claude`. Its wheel carries a copy of Claude
-# Code (about 384 MB) Atlas never runs, so the server and other installs leave it out.
+# Code (about 384 MB) Atlas never runs, so the server and other installs leave it out, and
+# scripts/install.sh and install.ps1 build it from its source, which has no such copy.
 claude = ["claude-agent-sdk>=0.2.189,<0.3"]
 
 [project.scripts]
