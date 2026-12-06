@@ -468,9 +468,10 @@ so `connection.start` carries `relay_port`, where the desktop's sign-in relay li
 (`desktop/src/main/sign-in-relay.ts`; docs/adr/2026-12-05-the-app-hands-a-sign-ins-return-on-to-atlas-on-another-computer.md). Through a built-in app the return names that port in
 place of the engine's (`http://127.0.0.1:<relay>`, `http://localhost:<relay>`, Slack's state ending
 `.<relay>`), and the relay brings the return to the engine's root unchanged, where the state is
-checked as for any other. Linear's built-in app is registered at `http://localhost:8700` through
-`:8705` alone (`Loopback.ports`), the ports the relay tries first, so a relayed start for it at any
-other port is refused (invalid params) before anything is sent.
+checked as for any other. Linear's built-in app is registered at `http://127.0.0.1:8700` and
+`http://localhost:8700` through `:8705` alone (`Loopback.ports`), the ports the relay tries first
+(8701 through 8705, then 8700), so a relayed start for it at any other port is refused (invalid
+params) before anything is sent.
 The signed Mac app offers the built-in apps' IDs it carries to a Self-hosted Atlas whenever its own
 socket opens there (`connector.built_in.offer`): `integrations.built_in_apps.keep` writes each name
 the engine's environment and the key file's own lines don't hold to the key file (`atlas.key_file`)

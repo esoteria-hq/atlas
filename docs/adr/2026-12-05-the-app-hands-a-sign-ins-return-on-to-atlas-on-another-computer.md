@@ -133,6 +133,7 @@ is now registered at `http://localhost:8701` through `http://localhost:8705` as 
 - **The relay listens at `::1` too.** Linear's return is `http://localhost:<port>`, and a browser
   may send `localhost` to `::1` as well as `127.0.0.1`. The relay takes a port only where it can
   listen at both, so another program holding the port at `::1` alone can't take the return; a
+  port the system picked that is held at `::1` is given up for another pick, up to five. A
   computer with no IPv6 loopback has `127.0.0.1` alone. Its Host check takes `[::1]:<port>` beside
   `127.0.0.1:<port>` and `localhost:<port>`. Every other guard stands: path, method and Host before
   the state, one use, 10 minutes, no redirects, scripts off.

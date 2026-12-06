@@ -16,6 +16,9 @@ const LINK_MS = 10 * 60_000;
 /** The engine exchanges the code with the vendor before it answers. */
 const HAND_ON_TIMEOUT_MS = 60_000;
 
+/** How many ports the system picks before the relay gives up. */
+const PICKS = 5;
+
 /** The ports Esoteria's Linear app is registered at as `http://localhost:<port>`, which Linear
  * matches exactly (`atlas.native_connectors`). The relay tries them first, in order, so Linear
  * signs in through it too. 8700 is the installer's and comes last: the relay keeps its port until
@@ -156,7 +159,14 @@ export function signInRelay(
       const taken = await listenAt(port).catch(() => null);
       if (taken) return taken;
     }
-    return listenAt(0);
+    // The system picks a port free at 127.0.0.1, which another program may hold at ::1.
+    for (let tries = 1; ; tries++) {
+      const picked = await listenAt(0).catch((error: unknown) => {
+        if (tries === PICKS) throw error;
+        return null;
+      });
+      if (picked) return picked;
+    }
   };
 
   return {

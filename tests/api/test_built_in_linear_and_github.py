@@ -13,8 +13,10 @@ problem, with nothing connected). The token carries GitHub's OAuth scopes, so th
 the user's own repositories. Esoteria's hosted GitHub App wins over it.
 """
 
+import re
 from collections.abc import Generator, Iterator
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qsl, urlsplit
 
@@ -25,6 +27,7 @@ from fastapi.testclient import TestClient
 from atlas.api import auth
 from atlas.api.app import create_app
 from atlas.integrations.providers import Providers, providers_from_config
+from atlas.native_connectors import Loopback, native_connector
 from tests.api.rep_client import REP_TOKEN, browser_beside
 from tests.api.rpc import Rpc, RpcError
 from tests.api.test_ws_linear import Linear
@@ -339,6 +342,18 @@ def test_linear_relayed_at_each_end_of_its_registered_ports_is_offered(
     url: str = rpc.call("connection.start", {"provider": "linear", "relay_port": relay_port})["url"]
 
     assert dict(parse_qsl(urlsplit(url).query))["redirect_uri"] == f"http://localhost:{relay_port}"
+
+
+def test_the_relay_tries_the_ports_linears_app_is_offered_at() -> None:
+    relay = Path(__file__).resolve().parents[2] / "desktop" / "src" / "main" / "sign-in-relay.ts"
+    listed = re.search(r"REGISTERED_PORTS: readonly number\[\] = \[([\d, ]+)\]", relay.read_text())
+    linear = native_connector("linear")
+
+    assert listed is not None, "the relay's REGISTERED_PORTS should be a list of numbers"
+    assert linear is not None and linear.built_in is not None
+    returns = linear.built_in.returns
+    assert isinstance(returns, Loopback) and returns.ports is not None
+    assert sorted(int(port) for port in listed[1].split(",")) == list(returns.ports)
 
 
 @pytest.mark.parametrize("relay_port", [8699, 8706, 53123])

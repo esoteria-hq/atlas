@@ -3,8 +3,8 @@
 // the app's key, and the browser shows what Atlas answered, its scripts off; anything else reaches
 // nothing and leaves the sign-in waiting. It takes a free port Linear has registered, 8700 last,
 // so Linear signs in through it too, at both loopback addresses a browser may send `localhost` to.
-import { createServer, request as httpRequest, type Server } from "node:http";
-import { afterEach, describe, expect, it } from "vitest";
+import { createServer, request as httpRequest, Server } from "node:http";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { REGISTERED_PORTS, signInRelay, type SignInRelay } from "../../src/main/sign-in-relay";
 import type { Connection } from "../../src/main/connection";
 
@@ -22,6 +22,7 @@ const ADMIN = `v1.dana.${"c".repeat(64)}`;
 let relay: SignInRelay | null = null;
 const servers: Server[] = [];
 afterEach(() => {
+  vi.restoreAllMocks();
   relay?.stop();
   for (const server of servers.splice(0)) server.close();
 });
@@ -87,7 +88,11 @@ async function standIns(): Promise<{ tryFirst: number[]; at: (registered: number
   const held = await Promise.all(REGISTERED_PORTS.map(() => occupy("127.0.0.1")));
   const opened = servers.splice(-held.length);
   await Promise.all(opened.map((server) => new Promise((done) => server.close(done))));
-  const at = (registered: number) => held[REGISTERED_PORTS.indexOf(registered)];
+  const at = (registered: number) => {
+    const port = held[REGISTERED_PORTS.indexOf(registered)];
+    if (port === undefined) throw new Error(`${registered} isn't a registered port`);
+    return port;
+  };
   return { tryFirst: held, at };
 }
 
@@ -338,6 +343,44 @@ describe("the sign-in relay", () => {
     expect(page.status).toBe(200);
     expect(handedOn).toHaveLength(1);
   });
+
+  it.skipIf(!ipv6Loopback)(
+    "picks another port when the one the system picked is held at ::1 by another program",
+    async () => {
+      const { tryFirst } = await standIns();
+      for (const port of tryFirst) await occupy("127.0.0.1", port);
+      const listen = Server.prototype.listen;
+      const squatted: number[] = [];
+      vi.spyOn(Server.prototype, "listen").mockImplementation(function (
+        this: Server,
+        ...args: unknown[]
+      ) {
+        const [port, host] = args;
+        if (host !== "::1" || squatted.length > 0) {
+          return listen.apply(this, args as Parameters<Server["listen"]>);
+        }
+        squatted.push(port as number);
+        const squatter = createServer((_request, response) => response.end("someone else"));
+        servers.push(squatter);
+        return listen.call(squatter, { port, host: "::1" }, () =>
+          listen.apply(this, args as Parameters<Server["listen"]>),
+        ) as unknown as Server;
+      });
+      const { relay, handedOn } = world(MAC_MINI, tryFirst);
+
+      const port = await listening(relay);
+      relay.expect(CONSENT);
+      const page = await raw(port, `/?code=c-1&state=${STATE}`, {
+        host: `localhost:${port}`,
+        to: "::1",
+      });
+
+      expect(squatted).toHaveLength(1);
+      expect(port).not.toBe(squatted[0]);
+      expect(page.status).toBe(200);
+      expect(handedOn).toHaveLength(1);
+    },
+  );
 
   it.skipIf(!ipv6Loopback)("takes a return to localhost that went to ::1", async () => {
     const { relay, handedOn } = world(MAC_MINI, (await standIns()).tryFirst);
