@@ -52,7 +52,7 @@ from atlas.api.write_up_parts import WriteUpReader
 from atlas.api.ws import Accounts, websocket_router
 from atlas.approvals.approvals import settle_interrupted
 from atlas.compose.compose import Composer
-from atlas.config_voice import meeting_transcription
+from atlas.config_voice import speech_model
 from atlas.connections.instant_sources import InstantSources
 from atlas.connections.reach import Using
 from atlas.devices.devices import Devices, LineSaid, OnTheLine
@@ -74,7 +74,7 @@ from atlas.integrations.typesafe import Decider
 from atlas.memory.store import MemoryStore
 from atlas.one_off_tasks import OneOffTasks
 from atlas.side_model import SideModel
-from atlas.speech_models import PARAKEET_V3, SPEAKER_LABELS
+from atlas.speech_models import SPEAKER_LABELS, LocalModel
 from atlas.store import (
     allowances,
     computer_costs,
@@ -208,9 +208,12 @@ def create_app(
 
 
 def _meeting_stt() -> MeetingTranscriber:
-    if meeting_transcription() == "deepgram":
+    """Meetings heard by the speech model the user chose, with Nemotron's speaker labels when it
+    runs on this computer."""
+    chosen = speech_model()
+    if not isinstance(chosen, LocalModel):
         return DeepgramMeetings()
-    return ParakeetMeetings(PARAKEET_V3, lambda: local_models.install(PARAKEET_V3, SPEAKER_LABELS))
+    return ParakeetMeetings(chosen, lambda: local_models.ENGINE.fetch(chosen, SPEAKER_LABELS))
 
 
 def _side_work(

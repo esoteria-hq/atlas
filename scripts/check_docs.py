@@ -53,6 +53,7 @@ NOT_NAMES = frozenset(
         "DEPLOY_TOKEN",
         # Keys of the profile's config.yaml, which isn't in the repository.
         "voice.meeting_transcription",
+        "voice.speech_model",
         "voice.keyterms",
         # Fields of the browser tools' results as the model reads them.
         "control.selected",

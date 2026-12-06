@@ -3,13 +3,17 @@
 from collections.abc import Awaitable, Callable
 from typing import Protocol
 
-from atlas.integrations.deepgram import Listening
+from atlas.listened import Listening
 
 OnPartial = Callable[[str], Awaitable[None]]
 
 
 class SpeechToTextUnavailable(Exception):
     """The speech-to-text service could not be reached or refused the stream."""
+
+
+class SpeechToTextPreparing(SpeechToTextUnavailable):
+    """The local model that hears the take is still downloading: worth trying again soon."""
 
 
 class SpeechStream(Protocol):
@@ -37,6 +41,7 @@ class SpeechToText(Protocol):
         """Connect a stream; `on_partial` hears the take's running text as it changes. `kind`
         and `take_id` name the take in the line it leaves as it ends.
 
-        Raises SpeechToTextUnavailable when the service can't be reached.
+        Raises SpeechToTextUnavailable when the service can't be reached, SpeechToTextPreparing
+        while the model is still downloading.
         """
         ...

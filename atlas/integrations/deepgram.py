@@ -7,12 +7,12 @@ import logging
 import time
 from collections.abc import AsyncIterable, AsyncIterator, Sequence
 from dataclasses import dataclass
-from typing import Any, Literal, Protocol, cast, runtime_checkable
+from typing import Any, Protocol, cast, runtime_checkable
 
 import httpx
 
 from atlas import config
-from atlas.text_security import redact
+from atlas.listened import Listened, Listening, log_listened
 
 type Json = dict[str, Any]
 
@@ -61,48 +61,6 @@ class Transcriber(Protocol):
     async def transcribe(
         self, audio: AsyncIterable[bytes], media_type: str, *, about: str | None = None
     ) -> Transcript: ...
-
-
-type Listening = Literal["dictation", "compose", "meeting", "file"]
-
-
-@dataclass(frozen=True)
-class Listened:
-    """How one session of Deepgram listening went, for its one log line (`log_listened`): never
-    its audio or its words. `audio_seconds` is None when no one measured it (a recording Deepgram
-    never answered for); `closed` is how it ended (a socket's close code and reason, an HTTP
-    status and Deepgram's reason, or the error); `failed` says it ended badly."""
-
-    kind: Listening
-    about: str | None
-    audio_seconds: float | None
-    audio_bytes: int
-    open_seconds: float
-    closed: str
-    failed: bool
-    words: int
-
-
-def log_listened(listened: Listened) -> None:
-    """The one line a listening session leaves as it ends: INFO when it ended well, WARNING when
-    it failed or closed abnormally. Deepgram listening has no price here, so the line carries its
-    length in place of a cost."""
-    named = f" {listened.about}" if listened.about else ""
-    if listened.kind in ("dictation", "compose") and listened.about:
-        named = f" take {listened.about}"
-    logger.log(
-        logging.WARNING if listened.failed else logging.INFO,
-        "Deepgram %s%s %s: %s s of audio sent (%d bytes), open %.1f s, closed %s,"
-        " %d words returned",
-        listened.kind,
-        named,
-        "failed" if listened.failed else "ended",
-        "?" if listened.audio_seconds is None else f"{listened.audio_seconds:.1f}",
-        listened.audio_bytes,
-        listened.open_seconds,
-        redact(listened.closed),
-        listened.words,
-    )
 
 
 class _Counted:
@@ -184,6 +142,7 @@ class Deepgram:
             seconds = (body or {}).get("metadata", {}).get("duration")
             log_listened(
                 Listened(
+                    "Deepgram",
                     kind,
                     about,
                     float(seconds) if seconds is not None else None,

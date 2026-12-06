@@ -7,19 +7,27 @@ from pathlib import Path
 import pytest
 
 from atlas import paths
-from atlas.config_voice import meeting_transcription
+from atlas.config_voice import speech_model
 from atlas.local_models import Installed
-from atlas.speech_models import LocalModel, Pinned
+from atlas.speech_models import DEEPGRAM_NOVA_3, PARAKEET_V3, LocalModel, Pinned
 from atlas.voice.local_meeting_stt import ParakeetMeetings
 
 
-def test_a_deepgram_key_keeps_the_local_meeting_default(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_only_an_explicit_choice_sends_the_users_speech_to_deepgram(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("DEEPGRAM_API_KEY", "configured-voice-key")
-    assert meeting_transcription() == "local"
+    assert speech_model() == PARAKEET_V3
 
+    paths.config_file().write_text("voice:\n  speech_model: deepgram-nova-3\n")
+    assert speech_model() == DEEPGRAM_NOVA_3
+
+    # Chosen for meetings before one setting chose for all listening.
     paths.config_file().write_text("voice:\n  meeting_transcription: deepgram\n")
+    assert speech_model() == DEEPGRAM_NOVA_3
 
-    assert meeting_transcription() == "deepgram"
+    paths.config_file().write_text("voice:\n  speech_model: whisper-large\n")
+    assert speech_model() == PARAKEET_V3
 
 
 @pytest.mark.anyio

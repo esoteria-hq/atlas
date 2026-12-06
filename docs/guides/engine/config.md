@@ -78,8 +78,8 @@
   for web search's results (`integrations.perplexity_search`, which the fake Tavily takes as
   `searcher=`, `tests/fakes/fake_perplexity.py`'s `searcher()`) and a routine's web watch, and
   `DEEPGRAM_API_KEY`
-  for speech to text: Dictate's stream, meetings when `voice.meeting_transcription` is `deepgram`,
-  and a recording the user sends in
+  for speech to text: Dictate's and Compose's streams and meetings when `voice.speech_model` is
+  `deepgram-nova-3`, and a recording the user sends in
   chat (`integrations.deepgram`, read as the engine starts; `create_app(transcriber=)` takes a
   test's fake) and for a voice memo's speech (`integrations.deepgram_speak`, in `speech_voice()`,
   models.yaml's `tts.voice`; a test replaces its `http_client`), `TYPESAFE_API_KEY` for the Decision model, TypeSafe's Jev (`create_app(decider=)` takes the test's fake), and `BLITZ_API_KEY` for Atlas's own lookups
@@ -91,11 +91,15 @@
   clock) and `rep_name:` (`save_rep_name`), editing just that line so the rest of the file
   stays as it is.
 
-- `voice.meeting_transcription` defaults to `local`. The first recording downloads the pinned
-  Parakeet, Nemotron and NeMo runtime into the profile's `models/meetings/` on a Mac or Linux
-  engine. Subsequent transcription runs offline with those assets. Set it to `deepgram` and
-  restart the engine to send meeting audio to Deepgram with your `DEEPGRAM_API_KEY`. The local
-  Parakeet decoder does not use `voice.keyterms`.
+- `voice.speech_model` names the model that hears the user in Dictate, Compose and meetings, by
+  its id in `speech_models.CHOICES`: `parakeet-tdt-0.6b-v3` (the default) runs on the engine's
+  own computer, `deepgram-nova-3` sends the audio to Deepgram with your `DEEPGRAM_API_KEY`. An id
+  Atlas doesn't know is logged and listens locally; with none set, the older
+  `voice.meeting_transcription: deepgram` still chooses Deepgram. Restart the engine after
+  changing it. A local model downloads with the pinned NeMo-Speech runtime into the profile's
+  `models/` (`local_models`) on a Mac or Linux engine, in the background once a desktop connects
+  (a first meeting adds Nemotron's speaker labels); after that it runs offline. Local models do
+  not use `voice.keyterms`.
 
 - A Self-hosted Atlas installed with `scripts/install.sh` keeps its code apart from the profile:
   the checkout, Atlas's own uv and Python, `settings` (the `--from`, `--ref` and `--port` it was

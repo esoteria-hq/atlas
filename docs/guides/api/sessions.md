@@ -128,7 +128,7 @@ A chat's session on the socket: the turn state, live and stored sessions, messag
   `create_app(transcriber=)` hears a recording the user sent when `ReadMessageFile` first reads
   it (`integrations.deepgram.deepgram_from_config()` when not given, read once as the engine
   starts, None without the key; tests pass a fake, `tests/api/test_ws_audio_message_files.py`);
-  its one listening line (`integrations.deepgram.log_listened`) names it `Deepgram file <message
+  its one listening line (`listened.log_listened`) names it `Deepgram file <message
   file id>`, never its name or contents, with the true reason it closed (an HTTP status, the
   error, an `OSError` reading it, or `cancelled`); it is never a meeting's Recording and shows on
   no meeting page. `message_file.remove` unbinds a

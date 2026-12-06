@@ -12544,7 +12544,7 @@ export interface TranscriptFinal {
   text: string;
 }
 
-export type VoiceErrorCode = "bad_request" | "stt_unavailable";
+export type VoiceErrorCode = "bad_request" | "stt_unavailable" | "stt_preparing";
 
 /** The take can't go on; the server closes the socket after sending it. */
 export interface VoiceError {

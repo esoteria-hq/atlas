@@ -162,7 +162,7 @@ It is downloaded separately, not included in this repository or application. The
 revision and each artifact's checksum are in `desktop/src/main/meetings/diarizer.ts`.
 Model source: https://huggingface.co/FluidInference/nemotron-3-diarization-coreml.
 
-## NVIDIA meeting transcription
+## NVIDIA speech models (Dictate, Compose and meeting transcription)
 
 Atlas downloads NVIDIA NeMo-Speech.cpp v0.3.1 under the Apache License 2.0. Its release archives
 carry the license and notices for the bundled components.

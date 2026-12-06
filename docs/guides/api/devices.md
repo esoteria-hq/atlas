@@ -165,15 +165,36 @@ heard=)` tells `heard` (with `observe_sources`, `device_bootstrap.listener`, whi
   PCM16 audio, `stop` or `cancel`, then `transcript.final` and the desktop's `outcome`.
   `WS /voice/compose` is the same up to `transcript.final`, then closes: a Compose press reports
   no outcome and nothing of it is saved (its words go on in `compose.submit`). Contracts in
-  `contracts/voice.py`. Deepgram listens for the user's words as keyterms on every take
+  `contracts/voice.py`. The speech model config.yaml's `voice: speech_model:` names hears both
+  (`config_voice.speech_model`, `speech_models.CHOICES`), chosen as the engine starts. By default it
+  is Parakeet v3 on this computer (`voice.local_stt.LocalStt`, run through the pinned runtime
+  `atlas.local_models` keeps in the profile's `models/`), so a take's audio never leaves it and
+  needs no key. A take keeps its audio in memory. Until its first words it is heard again about
+  every second, up to 8 s in, and the first words it hears go out as the one
+  `transcript.partial`, so a tapped press, which the desktop ends after 4 s without words, keeps
+  going. A take longer than 20 s is heard in parts while the user speaks, each cut at the quietest
+  50 ms of its last 4 s, so only its last part is heard once they let go (the desktop waits 4 s for
+  `transcript.final`). While the model isn't on disk a press is refused with `stt_preparing` when
+  it is missing or downloading (the desktop's "Speech is still downloading. Try again soon.") and
+  `stt_unavailable` when its download failed or this computer has no runtime (Windows); a refused
+  press asks for the model, and the engine's `local_models` loop (`LocalModels.keep_ready`, every
+  5 s under `atlas serve`) downloads it then, or once a desktop is on the device line, so never
+  behind the first launch's setup screen; a failed download is tried again after 5 minutes, or at
+  the next press. `speech_model: deepgram-nova-3` sends both to Deepgram on `DEEPGRAM_API_KEY`
+  instead. Deepgram listens for the user's words as keyterms on every take
   (`voice.deepgram_stt.within_limits`, inside Deepgram's 100 terms and 500 tokens): `voice:`'s
   `keyterms` first, then the user's own names (`voice.vocabulary.UserVocabulary`: their
   connected accounts' names, then their Rolodex's people, last in touch first, each with their
   company, never a Left out person; names alone, no model, the Rolodex re-read only when its
   newest commit moved). Names that can't be read leave the take to the configured keyterms.
   Every take, a Dictate take or a Compose press, leaves one engine log line as it ends, written
-  by the stream itself (`voice.deepgram_stt.DeepgramStream`, through
-  `integrations.deepgram.log_listened`) however it ends: finished, dropped by the socket's
+  by the stream itself through `listened.log_listened`. A local take's reads `Parakeet dictation
+  take <take_id> ended: <n> s of audio heard on this computer (<bytes> bytes), open <n> s,
+  closed finished in <n> s after <runs> runs, <n> words returned` (or `compose`; `dropped by Atlas
+  before it finished` when its socket's handler closed it first, `failed` at WARNING with the
+  error when a run failed or the last part stalled past 30 s, or `closed not ready: model
+  downloading` for a press refused before it opened). A Deepgram take's
+  (`voice.deepgram_stt.DeepgramStream`) is written however it ends: finished, dropped by the socket's
   handler (a cancel, a desktop that hung up, a cancelled task: `voice_ws` closes the stream on
   every way out), hung up by Deepgram, abandoned until Deepgram hangs up, or never opened (no
   key, refused, unreachable, any other error while reading the user's names or dialling, or
@@ -183,7 +204,7 @@ heard=)` tells `heard` (with `observe_sources`, `device_bootstrap.listener`, whi
   1000, stalled past `finish_timeout`, or never opened: seconds of audio sent, how long it was
   open, the close code and reason (or the error) and the words returned, never the audio or the
   words.
-  Deepgram listening has no price in the engine, so its length stands in for a cost.
+  Listening has no price in the engine, so its length stands in for a cost.
 
 ## Reading coverage
 

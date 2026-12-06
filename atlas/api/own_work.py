@@ -7,7 +7,7 @@ from collections.abc import Callable, Collection
 from dataclasses import dataclass, replace
 from typing import Literal, get_args
 
-from atlas import config
+from atlas import config, local_models
 from atlas.api import (
     brief_delivery,
     brief_notes_moved,
@@ -60,6 +60,7 @@ from atlas.api.teaching_processor import TeachingProcessor
 from atlas.api.tidy_up import TidyUp
 from atlas.api.write_up_parts import WriteUpReader
 from atlas.approvals import secure_form_fills
+from atlas.config_voice import speech_model
 from atlas.connections import campaign_opt_outs
 from atlas.connections.instant_sources import InstantSources
 from atlas.connections.reach import Using
@@ -75,6 +76,7 @@ from atlas.memory.store import convert_old_files
 from atlas.proactive import guest_asks, next_check_wakes, scheduler, trace_copy
 from atlas.side_model import SideModel
 from atlas.skills import catalog as skill_catalog
+from atlas.speech_models import LocalModel
 from atlas.store import (
     background_commands,
     cloud_secrets,
@@ -110,6 +112,7 @@ type OwnWork = Literal[
     "day_starters",
     "trace_copy",
     "engine_files",
+    "local_models",
 ]
 ALL_OWN_WORK: frozenset[OwnWork] = frozenset(get_args(OwnWork.__value__))
 
@@ -119,6 +122,12 @@ RESTART_YIELD = "restart_yield"
 
 # Seconds between retries of the campaign exclusions a provider hasn't removed yet.
 EXCLUSIONS_EVERY = 5.0
+# Seconds between looks at whether the local speech model needs downloading, so a press that
+# found it missing starts its download within this long.
+LOCAL_MODELS_EVERY = 5.0
+# Seconds a look downloading the model may run before it reads stalled: a slow connection takes
+# an hour over Parakeet's 714 MB.
+LOCAL_MODEL_DOWNLOAD_STALLS = 6 * 3600.0
 
 
 @dataclass(frozen=True)
@@ -522,7 +531,12 @@ def _own_ticks(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
         ticks.append(
             Concern("rolodex_overviews", cadence=Loop(lambda: rolodex_overviews.follow(writer)))
         )
-    return [*ticks, *_upkeep_jobs(engine, work), *_trace_copy(engine, work)]
+    return [
+        *ticks,
+        *_upkeep_jobs(engine, work),
+        *_trace_copy(engine, work),
+        *_local_models(engine, work),
+    ]
 
 
 def _upkeep_jobs(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
@@ -546,6 +560,34 @@ def _upkeep_jobs(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
             upkeep_jobs.concern("lessons_review", upkeep_jobs.lessons_review(using, lessons))
         )
     return jobs
+
+
+def _local_models(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
+    """The local speech model the user listens with, downloaded in the background before their
+    first press, in a loop of its own so a download holds back no pass; Forget everything leaves
+    it going, since it touches none of the user's data."""
+    chosen = speech_model()
+    if "local_models" not in work or not isinstance(chosen, LocalModel):
+        return []
+    devices, clock = engine.devices, engine.using.clock
+
+    async def look() -> None:
+        await local_models.ENGINE.keep_ready(
+            chosen, desktop_on_line=bool(devices.on_line()), now=clock().timestamp()
+        )
+
+    return [
+        Concern(
+            "local_models",
+            cadence=Every(
+                lambda: LOCAL_MODELS_EVERY,
+                look,
+                failed="keeping the local speech model ready failed; the next look tries again",
+                stalls_after=LOCAL_MODEL_DOWNLOAD_STALLS,
+                pauses=False,
+            ),
+        )
+    ]
 
 
 def _trace_copy(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:

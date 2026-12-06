@@ -187,6 +187,10 @@ class LocalModels:
         logger.info("Local speech model %s is ready", model.id)
 
 
+# This engine's: the one the voice routes, meetings and the background download share.
+ENGINE = LocalModels()
+
+
 def _runtime() -> Pinned:
     system = platform.system().lower().replace("darwin", "macos")
     machine = platform.machine().lower().replace("arm64", "aarch64").replace("amd64", "x86_64")

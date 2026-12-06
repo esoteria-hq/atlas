@@ -1,12 +1,16 @@
-"""The speech-to-text settings: the model from models.yaml and config.yaml's `voice:` language and
-keyterms (`atlas.config` describes the files). A meeting's names need only the keyterms, so they
-read without the model."""
+"""The speech-to-text settings: the speech model config.yaml's `voice:` chooses, Deepgram's model
+from models.yaml, and `voice:`'s language and keyterms (`atlas.config` describes the files). A
+meeting's names need only the keyterms, so they read without the model."""
 
+import logging
 from dataclasses import dataclass
-from typing import Any, Literal, cast
+from typing import Any, cast
 
-from atlas import paths
+from atlas import paths, speech_models
 from atlas.config_file import load, section
+from atlas.speech_models import SpeechModel
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -32,9 +36,22 @@ def voice_keyterms() -> tuple[str, ...]:
     return tuple(str(term) for term in cast(list[Any], terms)) if isinstance(terms, list) else ()
 
 
-def meeting_transcription() -> Literal["local", "deepgram"]:
-    """Only an explicit profile choice sends meeting audio to Deepgram."""
-    return "deepgram" if _voice().get("meeting_transcription") == "deepgram" else "local"
+def speech_model() -> SpeechModel:
+    """The model Atlas hears the user with, in Dictate, Compose and meetings: `voice:`'s
+    `speech_model` by its id (`speech_models.CHOICES`), else the local default. Only an explicit
+    choice sends the user's audio to a cloud service; a profile that sent its meetings to Deepgram
+    before this setting (`meeting_transcription: deepgram`) keeps Deepgram."""
+    voice = _voice()
+    chosen = voice.get("speech_model")
+    if chosen is None:
+        if voice.get("meeting_transcription") == "deepgram":
+            return speech_models.DEEPGRAM_NOVA_3
+        return speech_models.DEFAULT
+    model = speech_models.choice(str(chosen))
+    if model is None:
+        logger.warning("voice.speech_model %r is no model Atlas knows; listening locally", chosen)
+        return speech_models.DEFAULT
+    return model
 
 
 def _voice() -> dict[str, Any]:

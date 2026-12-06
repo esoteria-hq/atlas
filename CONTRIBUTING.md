@@ -148,9 +148,10 @@ profile's `keys.env` (one `NAME=value` a line, readable only by you). Put yours 
 - **The web.** With no key, Atlas searches and reads the web in its own Chrome, which the
   installer sets up (`atlas chrome set-up` by hand). `TAVILY_API_KEY` and `PERPLEXITY_API_KEY`
   add search through those services.
-- **Speech.** Meeting transcription is local by default. `DEEPGRAM_API_KEY` enables
-  Deepgram for the other speech features and for meetings if you put
-  `meeting_transcription: deepgram` under `voice:` in the profile's `config.yaml` and restart the engine.
+- **Speech.** Dictate, Compose and meetings are heard on your computer by default, with a model
+  the engine downloads once in the background. `DEEPGRAM_API_KEY` enables Deepgram for a
+  recording sent in chat and a voice memo's speech, and for all listening if you put
+  `speech_model: deepgram-nova-3` under `voice:` in the profile's `config.yaml` and restart the engine.
 - **Apps.** An app that signs in with OAuth (Google, Microsoft, Slack, Notion and the rest) needs an
   OAuth app registered with that provider for your Atlas; until it has one, the Connectors page
   doesn't offer it. Each connector's keys and setup: `docs/guides/engine/connectors.md` and the

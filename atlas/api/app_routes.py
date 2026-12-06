@@ -31,13 +31,16 @@ from atlas.api.recordings import RecordingProcessor, add_recording_routes
 from atlas.api.screen_ws import add_screen_routes
 from atlas.api.sign_ins import SignIns, add_sign_in_routes
 from atlas.api.voice_ws import add_voice_routes
+from atlas.config_voice import speech_model
 from atlas.connections.instant_sources import InstantSources
 from atlas.connections.reach import Using
 from atlas.devices.devices import Devices
 from atlas.integrations.cloud_computer import CloudComputer
 from atlas.integrations.cloud_computer_tunnel import TunnelOpener
 from atlas.release import release_build
+from atlas.speech_models import LocalModel
 from atlas.voice import deepgram_stt
+from atlas.voice.local_stt import LocalStt
 from atlas.voice.stt import SpeechToText
 
 
@@ -71,7 +74,7 @@ def http_routes(
     add_desktop_crash_routes(app, using.clock)
     add_debug_report_routes(app, using.database, using.clock)
     app.get("/health")(_health(loops))
-    add_voice_routes(app, speech_to_text or deepgram_stt.from_config(), using.clock)
+    add_voice_routes(app, speech_to_text or _speech_to_text(), using.clock)
     add_recording_routes(app, recordings)
     add_device_routes(app, devices, heard=heard, coding_ended=mac_coding_jobs.ended_with(devices))
     add_sign_in_routes(app, sign_ins)
@@ -98,6 +101,14 @@ def mac_route(
     cloud_computer.wake_recovery.when_woken(relay.woken)
     updates.mac_away = lambda: not relay.carrying and devices.mac_route_on()
     add_mac_route(app, relay)
+
+
+def _speech_to_text() -> SpeechToText:
+    """Dictate and Compose heard by the speech model the user chose (`speech_model`)."""
+    chosen = speech_model()
+    if isinstance(chosen, LocalModel):
+        return LocalStt(chosen)
+    return deepgram_stt.from_config()
 
 
 def _health(loops: BackgroundLoops) -> Callable[[], Awaitable[Health]]:

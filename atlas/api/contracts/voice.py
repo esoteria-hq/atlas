@@ -68,7 +68,8 @@ class TranscriptFinal(BaseModel):
     text: str
 
 
-type VoiceErrorCode = Literal["bad_request", "stt_unavailable"]
+# `stt_preparing`: the local model that hears the take is still downloading.
+type VoiceErrorCode = Literal["bad_request", "stt_unavailable", "stt_preparing"]
 
 
 class VoiceError(BaseModel):

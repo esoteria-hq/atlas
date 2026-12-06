@@ -131,6 +131,7 @@ export const NOTICES = {
   secureInput: "Not while a password field is active.",
   serverDown: OUT_OF_REACH,
   speechDown: "Speech is down. Try again in a moment.",
+  speechDownloading: "Speech is still downloading. Try again soon.",
   badTake: "That recording didn't take. Try again.",
   micFailed: "Atlas needs the microphone.",
   micLost: "Your microphone stopped. Reconnect it.",
@@ -138,6 +139,12 @@ export const NOTICES = {
   // Nothing but digital silence came from the mic: muted, turned all the way down, or another
   // input.
   silentMic: "Your microphone is silent.",
+};
+
+const FAILURE_NOTICES: Partial<Record<string, string>> = {
+  stt_unavailable: NOTICES.speechDown,
+  stt_preparing: NOTICES.speechDownloading,
+  bad_request: NOTICES.badTake,
 };
 
 export const NOTICE_ACTS: Partial<Record<keyof typeof NOTICES, NoticeAct>> = {
@@ -356,13 +363,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
             (press.phase === "listening" ||
               (press.phase === "transcribing" && this.ports.interrupted))
           )
-            this.fail(
-              code === "stt_unavailable"
-                ? NOTICES.speechDown
-                : code === "bad_request"
-                  ? NOTICES.badTake
-                  : NOTICES.serverDown,
-            );
+            this.fail(FAILURE_NOTICES[code] ?? NOTICES.serverDown);
         },
       },
     );

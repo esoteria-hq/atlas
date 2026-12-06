@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 
-from atlas.integrations.deepgram import Listening
+from atlas.listened import Listening
 from atlas.voice.stt import OnPartial, SpeechToTextUnavailable
 
 

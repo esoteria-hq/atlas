@@ -571,20 +571,21 @@ describe("a Dictate take", () => {
     expect(take.helper.inserted).toEqual(["Running ten minutes late"]);
   });
 
-  it("the speech service failing mid-take drains audio and says it was the speech service", async () => {
+  it.each([
+    ["stt_unavailable", "Speech is down. Try again in a moment."],
+    // The engine's local speech model is still downloading: never "Speech is down".
+    ["stt_preparing", "Speech is still downloading. Try again soon."],
+  ])("the speech service failing mid-take (%s) drains audio and says why", async (code, says) => {
     const take = harness();
     take.controller.handle({ kind: "prepare" });
     await settle();
     take.controller.handle({ kind: "begin", latched: false });
 
-    take.voice.handlers?.onFailure("stt_unavailable");
+    take.voice.handlers?.onFailure(code);
     await settle();
 
     expect(take.capsule.mic).toEqual(["open take-1", "close take-1"]);
-    expect(take.capsule.views.at(-1)).toEqual({
-      kind: "notice",
-      text: "Speech is down. Try again in a moment.",
-    });
+    expect(take.capsule.views.at(-1)).toEqual({ kind: "notice", text: says });
     expect(take.takesEnded()).toBe(1);
   });
 

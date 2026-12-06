@@ -25,10 +25,15 @@ from atlas.api.contracts.voice import (
     VoiceErrorCode,
 )
 from atlas.harness.agent import Clock
-from atlas.integrations.deepgram import Listening
+from atlas.listened import Listening
 from atlas.store import db, takes
 from atlas.voice import dictate
-from atlas.voice.stt import SpeechStream, SpeechToText, SpeechToTextUnavailable
+from atlas.voice.stt import (
+    SpeechStream,
+    SpeechToText,
+    SpeechToTextPreparing,
+    SpeechToTextUnavailable,
+)
 
 _frames: TypeAdapter[DictateFrame] = TypeAdapter(DictateFrame)
 PCM16_BYTES_PER_MS = 32  # 16 kHz mono, two bytes a sample
@@ -113,6 +118,9 @@ async def _heard(
 
     try:
         stream = await speech_to_text.open(relay_partial, kind=kind, take_id=start.take_id)
+    except SpeechToTextPreparing:
+        await _fail(socket, "stt_preparing")
+        return None
     except SpeechToTextUnavailable:
         await _fail(socket, "stt_unavailable")
         return None

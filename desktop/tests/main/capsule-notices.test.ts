@@ -16,6 +16,7 @@ describe("the capsule's errors", () => {
       secureInput: "Not while a password field is active.",
       serverDown: "Atlas can't be reached.",
       speechDown: "Speech is down. Try again in a moment.",
+      speechDownloading: "Speech is still downloading. Try again soon.",
       badTake: "That recording didn't take. Try again.",
       micFailed: "Atlas needs the microphone.",
       micLost: "Your microphone stopped. Reconnect it.",
