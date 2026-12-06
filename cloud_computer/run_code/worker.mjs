@@ -558,7 +558,8 @@ const shim = vm.runInContext(
 context.console = shim.console;
 
 // What the script logged: its first lines, each at most 4000 characters, at most 200 lines and
-// STDIO_BYTES in all, so the answer line stays within what the service reads.
+// STDIO_BYTES in all as the answer line carries them (a control character escaped takes six), so
+// the line stays within what the service reads.
 const STDIO_LINES = 200;
 const STDIO_BYTES = 64 * 1024;
 function stdio() {
@@ -566,7 +567,7 @@ function stdio() {
   let bytes = 0;
   for (const [stream, said] of JSON.parse(shim.said()).slice(0, STDIO_LINES)) {
     const text = String(said).slice(0, 4000);
-    bytes += Buffer.byteLength(text);
+    bytes += Buffer.byteLength(JSON.stringify(text));
     if (bytes > STDIO_BYTES) break;
     kept.push({ stream, text });
   }
