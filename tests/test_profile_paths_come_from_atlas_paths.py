@@ -22,9 +22,7 @@ READS_A_HOME = {
         "the home folder whose Desktop, Documents and Downloads Files reads on Linux and Windows"
     ),
     "atlas/harness/claude_subscription.py": "asks the user's own Claude Code in their home folder",
-    "atlas/langfuse_check.py": "points ATLAS_HOME at a throwaway profile while the canary runs",
     "atlas/prompt_command.py": "points ATLAS_HOME at a throwaway sample user while a prompt builds",
-    "atlas/rerun_run.py": "points ATLAS_HOME at the copy a Rerun runs in while it runs",
 }
 
 
