@@ -175,7 +175,11 @@ class Comment(NamedTuple):
 
 
 # This check and its tests, which name what it looks for.
-MAY_NAME = ("scripts/workaround_comments.py", "tests/scripts/test_check_changes_comments.py")
+MAY_NAME = (
+    "scripts/workaround_comments.py",
+    "tests/scripts/test_check_changes_comments.py",
+    "tests/scripts/test_check_changes_spec_codes.py",
+)
 STOPGAP = "fix the cause"
 PAST = "history lives in git: say what the code does now"
 DELETE = "delete the reference and keep what the sentence still says true"
