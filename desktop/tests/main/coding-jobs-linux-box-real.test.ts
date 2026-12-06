@@ -9,6 +9,7 @@ import { execFileSync, spawn, spawnSync } from "node:child_process";
 import {
   chmodSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -272,6 +273,25 @@ describe.runIf(usable)("a coding job's box on this Linux computer", { timeout: 3
     expect(readFileSync(loose, "utf8")).toBe(before.reflog);
     expect(git(checkout, "status", "--porcelain")).toBe(before.status);
     expect(git(checkout, "log", "-1", "--format=%s", "main")).toBe("The user's unpushed work");
+  });
+
+  it("links none of the reflogs git outside appends to elsewhere: the user's checkout's HEAD's, nor a checked-out branch's", () => {
+    const logs = [
+      join(common, "logs", "HEAD"),
+      join(common, "logs", "refs", "heads", "main"),
+      join(common, "logs", "refs", "heads", "another-job"),
+    ];
+    const before = logs.map((log) => readFileSync(log, "utf8"));
+
+    for (const log of logs) {
+      const linked = boxed(`ln -sf ${join(home, ".bashrc")} ${log}`);
+      const moved = boxed(`ln -s ${join(home, ".bashrc")} ${log}.new && mv -f ${log}.new ${log}`);
+      expect(linked.status, log).not.toBe(0);
+      expect(moved.status, log).not.toBe(0);
+      expect(lstatSync(log).isFile(), log).toBe(true);
+      rmSync(`${log}.new`, { force: true });
+    }
+    expect(logs.map((log) => readFileSync(log, "utf8"))).toEqual(before);
   });
 
   it("writes or makes nothing of the project's git folder that git outside the box would run or follow", () => {

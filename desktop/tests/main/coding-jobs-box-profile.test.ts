@@ -100,6 +100,31 @@ describe("a coding job's box profile", () => {
     expect(lines.join("\n")).not.toContain("refs/heads/atlas");
   });
 
+  it("makes no link anywhere in the project's git folder, which git outside would append a reflog through", () => {
+    const common = `${home}/code/billing/.git`;
+    const lines = jobBoxProfile({
+      folder,
+      home,
+      accountHome: home,
+      atlasFolders: [],
+      programs: [],
+      temp: "/private/var/folders/xy/T",
+      ownTemp: "/private/tmp/atlas-0123456789ab",
+      agent: "atlas",
+      project: { checkout: `${home}/code/billing`, common, admin: null, held: [] },
+    }).split("\n");
+    const writable = lines.findLastIndex(
+      (line) => line.startsWith("(allow file-write") && line.includes(`"${common}"`),
+    );
+
+    const noLinks = lines.indexOf(
+      `(deny file-write-create (require-all (vnode-type SYMLINK) (subpath "${common}")))`,
+    );
+
+    expect(writable).toBeGreaterThan(-1);
+    expect(noLinks).toBeGreaterThan(writable);
+  });
+
   it("reads the keychain's files at home only for the user's Claude Code", () => {
     const keychain = `${home}/Library/Keychains/login.keychain-db`;
 
