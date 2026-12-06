@@ -43,7 +43,7 @@ from atlas.tools.untrusted import FROM_OTHERS
 
 # The computer has this long to answer, a little past the desktop's own longest wait on its
 # Helper: a minute for a command sent before the Helper first answers, as its first start on a new
-# Windows PC took up to 26 s; 5 s (12 s to open an app) once it has (desktop/src/main/helper/
+# Windows PC took 3.8-26 s; 5 s (12 s to open an app) once it has (desktop/src/main/helper/
 # client.ts). The desktop answers every command within that, so this only ends a call when the
 # desktop itself is stuck. A wait's own pause comes on top.
 _ANSWER_S = 65

@@ -28,9 +28,9 @@ const REQUEST_TIMEOUT_MS = 5_000;
 const PROMPT_TIMEOUT_MS = 120_000;
 /** Past the helper's own 10 s for an app it opens to show its window (contract.md, Windows). */
 const LAUNCH_TIMEOUT_MS = 12_000;
-/** For a helper that hasn't said anything yet. The first start of a new Windows helper took up to
- * 18 s on a clean PC (2026-12-05): Defender and Smart App Control check the new program, then it
- * unpacks itself. */
+/** For a helper that hasn't said anything yet. The first start of a new Windows helper took
+ * 3.8-26 s on a clean PC: Defender and Smart App Control check the new program, then it unpacks
+ * itself. */
 const STARTING_TIMEOUT_MS = 60_000;
 const FIRST_RESTART_MS = 1_000;
 const LONGEST_RESTART_MS = 30_000;

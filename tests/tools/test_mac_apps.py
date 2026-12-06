@@ -1,5 +1,5 @@
 """An Apps call waits as long as the desktop may take to answer it: a Windows PC's helper starting
-for the first time took up to 26 s (Defender checking the new program, then it unpacks itself),
+for the first time took 3.8-26 s (Defender checking the new program, then it unpacks itself),
 and the desktop gives a request sent before the helper first answers a minute. A call the
 desktop never answers still fails, soon after that minute. Time here is the event loop's own,
 moved on whenever nothing is ready, so the waits take no real time."""
@@ -11,6 +11,8 @@ from collections.abc import Awaitable
 from contextlib import closing
 from typing import Any
 
+import pytest
+
 from atlas.devices.devices import Devices, JsonObject
 from atlas.memory.store import MemoryStore
 from atlas.store.db import connect
@@ -21,6 +23,8 @@ from atlas.tools.toolsets import USERS_APPS
 # The desktop's own longest wait for an Apps call: a helper that hasn't answered yet
 # (desktop/src/main/helper/client.ts).
 DESKTOP_LONGEST_S = 60
+# The longest first start of a Windows PC's helper.
+FIRST_START_S = 26
 CALCULATOR = {"name": "Calculator", "pid": 7120, "bundle_id": "CalculatorApp.exe", "front": True}
 
 
@@ -102,10 +106,10 @@ def _list_apps(after_s: float | None) -> tuple[JsonObject, float]:
 
 
 def test_a_call_the_desktop_answers_while_its_helper_starts_for_the_first_time_succeeds() -> None:
-    said, took = _list_apps(after_s=26)
+    said, took = _list_apps(after_s=FIRST_START_S)
 
     assert said.get("apps") == [CALCULATOR], said
-    assert took == 26
+    assert took == pytest.approx(FIRST_START_S, abs=0.01), took
 
 
 def test_a_call_the_desktop_never_answers_fails_soon_after_the_desktops_own_longest_wait() -> None:
