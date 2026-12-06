@@ -558,9 +558,10 @@ none; a second `on` changes nothing. Like key events, they are lines with `event
   window, minimized or not). `app-resolve` with `launch` opens it with `ShellExecuteEx` and
   `SW_SHOWNOACTIVATE`, then waits for its taskbar window, holding `LockSetForegroundWindow`
   meanwhile: the process it started, else once that exits (a launcher such as `calc.exe`, which
-  starts the Store app `CalculatorApp.exe`), an app that came up since and that the launcher's
-  file description names ("Windows Calculator" names Calculator); any other is not taken, as
-  nothing else ties them. Finding and opening it share 10 s, since a Store app's first launch after Windows
+  starts the Store app `CalculatorApp.exe`), an app that started while the launcher ran and that
+  its file description names ("Windows Calculator" names Calculator, which started 44-57 ms into
+  `calc.exe`'s 200-250 ms on Windows 11); any other is not taken, as nothing else ties them, so
+  Settings opened after `powercfg.exe` ("Power Settings Command-Line Tool") is not. Finding and opening it share 10 s, since a Store app's first launch after Windows
   starts took up to 5.6 s on an ARM PC; an app still opening then is `automation_failed`, as it may
   yet open. Windows lets a process the front app started take the
   foreground, and whatever that process starts: Atlas starts the helper, so without the lock an app
@@ -600,7 +601,9 @@ none; a second `on` changes nothing. Like key events, they are lines with `event
   back without its page's text for the same reason.
 - `watch-focus`: WinEvent hooks out of context on a thread with its own message loop:
   `EVENT_SYSTEM_FOREGROUND` for `focus.app` and `focus.window` (a Store app unwrapped from
-  ApplicationFrameHost; a frame holding no app comes to the front unannounced), and `EVENT_OBJECT_NAMECHANGE` on the foreground window itself for
+  ApplicationFrameHost; a frame that comes to the front holding no app yet, as a Store app's does
+  coming back from minimized, is read again every 50 ms while it stays in front, for up to 2 s, and
+  its app announced once the frame holds it), and `EVENT_OBJECT_NAMECHANGE` on the foreground window itself for
   `focus.title`, hooked only in the process that owns that window and moved with it.
 
 ## Error codes (all commands)
@@ -666,9 +669,12 @@ are read back for up to 2 s. It also checks `modifiers_unsupported`, and through
 `conformance/windows_app_launch.py` launches and closes Notepad with `app-resolve`, by the name the Start menu shows (checking that `app-resolve` and `app-list`
 name it so) and by its executable. It launches Calculator by `calc.exe`, brings it to the front,
 minimizes it and checks `app-list` still names it Calculator and never lists Application Frame
-Host, nor does `frontmost` while the empty frame stays in front. It launches `calc.exe` with
-Character Map opened 0.1 s before (its Calculator, the classic one on Windows Server, or a failure, never Character Map) and
-`rundll32.exe`, which opens no app, with Character Map opened 1 s after (a failure). These skip
+Host, nor does `frontmost` while the empty frame stays in front; then, with Character Map in front,
+restores it and brings it forward, and checks `watch-focus` announces Calculator. It launches `calc.exe` with
+Character Map opened 0.1 s before (its Calculator, the classic one on Windows Server, or a failure, never Character Map),
+`rundll32.exe`, which opens no app, with Character Map opened 1 s after (a failure), and
+`powercfg.exe`, which opens none though its description names Settings, with Settings opened 1 s
+after (never Settings). These skip
 where Calculator isn't installed. Without the .NET SDK on PATH it skips the fixture, saying so.
 `elevated_window` needs an administrator's window, so a person checks it.
 `conformance/windows_window_text.py` checks `window-text` there as on the Mac: the fixture read
