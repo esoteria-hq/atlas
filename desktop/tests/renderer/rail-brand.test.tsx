@@ -1,9 +1,7 @@
 // The rail's lockup: 40 px tall when open, the mark alone when folded.
 import { cleanup, render, screen, within } from "@testing-library/react";
-import lockupFlat from "../../src/renderer/assets/brand/lockup-small-light.svg";
-import lockupLit from "../../src/renderer/assets/brand/lockup-small-lit-light.svg";
-import markFlat from "../../src/renderer/assets/brand/mark-small-light.svg";
-import { Lockup } from "../../src/renderer/components/brand";
+import lockupFile from "../../src/renderer/assets/brand/lockup-small-light.svg";
+import markFile from "../../src/renderer/assets/brand/mark-small-light.svg";
 import { TakeoverFrame } from "../../src/renderer/components/takeover";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -13,7 +11,7 @@ import { SHORT_FOLDED_ROW } from "../../src/renderer/app/shell/RailRow";
 import { openMainWindow } from "./open-main-window";
 
 const rail = () => screen.getByRole("navigation", { name: "Atlas" });
-const lockup = () => within(rail()).getByRole("img", { name: "Atlas by esoteria" });
+const lockup = () => within(rail()).getByRole("img", { name: "Atlas" });
 
 afterEach(() => localStorage.clear());
 
@@ -49,7 +47,7 @@ it("folded: the mark alone at 20 px, in the open head's box (10.21 G1)", async (
   localStorage.setItem("atlas.rail.folded", "1");
   await openMainWindow({ platform: "darwin" });
   const home = within(rail()).getByRole("button", { name: "Atlas home" });
-  expect(within(home).queryByRole("img", { name: "Atlas by esoteria" })).toBeNull();
+  expect(within(home).queryByRole("img", { name: "Atlas" })).toBeNull();
   const mark = home.querySelector("img");
   expect(mark).toHaveAttribute("width", "20");
   expect(mark).toHaveAttribute("height", "20");
@@ -86,17 +84,17 @@ describe("the open rail's rows under 760 px of window height", () => {
   });
 });
 
-it("keeps the lockup's mark 16.4 pt or more under the traffic lights", () => {
+// V-R17 (FIX-SPEC-VISUAL; live, audit/VERIFY-VISUAL.md item 4: 4.0 pt before): the open rail's
+// mark keeps the brand's clear space, 16.4 pt, under the traffic lights, whose lowest edge is at
+// 35 (main/windows.ts: y 21, 14 tall).
+it("keeps the lockup's tile 16.4 pt or more under the traffic lights", () => {
   const svg = readFileSync(
-    resolve(__dirname, "../../src/renderer/assets/brand/lockup-small-lit-light.svg"),
+    resolve(__dirname, "../../src/renderer/assets/brand/lockup-small-light.svg"),
     "utf8",
   );
   const height = Number(/viewBox="[\d.]+ [\d.]+ [\d.]+ ([\d.]+)"/.exec(svg)?.[1]);
-  const shift = Number(/<g transform="translate\([\d.]+ ([\d.]+)\)">/.exec(svg)?.[1] ?? 0);
-  const top = Math.min(
-    ...[...svg.matchAll(/cy="([\d.]+)" r="([\d.]+)"/g)].map((m) => Number(m[1]) - Number(m[2])),
-  );
-  const markTop = 49 + (44 - 40) / 2 + ((top + shift) * 40) / height;
+  const top = Number(/<image [^>]*\by="([\d.]+)"/.exec(svg)?.[1]);
+  const markTop = 49 + (44 - 40) / 2 + (top * 40) / height;
   expect(markTop - 35).toBeGreaterThanOrEqual(16.4);
 });
 
@@ -130,28 +128,20 @@ describe("the open rail's middle", () => {
 });
 
 describe("which drawing the rail and the takeover draw", () => {
-  it("open, the rail draws the lit small lockup; folded, the flat mark", async () => {
+  it("open, the rail draws the lockup; folded, the tile alone", async () => {
     await openMainWindow({ platform: "darwin" });
-    expect(lockup().getAttribute("src")).toBe(lockupLit);
-    expect(lockupLit).not.toBe(lockupFlat);
+    expect(lockup().getAttribute("src")).toBe(lockupFile);
     cleanup();
     localStorage.setItem("atlas.rail.folded", "1");
     await openMainWindow({ platform: "darwin" });
     const mark = within(rail()).getByRole("button", { name: "Atlas home" }).querySelector("img");
-    expect(mark?.getAttribute("src")).toBe(markFlat);
+    expect(mark?.getAttribute("src")).toBe(markFile);
   });
 
-  it("a takeover header draws the lit lockup at 40 px", () => {
+  it("a takeover header draws the lockup at 40 px", () => {
     render(<TakeoverFrame>{null}</TakeoverFrame>);
-    const image = screen.getByRole("img", { name: "Atlas by esoteria" });
+    const image = screen.getByRole("img", { name: "Atlas" });
     expect(image.style.height).toBe("40px");
-    expect(image.getAttribute("src")).toBe(lockupLit);
-  });
-
-  it("under 40 px tall, the lockup is the flat small cut", () => {
-    render(<Lockup size={18} />);
-    expect(screen.getByRole("img", { name: "Atlas by esoteria" }).getAttribute("src")).toBe(
-      lockupFlat,
-    );
+    expect(image.getAttribute("src")).toBe(lockupFile);
   });
 });
