@@ -1,7 +1,8 @@
-// A coding job's box on Linux as bubblewrap's arguments, checked on any computer: the home folder
-// hidden but for what the job needs, and the system's shared places hidden too
-// (docs/adr/2026-12-05-a-coding-job-on-linux-is-boxed-by-bubblewrap.md). What bubblewrap does
-// with them is proven on Linux by coding-jobs-linux-box-real.test.ts.
+// A coding job's box on Linux as bubblewrap's arguments, checked on any computer, for what the
+// real box's tests (coding-jobs-linux-box-real.test.ts, which prove what a job sees) don't set up:
+// the user's tools and caches by where each is, the folders never bound back, the files of a git
+// folder that aren't there, and a processor the box refuses
+// (docs/adr/2026-12-05-a-coding-job-on-linux-is-boxed-by-bubblewrap.md).
 import { describe, expect, it } from "vitest";
 import type { MacCodingAgent } from "../../src/contract/generated";
 import type { ProjectGit } from "../../src/main/coding-jobs/box";
@@ -108,62 +109,19 @@ function shownAt(args: string[], place: string): string | undefined {
 }
 
 describe("a coding job's box on Linux", () => {
-  it("shows the system read-only, the home folder and the shared places empty, and the job's own places back", () => {
-    const args = argsFor(computer({ folders: [PROGRAM, FOLDER] }));
-
-    expect(args.slice(0, 3)).toEqual(["--ro-bind", "/", "/"]);
-    expect(args.at(-1)).toBe("--");
-    expect(args).toEqual(
-      expect.arrayContaining([
-        "--unshare-pid",
-        "--unshare-ipc",
-        "--new-session",
-        "--die-with-parent",
-      ]),
-    );
-    expect(args.join(" ")).toContain("--cap-drop ALL");
-    expect(args.join(" ")).not.toContain("--unshare-net");
-    for (const place of ["/tmp", "/var/tmp", "/run", "/media", "/mnt", HOME]) {
-      expect(shownAt(args, place), place).toBe("empty");
-    }
-    expect(shownAt(args, `${HOME}/.ssh/id_rsa`)).toBe(`empty (from ${HOME})`);
-    expect(shownAt(args, FOLDER)).toBe(`read ${FOLDER}`);
-    expect(shownAt(args, `${FOLDER}/job.json`)).toBe(`read ${FOLDER} (from ${FOLDER})`);
-    expect(shownAt(args, `${FOLDER}/repo`)).toBe(`write ${FOLDER}/repo`);
-    expect(shownAt(args, `${FOLDER}/state`)).toBe(`write ${FOLDER}/state`);
-    expect(shownAt(args, OWN_TEMP)).toBe(`write ${OWN_TEMP}`);
-    expect(shownAt(args, `${PROGRAM}/opencode`)).toBe(`read ${PROGRAM} (from ${PROGRAM})`);
-    // Ubuntu's /etc/resolv.conf leads into /run, which is otherwise hidden.
-    expect(shownAt(args, "/run/systemd/resolve")).toBe("read /run/systemd/resolve");
-    expect(shownAt(args, "/run/user/1000/bus")).toBe("empty (from /run)");
-  });
-
-  it("binds back read-only the user's tools in the home folder: its PATH's folders and the language managers' there", () => {
+  it("binds back read-only the language managers' tools and a PATH folder where its link leads, never one that is gone", () => {
     const look = computer({
-      folders: [
-        `${HOME}/.local/bin`,
-        `${HOME}/.nvm`,
-        `${HOME}/.cargo/bin`,
-        `${HOME}/dotfiles/bin`,
-        `${HOME}/.local`,
-      ],
+      folders: [`${HOME}/.nvm`, `${HOME}/.cargo/bin`, `${HOME}/dotfiles/bin`],
       links: { [`${HOME}/bin`]: `${HOME}/dotfiles/bin` },
     });
 
-    const args = argsFor(look, {
-      path: `${HOME}/.local/bin:${HOME}/bin:/usr/local/bin:/usr/bin:${HOME}/gone/bin`,
-    });
+    const args = argsFor(look, { path: `${HOME}/bin:/usr/bin:${HOME}/gone/bin` });
 
-    expect(shownAt(args, `${HOME}/.local/bin/claude`)).toBe(
-      `read ${HOME}/.local/bin (from ${HOME}/.local/bin)`,
-    );
     expect(shownAt(args, `${HOME}/bin`)).toBe(`read ${HOME}/dotfiles/bin`);
     expect(shownAt(args, `${HOME}/dotfiles/bin`)).toBe(`read ${HOME}/dotfiles/bin`);
     expect(shownAt(args, `${HOME}/.nvm`)).toBe(`read ${HOME}/.nvm`);
     expect(shownAt(args, `${HOME}/.cargo/bin`)).toBe(`read ${HOME}/.cargo/bin`);
-    expect(shownAt(args, "/usr/local/bin")).toBe("read / (from /)");
     expect(shownAt(args, `${HOME}/gone/bin`)).toBe(`empty (from ${HOME})`);
-    expect(shownAt(args, `${HOME}/.local/share/keyrings`)).toBe(`empty (from ${HOME})`);
   });
 
   it("binds back writable the build tools' caches and the user's own coding agent's state, never Atlas's coding agent's", () => {
@@ -275,62 +233,13 @@ describe("a coding job's box on Linux", () => {
         ],
       });
 
-    it("shows its git folder as a throwaway folder: objects, refs and logs writable, and the side copy's own folder but for where it points", () => {
+    it("lets the job make none of the files git outside trusts where there are none: the side copy's own settings, packed refs, a shallow list", () => {
       const args = argsFor(gitFolder(), { project });
 
-      expect(shownAt(args, `${checkout}/login.py`)).toBe(`empty (from ${HOME})`);
-      expect(shownAt(args, common)).toBe("empty");
-      for (const place of ["objects", "refs", "logs"]) {
-        expect(shownAt(args, `${common}/${place}`), place).toBe(`write ${common}/${place}`);
-      }
-      for (const place of ["config", "HEAD", "index", "hooks", "info", "description"]) {
-        expect(shownAt(args, `${common}/${place}`), place).toBe(`read ${common}/${place}`);
-      }
-      expect(shownAt(args, `${common}/objects/info`)).toBe(`read ${common}/objects/info`);
-      expect(shownAt(args, `${common}/worktrees/mine/HEAD`)).toBe(
-        `read ${common}/worktrees (from ${common}/worktrees)`,
-      );
-      expect(shownAt(args, admin)).toBe(`write ${admin}`);
-      expect(shownAt(args, `${admin}/HEAD`)).toBe(`write ${admin} (from ${admin})`);
       expect(shownAt(args, `${admin}/gitdir`)).toBe(`read ${admin}/gitdir`);
-      expect(shownAt(args, `${admin}/commondir`)).toBe(`read ${admin}/commondir`);
       expect(shownAt(args, `${admin}/config.worktree`)).toBe("nothing");
-      // What git outside the box would follow, were it made there: it is made in the throwaway
-      // folder, or can't be.
-      expect(shownAt(args, `${common}/commondir`)).toBe(`empty (from ${common})`);
       expect(shownAt(args, `${common}/packed-refs`)).toBe("nothing");
       expect(shownAt(args, `${common}/shallow`)).toBe("nothing");
-    });
-
-    it("pins every folder down to a checked-out branch, and seals a packed one's at its first missing folder", () => {
-      const look = gitFolder([
-        `${common}/refs/heads/team/fix/login`,
-        `${common}/logs/HEAD`,
-        `${common}/logs/refs/heads/team/fix/login`,
-        `${common}/logs/refs/heads/release/v2`,
-      ]);
-
-      const args = argsFor(look, {
-        project: { ...project, held: ["team/fix/login", "release/v2"] },
-      });
-
-      for (const folder of ["refs/heads", "refs/heads/team", "refs/heads/team/fix"]) {
-        expect(shownAt(args, `${common}/${folder}`), folder).toBe(`write ${common}/${folder}`);
-      }
-      for (const folder of ["refs", "refs/heads", "refs/heads/team", "refs/heads/release"]) {
-        const at = `${common}/logs/${folder}`;
-        expect(shownAt(args, at), folder).toBe(`write ${at}`);
-      }
-      expect(shownAt(args, `${common}/refs/heads/team/fix/login`)).toBe(
-        `read ${common}/refs/heads/team/fix/login`,
-      );
-      expect(shownAt(args, `${common}/refs/heads/release`)).toBe("read-only");
-      expect(shownAt(args, `${common}/refs/heads/release/v2`)).toBe(
-        `read-only (from ${common}/refs/heads/release)`,
-      );
-      for (const log of ["HEAD", "refs/heads/team/fix/login", "refs/heads/release/v2"]) {
-        expect(shownAt(args, `${common}/logs/${log}`), log).toBe(`read ${common}/logs/${log}`);
-      }
     });
 
     it("keeps a git folder's own packed refs, and an objects/info it lacks unwritable", () => {
