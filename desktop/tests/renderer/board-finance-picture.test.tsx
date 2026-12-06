@@ -147,3 +147,50 @@ it("never reads them on Finance with no money app connected", async () => {
   expect(reads(none)).toBe(0);
   expect(within(main()).queryByRole("button", { name: /^Cash,/ })).toBeNull();
 });
+
+/** Holds each `finance.picture` until `land` answers it with `PICTURE`. */
+function heldReads(engine: FakeEngine): { land: () => void } {
+  const waiting: (() => void)[] = [];
+  engine.handlers["finance.picture"] = (_params, { answer }) => {
+    waiting.push(() => answer(structuredClone(PICTURE)));
+  };
+  return {
+    land: () =>
+      act(() => {
+        for (const answer of waiting.splice(0)) answer();
+      }),
+  };
+}
+
+it("keeps focus on a figure as its read lands", async () => {
+  const engine = withStripe(null);
+  const held = heldReads(engine);
+  await open(engine, "Finance");
+  const reading = await within(main()).findByRole("button", { name: "Cash, reading" });
+  act(() => reading.focus());
+
+  held.land();
+
+  const cash = await within(main()).findByRole("button", { name: "Cash, $73,125" });
+  expect(document.activeElement).toBe(cash);
+});
+
+it("keeps focus on Read again while the apps are read again, and a press then reads nothing", async () => {
+  const engine = withStripe();
+  const { user } = await open(engine, "Finance");
+  await within(main()).findByRole("button", { name: "Cash, $73,125" });
+  const held = heldReads(engine);
+  const again = within(main()).getByRole("button", { name: "Read again" });
+
+  await user.click(again);
+  await within(main()).findByRole("button", { name: "Reading…" });
+  expect(document.activeElement).toBe(again);
+  expect(again).not.toBeDisabled();
+  expect(again).toHaveAttribute("aria-disabled", "true");
+  await user.click(again);
+  expect(reads(engine)).toBe(2);
+
+  held.land();
+  await within(main()).findByRole("button", { name: "Read again" });
+  expect(document.activeElement).toBe(again);
+});
