@@ -84,13 +84,7 @@ import { answerSignIn, answerSignOut, SignInState } from "./sign-in";
 import { answerSelfHosting, offerEsoteriaAppsOver } from "./self-hosting";
 import { answerWhereAtlasRuns } from "./where-atlas-runs";
 import { createTray, type TrayPorts, type TrayState, voiceItems } from "./tray";
-import {
-  pressesTaught,
-  readDesktopState,
-  readKeyChoices,
-  readSounds,
-  writeKeyChoices,
-} from "./desktop-state";
+import { pressesTaught, readKeyChoices, readSounds, writeKeyChoices } from "./desktop-state";
 import type { Teaching } from "./listening";
 import { packageSmoke } from "./package-smoke";
 import { startUpdates } from "./update-runtime";
@@ -222,7 +216,9 @@ function startAtlas(): void {
       installed: app.isPackaged && !process.env["ATLAS_HOME"],
       argv: process.argv,
     });
-    login.setDefaultOnce();
+    void login.setDefaultOnce().catch(() => {
+      // Said in the log; the next start sets it.
+    });
     answerOpenAtLogin(login);
     const mainWindow = createMainWindow({ shown: !login.openedAtLogin() });
     startup.watch(mainWindow);
@@ -477,7 +473,7 @@ function startKeys({
       mainWindow: (words) => sendToMainWindow(mainWindowEdge.part.onAnnounce, words),
     }),
   });
-  capsule.setSounds(readSounds());
+  void readSounds().then((on) => capsule.setSounds(on));
   startAudioSettings(helper, (on) => capsule.setSounds(on));
   answerCapsuleRecordings(capsuleRecordings({ capsule }));
   const escape = new GlobalKey("Escape", globalShortcut);
@@ -564,14 +560,19 @@ function startKeys({
   tellOnWake([compose.engine]);
   offerEsoteriaAppsOver(compose.engine);
 
-  finishKeySetup(helper, capsule, keyChoices, keyWatch, meetings);
+  // Onboarding's own answer, read once its state could be read, or the user finishing it.
+  let onboarded = false;
+  void finishKeySetup(helper, capsule, keyChoices, keyWatch, meetings).then(() => {
+    onboarded = true;
+    keysChanged();
+  });
   return {
     meetings,
     helper,
     front,
     engine: compose.engine,
     state: () => ({
-      onboarded: readDesktopState().onboarded,
+      onboarded,
       keysReady: helper.keysArmed,
       micAllowed: microphoneStatus() === "granted",
       connection: compose.connectionState(),
@@ -760,7 +761,7 @@ function finishKeySetup(
   keyChoices: KeyChoicesRunner,
   keyWatch: KeyWatch,
   meetings: MeetingController,
-): void {
+): Promise<void> {
   const onboarded = new Promise<void>((resolve) => {
     startOnboarding(
       systemGrantPorts(helper),
@@ -786,6 +787,7 @@ function finishKeySetup(
       return keyWatch.start();
     })
     .catch((error: unknown) => console.error(`[keys] the keys weren't armed: ${described(error)}`));
+  return onboarded;
 }
 
 /** The gesture taught where it happens (P11), for one key: `presses` is the count both keys share
