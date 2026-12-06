@@ -330,17 +330,24 @@ def _bound_to(path: Path) -> bytes:
     return b"atlas-credentials:" + path.name.encode()
 
 
+def vault_key_bytes(text: str) -> bytes | None:
+    """ATLAS_VAULT_KEY's 32 bytes, or None for a value that isn't a key: not URL-safe base64 of
+    32 bytes."""
+    try:
+        key = base64.urlsafe_b64decode(text.strip())
+    except (binascii.Error, ValueError):
+        return None
+    return key if len(key) == 32 else None
+
+
 def _sealing_key() -> bytes:
     """The credentials folder's key: derived from the Vault's key with a purpose of its own, so it
     is never the key any Vault entry is sealed with."""
     text = config.secret(VAULT_KEY_NAME)
     if not text:
         raise CredentialsShut(f"the key file has no {VAULT_KEY_NAME}")
-    try:
-        server_key = base64.urlsafe_b64decode(text.strip())
-    except (binascii.Error, ValueError):
-        server_key = b""
-    if len(server_key) != 32:
+    server_key = vault_key_bytes(text)
+    if server_key is None:
         raise CredentialsShut(f"{VAULT_KEY_NAME} in the key file isn't a 32-byte key")
     derive = HKDF(algorithm=hashes.SHA256(), length=32, salt=None, info=b"atlas credentials")
     return derive.derive(server_key)

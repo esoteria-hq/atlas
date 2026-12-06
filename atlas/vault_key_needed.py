@@ -41,13 +41,10 @@ def refuse_without_vault_key() -> None:
 
 
 def _why_not() -> str | None:
-    if not config.secret(tokens.VAULT_KEY_NAME):
+    key = config.secret(tokens.VAULT_KEY_NAME)
+    if not key:
         return _no_key() if _holds_sealed() else None
-    try:
-        tokens.check_sealing()
-    except tokens.CredentialsShut:
-        return _not_a_key()
-    return None
+    return _not_a_key() if tokens.vault_key_bytes(key) is None else None
 
 
 def _holds_sealed() -> bool:
