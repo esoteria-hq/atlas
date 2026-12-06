@@ -47,6 +47,7 @@ from them, and from `fake.busy(email, [(start, end)])` for other people; every c
 makes is recorded with whether guests were told (`fake.calendar(address).changes`), with
 `fake.calendar(address).refuse_inserts` set every new event is refused with that status, with
 `fake.calendar_hold` set each new event waits there until the test releases it, with
+`fake.calendar_list_hold` set each listing of events waits there until the test releases it, with
 `fake.lose_event_response` set each change (a new event, an update, a cancel, an answer) is made
 but its answer is lost, with `fake.drop_event_changes` set each times out before Calendar made it,
 with `fake.calendar(address).refuse_reads` set every read of one event is refused with that
@@ -184,6 +185,8 @@ class FakeGoogle(httpx.AsyncBaseTransport):
         self.send_hold: Hold | None = None
         # Set, each event the calendar is asked to make waits there until the test releases it.
         self.calendar_hold: Hold | None = None
+        # Set, each listing of a calendar's events waits there until the test releases it.
+        self.calendar_list_hold: Hold | None = None
         # Set, each folder Drive is asked to make waits there until the test releases it.
         self.folder_hold: Hold | None = None
         self.lose_send_response = False
@@ -429,6 +432,12 @@ class FakeGoogle(httpx.AsyncBaseTransport):
             case (method, "www.googleapis.com", path) if path.startswith(_CALENDAR):
                 if method == "POST" and self.calendar_hold is not None:
                     await self.calendar_hold.reach()
+                if (
+                    method == "GET"
+                    and path.endswith("/events")
+                    and self.calendar_list_hold is not None
+                ):
+                    await self.calendar_list_hold.reach()
                 if method != "GET" and self.drop_event_changes:
                     raise httpx.ReadTimeout("Calendar never took the change", request=request)
                 answered = self._calendar(request, recorded, method, path.removeprefix(_CALENDAR))

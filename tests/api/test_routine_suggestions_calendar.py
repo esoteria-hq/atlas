@@ -1,17 +1,22 @@
 """routine.suggestions lists the connected calendar seven days ahead before it checks, at most
-once an hour: meetings past the two days the pre-meeting briefs read earn Week ahead."""
+once an hour: meetings past the two days the pre-meeting briefs read earn Week ahead. A calendar
+slow to answer holds a read no longer than its cap, and its listing goes on for the next read."""
 
+import time
 from datetime import datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
 
+from atlas.api import routine_suggestions
 from tests.api.google_accounts import connect_google
 from tests.api.rpc import Rpc
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.google_calendar import Event
+from tests.fakes.holds import Hold
 from tests.store.rolodex_page_records import keep, person
+from tests.waits import until
 
 MAYA = "maya@northwind.io"
 
@@ -104,3 +109,25 @@ def test_a_calendar_that_cant_be_read_leaves_the_other_suggestions(
 
     assert list(offered(rpc)) == ["replies-i-owe"]
     assert week_listings(fake_google) == 1
+
+
+def test_a_slow_calendar_answers_at_the_cap_and_its_one_listing_lands_for_the_next_read(
+    rpc: Rpc, fake_google: FakeGoogle, clock: MovableClock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(routine_suggestions, "WEEK_LISTED_WITHIN_SECONDS", 0.2)
+    fake_google.calendar(MAYA).add(
+        meeting(clock, "e1", "Lumen intro", 3, "noor@lumen.example"),
+        meeting(clock, "e2", "Harbor demo", 4, "theo@harbor.example"),
+        meeting(clock, "e3", "Partner call", 6, "jo@fieldline.example"),
+    )
+    slow = Hold()
+    fake_google.calendar_list_hold = slow
+
+    began = time.monotonic()
+    assert "week-ahead" not in offered(rpc)
+    assert "week-ahead" not in offered(rpc)
+    assert time.monotonic() - began < 2, "each read answers at its cap while Calendar is slow"
+    slow.release()
+
+    assert until(lambda: "week-ahead" in offered(rpc)), "the listing went on and kept the week"
+    assert week_listings(fake_google) == 1, "one listing, joined by every read meanwhile"
