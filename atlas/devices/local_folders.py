@@ -66,10 +66,8 @@ def names_listed(listed: object) -> tuple[str, ...]:
 
 
 # Off-limits on every platform wherever they are, at any depth of the home folder or a folder
-# Files reads (a copy of a home among the user's documents): where keys and sign-ins are kept, by
-# names nothing else uses. Linux's keyrings, browsers' and Thunderbird's profiles, password
-# managers and NSS's certificates and keys (`.pki`) are among them: a copy of an old Linux home
-# carries them anywhere.
+# Files reads (a copy of an old home among the user's documents carries them anywhere): where keys
+# and sign-ins are kept, by names nothing else uses, as off_limits.json lists them.
 SECRETS: tuple[str, ...] = names_listed(_SHARED["secrets"])
 
 # Off-limits on every platform at the root of the home folder and of each folder Files reads, by

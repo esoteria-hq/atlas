@@ -6,7 +6,6 @@ that computer, which answers for what the job saved alone (`coding.artifact`).""
 from __future__ import annotations
 
 import posixpath
-import re
 from typing import TYPE_CHECKING
 
 from atlas.api import mac_coding_jobs
@@ -18,19 +17,18 @@ from atlas.api.rpc_errors import RpcError
 from atlas.coding_agent_kinds import MAC
 from atlas.devices.devices import NotAnswered, Refused
 from atlas.store import coding_jobs
+from atlas.tools.sent_mac_files import IN_A_JOB
 
 if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
 
 # A Mac downloading a file from iCloud first takes up to a minute (`atlas.tools.mac_file_bytes`).
 _CHUNK_WITHIN_S = 120
-# A coding job's folder on the user's computer, as its file cards name it.
-_IN_A_JOB = re.compile(r"^~/Atlas/coding-jobs/(job-[0-9a-f]+)/")
 
 
 async def read(connection: RpcConnection, params: MacFileReadParams) -> MacFileReadResult:
     chunk = {"path": params.path, "fingerprint": params.fingerprint, "offset": params.offset}
-    in_a_job = _IN_A_JOB.match(params.path)
+    in_a_job = IN_A_JOB.search(params.path)
     job = coding_jobs.find(connection.database, in_a_job.group(1)) if in_a_job else None
     try:
         if job is not None and job.place == MAC and job.platform not in (None, "macos"):

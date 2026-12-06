@@ -6,7 +6,8 @@
 import { describe, expect, it } from "vitest";
 import type { MacCodingAgent } from "../../src/contract/generated";
 import type { ProjectGit } from "../../src/main/coding-jobs/box";
-import { type Look, linuxBoxArgs, linuxJobBox } from "../../src/main/coding-jobs/linux-box";
+import { linuxBoxArgs, linuxJobBox } from "../../src/main/coding-jobs/linux-box";
+import type { Look } from "../../src/main/coding-jobs/look";
 
 const HOME = "/home/dana";
 const FOLDER = `${HOME}/Atlas/coding-jobs/job-0123`;

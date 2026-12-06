@@ -217,7 +217,12 @@ line and failed check on its head commit (a check run's failure, time-out or fai
 commit status's failure or error), each with GitHub's own id (a check's: its name and that commit)
 and time (`at`, ISO 8601: written, submitted, or a check's completed or else started; null when
 GitHub gave none), oldest first, every word and link without sign-ins (`withoutSignIns`); a job it doesn't have, or one
-with no pull request, is `not_found`, and gh failing is `failed`, so the engine asks later. Stop (taken with Commands off), a day's time limit and quitting
+with no pull request, is `not_found`, and gh failing is `failed`, so the engine asks later.
+`coding.artifact` (Linux alone, whose window has no Files) answers as `files.read` does for a
+screenshot or recording a job saved in its repository's `atlas-artifacts/`, which the website's
+`mac_file.read` asks of the computer a Linux job ran on, and for nothing else: no link followed,
+only a plain file (a named pipe refused at once), none bigger than a job's status names (25 MB
+for a screenshot, 15 MB for a recording), its SHA-256 worked out once (`saved-files.ts`). Stop (taken with Commands off), a day's time limit and quitting
 end its process group and any process it left working in its folder or its temporary folder
 (`strays.ts`); a follow-up
 told as a turn ends takes one more turn before the job ends, and one told while it is being

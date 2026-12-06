@@ -5,25 +5,19 @@
 // whole rather than read but for its secrets, and with a stand-in HOME (a verify run's `--files`)
 // the account's own home is hidden too. What bubblewrap does with these arguments is proven on
 // Linux by tests/main/coding-jobs-linux-box-real.test.ts.
-import { readdirSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path/posix";
 import type { MacCodingAgent } from "../../contract/generated";
 import { offLimitsOn, offLimitsRoots, SECRETS } from "../mac-files/off-limits";
 import { type JobBoxPlaces, type ProjectGit, REPOSITORY, STATE } from "./box";
 import { type Bubblewrap, boxArgs, bubblewrap, realBubblewrap } from "./bubblewrap";
 import type { JobBox } from "./job-box";
+import { type Look, realLook } from "./look";
 import { socketFilter } from "./socket-filter";
 
 export interface LinuxBoxPlaces extends Omit<JobBoxPlaces, "temp"> {
   /** The PATH the job's commands get. */
   path: string | undefined;
-}
-
-/** What the box needs to know of the computer as it is made. */
-export interface Look {
-  /** Where a path really is and whether it is a folder; null when nothing is there. */
-  found(path: string): { real: string; folder: boolean } | null;
-  names(folder: string): string[];
 }
 
 export interface LinuxComputer extends Pick<
@@ -85,24 +79,6 @@ function keep(file: string, content: Buffer): void {
   writeFileSync(next, content, { mode: 0o600 });
   renameSync(next, file);
 }
-
-export const realLook: Look = {
-  found: (path) => {
-    try {
-      const real = realpathSync(path);
-      return { real, folder: statSync(real).isDirectory() };
-    } catch {
-      return null;
-    }
-  },
-  names: (folder) => {
-    try {
-      return readdirSync(folder);
-    } catch {
-      return [];
-    }
-  },
-};
 
 /** What the box shows at a place: an empty, throwaway folder, writable or not (`sealed`); an empty
  * file that keeps nothing written to it and can't be replaced or removed (`nothing`, /dev/null:

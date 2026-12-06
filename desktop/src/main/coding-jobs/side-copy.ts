@@ -15,7 +15,7 @@ import type { CodingJobOnTheMac, CodingStartParams } from "../../contract/genera
 import { DeviceRefused } from "../device/asks";
 import { remoteOf } from "../project-folders/find";
 import type { ProjectGit } from "./box";
-import { realLook } from "./linux-box";
+import { realLook } from "./look";
 import { quoted } from "./programs";
 import { pushWorkBranch, type Pushed, type Run, type WorkBranch, withoutSignIns } from "./push";
 import { COMPUTER } from "../computer-word";

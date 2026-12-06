@@ -24,9 +24,9 @@ from atlas.tools.on_the_mac import ask_mac
 from atlas.tools.registry import JsonObject, ToolContext, parse_arguments
 
 _FILES = "mac_files"
-# A Mac job's folder (`~/Atlas/coding-jobs/<job id>`) however the home folder is spelled, and the
-# path within it.
-_IN_A_JOB = re.compile(r"(?:^|/)Atlas/coding-jobs/(job-[0-9a-f]+)/(.+)$")
+# A job's folder on the user's computer (`~/Atlas/coding-jobs/<job id>`) however the home folder
+# is spelled, and the path within it.
+IN_A_JOB = re.compile(r"(?:^|/)Atlas/coding-jobs/(job-[0-9a-f]+)/(.+)$")
 _STATUS_S = 30
 _LIST_S = 30
 # The most entries files.list gives; a folder holding more is looked into by a read.
@@ -55,7 +55,7 @@ async def looked_for(path: str, context: ToolContext) -> MacFile | str:
     """The file at `path` on the user's Mac, as the Mac spells its path; or why it can't be
     attached, in words for the model: it isn't there, or no Mac can be asked (none on the line,
     the job's Commands or Files switched off, asleep)."""
-    in_a_job = _IN_A_JOB.search(path)
+    in_a_job = IN_A_JOB.search(path)
     if in_a_job is None:
         return await _in_its_folder(path, context)
     job = coding_jobs.find(context.database, in_a_job.group(1))
@@ -80,7 +80,7 @@ async def _saved_by(job: Job, within: str, path: str, context: ToolContext) -> M
     artifacts: list[JsonObject] = answered.result.get("artifacts") or []
     saved = [str(each["path"]) for each in artifacts]
     for each in saved:
-        found = _IN_A_JOB.search(each)
+        found = IN_A_JOB.search(each)
         if found and found.group(2).strip("/") == within.strip("/"):
             return MacFile(each)
     named = ", ".join(saved) if saved else "none yet"
