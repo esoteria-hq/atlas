@@ -1,12 +1,15 @@
-// Main answers an edge's channels where it names them (main/answer.ts).
+// Main answers an edge's channels where it names them (main/answer.ts), and only for Atlas's own
+// page in a window's top frame, never a frame inside it (a sealed page, an MCP App).
 import { expect, it, vi } from "vitest";
 import type { UpdateState } from "../../src/preload/bridge";
 import { custom, edge, invoke, send, sync } from "../../src/preload/edge";
+import { APP_FRAME, fromAtlas } from "./from-atlas";
 
 const handled = new Map<string, (...args: unknown[]) => unknown>();
 const heard = new Map<string, (...args: unknown[]) => unknown>();
 
 vi.mock("electron", () => ({
+  app: { isPackaged: true },
   ipcMain: {
     handle: (channel: string, handler: (...args: unknown[]) => unknown) =>
       handled.set(channel, handler),
@@ -30,18 +33,55 @@ it("each handler answers its member's channel, in its place", async () => {
     setBadge: (_event, count) => void badges.push(count),
   });
 
-  expect(await handled.get("test:read")?.({})).toBe(true);
-  expect(await handled.get("test:set")?.({}, false)).toBe(false);
-  const event: { returnValue?: unknown } = {};
+  expect(await handled.get("test:read")?.(fromAtlas())).toBe(true);
+  expect(await handled.get("test:set")?.(fromAtlas(), false)).toBe(false);
+  const event: { returnValue?: unknown } = fromAtlas();
   heard.get("test:now")?.(event);
   expect(event.returnValue).toBe(false);
-  heard.get("test:badge")?.({}, 4);
+  heard.get("test:badge")?.(fromAtlas(), 4);
   expect(badges).toEqual([4]);
 });
 
 it("a member that is one call is answered by the edge's name", async () => {
   answer(edge("thisDevice", invoke("test:device")), { thisDevice: () => "here" });
-  expect(await handled.get("test:device")?.({})).toBe("here");
+  expect(await handled.get("test:device")?.(fromAtlas())).toBe("here");
+});
+
+it("answers only Atlas's own page in a window's top frame: a frame inside it, or any other page, is refused", async () => {
+  const token = sync<string>("test:token");
+  const calls: string[] = [];
+  answer(
+    edge("connection", { read: invoke("test:connection"), note: send("test:note", 1) }, { token }),
+    {
+      read: () => "the engine's token",
+      note: (_event, words) => void calls.push(String(words)),
+      token: () => "the engine's token",
+    },
+  );
+  const sealed = { url: "atlas-page://view-1/", parent: APP_FRAME };
+  const strangers = [
+    { senderFrame: sealed },
+    { senderFrame: { url: `${APP_FRAME.url}#capsule`, parent: APP_FRAME } },
+    { senderFrame: { url: "https://attacker.example/", parent: null } },
+    { senderFrame: null },
+    {},
+  ];
+
+  for (const stranger of strangers) {
+    await expect(Promise.resolve(handled.get("test:connection")?.(stranger))).rejects.toThrow(
+      "only Atlas's own page",
+    );
+    heard.get("test:note")?.(stranger, "from a frame");
+    const event: { returnValue?: unknown } = { ...stranger };
+    heard.get("test:token")?.(event);
+    expect(event.returnValue).toBeNull();
+  }
+  expect(calls).toEqual([]);
+
+  expect(await handled.get("test:connection")?.(fromAtlas())).toBe("the engine's token");
+  expect(await handled.get("test:connection")?.(fromAtlas({}, "capsule"))).toBe(
+    "the engine's token",
+  );
 });
 
 it("a custom part's own channel is answered by its name in the edge", () => {
