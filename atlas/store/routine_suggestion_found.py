@@ -7,7 +7,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 from atlas.config import rep_timezone
-from atlas.store import worth
+from atlas.store import rolodex_pages, worth
 from atlas.store.rolodex_page_index import IndexedPage
 from atlas.store.worth import Worth
 
@@ -62,6 +62,13 @@ def largest(worths: Iterable[Worth | None]) -> Worth | None:
 def people_worth(pages: Iterable[IndexedPage]) -> Worth | None:
     """The largest open deal any of `pages`' people is on, with an amount; None when none is."""
     return worth.worth_of_people([page.path for page in pages])
+
+
+def named_at_work(page: IndexedPage) -> str:
+    """The person's name, with their company's when the Rolodex has its page."""
+    company = str(page.top.get("company") or "")
+    at = rolodex_pages.indexed(company if company.endswith(".md") else f"{company}.md")
+    return f"{page.name} at {at.name}" if company and at else page.name
 
 
 def listed(words: list[str]) -> str:

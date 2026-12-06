@@ -36,6 +36,7 @@ from atlas.store.routine_suggestion_found import (
     counted,
     largest,
     listed,
+    named_at_work,
     people_worth,
     subjects_of,
     user_day,
@@ -119,13 +120,6 @@ def _working_with(page: IndexedPage, relationships: frozenset[str | None] = _AT_
     )
 
 
-def _named_at_work(page: IndexedPage) -> str:
-    """The person's name, with their company's when the Rolodex has its page."""
-    company = str(page.top.get("company") or "")
-    at = rolodex_pages.indexed(company if company.endswith(".md") else f"{company}.md")
-    return f"{page.name} at {at.name}" if company and at else page.name
-
-
 def _deals_gone_cold(database: sqlite3.Connection, now: float) -> Found | None:
     """Open deals no one on them has been in touch about for `_QUIET_DAYS`, longest quiet first,
     each named with whoever on it was in touch last; the largest of them is what is at stake."""
@@ -197,12 +191,12 @@ def _replies_i_owe(database: sqlite3.Connection, now: float) -> Found | None:
     if len(waiting) == 1:
         days, first = waiting[0]
         parts.append(
-            f"{_named_at_work(first)} has waited {counted(days, 'day', 'days')} for your reply"
+            f"{named_at_work(first)} has waited {counted(days, 'day', 'days')} for your reply"
         )
     elif waiting:
         days, first = waiting[0]
         parts.append(
-            f"{len(waiting)} people are waiting on your reply, {_named_at_work(first)} the"
+            f"{len(waiting)} people are waiting on your reply, {named_at_work(first)} the"
             f" longest ({counted(days, 'day', 'days')})"
         )
     if promised:
@@ -438,6 +432,24 @@ CATALOGUE: tuple[Template, ...] = (
         instruction="",
         turns_on="brief:pre",
         check=routine_suggestions_calendar.brief_before_meetings,
+    ),
+    Template(
+        id="week-ahead",
+        area="operations",
+        name="Week ahead",
+        what="lays out your coming week each Sunday: who you're meeting, what falls due and the"
+        " days with no time to prepare",
+        cadence="every Sunday at 6 pm",
+        schedule="0 18 * * 0",
+        instruction=(
+            "Lay out my coming week day by day: each meeting and who it's with, deadlines and"
+            " follow-ups that fall due, deals expected to close, and anything already overdue."
+            " Flag clashing meetings and days with no time to prepare.\n"
+            "The plan comes to me as this routine's result. When the coming week has nothing on"
+            " it, send me one line saying so."
+        ),
+        turns_on=None,
+        check=routine_suggestions_calendar.week_ahead,
     ),
     Template(
         id="weekly-pipeline-read",

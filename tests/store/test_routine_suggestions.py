@@ -229,8 +229,8 @@ def test_briefs_before_meetings_is_suggested_only_while_pre_meeting_briefs_are_o
     database.execute("UPDATE routines SET enabled=0 WHERE id='brief:pre'")
 
     assert shown(database)["brief-before-meetings"] == (
-        "Pre-meeting briefs are off, and you have 1 meeting with people outside your company"
-        " this week, the first with Priya Shah (Acme weekly sync)."
+        "Pre-meeting briefs are off, and you have 1 meeting with people outside your company in"
+        " the next 7 days, with Priya Shah on Sunday at 3 pm (Acme weekly sync)."
     )
 
 
@@ -396,10 +396,11 @@ def desktop_templates() -> dict[str, str]:
     }
 
 
-# The sales routines offered both as a template and as Atlas's suggestion: when the template's
-# sentence says it runs, and the suggestion's schedule.
+# The routines offered both as a template and as Atlas's suggestion: when the template's sentence
+# says it runs, and the suggestion's schedule.
 BOTH = {
     "Replies I owe": ("Every weekday at 8 am", "0 8 * * 1-5"),
+    "Week ahead": ("Every Sunday at 6 pm", "0 18 * * 0"),
     "Overnight prospecting": ("Every weekday at 3 am", "0 3 * * 1-5"),
     "Account news": ("Every Monday at 7 am", "0 7 * * 1"),
     "Manager 1:1 prep": ("Every weekday at 7 am", "0 7 * * 1-5"),
