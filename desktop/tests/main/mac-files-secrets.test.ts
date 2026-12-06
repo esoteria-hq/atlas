@@ -191,6 +191,39 @@ describe("the names off-limits on the Mac and on the engine's own Device", () =>
     }
   });
 
+  it("refuses where Linux keeps keyrings, browsers' profiles, password managers and NSS's keys, at any depth", () => {
+    const linux = offLimitsOn("/home/dana", [], "/home/dana");
+    for (const at of [
+      "/home/dana/.local/share/keyrings/login.keyring",
+      "/home/dana/.local/share/kwalletd/kdewallet.kwl",
+      "/home/dana/.mozilla/firefox/abc.default/logins.json",
+      "/home/dana/.thunderbird/abc.default/key4.db",
+      "/home/dana/.config/google-chrome/Default/Login Data",
+      "/home/dana/.config/chromium/Default/Cookies",
+      "/home/dana/.config/BraveSoftware/Brave-Browser/Default/Login Data",
+      "/home/dana/.config/microsoft-edge/Default/Login Data",
+      "/home/dana/.config/vivaldi/Default/Login Data",
+      "/home/dana/.config/opera/Login Data",
+      "/home/dana/.config/1Password/settings/settings.json",
+      "/home/dana/.config/Bitwarden/data.json",
+      "/home/dana/.config/keepassxc/keepassxc.ini",
+      "/home/dana/.pki/nssdb/key4.db",
+      "/home/dana/Documents/old laptop/.mozilla/firefox/abc.default/logins.json",
+      "/Users/dana/Documents/old laptop/.local/share/keyrings/login.keyring",
+    ]) {
+      expect(linux(at), at).toBe(true);
+      expect(offLimits(at.replace("/home/", "/Users/")), at).toBe(true);
+    }
+    for (const at of [
+      "/home/dana/.local/share/pnpm/pnpm",
+      "/home/dana/.local/share/applications/editor.desktop",
+      "/home/dana/.config/Code/User/settings.json",
+      "/home/dana/code/site/config/chromium/flags.json",
+    ]) {
+      expect(linux(at), at).toBe(false);
+    }
+  });
+
   it.skipIf(ON_WINDOWS)(
     "refuses every shared name off-limits at a root only at the home folder's",
     () => {

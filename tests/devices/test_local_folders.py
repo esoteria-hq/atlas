@@ -195,6 +195,9 @@ def test_names_like_a_secret_place_below_an_open_folder_are_not_off_limits(
         "home/Documents/copy/.config/BraveSoftware/Default/Login Data",
         "home/Documents/copy/.config/Bitwarden/data.json",
         "home/Documents/copy/.local/share/keyrings/login.keyring",
+        "home/.local/share/kwalletd/kdewallet.kwl",
+        "home/.thunderbird/profile/logins.json",
+        "home/Documents/copy/.pki/nssdb/key4.db",
         "home/Desktop/.config/autostart/notes.desktop",
     ],
 )
