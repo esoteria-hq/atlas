@@ -9,6 +9,16 @@ export function readKept(key: string, refused: string | null = null): string | n
   }
 }
 
+/** Let go of every key of the family `prefix` names (a key ending in '.' or ':'). */
+export function forgetFamily(prefix: string): void {
+  try {
+    const keys = Array.from({ length: localStorage.length }, (_, at) => localStorage.key(at));
+    for (const key of keys) if (key?.startsWith(prefix)) localStorage.removeItem(key);
+  } catch {
+    // Blocked storage kept nothing to forget.
+  }
+}
+
 /** Keep `value` under `key`, or let it go when null. */
 export function keep(key: string, value: string | null): void {
   try {

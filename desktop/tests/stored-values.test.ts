@@ -160,7 +160,7 @@ function readOwners(owners: string[]): Map<string, OwnerReading> {
           );
         return (
           ts.isIdentifier(callee) &&
-          callee.text === "keep" &&
+          (callee.text === "keep" || callee.text === "forgetFamily") &&
           (checker.getSymbolAtLocation(callee)?.declarations ?? []).some(
             (declaration) =>
               ts.isImportSpecifier(declaration) &&
@@ -172,7 +172,11 @@ function readOwners(owners: string[]): Map<string, OwnerReading> {
       const keys = new Set<string>();
       for (const node of all) {
         const [first] = ts.isCallExpression(node) && writes(node) ? node.arguments : [];
-        if (first) for (const key of keysOf(first, false)) keys.add(key);
+        const family =
+          ts.isCallExpression(node) &&
+          ts.isIdentifier(node.expression) &&
+          node.expression.text === "forgetFamily";
+        if (first) for (const key of keysOf(first, family)) keys.add(key);
         if (ts.isIdentifier(node) && STORAGES.has(node.text)) {
           const parent = node.parent;
           const used =

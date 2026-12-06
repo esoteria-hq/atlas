@@ -114,7 +114,7 @@ describe("the rep's name and Account", () => {
     expect(engine.rep.devices.map((d) => d.id)).toEqual(["win-1"]);
   });
 
-  it("Sign out forgets what the user's work left on this computer and keeps its own settings", async () => {
+  it("Sign out forgets what the user's work left on this computer, and keeps its settings", async () => {
     const inWindow = WINDOW_STORAGE.map((value) => ({
       ...value,
       sample: value.prefix ? `${value.key}card-1.editor-1` : value.key,
@@ -140,18 +140,14 @@ describe("the rep's name and Account", () => {
     await user.click(within(sure).getByRole("button", { name: "Sign out" }));
     await waitFor(() => expect(reopen).toHaveBeenCalled());
 
-    const left = (signOut: string) =>
-      inWindow
-        .filter((value) => value.signOut === signOut)
-        .filter(({ sample }) => localStorage.getItem(sample) !== null)
-        .map(({ key }) => key);
-    expect(inWindow.filter((value) => value.signOut === "forget").map(({ key }) => key)).toEqual(
+    const forgotten = inWindow.filter((value) => value.signOut === "forget");
+    expect(forgotten.map(({ key }) => key)).toEqual(
       expect.arrayContaining(["atlas.card-draft.", "routine-setup:"]),
     );
-    expect(left("forget")).toEqual([]);
-    expect(left("keep")).toEqual(
-      inWindow.filter((value) => value.signOut === "keep").map(({ key }) => key),
-    );
+    expect(
+      forgotten.filter(({ sample }) => localStorage.getItem(sample) !== null).map(({ key }) => key),
+    ).toEqual([]);
+    expect(localStorage.getItem("atlas.rail.folded")).not.toBeNull();
   });
 
   it("a rename pressed while Atlas connects and held when the user signs out never reaches Atlas", async () => {

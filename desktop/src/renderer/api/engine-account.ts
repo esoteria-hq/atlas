@@ -3,8 +3,8 @@ import { answerOf, reason } from "../../shared/engine-client";
 import type { AccountView, DevicePlatform, RepDevice } from "../../contract/generated";
 import type { EngineClient } from "../../shared/engine-client";
 import { attempt } from "../lib/attempt";
-import { forgetUnsent } from "../store/unsent";
-import { emptyPageCopy, forgetPageCopy } from "./page-copy";
+import { forgetOnSignOut } from "../store/sign-out";
+import { emptyPageCopy } from "./page-copy";
 import { type Device, ForgetNotAsked } from "./settings";
 import type { Reads } from "./source-map";
 
@@ -73,8 +73,7 @@ export function accountSources(engine: EngineClient): Reads<"account"> {
       const here = await window.atlas.thisDevice();
       await window.atlas.signIn.signOut();
       await engine.once("rep.forget_device", { device_id: here }).catch(() => undefined);
-      await forgetPageCopy();
-      await forgetUnsent();
+      await forgetOnSignOut();
       await window.atlas.signIn.reopen();
     },
     settings: async () => {

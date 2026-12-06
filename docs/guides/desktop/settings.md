@@ -164,7 +164,8 @@ The Settings page and its sections, the Vault's contact details and the Account'
   10 s, or has crashed, can't save more, so a quit goes on (`SaveNotAnswered`, `update-quit.ts`);
   a working window's refusal still keeps Atlas open. A deleted chat's
   draft, words and files, goes with it (`unsent.forget`); every draft goes at Sign out and when
-  this computer is signed out elsewhere (`forgetUnsent`, beside `forgetPageCopy`), so the next
+  this computer is signed out elsewhere (`store/sign-out.ts`: every value `stored-values.json` marks
+  `"signOut": "forget"`, the page copy, card and routine drafts and today's Findings with them), so the next
   user to sign in sees none. Development builds cannot update. The embedded feed,
   release workflow, signing setup and real upgrade verification are documented in
   `docs/specs/2026-10-10-desktop-updates-and-releases.md`.
