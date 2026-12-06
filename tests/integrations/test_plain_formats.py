@@ -30,15 +30,21 @@ def _ods(rows: int) -> bytes:
     return held.getvalue()
 
 
-def _reading_time(rows: int) -> float:
-    """The quickest of five reads of a spreadsheet of `rows` rows, in seconds."""
-    content = _ods(rows)
-    return min(timeit.repeat(lambda: plain_formats.odf_text(content), number=1, repeat=5))
+def _reading_times(*rows: int) -> list[float]:
+    """The quickest of nine reads of a spreadsheet of each of `rows` rows, in seconds, the sizes
+    read in turn so a busy machine slows each alike."""
+    contents = [_ods(each) for each in rows]
+    quickest = [float("inf")] * len(rows)
+    for _ in range(9):
+        for at, content in enumerate(contents):
+            took = timeit.timeit(lambda content=content: plain_formats.odf_text(content), number=1)
+            quickest[at] = min(quickest[at], took)
+    return quickest
 
 
 def test_a_spreadsheet_of_thousands_of_rows_reads_in_time_that_grows_as_its_rows_do() -> None:
     words = plain_formats.odf_text(_ods(4000)).splitlines()
-    small, large = _reading_time(1000), _reading_time(4000)
+    small, large = _reading_times(1000, 4000)
 
     assert words[:4] == ["Deals this quarter", "# Deals", "Account 0,0", "Account 1,10"]
     assert words[-1] == "Account 3999,39990" and len(words) == 4002
