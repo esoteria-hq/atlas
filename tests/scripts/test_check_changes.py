@@ -231,7 +231,6 @@ def test_scratch_notes_are_not_checked(tmp_path: Path) -> None:
 
 
 def test_a_user_facing_message_naming_the_servers_insides_fails(tmp_path: Path) -> None:
-    # Live 2026-11-07 Settings › Vault read "the server's key file has no Vault key".
     repo_on_main(tmp_path, {})
     write(
         tmp_path,

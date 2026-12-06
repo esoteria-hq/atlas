@@ -28,7 +28,7 @@ const AlertDialogTitle = Alert.Title;
 const AlertDialogDescription = Alert.Description;
 const AlertDialogCancel = Alert.Cancel;
 
-/** A question asked once before something that can't be undone (old Atlas `.sconfirm`). */
+/** A question asked once before something that can't be undone. */
 function AlertDialogContent({ className, ...props }: React.ComponentProps<typeof Alert.Content>) {
   return (
     <Alert.Portal>

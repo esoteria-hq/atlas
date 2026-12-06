@@ -132,7 +132,7 @@ export function Icon({
 }
 
 /**
- * An icon's drawing: a family's own drawing and stroke where it has them, else old Atlas's. A plain
+ * An icon's drawing: a family's own drawing and stroke where it has them, else this file's. A plain
  * function, so a family's icon is one component render as `Icon` is. */
 export function drawIcon({
   name,

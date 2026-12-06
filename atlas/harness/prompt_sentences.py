@@ -350,7 +350,7 @@ FOUND_AT_THEIR_ASK = (
     "What you find yourself at their ask (research, a reading of their mail) goes in without "
     "users_word: it is your work, not their word."
 )
-# "Delete all my contacts" was read as the Mac's Contacts app (live 2026-11-07): the user's
+# "Delete all my contacts" means the Rolodex, not the Mac's Contacts app: the user's
 # contacts are the Rolodex's people. The chat's People and companies
 # (`chat_sections.PEOPLE_AND_COMPANIES`) and the main instructions'
 # (`prompt_text.ROLODEX_USERS_WORD`).

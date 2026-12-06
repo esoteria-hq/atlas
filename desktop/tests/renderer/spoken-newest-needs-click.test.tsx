@@ -18,7 +18,7 @@ afterEach(() => {
 
 // The rule: a spoken yes or dismiss acts only on a card the user asked
 // for. A chat's newest waiting card the user never aimed at is lit only because it is the newest,
-// so it needs a click (run 2026-11-16-12-52-17-20: "send it", then "yes", sent such a draft).
+// so it needs a click ("send it", then "yes", must not send such a draft).
 describe("a chat's newest card the user never aimed at", () => {
   async function chatWith(cards: ApprovalCard[]) {
     const engine = new FakeEngine();
