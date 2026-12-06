@@ -1,0 +1,140 @@
+"""Routines to start from, on the engine: routine.templates lists each with the apps it needs,
+whether they are connected (`fits`, as routine.save checks them), the apps it uses in the user's
+words, and Atlas's suggestion of the same id while that holds."""
+
+from contextlib import closing
+
+from atlas.store.connections import save_connection
+from atlas.store.db import connect
+from tests.api.rpc import Rpc
+from tests.store.rolodex_page_records import company, keep
+
+# Every template, in the order the composer lists them.
+EVERY = [
+    "replies-i-owe",
+    "meeting-prep",
+    "week-ahead",
+    "pipeline-recap",
+    "deals-gone-quiet",
+    "customer-check-ins",
+    "overnight-prospecting",
+    "account-news",
+    "manager-one-on-one-prep",
+    "companies-to-contact",
+]
+
+
+def connect_app(provider: str) -> None:
+    with closing(connect()) as database:
+        save_connection(
+            database, provider=provider, address="maya@northwind.io", name="Maya", scopes=(), now=0
+        )
+        database.commit()
+
+
+def templates(rpc: Rpc) -> dict[str, dict[str, object]]:
+    return {t["id"]: t for t in rpc.call("routine.templates")["templates"]}
+
+
+def fitting(rpc: Rpc) -> list[str]:
+    return [t["id"] for t in rpc.call("routine.templates")["templates"] if t["fits"]]
+
+
+def test_a_template_fits_once_every_app_it_needs_is_connected(rpc: Rpc) -> None:
+    assert list(templates(rpc)) == EVERY
+    assert fitting(rpc) == ["account-news", "companies-to-contact"]
+
+    connect_app("google")
+    assert fitting(rpc) == [t for t in EVERY if t != "pipeline-recap"]
+
+    connect_app("hubspot")
+    assert fitting(rpc) == EVERY
+
+
+def test_each_template_says_what_it_needs(rpc: Rpc) -> None:
+    assert {id_: t["needs"] for id_, t in templates(rpc).items()} == {
+        "replies-i-owe": ["email"],
+        "meeting-prep": ["calendar", "email"],
+        "week-ahead": ["calendar"],
+        "pipeline-recap": ["crm"],
+        "deals-gone-quiet": ["email"],
+        "customer-check-ins": ["email"],
+        "overnight-prospecting": ["email"],
+        "account-news": [],
+        "manager-one-on-one-prep": ["calendar"],
+        "companies-to-contact": [],
+    }
+
+
+def uses(rpc: Rpc) -> dict[str, object]:
+    every = templates(rpc)
+    return {id_: every[id_]["uses"] for id_ in ("meeting-prep", "pipeline-recap", "account-news")}
+
+
+def test_uses_names_the_connected_app_serving_each_need(rpc: Rpc) -> None:
+    assert uses(rpc) == {
+        "meeting-prep": "Calendar, Email",
+        "pipeline-recap": "CRM",
+        "account-news": None,
+    }
+
+    connect_app("microsoft")
+    connect_app("hubspot")
+
+    assert uses(rpc) == {
+        "meeting-prep": "Calendar, Outlook",
+        "pipeline-recap": "HubSpot",
+        "account-news": None,
+    }
+
+
+def test_gmail_serves_the_mail_a_template_uses(rpc: Rpc) -> None:
+    connect_app("google")
+
+    assert templates(rpc)["meeting-prep"]["uses"] == "Calendar, Gmail"
+
+
+def test_a_template_carries_its_suggestion_while_that_holds(rpc: Rpc) -> None:
+    every = templates(rpc)
+    assert (every["account-news"]["suggestion"], every["meeting-prep"]["suggestion"]) == (
+        None,
+        None,
+    )
+
+    keep(company("Fabrikam", relationship="client"))
+
+    suggestion = templates(rpc)["account-news"]["suggestion"]
+    assert isinstance(suggestion, dict)
+    assert (suggestion["id"], suggestion["evidence"]) == (
+        "account-news",
+        "You have open deals or clients at Fabrikam.",
+    )
+
+
+def test_a_template_atlas_also_suggests_says_its_instruction_with_when_it_runs_in_front(
+    rpc: Rpc,
+) -> None:
+    keep(company("Fabrikam", relationship="client"))
+
+    news = templates(rpc)["account-news"]
+    suggestion = news["suggestion"]
+    assert isinstance(suggestion, dict)
+    said = " ".join(str(suggestion["instruction"]).split())
+
+    assert (news["name"], news["schedule"]) == (suggestion["name"], suggestion["schedule"])
+    assert news["instruction"] == f"Every Monday at 7 am, {said[0].lower()}{said[1:]}"
+    assert str(news["instruction"]).startswith(
+        "Every Monday at 7 am, check my key accounts, the companies where I have an open deal"
+    )
+
+
+def test_each_template_says_when_it_runs_and_what_you_get(rpc: Rpc) -> None:
+    recap = templates(rpc)["pipeline-recap"]
+
+    assert (recap["name"], recap["schedule"], recap["description"]) == (
+        "Pipeline recap",
+        "0 8 * * 1",
+        "Mondays at 8 am, what changed in your pipeline last week: deals moved, won or lost, and"
+        " the ones that slipped.",
+    )
+    assert str(recap["instruction"]).startswith("Every Monday at 8 am, recap last week's pipeline")
