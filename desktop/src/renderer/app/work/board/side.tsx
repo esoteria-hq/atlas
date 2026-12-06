@@ -5,15 +5,16 @@ import type { ReactNode } from "react";
 import type { Connector } from "../../../api/connectors";
 import type { Meeting } from "../../../api/meetings";
 import { usePeople } from "../../../api/people";
-import type { Routine } from "../../../api/routines";
+import { type Routine, useRoutinesZone } from "../../../api/routines";
 import { Icon } from "../../../components/icon";
 import { SectionLabel } from "../../../components/page";
 import { clockOf } from "../../../lib/time";
+import { lower } from "../../../lib/words";
 import { useNavigator } from "../../../store/nav";
 import { meetingName, startOf, useMe } from "../../calendar";
 import { statusOf } from "../../connectors";
 import { HomeRow, HomeRows, HomeSection } from "../../home";
-import { nextWhen } from "../../routines";
+import { howOften, nextWhen } from "../../routines";
 import { CONNECT } from "../work-words";
 import { AppMark } from "./AppMark";
 import type { AreaChat, RunProgress } from "./board-data";
@@ -189,10 +190,12 @@ export function AppsSide({
   );
 }
 
-/** The routines added from this area: each its name, the cadence and when it runs next in
- * the Routines page's words; each opens the Routines page on it, `All N` the page. */
+/** The routines added from this area: each its name, when it runs next and the cadence in
+ * the Routines page's words, the next run first so the narrow column cuts the cadence instead;
+ * each opens the Routines page on it, `All N` the page. */
 export function RoutinesSide({ routines, now }: { routines: readonly Routine[]; now: number }) {
   const navigator = useNavigator();
+  const zone = useRoutinesZone();
   if (routines.length === 0) return null;
   return (
     <SideCard
@@ -202,14 +205,16 @@ export function RoutinesSide({ routines, now }: { routines: readonly Routine[]; 
       all={() => navigator.go("routines")}
     >
       {routines.map((routine) => {
-        const next = routine.next ? nextWhen(routine.next, new Date(now)) : "";
-        const nextSaid = next ? ROUTINE.next(next) : null;
+        const next = routine.next ? nextWhen(routine.next, new Date(now), zone) : "";
+        const line = next
+          ? `${ROUTINE.next(next)} · ${lower(howOften(routine))}`
+          : howOften(routine);
         return (
           <HomeRow
             key={routine.id}
             icon="repeat"
             title={routine.name}
-            line={[routine.cadence, nextSaid].filter(Boolean).join(" · ")}
+            line={line}
             label={routine.name}
             onOpen={() => navigator.go("routines", { id: routine.id })}
           />

@@ -1,7 +1,9 @@
 """Disposable money apps for Finance's money picture: a scripted Stripe (a balance in dollars and
-euros, open invoices, two of them late) and a scripted QuickBooks (its company in dollars, unpaid
-invoices, this month's profit and loss), no live accounts and no model. `fixture connect` connects
-both as the user would (Stripe's restricted key, QuickBooks' sign-in); `fixture stripe-down` and
+euros, open invoices, two of them late), a scripted QuickBooks (its company in dollars, unpaid
+invoices, this month's profit and loss) and two scripted banks, Mercury (two accounts in dollars)
+and Brex (a business account in dollars and one in euros), no live accounts and no model.
+`fixture connect` connects all four as the user would (Stripe's restricted key, the others'
+sign-ins); `fixture stripe-down` and
 `fixture stripe-up` take Stripe away and bring it back, for an app that doesn't answer;
 `fixture stripe-slow` has Stripe answer each request 8 s late (`stripe-up` ends it), so the
 picture's placeholders stay long enough to be focused."""
@@ -26,6 +28,9 @@ from fixture_model import scripted_model  # beside this file, on the script's pa
 from atlas import paths
 from atlas.api.app import create_app
 from atlas.integrations.providers import Providers
+from tests.fakes.fake_brex import BrexUser, FakeBrex
+from tests.fakes.fake_finance_mcp import FinanceUser
+from tests.fakes.fake_mercury import FakeMercury
 from tests.fakes.fake_quickbooks import Company, FakeQuickBooks, IntuitUser
 from tests.fakes.fake_stripe import FakeStripe, StripeAccount
 
@@ -35,6 +40,8 @@ STRIPE_ACCOUNT = StripeAccount("acct_esoteria", "billing@esoteria.ai", "Esoteria
 STRIPE_KEY = "rk_test_verify_money"
 BOOKS = Company("9130350000000002", "Esoteria Inc", currency="USD")
 MAYA = IntuitUser("intuit-maya", "maya@esoteria.ai", "Maya", "Patel")
+MAYA_AT_MERCURY = FinanceUser("mu-maya", "maya@esoteria.ai", "Maya", "Patel", "org-eso", "Esoteria")
+MAYA_AT_BREX = BrexUser("bu-maya", "maya@esoteria.ai", "Maya", "Patel")
 
 
 def _now() -> datetime:
@@ -98,16 +105,45 @@ def _quickbooks(now: datetime) -> FakeQuickBooks:
     return books
 
 
+def _mercury() -> FakeMercury:
+    """Mercury's accounts as its `GET /accounts` writes them: balances in whole dollars."""
+    mercury = FakeMercury(_now)
+    mercury.answer("getAccounts", {"accounts": [
+        {"id": "m-ops", "name": "Mercury Checking", "kind": "checking", "type": "mercury",
+         "status": "active", "availableBalance": 182_450.25, "currentBalance": 183_000.25},
+        {"id": "m-save", "name": "Mercury Savings", "kind": "savings", "type": "mercury",
+         "status": "active", "availableBalance": 60_000, "currentBalance": 60_000},
+    ]})  # fmt: skip
+    return mercury
+
+
+def _brex() -> FakeBrex:
+    """Brex's business accounts as its `GET /v2/accounts/cash` writes them: minor units."""
+    brex = FakeBrex(_now)
+    brex.answer("list_business_accounts", {"next_cursor": None, "items": [
+        {"id": "cash-usd", "name": "Brex Business", "status": "ACTIVE", "primary": True,
+         "available_balance": {"amount": 9_512_000, "currency": "USD"},
+         "current_balance": {"amount": 9_600_000, "currency": "USD"}},
+        {"id": "cash-eur", "name": "Brex Business EUR", "status": "ACTIVE", "primary": False,
+         "available_balance": {"amount": 1_250_000, "currency": "EUR"},
+         "current_balance": {"amount": 1_250_000, "currency": "EUR"}},
+    ]})  # fmt: skip
+    return brex
+
+
 def app_factory() -> FastAPI:
     home = paths.atlas_home().resolve()
     if home.name != "home" or home.parent.parent != Path(__file__).resolve().parents[3] / ".verify":
         raise ValueError("This fixture requires a disposable verify-atlas profile.")
-    paths.config_file().write_text("finance:\n  providers:\n    stripe: on\n    quickbooks: on\n")
+    paths.config_file().write_text(
+        "finance:\n  providers:\n"
+        + "".join(f"    {app}: on\n" for app in ("stripe", "quickbooks", "mercury", "brex"))
+    )
     now = _now()
-    stripe, books = _stripe(now), _quickbooks(now)
+    stripe, books, mercury, brex = _stripe(now), _quickbooks(now), _mercury(), _brex()
     model = scripted_model()
     app = create_app(
-        providers=Providers(stripe.provider(), books.provider()),
+        providers=Providers(stripe.provider(), books.provider(), mercury.provider(), brex.provider()),
         openai=model.client(),
         learn_your_voice=False,
         run_briefs=False,
@@ -124,6 +160,10 @@ def app_factory() -> FastAPI:
                 return JSONResponse({"key": STRIPE_KEY})
             case "quickbooks-return":
                 return JSONResponse(books.returned(str(given["url"]), MAYA, BOOKS))
+            case "mercury-return":
+                return JSONResponse(mercury.returned(str(given["url"]), MAYA_AT_MERCURY))
+            case "brex-return":
+                return JSONResponse(brex.returned(str(given["url"]), MAYA_AT_BREX))
             case "stripe-down":
                 stripe.down = True
             case "stripe-up":
@@ -135,6 +175,8 @@ def app_factory() -> FastAPI:
                     {
                         "stripe": [r.path for r in stripe.requests if r.method == "GET"],
                         "quickbooks": [r.path for r in books.reads],
+                        "mercury": [tool for tool, _, _ in mercury.tool_calls],
+                        "brex": [tool for tool, _, _ in brex.tool_calls],
                     }
                 )
             case other:
