@@ -7,7 +7,6 @@ import re
 import sqlite3
 from collections.abc import Generator
 from contextlib import closing, contextmanager
-from datetime import timedelta
 
 import pytest
 
@@ -15,11 +14,8 @@ from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.store.connections import save_connection
 from atlas.store.db import connect
 from atlas.store.rolodex_pages import write
-from tests.api.atlas_card_results import settled
 from tests.api.rpc import Rpc, RpcError
-from tests.fakes.clock import MovableClock
-from tests.fakes.fake_openai import FakeOpenAI
-from tests.fakes.fake_tavily import KEY, FakeTavily
+from tests.fakes.fake_tavily import KEY
 from tests.store.rolodex_page_records import company, keep, person
 from tests.store.test_routine_suggestions import NOW, days_ago, on_the_calendar
 from tests.store.test_routine_suggestions_tracked import late
@@ -235,46 +231,14 @@ def test_a_routine_added_from_a_suggestion_takes_the_suggestions_area(rpc: Rpc) 
     assert (routine["name"], routine["area"]) == ("Overdue tasks", "operations")
 
 
-FIELDLINE_PRICING = "https://www.fieldline.com/pricing"
-
-
-class PageWatch:
-    """A routine of Maya's that watches the page at `url`: each `reads` runs it once with the
-    page reading `text`, and a run that finds it changed tells her so."""
-
-    def __init__(self, rpc: Rpc, fake_openai: FakeOpenAI, fake_tavily: FakeTavily, url: str):
-        self.rpc, self.fake_openai, self.fake_tavily, self.url = rpc, fake_openai, fake_tavily, url
-        self.routine_id = rpc.call(
-            "routine.save",
-            {
-                "name": "Pricing watch",
-                "instruction": "Tell me what changed on the page.",
-                "trigger": {
-                    "kind": "schedule",
-                    "cron": "0 9 * * *",
-                    "timezone": "UTC",
-                    "watches": [{"kind": "page", "url": url}],
-                },
-            },
-        )["routine"]["id"]
-        self.read: str | None = None
-
-    def reads(self, text: str) -> None:
-        self.fake_tavily.page(self.url, text)
-        if self.read is not None and text != self.read:
-            self.fake_openai.reply("The page changed.")
-        self.read = text
-        run = self.rpc.call("routine.run", {"routine_id": self.routine_id})
-        assert settled(self.rpc, run["task_id"])["task"]["status"] == "completed"
-
-
-def called_a_competitor(name: str, domain: str) -> None:
-    """Maya called `name` a competitor, and the Rolodex keeps her word as its page's label."""
+@pytest.fixture
+def a_competitor() -> None:
+    """Maya called Fieldline a competitor, and its page knows its site."""
     write(
-        [company(name, domains=[domain], labels=["competitor"])],
+        [company("Fieldline", domains=["fieldline.com"], labels=["competitor"])],
         by="atlas",
         why="reading",
-        users_word=f"{name} is a competitor.",
+        users_word="Fieldline is a competitor.",
     )
 
 
@@ -283,31 +247,29 @@ def web_key(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("TAVILY_API_KEY", KEY)
 
 
-@pytest.mark.usefixtures("web_key")
-def test_a_routine_already_watching_a_competitors_changed_page_stands_for_the_brief(
-    rpc: Rpc, fake_openai: FakeOpenAI, fake_tavily: FakeTavily, clock: MovableClock
+@pytest.mark.usefixtures("a_competitor", "web_key")
+def test_a_competitor_nothing_watches_is_offered_until_a_routine_watches_its_site(
+    rpc: Rpc,
 ) -> None:
-    called_a_competitor("Fieldline", "fieldline.com")
-    pricing = PageWatch(rpc, fake_openai, fake_tavily, "https://www.fieldline.com/pricing")
-    pricing.reads("Team $40 a seat.")
-    clock.now += timedelta(days=1)
-    pricing.reads("Team $55 a seat.")
-    clock.now += timedelta(days=1)
-
-    assert "weekly-competitor-brief" not in offered(rpc), (
-        "the routine watching the page already brings its changes"
+    brief = offered(rpc)["weekly-competitor-brief"]
+    assert (brief["area"], brief["evidence"], brief["subjects"]) == (
+        "marketing",
+        "Fieldline is a competitor and nothing watches its site.",
+        [{"name": "Fieldline", "page": "companies/fieldline.md"}],
     )
 
-
-@pytest.mark.usefixtures("web_key")
-def test_a_changed_page_of_a_company_not_called_a_competitor_suggests_nothing(
-    rpc: Rpc, fake_openai: FakeOpenAI, fake_tavily: FakeTavily
-) -> None:
-    keep(company("Fieldline", domains=["fieldline.com"], relationship="vendor"))
-    called_a_competitor("Acme", "acme.com")
-    pricing = PageWatch(rpc, fake_openai, fake_tavily, "https://www.fieldline.com/pricing")
-
-    pricing.reads("Team $40 a seat.")
-    pricing.reads("Team $55 a seat.")
+    rpc.call(
+        "routine.save",
+        {
+            "name": "Pricing watch",
+            "instruction": "Tell me what changed on the page.",
+            "trigger": {
+                "kind": "schedule",
+                "cron": "0 9 * * *",
+                "timezone": "UTC",
+                "watches": [{"kind": "page", "url": "https://www.fieldline.com/pricing"}],
+            },
+        },
+    )
 
     assert "weekly-competitor-brief" not in offered(rpc)
