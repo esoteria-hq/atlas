@@ -8,7 +8,9 @@ import type {
   RoutineRunResult,
   RoutineStuck,
   RoutineSuggestionSubject,
+  RoutineSuggestionView,
   RoutineTrigger,
+  RoutineView,
   RoutineWatch,
 } from "../../contract/generated";
 import { clockWords } from "../../shared/clock-words";
@@ -16,6 +18,7 @@ import type { Worth } from "./worth";
 import { type Query, queryOptions, skipToken, useQuery } from "@tanstack/react-query";
 import type { RunRow } from "../app/routines/routine-words";
 import type { IconName } from "../components/icon";
+import { dateIn } from "../lib/time";
 import { followed } from "./followed-pages";
 import { kept } from "./page-copy";
 import { type AtlasSources, useSources } from "./sources";
@@ -78,6 +81,8 @@ export interface Routine {
   does: string;
   /** How often it runs, as its row says it: "every weekday at 5 pm". */
   cadence: string;
+  /** The work area it serves, as the engine says; none for one it hasn't placed. */
+  area?: RoutineView["area"];
   /** Built into Atlas, rather than one of the user's own. */
   builtIn: boolean;
   /** A built-in's mark. */
@@ -113,6 +118,8 @@ export interface RoutinesRead {
 /** A routine Atlas suggests, from something it saw. */
 export interface RoutineSuggestion {
   id: string;
+  /** The work area whose page offers it, as the engine says. */
+  area?: RoutineSuggestionView["area"] | null;
   name: string;
   what: string;
   cadence: string;
@@ -124,6 +131,66 @@ export interface RoutineSuggestion {
   subjects?: readonly RoutineSuggestionSubject[];
   /** What is at stake: the largest open deal behind the evidence; none when no deal is. */
   figure?: FinancialFigure | null;
+  /** The instruction its Add saves, which Change it first opens with; none for one that switches
+   * a built-in back on, whose words aren't the user's to change. */
+  instruction?: string | null;
+  /** Its five-field cron, in the user's time zone. */
+  schedule?: string | null;
+  /** When it would first run, added now (ISO). */
+  next?: string | null;
+}
+
+/** A routine to start from, as Atlas lists them for the say box's + menu and chips, New routine's
+ * Templates and Ideas that fit your apps. */
+export interface RoutineTemplate {
+  id: string;
+  name: string;
+  /** When it runs and what you get, in under three lines. */
+  description: string;
+  /** The sentence New routine opens with, when it runs said in front. */
+  sentence: string;
+  /** Every app it needs is connected. */
+  fits: boolean;
+  /** The apps it uses in the user's words ("Calendar, Gmail"); null when it needs none. */
+  uses: string | null;
+  /** Atlas's suggestion of the same work, while its evidence holds. */
+  suggestion: RoutineSuggestion | null;
+  /** Atlas's own routine that does this work ("brief:pre"), which while on leaves it out of the
+   * ideas; absent when none does. */
+  doneBy?: string | null;
+}
+
+/** One run to come: whose (a pre-meeting brief by its meeting), and when (ISO). */
+export interface UpcomingRun {
+  key: string;
+  name: string;
+  at: string;
+}
+
+/** What runs in the user's next days, as Atlas lists them: the user's routines, each morning
+ * brief and each pre-meeting brief, under the user's day ("2026-10-12"). */
+export interface Upcoming {
+  /** The user's time zone, whose days and clock these are; absent from an Atlas that doesn't
+   * say, when this computer's stand in. */
+  timezone?: string | null;
+  days: {
+    date: string;
+    runs: UpcomingRun[];
+    /** The routines that run more often that day than its runs list, by name. */
+    more?: string[];
+  }[];
+  /** Pre-meeting briefs are on and Atlas couldn't read the calendar, so none are listed. */
+  calendarUnread: boolean;
+  /** The first run of the user's own routines. */
+  next: { name: string; at: string } | null;
+}
+
+/** A suggestion as the user changed it first in New routine: what Add saves in its place. */
+export interface SuggestionChanges {
+  name: string;
+  instruction: string;
+  description: string;
+  trigger: RoutineTrigger;
 }
 
 /** A routine said in a sentence, as Atlas read it: its name and what it does, when it runs (and
@@ -158,6 +225,8 @@ export interface RoutineToSave {
   endsAt?: number | null;
   /** When it runs, in the row's words. */
   cadence: string;
+  /** The suggestion it was changed from: saving adds that suggestion in these words. */
+  suggestion?: string;
 }
 
 /** What Run it now did: started, one already going, the routine is off, Atlas has too much
@@ -181,6 +250,9 @@ export const ENDED_WORDS: Record<RoutineEnd, { word: string; line: string }> = {
 /** The routines' reads, for what changes them to read again. */
 export const ROUTINES_KEY = ["routines"] as const;
 export const SUGGESTIONS_KEY = ["routine-suggestions"] as const;
+export const TEMPLATES_KEY = ["routine-templates"] as const;
+export const UPCOMING_KEY = ["routine-upcoming"] as const;
+const UPCOMING_DAYS = 7;
 
 const landing = (runs: readonly { status: string }[]): boolean =>
   runs.some((run) => run.status === "ready" || run.status === "running");
@@ -242,6 +314,38 @@ export const routineSuggestionsQuery = (sources: Pick<AtlasSources, "routineSugg
   queryOptions({
     queryKey: SUGGESTIONS_KEY,
     queryFn: () => sources.routineSuggestions(),
+    ...kept,
+  });
+
+/** What runs in the next seven days, read again when Atlas says it changed (a meeting on the
+ * calendar, a routine, the brief settings); null from an Atlas that lists none. */
+export function useUpcoming() {
+  return useQuery(upcomingQuery(useSources()));
+}
+
+/** The user's time zone, as the runs to come are listed in it: Routines says every day and time
+ * Atlas gives in it, so its lines agree with Coming up. Undefined until read, when this
+ * computer's clock stands in. */
+export function useRoutinesZone(): string | null | undefined {
+  return useUpcoming().data?.timezone;
+}
+
+export const upcomingQuery = (sources: Pick<AtlasSources, "upcomingRuns">) =>
+  queryOptions({
+    queryKey: UPCOMING_KEY,
+    queryFn: async () => (await sources.upcomingRuns?.(UPCOMING_DAYS)) ?? null,
+    ...followed("upcoming", RECHECK_MS),
+  });
+
+/** The templates Atlas lists; none from an Atlas that lists none. */
+export function useRoutineTemplates() {
+  return useQuery(routineTemplatesQuery(useSources()));
+}
+
+export const routineTemplatesQuery = (sources: Pick<AtlasSources, "routineTemplates">) =>
+  queryOptions({
+    queryKey: TEMPLATES_KEY,
+    queryFn: async () => (await sources.routineTemplates?.()) ?? [],
     ...kept,
   });
 
@@ -373,13 +477,10 @@ export function triggerSaid(trigger: RoutineTrigger | null | undefined): string 
   return eventSaid(trigger) ?? "Once";
 }
 
-/** A routine's end date in words ("Oct 31, 2026"), or null for one that doesn't end. */
-export function endsSaid(endsAt: number | null | undefined): string | null {
+/** A routine's end date in words ("Oct 31, 2026"), on the clock of `zone` when given, else this
+ * computer's; null for one that doesn't end. */
+export function endsSaid(endsAt: number | null | undefined, zone?: string | null): string | null {
   return endsAt == null
     ? null
-    : new Date(endsAt * 1000).toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-      });
+    : dateIn(endsAt * 1000, zone, { month: "short", day: "numeric", year: "numeric" });
 }

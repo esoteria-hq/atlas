@@ -3,7 +3,6 @@ Traces to. Everything it makes is in the `conformance` environment and removed, 
 `conformance` test set, which Langfuse's API can't delete."""
 
 import asyncio
-import os
 import tempfile
 import time
 import uuid
@@ -15,6 +14,7 @@ from typing import Any
 
 import httpx
 
+from atlas import paths
 from atlas.integrations.langfuse import Langfuse, LangfuseUnavailable
 from atlas.langfuse_config import LangfuseSettings, langfuse_settings
 from atlas.proactive import trace_spans
@@ -137,16 +137,8 @@ async def check(langfuse: Langfuse, *, release: str, wait: Wait) -> list[Step]:
 def canary(labels: trace_spans.Labels, *, now: float) -> tuple[str, Json]:
     """A run of one model call and one tool call, made in a throwaway profile and exported as
     every run's Trace is; returns its trace id and the export."""
-    previous = os.environ.get("ATLAS_HOME")
-    with tempfile.TemporaryDirectory() as home:
-        os.environ["ATLAS_HOME"] = home
-        try:
-            return _canary_in_this_profile(labels, now=now)
-        finally:
-            if previous is None:
-                os.environ.pop("ATLAS_HOME", None)
-            else:
-                os.environ["ATLAS_HOME"] = previous
+    with tempfile.TemporaryDirectory() as home, paths.profile_at(home):
+        return _canary_in_this_profile(labels, now=now)
 
 
 def _canary_in_this_profile(labels: trace_spans.Labels, *, now: float) -> tuple[str, Json]:

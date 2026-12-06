@@ -1,4 +1,5 @@
-"""A check's run that sets its item's Next check keeps it."""
+"""A check's run that sets its item's Next check keeps it
+(docs/adr/2026-11-15-a-due-next-check-starts-a-wake-up.md)."""
 
 from contextlib import closing
 from datetime import timedelta

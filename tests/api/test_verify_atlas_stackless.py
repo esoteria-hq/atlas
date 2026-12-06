@@ -1,5 +1,6 @@
 """The verify-atlas skill's Stackless fixture (`stackless-engine.py`) runs its scripted campaign
-through the engine as `up --fixture stackless` does."""
+through the engine as `up --fixture stackless` does
+(docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md)."""
 
 import importlib.util
 import sys

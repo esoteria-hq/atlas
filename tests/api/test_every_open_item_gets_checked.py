@@ -1,4 +1,5 @@
-"""Every Open item's Next check runs, however long ago it came due."""
+"""Every Open item's Next check runs, however long ago it came due
+(docs/adr/2026-11-15-a-due-next-check-starts-a-wake-up.md)."""
 
 from contextlib import closing
 from datetime import timedelta

@@ -23,6 +23,7 @@ _MONEY = {
     "required": ["amount_minor", "currency"],
 }
 _LIMIT = {"type": "integer", "description": "At most this many, up to 100. Default 10."}
+_AFTER = {"type": "string", "description": "The last id of the page before, for the next."}
 _ACTIVE = {"type": "boolean", "description": "Only active ones (true) or archived (false)."}
 _DATE = {"type": "string", "description": "A day, YYYY-MM-DD."}
 _ID = {"type": "string"}
@@ -218,7 +219,7 @@ _READS = (
           " not), amount due and paid, due date and their pay page. \"Has Acme paid?\"",
           arguments=_object({"customer_id": _ID, "subscription_id": _ID,
                              "status": {"type": "string", "enum": _INVOICE_STATUS},
-                             "limit": _LIMIT})),
+                             "limit": _LIMIT, "starting_after": _AFTER})),
     _read("invoice_get", "GET /v1/invoices/{invoice_id}", "invoice_read",
           "One invoice with its lines: status, amount due and paid, due date, pay page.",
           arguments=_object({"invoice_id": _ID}, "invoice_id")),

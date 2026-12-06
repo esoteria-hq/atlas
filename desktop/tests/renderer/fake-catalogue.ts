@@ -405,7 +405,7 @@ export const CONNECTORS: ConnectorEntry[] = [
     connects_by: "sign_in",
     key_help: null,
     settings: [],
-    reads: "Gmail, Calendar, Drive, Contacts, Tasks, Meet, Chat and Forms",
+    reads: "Gmail, Calendar, Drive, Contacts, Tasks, Meet and Forms",
     may_draft: "Emails and invites",
   },
   {

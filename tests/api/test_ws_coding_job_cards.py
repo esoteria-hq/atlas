@@ -99,6 +99,7 @@ def test_a_message_listing_the_job_shows_its_card_which_follows_the_job_to_its_e
         "title": "Fix the login",
         "agent": "Atlas's coding agent",
         "where": "cloud_computer",
+        "computer": None,
         "project": "acme/private",
         "state": "starting",
         "branch": None,

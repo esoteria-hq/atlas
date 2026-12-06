@@ -107,11 +107,12 @@ Preconditions:
 - `$V restart engine` stops the engine and starts it again on the same port and profile (the app
   reconnects by itself); `$V restart app` does the same for the app, on a new DevTools port, its
   sign-in and window state kept. Run `doctor` after either.
-- Where the user sees an item's Next check: nowhere yet. Operations' `Open` shelf would list open
-  items with when Atlas looks again, but it waits on an `open_item.list` the engine doesn't serve
-  (`desktop/src/renderer/app/work/board/OpenRows.tsx`), and an item with a card shows Pause and
-  Stop tracking only on that card. Read it with `fixture comebacks` (`next_check`) or the
-  profile's `home/memories/OPEN_ITEMS.md` (`Next check:`), and report H3 so.
+- Where the user sees an item's Next check: Operations' `Still open` table
+  (`desktop/src/renderer/app/work/board/OpenTable.tsx`, read from `open_item.list`) says when
+  Atlas looks at each item again, and says nothing of it while following is paused or stopped. An
+  item with a card shows Pause and Stop tracking only on that card. Check it against
+  `fixture comebacks` (`next_check`) or the profile's `home/memories/OPEN_ITEMS.md` (`Next
+  check:`).
 - Another run may be up beside yours (a live-model verifier): `up` moves `.verify/latest` to the
   newest run, so pass `--run <your run id>` to every command once a second run exists.
 

@@ -7,7 +7,7 @@ Metadata and bounded byte/text reads are Profile-owned and never wake EC2. Publi
 checks the task's current execution epoch and the source file digest; retained results
 survive session deletion and require explicit deletion. Office previews expose extracted
 words/cells/slides as data, with archive expansion bounded; image/video previews use local
-bytes, and HTML remains source text. See .scratch/cloud-computer-capabilities/spec.md.
+bytes, and HTML remains source text.
 
 A published file with a Drive file is read as that Drive file is now, with the user's edits
 (`drive_reads.py` over `connections.drive_reading`): `artifact.sheets` a Google Sheet's cells

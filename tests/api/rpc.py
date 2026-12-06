@@ -36,6 +36,7 @@ class Rpc:
         *,
         turn_states: bool = False,
     ) -> None:
+        """As the desktop, signs a spending card's pressed yes with `passkey`; None never signs."""
         self._socket = socket
         self._turn_states = turn_states
         self._ids = itertools.count(1)

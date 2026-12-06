@@ -1,4 +1,4 @@
-"""Heard, not yet kept over /ws."""
+"""Heard, not yet kept over /ws (docs/adr/2026-10-30-who-may-change-memory.md)."""
 
 import json
 from datetime import UTC
@@ -144,7 +144,7 @@ def test_keep_puts_the_heard_line_in_its_file_still_attributed_to_who_said_it(
     assert (line["text"], line["file"], line["source"]) == (
         PROMOTED,
         "about",
-        {"kind": "kept", "title": None, "to": None, "channel": None},
+        {"kind": "kept", "title": None, "to": None, "channel": None, "computer": None},
     )
     assert line["said"] == DANAS_WORDS
     [change] = [c for c in log.read() or [] if c.learning == heard["key"]]

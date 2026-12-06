@@ -62,12 +62,23 @@ describe("the Account's Plan", () => {
     );
     expect(gives.map((line) => line.textContent)).toEqual([
       "Your own private Atlas, working through your mail, calendar and apps",
-      "Atlas in your browser and the Mac app",
+      "Atlas in your browser and the app on your Mac",
       "Nothing goes out unless you ask or your rules allow it",
     ]);
     fireEvent.click(screen.getByRole("button", { name: "Continue to payment" }));
 
     expect(account.plansStarted).toBe(1);
+  });
+
+  it("on a PC, Start your Atlas offers the app on this PC, not a Mac's", async () => {
+    const account = new FakeAccount(null, plan({ plan: "no-plan", kind: null, until: null }));
+    await openOn("no-plan", account, "win32");
+
+    expect(
+      within(screen.getByRole("list", { name: "What you get" })).getByText(
+        "Atlas in your browser and the app on your PC",
+      ),
+    ).toBeVisible();
   });
 
   it("Start your Atlas checks again for someone who already paid, and opens Atlas", async () => {

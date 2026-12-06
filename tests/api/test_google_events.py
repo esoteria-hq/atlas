@@ -1,6 +1,7 @@
 """Scoped Google provider changes reach direct Atlas through the normal observer and socket."""
 
 import json
+import shutil
 import time
 from datetime import timedelta
 from typing import Any
@@ -10,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from atlas import paths
 from atlas.integrations import google_channel_bindings as channels
+from atlas.integrations.tokens import write_private
 from atlas.source_event_route import MOST_BYTES
 from tests.api.google_accounts import connect_google
 from tests.api.loop_passes import Passes
@@ -730,3 +732,46 @@ def test_a_gmail_push_is_checked_with_the_last_good_certificates_while_a_downloa
     clock.now += timedelta(days=1)
     assert push("too-stale", 4410931) == 503
     assert google_refusals() == ["bad Pub/Sub identity"]
+
+
+@pytest.mark.parametrize("product", ["chat", "meet"])
+def test_a_chat_or_meet_binding_an_older_atlas_saved_wakes_nothing_and_goes_with_its_account(
+    rpc: Rpc,
+    browser: TestClient,
+    fake_google: FakeGoogle,
+    fake_openai: FakeOpenAI,
+    product: str,
+) -> None:
+    account = configured(rpc, browser, fake_google, fake_openai, product, ["spaces/AAAA"])
+    assert browser.post("/events/google/" + ROUTE, json={}).is_client_error
+    [google] = [c for c in rpc.call("connection.list")["connections"] if c["id"] == account]
+    assert google["state"] == "connected"
+    rpc.call("connection.remove", {"connection_id": account})
+    assert rpc.call("connection.list")["connections"] == []
+    assert len(fake_openai.requests) == 1
+    assert list(paths.credentials_dir().glob("google-event-*.json")) == []
+
+
+@pytest.mark.parametrize("product", ["chat", "meet"])
+def test_a_sealed_chat_or_meet_binding_goes_with_its_account_and_one_that_wont_open_stays(
+    rpc: Rpc,
+    browser: TestClient,
+    fake_google: FakeGoogle,
+    fake_openai: FakeOpenAI,
+    product: str,
+) -> None:
+    account = configured(rpc, browser, fake_google, fake_openai, product, ["spaces/AAAA"])
+    binding = paths.credentials_dir() / ("google-event-" + ROUTE + ".json")
+    write_private(
+        binding,
+        {"connection_id": account, "product": product, "resources": ["spaces/AAAA"], "revision": 1},
+    )
+    unreadable = paths.credentials_dir() / ("google-event-" + "e" * 32 + ".json")
+    shutil.copyfile(binding, unreadable)  # sealed under another name, so it won't open here
+    kept = unreadable.read_bytes()
+
+    rpc.call("connection.remove", {"connection_id": account})
+
+    assert rpc.call("connection.list")["connections"] == []
+    assert not binding.exists()
+    assert unreadable.read_bytes() == kept

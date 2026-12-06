@@ -495,7 +495,7 @@ def area_extras(database: sqlite3.Connection, world: world_data.World, now: floa
     zone = ZoneInfo(json.loads((Path(_HOME) / "suggestions-world.json").read_text())["zone"])
     seen = [
         glances.NewGlance(
-            id=f"suggestions-{hashlib.sha1(f'{url}{ago}'.encode()).hexdigest()[:12]}",
+            id=f"suggestions-{hashlib.sha1(f'{url}{ago}'.encode(), usedforsecurity=False).hexdigest()[:12]}",
             device_id="suggestions-mac",
             taken_at=now - ago * 86_400,
             day=datetime.datetime.fromtimestamp(now - ago * 86_400, zone).date().isoformat(),

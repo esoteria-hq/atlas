@@ -1,8 +1,11 @@
-// Where the main window can go (old Atlas apps/desktop/src/renderer/lib/atlas-nav.ts).
+// Where the main window can go (old Atlas apps/desktop/src/renderer/lib/atlas-nav.ts): the rail's
+// pages in order, the Work page and the work areas under its row, the pages its account menu
+// lists, the screens reached from other pages, and the takeovers. What draws each place is its
+// folder's `page.ts` (`app/window-pages.ts`).
 import { type GoItem, isGoPage } from "../../../preload/bridge";
 import type { IconName } from "../../components/icon";
 import type { PageView } from "../window-pages";
-import { AREAS, type Area, DRAWN, MORE_ROW } from "../work/areas";
+import { AREAS, type Area, BUSINESS, DRAWN } from "../work/areas";
 
 /** Every place the window can go, each added by the `page.ts` that draws it:
  * `declare module "../shell/nav" { interface Places { calendar: typeof pages.calendar } }`. */
@@ -25,7 +28,8 @@ export const DAY: readonly Destination[] = [
   { section: "approvals", label: "Needs you", icon: "yes" },
 ];
 
-export const MOST_WORK_ROWS = 5;
+/** The Work page: every business area on one page, opened by the rail's Work row. */
+export const WORK_PAGE: Destination = { section: "work", label: "Work", icon: "work" };
 
 const areaPlace = (area: Area): Destination => ({
   section: area.id,
@@ -33,13 +37,12 @@ const areaPlace = (area: Area): Destination => ({
   icon: area.icon,
 });
 
-export function workRows(drawn: readonly Area[]): Destination[] {
-  const rows = drawn.slice(0, MOST_WORK_ROWS).map(areaPlace);
-  if (drawn.length > MOST_WORK_ROWS) rows.push({ section: "work", ...MORE_ROW });
-  return rows;
-}
-
-export const WORK: readonly Destination[] = workRows(DRAWN);
+/** Atlas's work by area (`app/work/areas.ts`, `DRAWN`): the rows under the Work row, which its
+ * chevron shows or hides; the business areas in the table's order, then Make. */
+export const WORK: readonly Destination[] = [
+  ...BUSINESS,
+  ...DRAWN.filter((area) => !BUSINESS.includes(area)),
+].map(areaPlace);
 
 export const RECORDS: readonly Destination[] = [
   { section: "calendar", label: "Calendar", icon: "cal" },
@@ -47,7 +50,10 @@ export const RECORDS: readonly Destination[] = [
   { section: "routines", label: "Routines", icon: "repeat" },
 ];
 
-export const PAGES: readonly Destination[] = [...DAY, ...WORK, ...RECORDS];
+/** The rail's pages, in order: the day, the Work page and its areas, the records (R156). What
+ * Atlas knows is on by default and opens when asked, by voice, ⌘K or Settings, not from the
+ * rail. */
+export const PAGES: readonly Destination[] = [...DAY, WORK_PAGE, ...WORK, ...RECORDS];
 
 /**
  * The Go keys, fixed over every area, drawn or not, so a key never moves: index 0 to 9 is ⌘1 to ⌘9,
@@ -80,6 +86,7 @@ export const ELSEWHERE: readonly Destination[] = [
   { section: "memory", label: "What Atlas knows", icon: "book" },
 ];
 
+/** Every page ⌘K can go to, rail or not. It holds no area whose `rail` is false (R158). */
 export const EVERY_PAGE: readonly Destination[] = [...PAGES, ...ACCOUNT_MENU, ...ELSEWHERE];
 
 const OFF_RAIL: Partial<Record<Section, string>> = {

@@ -35,8 +35,7 @@ login saved in the Vault by its fill references (`FillVaultLogin`; the model nev
 on a website the login isn't saved for, the user's click allows it first), else ask for the values in a Secure Form (`RequestUserForm`; they go straight into the page),
 else give the user Take over and resume only after explicit Hand back; keep credentials private.
 
-Current task/approval/computer behavior is defined by `docs/specs/2026-10-10-atlas-task-runtime.md`
-and `.scratch/cloud-computer-reliability/spec.md`. The controlling action policy is
+Current task/approval/computer behavior is defined by `docs/specs/2026-10-10-atlas-task-runtime.md`. The controlling action policy is
 `docs/specs/2026-10-15-requested-work-autonomy.md`: supported requested reversible edits run
 within checked scope, as do permitted research/navigation and private preparation. Other
 effects follow the user's Auto Review rules, the account's permission level
@@ -52,7 +51,7 @@ Device. Routine configuration and execution delivery also follow
 routine results/questions on Approvals.
 
 - A tool that makes a card the user decides declares it (`Effects.makes_card`, or ends in
-  `_api_call`, or is a write the user reviews, `review="card"`): `definitions` offers it a `heading` input (`registry.HEADING`, the card's first
+  `_api_call`, or is a write the user reviews, `review="card"`): `definitions` offers it a `heading` input (`tool_effects.HEADING`, the card's first
   line), dispatch takes `heading` out before the handler sees it, and once the call made its
   cards `tools.card_headings.give_heading` keeps it on each as `store.card_headings.checked`
   allows against the card and the chat
@@ -86,8 +85,7 @@ routine results/questions on Approvals.
   `stacked_sales.decide`, `any_product`'s direct edits, `apps_api`'s record names, `custom_mcp`'s
   card and `tool_effects.held_for_review`,
   which holds a tool whose effect depends on what it does (`review="mixed"`) on its card. Reads never
-  ask. There is no `review_first` and no review group (retired,
-  `.scratch/approvals-auto-review/issues/08`): a user who asks to see an edit first is shown it in
+  ask. There is no `review_first` and no review group (retired): a user who asks to see an edit first is shown it in
   the reply. Outbound communication, launches and enrollment retain their specific action cards in the
   parent; no Stacked execution exception sends them. Subagents are not offered `AskUserQuestion`
   (`docs/adr/2026-10-14-subagents-report-to-the-agent-that-assigned-them.md`) or `RequestTakeOver`:
@@ -214,8 +212,13 @@ routine results/questions on Approvals.
   file links, a campaign's footer, a whole-channel mention; `site_send_clear` for a website send,
   whose button mustn't pay, buy, book, delete, cancel or change access, matched by stem ("Start
   subscription", "Make a donation"; a button that pays, `store.site_buttons`, also takes the passkey); `clear_of_floor` for the rest), and in a
-  Subagent or a round, short of Always allow, which skips the review. With no reviewer in the
-  run the review fails, so the card waits too. Such a card is itself what the user gets
+  Subagent or a round, short of Always allow, which skips the review, but not in a chat that
+  has read outside content (`sends.skips_review`, `outside_content.read`: work the user's own
+  words didn't start, or a chat whose whole history holds a result of a tool whose results are
+  others' words),
+  where the reviewer checks the send first
+  (`docs/adr/2026-12-04-always-allow-sends-after-outside-content-are-reviewed.md`). With no
+  reviewer in the run the review fails, so the card waits too. Such a card is itself what the user gets
   (`auto_review_gate._kept`, `sends.reaches_people`), never an Auto Review card, with the
   reason kept on the block (`auto_review_blocks.carded`), waiting at the block itself whether or
   not Atlas retries: the model is told the draft waits on its card (`DRAFT_WAITS`), and a retry

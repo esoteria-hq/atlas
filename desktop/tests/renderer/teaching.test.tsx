@@ -17,6 +17,9 @@ async function onTheScreen(engine: FakeEngine, demo?: Partial<TeachingView>) {
       text: "Computer ready",
       page_title: "Reports",
       page_url: "https://example.com",
+      route: "cloud",
+      held_by: "atlas",
+      lifecycle: "ready",
     });
     run.complete();
   });

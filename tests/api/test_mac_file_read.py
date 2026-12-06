@@ -65,7 +65,7 @@ def test_read_takes_the_file_a_chunk_at_a_time_and_gives_the_model_its_words(
         ("files.read", {"path": PATH, "fingerprint": fingerprint, "offset": 20}),
     ]
     read = tool_output(fake_openai)
-    assert read["mac"] == "Rowan's MacBook Pro"
+    assert read["computer"] == "Rowan's MacBook Pro"
     assert read["machineId"] == "mac-1"
     assert read["path"] == PATH
     assert "3|We quoted Northwind $40,000 a year for 25 seats." in read["content"]

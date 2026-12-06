@@ -1,4 +1,5 @@
-"""A Round never reads the user's money apps."""
+"""A Round never reads the user's money apps
+(docs/adr/2026-11-18-the-round-never-reads-money-apps.md)."""
 
 import json
 from datetime import UTC, datetime

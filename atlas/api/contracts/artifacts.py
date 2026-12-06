@@ -4,7 +4,9 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from atlas.api.contracts.account import AccountProvider
 from atlas.api.contracts.request_keys import Keyed
+from atlas.work_areas import WorkArea
 
 
 def _none(value: object) -> bool:
@@ -27,12 +29,15 @@ type ArtifactDriveProblem = Literal[
 ]
 
 
+type VerificationResult = Literal["passed", "failed", "unavailable", "not_applicable"]
+
+
 class ArtifactVerification(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    structure: Literal["passed", "failed", "unavailable", "not_applicable"]
-    content: Literal["passed", "failed", "unavailable", "not_applicable"]
-    layout: Literal["passed", "failed", "unavailable", "not_applicable"]
-    calculation: Literal["passed", "failed", "unavailable", "not_applicable"]
+    structure: VerificationResult
+    content: VerificationResult
+    layout: VerificationResult
+    calculation: VerificationResult
     pages: int
     warnings: list[str]
 
@@ -45,7 +50,7 @@ class DriveFileView(BaseModel):
     """
 
     model_config = ConfigDict(extra="forbid")
-    provider: Literal["google", "microsoft"]
+    provider: AccountProvider
     account: str
     app: str
     link: str
@@ -60,6 +65,8 @@ class ArtifactView(BaseModel):
     # Subagents (`published_files.root_sessions`). Make keeps a file's saves together by it. A
     # file without it is its own session's; left out so a card's files cost no more to send.
     root_session_id: str | None = Field(default=None, exclude_if=_none)
+    # The work area of the chat (or other work) it was made in; null for none.
+    area: WorkArea | None = None
     reply_id: int | None
     name: str
     kind: ArtifactKind
@@ -179,8 +186,11 @@ class DrivePlaceView(BaseModel):
     """Where a saved file is in the rep's drive: whose, and its link."""
 
     model_config = ConfigDict(extra="forbid")
-    provider: Literal["google", "microsoft"]
+    provider: AccountProvider
     url: str
+
+
+type DriveSaveRefusal = Literal["no_drive", "file_missing", "place_failed"]
 
 
 class ArtifactDriveResult(BaseModel):
@@ -188,4 +198,4 @@ class ArtifactDriveResult(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     place: DrivePlaceView | None = None
-    refused: Literal["no_drive", "file_missing", "place_failed"] | None = None
+    refused: DriveSaveRefusal | None = None

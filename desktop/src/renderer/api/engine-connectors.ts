@@ -1,5 +1,20 @@
-// The Connectors page's sources the engine serves: connectors, sign-ins, keys, own apps and the
-// health line.
+// The Connectors page's sources the engine serves: its connectors and the user's connections
+// under each (connector.list) as the page's tiles, with the last sign-in that didn't connect
+// (connection.list's sign_in_problem); a sign-in started by the engine (connection.start, given
+// what its drawer asks first: an app at the user's own address, that address, and, while Atlas
+// runs on another computer, the port of main's sign-in relay), opened in the user's browser
+// through the bridge (at the one host the engine named, for an app at the user's own address),
+// or for a sign-in by a code to type on the provider's page (GitHub's) that code handed to the
+// drawer, and watched until it lands or comes back unconnected; a
+// key the engine tests and keeps (connection.add_key) and the answers a connection asks for
+// (connection.update); a link for the user's admin to sign in with instead (connection.invite);
+// the user's own app with a provider, for an Atlas with no app of Esoteria's there, saved or
+// removed (connector.own_app.save, connector.own_app.remove), or the token it showed pasted where
+// the provider's sign-in can't come back to this Atlas (connector.own_app.connect);
+// removing a connection (connection.remove); switching the user's one mailbox to another account
+// (a sign-in beside it, then the old one removed); and the health line: Atlas's AI model when it
+// can't be called (model.health), else the first connection that stopped working, else Atlas's
+// Chrome that can't start (browser.health).
 import { answerOf } from "../../shared/engine-client";
 import { RPC_ERROR_CODES } from "../../contract/generated";
 import type {
@@ -266,10 +281,16 @@ function signInProvider(c: ConnectorView): Provider {
 
 const SIGN_IN_POLL_MS = 3_000;
 
-export function engineConnectors(
-  engine: EngineClient,
-  openSignIn: (url: string, own?: OwnSignIn) => Promise<void>,
-): Pick<AtlasSources, EngineServed> {
+export function engineConnectors({
+  engine,
+  openSignIn,
+  signInRelay = async () => null,
+}: {
+  engine: EngineClient;
+  openSignIn: (url: string, own?: OwnSignIn) => Promise<void>;
+  /** Where main's sign-in relay listens while Atlas runs on another computer; null otherwise. */
+  signInRelay?: () => Promise<number | null>;
+}): Pick<AtlasSources, EngineServed> {
   const list = async () => (await engine.request("connector.list", {})).connectors;
   const signIn = async (
     provider: Provider,
@@ -286,6 +307,7 @@ export function engineConnectors(
       };
     };
     const before = (await signIns()).connections;
+    const relay = await signInRelay();
     const {
       url,
       sign_in_host: host,
@@ -295,6 +317,7 @@ export function engineConnectors(
         provider,
         ...(answers ? { settings: answers } : {}),
         ...(as ? { login_hint: as } : {}),
+        ...(relay !== null ? { relay_port: relay } : {}),
       })
       .then(answerOf);
     if (device) {

@@ -203,6 +203,8 @@ def _reading(*, for_seconds: float | None = None) -> Generator[None]:
 
 
 class _OnAFullDisk:
+    """SQLite's VACUUM writes a full copy of the database, so on a full disk it alone fails."""
+
     def __init__(self) -> None:
         self._connection = db.open_database()
 

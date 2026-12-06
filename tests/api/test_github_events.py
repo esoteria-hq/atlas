@@ -430,7 +430,11 @@ def _mac_job_done(
     mac: FakeMac,
     github: FakeGitHub,
     head: str,
+    ended_on: str = "",
 ) -> tuple[str, str]:
+    """A coding job on the user's Mac (`_mac_on_line`) launched in a chat and done on `ended_on`
+    (its Work branch for ""), its pull request (whose head GitHub says is `head`, or the job's Work
+    branch for "") told over the line; once the engine has asked GitHub about it."""
     session, job_id, _start = launched_always(client, rpc, fake_openai, mac)
     github.pulls[MAC_PR] = {
         "number": MAC_PR,
@@ -440,7 +444,7 @@ def _mac_job_done(
         "base": {"ref": "main", "repo": {"full_name": "acme/private"}},
     }
     fake_openai.reply("The login fix is done on your Mac; here's the pull request.")
-    ended(mac, done(job_id))
+    ended(mac, done(job_id, branch=ended_on or f"atlas/{job_id}"))
     rpc.events_until_complete(session_id=session)
     eventually(
         lambda: [r for r in github.requests if r.url.path.endswith(f"/pulls/{MAC_PR}")], bool
@@ -475,6 +479,32 @@ def test_ci_failing_on_a_mac_jobs_pull_request_wakes_its_chat_which_replies_on_t
     assert (card["where"], card["state"]) == ("mac", "working")
 
 
+def test_ci_failing_on_the_pull_request_of_the_branch_a_mac_job_ended_on_wakes_its_chat(
+    client: TestClient,
+    rpc: Rpc,
+    fake_openai: FakeOpenAI,
+    browser: TestClient,
+    route: str,
+    github: FakeGitHub,
+) -> None:
+    # A job may make or rename its branch, and Atlas pushes the one it ended on.
+    with _mac_on_line(client, rpc, fake_openai) as mac:
+        session, job_id = _mac_job_done(
+            client, rpc, fake_openai, mac, github, "feature/csv-export", "feature/csv-export"
+        )
+        fake_openai.reply(coding_agent({"action": "reply", "job_id": job_id, "prompt": FIX}, "fix"))
+        fake_openai.reply("CI failed on the CSV export; I sent the fix to the job on your Mac.")
+
+        deliver(browser, route, "check_run", check_run(MAC_PR), delivery="ci-mac-branch")
+        more = mac.next_ask()
+        assert more["method"] == "coding.reply"
+        assert more["params"]["job_id"] == job_id
+        mac.answer(more, working(job_id, restarted=True))
+        rpc.events_until_complete(session_id=session)
+
+    assert f"acme/private#{MAC_PR}" in _note_with(fake_openai, "test_login_redirect")
+
+
 def test_a_mac_jobs_pull_request_whose_head_isnt_its_work_branch_wakes_nothing(
     client: TestClient,
     rpc: Rpc,
@@ -484,7 +514,11 @@ def test_a_mac_jobs_pull_request_whose_head_isnt_its_work_branch_wakes_nothing(
     github: FakeGitHub,
 ) -> None:
     with _mac_on_line(client, rpc, fake_openai) as mac:
-        session, _job_id = _mac_job_done(client, rpc, fake_openai, mac, github, "someone-else")
+        session, job_id = _mac_job_done(client, rpc, fake_openai, mac, github, "someone-else")
+        # Not the job's, as GitHub says, so its news comes only as the user's Mac reads it.
+        read = mac.next_ask()
+        assert (read["method"], read["params"]) == ("coding.pull_request", {"job_id": job_id})
+        mac.answer(read, {"job_id": job_id, "state": "open", "items": []})
         before = rpc.call("task.list", {"session_id": session})["tasks"]
         asked = len(fake_openai.requests)
 

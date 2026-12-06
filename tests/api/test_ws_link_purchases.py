@@ -1,4 +1,5 @@
-"""Buying with the user's Link wallet."""
+"""Buying with the user's Link wallet
+(docs/adr/2026-10-12-card-numbers-go-from-the-server-to-the-checkout-never-to-the-model.md)."""
 
 import json
 import logging
