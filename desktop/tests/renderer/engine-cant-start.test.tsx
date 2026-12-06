@@ -14,6 +14,11 @@ const SAID =
   " ATLAS_VAULT_KEY=<the profile's key> to /home/dana/.atlas/keys.env. Then start Atlas again:" +
   " run systemctl --user restart atlas, or run the installer again.";
 
+const NOT_A_KEY =
+  "The Vault key isn't valid. This engine's ATLAS_VAULT_KEY isn't a 32-byte key in URL-safe" +
+  " base64 (44 characters, as the installer makes one), so no sign-in or Vault item could be" +
+  " sealed or opened with it.";
+
 const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const why = () => screen.queryByRole("status", { name: "Atlas didn't start" });
 
@@ -44,4 +49,25 @@ it("an engine that stopped as it started says why while Atlas can't be reached, 
   engine.refusing = false;
   await wait(2_000);
   expect(why()).not.toBeInTheDocument();
+});
+
+it("words left after the window settled offline show, and change, without Atlas's reach moving", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const engine = new FakeEngine();
+  await openMainWindow({ engine });
+
+  signIn.verdict = "unreachable";
+  engine.refusing = true;
+  await act(async () => engine.drop());
+  await wait(21_000);
+  expect(screen.getByRole("status", { name: "Offline" })).toBeInTheDocument();
+  expect(why()).not.toBeInTheDocument();
+
+  engineStart.cantStart = SAID;
+  await wait(6_000);
+  expect(why()).toHaveTextContent(SAID);
+
+  engineStart.cantStart = NOT_A_KEY;
+  await wait(6_000);
+  expect(why()).toHaveTextContent(NOT_A_KEY);
 });
