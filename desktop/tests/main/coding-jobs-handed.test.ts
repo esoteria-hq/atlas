@@ -10,7 +10,7 @@ import {
   files,
   git,
   JOB,
-  mac,
+  testComputer,
   outside,
   PNG,
   SKILL_NAMES,
@@ -30,7 +30,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
   { timeout: 30_000 },
   () => {
     it("puts them in its repository's uploads/, names them in the turn's prompt, and keeps them out of commits", async () => {
-      const { home, runner, ended } = mac();
+      const { home, runner, ended } = testComputer();
       const before = files(home);
 
       await runner.handlers["coding.start"]({
@@ -68,7 +68,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("writes none of them through a link the repository or its coding agent put at uploads/", async () => {
-      const { runner, ended } = mac("plant");
+      const { runner, ended } = testComputer("plant");
       const outsideBefore = files(outside);
       await runner.handlers["coding.start"](START);
       await until(() => ended.length === 1);
@@ -108,7 +108,7 @@ describe("Atlas's coding skills on this Mac", { timeout: 30_000 }, () => {
   it.runIf(STANDS_IN_FOR_A_MAC)(
     "reach the user's Claude Code as a plugin in the job's folder, and nothing goes in their own settings",
     async () => {
-      const { home, scratch, runner, ended } = mac();
+      const { home, scratch, runner, ended } = testComputer();
 
       await runner.handlers["coding.start"](START);
       await until(() => ended.length === 1);
@@ -131,7 +131,7 @@ describe("Atlas's coding skills on this Mac", { timeout: 30_000 }, () => {
   it.runIf(STANDS_IN_FOR_A_MAC)(
     "reach Atlas's coding agent through its configuration's skills path in the job's folder",
     async () => {
-      const { home, scratch, runner, ended } = mac();
+      const { home, scratch, runner, ended } = testComputer();
 
       await runner.handlers["coding.start"]({
         ...START,
@@ -155,7 +155,7 @@ describe("Atlas's coding skills on this Mac", { timeout: 30_000 }, () => {
   it.runIf(STANDS_IN_FOR_A_MAC)(
     "reach the user's Codex as its repository's skills, which git leaves out",
     async () => {
-      const { home, scratch, runner, ended } = mac();
+      const { home, scratch, runner, ended } = testComputer();
 
       await runner.handlers["coding.start"]({ ...START, agent: "codex" });
       await until(() => ended.length === 1);

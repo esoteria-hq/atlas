@@ -23,7 +23,7 @@ import {
   git,
   IN_PROJECT,
   JOB,
-  mac,
+  testComputer,
   PNG,
   PROJECT,
   PROJECT_FILES,
@@ -60,7 +60,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
   { timeout: 30_000 },
   () => {
     it("works in a side copy on its Work branch, which lands in the project with the user's checkout untouched", async () => {
-      const { home, runner, ended } = mac("commit", { project: "none" });
+      const { home, runner, ended } = testComputer("commit", { project: "none" });
       const project = join(home, PROJECT);
       const before = whatTheUserHas(project);
 
@@ -86,7 +86,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("starts from the branch the launch names", async () => {
-      const { home, runner, ended } = mac("commit", { project: "none" });
+      const { home, runner, ended } = testComputer("commit", { project: "none" });
       const project = join(home, PROJECT);
 
       await runner.handlers["coding.start"]({ ...IN_PROJECT, starting_ref: "release" });
@@ -97,7 +97,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("leaves what it is handed and saves out of its commits, never writing the project's own ignore list", async () => {
-      const { home, runner, ended } = mac("shows", { project: "none" });
+      const { home, runner, ended } = testComputer("shows", { project: "none" });
       const project = join(home, PROJECT);
       const exclude = readFileSync(join(project, ".git", "info", "exclude"), "utf8");
 
@@ -116,7 +116,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("is told again as it stands when started again, with one side copy", async () => {
-      const { home, runner, ended } = mac("commit", { project: "none" });
+      const { home, runner, ended } = testComputer("commit", { project: "none" });
 
       await runner.handlers["coding.start"](IN_PROJECT);
       const again = await runner.handlers["coding.start"](IN_PROJECT);
@@ -134,7 +134,9 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
   { timeout: 30_000 },
   () => {
     it("pushes the Work branch to a GitHub origin with the user's sign-in and opens its pull request", async () => {
-      const { home, scratch, github, runner, ended } = mac("commit", { project: "github" });
+      const { home, scratch, github, runner, ended } = testComputer("commit", {
+        project: "github",
+      });
 
       await runner.handlers["coding.start"]({ ...IN_PROJECT, starting_ref: "release" });
       await until(() => ended.length === 1);
@@ -154,7 +156,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("pushes the branch the project holds, never one the job's side copy was pointed at", async () => {
-      const { home, github, runner, ended } = mac("gitfile", { project: "github" });
+      const { home, github, runner, ended } = testComputer("gitfile", { project: "github" });
 
       await runner.handlers["coding.start"](IN_PROJECT);
       await until(() => ended.length === 1);
@@ -166,7 +168,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("pushes the branch its side copy ended on, counting the user's own commits that went with it", async () => {
-      const { home, github, runner, ended } = mac("branch-new", { project: "github" });
+      const { home, github, runner, ended } = testComputer("branch-new", { project: "github" });
 
       await runner.handlers["coding.start"]({ ...IN_PROJECT, starting_ref: "release" });
       await until(() => ended.length === 1);
@@ -189,7 +191,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("pushes a Work branch the job renamed under its new name", async () => {
-      const { home, github, runner, ended } = mac("branch-renamed", { project: "github" });
+      const { home, github, runner, ended } = testComputer("branch-renamed", { project: "github" });
 
       await runner.handlers["coding.start"](IN_PROJECT);
       await until(() => ended.length === 1);
@@ -205,7 +207,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("pushes to an origin elsewhere but opens no pull request, saying where the branch is", async () => {
-      const { github, scratch, runner, ended } = mac("commit", { project: "other" });
+      const { github, scratch, runner, ended } = testComputer("commit", { project: "other" });
 
       await runner.handlers["coding.start"](IN_PROJECT);
       await until(() => ended.length === 1);
@@ -220,7 +222,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("pushes nothing for a project with no remote: the branch stays in the project, and the end says so", async () => {
-      const { home, runner, ended } = mac("commit", { project: "none" });
+      const { home, runner, ended } = testComputer("commit", { project: "none" });
 
       await runner.handlers["coding.start"](IN_PROJECT);
       await until(() => ended.length === 1);
@@ -233,7 +235,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("says how many of the user's own unpushed commits its first push took to the origin", async () => {
-      const { runner, ended } = mac("amend-later", { project: "github" });
+      const { runner, ended } = testComputer("amend-later", { project: "github" });
 
       await runner.handlers["coding.start"]({ ...IN_PROJECT, starting_ref: "release" });
       await until(() => ended.length === 1);
@@ -246,7 +248,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("leaves the project knowing its origin holds the pushed Work branch, as git push would", async () => {
-      const { home, runner, ended } = mac("commit", { project: "other" });
+      const { home, runner, ended } = testComputer("commit", { project: "other" });
 
       await runner.handlers["coding.start"](IN_PROJECT);
       await until(() => ended.length === 1);
@@ -259,7 +261,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("leaves no link or pipe in the project's refs and logs, so neither Atlas's git nor the user's writes or waits on one", async () => {
-      const { home, scratch, runner, ended } = mac("git-links", { project: "other" });
+      const { home, scratch, runner, ended } = testComputer("git-links", { project: "other" });
       const usersOwn = join(scratch, "bashrc");
       writeFileSync(usersOwn, "# the user's own\n");
       const project = join(home, PROJECT);
@@ -283,7 +285,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("clears what a job cut short by Atlas quitting left in the project's refs and logs as Atlas starts again", async () => {
-      const { home, scratch, runner, reopen } = mac("sleep", { project: "none" });
+      const { home, scratch, runner, reopen } = testComputer("sleep", { project: "none" });
       await runner.handlers["coding.start"](IN_PROJECT);
       await until(() => existsSync(join(scratch, "child.pid")));
       runner.stopAll();
@@ -297,7 +299,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("counts none of the user's commits when the side copy started on what the origin has", async () => {
-      const { runner, ended } = mac("commit", { project: "github" });
+      const { runner, ended } = testComputer("commit", { project: "github" });
 
       await runner.handlers["coding.start"](IN_PROJECT);
       await until(() => ended.length === 1);
@@ -308,7 +310,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     it.each(["workflow", "rewrite"])(
       "pushes the Work branch whatever the job did with it (%s)",
       async (mode) => {
-        const { home, github, runner, ended } = mac(mode, { project: "github" });
+        const { home, github, runner, ended } = testComputer(mode, { project: "github" });
 
         await runner.handlers["coding.start"](IN_PROJECT);
         await until(() => ended.length === 1);
@@ -345,7 +347,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     ];
 
     it.each(refusals)("refuses %s at the start, making nothing", async (_, given) => {
-      const { home, runner, ended } = mac("commit", { project: "none" });
+      const { home, runner, ended } = testComputer("commit", { project: "none" });
       const asked = { ...IN_PROJECT, ...given(home) };
 
       const refused = await runner.handlers["coding.start"](asked).catch((error: unknown) => error);

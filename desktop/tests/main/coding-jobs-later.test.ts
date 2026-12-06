@@ -14,13 +14,13 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { CodingJobOnTheMac } from "../../src/contract/generated";
 import { DeviceRefused } from "../../src/main/device/asks";
-import { macCodingJobs } from "../../src/main/coding-jobs/jobs";
+import { localCodingJobs } from "../../src/main/coding-jobs/jobs";
 import {
   COMPUTER,
   files,
   IN_PROJECT,
   JOB,
-  mac,
+  testComputer,
   OPENCODE,
   PNG,
   runners,
@@ -37,7 +37,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
   { timeout: 30_000 },
   () => {
     it("takes a follow-up after its end on the same session, and pushes onto the same pull request", async () => {
-      const { scratch, runner, ended } = mac();
+      const { scratch, runner, ended } = testComputer();
       await runner.handlers["coding.start"](START);
       await until(() => ended.length === 1);
 
@@ -65,7 +65,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("takes its session up again when its process dies with a follow-up kept, and tells it", async () => {
-      const { home, scratch, runner, ended } = mac("dies");
+      const { home, scratch, runner, ended } = testComputer("dies");
       const folder = join(home, "Atlas", "coding-jobs", JOB);
       const events = join(folder, "events.jsonl");
       await runner.handlers["coding.start"](START);
@@ -86,7 +86,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("refuses to start when the user's own coding agent isn't installed, writing nothing", async () => {
-      const { home, runner } = mac("commit", { claude: false });
+      const { home, runner } = testComputer("commit", { claude: false });
 
       await expect(runner.handlers["coding.start"](START)).rejects.toThrow(DeviceRefused);
       await expect(runner.handlers["coding.start"](START)).rejects.toThrow(
@@ -96,7 +96,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("refuses to start when git isn't installed, saying so, writing nothing", async () => {
-      const { home, runner } = mac("commit", { missing: ["git"] });
+      const { home, runner } = testComputer("commit", { missing: ["git"] });
 
       const starting = runner.handlers["coding.start"](START);
 
@@ -109,7 +109,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("starts without gh, saying up front that its branch is pushed but no pull request opened", async () => {
-      const { runner } = mac("sleep", { missing: ["gh"] });
+      const { runner } = testComputer("sleep", { missing: ["gh"] });
 
       const started = await runner.handlers["coding.start"](START);
       await runner.handlers["coding.stop"]({ job_id: JOB });
@@ -121,7 +121,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("starts with gh signed out, saying up front that its branch is pushed but no pull request opened", async () => {
-      const { runner } = mac("sleep", { signedOut: true });
+      const { runner } = testComputer("sleep", { signedOut: true });
 
       const started = await runner.handlers["coding.start"](START);
       await runner.handlers["coding.stop"]({ job_id: JOB });
@@ -133,7 +133,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("says nothing of gh for a job that opens no pull request: a new project", async () => {
-      const { runner } = mac("sleep", { missing: ["gh"] });
+      const { runner } = testComputer("sleep", { missing: ["gh"] });
 
       const started = await runner.handlers["coding.start"]({ ...START, repo: null });
       await runner.handlers["coding.stop"]({ job_id: JOB });
@@ -149,7 +149,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     ] as const)(
       "says up front, without gh, that a Project folder's job opens no pull request only for an origin %s",
       async (_where, project, said) => {
-        const { runner } = mac("sleep", { missing: ["gh"], project });
+        const { runner } = testComputer("sleep", { missing: ["gh"], project });
 
         const started = await runner.handlers["coding.start"](IN_PROJECT);
         await runner.handlers["coding.stop"]({ job_id: JOB });
@@ -159,7 +159,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     );
 
     it("says nothing of gh while it is installed", async () => {
-      const { runner } = mac("sleep");
+      const { runner } = testComputer("sleep");
 
       const started = await runner.handlers["coding.start"](START);
       await runner.handlers["coding.stop"]({ job_id: JOB });
@@ -168,7 +168,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("names this computer, never a Mac off a Mac, for a job it doesn't have", async () => {
-      const { runner } = mac("commit");
+      const { runner } = testComputer("commit");
 
       await expect(
         runner.handlers["coding.status"]({ job_id: "job-ffffffffffffffff" }),
@@ -176,7 +176,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("writes its transcript into its folder for a dump", async () => {
-      const { home, runner, ended } = mac();
+      const { home, runner, ended } = testComputer();
       await runner.handlers["coding.start"](START);
       await until(() => ended.length === 1);
 
@@ -188,7 +188,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("answers the user's own coding agent's messages for its Open view while it works and after it ends", async () => {
-      const { home, runner, ended } = mac("slow");
+      const { home, runner, ended } = testComputer("slow");
       const events = join(home, "Atlas", "coding-jobs", JOB, "events.jsonl");
       await expect(runner.handlers["coding.transcript"]({ job_id: JOB })).rejects.toThrow(
         DeviceRefused,
@@ -214,7 +214,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("steers Claude Code's running turn in the same process, and its result is the job's", async () => {
-      const { home, scratch, runner, ended } = mac("slow");
+      const { home, scratch, runner, ended } = testComputer("slow");
       const events = join(home, "Atlas", "coding-jobs", JOB, "events.jsonl");
       await runner.handlers["coding.start"](START);
       await until(() => existsSync(events) && readFileSync(events, "utf8").includes("isReplay"));
@@ -236,7 +236,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("interrupts Claude Code's turn and the same process takes the follow-up", async () => {
-      const { home, scratch, runner, ended } = mac("slow");
+      const { home, scratch, runner, ended } = testComputer("slow");
       const events = join(home, "Atlas", "coding-jobs", JOB, "events.jsonl");
       await runner.handlers["coding.start"](START);
       await until(() => existsSync(events) && readFileSync(events, "utf8").includes("isReplay"));
@@ -256,7 +256,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("runs Claude Code on the model the user named and shows it the images as images", async () => {
-      const { scratch, runner, ended } = mac();
+      const { scratch, runner, ended } = testComputer();
 
       await runner.handlers["coding.start"]({
         ...START,
@@ -271,7 +271,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("runs Codex's app server on the model the user named, its images as images", async () => {
-      const { scratch, runner, ended } = mac();
+      const { scratch, runner, ended } = testComputer();
 
       await runner.handlers["coding.start"]({
         ...START,
@@ -291,7 +291,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     it("signs the user's Codex in with the key in their environment, in memory alone, when it keeps no sign-in", async () => {
       for (const name of ["CODEX_API_KEY", "OPENAI_API_KEY"]) {
         const key = `sk-proj-stand-in-${name}-0123456789`;
-        const { home, scratch, runner, ended, commands } = mac("commit", {
+        const { home, scratch, runner, ended, commands } = testComputer("commit", {
           env: { [name]: key, FAKE_USER_KEY: key },
         });
 
@@ -315,7 +315,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("keeps the user's Codex on its kept sign-in, a key in their environment notwithstanding", async () => {
-      const { home, scratch, runner, ended } = mac("commit", {
+      const { home, scratch, runner, ended } = testComputer("commit", {
         env: { CODEX_API_KEY: "sk-proj-stand-in-0123456789" },
       });
       mkdirSync(join(home, ".codex"));
@@ -338,7 +338,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
         `#!/bin/sh\necho "$STRIPE_TEST_KEY" >> ${JSON.stringify(join(noted, "seen"))}\nexec ${JSON.stringify(OPENCODE)} "$@"\n`,
       );
       chmodSync(wrapper, 0o755);
-      const { home, runner, ended, commands } = mac("commit", { openCode: wrapper });
+      const { home, runner, ended, commands } = testComputer("commit", { openCode: wrapper });
       const relay = { base_url: "https://atlas.example.com/model-relay/dana/v1", token: "t-1" };
 
       await runner.handlers["coding.start"]({
@@ -359,13 +359,13 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("tells a job Atlas quitting cut short as failed when Atlas starts again", async () => {
-      const { home, runner } = mac("sleep");
+      const { home, runner } = testComputer("sleep");
       await runner.handlers["coding.start"](START);
       await until(() => runner.busy());
       runner.stopAll();
 
       const told: CodingJobOnTheMac[] = [];
-      const reopened = macCodingJobs({
+      const reopened = localCodingJobs({
         home,
         shell: (command) => ({ program: "/bin/sh", args: ["-c", command] }),
         env: {},

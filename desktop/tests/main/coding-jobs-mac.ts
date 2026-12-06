@@ -1,7 +1,8 @@
-// A Mac of a coding job test's own: its home folder, a local bare repository standing in for GitHub,
-// and pretend Claude Code, Codex, OpenCode 2 server and gh, each working the job's repository as the
-// test's mode says (coding-jobs.test.ts, coding-jobs-push.test.ts, coding-jobs-handed.test.ts), and,
-// when a test asks, a Project folder of the user's (coding-jobs-project.test.ts).
+// A computer of a coding job test's own, a Mac or Linux: its home folder, a local bare repository
+// standing in for GitHub, and pretend Claude Code, Codex, OpenCode 2 server and gh, each working
+// the job's repository as the test's mode says (coding-jobs.test.ts, coding-jobs-push.test.ts,
+// coding-jobs-handed.test.ts), and, when a test asks, a Project folder of the user's
+// (coding-jobs-project.test.ts).
 import { execFileSync } from "node:child_process";
 import {
   existsSync,
@@ -20,8 +21,8 @@ import { jobBoxProfile } from "../../src/main/coding-jobs/box";
 import type { CodingJobPorts } from "../../src/main/coding-jobs/jobs";
 import {
   CODING_JOBS_FOLDER,
-  macCodingJobs,
-  type MacCodingJobs,
+  localCodingJobs,
+  type LocalCodingJobs,
 } from "../../src/main/coding-jobs/jobs";
 import { quoted } from "../../src/main/coding-jobs/programs";
 import { offLimitsOn } from "../../src/main/mac-files/off-limits";
@@ -270,7 +271,7 @@ case "$1 $2" in
 esac
 `;
 
-export const runners: MacCodingJobs[] = [];
+export const runners: LocalCodingJobs[] = [];
 
 /** Kills the jobs the test's Macs still run: each test file's `afterEach`. */
 export function stopRunners(): void {
@@ -291,8 +292,9 @@ writeFileSync(
 );
 const gitEnv = { ...process.env, GIT_CONFIG_GLOBAL: gitConfig, GIT_CONFIG_NOSYSTEM: "1" };
 
-/** A Mac of the test's own: its home folder, a GitHub with acme/site, and the pretend programs. */
-export function mac(
+/** A computer of the test's own: its home folder, a GitHub with acme/site, and the pretend
+ * programs. */
+export function testComputer(
   mode = "commit",
   {
     claude = true,
@@ -401,11 +403,11 @@ export function mac(
     engine: () => engine,
     ended: (job) => ended.push(job),
   };
-  const runner = macCodingJobs(ports);
+  const runner = localCodingJobs(ports);
   runners.push(runner);
   /** Atlas started again on this Mac. */
   const reopen = () => {
-    const again = macCodingJobs(ports);
+    const again = localCodingJobs(ports);
     runners.push(again);
     return again;
   };

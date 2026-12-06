@@ -24,7 +24,7 @@ import {
   BRANCH,
   COMPUTER,
   JOB,
-  mac,
+  testComputer,
   outside,
   STANDS_IN_FOR_A_MAC,
   START,
@@ -37,7 +37,7 @@ afterEach(stopRunners);
 
 describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job on this Mac", { timeout: 30_000 }, () => {
   it("gives every command a short environment: none of the user's exported keys but its own agent's", async () => {
-    const { scratch, runner, ended } = mac("environment", {
+    const { scratch, runner, ended } = testComputer("environment", {
       env: {
         AWS_SECRET_ACCESS_KEY: "AWS-SECRET",
         NPM_TOKEN: "NPM-SECRET",
@@ -60,7 +60,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job on this Mac", { timeout: 30_00
   });
 
   it("keeps the job's temporary files in a short folder of its own, open to the user alone", async () => {
-    const { scratch, temps, runner, ended } = mac("environment");
+    const { scratch, temps, runner, ended } = testComputer("environment");
 
     await runner.handlers["coding.start"](START);
     await until(() => ended.length === 1);
@@ -79,7 +79,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job on this Mac", { timeout: 30_00
   ])(
     "keeps what a turn left in the job's temporary folder for its follow-up %s",
     async (_when, restart) => {
-      const { home, runner, reopen, ended } = mac("venv");
+      const { home, runner, reopen, ended } = testComputer("venv");
       await runner.handlers["coding.start"](START);
       await until(() => ended.length === 1);
 
@@ -112,7 +112,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job on this Mac", { timeout: 30_00
   });
 
   it("keeps the job's temporary folder past a Stop, for a follow-up to start it again", async () => {
-    const { scratch, temps, runner, ended } = mac("sleep");
+    const { scratch, temps, runner, ended } = testComputer("sleep");
     const temp = join(temps, "atlas-0123456789ab");
     await runner.handlers["coding.start"](START);
     await until(() => existsSync(join(scratch, "child.pid")));
@@ -125,7 +125,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job on this Mac", { timeout: 30_00
   });
 
   it("keeps the job's temporary folder when Atlas quits while the job works", async () => {
-    const { scratch, temps, runner } = mac("sleep");
+    const { scratch, temps, runner } = testComputer("sleep");
     const temp = join(temps, "atlas-0123456789ab");
     await runner.handlers["coding.start"](START);
     await until(() => existsSync(join(scratch, "child.pid")));
@@ -148,7 +148,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job on this Mac", { timeout: 30_00
   ])(
     "won't start when its temporary folder's place already holds %s, which it leaves as it is",
     async (_what, plant) => {
-      const { temps, runner, ended } = mac();
+      const { temps, runner, ended } = testComputer();
       const temp = join(temps, "atlas-0123456789ab");
       plant(temp);
       const planted = lstatSync(temp);
@@ -167,7 +167,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job on this Mac", { timeout: 30_00
 
   it("keeps the model relay's token out of the box, and its running agent's calls carry the newest one the engine sent", async () => {
     const relay = await fakeRelay();
-    const { scratch, runner, ended, commands } = mac();
+    const { scratch, runner, ended, commands } = testComputer();
     const start = { ...START, agent: "atlas" as const, prompt: "SLOW: take your time" };
 
     await runner.handlers["coding.start"]({
@@ -223,7 +223,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job on this Mac", { timeout: 30_00
     async (agent) => {
       const gate = join(outside, `gh-gate-${agent}`);
       writeFileSync(gate, "");
-      const { scratch, runner, ended } = mac("commit", { env: { FAKE_GH_GATE: gate } });
+      const { scratch, runner, ended } = testComputer("commit", { env: { FAKE_GH_GATE: gate } });
       const relay = { base_url: "https://atlas.example.com/v1", token: "a-token" };
 
       await runner.handlers["coding.start"]({
@@ -250,7 +250,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job on this Mac", { timeout: 30_00
   );
 
   it("refuses a follow-up out loud while it is being stopped", async () => {
-    const { scratch, runner, ended } = mac("sleep");
+    const { scratch, runner, ended } = testComputer("sleep");
     await runner.handlers["coding.start"](START);
     await until(() => existsSync(join(scratch, "child.pid")));
 
@@ -268,7 +268,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
   { timeout: 30_000 },
   () => {
     it("says a failure of Atlas's coding agent in plain words, naming no program, route or id", async () => {
-      const { runner, ended } = mac("commit", { openCode: "/usr/bin/false" });
+      const { runner, ended } = testComputer("commit", { openCode: "/usr/bin/false" });
 
       await runner.handlers["coding.start"]({
         ...START,
@@ -283,7 +283,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("names no job id in the pull request it opens", async () => {
-      const { scratch, runner, ended } = mac();
+      const { scratch, runner, ended } = testComputer();
 
       await runner.handlers["coding.start"](START);
       await until(() => ended.length === 1);
@@ -301,7 +301,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job's Stop on this Mac", { timeout
   it.runIf(process.platform === "darwin")(
     "ends with the job a process it started that left its group and its parent",
     async () => {
-      const { scratch, runner, ended } = mac("detach");
+      const { scratch, runner, ended } = testComputer("detach");
       await runner.handlers["coding.start"](START);
       await until(() => readText(join(scratch, "child.pid")).trim() !== "");
       const detached = Number(readText(join(scratch, "child.pid")));
@@ -318,7 +318,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job's Stop on this Mac", { timeout
   it.runIf(process.platform === "darwin")(
     "ends with the job such a process working in the job's temporary folder",
     async () => {
-      const { scratch, runner, ended } = mac("detach-temp");
+      const { scratch, runner, ended } = testComputer("detach-temp");
       await runner.handlers["coding.start"](START);
       await until(() => readText(join(scratch, "child.pid")).trim() !== "");
       const detached = Number(readText(join(scratch, "child.pid")));
@@ -338,7 +338,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job's Stop on this Mac", { timeout
       // passes once it has, however long the Mac took.
       vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
       try {
-        const { scratch, runner, ended } = mac("detach-late");
+        const { scratch, runner, ended } = testComputer("detach-late");
         await runner.handlers["coding.start"](START);
         await until(() => readText(join(scratch, "child.pid")).trim() !== "");
         const detached = Number(readText(join(scratch, "child.pid")));
@@ -357,7 +357,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job's Stop on this Mac", { timeout
   );
 
   it("takes the card's Stop with Commands switched off, and nothing else of a job", async () => {
-    const { scratch, runner } = mac("sleep");
+    const { scratch, runner } = testComputer("sleep");
     const answer = answerer(() => [], runner.handlers);
     await runner.handlers["coding.start"](START);
     await until(() => existsSync(join(scratch, "child.pid")));
@@ -375,7 +375,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job's Stop on this Mac", { timeout
   });
 
   it("is never told as the user's Stop when Atlas quits: its end says Atlas quit", async () => {
-    const { home, runner, ended } = mac("sleep");
+    const { home, runner, ended } = testComputer("sleep");
     await runner.handlers["coding.start"](START);
     await until(() => runner.busy());
 
@@ -395,7 +395,7 @@ describe.runIf(process.platform === "darwin")(
     it("can't have the app write outside through a link it put where the job's own files go, nor rewrite its record", async () => {
       const target = join(outside, "target");
       writeFileSync(target, "MINE");
-      const { home, runner, ended } = mac("tamper", { box: boxed });
+      const { home, runner, ended } = testComputer("tamper", { box: boxed });
 
       await runner.handlers["coding.start"](START);
       await until(() => ended.length === 1);

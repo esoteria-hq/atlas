@@ -12,7 +12,7 @@ import {
   git,
   IN_PROJECT,
   JOB,
-  mac,
+  testComputer,
   outside,
   PROJECT,
   STANDS_IN_FOR_A_MAC,
@@ -25,7 +25,7 @@ afterEach(stopRunners);
 
 /** A finished job in a side copy of the user's billing project, its origin as `project` says. */
 async function finished(mode: string, project: "github" | "other" | "none") {
-  const made = mac(mode, { project });
+  const made = testComputer(mode, { project });
   await made.runner.handlers["coding.start"](IN_PROJECT);
   await until(() => made.ended.length === 1);
   const folder = join(made.home, "Atlas", "coding-jobs", JOB);
@@ -194,7 +194,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("stays while the job works", async () => {
-      const { home, scratch, runner } = mac("sleep", { project: "none" });
+      const { home, scratch, runner } = testComputer("sleep", { project: "none" });
       await runner.handlers["coding.start"](IN_PROJECT);
       await until(() => existsSync(join(scratch, "child.pid")));
 
@@ -266,7 +266,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("removes a cloned Repository's job folder and its temporary folder", async () => {
-      const { home, temps, runner, ended } = mac();
+      const { home, temps, runner, ended } = testComputer();
       await runner.handlers["coding.start"](START);
       await until(() => ended.length === 1);
 
@@ -277,7 +277,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("stops a job still working first", async () => {
-      const { home, scratch, runner, ended } = mac("sleep", { project: "none" });
+      const { home, scratch, runner, ended } = testComputer("sleep", { project: "none" });
       await runner.handlers["coding.start"](IN_PROJECT);
       await until(() => existsSync(join(scratch, "child.pid")));
 
@@ -311,7 +311,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("refuses a job id that isn't one", async () => {
-      const { runner } = mac();
+      const { runner } = testComputer();
 
       const refused = await runner.handlers["coding.remove"]({ job_id: ".." }).catch(
         (error: unknown) => error,

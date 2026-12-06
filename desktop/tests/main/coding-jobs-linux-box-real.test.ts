@@ -27,7 +27,7 @@ import { bubblewrap, realBubblewrap } from "../../src/main/coding-jobs/bubblewra
 import type { CodingJobPorts } from "../../src/main/coding-jobs/jobs";
 import { linuxBoxArgs, linuxJobBox, realLook } from "../../src/main/coding-jobs/linux-box";
 import { projectGit } from "../../src/main/coding-jobs/side-copy";
-import { JOB, mac, START, stopRunners, until } from "./coding-jobs-mac";
+import { JOB, START, stopRunners, testComputer, until } from "./coding-jobs-mac";
 import { stillRunning } from "./processes";
 
 const found = process.platform === "linux" ? bubblewrap(realBubblewrap)() : null;
@@ -586,7 +586,7 @@ describe.runIf(usable)("a coding job's Stop on this Linux computer", { timeout: 
   };
 
   it("ends with the job a process it started that left its group and its parent, with no strays looked for", async () => {
-    const { scratch, runner, ended } = mac("detach", { box: linuxBoxed });
+    const { scratch, runner, ended } = testComputer("detach", { box: linuxBoxed });
     await runner.handlers["coding.start"](START);
     const notes = join(scratch, "child.pid");
     await until(() => existsSync(notes) && readFileSync(notes, "utf8").trim() !== "");

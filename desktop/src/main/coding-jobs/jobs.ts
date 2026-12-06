@@ -135,7 +135,7 @@ export interface CodingJobPorts {
   ended(job: CodingJobOnTheMac): void;
 }
 
-export interface MacCodingJobs {
+export interface LocalCodingJobs {
   handlers: Pick<
     DeviceHandlers,
     | "coding.start"
@@ -179,7 +179,7 @@ const HALTS: Record<Halt, Pick<CodingJobOnTheMac, "state" | "error">> = {
   },
 };
 
-export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
+export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
   const root = join(ports.home, CODING_JOBS_FOLDER);
   const live = new Map<string, Live>();
   // The jobs waiting their turn, oldest first, each let in by `go`.

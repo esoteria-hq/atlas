@@ -32,7 +32,7 @@ import { watchOnline } from "./online";
 import { boxShellOf, macShell, shellOf, stopTree } from "../mac-commands/shell";
 import { macJobBox } from "../coding-jobs/box";
 import { linuxJobBox } from "../coding-jobs/linux-box";
-import { CODING_JOBS_FOLDER, macCodingJobs } from "../coding-jobs/jobs";
+import { CODING_JOBS_FOLDER, localCodingJobs } from "../coding-jobs/jobs";
 import { codingSkillsFolder } from "../coding-jobs/skills";
 import { savedFiles } from "../coding-jobs/saved-files";
 import { installedOpenCode, thisMachine } from "../coding-jobs/opencode-install";
@@ -121,7 +121,7 @@ export async function startDeviceLine({
   };
   const codingJobs =
     process.platform === "darwin" || process.platform === "linux"
-      ? macCodingJobs({
+      ? localCodingJobs({
           home,
           shell: shellOf(process.platform),
           boxShell: boxShellOf(process.platform),
