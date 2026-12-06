@@ -12,8 +12,8 @@ from atlas.api.contracts.compatibility import (
     Compatibility,
 )
 from atlas.bearer import named_device, refuse
-from atlas.desktop_version import stable_version
 from atlas.release import release_build
+from atlas.versions import older_than
 
 _RECOVERY = frozenset({"/health", "/client/compatibility"})
 
@@ -41,13 +41,10 @@ class RequireDesktopVersion:
             minimum = config.minimum_desktop_version()
             current = _presented_version(scope)
             if current is None:
-                supported = not config.desktop_floor_configured()
+                refused = config.desktop_floor_configured()
             else:
-                try:
-                    supported = stable_version(current) >= stable_version(minimum)
-                except ValueError:
-                    supported = False
-            if not supported:
+                refused = older_than(current, minimum)
+            if refused:
                 await refuse(scope, receive, send, 426, {"X-Atlas-Min-Client-Version": minimum})
                 return
         await self.app(scope, receive, send)

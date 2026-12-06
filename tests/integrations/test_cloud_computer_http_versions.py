@@ -37,8 +37,14 @@ async def test_a_cloud_computer_from_the_first_public_release_on_is_used(
 
 @pytest.mark.parametrize("version", ["0.1.9", "soon"])
 async def test_an_older_cloud_computer_is_refused_with_word_to_update_it(version: str) -> None:
-    with pytest.raises(CloudComputerError, match="update the cloud computer"):
+    with pytest.raises(CloudComputerError) as refused:
         await _claim_from({wire()["version_header"]: version})
+
+    assert str(refused.value) == (
+        f"This cloud computer runs Atlas {version}, and Atlas works only with cloud computers on "
+        "0.1.10 or newer. Restart the cloud computer to bring it up to date; on a Self-hosted "
+        "Atlas, run the installer again."
+    )
 
 
 def test_the_cloud_computer_is_released_as_the_engines_version() -> None:

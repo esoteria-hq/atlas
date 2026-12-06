@@ -31,7 +31,7 @@ background work. Recovery and routine rewrites then reuse the admitted package s
   durable task recovery start independently of any desktop client.
 
 - Desktop compatibility (`compatibility.py`, `contracts/compatibility.py`): a desktop older than
-  the floor gets 426 on HTTP and sockets. The floor is `OLDEST_SUPPORTED_DESKTOP` (0.1.10, the
+  the floor gets 426 on HTTP and sockets. The floor is `versions.OLDEST_SUPPORTED` (0.1.10, the
   first public release), or a newer `desktop.min_version`; a configured `desktop.min_version`
   also refuses clients that name no version. Authenticated
   `/health` and `/client/compatibility` remain available, as does what a browser reaches without

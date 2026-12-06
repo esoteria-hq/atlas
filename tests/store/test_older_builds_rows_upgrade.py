@@ -143,3 +143,29 @@ def test_rows_0_1_10_saved_are_left_as_they_were(before_the_upgrade: sqlite3.Con
     migrate(database)
 
     assert _rows(database) == before
+
+
+@pytest.mark.no_database
+def test_an_older_builds_card_atlas_has_heard_stays_heard_through_the_upgrade(
+    before_the_upgrade: sqlite3.Connection,
+) -> None:
+    database = before_the_upgrade
+    launch = _card(database, "instantly.send", {"action": "launch", "campaign_id": "c1"})
+    saved = _card(database, "email.send", {"to": ["dana@example.com"]})
+    database.execute(
+        "UPDATE approvals SET status='dismissed', outcome=? WHERE id=?",
+        (json.dumps({"saving_to_drafts": True, "saved_to_drafts": "draft-1"}), saved),
+    )
+    approvals.take_outcomes(database, "chat-email.send", now=NOW)
+    proposed = approvals.find_card(database, launch)
+    assert proposed is not None
+
+    migrate(database)
+
+    assert approvals.unheard(database, "chat-email.send") == []
+    drafted = approvals.find_card(database, saved)
+    assert drafted is not None
+    assert card_outcome(drafted) == Outcome("saved", SavedToDrafts("Gmail"))
+    launched = approvals.find_card(database, launch)
+    assert launched is not None
+    assert launched.content_revision == proposed.content_revision

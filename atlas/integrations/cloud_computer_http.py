@@ -8,7 +8,6 @@ import httpx
 from pydantic import BaseModel, ValidationError
 
 from atlas.credential_values import remember
-from atlas.desktop_version import stable_version
 from atlas.integrations.cloud_computer_answers import (
     NOT_ANSWERING,
     SLOW,
@@ -21,12 +20,9 @@ from atlas.integrations.cloud_computer_rep_zone import name_the_reps_zone
 from atlas.integrations.cloud_computer_timings import phase
 from atlas.integrations.cloud_computer_wake import MachineWake
 from atlas.integrations.cloud_computer_wire import wire
+from atlas.versions import OLDEST_SUPPORTED, older_than
 
 logger = logging.getLogger(__name__)
-
-# The first public release (`v0.1.10`), the oldest cloud computer this engine works with. A cloud
-# computer that names no version on its answers is that release.
-OLDEST_SUPPORTED_CLOUD_COMPUTER = "0.1.10"
 
 # How long each kind of request waits for its answer. A cold task can need 30 s to start Chrome
 # before the bounded 25 s browser operation.
@@ -59,7 +55,7 @@ def http_client(
     async def answered(response: httpx.Response) -> None:
         if not asleep(response):
             machine_answered()
-            supported(response)
+            refuse_older(response)
 
     return httpx.AsyncClient(
         base_url=address,
@@ -72,21 +68,15 @@ def http_client(
     )
 
 
-def supported(response: httpx.Response) -> None:
-    """Refuse an answer from a cloud computer older than OLDEST_SUPPORTED_CLOUD_COMPUTER
-    (CloudComputerError, saying to update it)."""
+def refuse_older(response: httpx.Response) -> None:
+    """Raise CloudComputerError for an answer from a cloud computer older than OLDEST_SUPPORTED.
+    One that names no version is 0.1.10 or before, and is let in."""
     named = response.headers.get(wire()["version_header"])
-    if named is None:
-        return
-    try:
-        older = stable_version(named) < stable_version(OLDEST_SUPPORTED_CLOUD_COMPUTER)
-    except ValueError:
-        older = True
-    if older:
+    if named is not None and older_than(named, OLDEST_SUPPORTED):
         raise CloudComputerError(
-            f"The cloud computer runs Atlas {named}, and this Atlas works only with "
-            f"{OLDEST_SUPPORTED_CLOUD_COMPUTER} or newer: the user needs to update the cloud "
-            "computer before Atlas can use it."
+            f"This cloud computer runs Atlas {named}, and Atlas works only with cloud computers"
+            f" on {OLDEST_SUPPORTED} or newer. Restart the cloud computer to bring it up to date;"
+            " on a Self-hosted Atlas, run the installer again."
         )
 
 
