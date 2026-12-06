@@ -7,6 +7,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 from atlas.config import rep_timezone
+from atlas.store import worth
 from atlas.store.rolodex_page_index import IndexedPage
 from atlas.store.worth import Worth
 
@@ -56,6 +57,11 @@ def largest(worths: Iterable[Worth | None]) -> Worth | None:
         return None
     currency = "USD" if any(each.currency == "USD" for each in priced) else priced[0].currency
     return max((each for each in priced if each.currency == currency), key=lambda w: w.amount_cents)
+
+
+def people_worth(pages: Iterable[IndexedPage]) -> Worth | None:
+    """The largest open deal any of `pages`' people is on, with an amount; None when none is."""
+    return worth.worth_of_people([page.path for page in pages])
 
 
 def listed(words: list[str]) -> str:

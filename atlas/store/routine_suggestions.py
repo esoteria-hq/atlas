@@ -6,16 +6,20 @@ nothing. A suggestion shows only while its evidence holds, no equivalent routine
 user hasn't dismissed it in the last 30 days. No network and no model."""
 
 import datetime
-import json
 import re
 import sqlite3
-from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any, cast
 
 from atlas.apps_crm import CRM_APPS
 from atlas.config import FINANCE_SWITCHES, finance_switched_on
-from atlas.store import rolodex_pages, routine_suggestions_tracked, routines, worth
+from atlas.store import (
+    rolodex_pages,
+    routine_suggestions_calendar,
+    routine_suggestions_tracked,
+    routines,
+    worth,
+)
 from atlas.store.connections import PROVIDER_NAMES, list_connections
 from atlas.store.db import transaction
 from atlas.store.rolodex_page_index import IndexedPage
@@ -23,10 +27,7 @@ from atlas.store.rolodex_people import (
     Deal,
     deals,
     last_in_touch,
-    outside,
-    page_for_address,
     people_on,
-    rep_addresses,
 )
 from atlas.store.routine_suggestion_found import (
     Check,
@@ -35,6 +36,7 @@ from atlas.store.routine_suggestion_found import (
     counted,
     largest,
     listed,
+    people_worth,
     subjects_of,
     user_day,
 )
@@ -52,8 +54,6 @@ _WAITING_UNTIL_DAYS = 14
 _QUIET_DAYS = 12
 # Replies and promises owed: fewer than this is a to-do, not a routine.
 _OWED_AT_LEAST = 2
-# Meetings this far ahead count towards briefing before them.
-_MEETINGS_AHEAD_DAYS = 7
 # The people the user works with: never a vendor, a pitch, a colleague or someone personal.
 _AT_WORK = frozenset({"client", "prospect", "partner", "investor", "advisor"})
 _CRMS = frozenset({"hubspot", "salesforce", "pipedrive", *(app.id for app in CRM_APPS)})
@@ -92,10 +92,6 @@ class Suggestion:
     evidence: str
     subjects: tuple[Subject, ...]
     figure: Worth | None
-
-
-def _people_worth(pages: Iterable[IndexedPage]) -> Worth | None:
-    return worth.worth_of_people([page.path for page in pages])
 
 
 def _days_since(page: IndexedPage, now: float) -> int | None:
@@ -197,64 +193,8 @@ def _replies_i_owe(database: sqlite3.Connection, now: float) -> Found | None:
     sentence = ", and ".join(parts)
     owed_to = [*(p for _, p in waiting), *(p for p, _ in promisers)]
     return Found(
-        sentence[0].upper() + sentence[1:] + ".", subjects_of(owed_to), _people_worth(owed_to)
+        sentence[0].upper() + sentence[1:] + ".", subjects_of(owed_to), people_worth(owed_to)
     )
-
-
-def _brief_before_meetings(database: sqlite3.Connection, now: float) -> Found | None:
-    """Pre-meeting briefs switched off while meetings with people outside the user's company are
-    on the calendar Atlas read this week; the first one's guest is named, with their deal."""
-    brief = routines.find(database, "brief:pre")
-    if brief is None or (brief.enabled and not brief.deleted):
-        return None
-    own = rep_addresses(database)
-    coming: list[tuple[float, str, str]] = []
-    for start, title, attendees in _meetings_ahead(database, now):
-        guests = [a for a in attendees if outside(a, own)]
-        if guests:
-            coming.append((start, title, guests[0]))
-    if not coming:
-        return None
-    _, title, guest = min(coming)
-    page = page_for_address(guest)
-    about = f" ({title})" if title else ""
-    guests = [page] if page else []
-    return Found(
-        "Pre-meeting briefs are off, and you have "
-        + counted(len(coming), "meeting", "meetings")
-        + " with people outside your company this week, the first with"
-        + f" {page.name if page else guest}{about}.",
-        subjects_of(guests),
-        _people_worth(guests),
-    )
-
-
-def _meetings_ahead(database: sqlite3.Connection, now: float) -> list[tuple[float, str, list[str]]]:
-    """The meetings on the calendar Atlas read in the coming week, not declined and not all day:
-    each one's start, title and attendees."""
-    found: list[tuple[float, str, list[str]]] = []
-    for (snapshot,) in database.execute(
-        "SELECT snapshot FROM meetings WHERE connection_id IS NOT NULL"
-    ):
-        meeting = cast("dict[str, Any]", json.loads(snapshot))
-        start = _start(meeting)
-        if (
-            start is None
-            or not now < start <= now + _MEETINGS_AHEAD_DAYS * _DAY
-            or meeting.get("declined")
-            or meeting.get("all_day")
-        ):
-            continue
-        attendees = cast("list[object]", meeting.get("attendees") or [])
-        found.append((start, str(meeting.get("title") or ""), [str(a) for a in attendees]))
-    return found
-
-
-def _start(meeting: dict[str, Any]) -> float | None:
-    try:
-        return datetime.datetime.fromisoformat(str(meeting.get("start"))).timestamp()
-    except ValueError:
-        return None
 
 
 def _connected(database: sqlite3.Connection, providers: frozenset[str]) -> str | None:
@@ -320,28 +260,6 @@ def _account_news(database: sqlite3.Connection, now: float) -> Found | None:
         return None
     return Found(
         f"You have open deals or clients at {_named_some(accounts)}.", subjects_of(accounts[:2])
-    )
-
-
-def _manager_one_on_one_prep(database: sqlite3.Connection, now: float) -> Found | None:
-    """A meeting this week, on the calendar Atlas read, with one person from the user's own
-    company: perhaps their manager, which a run judges from the user's work. No money: it is a
-    colleague's."""
-    own = rep_addresses(database)
-    coming: list[tuple[float, str, str]] = []
-    for start, title, attendees in _meetings_ahead(database, now):
-        others = [a for a in attendees if a.strip().lower() not in own]
-        if len(others) == 1 and not outside(others[0], own):
-            coming.append((start, title, others[0]))
-    if not coming:
-        return None
-    _, title, colleague = min(coming)
-    page = page_for_address(colleague)
-    about = f" ({title})" if title else ""
-    return Found(
-        f"You have a one-on-one with {page.name if page else colleague} from your company"
-        f" this week{about}.",
-        subjects_of([page] if page else []),
     )
 
 
@@ -501,7 +419,7 @@ CATALOGUE: tuple[Template, ...] = (
         schedule=None,
         instruction="",
         turns_on="brief:pre",
-        check=_brief_before_meetings,
+        check=routine_suggestions_calendar.brief_before_meetings,
     ),
     Template(
         id="weekly-pipeline-read",
@@ -578,7 +496,7 @@ CATALOGUE: tuple[Template, ...] = (
             " manager today, finish quietly without telling me."
         ),
         turns_on=None,
-        check=_manager_one_on_one_prep,
+        check=routine_suggestions_calendar.manager_one_on_one_prep,
     ),
     Template(
         id="companies-to-contact",
