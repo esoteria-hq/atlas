@@ -1,7 +1,5 @@
-// Memory in words (old Atlas apps/desktop/src/renderer/views/atlas/MemoryData.ts; old Atlas
-// ADR-1835, ADR-1942): the memory files' sections in order, How you sell's labels, where a line
-// came from, a cite, a day, Facts' last and next upkeep, why a line left it, a learned
-// line's cite and where a heard line was heard and from whom, and what is new this week.
+// Memory in words: the memory files' sections, where each line came from and when, and what is
+// new this week.
 import { SELLING_LABELS } from "../../../contract/generated";
 import type { DeviceWord } from "../../lib/platform";
 import type {
@@ -73,14 +71,14 @@ export const isSection = (key: string | null | undefined): key is MemorySection 
 /** How you sell's rows in the user's words: the labels the engine reads them by in MEMORY.md. */
 export const SELLING_LABEL: Readonly<Record<string, string>> = SELLING_LABELS;
 
-/** The longest a How you sell answer can be. */
 export const SELLING_MAX = 600;
 
 /** A date in a cite: "today", "yesterday", "Sep 18". */
 export const dayWords = (at: string, now: Date) =>
   whenOf(new Date(at), now).replace(/^(today|yesterday) .*$/, "$1");
 
-/** A calendar date (YYYY-MM-DD, or an ISO time read only for its date) in a cite: "today", "Sep 18". */
+/** A calendar date (YYYY-MM-DD, or an ISO time read only for its date) in a cite: "today",
+ * "Sep 18". */
 export const dateWords = (date: string, now: Date) =>
   dayWords(`${date.slice(0, 10)}T12:00:00`, now);
 
@@ -90,10 +88,7 @@ export function dayName(at: string, now: Date): string {
   return /^(today|yesterday)$/.test(day) ? day : weekdayDateOf(new Date(at));
 }
 
-/** How each kind of source is said: a chat by its title, the user's email by whom it went to and
- * its subject, their Slack message by its channel or whom its DM is with, what they wrote on their
- * computer (a Glance) by the computer the engine names, its app and window, else the user's own
- * word; an engine from before it named the computer said Mac. */
+/** An engine from before it named a Glance's computer said Mac. */
 const KIND_WORDS: Record<LineSource["kind"], (source: LineSource) => string> = {
   chat: ({ title }) => (title?.trim() ? `your ask “${title.trim()}”` : "a conversation with you"),
   told: () => "you told Atlas",

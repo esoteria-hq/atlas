@@ -152,8 +152,8 @@ class CalendarFreeBusyParams(Wire):
 class CalendarFreeBusyResult(Wire):
     """Busy times for Find a time, null wherever Atlas couldn't see them.
 
-    `mine` is null when none of the rep's own calendars could say (no free time is vouched for); a
-    guest is null when Atlas can't see their calendar. `incomplete` when any calendar of the rep's
+    `mine` is null when none of the user's own calendars could say (no free time is vouched for); a
+    guest is null when Atlas can't see their calendar. `incomplete` when any calendar of the user's
     couldn't answer, each named in `problems`."""
 
     connection_id: str | None = None
@@ -215,7 +215,7 @@ class RecordingRegisterParams(Wire):
     capture_loss_ms: int = Field(default=0, ge=0)
     stalled_ms: int = Field(default=0, ge=0)
     mic_silent: bool = False
-    # When the rep was talking to Atlas itself (Dictate or Talk to Atlas listening) during the
+    # When the user was talking to Atlas itself (Dictate or Talk to Atlas listening) during the
     # recording: their mic words then are left out of the meeting's transcript.
     asides: list[TimeSpan] = Field(default_factory=lambda: list[TimeSpan](), max_length=5000)
 
@@ -238,7 +238,7 @@ class MeetingPromise(Wire):
     index: int
     # The user's own, someone else's, or no one's for sure.
     whose: WhosePromise
-    # The other side of it as the write-up names them: whom the rep promised, or who promised.
+    # The other side of it as the write-up names them: whom the user promised, or who promised.
     who: str
     task: str
     quote: str
@@ -246,9 +246,9 @@ class MeetingPromise(Wire):
     condition: str | None
     # A YYYY-MM-DD day, or the words it was said in ("next week").
     due: str | None
-    # For the rep's own: Atlas can do it when asked, or only the rep can.
+    # For the user's own: Atlas can do it when asked, or only the user can.
     doer: PromiseDoer | None
-    # What Atlas needs from the rep before it can.
+    # What Atlas needs from the user before it can.
     needs: str | None
     # Asked of Atlas (Tell Atlas), and where it stands (`promise_states`): Atlas on it, waiting on
     # the user (a card or question in its chat, or the chat ended with nothing done), done once
@@ -292,7 +292,7 @@ class WriteUpParts(Wire):
     risks: list[MeetingRisk]
     promises: list[MeetingPromise]
     unbacked: list[UnbackedLine]
-    # The rep's thumbs up or down on this write-up.
+    # The user's thumbs up or down on this write-up.
     verdict: WriteUpVerdict | None = None
     # It is a rewrite, and the write-up it replaced can be put back.
     rewritten: bool = False
