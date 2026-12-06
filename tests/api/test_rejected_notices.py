@@ -3,6 +3,7 @@ never its content, logged, and read back by `atlas trace why --source`."""
 
 import json
 from contextlib import closing
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -77,3 +78,16 @@ def test_refusals_past_7_days_go() -> None:
         notices.refused(database, "slack", "r1", "too large", status=413, now=8 * 86400.0)
 
         assert [each.received_at for each in notices.rejected(database)] == [8 * 86400.0]
+
+
+def test_a_flood_of_refused_notices_keeps_at_most_a_hundred_an_hour(
+    browser: TestClient, clock: MovableClock
+) -> None:
+    for _ in range(120):
+        answer = browser.post(f"/events/slack/{'0' * 32}", content=b"{}")
+        assert answer.status_code == 404, answer.text
+
+    assert len(kept()) == 100
+    clock.now = clock.now + timedelta(hours=1)
+    browser.post(f"/events/slack/{'0' * 32}", content=b"{}")
+    assert len(kept()) == 101
