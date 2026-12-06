@@ -191,6 +191,19 @@ def test_running_it_again_updates_the_code_and_keeps_the_data(tmp_path: Path) ->
     assert shlex.split(unit_lines(linux)["ExecStart"][0])[-1] == "8722"
 
 
+def test_a_ref_that_is_a_commit_installs_that_commit_whatever_the_branch_moved_to(
+    tmp_path: Path,
+) -> None:
+    linux = computer(tmp_path)
+    pinned = git(linux.source, "rev-parse", "HEAD")
+    commit(linux.source, "second")
+
+    installed = linux.install("--from", str(linux.source), "--ref", pinned)
+
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+    assert git(linux.install_dir / "code", "rev-parse", "HEAD") == pinned
+
+
 def test_running_it_again_on_a_mac_while_the_engine_runs_starts_it_again(tmp_path: Path) -> None:
     mac = computer(tmp_path, "Darwin")
     assert mac.install("--from", str(mac.source), "--no-app").returncode == 0

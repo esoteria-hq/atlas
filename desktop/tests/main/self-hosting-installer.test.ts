@@ -158,18 +158,19 @@ describe("setting Atlas up on this computer", () => {
     expect(fake.said()).toContain("ATLAS_INSTALL_PARTS=unset");
   });
 
-  it("requests the fully qualified release tag for a packaged app", async () => {
+  it("fetches a packaged app's engine at the commit its build was made from, never a tag that can move", async () => {
     const fake = standIn({ lines: [], code: 0 });
+    const commit = "0123456789abcdef0123456789abcdef01234567";
     const setUp = installer({
       script: () => fake.script,
       environment,
-      releaseVersion: "0.1.10",
+      releaseCommit: commit,
       log: () => undefined,
     });
 
     await setUp.run();
 
-    expect(fake.said()[0]).toBe(`${FLAGS} ${REF} refs/tags/desktop-v0.1.10`);
+    expect(fake.said()[0]).toBe(`${FLAGS} ${REF} ${commit}`);
   });
 
   it.each([
